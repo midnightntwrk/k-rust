@@ -1041,6 +1041,22 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     );
     let (document, status) = command(&dir, "compare", CommandFiles::default(), &[]);
     assert!(document["refusal"].is_null(), "{document:#}");
+    // A compare document names the baselines it judged against as a run document does: the
+    // specification digest and the execution digest of the same flow are a baselines-only run's
+    // (a8, 2026-12-03: each base pairs `run --baselines-only` with a compare over one cache).
+    let (run, _) = command(&dir, "run", CommandFiles::default(), &["--baselines-only"]);
+    assert!(
+        document["spec"]["execution_digest"].is_object(),
+        "{document:#}"
+    );
+    assert_eq!(
+        (
+            &document["spec"]["digest"],
+            &document["spec"]["execution_digest"]
+        ),
+        (&run["spec"]["digest"], &run["spec"]["execution_digest"]),
+        "{run:#}"
+    );
     let view = |implementation: &str, program: &str| {
         let row = compare_row(&document, implementation, program);
         json!([
@@ -1063,9 +1079,14 @@ fn an_end_view_of_a_k_flow_compares_k_cells_as_k_text() {
     );
     assert_eq!(
         compare_row(&document, "differs", "print")["views"][0]["difference"],
+        // The definition's end is a state the run's steps wrote, so it is one configuration
+        // only under the count its path owes (k-rust INTEG9, T400-END): `one-value` by the
+        // `functional-axiom` meaning, beside the start's reading.
         json!({"format": "kink-k-cell/1", "cell": "out", "definition": "3",
                "implementation": "4",
-               "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+               "readings": {"definition": ["kk:t397-functional-attribute-alone#functional-axiom",
+                                           "kk:t400-ctor-functional#one-value",
+                                           "kk:t439-kompiled-start#initializer-value"],
                             "implementation": []}}),
         "{document:#}"
     );
@@ -2187,22 +2208,36 @@ fn several_refusals_at_incomplete_ends_follow_the_rules_of_incomplete_ends() {
 mod kink_tier {
     use super::*;
 
-    /// `run` reads no incomplete end: a kill on a program whose baseline ends at one is a fact
-    /// about the mutant, and stands. `todo 7` ends at `unsupported`, declared incomplete (the
-    /// definition gives it no value yet), and the mutant `todo-answers` gives it one, ending
-    /// `finished` with `<out>` 7: the two ends differ in their cells and in their acceptance, so
-    /// `todo` kills it, under the default projection and under `accepts` alike. What compare
-    /// reads as a gap and coverage as open is, for a mutant, a difference.
+    /// A ticket answer is never a kill (a8's ruling, 2026-12-01): a baseline that ends at an end
+    /// the flow declares incomplete is no reference, so a difference from it kills nothing, and
+    /// the program is unknown for the mutant, never silently dropped. `todo 7` ends at
+    /// `unsupported`, declared incomplete (the definition gives it no value yet), and its case
+    /// states no end; the mutant `todo-answers` gives it one, ending `finished` with `<out>` 7.
+    /// `todo` stays in O, and kink-campaign's ticket rule makes its pair unknown: no other program
+    /// reaches `defer`, so the row is `unknown` (not `survived`), its cause naming the ticket,
+    /// under the default projection and under `accepts` alike. Value against value still kills:
+    /// `print-more` changes what `print 3 ;` prints, and `print` kills it. The same ticket on both
+    /// sides agrees: `todo-same` defers `todo 7` to `later(7 +Int 0)`, the same end at the same
+    /// ticket `KK-7`, and every other program agrees, so it is `survived` (a8's ruling,
+    /// 2026-12-01), under `accepts` too, which observes that both sides refuse `todo`; a survivor
+    /// is a finding (`EXIT_NO`), which outranks the unknown. `todo-answers`' reason is
+    /// `differs-only-at-tickets`: `todo`, its one undecided program, differs only at the ticket.
     #[test]
     #[ignore = "kink"]
-    fn a_kill_at_an_incomplete_baseline_end_stands() {
+    fn a_ticket_baseline_kills_nothing() {
         let dir = silent_flow("run-incomplete", |_| String::new(), &[]);
         let mutations = dir.join("MUTATIONS.toml");
         write(
             &mutations,
             "[[mutation]]\nid = \"todo-answers\"\nmisunderstanding = \"todo prints\"\n\n  \
              [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  \
-             replace = \"print I ;\"\n",
+             replace = \"print I ;\"\n\n\
+             [[mutation]]\nid = \"print-more\"\nmisunderstanding = \"print adds one\"\n\n  \
+             [[mutation.edit]]\n  rule = \"run\"\n  find = \"_ => I\"\n  \
+             replace = \"_ => I +Int 1\"\n\n\
+             [[mutation]]\nid = \"todo-same\"\nmisunderstanding = \"todo defers the same\"\n\n  \
+             [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  \
+             replace = \"later(I +Int 0)\"\n",
         );
         let (document, status) = command(
             &dir,
@@ -2221,16 +2256,209 @@ mod kink_tier {
         let row = mutation_row(&document, "todo-answers");
         assert_eq!(
             (&row["status"], &row["killer"]),
-            (&json!("killed"), &json!("todo")),
+            (&json!("unknown"), &Value::Null),
             "{row:#}"
         );
+        // Its only undecided program differs from it only at the ticket (rule (d)).
+        assert_eq!(row["reason"], "differs-only-at-tickets", "{row:#}");
+        assert!(
+            row.to_string().contains("KK-7"),
+            "the unknown names the ticket: {row:#}"
+        );
+        let accepts = projection(row, "accepts");
+        assert_eq!(accepts["status"], "unknown", "{row:#}");
+        assert!(accepts["killer"].is_null(), "{row:#}");
+        let row = mutation_row(&document, "print-more");
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&json!("killed"), &json!("print")),
+            "{row:#}"
+        );
+        let row = mutation_row(&document, "todo-same");
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&json!("survived"), &Value::Null),
+            "{row:#}"
+        );
+        // `accepts` observes whether each side accepts: both refuse `todo` at the one ticket, so it
+        // agrees there too (the ends record's `same_ticket`, `projected::at_same_ticket`).
         let accepts = projection(row, "accepts");
         assert_eq!(
             (&accepts["status"], &accepts["killer"]),
-            (&json!("killed"), &json!("todo")),
+            (&json!("survived"), &Value::Null),
             "{row:#}"
         );
-        assert_eq!(status, EXIT_YES, "{document:#}");
+        // A survivor is a finding, which outranks an unknown (`exit_join`).
+        assert_eq!(status, EXIT_NO, "{document:#}");
+    }
+
+    /// A ticket answer is never a kill, on the mutant's side too (a8's ruling, 2026-12-01): the
+    /// mutant `print-defers` ends `print 3 ;` at `later(3)`, the end the flow declares incomplete
+    /// (ticket `KK-3`), where the baseline gives a value (`finished`, `<out>` 3). The two differ,
+    /// but the mutant answers with a placeholder, which shows nothing wrong with its semantics:
+    /// `print` does not kill it, under the default projection or `accepts` (where a ticket is a
+    /// `refused` end, so the acceptances would differ). `fail` agrees, and so does `todo`, whose
+    /// run ends at the same ticket `KK-7` on both sides, so the row is `unknown` by `print` alone,
+    /// its reason naming the ticket.
+    #[test]
+    #[ignore = "kink"]
+    fn a_mutant_ticket_kills_nothing() {
+        let dir = silent_flow("run-mutant-ticket", |_| String::new(), &[]);
+        let mutations = dir.join("MUTATIONS.toml");
+        write(
+            &mutations,
+            "[[mutation]]\nid = \"print-defers\"\nmisunderstanding = \"print defers\"\n\n  \
+             [[mutation.edit]]\n  rule = \"run\"\n  find = \".K\"\n  replace = \"later(I)\"\n",
+        );
+        let (document, _) = command(
+            &dir,
+            "run",
+            CommandFiles {
+                mutations: Some(mutations.clone()),
+                ..CommandFiles::default()
+            },
+            &[],
+        );
+        let row = mutation_row(&document, "print-defers");
+        assert_eq!(
+            (&row["status"], &row["killer"]),
+            (&json!("unknown"), &Value::Null),
+            "{row:#}"
+        );
+        assert!(
+            row.to_string().contains("ticket"),
+            "the unknown names the ticket: {row:#}"
+        );
+        let accepts = projection(row, "accepts");
+        assert_eq!(accepts["status"], "unknown", "{row:#}");
+        assert!(accepts["killer"].is_null(), "{row:#}");
+    }
+
+    /// The flow of `SILENT_K` over cases: `todo.toml` (`todo 7`, at the incomplete end) states
+    /// `todo`, `print.toml` (`print 3 ;`) states `<out>` 3, and `waiver` is appended.
+    fn ticket_flow(name: &str, todo: &str, waiver: &str) -> PathBuf {
+        let dir = scratch(name);
+        write(&dir.join("silent.k"), SILENT_K);
+        write(
+            &dir.join("FLOW.toml"),
+            &format!(
+                "[spec]\nentry = \"silent.k\"\nmain_module = \"SILENT\"\n\
+                 syntax_module = \"SILENT-SYNTAX\"\n\n{SILENT_ENDS}\n\
+                 [[program]]\ncases = \"cases/*.toml\"\n{waiver}"
+            ),
+        );
+        write(
+            &dir.join("cases/todo.toml"),
+            &format!("[inputs]\nPGM = \"todo 7\"\n\n[expect]\nends = [{todo}]\n"),
+        );
+        write(
+            &dir.join("cases/print.toml"),
+            "[inputs]\nPGM = \"print 3 ;\"\n\n[expect]\nends = [{ cells = { out = \"3\" } }]\n",
+        );
+        dir
+    }
+
+    /// `todo 7`'s stated value: it prints 7 and ends.
+    const PRINTS_SEVEN: &str = "{ cells = { k = \".K\", out = \"7\" } }";
+    /// `todo 7`'s ticket, as the baseline reaches it.
+    const AT_TICKET: &str = "{ cells = { k = \"later(7)\" } }";
+
+    /// The flow's waiver of `todo.toml`'s expectation: the specification reaches the ticket.
+    fn ticket_waiver() -> String {
+        format!(
+            "\n[[waiver]]\ncheck = \"expectation\"\nprogram = \"cases/todo.toml\"\n\
+             cites = \"kk:t1-the-text\"\nreason = \"the definition gives todo no value yet\"\n\
+             reaches = {{ ends = [{AT_TICKET}] }}\n"
+        )
+    }
+
+    /// Three mutants of `defer`: `todo-fix` prints 7 (the stated value), `todo-wrong` prints 8
+    /// (a value off it) and `todo-ticket` ends at the incomplete end with another ticket.
+    const TODO_MUTANTS: &str = "[[mutation]]\nid = \"todo-fix\"\nmisunderstanding = \"todo prints\"\n\n  \
+         [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"print I ;\"\n\n\
+         [[mutation]]\nid = \"todo-wrong\"\nmisunderstanding = \"todo prints 8\"\n\n  \
+         [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  replace = \"print 8 ;\"\n\n\
+         [[mutation]]\nid = \"todo-ticket\"\nmisunderstanding = \"todo defers the next\"\n\n  \
+         [[mutation.edit]]\n  rule = \"defer\"\n  find = \"later(I)\"\n  \
+         replace = \"later(I +Int 1)\"\n";
+
+    /// `run` over `dir` with [`TODO_MUTANTS`]: each mutation's `(status, killer, waiver_fixes,
+    /// waiver_undecided)`.
+    fn todo_rows(dir: &Path) -> Value {
+        let mutations = dir.join("MUTATIONS.toml");
+        write(&mutations, TODO_MUTANTS);
+        let (document, _) = command(
+            dir,
+            "run",
+            CommandFiles {
+                mutations: Some(mutations),
+                ..CommandFiles::default()
+            },
+            &[],
+        );
+        assert_eq!(
+            program_row(&document, "cases/todo.toml")["incomplete"],
+            json!({"end": "unsupported", "ticket": "\"KK-7\""}),
+            "{document:#}"
+        );
+        let cell = |id: &str| {
+            let row = mutation_row(&document, id);
+            json!([
+                row["status"],
+                row["killer"],
+                row.get("waiver_fixes"),
+                row.get("waiver_undecided")
+            ])
+        };
+        json!({
+            "todo-fix": cell("todo-fix"),
+            "todo-wrong": cell("todo-wrong"),
+            "todo-ticket": cell("todo-ticket"),
+        })
+    }
+
+    /// A baseline at a ticket kills by value only where its case states a value and the flow's
+    /// waiver says the baseline reaches the ticket instead (a8's ruling, 2026-12-01; the waived
+    /// program's kill, `search::waived`): the stated value is then the reference the baseline
+    /// cannot be. `todo-wrong`'s 8 contradicts the stated 7, so `todo.toml` kills it;
+    /// `todo-fix`'s 7 meets it, so it answers where the definition does not, a candidate fix
+    /// (`waiver_fixes`), never a kill; `todo-ticket` answers with a ticket of its own, which is
+    /// never a kill, whatever the stated value: undecided (`waiver_undecided`). Without the
+    /// waiver the unmet expectation is a finding and kills nothing (the program is in no O: every
+    /// row survives); where the case states the ticket itself (met), the stated end is no value,
+    /// so nothing kills either, and the program, in O, is unknown for each mutant that changes
+    /// it (kink-campaign's ticket rule): every row is `unknown`, not `survived`.
+    #[test]
+    #[ignore = "kink"]
+    fn a_ticket_baseline_kills_by_value_only_against_a_stated_value() {
+        let fixes = json!(["cases/todo.toml"]);
+        let waived = todo_rows(&ticket_flow(
+            "ticket-waived",
+            PRINTS_SEVEN,
+            &ticket_waiver(),
+        ));
+        assert_eq!(
+            waived,
+            json!({
+                "todo-fix": ["survived", null, fixes, null],
+                "todo-wrong": ["killed", "cases/todo.toml", null, null],
+                "todo-ticket": ["survived", null, null, fixes],
+            }),
+            "{waived:#}"
+        );
+        for (name, todo, status) in [
+            ("ticket-unwaived", PRINTS_SEVEN, "survived"),
+            ("ticket-stated", AT_TICKET, "unknown"),
+        ] {
+            let rows = todo_rows(&ticket_flow(name, todo, ""));
+            for id in ["todo-fix", "todo-wrong", "todo-ticket"] {
+                assert_eq!(
+                    rows[id],
+                    json!([status, null, null, null]),
+                    "{name} {id}: {rows:#}"
+                );
+            }
+        }
     }
 
     /// `run` reads acceptance off the stop by the declared classes, with no `[stop]`: `print 3 ;`

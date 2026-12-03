@@ -1,0 +1,18 @@
+[]
+module C3620-RENAME2-UNBOUND-VAR-EQ-RHS
+  sort SortS{} []
+  sort SortT{} []
+  // no symbol carries an attribute but f's function{}()
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}(SortS{}) : SortT{} []
+  symbol Lblf{}() : SortT{} [function{}()]
+  // a and b one value each, and apart; c one value at every argument, and one way
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{R} \exists{R} (V:SortT{}, \equals{SortT{}, R} (V:SortT{}, Lblc{}(X:SortS{}))) []
+  axiom{} \implies{SortT{}} (\and{SortT{}} (Lblc{}(X0:SortS{}), Lblc{}(Y0:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) []
+  // the equation in kk:t191-eq-rhs-unbound-var's kompiled form: f() = c(Y), Y bound by no argument
+  axiom{R} \implies{R} (\top{R}(), \equals{SortT{}, R} (Lblf{}(), \and{SortT{}} (Lblc{}(Y:SortS{}), \top{SortT{}}()))) []
+endmodule []

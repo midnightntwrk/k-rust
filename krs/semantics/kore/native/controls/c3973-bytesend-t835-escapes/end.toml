@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c3973-bytesend-t835-escapes (README.md,
+# "Controls"). Written by hand; native/tools/expect.ts writes kore-k.toml beside it. It pins rule
+# t835-bytes-end-dv at bytes whose written form takes every kind of character of a KORE literal.
+module = "C3973-BYTESEND-T835-ESCAPES"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
+with BE declared with the id and symbol'Kywd' kompile writes for it (domains.md:2044); i2b hooked
+BYTES.int2bytes at (N, N, E) : B, function and total; constants go and k of one argument at B; the
+one-value axioms of go, every k-term and BE; the apart axiom \not(\and(go, k(X0))); and the one
+rewrite axiom go => k(i2b(10, 458703369979922692898944, BE)). The run starts at go.
+The value. 458703369979922692898944 is 0x61225c090a207fff0080, so i2b(10, it, BE) is its ten
+low-order bytes, most significant first (kk:t180-int2bytes-length, settled; domains.md:2065-2072):
+61 22 5c 09 0a 20 7f ff 00 80. go steps to k of that Bytes value, a k-term no rule rewrites: the
+one final (kk:t02-step-successors [ruling.kore] (2), (3); kk:t06-final-configuration).
+The end. kk:t835-bytes-end-written-form (settled) writes the value as \dv{B}(L), L a literal whose
+decoded code points are the ten bytes in order (t835 [ruling.kore] (1)); a \dv needs no symbol of
+the text, so the value is not unwritable. Two literals of one decoded string are one pattern (t835
+(5)); the finals below spell it in the project's canonical form (../../SCHEMA.md 2.3, "The
+patterns"): a as itself, the quote and the backslash by their letter escapes, the tab and the line
+feed as \t and \n, the space as itself, 7f, ff, 00 and 80 as \x escapes.
+What this control tells. A kore.k that wrote the value in another form than its \dv (the residual
+i2b application, or the code points' UTF-8 bytes) or stopped at it (the retired
+KK-WAVE0-S2-BYTES-END) would part from this end; one that spelled the literal off the canonical
+form would part from the answer's written finals.
+Here the final term T is k of the Bytes value, headed by k.
+The count of the final term (T400K3, 2026-12-02; k-rust-a8's rulings of 2026-12-01 23:20, BYTES2
+narrowed, and 2026-12-02 07:15, with kk:t423-unstated-fact-conditional-end (7)'s pair). The final
+term T the run reaches by a step is headed by a symbol kk:t400-ctor-functional's reader's test selects
+([ruling.kore] (3): a symbol sentence at a result sort other than SortK{}, none of the attributes it
+excludes), and the one sentence that bounds that head's count from above is its written one-value
+axiom (t400 [ruling.kore] (1), (4)): no unit law, equation or other sentence of the text bounds it,
+and the head carries no functional{}(), so kk:t397-functional-attribute-alone's point is not met at
+it and t400's point parts the end without t397's. Under t400's at-least-one the axiom keeps its
+at-least part alone, so T may denote two elements v1 and v2. Take two models that agree on every
+symbol, with T = {v1, v2}: in one the step into T reaches v1 alone, in the other v2 alone. Each
+satisfies every sentence that stands under at-least-one (the at-least parts, the apart and one-way
+axioms, each rewrite axiom, which asks for a successor in its right side, and the closure, which
+steps only into a right side), their finals differ, and every pattern without \next or \rewrites
+denotes the same set in both. So no pattern list gives the finals in every model, and the strict end
+is open on kk:t400-ctor-functional. Under one-value, the registry's decided default (parameter
+constructor-term-value-count), the end is the finals above, the [default_end] below. This paragraph
+is the same in every control T400K3 opens on t400 at a final reached by a step.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lblk{}(\dv{SortB{}}("a\"\\\t\n \x7f\xff\x00\x80"))']

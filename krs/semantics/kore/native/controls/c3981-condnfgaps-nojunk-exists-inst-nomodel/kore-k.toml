@@ -1,0 +1,69 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits's text without its two no-junk
+#   sentences (at Cmd and at YCell), with two more sorts D and E: a constant a of D and constants e1 and
+#   e2 of E, carrying no attribute, and f : D -> E carrying function{}(); the one-value axioms of a, e1
+#   and e2; the one-value axiom of the injection at E and D, axiom{R} \exists{R}(Val:D, \equals{D, R}(Val,
+#   inj{E, D}(K0:E))), with no subsort attribute; the equation axiom{R} \equals{E, R}(f(inj{E, D}(X:E)),
+#   X:E); the apart axiom \not(\and(e1, e2)); and the no-junk sentence axiom{} \or{D}(a, \bottom{D}())
+#   [constructor{}()]. The start is ys(z).
+#   The theory has no model. A disjunction denotes the union of what its disjuncts denote
+#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+#   holds in a model only where it denotes the whole carrier, so every element of D is in a's. inj{E, D}
+#   has at least one value at every element of E (its one-value axiom, under every reading of
+#   kk:t400-ctor-functional), so inj{E, D}(e1) and inj{E, D}(e2) denote nonempty sets of D's elements,
+#   each within a's; a's being every element of D, each is all of D. The equation holds at every
+#   valuation of X, so at X := x1 in e1's and X := x2 in e2's, f applied to all of D is {x1} and is {x2}:
+#   x1 = x2, an element of e1's and of e2's, which the apart axiom denies. So no model satisfies the
+#   text, whatever the other sentences, and under every reading of every entry (the argument reads only
+#   written sentences, no attribute): the end is nomodel. Without the no-junk sentence the text has a
+#   model (D with an element inj{E, D}(x) for each x in E, f its inverse), and its end is c3570's
+#   conditioned list: the sentences at D and E name no symbol of the run and are at no sort of its terms.
+#   The readings, and the id (CONDNFDECIDE, 2026-12-02). "Each is all of D" needs D to be one element,
+#   which is a's one-value axiom's at-most part, and kk:t400-ctor-functional's test selects a, so that
+#   part stands under one-value only (k-rust-a8's ruling of 2026-12-01 23:20 on BYTES2); "under every
+#   reading" above does not stand. Under at-least-one the text has a model: D = {d1, d2}, a both,
+#   inj{E, D}(x_i) = d_i (inj is out of t400's test, its one-value axiom stands whole), f(d_i) = {x_i}, e1 =
+#   {x1}, e2 = {x2}, and c3570's model on the run's sorts. So the strict end is open on t400 and the no
+#   model is the default end. Under one-value, D = {d}, inj{E, D}(x) = {d} at every x, and f(d) is {x1} and
+#   {x2}: written facts demand two subsets at one application, which no subset is, the no model
+#   kk:t836-written-facts-no-denotation states (its reason (3), the construct, and (4a'), the clauses its
+#   instances, not its boundary; the apartness written; the at-most part of a written one-value sentence
+#   at a symbol t400 selects needed, so under one-value only). kk:t192-sort-no-constructor states that a
+#   carrier is not empty, and its (3) the disjunction's denotation, one step; it states no no model, so it
+#   is no id of this end.
+#   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
+#   start is read and answers nomodel(kk:t836-written-facts-no-denotation), the default end; the split gate
+#   is not reached, so the gate mutations below answer the same here and this control no longer tells them
+#   apart (READINGS-BASELINE). Before CONDNFDECIDE:
+#   What kore.k answered. kore.k did not decide that the text has no model. Its split gate (rule
+#   [t423-condnf-nojunk-apart]) finds the no-junk sentence apart from the fact's element closure, with a
+#   base (a, a valued nullary symbol) and no over-count kore.k can see (a is the only symbol whose result
+#   sort is D: inj, an injection, is left to the written subsort relation, of which no pair is written).
+#   Since CONDNFGAPS the set-aside also asks that every read sentence at D be of a form the establishment
+#   covers (rule [t423-condnf-nojunk-readforms]): inj{E, D}'s one-value axiom is a one-value sentence at
+#   sort arguments, an existential at D that names an element no generator need build, so the sentence
+#   is held as bearing and the ticket stands: kore.k answers the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED"), which is not this end (FLOW.toml's waiver).
+#   What this control kills. The mutation t423-condnf-nojunk-readforms-dropped-taken (MUTATIONS.toml)
+#   sets the sentence aside on its base and its count alone, the rule as it was before CONDNFGAPS, and
+#   t423-condnf-nojunk-exists-inst-taken counts a one-value sentence at sort arguments among the covered
+#   forms: taken, either set the sentence aside, the split on whether ys(z) is ys(w)'s element was made
+#   and the answer was c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where
+#   the end is no model. Since CONDNFINJ (rule [t423-condnf-nojunk-inj]) both the one-value sentence and
+#   the equation apply inj{E, D} at D, so the sentence stays bearing under the second mutation too, which
+#   answers kore.k's ticket here (measured, CONDNFINJ); the first drops the whole read-forms test, the
+#   injection test with it, so it sets the sentence aside as before (not re-measured at CONDNFINJ).
+
+[inputs]
+DEF = { "$file" = "c3981-condnfgaps-nojunk-exists-inst-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3981-CONDNFGAPS-NOJUNK-EXISTS-INST-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

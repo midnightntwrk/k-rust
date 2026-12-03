@@ -1,0 +1,24 @@
+[]
+module C2507-KDSMALL2-UNWRITABLE-SET-DIFFERENCE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; T is Set's domain by its sort hook, its element el at KItem.
+  // No symbol of the text is hooked SET.unit: the empty set has no writing in the text's symbols
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set")]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el and sdiff are SET.concat, SET.element and SET.difference by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblsdiff{}(SortT{}, SortT{}) : SortT{} [function{}(), functional{}(), hook{}("SET.difference"), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortT{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortT{}), Lblr{}(Y0:SortT{})), Lblr{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblsdiff{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortT{}, Lblr{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

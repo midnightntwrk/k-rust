@@ -26,8 +26,8 @@ computes ([t183-substr-negative-start], kore.k section 11, STRSLICE). So, as the
 state, sub("abc", -1, 2) is "ab", sub("abc", -3, -1) is "" and sub("abc", -1, 5) is "abc". go's rule
 applies at go (no requires) and gives c("ab", "", "abc"), a c-term no rule rewrites: the end is
 {c("ab", "", "abc")} (kk:t06-final-configuration).
-What this control tells. t183-rest-taken answers KK-WAVE0-S2-STR-UNNAMED, kore.k carrying no value
-no sentence names; that is not {c("ab", "", "abc")}.
+What this control tells. t183-rest-taken leaves the three applications residuals (h2Rest), and its
+end {c(sub("abc", -1, 2), sub("abc", -3, -1), sub("abc", -1, 5))} is not {c("ab", "", "abc")}.
 The strict end. Under rest the three values are strings no sentence names, so the strict end is
 open on kk:t183-substr-negative-start, and the default end above follows from the registry's decided
 reading (row substr-negative-start, characters-in-range, kcore/open-points.toml).

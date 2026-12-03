@@ -413,6 +413,7 @@ fn whole_term() -> OracleDeclaration {
 
 fn case(id: &str, initial_state: Pattern, oracles: &[OracleDeclaration]) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state,
         oracles: oracles.to_vec(),
@@ -787,6 +788,7 @@ impl Symmem {
             module: "SYMMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1147,6 +1149,7 @@ impl Guarded {
             module: "GUARDEDMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1304,6 +1307,7 @@ fn counter_campaign<'a>(
         module: "COUNTER",
         observation,
         classify,
+        tickets: None,
         tests,
         budget: BUDGET,
     }
@@ -1613,6 +1617,7 @@ fn timeout_case(want: &dyn Fn(&str) -> bool, visit: &mut dyn FnMut(&Case<'_>)) {
                 module: "ND",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: ExecutionBudget {
                     time: Duration::from_secs(2),

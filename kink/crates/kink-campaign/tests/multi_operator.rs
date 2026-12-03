@@ -86,6 +86,7 @@ fn counter_tests(events: &[kink_native::step_events::StepEventSpec]) -> Vec<Test
     let s = |x| support::app("Lbls", vec![x]);
     vec![
         TestCase {
+            start_readings: Vec::new(),
             id: "counter".into(),
             initial_state: support::initial_state(
                 support::app("Lblcounter", vec![z(), s(s(s(z())))]),
@@ -94,6 +95,7 @@ fn counter_tests(events: &[kink_native::step_events::StepEventSpec]) -> Vec<Test
             oracles: vec![pattern("increment")],
         },
         TestCase {
+            start_readings: Vec::new(),
             id: "choose".into(),
             initial_state: support::initial_state(
                 support::app(
@@ -152,6 +154,7 @@ fn mixed_generations(schedule: ScheduleMode, replay_rows: bool, singles: &'stati
             module: "COUNTER",
             observation: &events,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -369,6 +372,7 @@ fn catalogue_census_for_fixture(
         module: &module,
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests: &[],
         budget: BUDGET,
     };
@@ -688,6 +692,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &events,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -745,6 +750,7 @@ mod kink_tier {
             let validator =
                 NativeValidator::bind(support::load("t13owk.k"), CompileOptions::default());
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "start".into(),
                 initial_state: support::initial_state(
                     support::app("Lblstart", vec![support::int(1)]),
@@ -763,6 +769,7 @@ mod kink_tier {
                 module: "T13OWK",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -825,6 +832,7 @@ mod kink_tier {
                 CompileOptions::default(),
             );
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "symbolic".into(),
                 initial_state: support::initial_state(
                     support::app(
@@ -849,6 +857,7 @@ mod kink_tier {
                 module: "SYMPARTIAL",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };

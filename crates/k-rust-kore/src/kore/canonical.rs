@@ -550,6 +550,35 @@ impl CollectionLaws {
         self.constructors.contains(name)
     }
 
+    /// Whether `name` is a concatenation these laws hold of that commutes (`SET.concat`,
+    /// `MAP.concat`) or not (`LIST.concat`); `None` where it is no such concatenation.
+    #[must_use]
+    pub fn concatenation_commutes(&self, name: &str) -> Option<bool> {
+        self.concatenations
+            .get(name)
+            .map(|concatenation| concatenation.commutative)
+    }
+
+    /// Whether `unit` is a unit symbol of the sort of `concatenation`, a concatenation these laws
+    /// hold of: the identity of that concatenation (kk:t34-collection-values [ruling.kore]
+    /// (2)(b)).
+    #[must_use]
+    pub fn is_unit_of(&self, concatenation: &str, unit: &str) -> bool {
+        self.concatenations
+            .get(concatenation)
+            .is_some_and(|concatenation| concatenation.units.contains(unit))
+    }
+
+    /// Whether `element` is an element symbol of the sort of `concatenation`, a concatenation
+    /// these laws hold of, at its hook's arity: the collection of one item (one binding, for a
+    /// MAP) (kk:t34-collection-values [ruling.kore] (2)).
+    #[must_use]
+    pub fn is_element_of(&self, concatenation: &str, element: &str) -> bool {
+        self.concatenations
+            .get(concatenation)
+            .is_some_and(|concatenation| concatenation.elements.contains(element))
+    }
+
     /// An application, at any depth of `pattern`, of a SET or MAP concatenation of these laws
     /// whose operands certainly overlap, where there is one: among the operands of its maximal
     /// nest, two applications of an element symbol of its sort ([`CollectionLaws`]) that are

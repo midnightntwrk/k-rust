@@ -31,7 +31,10 @@
 //! different `BYTES` constants, hashed under their own tag only where they part, so that adding
 //! the field left every agreeing symbol's digest as it was. Each attribute has its own tag. The
 //! attributes include the facts the definition's written sentences state of the
-//! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value,
+//! symbol ([`StatedSymbolFacts`](crate::term::StatedSymbolFacts)): whether it has one value
+//! (at every instance, and the instances an F1 sentence is written at where those add a fact:
+//! not for a symbol that has one value at every instance without them, as a sort injection
+//! has, so that its F1 at each subsort pair is left out),
 //! whether it is one way, and whether a sentence states it apart from each symbol the finding
 //! applies, its apartness from symbols the finding does not apply being left out, as a
 //! constructor added to a sort would otherwise change the name of every finding about its
@@ -506,6 +509,26 @@ impl Writer {
                 .as_deref(),
         );
         self.number(b'f', u64::from(stated.one_value()));
+        // The instances at which an F1 written at less than every instance states one value,
+        // hashed under their own tag only where some is written (a count, then each instance's
+        // sorts), so that the digest of a symbol with none is the one before they were read.
+        // Only where they add a fact: a symbol that has one value at every instance without them
+        // (`SymbolAttributes::one_value_without_instance_sentences`: a sort injection, a
+        // `function{}()` beside `total{}()`, a symbol with an F1 written at every instance)
+        // answers every step as it would with none, so they state nothing a name must follow.
+        // A kompiled text writes one such F1 for `inj` at each subsort pair; hashing them would
+        // rename every finding that applies `inj` at an edit that adds or drops a subsort
+        // anywhere, with no judgement changed.
+        let instances = stated.one_value_instances();
+        if !instances.is_empty() && !attributes.one_value_without_instance_sentences() {
+            self.number(b'I', instances.len() as u64);
+            for instance in instances {
+                self.number(b'I', instance.len() as u64);
+                for sort in instance {
+                    self.text(b'I', &externalize::sort(sort).to_string());
+                }
+            }
+        }
         self.number(b'f', u64::from(stated.one_way()));
         self.number(b'f', symbols.len() as u64);
         for other in symbols {
@@ -558,7 +581,10 @@ mod tests {
     use sha2::Digest as _;
 
     use super::Writer;
-    use crate::{smt::SmtType, term::SymbolAttributes};
+    use crate::{
+        smt::SmtType,
+        term::{FunctionType, Sort, StatedSymbolFacts, SymbolAttributes, SymbolType},
+    };
 
     /// The hash of one symbol's attributes as [`Writer::finish`] writes them.
     fn hash(attributes: &SymbolAttributes) -> [u8; 32] {
@@ -586,5 +612,69 @@ mod tests {
 
         assert_eq!(hash(&hook_none), hash(&hook_none.clone()));
         assert_eq!(hash(&plain), hash(&SymbolAttributes::constructor()));
+    }
+
+    /// `attributes` with the facts `one_value` (F1 at every instance) and, where `at_instance`,
+    /// an F1 written at the instance `{SortInt{}}` only.
+    fn stated(
+        attributes: &SymbolAttributes,
+        one_value: bool,
+        at_instance: bool,
+    ) -> SymbolAttributes {
+        let instances = if at_instance {
+            BTreeSet::from([vec![Sort::simple("SortInt")]])
+        } else {
+            BTreeSet::new()
+        };
+        attributes.clone().with_stated_facts(
+            StatedSymbolFacts::new(one_value, false, BTreeSet::new())
+                .with_one_value_instances(instances),
+        )
+    }
+
+    /// Whether an F1 written at one instance changes the hash of `attributes`.
+    fn instance_hashed(attributes: &SymbolAttributes, one_value: bool) -> bool {
+        hash(&stated(attributes, one_value, true)) != hash(&stated(attributes, one_value, false))
+    }
+
+    /// An F1 written at less than every instance is hashed where it adds a fact: at a partial
+    /// function, a plain symbol, a function whose one value rests on `functional{}()` alone and a
+    /// declared constructor whose at most one value rests on a reading, each of which it gives
+    /// one value there with nothing asked. It is not hashed where the symbol has one value at
+    /// every instance without it: a sort injection (the F1 kompile writes at each subsort pair),
+    /// a `function{}()` beside `total{}()`, a symbol with an F1 written at every instance. The
+    /// contrast pairs differ only in what gives the one value.
+    #[test]
+    fn an_instance_f1_is_hashed_only_where_it_adds_a_fact() {
+        let typed = |symbol_type: SymbolType| {
+            let mut attributes = SymbolAttributes::constructor();
+            attributes.set_symbol_type(symbol_type);
+            attributes.with_declared_function(true)
+        };
+        let partial = typed(SymbolType::Function(FunctionType::Partial));
+        let mut plain = SymbolAttributes::constructor();
+        plain.set_symbol_type(SymbolType::Plain);
+        let total = typed(SymbolType::Function(FunctionType::Total));
+        let mut functional_alone = total.clone();
+        functional_alone.functional_axiom_alone = true;
+        let declared_constructor = SymbolAttributes::constructor();
+        let mut injection = SymbolAttributes::constructor().declaration();
+        injection.declared_constructor = false;
+        let injection = SymbolAttributes::from(injection);
+
+        for adds in [&partial, &plain, &functional_alone, &declared_constructor] {
+            assert!(!adds.one_value_without_instance_sentences(), "{adds:?}");
+            assert!(instance_hashed(adds, false), "{adds:?}");
+        }
+        for redundant in [&injection, &total] {
+            assert!(
+                redundant.one_value_without_instance_sentences(),
+                "{redundant:?}"
+            );
+            assert!(!instance_hashed(redundant, false), "{redundant:?}");
+        }
+        // An F1 at every instance gives the partial function one value at each, so one written
+        // at an instance adds nothing beside it.
+        assert!(!instance_hashed(&partial, true));
     }
 }

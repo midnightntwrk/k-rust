@@ -1,0 +1,79 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2136-t332fix-q-at-unnamed-int.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1940-kdv2-t332-odd-terms-only's (kk:t332-ovl-fun-lhs-int's text as kompile writes it,
+#   without the configuration cells), with a total function g at () : Int that no equation names, its
+#   one-value fact written (\exists Val. Val = g(), the form of kk:t14-total-no-equation's kore.txt:50),
+#   and without Pgm's no-junk sentence (below). So: Exp with Int below it, the constructor production
+#   dblExp at (Exp) : Exp and its more specific overload, the total function dblInt at (Int) : Int,
+#   their overload axiom dblExp(inj{Int, Exp}(K0)) = inj{Int, Exp}(dblInt(K0)), dblInt's equation
+#   dblInt(I) = 2 *Int I, Exp's no-junk axiom naming dblExp and inj{Int, Exp} alone, dblExp's
+#   same-constructor axiom, run and done at Pgm with their one-value, same-constructor and apart axioms,
+#   and the two rewrite axioms at Pgm: (1) run(dblExp(V)) => done(0), and (2) run(W) => done(1) with
+#   owise{}(). The start is T = run(inj{Int, Exp}(g())): a pattern of the overload family's constructor
+#   against a term of Exp that is no injected literal.
+#   What is stated of T. g() is exactly one integer, and the text names none (kk:t14-total-no-equation,
+#   settled: its one-value fact is written, so kk:t13-fn-no-equation's point is not met); run, inj and
+#   g being one value each, T is one element. dblExp(inj(i)) = inj(dblInt(i)) = inj(2 *Int i) at every
+#   integer i (kk:t332-ovl-fun-lhs-int (1), the restriction, which nothing in this shape opposes,
+#   kk:t331-ovl-fun-lhs (2); kk:t11-eq-applies; domains.md:1232). (2) is tried at T only where (1) does
+#   not apply (kk:t04-rule-priority-owise), and (1) applies where T is within the union of
+#   run(dblExp(V))'s instances, \exists V. run(dblExp(V)) (kk:t02-step-successors). Where g() is even,
+#   V = inj(g() / 2) is such an instance; where it is odd, no injected integer is, and whether another
+#   element of Exp is, is t332's point (3). So the sentences bear on the fact: under terms-only it is
+#   exactly that g() is even. They do not decide it: a model where g() = 2 and one where g() = 3 satisfy
+#   every sentence of the text (no sentence but the one-value fact applies g), and in the first (1)
+#   applies at T and in the second (under terms-only) it does not. The fact is one the theory does not
+#   decide, kind (ii) of kk:t423-unstated-fact-conditional-end (6), and (7)'s limit is not met: T is one
+#   element, and each right side, done(0) and done(1), one element (done's one-value axiom, 0 and 1
+#   domain values), holding no variable of its left side.
+#   The finals (k-rust-a8's rulings of 2026-11-30, CONDEND2 and CUTVAR; ../SCHEMA.md 2.3, W1 and W2). In
+#   each model T is within the instances' union or shares no element with it. Within: (1) applies and
+#   T steps to done(0); done(0) is apart from every run-term (the written \not of done and run), so no
+#   left side holds it, and it is final (kk:t06-final-configuration) under W2's predicate, the start
+#   meets the left side with V bound by \exists: \and(done(0), \ceil(\and(run(inj(g())), \exists V.
+#   run(dblExp(V))))), the inner \and's operands in A4's order (an application before \exists).
+#   Outside: (1) does not apply, (2) does, and the cut state steps to done(1), final for the same
+#   reason, under the cut carried past the step: \and(done(1), \not(\ceil(\and(run(inj(g())), \exists V.
+#   run(dblExp(V)))))). The binder is written \exists{SortPgm{}}, the state's sort; the normal form
+#   renames the variable (VarAlpha0), as kore.k's end writer does. In every model the finals are the
+#   union of the two, and neither pattern holds \next, \rewrites or \mu (t423 (5)).
+#   The strict end. t332's two readings differ in which models the text has (whether Exp holds an
+#   element outside the injected integers), not in what the two patterns denote in a model: under
+#   terms-only the condition is g()'s evenness, under rest each interpretation's, and in every model of
+#   either the list denotes the finals. So t332's point does not part the end here, and no other
+#   entry's point is met (t331, t11, t14, t02, t04 and t06 are settled): the end is the two finals, the
+#   strict [[end]] below.
+#   Why Pgm's no-junk sentence is left out. kompile writes it (c1940's text holds it), and kore.k
+#   counts it a sentence no reader takes; it applies run, which the left side and T apply, so section
+#   5b keeps the ticket on its account whatever the overload sentences' standing (rule
+#   [t423-condnf-unread]; k-rust-a8's ruling of 2026-11-30, SPLITGATE2; c99's no-junk \or is that kind).
+#   Without it the control asks what it is for, below. Leaving it out removes no fact the end reads: it
+#   states that every element of Pgm is a done-term or a run-term, and the finals are done-terms in
+#   every model either way.
+#   What this control tells. Since T332READ step 4b kore.k counts the overload axiom and Exp's no-junk
+#   sentence read (kore.k section 3b, ovlInvSens) where the record decides every injected literal, and
+#   its matcher reads them at an injected literal only (rules [t332-overload-preimage] and
+#   [t332-terms-only]). T's argument inj(g()) is no injected literal (ovlCaseBy's invOff), so the match
+#   of run(dblExp(V)) against T is the general rule's, the unstated fact's ticket, and with no unread
+#   sentence bearing section 5b splits on it ([t423-condnf-var-split], [t423-condnf-var-cut-steps]) and
+#   writes the two finals above (krust krun of the T332FIX branch's kore.k plus answer.ts, 2026-11-30).
+#   The split is right here because the sentences bear on the fact without deciding it: the list it
+#   writes drops nothing they state. On main's kore.k and before step 4b the overload axiom was counted
+#   unread and the answer was KK-WAVE0-L3-UNSTATED (measured the same day). A reader that took the
+#   sentences as deciding the fact, inverting dblInt as if g() were even, or reading terms-only as
+#   making every non-literal argument apart, would end {done(0)} or {done(1)} bare. A term whose value
+#   the sentences do decide but that is no literal, as run(inj(dblInt(g()))), whose argument is
+#   inj(2 *Int g()), does not reach the match: kore.k answers KK-WAVE0-S2-HOOK-ARG at INT.mul's
+#   non-literal operand first (measured the same day), so no control pins the split there.
+
+[inputs]
+DEF = { "$file" = "c2136-t332fix-q-at-unnamed-int.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2136-T332FIX-Q-AT-UNNAMED-INT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LbldblExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortPgm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblrun\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LbldblExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

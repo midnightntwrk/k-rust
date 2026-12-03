@@ -26,8 +26,9 @@ form no-model, its point (3): the list of one element is not the list of none; k
 The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
 kore.k decides only the sentences of kk:t34-collection-values [ruling.kore] (2)(b)'s forms against the
 hook (ccKeep, section 9, HOOKEQC); this one is of none of them (its right side is not its variable), so
-it stays on concat's list, and the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (plainHook,
-section 12) under an expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values. The
+it stays on concat's list; since HOOKEQ4 hlKeep (section 9) reads it at K the list of the item 0, a
+witness, and the run answers nomodel(kk:t340-hook-eq-values) (before, the interim ticket
+KK-WAVE0-S2-HOOK-EQ under an expectation waiver in native/FLOW.toml). The
 sentence's other side, unit(), applies unit too, so unit's list holds it as well; the run never applies
 unit, the frame taking elem(2).
 What this control kills. hook-eq-coll-unit-left-unchecked (MUTATIONS.toml) takes a sentence of the left
@@ -37,4 +38,4 @@ b(1, elem(2)) where the text has no model.
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

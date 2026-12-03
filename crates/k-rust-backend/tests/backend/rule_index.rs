@@ -20,8 +20,30 @@ fn definition() -> BackendDefinition {
     definition_with("")
 }
 
+/// The K-shaped index fixture: [`index_syntax`] with kompile's F2/F3 sentences, so its
+/// constructors are apart and injective by written sentences and the index drops by them.
 fn definition_with(extra_axioms: &str) -> BackendDefinition {
-    let syntax = parse_definition(
+    BackendDefinition::internalize(
+        &super::support::with_constructor_axioms(index_syntax(extra_axioms)),
+        "MAIN",
+    )
+    .expect("index definition should internalize")
+}
+
+/// The index fixture with F3 for `top` and `<k>` only: the path to the `<k>` head is decomposed
+/// by written sentences, and the heads `A` and `B` are apart by `constructor{}()` alone.
+fn bare_definition_with(extra_axioms: &str) -> BackendDefinition {
+    BackendDefinition::internalize(
+        &super::support::with_constructor_axioms_of(index_syntax(extra_axioms), |name| {
+            matches!(name, "top" | "Lbl'-LT-'k'-GT-'")
+        }),
+        "MAIN",
+    )
+    .expect("index definition should internalize")
+}
+
+fn index_syntax(extra_axioms: &str) -> k_rust_kore::kore::ast::Definition {
+    parse_definition(
         &(r#"[]
         module MAIN
           sort SortK{} []
@@ -81,8 +103,7 @@ fn definition_with(extra_axioms: &str) -> BackendDefinition {
             + extra_axioms
             + "endmodule []"),
     )
-    .expect("index definition should parse");
-    BackendDefinition::internalize(&syntax, "MAIN").expect("index definition should internalize")
+    .expect("index definition should parse")
 }
 
 fn old_candidates<'a>(
@@ -337,17 +358,21 @@ fn next_item_rule(label: &str, next: &str) -> String {
     )
 }
 
-fn next_item_definition() -> BackendDefinition {
-    definition_with(
-        &(next_item_rule("then-A", "A{}()")
-            + &next_item_rule("then-B", "B{}()")
-            + &next_item_rule("then-f", "f{}()")),
-    )
+/// The next-item rules, with kompile's F2/F3 where `written`, else with F3 for the path only.
+fn next_item_definition(written: bool) -> BackendDefinition {
+    let rules = next_item_rule("then-A", "A{}()")
+        + &next_item_rule("then-B", "B{}()")
+        + &next_item_rule("then-f", "f{}()");
+    if written {
+        definition_with(&rules)
+    } else {
+        bare_definition_with(&rules)
+    }
 }
 
 #[test]
 fn indexes_the_item_after_the_k_sequence_head() {
-    let definition = next_item_definition();
+    let definition = next_item_definition(true);
     let then_a = |head: &str, next: &str| {
         internal_term(
             &definition,
@@ -384,6 +409,88 @@ fn filtering_keeps_priority_and_declaration_order() {
     );
 }
 
+/// The recording path of the index pre-filter. The rule `B-only` is apart from a subject whose
+/// `<k>` head is `A` in every reading of kk:t396-ctor-attribute-alone: by kompile's F2, and in
+/// [`bare_definition_with`] (no F2 for `A`, `B`) because no sentence equates them (t396 (4)),
+/// so the index drops it in both. The contrast is the cause: the rule `cell-only`, whose head
+/// `cell(B, B)` is of a constructor carrying `unit{}()`, is apart from `A` only under
+/// `no-confusion`, which the default `constructors-unless-equated` does not state (t396 (11),
+/// ruling a8), so the index keeps it and the matcher decides it: a strict scope stops at
+/// kk:t396, a default scope records `constructors-unless-equated` and leaves the match
+/// undecided.
+#[test]
+fn the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribute() {
+    use k_rust_backend::{
+        matching::UndecidedReason,
+        open_point::{OpenPoint, ReadingMode, ReadingScope},
+    };
+    let ids = |definition: &BackendDefinition| {
+        candidate_ids(definition, &indexed(definition, "A{}()"))
+    };
+    assert_eq!(ids(&definition()), ["A-first", "A-second", "wild"]);
+    assert_eq!(
+        ids(&bare_definition_with("")),
+        ["A-first", "A-second", "wild"]
+    );
+    let definition = bare_definition_with(
+        r#"
+          symbol cell{}(SortKItem{}, SortKItem{}) : SortKItem{} [constructor{}(), unit{}(A{}())]
+          axiom{} \rewrites{SortGeneratedTopCell{}}(
+            \and{SortGeneratedTopCell{}}(
+              top{}(Lbl'-LT-'k'-GT-'{}(kseq{}(cell{}(B{}(), B{}()), dotk{}()))),
+              \top{SortGeneratedTopCell{}}()
+            ),
+            top{}(Lbl'-LT-'k'-GT-'{}(kseq{}(A{}(), dotk{}())))
+          ) [label{}("cell-only"), priority{}("50")]
+        "#,
+    );
+    assert_eq!(
+        ids(&definition),
+        ["A-first", "A-second", "wild", "cell-only"]
+    );
+    let subject = indexed(&definition, "A{}()");
+    let b_only = old_candidates(&definition, &TermIndex::Symbol(Name::from("top")))
+        .into_iter()
+        .find(|stored| stored.attributes.label.as_deref() == Some("cell-only"))
+        .expect("cell-only is stored")
+        .rule
+        .clone();
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result =
+            match_terms_in_definition(MatchMode::Rewrite, &definition, &b_only.lhs, &subject);
+        assert!(
+            matches!(
+                result,
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+            ),
+            "{result:?}"
+        );
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &b_only.lhs, &subject);
+    assert!(
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+        ),
+        "{result:?}"
+    );
+    let readings = scope
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        readings,
+        [("constructor-attribute-meaning", "constructors-unless-equated")]
+    );
+}
+
 proptest! {
     #[test]
     fn indexed_candidates_equal_the_old_sequence_filtered_by_coverage(use_a in any::<bool>()) {
@@ -402,8 +509,9 @@ proptest! {
     fn every_filtered_rigid_next_item_would_have_failed_matching(
         head_a in any::<bool>(),
         next in prop::sample::select(vec!["A{}()", "B{}()", "f{}()"]),
+        written in any::<bool>(),
     ) {
-        let definition = next_item_definition();
+        let definition = next_item_definition(written);
         let head = if head_a { "A{}()" } else { "B{}()" };
         let subject = internal_term(
             &definition,
@@ -426,8 +534,11 @@ proptest! {
     }
 
     #[test]
-    fn every_filtered_rigid_head_would_have_failed_matching(use_a in any::<bool>()) {
-        let definition = definition();
+    fn every_filtered_rigid_head_would_have_failed_matching(
+        use_a in any::<bool>(),
+        written in any::<bool>(),
+    ) {
+        let definition = if written { definition() } else { bare_definition_with("") };
         let subject = indexed(&definition, if use_a { "A{}()" } else { "B{}()" });
         let subject_index = subject_index(&definition, &subject);
         for stored in old_candidates(&definition, &term_index(&subject)) {
@@ -522,7 +633,8 @@ fn overload_definition_with(app_attributes: &str) -> BackendDefinition {
             + "endmodule []"),
     )
     .expect("overload definition should parse");
-    BackendDefinition::internalize(&syntax, "MAIN").expect("overload definition should internalize")
+    BackendDefinition::internalize(&super::support::with_constructor_axioms(syntax), "MAIN")
+        .expect("overload definition should internalize")
 }
 
 /// Subject heads: a constructor outside every overload, an `app` redex of the overload equation,
@@ -681,8 +793,9 @@ const SHAPE_RULE_CONJUNCTIONS: [&str; 5] = [
     r"\and{SortKItem{}}(inj{SortS1{}, SortKItem{}}(h1{}()), inj{SortVal{}, SortKItem{}}(appv{}(v{}(), v{}())))",
 ];
 
-fn shape_definition() -> BackendDefinition {
-    let rule = |label: String, contents: String| {
+/// The text of [`shape_definition`], parsed.
+fn shape_syntax() -> k_rust_kore::kore::ast::Definition {
+    let rule =|label: String, contents: String| {
         format!(
             r#"axiom{{}} \rewrites{{SortGeneratedTopCell{{}}}}(
                 \and{{SortGeneratedTopCell{{}}}}(
@@ -735,7 +848,7 @@ fn shape_definition() -> BackendDefinition {
     .iter()
     .map(|(sub, sup)| subsort(sub, sup))
     .collect::<String>();
-    let syntax = parse_definition(
+    parse_definition(
         &(r#"[]
         module MAIN
           sort SortK{} []
@@ -803,35 +916,148 @@ fn shape_definition() -> BackendDefinition {
             + &rules
             + "endmodule []"),
     )
-    .expect("shape definition should parse");
-    BackendDefinition::internalize(&syntax, "MAIN").expect("shape definition should internalize")
+    .expect("shape definition should parse")
+}
+
+/// The shape fixture as kompile writes it, with its F2/F3 sentences.
+fn shape_definition() -> BackendDefinition {
+    BackendDefinition::internalize(
+        &super::support::with_constructor_axioms(shape_syntax()),
+        "MAIN",
+    )
+        .expect("shape definition should internalize")
 }
 
 /// Every rule the index drops for a subject fails to match it, over every pair of item shapes
 /// at the `<k>` head and after it, on both sides.
 #[test]
 fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
+    use super::support::with_constructor_axioms_of;
+    // Kompile-shaped: every constructor apart and injective by written sentences. The index
+    // keeps a candidate the keys alone (`CellIndex::covers` per cell) drop only where the keys
+    // differ on a ground no sentence writes and no reading-free fact gives, which the matcher,
+    // not the index, decides: a constructor against a domain value or a collection of its sort
+    // (kk:t396's point, AttributeOnly), or against a function or anywhere head (ruling a8,
+    // withheld naming its entry). Any other kept separation would be a selectivity defect. A
+    // rule item `\and(inj(a1), inj(b1))`, two constructors a written F2 states apart, denotes
+    // nothing (`HeadRoot::Empty`), so its candidates are dropped, and each fails to match. In
+    // this fixture every subject key the keys alone separate from a rule's is a constructor,
+    // a value or a collection the rule's constructor key is apart from by a written sentence,
+    // so the index keeps nothing beyond the keys.
     let definition = shape_definition();
-    let mut dropped = 0;
+    let (dropped, _) = item_shape_drops(&definition);
+    assert!(dropped > 1000, "only {dropped} dropped candidates");
+    let (kept, other) = item_shape_kept_separations(&definition);
+    assert!(other.is_empty(), "kept for no named ground: {kept:?}, first: {other:?}");
+    assert_eq!(
+        kept,
+        std::collections::BTreeMap::new(),
+        "the separations a kompiled text's index keeps, by ground"
+    );
+    // Written F3 on the path only: the heads have no written F2, but no sentence equates them,
+    // so they are apart in every reading of kk:t396 (t396 (4)) and the index drops them too,
+    // keeping none for the attribute. A head the default states nothing of is kept and left to
+    // the matcher
+    // (`the_index_keeps_a_rule_apart_from_the_subject_only_by_the_constructor_attribute`).
+    let path_only = BackendDefinition::internalize(
+        &with_constructor_axioms_of(shape_syntax(), |name| {
+            matches!(name, "top" | "Lbl'-LT-'k'-GT-'")
+        }),
+        "MAIN",
+    )
+    .expect("shape definition should internalize");
+    let (dropped, attribute_kept) = item_shape_drops(&path_only);
+    assert!(dropped > 1000, "only {dropped} dropped candidates");
+    assert_eq!(attribute_kept, 0, "{dropped} dropped");
+}
+
+/// The separations the index keeps over every pair of item shapes where the keys alone would
+/// drop the candidate, counted by the ground each rests on, and the first few that rest on no
+/// named ground (rule label, subject head and next item, separation).
+fn item_shape_kept_separations(
+    definition: &BackendDefinition,
+) -> (std::collections::BTreeMap<String, usize>, Vec<String>) {
+    use k_rust_backend::rule::KeptSeparation;
+    let mut kept = std::collections::BTreeMap::new();
+    let mut other = Vec::new();
     for head in SHAPE_ITEMS {
         for next in SHAPE_ITEMS {
             let head = head.replace("VAR", "SUBJECTHEAD");
             let next = next.replace("VAR", "SUBJECTNEXT");
             let subject = internal_term(
-                &definition,
+                definition,
                 &format!(
                     "top{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({head}, kseq{{}}({next}, dotk{{}}()))))"
                 ),
             );
-            let subject_index = subject_index(&definition, &subject);
-            for stored in old_candidates(&definition, &term_index(&subject)) {
+            let subject_index = subject_index(definition, &subject);
+            let [cell] = subject_index.cell_keys() else {
+                panic!("the shape subject is keyed by one <k> cell");
+            };
+            for stored in old_candidates(definition, &term_index(&subject)) {
+                if !stored.index.covers(&subject_index) {
+                    continue;
+                }
+                for separation in stored.index.kept_separations(cell) {
+                    let name = match &separation {
+                        KeptSeparation::ConstructorAgainstValue => {
+                            "kk:t396 constructor against a value".to_owned()
+                        }
+                        KeptSeparation::ConstructorAgainstUnvaluedHead(case) => {
+                            format!("a8 {}", case.entry())
+                        }
+                        _ => {
+                            if other.len() < 10 {
+                                other.push(format!(
+                                    "{} for <k> {head} ~> {next}: {separation:?}",
+                                    stored.attributes.label.as_deref().unwrap_or("?"),
+                                ));
+                            }
+                            "other".to_owned()
+                        }
+                    };
+                    *kept.entry(name).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    (kept, other)
+}
+
+/// The candidates the index drops over every pair of item shapes, each asserted to fail to
+/// match, and the candidates the keys alone would drop that the index keeps.
+fn item_shape_drops(definition: &BackendDefinition) -> (usize, usize) {
+    let mut dropped = 0;
+    let mut attribute_kept = 0;
+    for head in SHAPE_ITEMS {
+        for next in SHAPE_ITEMS {
+            let head = head.replace("VAR", "SUBJECTHEAD");
+            let next = next.replace("VAR", "SUBJECTNEXT");
+            let subject = internal_term(
+                definition,
+                &format!(
+                    "top{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}({head}, kseq{{}}({next}, dotk{{}}()))))"
+                ),
+            );
+            let subject_index = subject_index(definition, &subject);
+            for stored in old_candidates(definition, &term_index(&subject)) {
+                let keys_cover = subject_index.cell_keys().iter().any(|cell| {
+                    stored.index.cells().len() == cell.cells().len()
+                        && stored
+                            .index
+                            .cells()
+                            .iter()
+                            .zip(cell.cells())
+                            .all(|(rule, subject)| rule.covers(subject))
+                });
                 if stored.index.covers(&subject_index) {
+                    attribute_kept += usize::from(!keys_cover);
                     continue;
                 }
                 dropped += 1;
                 let result = match_terms_in_definition(
                     MatchMode::Rewrite,
-                    &definition,
+                    definition,
                     &stored.lhs,
                     &subject,
                 );
@@ -843,8 +1069,7 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
             }
         }
     }
-    // The index drops something for most subjects; a vacuous pass would drop nothing.
-    assert!(dropped > 1000, "only {dropped} dropped candidates");
+    (dropped, attribute_kept)
 }
 
 /// The rule `head-6`, whose `<k>` head is the hookless literal `2` (`SortInt` has no hook in
@@ -853,14 +1078,23 @@ fn every_rule_the_index_drops_fails_to_match_for_every_item_shape() {
 /// which the index takes in no mode. The matcher answers the point: a strict scope stops there
 /// and the match is undecided, a default-mode scope reads `distinct-elements`, records it, and
 /// the match fails. The contrast is the hooked `SortHInt` pair, `head-21` (`2`) against `1`: the
-/// index drops it, and the matcher refutes it in both modes with no reading.
+/// index drops it, and the matcher refutes it in both modes with no reading. The definition
+/// holds kompile's injectivity sentences for `top` and `<k>`, which the match decomposes above
+/// the literals, so the refutation rests on the literals alone and reads nothing of
+/// kk:t396-ctor-attribute-alone.
 #[test]
 fn the_index_keeps_a_rule_apart_from_the_subject_only_at_hookless_literals() {
     use k_rust_backend::{
         matching::UndecidedReason,
         open_point::{OpenPoint, ReadingMode, ReadingScope},
     };
-    let definition = shape_definition();
+    let definition = BackendDefinition::internalize(
+        &super::support::with_constructor_axioms_of(shape_syntax(), |name| {
+            matches!(name, "top" | "Lbl'-LT-'k'-GT-'")
+        }),
+        "MAIN",
+    )
+    .expect("shape definition should internalize");
     let subject_at = |item: &str| {
         internal_term(
             &definition,
@@ -899,7 +1133,10 @@ fn the_index_keeps_a_rule_apart_from_the_subject_only_at_hookless_literals() {
             ),
             "{result:?}"
         );
-        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
+        );
     }
     {
         let scope = ReadingScope::enter(ReadingMode::Default);
@@ -996,7 +1233,7 @@ fn thread_map_definition() -> BackendDefinition {
         endmodule []"#,
     )
     .expect("thread-map definition should parse");
-    BackendDefinition::internalize(&syntax, "MAIN")
+    BackendDefinition::internalize(&super::support::with_constructor_axioms(syntax), "MAIN")
         .expect("thread-map definition should internalize")
 }
 

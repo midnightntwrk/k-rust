@@ -1,0 +1,32 @@
+[]
+module C4520-CRITPAIR5-T30-ABSENCE-AGAINST-VOID-HOLDS
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
+  // Int's domain here by its sort hook
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  // T is Set's domain by its sort hook, its element symbol declared at (KItem)
+  hooked-sort SortT{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("SET.Set"), unit{}(Lblunit{}())]
+  symbol Lbla{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortKItem{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblunit{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  // every a-term and every b-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortKItem{}, K1:SortT{}))) [functional{}()]
+  // a(X) and a(Y) are one element only where X and Y are one set
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortT{}), Lbla{}(Y0:SortT{})), Lbla{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  // no element is both an a-term and a b-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortT{}), Lblb{}(Y0:SortKItem{}, Y1:SortT{}))) [constructor{}()]
+  // two ground sentences, each side with no value: the concatenation of the set of 1 with itself (no
+  // value) passed as the left argument of a further concatenation with the set of 2, said to be the
+  // concatenation of the set of 1 with itself; and the same equality with its sides swapped
+  axiom{R} \equals{SortT{}, R} (Lblconcat{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("1"))), Lblelem{}(\dv{SortKItem{}}("2"))), Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("1")))) []
+  axiom{R} \equals{SortT{}, R} (Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("1"))), Lblconcat{}(Lblconcat{}(Lblelem{}(\dv{SortKItem{}}("1")), Lblelem{}(\dv{SortKItem{}}("1"))), Lblelem{}(\dv{SortKItem{}}("2")))) []
+  // a(SetItem(X) S) steps to b(X, S): one element pattern beside one frame variable
+  axiom{} \rewrites{SortS{}} (Lbla{}(Lblconcat{}(Lblelem{}(X:SortKItem{}), F:SortT{})), Lblb{}(X:SortKItem{}, F:SortT{})) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortKItem{}, X1:SortT{}), Lblb{}(Y0:SortKItem{}, Y1:SortT{})), Lblb{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblelem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortT{}, Lbla{}(X0:SortT{})), \exists{SortS{}}(X0V2:SortKItem{}, \exists{SortS{}}(X1:SortT{}, Lblb{}(X0V2:SortKItem{}, X1:SortT{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

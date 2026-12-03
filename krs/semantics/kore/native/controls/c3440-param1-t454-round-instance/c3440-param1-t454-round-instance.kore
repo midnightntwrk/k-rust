@@ -1,0 +1,27 @@
+[]
+module C3440-PARAM1-T454-ROUND-INSTANCE
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; each width sort's name and nat write one numeral
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort4{} [nat{}("4")]
+  sort Sort8{} [nat{}("8")]
+  sort Sort16{} [nat{}("16")]
+  sort Sort64{} [nat{}("64")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{Sort4{}}, SortM{Sort16{}}, SortM{Sort8{}}, SortM{Sort8{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // roundMInt by its attribute, declared at two sort parameters as the library declares it, function and total
+  hooked-symbol Lblrr{W1, W2}(SortM{W2}) : SortM{W1} [function{}(), total{}(), hook{}("MINT.round"), functional{}()]
+  // go steps to c(rr{Sort4, Sort8}(21p8), rr{Sort16, Sort8}(5p8), rr{Sort8, Sort64}(277p64), rr{Sort8, Sort8}(5p8))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrr{Sort4{}, Sort8{}}(\dv{SortM{Sort8{}}}("21p8")), Lblrr{Sort16{}, Sort8{}}(\dv{SortM{Sort8{}}}("5p8")), Lblrr{Sort8{}, Sort64{}}(\dv{SortM{Sort64{}}}("277p64")), Lblrr{Sort8{}, Sort8{}}(\dv{SortM{Sort8{}}}("5p8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{Sort4{}}, Y1:SortM{Sort16{}}, Y2:SortM{Sort8{}}, Y3:SortM{Sort8{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{Sort4{}}, K1:SortM{Sort16{}}, K2:SortM{Sort8{}}, K3:SortM{Sort8{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{Sort4{}}, X1:SortM{Sort16{}}, X2:SortM{Sort8{}}, X3:SortM{Sort8{}}), Lblc{}(Y0:SortM{Sort4{}}, Y1:SortM{Sort16{}}, Y2:SortM{Sort8{}}, Y3:SortM{Sort8{}})), Lblc{}(\and{SortM{Sort4{}}}(X0:SortM{Sort4{}}, Y0:SortM{Sort4{}}), \and{SortM{Sort16{}}}(X1:SortM{Sort16{}}, Y1:SortM{Sort16{}}), \and{SortM{Sort8{}}}(X2:SortM{Sort8{}}, Y2:SortM{Sort8{}}), \and{SortM{Sort8{}}}(X3:SortM{Sort8{}}, Y3:SortM{Sort8{}}))) [constructor{}()]
+  // each instance applied denotes one element (its one-value sentence at that instance)
+  axiom{R} \exists{R}(Val:SortM{Sort4{}}, \equals{SortM{Sort4{}}, R}(Val:SortM{Sort4{}}, Lblrr{Sort4{}, Sort8{}}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort16{}}, \equals{SortM{Sort16{}}, R}(Val:SortM{Sort16{}}, Lblrr{Sort16{}, Sort8{}}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort8{}}, \equals{SortM{Sort8{}}, R}(Val:SortM{Sort8{}}, Lblrr{Sort8{}, Sort64{}}(K0:SortM{Sort64{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{Sort8{}}, \equals{SortM{Sort8{}}, R}(Val:SortM{Sort8{}}, Lblrr{Sort8{}, Sort8{}}(K0:SortM{Sort8{}}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{Sort4{}}, \exists{SortS{}}(X1:SortM{Sort16{}}, \exists{SortS{}}(X2:SortM{Sort8{}}, \exists{SortS{}}(X3:SortM{Sort8{}}, Lblc{}(X0:SortM{Sort4{}}, X1:SortM{Sort16{}}, X2:SortM{Sort8{}}, X3:SortM{Sort8{}}))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

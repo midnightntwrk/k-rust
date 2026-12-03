@@ -101,7 +101,9 @@ pub use grammar::{GrammarGraph, grammar_graph};
 pub(crate) use may_follow::unifies;
 pub use may_follow::{MayFollow, may_follow};
 
-use k_rust::backend::{AxiomGuardOutput, BackendDiagnosticOutput, BindingsOutput};
+use k_rust::backend::{
+    AxiomGuardOutput, BackendDiagnosticOutput, BindingsOutput, SearchFailureOutput,
+};
 use k_rust::kore::{
     ast::{Pattern, Sentence},
     parser::parse_definition,
@@ -626,9 +628,14 @@ impl SentenceBindings {
     }
 }
 
-/// Whether one leaf leaves its run complete, for observed and unobserved leaves alike.
+/// Whether one leaf leaves its run complete, for observed and unobserved leaves alike. A final
+/// halt whose `cause` is the open point its state's claim stopped at
+/// ([`HaltClass::carries_open_point`], T400-END (C): a strict end at a selected constructor) is
+/// not complete: its state is not shown to be the configurations its term writes, so the run has
+/// not shown its ends.
 fn leaf_complete(
     halt: HaltClass,
+    cause: Option<&SearchFailureOutput<Pattern>>,
     diagnostics: [&[BackendDiagnosticOutput<Pattern>]; 2],
     candidate_diagnostics: &[Vec<BackendDiagnosticOutput<Pattern>>],
 ) -> bool {
@@ -639,13 +646,15 @@ fn leaf_complete(
             | HaltClass::Vacuous
             | HaltClass::CutPoint
             | HaltClass::TerminalRule
-    ) && diagnostics.iter().all(|list| list.is_empty())
+    ) && !(halt.carries_open_point() && cause.is_some())
+        && diagnostics.iter().all(|list| list.is_empty())
         && candidate_diagnostics.iter().all(Vec::is_empty)
 }
 
 fn adapted_complete(leaf: &AdaptedLeaf) -> bool {
     leaf_complete(
         leaf.halt,
+        leaf.cause.as_ref(),
         [&leaf.diagnostics, &leaf.remainder_diagnostics],
         &leaf.candidate_diagnostics,
     )
@@ -654,6 +663,7 @@ fn adapted_complete(leaf: &AdaptedLeaf) -> bool {
 fn unobserved_complete(leaf: &BaselineLeaf) -> bool {
     leaf_complete(
         leaf.halt,
+        leaf.cause.as_ref(),
         [&leaf.diagnostics, &leaf.remainder_diagnostics],
         &leaf.candidate_diagnostics,
     )
@@ -1381,6 +1391,14 @@ mod tests {
         let diagnostic = BackendDiagnosticOutput::UnsupportedHookUnevaluated {
             hook: "TEST.hook".into(),
             reason: "unavailable".into(),
+            resource_bound: false,
+        };
+        let open = SearchFailureOutput::OpenPoint {
+            parameter: Some("constructor-term-value-count".to_owned()),
+            parameters: None,
+            rule: Some("r".to_owned()),
+            term: None,
+            at: Some(k_rust::backend::OpenPointAtOutput::End),
         };
         for halt in HaltClass::ALL {
             let final_leaf = matches!(
@@ -1391,12 +1409,28 @@ mod tests {
                     | HaltClass::CutPoint
                     | HaltClass::TerminalRule
             );
-            assert_eq!(leaf_complete(halt, [&[], &[]], &[]), final_leaf, "{halt:?}");
+            assert_eq!(
+                leaf_complete(halt, None, [&[], &[]], &[]),
+                final_leaf,
+                "{halt:?}"
+            );
+            // T400-END (C): a final halt carrying its state's open point is no complete end.
+            assert_eq!(
+                leaf_complete(halt, Some(&open), [&[], &[]], &[]),
+                final_leaf && !halt.carries_open_point(),
+                "{halt:?}"
+            );
             let diagnosed = std::slice::from_ref(&diagnostic);
-            assert!(!leaf_complete(halt, [diagnosed, &[]], &[]), "{halt:?}");
-            assert!(!leaf_complete(halt, [&[], diagnosed], &[]), "{halt:?}");
             assert!(
-                !leaf_complete(halt, [&[], &[]], &[vec![diagnostic.clone()]]),
+                !leaf_complete(halt, None, [diagnosed, &[]], &[]),
+                "{halt:?}"
+            );
+            assert!(
+                !leaf_complete(halt, None, [&[], diagnosed], &[]),
+                "{halt:?}"
+            );
+            assert!(
+                !leaf_complete(halt, None, [&[], &[]], &[vec![diagnostic.clone()]]),
                 "{halt:?}: a diagnosed candidate, such as a cut point's proposed step"
             );
         }

@@ -1,0 +1,16 @@
+[]
+module C3461-NONGROUND-START-IS-FINAL
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} []
+  symbol Lblwrap{}(SortT{}) : SortP{} []
+  symbol Lblbox{}(SortT{}) : SortP{} []
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblwrap{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblbox{}(K0:SortT{}))) []
+  // no element is both a wrap-term and a box-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblwrap{}(X0:SortT{}), Lblbox{}(X1:SortT{}))) []
+  // r: wrap(X) => box(X)
+  axiom{} \rewrites{SortP{}} (Lblwrap{}(X:SortT{}), Lblbox{}(X:SortT{})) []
+endmodule []

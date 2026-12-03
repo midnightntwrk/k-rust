@@ -1,0 +1,72 @@
+id = "t834-json2string-object-non-entry"
+kind = "text"
+family = "strings"
+subject = "JSON2String (hook(JSON.json2string), function, not total) at an object of the JSON sort that holds a value that is no entry, JSON2String({ 1 }): the JSONObject of the one-item JSONs whose item is the Int 1. json.md:35-37 states that any term of the unextended sort can be converted to a String; json.md:8-12 that the hooks convert to the actual syntax of JSON, whose objects hold members, each a name and a value. kk:t795-json2string-non-json-term (6) names this term as not ruled there."
+rests_on = ["kk:t795-json2string-non-json-term", "kk:t475-json-string-conversions", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/json.md:43 (K 7.1.337)", quote = "syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''A bare line number is a line of json.md.
+What is stated, under every reading.
+(1) The term. JSONObject is "{" JSONs "}" (26), JSONs a list of JSON separated by "," (21), and an Int is a JSON (24). So { 1 } is a term of the unextended sort, an object whose one item is the Int 1, no entry (an entry is JSONKey ":" JSON, 25). It is a term no user extension made (35-36), so 35-37 speaks of it.
+(2) JSON's objects. RFC 8259's grammar of an object is begin-object, zero or more members separated by value-separator, and end-object, and a member is a string, a name-separator and a value (external_quote[0]): every item of an object is a name/value pair. So no JSON text of RFC 8259 is an object one of whose items is a value alone. This is read for RFC 8259 only; ECMA-404's 2nd edition, read by kk:t475-json-string-conversions, was not read for this entry's grammar of objects, and RFC 4627 and RFC 7159 are unread (specs/SPECS.toml).
+(3) The point is kk:t795-json2string-non-json-term's question at another term. That entry rules the two steps under which 35-37 and 8-12 contest each other: (4)(a), that a term converts to the JSON form its constructor stands for, here an object to an object whose members are its items; and (4)(b), that 8-12 states at every term that each value of JSON2String is a string of JSON's syntax. By (2) an object holding the item 1 stands for no JSON object, as Infinity stands for no JSON number there. Where (4)(a) or (4)(b) is reversed nothing contests 35-37, which gives one string no sentence names; where both hold the two sentences give incompatible meanings at { 1 }. kk:t795-json2string-non-json-term leaves both steps undecided, and this entry reads no sentence that decides them at an object: the parenthesis of 9-10 names strings, integers and floats as where the sort's syntax differs from JSON's, and says nothing of objects. So the point is open, with one reading per sentence that holds.
+(4) What a reader of the object rules of kk:t475-json-string-conversions might take for an answer is none: that entry's statement speaks of the terms for which JSON's syntax has a string, an entry inside an object among them, and { 1 } is not one by (2). Reading { 1 } as an object with its non-entry item left out, or as the array [ 1 ], would name a string no sentence names, so neither is a reading.
+(5) The class. The same holds at an object any of whose items is no entry ({ 1, "k" : 2 }, { [ ] }), and at an array holding an entry, [ "k" : true ], where the grammar of arrays (a value list) has no counterpart for an item that is a name/value pair; the array case rests on RFC 8259's grammar of arrays, which this entry does not quote, and is named here, not ruled.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:21-27 (K 7.1.337)"
+quote = '''    syntax JSONs   ::= List{JSON,","}      [symbol(JSONs)]
+    syntax JSONKey ::= String
+    syntax JSON    ::= "null"              [symbol(JSONnull)]
+                     | String | Int | Float | Bool
+                     | JSONKey ":" JSON    [symbol(JSONEntry)]
+                     | "{" JSONs "}"       [symbol(JSONObject)]
+                     | "[" JSONs "]"       [symbol(JSONList)]'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:35-37 (K 7.1.337)"
+quote = '''sort with the `String2JSON` function. Assuming the user has not extended
+the syntax of the `JSON` sort with their own constructors, any term of sort
+`JSON` can also be converted to a `String` using the `JSON2String` function.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:8-12 (K 7.1.337)"
+quote = '''K provides builtin support for reading/writing to JSON. While the `JSON-SYNTAX`
+module is not precisely the syntax of JSON (utilizing K's syntax for strings,
+integers, and floating point numbers rather than the syntax used by JSON),
+you can still convert directly to/from the actual syntax of JSON using
+the `JSON2String` and `String2JSON` hooks.'''
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "318-327"
+text = '''An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members). A name is a string. A single colon comes after each name, separating the name from the value. ... object = begin-object [ member *( value-separator member ) ] end-object ... member = string name-separator value'''
+verified = false
+
+[[reading]]
+name = "converted"
+statement = "json.md:35-37 holds at { 1 }: JSON2String has a value at each term of the unextended sort, so at { 1 } it is one string no sentence names, which is no JSON text of RFC 8259 where kk:t795-json2string-non-json-term (4)(a) holds; json.md:8-12 does not exclude it, either because it states nothing at a given term (t795 (4)(b) reversed) or because 35-37 is taken over it."
+answer = "JSON2String({ 1 }) is one string no sentence names."
+consequence = "Strict mode answers open here. Under this reading, a consumer treats JSON2String as having a value at { 1 } and at every object holding an item that is no entry, an unnamed string, naming this reading; native/controls/c1532-jsonk-object-value-ticket's end is then {c(j2s({ 1 }))}, the application kept as the unnamed value."
+value = "some"
+
+[[reading]]
+name = "syntax"
+statement = "json.md:8-12 holds at { 1 }: each value of JSON2String is a string of JSON's actual syntax, and with kk:t795-json2string-non-json-term (4)(a) none is the conversion of an object holding the item 1, every item of a JSON object being a member (RFC 8259, external_quote[0]); so JSON2String has no value at { 1 }, 35-37 notwithstanding."
+answer = "JSON2String({ 1 }) denotes nothing."
+consequence = "Strict mode answers open here. Under this reading, a rule whose right side applies JSON2String at { 1 } gives no successor there, naming this reading; native/controls/c1532-jsonk-object-value-ticket's go then has no successor by its rule."
+value = "none"
+
+[default]
+parameter = "json2string-object-non-entry"
+reading = "converted"
+decided_by = "KCore"
+reason = '''{ 1 } is a term of the unextended JSON sort, an object whose one item is the Int 1 (json.md:21-27), and json.md:35-37 says any such term can be converted to a String. RFC 8259 has no object holding an item that is no member (kk:t834-json2string-object-non-entry (2)), so here, as at Infinity, NaN and an entry standing alone, either that sentence or json.md:8-12's description of the target as JSON's syntax must yield (kk:t834-json2string-object-non-entry (3)). Row json2string-non-json-term weighs the same two sentences at those terms and keeps 35-37, the sentence that names the operation's domain, since a caller holding a term of the sort has no other way to print it and no sentence warns that it may fail. Nothing at an object changes that weighing: json.md:9-10 names where the sort's syntax departs from JSON's without naming objects, and an object's items are a list of the sort like any other. So JSON2String({ 1 }) is one string, and the row names none, as no sentence does; dropping the item or printing the array [ 1 ] would name one (kk:t834-json2string-object-non-entry (4)).'''

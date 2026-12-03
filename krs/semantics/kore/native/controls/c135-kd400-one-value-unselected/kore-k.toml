@@ -16,10 +16,29 @@
 #   functional{}(), injective{}() nor total{}(), so kk:t397-functional-attribute-alone's,
 #   kk:t493-injective-attribute-alone's and kk:t464-total-attribute-alone's points are not met; no
 #   reading of an entry states the fact. kk:t423-unstated-fact-conditional-end (7) rules that a text
-#   leaving a result's one value unstated has no end of the conditioned kind; no entry rules what it has.
-#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
-#   unstated (README.md, "The step", Matching, "one value"), c84's end before KD-T400. Writing d's
-#   one-value axiom, in the form go's is written, would make the end the finals d.
+#   leaving a result's one value unstated has no end of the conditioned kind.
+#   Writing d's one-value axiom, in the form go's is written, would make the end the finals d.
+#   The end (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end). No sentence
+#   but the rewrite axiom and the apart axiom writes d, and neither bounds how many elements it denotes,
+#   so across the text's models d denotes no element of S, one, or several. The three cases:
+#   - d empty: the rule's right side has no value, and kk:t03-applied-rule-blocks's point bears: under
+#     applied-blocks go has no successor and is not final, the finals []; under
+#     undefined-rhs-does-not-block go is final, [go].
+#   - d one element: go steps to it; it is apart from go (the apart axiom), so no rule applies to it,
+#     and the finals are [d].
+#   - d two elements or more: two models alike in every symbol's interpretation, go = {0} and d = {1, 2},
+#     0 stepping to 1 alone in one and to 2 alone in the other, both satisfy every sentence (go's element
+#     has a successor in d, the result is defined, and only go steps), and their finals {1} and {2}
+#     differ while every pattern without \next, \rewrites or \mu denotes one set in both
+#     (kk:t423-unstated-fact-conditional-end (7)'s pair).
+#   So under each reading of t03 the several-element models give two finals no list tells apart, and no
+#   reading's models fix one list. kk:t400-ctor-functional does not change this: d is outside its test,
+#   and its at-least-one reading only widens the models, which keep the pair. By
+#   kk:t423-unstated-fact-conditional-end (7) the text determines no finals list: the end is
+#   undetermined (../SCHEMA.md 2.3), the shape of c44-h1-bool-not-literal. kore.k answers that end
+#   (rule t423-held-app-undetermined, section 5a': a held application no sentence bounds, t423 (7)'s
+#   pair built from a model with d two new elements; UNSTATED2). (Before UNSTATED2 it answered the
+#   missing fact's ticket KK-WAVE0-L3-UNSTATED, under a FLOW.toml expectation waiver.)
 
 [inputs]
 DEF = { "$file" = "c135-kd400-one-value-unselected.kore" }
@@ -28,4 +47,4 @@ MODULE = "C135-KD400-ONE-VALUE-UNSELECTED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]

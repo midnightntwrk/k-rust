@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c4520-critpair5-t30-absence-against-void-holds
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (lane CRITPAIR5); it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file. c4501's text with its sentence's right side replaced by a
+# side that has no value either, in both orders.
+module = "C4520-CRITPAIR5-T30-ABSENCE-AGAINST-VOID-HOLDS"
+argument = '''
+The text: c4501-t30c-set-void-argument-nomodel's, its one ground sentence replaced by two:
+\equals(concat(concat(elem(1), elem(1)), elem(2)), concat(elem(1), elem(1))) and the same equality with
+its sides swapped. KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element symbol
+elem declared at (KItem); unit, elem and concat by their SET hooks, at () : T, (KItem) : T and
+(T, T) : T, which pass kk:t405-hook-attribute [ruling.kore] (2)'s test; concat with function{}() and no
+total{}(); a at T and b at (KItem, T); their one-value, no-confusion, apart and no-junk axioms; the
+rewrite axiom a(concat(elem(X), F)) => b(X, F). The start is a(concat(elem(1), elem(2))). No name is
+read.
+The values, as at c4501: T's elements the finite sets of KItem's elements, elem the set of one item,
+concat the set of the items of both where they have no item in common and no value where they have one
+(kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], [ruling.kore] (2)-(3);
+kk:t35-set-concat-overlap [ruling]).
+The sentences, step by step. concat(elem(1), elem(1)) is two sets with the item 1 in common: by
+kk:t35-set-concat-overlap's own statement it has no value. As c4501 argues, that empty set as the left
+argument of the outer concat makes the outer application denote the empty set (kk:t30-hooks-strict,
+settled, reason (1): the union over the arguments' elements, empty at an empty argument). So in the
+first sentence the left side denotes nothing by t30 and the right side denotes nothing by t35; in the
+second the same two sides stand swapped. An equality holds where its two sides denote one set of
+elements (kk:t11-eq-applies); both sides denote the empty set, so each sentence holds at every
+valuation: neither is false, and the two sides are never two values (kk:t340-hook-eq-values does not
+bear). The premise of t30's and t35's failures, a value on the other side, is not met
+(kk:t34-collection-values [ruling.kore] (2)(b): an order sentence of SET holds also where one side has
+no value, the other then having none).
+So each states nothing beside the hooks (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)), and the
+hook gives concat its value: the start is a(s), s the set of 1 and 2, with two successors, b(1, elem(2))
+and b(2, elem(1)), both final (kk:t38-collection-patterns [ruling] reason (6), kk:t02-step-successors,
+kk:t06-final-configuration), as at c3953-hookeqset-t35-set-ground-true.
+The end: the finals b(1, elem(2)) and b(2, elem(1)), each one-item set written as its elem term
+(../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
+bears.
+kore.k reads it so (section 9): the outer application's left side is hAbs (hbCons, hbApp, rule
+t30-hook-eq-strict-carry), the inner concatenation hVoid (rule t35-hook-eq-set-overlap-void); the first
+sentence is rule t30-hook-eq-strict-holds's first disjunct, the second its second, each hbHolds. The
+fails rules t30-hook-eq-strict-fails and -fails-right do not apply: their other side has no value
+(hbHasVal false at hVoid and hAbs). This is the term the critical-pair check names for the pairs of
+t30-hook-eq-strict-holds with each fails rule (CRITPAIR5): the overlap is empty, and the answer is the
+holds rule's.
+What this control is for. It reaches the holds rule at both of its disjuncts, the overlap term of
+its critical pairs with the fails rules, and states the answer there; it was written beside the
+holds rule's tautological guard (CRITPAIR5), which must leave this end unchanged. No mutant is
+recorded against it.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
+  '''Lblb{}(\dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("1")))''',
+]

@@ -48,6 +48,21 @@
 //! possible missed completion. An eviction only loses completions; every partial kept is a real
 //! prefix of the chain on the path.
 //!
+//! On counted states (parent module documentation): a completion reports its last step's state
+//! as reached and matched, so it counts that state as one reached state and rests on the count
+//! the state's path owes (kk:t400-ctor-functional's `constructor-term-value-count`, or that and
+//! kk:t397-functional-attribute-alone's `functional-attribute-meaning` together where the
+//! written constructor carries `functional{}()`), as a reach of the state matcher does. The
+//! parts are matched in a strict scope (below), but the count is no part's: it is asked once
+//! per state at which some partial completes, in the run's reading mode, apart from the run and
+//! after the parts (`step::owed_count_answered`). A default run's completions there take the
+//! readings, which each lists ([`ChainCompletion::readings`]); a strict run's take none, and
+//! each is counted undecided (`undecided-match`) at the last step with its key's bindings, and
+//! recorded as no completion. Nothing else asks: a step that extends a partial, an unless and an
+//! undecided match report no state as reached. The earlier step states a completion lists are
+//! its path's states before the last, whose count is asked as far as the last state's path
+//! still owes it (`step::carry_owed_count`).
+//!
 //! The first clean completion (parent module documentation, "clean"; on the prefix through the
 //! last step's state) with no term-level `\and` in any step state, in processing order, ends the
 //! matching, and is the witness. Among completions at one state the least step states in depth
@@ -62,11 +77,14 @@
 //! Merging. A state-set run merges a state into a recorded state of its depth whose subtree
 //! would give the same leaves (`exploration_merge`). Under a chain it also requires the two
 //! states' merge keys to be equal ([`ChainMatcher::merge_key`]): the digest of the progress each
-//! path reached the state with, and whether each path is clean up to and including the state.
-//! Equal keys give equal processing: every state of the two subtrees is processed from equal
-//! keys, so a completion, an undecided match or an eviction in one is one in the other, with the
-//! same cleanness, since a completion's cleanness is that of the path up to the state merged
-//! followed by the subtree's own steps. Only the payloads differ, so the recorded subtree's
+//! path reached the state with, whether each path is clean up to and including the state, and
+//! the readings the count each path owes at the state asks (on counted states, above). Equal
+//! keys give equal processing: every state of the two subtrees is processed from equal keys and
+//! owes an equal count (a step's carry reads the count its state owes and the terms, which are
+//! equal, `step::carry_owed_count`), so a completion, its readings, an undecided match or an
+//! eviction in one is one in the other, with the same cleanness, since a completion's
+//! cleanness is that of the path up to the state merged followed by the subtree's own steps.
+//! Only the payloads differ, so the recorded subtree's
 //! completions are real chains, and the merged arrival would add none that the summary does not
 //! already hold. A merge refused for unequal keys explores the arrival's subtree again, which a
 //! counted work budget bounds. Once matching is over the summary is final, and a state carries
@@ -95,10 +113,10 @@ use crate::{
 };
 
 use super::{
-    Incomplete, MatchMark, StateMatch, StateReader, UndecidedMatchReason, clean,
-    holds_term_conjunction, isolated,
+    Incomplete, MatchMark, OwedCount, StateMatch, StateReader, UndecidedMatchReason, clean,
+    holds_term_conjunction, isolated, owed_count_answered,
 };
-use crate::open_point::ReadingMode;
+use crate::open_point::{ParameterReading, ReadingMode};
 use crate::rewrite::{Pattern, predicates::pattern_free_variables};
 
 /// A chain a run matches its states against: its steps, in order, and the most partials one
@@ -368,6 +386,7 @@ impl Progress {
 pub(in crate::rewrite) struct ChainMergeKey {
     progress: Option<[u8; 32]>,
     clean: bool,
+    owed: Option<crate::term::WrittenSelectedCount>,
 }
 
 fn count(value: usize) -> [u8; 8] {
@@ -377,11 +396,16 @@ fn count(value: usize) -> [u8; 8] {
 }
 
 /// A completed chain: each step's match, in step order, the diagnostics of the path up to the
-/// last step's state, and whether a step state holds a term-level `\and`.
+/// last step's state, the readings counting that state as one reached state took, and whether a
+/// step state holds a term-level `\and`.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChainCompletion {
     pub steps: Vec<StepHit>,
     pub diagnostics: Vec<BackendDiagnostic>,
+    /// The readings of the count the last step's state's path owes, which a default run's
+    /// completion takes (module documentation, on counted states): the completion holds under
+    /// them beside its path's. The parts' matches take none.
+    pub readings: Vec<ParameterReading>,
     pub term_conjunction: bool,
 }
 
@@ -449,6 +473,9 @@ pub(in crate::rewrite) struct ChainMatcher<'a> {
     steps: Vec<Step>,
     partial_cap: usize,
     reader: StateReader<'a>,
+    /// The run's reading mode, in which a completion asks the count its state's path owes
+    /// (module documentation, on counted states); the parts are read strictly by `reader`.
+    reading_mode: ReadingMode,
     found: ChainMatches,
     frozen: Rc<Progress>,
 }
@@ -473,10 +500,15 @@ impl Completed {
         (self.payload.depths(), &self.key)
     }
 
-    fn completion(&self, diagnostics: &PathDiagnostics) -> ChainCompletion {
+    fn completion(
+        &self,
+        diagnostics: &PathDiagnostics,
+        readings: &[ParameterReading],
+    ) -> ChainCompletion {
         ChainCompletion {
             steps: self.payload.steps().into_iter().cloned().collect(),
             diagnostics: diagnostics.to_vec(),
+            readings: readings.to_vec(),
             term_conjunction: self.term_conjunction,
         }
     }
@@ -545,6 +577,7 @@ impl<'a> ChainMatcher<'a> {
         proof_agreement: bool,
         solver: &'a dyn SmtSolver,
         max_iterations: usize,
+        reading_mode: ReadingMode,
     ) -> Self {
         let ChainOptions { steps, partial_cap } = chain.0;
         // The variables the parts from each step on import.
@@ -592,10 +625,12 @@ impl<'a> ChainMatcher<'a> {
         Self {
             steps,
             partial_cap,
-            // A chain's match takes no reading in any mode (`state_match`'s module
+            // A chain's parts take no reading in any mode (`state_match`'s module
             // documentation): a completion would rest on the readings of every step and unless
-            // that made it, which it does not carry.
+            // that made it, which it does not carry. The count a completion asks is no part's
+            // (module documentation, on counted states).
             reader: StateReader::new(proof_agreement, solver, max_iterations, ReadingMode::Strict),
+            reading_mode,
             found: ChainMatches::default(),
             frozen: Rc::new(Progress::new(BTreeMap::new(), false, true, true)),
         }
@@ -609,10 +644,11 @@ impl<'a> ChainMatcher<'a> {
             .is_some_and(|completion| !completion.term_conjunction)
     }
 
-    /// Process the state `pattern`, reached at `depth` on a path with `diagnostics`, whose
-    /// parent's progress is `parent` (`None` for an initial state). Returns the state's progress,
-    /// which is `parent` itself when the state changed nothing, and what the merge table keeps of
-    /// the state: a reach when a chain completed at it.
+    /// Process the state `pattern`, reached at `depth` on a path with `diagnostics` that owes
+    /// `owed` (module documentation, on counted states), whose parent's progress is `parent`
+    /// (`None` for an initial state). Returns the state's progress, which is `parent` itself when
+    /// the state changed nothing, and what the merge table keeps of the state: a reach when a
+    /// chain completed at it.
     pub(in crate::rewrite) fn observe(
         &mut self,
         definition: &BackendDefinition,
@@ -620,16 +656,17 @@ impl<'a> ChainMatcher<'a> {
         depth: u64,
         pattern: &Pattern,
         diagnostics: &PathDiagnostics,
+        owed: Option<&OwedCount>,
     ) -> (Rc<Progress>, MatchMark) {
         if self.done() {
             return (Rc::clone(&self.frozen), MatchMark::Other);
         }
         let empty = BTreeMap::new();
         let partials = parent.map_or(&empty, |parent| &parent.partials);
-        // A chain's progress is carried from state to state and its completions name no
-        // readings, so its matching takes none: its reader's scope is strict, and a point it
-        // meets leaves the part undecided.
-        let ((normalized, normalizing_stops, outcome, matching_stops), readings) =
+        // A chain's progress is carried from state to state and names no readings, so its
+        // parts' matching takes none: its reader's scope is strict, and a point it meets leaves
+        // the part undecided.
+        let ((normalized, normalizing_stops, mut outcome, matching_stops), readings) =
             self.reader.apart(|| {
                 let (normalized, normalizing_stops) = self.reader.normalized(definition, pattern);
                 let (outcome, matching_stops) =
@@ -640,6 +677,30 @@ impl<'a> ChainMatcher<'a> {
         self.found.stack_stops += normalizing_stops + matching_stops;
         self.found.states += 1;
         self.found.evaluations += outcome.evaluations;
+        // A completion counts the state as one reached state, so it rests on the count the
+        // state's path owes, asked once here in the run's reading mode (module documentation, on
+        // counted states). Where that scope takes no reading, every completion at the state is
+        // undecided at the last step.
+        let mut asked = Vec::new();
+        if let Some(owed) = owed.filter(|_| !outcome.completions.is_empty()) {
+            let ((answered, stops), readings) =
+                crate::open_point::read_apart(self.reading_mode, || {
+                    isolated(|| owed_count_answered(owed))
+                });
+            self.found.stack_stops += stops;
+            if answered {
+                asked = readings;
+            } else {
+                let last = ChainPart::Step(self.steps.len() - 1);
+                for completed in std::mem::take(&mut outcome.completions) {
+                    outcome.undecided.push((
+                        last,
+                        UndecidedMatchReason::UndecidedMatch,
+                        completed.key.bindings,
+                    ));
+                }
+            }
+        }
         for (part, reason, bindings) in outcome.undecided {
             self.count_undecided(part, reason, bindings, || StateMatch {
                 depth,
@@ -650,7 +711,7 @@ impl<'a> ChainMatcher<'a> {
             });
         }
         let clean = clean(diagnostics);
-        let mark = self.record_completions(outcome.completions, clean, diagnostics);
+        let mark = self.record_completions(outcome.completions, clean, diagnostics, asked);
         if self.done() {
             return (Rc::clone(&self.frozen), mark);
         }
@@ -660,16 +721,19 @@ impl<'a> ChainMatcher<'a> {
     /// What the merge table compares of a state about to be expanded, reached on a path with
     /// `diagnostics` whose progress so far is `progress` (its parent's; `None` before any state
     /// was processed on it): the progress's digest and whether the path up to the state is
-    /// clean. `None` once matching is over, when the chain reads nothing more and a state merges
-    /// as it would without the chain (module documentation, "Merging").
+    /// clean, and the readings the count the state's path owes, `owed`, asks. `None` once
+    /// matching is over, when the chain reads nothing more and a state merges as it would
+    /// without the chain (module documentation, "Merging").
     pub(in crate::rewrite) fn merge_key(
         &self,
         progress: Option<&Rc<Progress>>,
         diagnostics: &PathDiagnostics,
+        owed: Option<&OwedCount>,
     ) -> Option<ChainMergeKey> {
         (!self.done()).then(|| ChainMergeKey {
             progress: progress.map(|progress| progress.digest),
             clean: clean(diagnostics),
+            owed: owed.map(OwedCount::asked),
         })
     }
 
@@ -713,30 +777,32 @@ impl<'a> ChainMatcher<'a> {
         }
     }
 
-    /// Record the completions at one state (module documentation, the witness order); returns
-    /// the state's mark.
+    /// Record the completions at one state (module documentation, the witness order), which
+    /// took `readings` counting the state; returns the state's mark.
     fn record_completions(
         &mut self,
         completions: Vec<Completed>,
         clean: bool,
         diagnostics: &PathDiagnostics,
+        readings: Vec<ParameterReading>,
     ) -> MatchMark {
         let completed = u64::try_from(completions.len()).expect("a count fits in 64 bits");
         let Some(best) = best(completions) else {
             return MatchMark::Other;
         };
         if clean {
-            self.keep_clean(best.completion(diagnostics));
+            self.keep_clean(best.completion(diagnostics, &readings));
         } else {
             self.found.dirty_completions += completed;
             if self.found.first_dirty_completion.is_none() {
-                self.found.first_dirty_completion = Some(best.completion(diagnostics));
+                self.found.first_dirty_completion = Some(best.completion(diagnostics, &readings));
             }
         }
-        // The chain's matching withholds (`Self::observe`), so its verdicts take no reading.
+        // The parts' matching withholds (`Self::observe`): the completion's readings are its
+        // count's alone.
         MatchMark::Reach {
             term_conjunction: best.term_conjunction,
-            readings: Vec::new(),
+            readings,
         }
     }
 
@@ -1010,6 +1076,7 @@ mod tests {
         simplify::{SimplificationOptions, simplify},
         smt::NoSolver,
         term::Sort,
+        tests::kompiled::with_constructor_axioms,
     };
 
     const DEFINITION: &str = r#"[] module MAIN
@@ -1030,9 +1097,12 @@ mod tests {
         symbol h{}(SortInt{}) : SortInt{} [function{}()]
     endmodule []"#;
 
+    /// [`DEFINITION`] with kompile's no-confusion and injectivity sentences for its constructors
+    /// ([`with_constructor_axioms`]).
     fn load() -> BackendDefinition {
         let syntax = parse_definition(DEFINITION).expect("the definition parses");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("the definition internalizes")
     }
 
     fn term(definition: &BackendDefinition, source: &str) -> Term {
@@ -1106,7 +1176,7 @@ mod tests {
         let chain = ChainOptions { steps, partial_cap }
             .checked()
             .expect("the chain is well formed");
-        ChainMatcher::new(chain, proof, &NoSolver, 100)
+        ChainMatcher::new(chain, proof, &NoSolver, 100, ReadingMode::Default)
     }
 
     /// Process `states` as one path, at depths 0, 1, …, returning each state's progress and mark.
@@ -1125,6 +1195,8 @@ mod tests {
                 depth as u64,
                 &pattern(definition, state),
                 &diagnostics,
+                // No step wrote these states: they owe no count.
+                None,
             );
             parent = Some(Rc::clone(&observed.0));
             seen.push(observed);
@@ -1658,9 +1730,16 @@ mod tests {
             for (depth, (state, diagnostics)) in states.iter().enumerate() {
                 let state = pattern(&definition, state);
                 let depth = depth as u64;
-                let mark = single.observe(&definition, depth, &state, diagnostics);
-                let (progress, chain_mark) =
-                    chain.observe(&definition, parent.as_ref(), depth, &state, diagnostics);
+                // A state no step wrote owes no count.
+                let mark = single.observe(&definition, depth, &state, diagnostics, None);
+                let (progress, chain_mark) = chain.observe(
+                    &definition,
+                    parent.as_ref(),
+                    depth,
+                    &state,
+                    diagnostics,
+                    None,
+                );
                 assert_eq!(mark, chain_mark, "depth {depth}");
                 parent = Some(progress);
             }
@@ -1710,10 +1789,11 @@ mod tests {
         }
     }
 
-    /// The merge key holds the progress's digest and whether the path is clean up to the state
-    /// itself; once matching is over there is none.
+    /// The merge key holds the progress's digest, whether the path is clean up to the state
+    /// itself and the readings the count the path owes there asks; once matching is over there is
+    /// none.
     #[test]
-    fn the_merge_key_holds_the_progress_and_the_path_s_cleanness() {
+    fn the_merge_key_holds_the_progress_the_path_s_cleanness_and_its_count() {
         let definition = load();
         let mut chain = matcher(
             vec![
@@ -1743,6 +1823,7 @@ mod tests {
             0,
             &pattern(&definition, &st(&int(4), false)),
             &clean,
+            None,
         );
         let (started, _) = chain.observe(
             &definition,
@@ -1750,17 +1831,42 @@ mod tests {
             0,
             &pattern(&definition, &st(&int(5), true)),
             &clean,
+            None,
         );
-        let key = |progress, diagnostics| chain.merge_key(Some(progress), diagnostics);
-        assert_eq!(key(&started, &clean), key(&started, &clean));
-        assert_ne!(key(&started, &clean), key(&empty, &clean));
-        assert_ne!(key(&started, &clean), key(&started, &dirty));
+        // A count resting on t400's `one-value`, and one resting on the pair with t397's
+        // `functional-axiom`.
+        let owed = |pair: bool| {
+            OwedCount::owing(crate::term::WrittenSelectedCount {
+                one_value: !pair,
+                either_at_functional_axiom: pair,
+                ..Default::default()
+            })
+        };
+        // Two counts asking equal readings, from distinct steps.
+        let (one_value, again, either) = (owed(false), owed(false), owed(true));
+        let key = |progress, diagnostics, owed| chain.merge_key(Some(progress), diagnostics, owed);
+        assert_eq!(key(&started, &clean, None), key(&started, &clean, None));
+        assert_ne!(key(&started, &clean, None), key(&empty, &clean, None));
+        assert_ne!(key(&started, &clean, None), key(&started, &dirty, None));
+        assert_eq!(
+            key(&started, &clean, Some(&one_value)),
+            key(&started, &clean, Some(&again))
+        );
+        assert_ne!(
+            key(&started, &clean, None),
+            key(&started, &clean, Some(&one_value))
+        );
+        assert_ne!(
+            key(&started, &clean, Some(&one_value)),
+            key(&started, &clean, Some(&either))
+        );
         let (_, mark) = chain.observe(
             &definition,
             Some(&started),
             1,
             &pattern(&definition, &st(&int(5), false)),
             &clean,
+            None,
         );
         assert_eq!(
             mark,
@@ -1770,7 +1876,7 @@ mod tests {
             }
         );
         assert!(chain.done());
-        assert_eq!(chain.merge_key(Some(&started), &clean), None);
+        assert_eq!(chain.merge_key(Some(&started), &clean, None), None);
     }
 
     /// Under proof agreement a way extends only when both modes found its key; the answer is

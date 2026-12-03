@@ -137,17 +137,24 @@
 // whether or not DEFAULT_END_RESTATES compares it: in each, the no-hypothesis document's end is
 // default_end (DEFAULT_MODE_DOCUMENT, CASE_DEFAULT_END), and that is what kore.k's run is compared
 // against, with no reading's end restating it.
-// ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,
-// `refused` and `unsupported`, one id or ticket; for `finals`, lists of one length matched one to one,
+// ENDS_AGREE: two ends agree where they have one key and, for `open` and `nomodel`, one set of ids; for
+// `refused`, `unsupported` and `undetermined`, one id or ticket; for `finals`, lists of one length matched one to one,
 // each pattern taken, after WRITTEN_END's checks, to its own normal form (`normalizeEnd` as an end
 // of the start beside the text, whose collection laws are keyed on the text's hook attributes), read at KorePattern by kore.k's grammar, and compared as terms by the
 // binding (`kastFirstDifference`), the comparison kink makes of an answer; the order of the list
 // does not count.
 //
 // An `open` end is one id or a list of ids, a set (../SCHEMA.md 2.3); either is written as
-// kore.k's `open(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order. A
-// `nomodel` end is written `nomodel("<id>")`.
-// The answer term (done, open, nomodel, refused, unsupported) is built from its parts by the binding
+// kore.k's `open(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order.
+// NOMODEL_SET (k-rust-a8's ruling of 2026-12-01, agreed with e1 and kink): a `nomodel` end is always
+// a non-empty array of distinct ids, a set, one id included (`nomodel = ["kk:a"]`); it is written
+// kore.k's `nomodel(S)`, S the ground K Set of the ids as Strings, each once, in code-unit order,
+// as `open`'s. A plain string, the earlier spelling, is refused at every end, a control's and an
+// entry's (texts/, cases/) alike.
+// An `unwritable` end (`unwritable = { sort, entry }`) is written `unwritable("<sort>", "<entry>")`,
+// both Strings as kore.k's answer holds them.
+// An `undetermined` end is written `undetermined("<entry>")` (UNDETERMINED_END).
+// The answer term (done, open, nomodel, refused, unsupported, unwritable, undetermined) is built from its parts by the binding
 // (kastApply, kastToken) and printed by it (printKast), and the printed text is checked to read
 // back as that term (parseKast, kastFirstDifference); a final pattern is read by kore.k's grammar
 // through the binding. No K or KORE is composed or read here as text.
@@ -418,17 +425,32 @@ function writtenFinals(binding: Binding, def: EndForms, module: string, frame: E
 }
 
 // `open` is one id or a set of ids (../SCHEMA.md 2.3), held here as the ids once each, sorted by
-// code unit; `nomodel` names the settled entry ruling an inconsistency the run reaches, or, at an
-// end under a reading under which the text has no model, that reading's id (TAKEN_NOMODEL).
+// code unit; `nomodel` is the set of the settled entries ruling an inconsistency the run reaches, or,
+// at an end under a reading under which the text has no model, that reading's id (TAKEN_NOMODEL),
+// held as `open`'s are, once each, sorted by code unit (NOMODEL_SET).
 interface End {
   finals?: string[];
   open?: string[];
-  nomodel?: string;
+  nomodel?: string[];
   refused?: string;
   unsupported?: string;
+  unwritable?: { sort: string; entry: string };
+  undetermined?: string;   // the entry of `undetermined = { entry }` (UNDETERMINED_END)
 }
 
 const FULL_ID = /^kk:t[0-9]+(-[a-z0-9]+)+$/;
+// An unwritable end's entry: the full id of the entry stating the value, or, where one part of an
+// unsettled entry states it under every reading, that id, a space and the part in parentheses
+// (../SCHEMA.md 2.3, unwritable: "kk:t356-list-off-range (1)").
+const UNWRITABLE_ENTRY = /^kk:t[0-9]+(-[a-z0-9]+)+( \([0-9]+\))?$/;
+// UNDETERMINED_END (k-rust-a8's ruling, 2026-11-30; ../SCHEMA.md 2.3): `undetermined = { entry }`, a
+// terminal end. The text's models disagree on the finals under every reading in play, so the text
+// determines no finals list; its entry is the part that rules no other form holds there, the full
+// id, a space and the part in parentheses (a8's ruling: "kk:t423-unstated-fact-conditional-end (7)").
+// Written as kore.k's `undetermined("<entry>")`.
+const UNDETERMINED_ENTRY = "kk:t423-unstated-fact-conditional-end (7)";
+const UNDETERMINED_END = "UNDETERMINED_END";
+const NOMODEL_SET = "NOMODEL_SET";
 // A reading id (../SCHEMA.md 2.4, "Reading ids"): kk:<entry>#<reading>, or kk:<entry>/<point>#<reading>.
 const READING_ID = /^kk:t[0-9]+(-[a-z0-9]+)+(\/[a-z0-9]+(-[a-z0-9]+)*)?#[a-z0-9]+(-[a-z0-9]+)*$/;
 const TAKEN_NOMODEL =
@@ -751,10 +773,11 @@ function table(value: unknown, where: string): Record<string, unknown> {
 // `taken` holds the reading ids the end is under (TAKEN_NOMODEL): a control block's readings, each
 // a read-table row's and so an existing reading (classify), or a [[reading]]'s own ids; none at a
 // strict or a default-mode end.
+// A plain-string nomodel is refused at every end, a control's and an entry's alike (NOMODEL_SET).
 function endOf(value: unknown, where: string, taken: readonly string[] = []): End {
   const t = table(value, where);
   const keys = Object.keys(t);
-  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, found ${JSON.stringify(keys)}`);
+  if (keys.length !== 1) throw new Refusal(`${where}: exactly one of finals, open, nomodel, refused, unsupported, unwritable, undetermined, found ${JSON.stringify(keys)}`);
   const key = keys[0];
   const v = t[key];
   if (key === "finals") {
@@ -769,19 +792,52 @@ function endOf(value: unknown, where: string, taken: readonly string[] = []): En
     if (new Set(ids).size !== ids.length) throw new Refusal(`${where}.open: an id listed twice`);
     return { open: [...(ids as string[])].sort() };
   }
-  if (key === "nomodel" && typeof v === "string" && READING_ID.test(v)) {
-    if (!taken.includes(v)) {
-      throw new Refusal(`${where}.nomodel: ${v} is a reading id, and the end is ${taken.length === 0 ? "under no reading" : `under ${[...taken].sort().join(", ")} only`} (${TAKEN_NOMODEL})`);
+  if (key === "nomodel") {
+    if (typeof v === "string") {
+      throw new Refusal(`${where}.nomodel: a plain string; a nomodel end is an array of distinct ids, a set, one id included: nomodel = ${JSON.stringify([v])} (${NOMODEL_SET})`);
     }
-    return { nomodel: v };
+    const ids = v;
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every((id) => typeof id === "string")) {
+      throw new Refusal(`${where}.nomodel: not a non-empty array of ids (${NOMODEL_SET})`);
+    }
+    if (new Set(ids).size !== ids.length) throw new Refusal(`${where}.nomodel: an id listed twice (${NOMODEL_SET})`);
+    for (const id of ids as string[]) {
+      if (READING_ID.test(id)) {
+        if (!taken.includes(id)) {
+          throw new Refusal(`${where}.nomodel: ${id} is a reading id, and the end is ${taken.length === 0 ? "under no reading" : `under ${[...taken].sort().join(", ")} only`} (${TAKEN_NOMODEL})`);
+        }
+      } else if (!FULL_ID.test(id)) {
+        throw new Refusal(`${where}.nomodel: ${JSON.stringify(id)} is not a full catalogue id`);
+      }
+    }
+    return { nomodel: [...(ids as string[])].sort() };
   }
-  if (key === "nomodel" || key === "refused") {
+  if (key === "refused") {
     if (typeof v !== "string" || !FULL_ID.test(v)) throw new Refusal(`${where}.${key}: not a full catalogue id`);
-    return key === "nomodel" ? { nomodel: v } : { refused: v };
+    return { refused: v };
   }
   if (key === "unsupported") {
     if (typeof v !== "string" || !/^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/.test(v)) throw new Refusal(`${where}.unsupported: not a ticket name`);
     return { unsupported: v };
+  }
+  if (key === "unwritable") {
+    // a table of exactly sort and entry (../SCHEMA.md 2.3). The sort is kept as written, a String of
+    // kore.k's answer (sortText); it is not read as KORE here.
+    const u = table(v, `${where}.unwritable`);
+    const ks = Object.keys(u).sort();
+    if (ks.length !== 2 || ks[0] !== "entry" || ks[1] !== "sort") throw new Refusal(`${where}.unwritable: exactly the keys sort and entry, found ${JSON.stringify(Object.keys(u))}`);
+    if (typeof u.sort !== "string" || u.sort.length === 0) throw new Refusal(`${where}.unwritable.sort: not a non-empty string`);
+    if (typeof u.entry !== "string" || !UNWRITABLE_ENTRY.test(u.entry)) throw new Refusal(`${where}.unwritable.entry: not a full catalogue id, alone or with a part "(N)"`);
+    return { unwritable: { sort: u.sort, entry: u.entry } };
+  }
+  if (key === "undetermined") {
+    const u = table(v, `${where}.undetermined`);
+    const ks = Object.keys(u);
+    if (ks.length !== 1 || ks[0] !== "entry" || typeof u.entry !== "string") {
+      throw new Refusal(`${where}.undetermined: a table of the one key entry, a string (${UNDETERMINED_END})`);
+    }
+    if (u.entry !== UNDETERMINED_ENTRY) throw new Refusal(`${where}.undetermined.entry: ${u.entry}, not ${UNDETERMINED_ENTRY} (${UNDETERMINED_END})`);
+    return { undetermined: u.entry };
   }
   throw new Refusal(`${where}: unknown key ${key}`);
 }
@@ -1202,9 +1258,13 @@ function answerTerm(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
   } else if (end.open !== undefined) {
     answer = binding.kastApply("open", [setOf(end.open.map((id) => binding.kastApply("SetItem", [str(id)])))]);
   } else if (end.nomodel !== undefined) {
-    answer = binding.kastApply("nomodel", [str(end.nomodel)]);
+    answer = binding.kastApply("nomodel", [setOf(end.nomodel.map((id) => binding.kastApply("SetItem", [str(id)])))]);
   } else if (end.refused !== undefined) {
     answer = binding.kastApply("refused", [str(end.refused)]);
+  } else if (end.unwritable !== undefined) {
+    answer = binding.kastApply("unwritable", [str(end.unwritable.sort), str(end.unwritable.entry)]);
+  } else if (end.undetermined !== undefined) {
+    answer = binding.kastApply("undetermined", [str(end.undetermined)]);
   } else {
     answer = binding.kastApply("unsupported", [str(end.unsupported as string)]);
   }
@@ -1407,7 +1467,7 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
   const single = { parameter: "fixture-point", reading: "first", decided_by: "KCore", reason: "r" };
   const policy = { parameter: "fixture-point", policy: "least-candidate", picks: ["first", "second"], decided_by: "KCore", reason: "r" };
   const several = [{ ...single, point: "one" }, { parameter: "fixture-other", point: "two", reading: "second", decided_by: "KCore", reason: "r" }];
-  const nomodelEnd = { nomodel: "kk:t92-fixture" };
+  const nomodelEnd = { nomodel: ["kk:t92-fixture"] };
   let failed = 0;
   let cases = 0;
   const report = (ok: boolean, name: string, got: string, want: string): void => {
@@ -1536,10 +1596,12 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["a reading that is not the default's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, single, [reading("second", nomodelEnd)]), "refused"],
     // TAKEN_NOMODEL: a reading's end may name its own id in nomodel (a default-mode end names an
     // entry, so the two differ), never another reading's
-    ["a reading's nomodel names its own id", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#first" })]), "mismatch:first"],
-    ["a reading's nomodel names another reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#second" })]), "refused"],
-    ["an alias's nomodel names its target", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [{ name: "first", same_as: "kk:t92-fixture#maps", kore: { end: { nomodel: "kk:t92-fixture#maps" } } }]), "mismatch:first"],
-    ["a default_end's nomodel names a reading", entryOf(openOwn, { nomodel: "kk:t90-fixture#first", readings: { "fixture-point": "first" } }, single, [reading("first", nomodelEnd)]), "refused"],
+    ["a reading's nomodel names its own id", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: ["kk:t90-fixture#first"] })]), "mismatch:first"],
+    ["a reading's nomodel names another reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: ["kk:t90-fixture#second"] })]), "refused"],
+    ["an alias's nomodel names its target", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [{ name: "first", same_as: "kk:t92-fixture#maps", kore: { end: { nomodel: ["kk:t92-fixture#maps"] } } }]), "mismatch:first"],
+    // NOMODEL_SET: at an entry's end too, the plain string is refused (the earlier spelling)
+    ["an entry reading's nomodel as a plain string", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first" } }, single, [reading("first", { nomodel: "kk:t90-fixture#first" })]), "refused"],
+    ["a default_end's nomodel names a reading", entryOf(openOwn, { nomodel: ["kk:t90-fixture#first"], readings: { "fixture-point": "first" } }, single, [reading("first", nomodelEnd)]), "refused"],
     // DEFAULT_END_POLICY: the policy's own name is unchecked, whatever its picks' ends; another
     // name is refused, and so is a policy's name at a default of one reading.
     ["a policy: its own name", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "unchecked"],
@@ -1739,12 +1801,17 @@ function selfTest(run?: { binding: Binding; kore: ReturnType<Binding["RunnableDe
     ["one mutant marked twice", [{ finals: [], spurious: [{ mutant: "m", reason: "r" }, { mutant: "m", reason: "s" }] }], "refused"],
     // TAKEN_NOMODEL: a block under a reading names that reading in nomodel; the strict block, and a
     // block under another reading, do not
-    ["a reading block's nomodel names its reading", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: blocks, readings: [blocks] }],
+    ["a reading block's nomodel names its reading", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: [blocks], readings: [blocks] }],
       [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml"]],
-    ["a reading block's nomodel names an entry", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: "kk:t03-applied-rule-blocks", readings: [blocks] }],
+    ["a reading block's nomodel names an entry", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: ["kk:t03-applied-rule-blocks"], readings: [blocks] }],
       [STRICT_DOCUMENT, "kore-k.t03-applied-rule-blocks.applied-blocks.toml"]],
-    ["a reading block's nomodel names another reading", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: noBlock, readings: [blocks] }], "refused"],
-    ["the strict block's nomodel names a reading", [{ nomodel: blocks }], "refused"],
+    ["a reading block's nomodel names another reading", [{ open: "kk:t03-applied-rule-blocks" }, { nomodel: [noBlock], readings: [blocks] }], "refused"],
+    ["the strict block's nomodel names a reading", [{ nomodel: [blocks] }], "refused"],
+    // NOMODEL_SET: a control's nomodel is an array of distinct ids, a set; the plain string is refused
+    ["a nomodel of two ids", [{ nomodel: ["kk:t210-eq-several-owise", "kk:t12-eq-priority-owise"] }], [STRICT_DOCUMENT]],
+    ["a control's nomodel as a plain string", [{ nomodel: "kk:t12-eq-priority-owise" }], "refused"],
+    ["a nomodel naming an id twice", [{ nomodel: ["kk:t12-eq-priority-owise", "kk:t12-eq-priority-owise"] }], "refused"],
+    ["an empty nomodel", [{ nomodel: [] }], "refused"],
     ["a reading block's refused names its reading", [{ open: "kk:t03-applied-rule-blocks" }, { refused: blocks, readings: [blocks] }], "refused"],
   ];
   for (const [name, value, want] of shapes) {

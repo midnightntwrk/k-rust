@@ -322,6 +322,7 @@ fn solve_collection_pairs(
                 Unforced {
                     instance: later.instance.take(),
                     overloaded: later.overloaded.take(),
+                    anywhere_related: None,
                 },
             );
         }
@@ -1640,14 +1641,14 @@ fn solve_set_pair(
     // pair is tried under the bindings so far, without narrowing, which could bind the subject.
     let concat = &pattern_definition.symbols.concat;
     let subject_may_repeat = set_side_may_repeat(
-        subject_elements.len(),
+        subject_elements.iter(),
         subject_elements.symbolic_keys(),
         original_subject_rest.as_ref(),
         concat,
     );
     if subject_may_repeat
         || set_side_may_repeat(
-            pattern_elements.len(),
+            pattern_elements.iter(),
             pattern_elements.symbolic_keys(),
             original_pattern_rest.as_ref(),
             concat,
@@ -2103,50 +2104,57 @@ pub(super) fn is_opaque_concat(term: &Term, concat: &Name) -> bool {
     matches!(term.kind(), TermKind::Application { symbol, .. } if &symbol.name == concat)
 }
 
-/// Whether some instance of a set term that fixes `elements` elements, `symbolic` of them not
+/// Whether some instance of a set term that fixes `elements`, `symbolic` of them not
 /// constructor-like, and has the rest `rest` (an opaque part, `concat` the set's
 /// concatenation) may hold an element twice, the syntactic repeats excluded (the caller found
 /// none).
 ///
 /// A rest may hold any fixed element, and an opaque concatenation two sets with one in common.
-/// Without a rest, two syntactically different constructor-like terms denote different values,
-/// so only a symbolic element among two or more may denote another's value. One element, or a
-/// bare rest, holds no element twice. Where neither side of a set match may hold an element
-/// twice, the sets are ones every reading of hook-at-declared-sort gives the same value, so the
-/// matcher answers there without reading the point ([`super::elements_read_distinct`]).
-pub(super) fn set_side_may_repeat(
-    elements: usize,
+/// Without a rest, a symbolic element among two or more may denote another's value, and two
+/// syntactically different constructor-like terms denote different values only where some
+/// position separates them in every reading of kk:t396-ctor-attribute-alone
+/// (`Term::members_apart_reading_nothing`): a constructor against a domain value is apart under
+/// none (t396 (13)), and a difference that rests on `constructor{}()` alone only under a
+/// reading, which this test, asking nothing, does not take. One element, or a bare rest, holds
+/// no element twice. Where neither side of a set match may hold an element twice, the sets are
+/// ones every reading of hook-at-declared-sort gives the same value, so the matcher answers
+/// there without reading the point ([`super::elements_read_distinct`]).
+pub(super) fn set_side_may_repeat<'e>(
+    elements: impl ExactSizeIterator<Item = &'e Term>,
     symbolic: usize,
     rest: Option<&Term>,
     concat: &Name,
 ) -> bool {
+    let count = elements.len();
     match rest {
-        Some(rest) => elements > 0 || is_opaque_concat(rest, concat),
-        None => elements >= 2 && symbolic > 0,
+        Some(rest) => count > 0 || is_opaque_concat(rest, concat),
+        None => {
+            count >= 2 && (symbolic > 0 || !crate::term::members_apart_reading_nothing(elements))
+        }
     }
 }
 
 /// Whether no instance of a set term that fixes `elements` and has no rest holds an element
-/// twice: each two of them are apart, both constructor-like (the caller found no syntactic
-/// repeat, and two syntactically different constructor-like terms denote different values) or
-/// with no value in common on any valuation ([`crate::definedness::terms_apart`]). A rest may
-/// hold any fixed element, so the caller asks only of a term with none.
+/// twice: each two of them denote different values ([`crate::builtin::values_differ`]: two
+/// syntactically different constructor-like terms that [`Term::constructor_like_terms_separate`]
+/// separates, or two terms apart on the ground the work reads,
+/// [`crate::definedness::terms_apart_read`]). A rest may hold any fixed element, so the caller
+/// asks only of a term with none.
+///
+/// Two different constructor-like terms are not different values by their spelling alone: a
+/// difference that rests on `constructor{}()` alone separates them only under
+/// kk:t396-ctor-attribute-alone's `constructors-unless-equated`, which is asked there, and one
+/// the default states nothing of (a constructor with `unit{}()`, or one heading an equation's
+/// left side, t396 (11)) separates them under no reading the work takes.
 pub(super) fn set_elements_pairwise_apart<'e>(
     elements: impl IntoIterator<Item = &'e Term>,
     sorts: &SortGraph,
 ) -> bool {
     let elements = elements.into_iter().collect::<Vec<_>>();
     elements.iter().enumerate().all(|(index, left)| {
-        elements[index + 1..].iter().all(|right| {
-            // Two constructor-like terms holding a Float value whose separation rests on a
-            // reading (the two zero tokens of a format) may differ only there: the apartness
-            // search decides them, reading the point where no other pair does.
-            (left.attributes().constructor_like
-                && right.attributes().constructor_like
-                && !left.holds_reading_float()
-                && !right.holds_reading_float())
-                || crate::definedness::terms_apart(Some(sorts), left, right).is_some()
-        })
+        elements[index + 1..]
+            .iter()
+            .all(|right| crate::builtin::values_differ(Some(sorts), left, right))
     })
 }
 
@@ -2155,9 +2163,11 @@ pub(super) fn set_elements_pairwise_apart<'e>(
 /// [`set_side_may_repeat`] says none of its instances does, and the pattern has no rest and its
 /// elements are pairwise apart ([`set_elements_pairwise_apart`]), both of which the caller
 /// checks. The element is held syntactically by no subject element, and each subject element is
-/// constructor-like where it is (two syntactically different constructor-like terms denote
-/// different values) or one that `refutes` the element against (no instance of the element is
-/// an instance of it).
+/// a different value where both are constructor-like and
+/// [`Term::constructor_like_terms_separate`] separates them (asking
+/// kk:t396-ctor-attribute-alone where the difference rests on `constructor{}()` alone, as
+/// [`set_elements_pairwise_apart`] does), or one that `refutes` the element against (no
+/// instance of the element is an instance of it).
 ///
 /// Such an element refutes the set match whatever hook-at-declared-sort reads, so the matcher
 /// refutes it there without reading the point. The readings differ only on a concatenation of
@@ -2175,12 +2185,14 @@ pub(super) fn element_held_by_no_subject_element<'p>(
     pattern_elements.into_iter().find(|element| {
         subject_elements.search(element).is_err()
             && subject_elements.iter().all(|candidate| {
-                // As in `set_elements_pairwise_apart`: a pair holding a Float value whose
-                // separation rests on a reading is left to `refutes`, which reads it.
+                // A pair holding a value whose separation rests on a reading (a hookless
+                // literal, a Float zero token or above-range literal) is left to `refutes`,
+                // which reads it where no other pair separates the two.
                 (element.attributes().constructor_like
                     && candidate.attributes().constructor_like
-                    && !element.holds_reading_float()
-                    && !candidate.holds_reading_float())
+                    && !element.holds_reading_pair_value()
+                    && !candidate.holds_reading_pair_value()
+                    && element.constructor_like_terms_separate(candidate))
                     || refutes(element, candidate)
             })
     })
@@ -3209,11 +3221,15 @@ struct Way {
 
 impl Way {
     /// This way with the bindings `found` of one more part, or `None` where a variable is bound
-    /// to two constructor-like terms that differ, which denote different values. A variable bound
-    /// to two other different terms may still be bound to one value, which the way leaves
-    /// `open`.
+    /// to two constructor-like terms that differ on a ground the work takes, which then denote
+    /// different values. A variable bound to two other different terms, or to two whose
+    /// difference no reading taken separates, may still be bound to one value, which the way
+    /// leaves `open`.
     fn merge(&self, found: &Substitution, reading: Bindings) -> Option<Self> {
         let mut next = self.clone();
+        // The constructors whose `one-value` a term bound twice owes, asked once no later
+        // binding refutes the way (ruling a8, which sites ask t400 (3)).
+        let mut owed: Vec<&std::sync::Arc<crate::term::Symbol>> = Vec::new();
         for (variable, value) in found {
             match next.bindings.get(variable) {
                 // One term bound twice names one element at both only where its hookless
@@ -3232,24 +3248,25 @@ impl Way {
                     next.open = true;
                 }
                 // So does one holding a constructor no written sentence states one value of,
-                // only under kk:t400-ctor-functional's `one-value`, asked here as the matcher's
-                // bind asks it (`Term::constructor_resting_on_one_value`); not read, the way is
-                // left open.
-                Some(old)
-                    if old == value
-                        && old
-                            .constructor_resting_on_one_value()
-                            .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read()) =>
-                {
-                    next.open = true;
+                // only under kk:t400-ctor-functional's `one-value`
+                // (`Term::constructor_resting_on_one_value`): owed here and asked once every
+                // binding is merged, as the matcher's finish asks it; not read, the way is left
+                // open.
+                Some(old) if old == value => {
+                    if let Some(symbol) = value.constructor_resting_on_one_value() {
+                        owed.push(symbol);
+                    }
                 }
-                Some(old) if old == value => {}
                 // Two constructor-like terms that differ only at the two zero tokens of a Float
                 // format are different values only under `written-sign`, the reading of
                 // float-zero-literal-sign that names two zeros: the refutation below rests on
                 // it, so it is asked here (`ReadingPair::separates`). A default-mode run takes
                 // and records it, and the way is refuted; a strict run stops there, and work
-                // outside a run withholds it, leaving the way open.
+                // outside a run withholds it, leaving the way open. The refutation rests also on
+                // every free constructor decomposition above the two zeros (`c(0.0)` against
+                // `c(-0.0)` on `c`'s injectivity), whose ground is asked as well
+                // (`definedness::reading_pair_apart_read`): where it does not separate, the
+                // way is left open.
                 Some(old)
                     if old.attributes().constructor_like
                         && value.attributes().constructor_like
@@ -3257,21 +3274,59 @@ impl Way {
                         && matches!(
                             crate::definedness::terms_apart_reading_free_or_pair(None, old, value),
                             Err(Some(pair @ crate::term::head::ReadingPair::FloatZeroSigns))
-                                if pair.separates().is_none()
+                                if !crate::definedness::reading_pair_apart_read(
+                                    None, old, value, pair,
+                                )
                         ) =>
                 {
                     next.open = true;
                 }
+                // Two other constructor-like terms that differ are different values on the ground
+                // their difference rests on (`Term::constructor_like_terms_separate`): in every
+                // reading of kk:t396-ctor-attribute-alone where some position is apart reading
+                // nothing, under `constructors-unless-equated` where one rests on
+                // `constructor{}()` alone (asked here, as the Float arm asks its reading), and
+                // in no reading the default takes where every position rests on a no confusion
+                // it states nothing of (asked too) or on none of kk:t396's readings (a
+                // constructor against a domain value, t396 (13)). Not separated, the way is
+                // left open.
+                // That walk passes over a position apart only by a reading (`0.0` against
+                // `-0.0`, two hookless literals). Where no other position separates them and
+                // the search meets no pair apart reading nothing, two that hold such a value
+                // are apart where the work takes that pair's reading the arms above did not
+                // leave open, on it and on the decompositions above it
+                // (`definedness::reading_pair_apart_read`).
                 Some(old)
                     if old.attributes().constructor_like && value.attributes().constructor_like =>
                 {
-                    return None;
+                    let separate = old.constructor_like_terms_separate(value)
+                        || ((old.holds_reading_pair_value() || value.holds_reading_pair_value())
+                            && matches!(
+                                crate::definedness::terms_apart_reading_free_or_pair(
+                                    None, old, value
+                                ),
+                                Err(Some(pair))
+                                    if crate::definedness::reading_pair_apart_read(
+                                        None, old, value, pair,
+                                    )
+                            ));
+                    if separate {
+                        return None;
+                    }
+                    next.open = true;
                 }
                 Some(_) => next.open = true,
                 None => {
                     next.bindings.insert(variable.clone(), value.clone());
                 }
             }
+        }
+        if !next.open
+            && owed
+                .iter()
+                .any(|symbol| !symbol.attributes.constructor_one_value_read())
+        {
+            next.open = true;
         }
         next.reading = Some(next.reading.map_or(reading, |old| old.max(reading)));
         Some(next)
@@ -4245,13 +4300,165 @@ mod tests {
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
                 assert_eq!(merged(&old, &value), Some(true), "{old:?} {value:?}");
-                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.opened(), Some(point.into()));
                 assert_eq!(scope.readings(), Vec::new());
             }
             let withholding = ReadingScope::withholding();
             assert_eq!(merged(&old, &value), Some(true), "{old:?} {value:?}");
             assert_eq!(withholding.opened(), None);
             assert!(withholding.readings().is_empty());
+        }
+    }
+
+    /// Two bindings of one variable apart only at the two zeros below a free constructor's
+    /// decomposition, `c(0.0)` and `c(-0.0)`, are different values only where the work takes
+    /// `written-sign` and `c`'s injectivity holds: the refutation rests on the decomposition's
+    /// ground as well as on the reading. A `c` no sentence equates is injective in every reading
+    /// of kk:t396-ctor-attribute-alone (t396 (4)), so the way is refuted reading `written-sign`
+    /// alone; one a written equation equates with a variable is injective only under the
+    /// default `constructors-unless-equated` (t396 (4)), which a default run also records,
+    /// refuting the way; one carrying `unit{}()` is injective under no reading the default
+    /// takes (t396 (11)), so the way is left open after the default records that reading.
+    #[test]
+    fn two_bindings_at_the_two_zeros_below_a_decomposition_rest_on_its_ground() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            WRITTEN_SIGN,
+        };
+        use crate::term::DomainKind;
+        use k_rust_kore::names::BuiltinSort;
+        let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+        let free = crate::term::Symbol::constructor("c", vec![float_sort], Sort::simple("C"));
+        let mut equated = free.clone();
+        equated.attributes.equated_with_variable = true;
+        let mut unit = free.clone();
+        unit.attributes.unit_law = true;
+        for (symbol, refuted, readings) in [
+            (free, true, vec![sign]),
+            (equated, true, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+            (unit, false, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+        ] {
+            let symbol = Arc::new(symbol);
+            let of =
+                |text: &str| Term::application(Arc::clone(&symbol), Vec::new(), vec![float(text)]);
+            let (old, value) = (of("0.0"), of("-0.0"));
+            let x = Variable::new("X", old.sort());
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let way = Way::default()
+                .merge(&Substitution::from([(x.clone(), old)]), Bindings::Forced)
+                .expect("one binding")
+                .merge(&Substitution::from([(x, value)]), Bindings::Forced);
+            assert_eq!(way.is_none(), refuted, "{symbol:?}");
+            let mut recorded = scope.readings().to_vec();
+            recorded.sort_by_key(|reading| (reading.parameter, reading.reading));
+            let mut expected = readings;
+            expected.sort_by_key(|reading| (reading.parameter, reading.reading));
+            assert_eq!(recorded, expected, "{symbol:?}");
+        }
+    }
+
+    /// Two different constructor-like set elements are apart only where the ground of their
+    /// difference separates them in the work's scope, not by their spelling alone
+    /// (kk:t396-ctor-attribute-alone, krs/semantics/kore/texts/t396-ctor-attribute-alone/
+    /// entry.toml reasons (4) and (11)). `a` and `b`, free constructors no sentence equates,
+    /// are apart under every reading: both helpers separate them in either mode, reading
+    /// nothing. `v`, which a sentence equates with a variable of its sort, heads no left side,
+    /// so only the default `constructors-unless-equated` separates it from `a`: a default run
+    /// records the reading, a strict run stops there and separates nothing. `u`, which carries
+    /// `unit{}()`, is one the default states no no confusion of: the pair is separated in no
+    /// scope, after the same ask. Where the helpers do not separate a pair, an element of the
+    /// pattern is not held by no subject element (the matcher's `refutes` refutes nothing
+    /// here), so no set match is refuted silently.
+    #[test]
+    fn constructor_like_set_elements_are_apart_only_where_their_ground_separates() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        use crate::term::Symbol;
+        let sort = Sort::simple("SortS");
+        let constant = |name: &str, build: fn(&mut Symbol)| {
+            let mut symbol = Symbol::constructor(name, Vec::new(), sort);
+            build(&mut symbol);
+            Term::application(Arc::new(symbol), Vec::new(), Vec::new())
+        };
+        let a = constant("a", |_| {});
+        let b = constant("b", |_| {});
+        let v = constant("v", |symbol| symbol.attributes.equated_with_variable = true);
+        let u = constant("u", |symbol| symbol.attributes.unit_law = true);
+        let sorts = SortGraph::default();
+        let decide = |other: &Term, mode| {
+            let scope = ReadingScope::enter(mode);
+            let pairwise = set_elements_pairwise_apart([&a, other], &sorts);
+            let subject = [a.clone()].into_iter().collect::<Items<Term>>();
+            let held_by_none =
+                element_held_by_no_subject_element([other], &subject, |_, _| false).is_some();
+            (pairwise, held_by_none, scope.readings(), scope.opened())
+        };
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(decide(&b, mode), (true, true, vec![], None), "{mode:?}");
+        }
+        assert_eq!(
+            decide(&v, ReadingMode::Default),
+            (true, true, vec![CONSTRUCTORS_UNLESS_EQUATED], None)
+        );
+        assert_eq!(
+            decide(&u, ReadingMode::Default),
+            (false, false, vec![CONSTRUCTORS_UNLESS_EQUATED], None)
+        );
+        for other in [&v, &u] {
+            assert_eq!(
+                decide(other, ReadingMode::Strict),
+                (
+                    false,
+                    false,
+                    vec![],
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+                ),
+                "{other:?}"
+            );
+        }
+    }
+
+    /// A set of constructor-like elements and no rest holds no element twice only where each
+    /// two of them are apart in every reading of kk:t396-ctor-attribute-alone, which this test
+    /// asks nothing of: `{a, b}`, two free constructors no sentence equates, may not repeat, and
+    /// neither may `{1, 2}`; `{1, c(1)}` may, as nothing makes a constructor apart from a
+    /// domain value (t396 (13)), and so may `{a, v}`, apart only under a reading (`v` equated
+    /// with a variable). A rest, or a symbolic element, may repeat as before. Nothing is read.
+    #[test]
+    fn a_set_side_may_repeat_unless_its_elements_are_apart_in_every_reading() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        use crate::term::Symbol;
+        let sort = Sort::simple("SortS");
+        let symbol = |name: &str, arity: usize| Symbol::constructor(name, vec![sort; arity], sort);
+        let apply = |symbol: Symbol, arguments: Vec<Term>| {
+            Term::application(Arc::new(symbol), Vec::new(), arguments)
+        };
+        let a = apply(symbol("a", 0), vec![]);
+        let b = apply(symbol("b", 0), vec![]);
+        let mut v = symbol("v", 0);
+        v.attributes.equated_with_variable = true;
+        let v = apply(v, vec![]);
+        let one = Term::raw_domain_value(sort, "1");
+        let two = Term::raw_domain_value(sort, "2");
+        let c_one = apply(symbol("c", 1), vec![one.clone()]);
+        let concat = Name::from("concat");
+        let may_repeat = |elements: &[&Term], symbolic: usize, rest: Option<&Term>| {
+            set_side_may_repeat(elements.iter().copied(), symbolic, rest, &concat)
+        };
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert!(!may_repeat(&[&a, &b], 0, None), "{mode:?}");
+            assert!(!may_repeat(&[&one, &two], 0, None), "{mode:?}");
+            assert!(!may_repeat(&[&a], 0, None), "{mode:?}");
+            assert!(may_repeat(&[&one, &c_one], 0, None), "{mode:?}");
+            assert!(may_repeat(&[&a, &v], 0, None), "{mode:?}");
+            assert!(may_repeat(&[&a, &b], 1, None), "{mode:?}");
+            assert!(may_repeat(&[&a], 0, Some(&b)), "{mode:?}");
+            assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
         }
     }
 }

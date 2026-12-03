@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control
+# c4241-h2none3-t466-string2int-off-syntax-written-one-value (README.md, "Controls"): the module whose
+# theory is read, the end, and the argument for it from the entries' rulings. Written by hand (lane
+# H2NONE3, c772-strslice-t466-string2int-off-syntax's text with s2i's one-value sentence written, as
+# c4210-h2none-t31-div-zero-written-one-value does for tdiv); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4241-H2NONE3-T466-STRING2INT-OFF-SYNTAX-WRITTEN-ONE-VALUE"
+argument = '''
+The text: c772-strslice-t466-string2int-off-syntax's, with s2i's one-value sentence written, \exists
+Val. Val = s2i(K0) at every K0 of T; s2i is declared function{}() and hook{}("STRING.string2int"), and
+go's one rewrite axiom is go => c(s2i("abc")). No name is read (kk:t405-hook-attribute [ruling.kore]
+(1) to (3)).
+Two written facts about s2i("abc"). (1) The hook: s2i is STRING.string2int (kk:t405-hook-attribute
+[ruling] (A)), and where K's text states the operation has no value, the production has none there (its
+(B)); K's text states that String2Int has no value at a string that is no numeral of INT's syntax
+(kk:t466-string-int-conversions-off-syntax, settled at that point: its (8)(a); domains.md:1834's
+function, not total, with the syntax it reads). "abc" is none, so s2i("abc") is the empty set. (2) The
+written one-value sentence at K0 = "abc": s2i("abc") is exactly one element of N
+(introduction-to-matching-logic.tex:960-964).
+No subset of N's carrier is both empty and one element, so no interpretation of s2i satisfies (1) and
+(2) and the text has no model, by the model definition alone (tex:704-713). That is
+kk:t836-written-facts-no-denotation's construct, its clause (c), widened by k-rust-a8's CHRREC ruling of
+2026-12-01 to a hook's stated no value beside a one-value sentence. The end names t836, the entry that
+states the no model. The text is not silent at s2i("abc"), so kk:t296-total-silent-hook's point does not
+reach it. No reading of an unsettled entry is used, so the strict end is the no model. kore.k reads it at
+rule t466-string2int-off-syntax-no-value (h2NoneStated) and rule t836-hook-no-value-no-model.
+What this control kills. t466-string2int-off-syntax-stated-unread: the site read as the unsorted no
+value (h2None), s2i("abc") empty whatever the text writes of its one value, go's rule applied with no
+successor (kk:t03-applied-rule-blocks's decided default applied-blocks), {}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

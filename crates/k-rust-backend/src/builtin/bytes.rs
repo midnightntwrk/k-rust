@@ -3,7 +3,9 @@
 use super::Undefinedness;
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{ToPrimitive, Zero};
+use std::borrow::Cow;
 
+use k_rust_kore::kore::string::LiteralEncoding;
 use k_rust_kore::names::BuiltinSort;
 
 use super::mint::{Word, read_mint};
@@ -13,7 +15,7 @@ use super::{
 };
 use crate::allowance::Allowance;
 use crate::open_point::{OpenPoint, SIGNED, UNSIGNED, chosen_reading};
-use crate::term::{MIntWidth, Sort, Term, TermKind, mint_width};
+use crate::term::{DomainKind, MIntWidth, Sort, Term, TermKind, mint_width};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Endianness {
@@ -155,7 +157,7 @@ pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     match hook {
         "BYTES.empty" => empty(arguments),
@@ -177,10 +179,12 @@ pub(super) fn evaluate(
         "BYTES.padLeftMInt" => pad_mint(arguments, true, Allowance::of_process()),
         "BYTES.reverse" => reverse(arguments),
         "BYTES.length" => length(arguments),
-        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total),
+        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total.read()),
         "BYTES.concat" => concatenate(arguments),
         "BYTES.int2bytes" => int_to_bytes(arguments, Allowance::of_process()),
         "BYTES.bytes2int" => bytes_to_int(arguments),
+        "BYTES.memset" => memset(arguments),
+        "BYTES.bytes2hex" => bytes_to_hex(arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -300,7 +304,7 @@ fn update(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(value) = read_int(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(updated(bytes, &index, &value))
+    Ok(updated(&bytes, &index, &value))
 }
 
 /// `B[INDEX <- VALUE]` at the integers `index` and `value` ([`update`]).
@@ -325,7 +329,7 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
         return Ok(BuiltinResult::NotApplicable);
     };
     Ok(
-        byte_at(bytes, &index).map_or(BuiltinResult::Bottom(Undefinedness::Stated), |value| {
+        byte_at(&bytes, &index).map_or(BuiltinResult::Bottom(Undefinedness::Stated), |value| {
             BuiltinResult::Value(int_term(BigInt::from(value)))
         }),
     )
@@ -349,7 +353,7 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((start, end)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    Ok(substring_of(bytes, &start, &end))
+    Ok(substring_of(&bytes, &start, &end))
 }
 
 /// `substrBytes(B, START, END)` at the integers `start` and `end` ([`substring`]).
@@ -438,7 +442,7 @@ fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(replacement) = bytes_value(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    replaced_at(bytes, &index, replacement, &arguments[1])
+    replaced_at(&bytes, &index, &replacement, &arguments[1])
 }
 
 /// `replaceAtBytes(DEST, INDEX, SRC)` at the integer `index`, held by the argument `at`
@@ -524,8 +528,8 @@ fn empty_off_range(
 /// `[0..255]`, or if the length is negative" names the undefined arguments, and no index, so its
 /// `\bottom` is stated. The `MInt` variants of these hooks and of `replaceAtBytes`, `substrBytes`,
 /// `B[I]` and `B[I <- V]` are each this operation at the integers their `MInt` arguments stand
-/// for ([`mint_integers`], [`pad_mint`]). `memsetBytes` has no evaluator
-/// (`evaluated::NOT_EVALUATED`); its sites are catalogued apart: a count of at least 1 whose run
+/// for ([`mint_integers`], [`pad_mint`]). `memsetBytes` ([`memset`]) evaluates only where its
+/// value is stated; its sites are catalogued apart: a count of at least 1 whose run
 /// leaves `dest` (kk:t179-memset-bounds, registry parameter memset-bounds), the end bound, settled with the
 /// description's value (kk:t449-memset-end-bound), and a value `v` outside `-128..127`
 /// (kk:t450-memset-value-range).
@@ -581,6 +585,7 @@ fn padded(
     at: &Term,
 ) -> HookResult<BuiltinResult> {
     let bytes = bytes_value(input).expect("the caller read a Bytes value");
+    let bytes = &*bytes;
     let Some(value) = value.to_u8().filter(|_| length.sign() != Sign::Minus) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
@@ -709,12 +714,12 @@ fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     let (sort, width) = (index.0.sort, index.0.width);
     // No valid index at the unsigned value (kk:t177-bytes-valid-index): no value either way.
-    let agree = |unsigned: &[BigInt], _: &[BigInt]| byte_at(bytes, &unsigned[0]).is_none();
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| byte_at(&bytes, &unsigned[0]).is_none();
     let integers = match mint_integers(&[index], agree)? {
         Ok(integers) => integers,
         Err(answer) => return Ok(answer),
     };
-    let Some(value) = byte_at(bytes, &integers[0]) else {
+    let Some(value) = byte_at(&bytes, &integers[0]) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     let value = BigUint::from(value);
@@ -746,10 +751,10 @@ fn update_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     // No valid index, or a value outside `[0..255]`, at the unsigned values: no value either way.
     let agree = |unsigned: &[BigInt], _: &[BigInt]| {
-        byte_at(bytes, &unsigned[0]).is_none() || unsigned[1].to_u8().is_none()
+        byte_at(&bytes, &unsigned[0]).is_none() || unsigned[1].to_u8().is_none()
     };
     Ok(match mint_integers(&[index, value], agree)? {
-        Ok(integers) => updated(bytes, &integers[0], &integers[1]),
+        Ok(integers) => updated(&bytes, &integers[0], &integers[1]),
         Err(answer) => answer,
     })
 }
@@ -773,7 +778,7 @@ fn substring_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
             .is_none_or(|(start, end)| start > end || end > bytes.len())
     };
     Ok(match mint_integers(&[start, end], agree)? {
-        Ok(integers) => substring_of(bytes, &integers[0], &integers[1]),
+        Ok(integers) => substring_of(&bytes, &integers[0], &integers[1]),
         Err(answer) => answer,
     })
 }
@@ -806,7 +811,7 @@ fn replace_at_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
         )
     };
     match mint_integers(&[index], agree)? {
-        Ok(integers) => replaced_at(bytes, &integers[0], replacement, &arguments[1]),
+        Ok(integers) => replaced_at(&bytes, &integers[0], &replacement, &arguments[1]),
         Err(answer) => Ok(answer),
     }
 }
@@ -855,7 +860,11 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
 /// declared `total` (`domains.md`:2206), so it has a value at every `B`; where the length is
 /// `2^W` or more, no element of `MInt{W}` has it as its value and no sentence names which
 /// element the application is, so it is left unevaluated, defined where `total` is declared.
-/// The same holds at a sort that names no width ([`super::mint::no_width`]).
+/// At a sort that names no width it is withheld where declared `total`, nothing claimed of its
+/// definedness ([`super::mint::no_width`]; kk:t823-mint-no-width (9) leaves it to its own
+/// sentence); declared without `total` it is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes it ([`super::mint::undescribed_rest`]). The width is the result sort's, which no literal reaches, so a
+/// value rests on the reading `by-name` of kk:t800-mint-kore-width ([`super::mint::by_name`]).
 fn length_mint(
     arguments: &[Term],
     result_sort: Option<&Sort>,
@@ -867,7 +876,8 @@ fn length_mint(
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(super::mint::no_width("lengthMInt", total)),
+        Some(MIntWidth::NoWidth) if !total => return super::mint::undescribed_rest(&arguments[0]),
+        Some(MIntWidth::NoWidth) => return Ok(super::mint::no_width("lengthMInt")),
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
@@ -888,7 +898,10 @@ fn length_mint(
             },
         ));
     }
-    Ok(BuiltinResult::Value(super::mint::word_term(sort, &length)))
+    super::mint::by_name(
+        &arguments[0],
+        BuiltinResult::Value(super::mint::word_term(sort, &length)),
+    )
 }
 
 fn reverse(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -915,6 +928,94 @@ fn concatenate(arguments: &[Term]) -> HookResult<BuiltinResult> {
     };
     left.extend(right);
     Ok(BuiltinResult::Value(bytes_term(&left)))
+}
+
+/// `memsetBytes(dest, index, count, v)` is `dest` with the `count` bytes from `index` each
+/// `Int2Bytes(1, v, _)` (domains.md:2158-2164): the one byte whose two's-complement value is
+/// `v`, for `v` in `-128..127`. The value is stated at a count of at least 1 whose run starts at
+/// 0 or after and ends at or before the length (the end at the length is the description's
+/// value, kk:t449-memset-end-bound, settled), and at a count of 0 inside
+/// `0 <= index < lengthBytes(dest)` with `v` in `-128..127`, where every reading of
+/// kk:t478-memset-empty-in-range gives `dest`. Every other application is an open point krust
+/// takes no reading of, refused as before the evaluator, the refusal naming the rows it does
+/// not read (`registry_rows::refusal_rows`): a negative count (kk:t460-memset-negative-count), a
+/// run that leaves `dest` (kk:t179-memset-bounds), a negative start whose end is a valid index
+/// (kk:t447-replaceat-memset-negative-start), a `v` outside `-128..127`
+/// (kk:t450-memset-value-range, and t478 at a count of 0), and a count of 0 off the range
+/// (kk:t459-memset-empty-off-range).
+fn memset(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.memset", arguments, 4)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let (Some(index), Some(count), Some(value)) = (
+        read_int(&arguments[1]),
+        read_int(&arguments[2]),
+        read_int(&arguments[3]),
+    ) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    Ok(memset_of(&bytes, &index, &count, &value))
+}
+
+/// `memsetBytes` at the integers `index`, `count` and `value` ([`memset`]), classified as
+/// integers before any position is formed: a negative or huge argument converts to no `usize`
+/// and is refused, never wrapped.
+fn memset_of(bytes: &[u8], index: &BigInt, count: &BigInt, value: &BigInt) -> BuiltinResult {
+    let refused = || BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented);
+    let Some(byte) = value.to_i8() else {
+        return refused();
+    };
+    let (Some(start), Some(count)) = (index.to_usize(), count.to_usize()) else {
+        return refused();
+    };
+    if count == 0 {
+        return if start < bytes.len() {
+            BuiltinResult::Value(bytes_term(bytes))
+        } else {
+            refused()
+        };
+    }
+    match start.checked_add(count) {
+        Some(end) if end <= bytes.len() => {
+            let mut bytes = bytes.to_vec();
+            bytes[start..end].fill(u8::from_ne_bytes(byte.to_ne_bytes()));
+            BuiltinResult::Value(bytes_term(&bytes))
+        }
+        _ => refused(),
+    }
+}
+
+/// `Bytes2Hex(B)` "uses hexadecimal encoding": kk:t477-bytes2hex-letter-case (settled) gives it
+/// one `String` at every `Bytes` (`total`), each byte of `B` in order as two hexadecimal digits,
+/// the more significant first. No sentence names the letter case of a digit `a` to `f`, and no
+/// registry row reads it, so at a `B` holding such a digit the value is one `String` no sentence
+/// names (t477 (4)): left unevaluated as `Unspecified`, defined wherever `B` is (the description
+/// gives a value and leaves open which), at no point. Elsewhere every digit is `0` to `9`, which
+/// has no case.
+fn bytes_to_hex(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.bytes2hex", arguments, 1)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let digits = || bytes.iter().flat_map(|byte| [byte >> 4, byte & 0x0f]);
+    if digits().any(|digit| digit > 9) {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: "Bytes2Hex of a Bytes holding a hexadecimal digit a to f, whose letter \
+                         case no sentence names (kk:t477-bytes2hex-letter-case (4)) and no \
+                         registry row reads"
+                    .to_owned(),
+                defined: super::arguments_defined(),
+                defined_at_defined_arguments: true,
+                point: None,
+            },
+        ));
+    }
+    let hex = digits()
+        .map(|digit| char::from(b'0' + digit))
+        .collect::<String>();
+    Ok(BuiltinResult::Value(string_term(hex)))
 }
 
 /// `Int2Bytes(LENGTH, I, E)` is the `LENGTH`-byte two's complement of `I` in byte order `E`. No
@@ -1041,18 +1142,39 @@ fn empty_bytes_to_int(at: &Term, constant_marks_part: bool) -> HookResult<Builti
 }
 
 pub(super) fn read_bytes(term: &Term) -> Option<Vec<u8>> {
-    bytes_value(term).map(<[u8]>::to_vec)
+    bytes_value(term).map(Cow::into_owned)
 }
 
-/// The octets of a concrete `Bytes` argument, borrowed from the term that holds them.
-fn bytes_value(term: &Term) -> Option<&[u8]> {
+/// The octets of a concrete `Bytes` argument: a domain value of a sort the definition under
+/// evaluation hooks `BYTES.Bytes`, whatever its name (kk:t405-hook-attribute D,
+/// `super::reads_as_builtin`, as for Int, Float and String).
+///
+/// Its payload holds the code points its literal writes, one per octet, in the encoding of its
+/// sort's name (`LiteralEncoding::of_domain_value`): at `SortBytes` one byte per code point, so
+/// the octets are the payload, borrowed; at any other name the UTF-8 of those code points, each
+/// at most U+00FF (a load admits no other, `k_rust_domain::validate_text`), so each code point
+/// is one octet, its value. A payload holding a code point above U+00FF names no octets and is
+/// no `Bytes` value these hooks read.
+fn bytes_value(term: &Term) -> Option<Cow<'_, [u8]>> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    if !sort.is_builtin(BuiltinSort::Bytes) {
+    if !super::reads_as_builtin(sort, BuiltinSort::Bytes, DomainKind::Bytes) {
         return None;
     }
-    Some(value.as_bytes())
+    match super::payload_encoding(sort) {
+        // A wide value (`KoreString::wide`): the UTF-8 of a `SortBytes` literal holding a code
+        // point above U+00FF, which names no octets; the load refuses it at a sort of the BYTES
+        // kind (`term::domain::validate_text`), so no such payload is a `Bytes` value.
+        LiteralEncoding::Bytes => (!value.is_wide()).then(|| Cow::Borrowed(value.as_bytes())),
+        LiteralEncoding::Utf8 => value
+            .as_utf8()
+            .ok()?
+            .chars()
+            .map(|character| u8::try_from(u32::from(character)).ok())
+            .collect::<Option<Vec<u8>>>()
+            .map(Cow::Owned),
+    }
 }
 
 /// A nonnegative `length` as the length of a `Bytes` result, or `ResultTooLarge` above `cap`, or
@@ -1216,7 +1338,103 @@ mod tests {
     /// The dispatch at an application with no declared result sort, of a symbol not declared
     /// `total`.
     fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
-        super::evaluate(hook, arguments, None, false)
+        super::evaluate(
+            hook,
+            arguments,
+            None,
+            crate::builtin::Totality::Stated(false),
+        )
+    }
+
+    /// `memsetBytes` writes `v`'s byte over a run inside `dest`, the end at the length included
+    /// (kk:t449-memset-end-bound; control c307's `mset(i2b(3, 0, LE), 1, 2, -1)`), gives `dest`
+    /// at a count of 0 inside the range (kk:t478-memset-empty-in-range, every reading), and
+    /// refuses each open point it reads no row of.
+    #[test]
+    fn memset_writes_its_run_inside_dest_and_refuses_its_open_points() {
+        let dest = bytes_term(&[0, 0, 0]);
+        let at = |index: i64, count: i64, value: i64| {
+            evaluate(
+                "BYTES.memset",
+                &[dest.clone(), integer(index), integer(count), integer(value)],
+            )
+            .unwrap()
+        };
+        let value = |bytes: &[u8]| BuiltinResult::Value(bytes_term(bytes));
+        assert_eq!(at(1, 2, -1), value(&[0, 0xff, 0xff]));
+        assert_eq!(at(0, 1, 127), value(&[0x7f, 0, 0]));
+        assert_eq!(at(0, 3, -128), value(&[0x80, 0x80, 0x80]));
+        assert_eq!(at(1, 1, 65), value(&[0, 65, 0]));
+        assert_eq!(at(2, 0, 5), value(&[0, 0, 0]));
+        assert_eq!(at(0, 0, -128), value(&[0, 0, 0]));
+        let refused = BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented);
+        for (index, count, v) in [
+            (0, -1, 0),   // t460, a negative count
+            (2, 2, 0),    // t179, the run leaves dest past the length
+            (3, 1, 0),    // t179, the run starts at the length
+            (-1, 2, 0),   // t447, a negative start whose end is a valid index
+            (-3, 1, 0),   // t179, a run wholly below 0
+            (0, 1, 128),  // t450, above 127
+            (0, 1, 255),  // t450: a byte's unsigned value is no `v` of the range
+            (0, 1, -129), // t450, below -128
+            (0, 0, 200),  // t478 at a v outside the range
+            (3, 0, 0),    // t459, a count of 0 at the length
+            (-1, 0, 0),   // t459, a count of 0 below 0
+        ] {
+            assert_eq!(at(index, count, v), refused, "{index} {count} {v}");
+        }
+        // A count no position reaches is refused, not wrapped.
+        assert_eq!(
+            evaluate(
+                "BYTES.memset",
+                &[
+                    dest.clone(),
+                    integer(1),
+                    int_term(BigInt::from(u64::MAX) * 4),
+                    integer(0),
+                ],
+            )
+            .unwrap(),
+            refused
+        );
+        assert_eq!(
+            evaluate(
+                "BYTES.memset",
+                &[bytes_term(&[]), integer(0), integer(0), integer(0)],
+            )
+            .unwrap(),
+            refused
+        );
+    }
+
+    /// `Bytes2Hex` writes each byte as two digits, the more significant first, in order
+    /// (kk:t477-bytes2hex-letter-case; control c308's `bh(i2b(2, 4660, BE))` is `"1234"`), and
+    /// leaves a value holding a letter digit unevaluated, its case named by no sentence.
+    #[test]
+    fn bytes2hex_writes_two_digits_per_byte_and_leaves_a_letter_digit_open() {
+        let hex = |bytes: &[u8]| evaluate("BYTES.bytes2hex", &[bytes_term(bytes)]).unwrap();
+        assert_eq!(
+            hex(&[0x12, 0x34]),
+            BuiltinResult::Value(string_term("1234"))
+        );
+        assert_eq!(hex(&[]), BuiltinResult::Value(string_term("")));
+        assert_eq!(
+            hex(&[0x00, 0x09, 0x90, 0x99]),
+            BuiltinResult::Value(string_term("00099099"))
+        );
+        for letter in [[0xab], [0x0a], [0xa0], [0x1f], [0xf0]] {
+            assert!(
+                matches!(
+                    hex(&letter),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        point: None,
+                        ..
+                    })
+                ),
+                "{letter:?}"
+            );
+        }
     }
 
     fn mint_sort(width: u32) -> Sort {
@@ -1341,9 +1559,19 @@ mod tests {
                 )),
                 Ok((BuiltinResult::Value(m(98)), vec![]))
             );
+            // The width is the result sort's, which no literal reaches: the value rests on
+            // mint-kore-width's `by-name`, recorded.
             assert_eq!(
-                super::evaluate("BYTES.lengthMInt", &[abc()], Some(&mint_sort(width)), true),
-                Ok(BuiltinResult::Value(m(3)))
+                in_mode(ReadingMode::Default, || super::evaluate(
+                    "BYTES.lengthMInt",
+                    &[abc()],
+                    Some(&mint_sort(width)),
+                    crate::builtin::Totality::Stated(true)
+                )),
+                Ok((
+                    BuiltinResult::Value(m(3)),
+                    vec![crate::builtin::mint::BY_NAME]
+                ))
             );
         }
     }
@@ -1585,7 +1813,12 @@ mod tests {
             )) if readings.is_empty()
         ));
         assert!(matches!(
-            super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
+            super::evaluate(
+                "BYTES.lengthMInt",
+                &[zeros(300)],
+                Some(&mint_sort(8)),
+                crate::builtin::Totality::Stated(true)
+            ),
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
@@ -2462,5 +2695,101 @@ mod tests {
             decode_bytes(&[string_term("UTF-16LE"), bytes_term(&[0x00])]),
             Ok(BuiltinResult::Bottom(Undefinedness::Undescribed))
         );
+    }
+
+    /// A definition whose byte strings are the sort `SortB`, hooked `BYTES.Bytes`, and whose
+    /// Strings are `SortS`, with no sort named `SortBytes` or `SortString`.
+    const RENAMED_BYTES: &str = r#"[]
+module MAIN
+  hooked-sort SortB{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+  hooked-sort SortS{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-symbol length{}(SortB{}) : SortInt{} [function{}(), total{}(), hook{}("BYTES.length")]
+  hooked-symbol concat{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.concat")]
+  hooked-symbol substr{}(SortB{}, SortInt{}, SortInt{}) : SortB{} [function{}(), hook{}("BYTES.substr")]
+  hooked-symbol update{}(SortB{}, SortInt{}, SortInt{}) : SortB{} [function{}(), hook{}("BYTES.update")]
+  hooked-symbol get{}(SortB{}, SortInt{}) : SortInt{} [function{}(), hook{}("BYTES.get")]
+  hooked-symbol token2string{}(SortB{}) : SortS{} [function{}(), total{}(), hook{}("STRING.token2string")]
+endmodule []"#;
+
+    /// kk:t405-hook-attribute D: a sort hooked `BYTES.Bytes` is the byte strings whatever it is
+    /// named. A literal of `SortB` writes one code point per byte, its payload the UTF-8 of those
+    /// code points (`LiteralEncoding::of_domain_value`), so `\dv{SortB{}}("\xff")` is the one
+    /// byte 0xff and `"\xc3\xa9"` the two bytes 0xc3 0xa9. The hooks read those bytes, and a
+    /// result placed at `SortB` is the term that writes the same bytes, so it equals the literal
+    /// of them and is printed and read back as itself. Before the readers keyed on the hook each
+    /// `BYTES` application here was left unevaluated (not applicable), and a result built at
+    /// `SortBytes` kept its one-byte-per-code-point payload at `SortB`, equal to no literal.
+    #[test]
+    fn bytes_hooks_read_and_write_a_bytes_sort_of_another_name() {
+        use crate::evaluation::EvaluationMode;
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let syntax = parse_definition(RENAMED_BYTES).expect("the definition parses");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads");
+        let term = |pattern: &str| {
+            definition
+                .internalize_term(&parse_pattern(pattern).expect("the pattern parses"), &[])
+                .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        };
+        // The argument is the literal's body as KORE writes it, escapes included.
+        let b = |body: &str| term(&format!(r#"\dv{{SortB{{}}}}("{body}")"#));
+        let s = |body: &str| term(&format!(r#"\dv{{SortS{{}}}}("{body}")"#));
+        let int = |value: i64| term(&format!(r#"\dv{{SortInt{{}}}}("{value}")"#));
+        let evaluate =
+            |hook: &str, arguments: Vec<Term>, result: &str| match super::super::evaluate_declared(
+                hook,
+                &arguments,
+                &Sort::simple(result),
+                !matches!(hook, "BYTES.substr" | "BYTES.update" | "BYTES.get"),
+                &definition,
+                EvaluationMode::Execution,
+                None,
+            ) {
+                Ok(Ok(BuiltinResult::Value(value))) => value,
+                Ok(Ok(other)) => panic!("{hook}: {other:?}"),
+                Ok(Err(failure)) => panic!("{hook}: {failure:?}"),
+                Err(stop) => panic!("{hook}: stopped: {stop:?}"),
+            };
+
+        // A code point up to U+00FF is one byte, at a sort of another name as at `SortBytes`.
+        assert_eq!(
+            evaluate("BYTES.length", vec![b(r"\xff")], "SortInt"),
+            int(1)
+        );
+        assert_eq!(
+            evaluate("BYTES.length", vec![b(r"\xc3\xa9")], "SortInt"),
+            int(2)
+        );
+        // A result is the literal of its bytes.
+        let joined = evaluate("BYTES.concat", vec![b(r"\xc3"), b(r"\xa9")], "SortB");
+        assert_eq!(joined, b(r"\xc3\xa9"));
+        assert_eq!(
+            evaluate(
+                "BYTES.substr",
+                vec![b(r"a\xc3\xa9\xff"), int(2), int(4)],
+                "SortB"
+            ),
+            b(r"\xa9\xff")
+        );
+        assert_eq!(
+            evaluate("BYTES.update", vec![b(r"a\xc3"), int(0), int(255)], "SortB"),
+            b(r"\xff\xc3")
+        );
+        assert_eq!(
+            evaluate("BYTES.get", vec![b(r"\xc3\xa9"), int(1)], "SortInt"),
+            int(0xa9)
+        );
+        assert_eq!(
+            evaluate("STRING.token2string", vec![b(r"\xc3\xa9")], "SortS"),
+            s(r"\xc3\xa9")
+        );
+        // The two bytes 0xc3 0xa9 are emitted and read back as those two bytes.
+        let printed = k_rust_kore::kore::printer::Printer::compact()
+            .print_pattern(&crate::externalize::term(&joined));
+        let reread = term(&printed);
+        assert_eq!(reread, joined, "{printed}");
+        assert_eq!(evaluate("BYTES.length", vec![reread], "SortInt"), int(2));
     }
 }

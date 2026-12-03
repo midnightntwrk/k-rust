@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4342-ctorprem2-and-fails-beside-no-model.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2069-kreadctor7-t12-premise-no-model's clash, with the application that
+#   meets it reached only inside a conjunction one of whose conjuncts fails. One sort S; constants a, b and
+#   c carrying constructor{}(), functional{}() and injective{}(), each stated to denote exactly one element
+#   and no two stated to share one (c22's facts); h from S to S and f, a constant, each carrying
+#   function{}(); e, the equation axiom h(X0) = b where X0 is a; q, the bare equality \equals(h(a), c); p,
+#   the equation axiom f() = a under the premise \and(\bottom, \and(\equals(h(a), b), \bottom)), the one
+#   sentence that applies f. No other sentence is written, no rewrite axiom among them. The start is f().
+#   The text has no model. e has no sibling and its premise holds at a: h(a) = b. q is no equation axiom
+#   and is a sentence of the theory as written (kk:t12-eq-priority-owise [ruling.kore], 2nd and 3rd
+#   bullets): h(a) and c denote one set. b and c are two elements, so no model makes the two values equal
+#   (3rd bullet), as at c22 and c2069. The clash is between e and q alone; p neither adds to it nor
+#   removes it, whatever its premise's value, so every model of the text would have to satisfy e and q.
+#   The end. A theory with no model has no final configuration in any model, whatever route reached it
+#   (kk:t340-hook-eq-values [ruling] (6)), so the end is no model, stated by the settled entry
+#   kk:t836-written-facts-no-denotation (an applying equation against an applying \equals, its clause (e);
+#   NOMODELSET: the end names the entry that states the no model): nomodel("kk:t836-written-facts-no-
+#   denotation") (../SCHEMA.md 2.3, `nomodel`). No open point the text reaches parts it, since there is
+#   no model for a reading to choose among, and the end is strict.
+#   What this control kills (k-rust-a8's ruling (3)(b) of 2026-12-02, CTORPREM2: a no model met in one
+#   conjunct dominates a sibling's failure). kore.k evaluates the start f() by p: the premise's conjuncts
+#   are judged, \bottom fails, and the evaluation of h(a) for \equals(h(a), b) finds that e states b and q
+#   states c, b and c apart: no model, nomodel(kk:t836-written-facts-no-denotation) (agreed, section 6).
+#   The conjunction of a failing conjunct and a no model is that no model (rules
+#   [ctorprem2-and-fails-no-model-l] and [ctorprem2-and-fails-no-model-r]; both are met, the no model
+#   between two \bottom conjuncts), so the answer is that no model. The mutation
+#   ctorprem2-and-nomodel-dropped (MUTATIONS.toml; kore.k before CTORPREM2) takes the failing conjunct
+#   alone: p does not apply, no sentence gives f() a value, f() is kk:t13-fn-no-equation's rest, and the
+#   answer is a value where the text has none.
+
+[inputs]
+DEF = { "$file" = "c4342-ctorprem2-and-fails-beside-no-model.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4342-CTORPREM2-AND-FAILS-BESIDE-NO-MODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

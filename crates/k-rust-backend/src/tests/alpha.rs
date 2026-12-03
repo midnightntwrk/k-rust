@@ -860,6 +860,11 @@ impl AlphaComparable for AppliedRule {
             diagnostics: self.diagnostics.rename_alpha(context)?,
             observations: self.observations.rename_alpha(context)?,
             instance_head: self.instance_head.clone(),
+            // Read of the rule alone: it holds no variable to rename.
+            written_count: self.written_count,
+            // The readings of the bound constructors, which hold no variable to rename.
+            repeated_count: self.repeated_count,
+            written_right_side: self.written_right_side.clone(),
         })
     }
 }
@@ -1130,25 +1135,37 @@ impl AlphaComparable for HaltReason {
                 Branch {
                     branches: lb,
                     remainder: lr,
+                    open: lo,
                 },
                 Branch {
                     branches: rb,
                     remainder: rr,
+                    open: ro,
                 },
             ) => {
                 collect_slice(lb, rb, context, AppliedRule::collect_alpha)?;
-                lr.collect_alpha(rr, context)
+                match (lr, rr) {
+                    (Some(left), Some(right)) => left.as_ref().collect_alpha(right, context)?,
+                    (None, None) => {}
+                    _ => return Err("one branch leaf has a remainder, the other none".into()),
+                }
+                lo.collect_alpha(ro, context)
             }
             (
                 CutPointRule {
                     rule: lr,
                     next_states: ln,
+                    open: lo,
                 },
                 CutPointRule {
                     rule: rr,
                     next_states: rn,
+                    open: ro,
                 },
-            ) if lr == rr => collect_slice(ln, rn, context, AppliedRule::collect_alpha),
+            ) if lr == rr => {
+                collect_slice(ln, rn, context, AppliedRule::collect_alpha)?;
+                lo.collect_alpha(ro, context)
+            }
             (Indeterminate(left), Indeterminate(right)) => left.collect_alpha(right, context),
             (Simplification(left), Simplification(right)) => left.collect_alpha(right, context),
             _ if self == other => Ok(()),
@@ -1188,13 +1205,23 @@ impl AlphaComparable for HaltReason {
             Branch {
                 branches,
                 remainder,
+                open,
             } => Branch {
                 branches: branches.rename_alpha(context)?,
-                remainder: remainder.rename_alpha(context)?,
+                remainder: remainder
+                    .as_deref()
+                    .map(|remainder| remainder.rename_alpha(context).map(Box::new))
+                    .transpose()?,
+                open: open.rename_alpha(context)?,
             },
-            CutPointRule { rule, next_states } => CutPointRule {
+            CutPointRule {
+                rule,
+                next_states,
+                open,
+            } => CutPointRule {
                 rule: rule.clone(),
                 next_states: next_states.rename_alpha(context)?,
+                open: open.rename_alpha(context)?,
             },
             Indeterminate(reason) => Indeterminate(reason.rename_alpha(context)?),
             Simplification(error) => Simplification(error.rename_alpha(context)?),

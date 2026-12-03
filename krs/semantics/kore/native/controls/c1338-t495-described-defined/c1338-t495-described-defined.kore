@@ -1,0 +1,23 @@
+[]
+module C1338-T495-DESCRIBED-DEFINED
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E is a plain sort with one constructor,
+  // whose symbol'Kywd' is LE's and whose id, Lblle, is none kompile writes for BYTES' constants
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  symbol Lblle{}() : SortE{} [constructor{}(), symbol'Kywd'{}("littleEndianBytes")]
+  // i2b is BYTES.int2bytes, by its hook: function and total, as K's text declares it (domains.md:2083)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes")]
+  // go, every c-term and the constructor denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblle{}())) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // go steps to c of the two low-order bytes of 257 = 0x0101 in the order of le: the two bytes are
+  // equal, so both of BYTES' orders give the same Bytes
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("257"), Lblle{}()))) []
+endmodule []

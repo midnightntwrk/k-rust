@@ -281,6 +281,7 @@ fn external(imp: bool) {
                 assert_eq!(distinct.len(), 1);
             }
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: id.into(),
                 initial_state,
                 oracles: oracles(),
@@ -295,6 +296,7 @@ fn external(imp: bool) {
                 module: &module,
                 observation: &[],
                 classify: &all_normal,
+                tickets: None,
                 tests: &tests,
                 budget,
             };

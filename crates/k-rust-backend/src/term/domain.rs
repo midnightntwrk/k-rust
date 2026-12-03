@@ -35,6 +35,15 @@ pub(crate) fn validate_text(
     sort: &Sort,
     value: &KoreString,
 ) -> Result<(), TextRejection> {
+    // A wide `Bytes` literal holds a code point above U+00FF (`KoreString::wide`): no byte array
+    // is spelled so, so it names no element of the BYTES domain (kk:t405-hook-attribute reason
+    // (12), "The \dv"), as an Int text that is no literal names no integer. Its payload is the
+    // UTF-8 of its code points, which every other kind reads as it reads any text.
+    if kind == DomainKind::Bytes && value.is_wide() {
+        return Err(TextRejection::NamesNoElement(
+            crate::definition::InvalidDomainValueReason::NotALiteral,
+        ));
+    }
     k_rust_domain::validate_text(kind, sort, value.as_bytes())
 }
 
@@ -231,10 +240,12 @@ mod tests {
         // `STRING.string2token`: `domain_kind` of the result sort; `STRING.token2string`: the
         // constant `String` kind of its result.
         ("builtin/string.rs", 2, 0),
-        // `float_term`: the constant `Float` kind of the `FLOAT` hooks' builtin, through
-        // `domain_value_of_canonical` (its text is canonical by construction); the evaluation
-        // entry's record leaves the application unevaluated where the definition gives
-        // `SortFloat` another kind.
+        // `canonical_float_term_at`: the constant `Float` kind of the `FLOAT` hooks' builtin,
+        // through `domain_value_of_canonical` (its text is canonical by construction), at
+        // `SortFloat` for a result (placed at the declared sort hooked `FLOAT.Float`) and at
+        // the operand's own sort for an above-range operand's infinity; the evaluation entry's
+        // record leaves the application unevaluated where the definition gives the sort built
+        // another kind.
         ("builtin/float.rs", 1, 0),
         // The `MINT` hooks' results, and the `BYTES` MInt variants' (`word_term`, through
         // `mint_of_residue`): the `MInt` kind of

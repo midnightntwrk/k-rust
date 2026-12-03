@@ -290,12 +290,20 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// are not listed here either (the test's `K_RUST_FLOATROWS_HOOKS`), and none is a census hook.
 /// Those of 8f8ad57c5 are the match arms (`MAP.keys_list`, `MAP.values`, `SET.set2list`,
 /// `MAP.choice`, `SET.choice`, `STRING.base2string`, `SUBSTITUTION.substOne`, `IO.read`), the six
-/// Float operations `float::mixed_destination` reads (`BinaryOperation::of`), `FLOAT.sign`
+/// Float operations `float::mixed_destination` read (`BinaryOperation::of`; since k-rust's
+/// FLOATBATCH only `FLOAT.min` and `FLOAT.max` of them, see the end of this comment), `FLOAT.sign`
 /// (`float::nan_sign`, until rel22) and `FLOAT.min`/`FLOAT.max` (`float::signed_zeros`, already
 /// among the six). k-rust rel22 removed `FLOAT.sign`: `signFloat` of a NaN is the decided registry
 /// point `nan-literal-identity` (row float-nan-literal-identity, `one-positive-nan`), which a
 /// default-mode run takes and records on the leaf, so no value of it is a class, and it is on
-/// none of kink's lists (a run is judged by its own readings).
+/// none of kink's lists (a run is judged by its own readings). k-rust's T523MINMAX lanes removed
+/// `FLOAT.min` and `FLOAT.max` with both helpers and their classes `float-destination` and
+/// `signed-zero`: over two formats the value is the selected operand, or one of the two data,
+/// unnamed, at one value (kk:t821-float-max-min-formats); at a format's two zeros a zero whose
+/// sign the text does not state (kk:t814-float-max-min-zero (4)). Neither is an open point, and
+/// k-rust leaves such an application unevaluated, defined, picking nothing, so neither hook is on
+/// any list of kink's. Neither was a census hook, so no definition-level status moves; a run that
+/// read one of those values was excluded by its mark and now goes on unmarked.
 /// Pinned against the k-rust source, and the source text of those functions by digest, by the
 /// kink-native test `implementation_chosen_hooks_are_k_rusts`.
 ///
@@ -321,14 +329,20 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// mark-based argument does not reach it, and the run-list contract names the positions of a rule
 /// or equation, not the initial state.
 ///
-/// The five collection hooks no longer take a value in an execution where their classes apply
-/// (k-rust 58cf0652cf, kk:t451): `choice` of a map or set that stores two or more items, and
-/// `keys_list`, `values` and `Set2List` of two or more, are the open point
-/// `collection-member-order`, at which kink's strict run stops (kink `trust.md`, "The readings of
-/// K's open points a verdict holds under"); a starting state that lists two or more stops in its
-/// normalization. So a run reads none of their chosen values, and the classes `order` and `item`
-/// stay on this list for k-rust's classifier, which still withholds them in the work that must
-/// hold in every reading.
+/// The five collection hooks take no value at two or more items in any evaluation (k-rust
+/// T451RESID, fcc789c0c0, kk:t451-collection-member-order, ruling a8): `choice` of a map or set
+/// that stores two or more items, and `keys_list`, `Set2List` and `values` of two or more
+/// (`values` but where every value is one term, which every order lists alike), have
+/// one value each that the text does not name and that differs between models, so k-rust leaves
+/// the application unevaluated in every reading mode, taking no reading of the point and
+/// stopping nowhere (before, 58cf0652cf to T451RESID, a strict run stopped at the point and a
+/// default-mode one read `value-order`). A run that reaches one ends with the application in its
+/// state, an end that is no value (TV-01: a hooked function is neither a constructor nor a data
+/// head), so its path is incomplete; a starting state that lists two or more keeps the listing
+/// too. So a run reads none of their chosen values, and the classes `order` and `item` stay on
+/// this list for k-rust's classifier, which still names them where an evaluation outside an
+/// execution leaves the application unevaluated; off it they would be census hooks, which no
+/// run calls for.
 ///
 /// `RangeMap`'s `keys_list` and `values` were kink-side hooks ([`DOMAINS_OPEN_HOOKS`], and
 /// [`RUN_LIST_HOOKS`] while k-rust had no evaluator) until k-rust's RANGEMAP remainder
@@ -376,6 +390,26 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// `unsupported-hook`, and the two are neither census hooks nor run-list hooks; the census set is
 /// unchanged, since both were run-list hooks.
 ///
+/// `+Float`, `-Float`, `*Float` and `/Float` left this list at k-rust's FLOATBATCH
+/// (krust-floatbatch-2; `8c9ea5786b`, `c25b674599`). Over operands of two formats, to which no
+/// sentence gives a result format, they are now the open point `float-arith-mixed-formats`
+/// (`kk:t145-float-arith-two-formats`, which names them with `%Float`, `^Float` and
+/// `atan2Float`), decided `some-value`: the application has one value, of a format no text
+/// names. A default-mode run, as kink's are, takes that reading, records it on the leaf and
+/// leaves the application unevaluated; a strict run stops at it; no route rounds to binary64 any
+/// more. So none of their values is one k-rust picks: the class `float-destination` no longer
+/// fires for them (`float::mixed_destination` returns `None` at a hook of `MIXED_FORMAT_HOOKS`),
+/// and a run is judged by its own readings, as `signFloat` of a NaN is since rel22. An end that
+/// holds the unevaluated application has no definition-independent value: `+Float` and the
+/// others are hooked functions, neither constructors nor data heads, so the bridge reads such a
+/// path as incomplete before terminal classification ([`crate::bridge`], TV-01), as an end over a
+/// symbolic operand. (Argued from that rule; the bridge test SO-09 measures the mixed sum in a
+/// condition, not in an end.) `minFloat` and `maxFloat` at two formats keep the class: an execution
+/// still rounds to binary64 and marks it. The census never read a hook of this list
+/// ([`census_hook`]) and the initial-state check reads only `IO.read` of it, so taking the four
+/// off this list and off [`IMPLEMENTATION_CHOSEN_HOOKS`] together moves no definition-level
+/// status, and [`DEFINITION_EXCLUSION_VERSION`] stays.
+///
 /// `STRING.base2string` was on this list from KINK-17/2 until k-rust's PENDROWS
 /// (krust-pending-settled `14cc9741d0`, `e4ed843e52`; 2026-11-30). Its letter case left
 /// `chosen_value` at krust-decided-hook-readings (`cb493117ab`): KCore's row
@@ -408,12 +442,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "JSON.json2string",
     "SUBSTITUTION.substOne",
     "IO.read",
-    "FLOAT.add",
-    "FLOAT.sub",
-    "FLOAT.mul",
-    "FLOAT.div",
-    "FLOAT.min",
-    "FLOAT.max",
 ];
 
 /// The hooks whose value k-rust's prelude text (`k-rust/builtin/domains.md` at 501f18b9) leaves
@@ -864,12 +892,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "JSON.json2string",
     "SUBSTITUTION.substOne",
     "IO.read",
-    "FLOAT.add",
-    "FLOAT.sub",
-    "FLOAT.mul",
-    "FLOAT.div",
-    "FLOAT.min",
-    "FLOAT.max",
     "STRING.floatFormat",
     "STRING.category",
     "STRING.directionality",

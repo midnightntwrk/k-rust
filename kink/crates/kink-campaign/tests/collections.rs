@@ -174,6 +174,7 @@ fn row(
         support::initial_state(support::app("Lblstart", vec![support::int(1)]), "SortProg")
     };
     let tests = [TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state,
         oracles: oracles(),
@@ -184,6 +185,7 @@ fn row(
         module: &module,
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests: &tests,
         budget: ExecutionBudget {
             time: Duration::from_secs(60),

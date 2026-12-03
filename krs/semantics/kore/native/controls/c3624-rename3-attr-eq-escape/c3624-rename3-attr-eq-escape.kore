@@ -1,0 +1,11 @@
+[]
+module C3624-RENAME3-ATTR-EQ-ESCAPE
+  sort SortS{} []
+  // no symbol carries an attribute but f's function{}()
+  symbol Lblc{}() : SortS{} []
+  symbol Lblf{}() : SortS{} [function{}()]
+  // c one value
+  axiom{R} \exists{R} (V:SortS{}, \equals{SortS{}, R} (V:SortS{}, Lblc{}())) []
+  // f's one equation, f() = c(), its priority string written with an escape ("\x35" is the string "5")
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblf{}(), \and{SortS{}} (Lblc{}(), \top{SortS{}}()))) [priority{}("\x35")]
+endmodule []

@@ -37,11 +37,9 @@ use super::{
     values_differ,
 };
 use crate::{
-    choice_sampling,
     matching::SortGraph,
     term::{Items, MapDefinition, Term, TermKind, chunked::Item},
 };
-use k_rust_kore::names::BuiltinSort;
 
 pub(super) fn evaluate(
     hook: &str,
@@ -192,17 +190,14 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
 /// A map of two or more bindings has two or more keys wherever it is defined (map concatenation
 /// binds each key once), and which of them the hook gives is not a consequence of the definition
 /// (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
-/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: at
-/// constructor-like `KItem` keys and no rest a strict run stops, and a default-mode run takes
-/// `value-order` and records it; elsewhere nothing rests on the point and nothing stops). The
-/// evaluator's choice is the key `keys_list` lists first, the first of the map's stored entries
-/// (`ordered_entries`), so the two hooks agree: the least key in k-rust's term order. With every
-/// key constructor-like and no rest, the stored order is an order of the keys' values (domain
-/// values are canonical), so the choice is a function of the map, as the `function` declaration
-/// requires. Outside an execution the application is a defined value left unevaluated
-/// (`super::implementation_chosen`). A key that is not constructor-like, or an opaque rest, may
-/// put another key first in an instance, so the evaluator waits. The first entry is one descent
-/// of the tree, `O(log n)`.
+/// (kk:t451-collection-member-order), where every evaluation leaves the application unevaluated
+/// (`super::member_order` in an execution, `super::implementation_chosen` elsewhere), its own
+/// value in every model, so nothing rests on the point and nothing stops. The evaluator still
+/// gives the key `keys_list` lists first, the first of the map's stored entries
+/// (`ordered_entries`), which no evaluation takes as the application's value: the classification
+/// reads only that there is one. A key that is not constructor-like, or an opaque rest, may put
+/// another key first in an instance, so the evaluator waits. The first entry is one descent of
+/// the tree, `O(log n)`.
 fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("MAP.choice", arguments, 1)?;
     let TermKind::Map { entries, rest, .. } = arguments[0].kind() else {
@@ -222,14 +217,7 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
             let (key, _) = entries.get(0).expect("a one-binding map's entry");
             BuiltinResult::Value(key.clone())
         }
-        _ => match ordered_entries(&arguments[0]).and_then(|(_, entries)| {
-            if let Some(seed) = choice_sampling::seed() {
-                choice_sampling::taken(super::ChosenClass::Item);
-                entries.get(choice_sampling::item(seed, entries.len()))
-            } else {
-                entries.first()
-            }
-        }) {
+        _ => match ordered_entries(&arguments[0]).and_then(|(_, entries)| entries.first()) {
             Some((key, _)) => BuiltinResult::Value(key.clone()),
             None => BuiltinResult::NotApplicable,
         },
@@ -277,12 +265,15 @@ where
 /// Whether `key`, which binds none of `entries` syntactically, is bound nowhere in the map.
 ///
 /// Without a rest, every possible key is among the entries. Strict operands make apartness a
-/// difference of values, so a key different from each entry's key is absent. Two
-/// constructor-like terms denote different values exactly when they differ syntactically, so a
-/// constructor-like key differs from every constructor-like key of the entries already, and is
-/// compared only with the keys that are not constructor-like: the entries' summary counts them
-/// and leads to them (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such keys among `n`.
-/// A key that is not constructor-like is compared with each entry.
+/// difference of values, so a key different from each entry's key is absent. Two different
+/// constructor-like terms are apart by their texts in every reading where what they hold
+/// together separates them (`items::TextSeparation`: no sort at both a domain value and a built
+/// node, and every application a constructor whose no confusion every reading of
+/// kk:t396-ctor-attribute-alone states), so a constructor-like key that is so apart from every
+/// constructor-like key of the entries is compared only with the keys that are not
+/// constructor-like: the entries' summary counts them and leads to them
+/// (`Items::symbolic_keyed`), `O(s log n)` nodes for `s` such keys among `n`. Any other key is
+/// compared with each entry.
 fn absent(
     sorts: Option<&SortGraph>,
     key: &Term,
@@ -300,21 +291,40 @@ fn absent(
     // is compared with every entry, and `values_differ` reads the point. The key is absent only
     // where it differs from every entry: what one comparison reads is asked only once every
     // comparison has decided (`asked_once_settled`), so that an entry left undecided after it
-    // leaves the key's absence undecided asking nothing.
+    // leaves the key's absence undecided asking nothing. An entry left undecided only where the
+    // reading taken, `constructors-unless-equated`, states nothing of its separation from the key
+    // (`super::undecided_by_default_silence`) leaves the absence open under that reading, which
+    // is asked once every other entry is decided apart.
     rest.is_none()
         && super::asked_once_settled(
-            |absent: &bool| *absent,
+            |&(absent, silent): &(bool, bool)| absent || silent,
             || {
-                if key.attributes().constructor_like
-                    && !(key.holds_reading_pair_value()
-                        && entries.summary().extra.holds_reading_pair_key())
+                let compared = |entries: &mut dyn Iterator<Item = &(Term, Term)>| {
+                    let mut silent = false;
+                    for entry in entries {
+                        match super::undecided_by_default_silence(|| differs(entry)) {
+                            (true, _) => {}
+                            (false, true) => silent = true,
+                            (false, false) => return (false, false),
+                        }
+                    }
+                    (!silent, silent)
+                };
+                // Only a key whose text separates it from every constructor-like key's
+                // (`items::TextSeparation`) is apart from them by it: a free constructor's
+                // application against a domain value, at any position, is apart under no reading
+                // of kk:t396-ctor-attribute-alone (its (13)).
+                let summary = &entries.summary().extra;
+                if summary.constructor_like_keys_apart_from(key)
+                    && !(key.holds_reading_pair_value() && summary.holds_reading_pair_key())
                 {
-                    entries.symbolic_keyed().all(differs)
+                    compared(&mut entries.symbolic_keyed())
                 } else {
-                    entries.iter().all(differs)
+                    compared(&mut entries.iter())
                 }
             },
         )
+        .0
 }
 
 /// The result map of `entries`, edited from a map argument's entries as the result's sorts
@@ -774,33 +784,22 @@ pub(super) fn lists_several_items(arguments: &[Term]) -> bool {
     matches!(arguments, [map] if ordered_entries(map).is_some_and(|(_, entries)| entries.len() >= 2))
 }
 
-/// Where `choice`, `keys_list` and `values` of `arguments` depend on collection-member-order
+/// Whether `choice`, `keys_list` and `values` of `arguments` depend on collection-member-order
 /// (kk:t451-collection-member-order, `super::member_order`): a map that stores two or more
-/// bindings, whose stored order is a value order on `KItem` keys exactly when it is a closed map
-/// of constructor-like keys (`ordered_entries`) whose key sort is `KItem` (a cell collection's
-/// keys are of a cell sort).
-pub(super) fn member_order_site(arguments: &[Term]) -> Option<super::MemberOrder> {
-    let [map] = arguments else {
-        return None;
-    };
-    let TermKind::Map {
-        definition,
-        entries,
-        ..
-    } = map.kind()
-    else {
-        return None;
-    };
-    if entries.len() < 2 {
-        return None;
-    }
-    Some(
-        if definition.key_sort.is_builtin(BuiltinSort::KItem) && ordered_entries(map).is_some() {
-            super::MemberOrder::ValueOrder
-        } else {
-            super::MemberOrder::Elsewhere
-        },
-    )
+/// bindings, which has two or more keys wherever it is defined.
+pub(super) fn member_order_site(arguments: &[Term]) -> bool {
+    matches!(arguments, [map] if matches!(map.kind(), TermKind::Map { entries, .. } if entries.len() >= 2))
+}
+
+/// Whether `values` of `arguments` lists two or more bindings of a closed map of constructor-like
+/// keys (`ordered_entries`, where the evaluator lists them) whose values are all one term: every
+/// order of the bindings lists that term once per binding, so the listing is the same in every
+/// model, and no reading of collection-member-order parts it.
+pub(super) fn values_are_one_term(arguments: &[Term]) -> bool {
+    matches!(arguments, [map] if ordered_entries(map).is_some_and(|(_, entries)| {
+        let mut values = entries.iter().map(|(_, value)| value);
+        entries.len() >= 2 && values.next().is_some_and(|first| values.all(|value| value == first))
+    }))
 }
 
 fn keys_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
@@ -811,16 +810,7 @@ fn keys_list(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Opt
     let Some(into) = result.list(None) else {
         return Ok(None);
     };
-    let keys = if let Some(seed) = choice_sampling::seed()
-        && entries.len() >= 2
-    {
-        choice_sampling::taken(super::ChosenClass::Order);
-        choice_sampling::permuted(seed, entries)
-            .map(|(key, _)| key.clone())
-            .collect()
-    } else {
-        entries.iter().map(|(key, _)| key.clone()).collect()
-    };
+    let keys = entries.iter().map(|(key, _)| key.clone()).collect();
     Ok(into
         .owned_elements(keys, &definition.key_sort)
         .and_then(|keys| into.build(keys, None)))
@@ -856,16 +846,7 @@ fn values(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option
     let Some(into) = result.list(None) else {
         return Ok(None);
     };
-    let values = if let Some(seed) = choice_sampling::seed()
-        && entries.len() >= 2
-    {
-        choice_sampling::taken(super::ChosenClass::Order);
-        choice_sampling::permuted(seed, entries)
-            .map(|(_, value)| value.clone())
-            .collect()
-    } else {
-        entries.iter().map(|(_, value)| value.clone()).collect()
-    };
+    let values = entries.iter().map(|(_, value)| value.clone()).collect();
     Ok(into
         .owned_elements(values, &definition.value_sort)
         .and_then(|values| into.build(values, None)))
@@ -898,11 +879,10 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option
                 rest: right_rest,
                 ..
             },
-            // A map holds its own bindings, read as the same keys and values, only where each
-            // denotes at most one element (`Term::at_most_one_element_read`: a hookless
-            // literal's sentence (b), a constructor's `one-value`).
+            // A map holds its own bindings: the same term on both sides
+            // (`self_inclusion_read`).
         ) if left_entries == right_entries && left_rest == right_rest => {
-            Ok(left.at_most_one_element_read().then(|| bool_term(true)))
+            Ok(self_inclusion_read(left).then(|| bool_term(true)))
         }
         (
             TermKind::Map {
@@ -928,9 +908,21 @@ fn inclusion(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option
             expect_sort("MAP.inclusion", right, &map_sort(definition))?;
             Ok(Some(bool_term(true)))
         }
-        _ if left == right => Ok(left.at_most_one_element_read().then(|| bool_term(true))),
+        _ if left == right => Ok(self_inclusion_read(left).then(|| bool_term(true))),
         _ => Ok(None),
     }
+}
+
+/// Whether `M <=Map M`, a map term compared with itself, takes `true`. The application compares
+/// each map `M` denotes with each: `true` holds where `M` denotes one map, as a variable does and
+/// a term does in which no count rests on a reading. Where `M` holds a constructor no written
+/// sentence states one value of, or a hookless literal, it denotes one map only under
+/// kk:t400-ctor-functional's `one-value`, or kk:t440-hookless-token-dv's sentence (b), and a
+/// term compared with itself is no exception (ruling a8, which sites ask t400 (3')): each is
+/// asked here, as [`Term::at_most_one_element_read`] asks it, and as `KEQUAL`'s `true` on one
+/// term asks it.
+fn self_inclusion_read(map: &Term) -> bool {
+    map.at_most_one_element_read()
 }
 
 /// Whether each binding of a closed left map is a binding of the right one, or `None` when that
@@ -1105,23 +1097,41 @@ fn difference(
     };
     // Each binding is kept or removed; what one binding's decision reads (values or keys apart)
     // is asked only once every binding is decided (`asked_once_settled`): a binding left
-    // undecided after it leaves the difference undecided, asking nothing.
-    let Some(removed) = super::asked_once_settled(Option::is_some, || {
-        let mut removed = Vec::new();
-        for (index, (key, value)) in entries.iter().enumerate() {
-            let remove = match bound_at(right_entries, key).and_then(|at| right_entries.get(at)) {
-                Some((_, other)) if value == other => true,
-                Some((_, other)) if values_differ(sorts, value, other) => false,
-                Some(_) => return None,
-                None if absent(sorts, key, right_entries, right_rest) => false,
-                None => return None,
-            };
-            if remove {
-                removed.push(index);
+    // undecided after it leaves the difference undecided, asking nothing. A binding left
+    // undecided only where the reading taken, `constructors-unless-equated`, states nothing of a
+    // separation (`super::undecided_by_default_silence`) is kept, as `no-confusion` would keep
+    // it, to decide the others: where every other is decided, the difference is open under that
+    // reading, which is asked.
+    let (Some(removed), _) = super::asked_once_settled(
+        |(removed, silent): &(Option<Vec<usize>>, bool)| removed.is_some() || *silent,
+        || {
+            let mut removed = Vec::new();
+            let mut silent = false;
+            for (index, (key, value)) in entries.iter().enumerate() {
+                let (remove, silenced) =
+                    match bound_at(right_entries, key).and_then(|at| right_entries.get(at)) {
+                        Some((_, other)) if value == other => (Some(true), false),
+                        Some((_, other)) => super::undecided_by_default_silence(|| {
+                            values_differ(sorts, value, other).then_some(false)
+                        }),
+                        None => super::undecided_by_default_silence(|| {
+                            absent(sorts, key, right_entries, right_rest).then_some(false)
+                        }),
+                    };
+                match remove {
+                    Some(true) => removed.push(index),
+                    Some(false) => {}
+                    None if silenced => silent = true,
+                    None => return (None, false),
+                }
             }
-        }
-        Some(removed)
-    }) else {
+            if silent {
+                (None, true)
+            } else {
+                (Some(removed), false)
+            }
+        },
+    ) else {
         return Ok(None);
     };
     if removed.is_empty() {
@@ -1231,9 +1241,14 @@ mod tests {
         // reading two of their terms as one key rests on no reading of kk:t400.
         let application = |name, variable| {
             let mut symbol = crate::term::Symbol::constructor(name, vec![int], key_sort);
-            symbol.attributes = symbol.attributes.with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
             Term::application(
                 Arc::new(symbol),
                 Vec::new(),
@@ -1664,6 +1679,74 @@ mod tests {
             }
             .into())
         );
+    }
+
+    /// `M <=Map M`, a map term compared with itself, is `true` only where `M` denotes one map
+    /// (ruling a8, which sites ask t400 (3')). A map variable does, in every reading: a strict
+    /// run takes `true` and stops nowhere. A map holding constructors no written sentence states
+    /// one value of does only under kk:t400-ctor-functional's `one-value`: a strict run stops at
+    /// it, and a default-mode run takes `true` and records the reading, as it does comparing
+    /// `M` with a map holding `M`'s binding and one more.
+    #[test]
+    fn a_map_included_in_itself_asks_a_constructor_count_unless_it_denotes_one_map() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let int = Sort::simple("SortInt");
+        let constructor = |name: &str, sort: &str, argument: &str| {
+            Term::application(
+                Arc::new(crate::term::Symbol::constructor(
+                    name,
+                    vec![int],
+                    Sort::simple(sort),
+                )),
+                Vec::new(),
+                vec![Term::raw_domain_value(int, argument)],
+            )
+        };
+        let map = Term::map(
+            definition("SortMap"),
+            vec![(
+                constructor("c", "SortKey", "1"),
+                constructor("d", "SortValue", "2"),
+            )],
+            None,
+        );
+        let larger = Term::map(
+            definition("SortMap"),
+            vec![
+                (
+                    constructor("c", "SortKey", "1"),
+                    constructor("d", "SortValue", "2"),
+                ),
+                (key("b"), value("two")),
+            ],
+            None,
+        );
+        let variable = Term::variable(Variable::new("M", Sort::simple("SortMap")));
+        let truth = Ok(Some(bool_term(true)));
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(
+            inclusion(&[variable.clone(), variable.clone()], None),
+            truth
+        );
+        assert_eq!(strict.opened(), None);
+        assert_ne!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        );
+        drop(strict);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(inclusion(&[variable.clone(), variable], None), truth);
+        assert!(default.readings().is_empty());
+        assert_eq!(inclusion(&[map.clone(), map.clone()], None), truth);
+        assert_eq!(default.readings(), [ONE_VALUE]);
+        drop(default);
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(inclusion(&[map, larger], None), truth);
+        assert_eq!(default.readings(), [ONE_VALUE]);
     }
 
     #[test]
@@ -2117,7 +2200,7 @@ mod tests {
                 "MAP.choice",
                 &[map],
                 &Sort::simple("SortKey"),
-                false,
+                super::super::Totality::Stated(false),
                 None,
                 super::super::Loaded::default(),
                 Some(mode),
@@ -2287,6 +2370,87 @@ mod tests {
                 .collect(),
             None,
         )
+    }
+
+    /// `-Map` of `{1 |-> cell(a, a)}` and `{1 |-> b}`, where `cell` carries the unit law
+    /// (`SymbolAttributes::unit_law`): whether the binding stays rests on `cell(a, a)` and `b`
+    /// being apart, which the default `constructors-unless-equated` does not state (kk:t396
+    /// (11), ruling a8 2026-12-01) and `no-confusion` does. The difference is open under the
+    /// reading a default-mode scope takes, which it records; a strict scope stops there. Beside
+    /// a binding left undecided for another cause (a variable value against `b`), in either
+    /// order of the two keys, the difference is undecided whatever the reading: nothing is
+    /// recorded and no strict scope stops.
+    #[test]
+    fn difference_open_only_where_the_default_states_nothing_records_it() {
+        use super::super::open_point_scopes::in_scope;
+        use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode};
+        use crate::term::Symbol;
+        let definition = definition("SortMap");
+        let sort = Sort::simple("SortValue");
+        let constant = |name: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(name, vec![], sort)),
+                vec![],
+                vec![],
+            )
+        };
+        let (a, b) = (constant("a"), constant("b"));
+        let mut cell = Symbol::constructor("cell", vec![sort, sort], sort);
+        cell.attributes.unit_law = true;
+        let celled = Term::application(Arc::new(cell), vec![], vec![a.clone(), a]);
+        let open = Term::variable(Variable::new("V", sort));
+        let map = |entries: Vec<(&str, Term)>| {
+            Term::map(
+                definition.clone(),
+                entries
+                    .into_iter()
+                    .map(|(bound, to)| (key(bound), to))
+                    .collect(),
+                None,
+            )
+        };
+        let difference = |left: Term, right: Term| {
+            move || {
+                super::super::evaluate_hook("MAP.difference", &[left, right])
+                    .unwrap()
+                    .unwrap()
+            }
+        };
+        let alone = || {
+            difference(
+                map(vec![("1", celled.clone())]),
+                map(vec![("1", b.clone())]),
+            )
+        };
+        assert_eq!(
+            in_scope(ReadingMode::Default, alone()),
+            (
+                BuiltinResult::NotApplicable,
+                vec![CONSTRUCTORS_UNLESS_EQUATED],
+                None
+            )
+        );
+        let (_, readings, opened) = in_scope(ReadingMode::Strict, alone());
+        assert_eq!(readings, []);
+        assert_eq!(
+            opened,
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
+        for (silent_key, open_key) in [("1", "2"), ("2", "1")] {
+            let beside = || {
+                difference(
+                    map(vec![(silent_key, celled.clone()), (open_key, open.clone())]),
+                    map(vec![(silent_key, b.clone()), (open_key, b.clone())]),
+                )
+            };
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_scope(mode, beside()),
+                    (BuiltinResult::NotApplicable, vec![], None),
+                    "{mode:?}, the silent value at {silent_key}"
+                );
+            }
+        }
     }
 
     /// `-Map` removes a binding only where the other map binds its key to the same value: a key
@@ -2661,7 +2825,7 @@ endmodule []"#;
         );
         assert_eq!(
             in_scope(ReadingMode::Strict, || hook("MAP.lookup", &arguments)),
-            (BuiltinResult::NotApplicable, Vec::new(), Some(point)),
+            (BuiltinResult::NotApplicable, Vec::new(), Some(point.into())),
             "strict"
         );
         let withheld = {

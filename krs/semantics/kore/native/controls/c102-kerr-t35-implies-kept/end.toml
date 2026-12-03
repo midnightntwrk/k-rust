@@ -21,12 +21,16 @@ reaches the point at the start's application of cat. The no model is ruled by kk
 form stays in the theory with its own no-model), a settled entry, so the end is
 nomodel("kk:t35-set-concat-overlap") (README.md, "Controls": an end is argued from the entries, a8's
 ruling of 2026-11-27 on KERR-2's question).
-What kore.k reaches today is stated apart, as this program's expectation waiver in native/FLOW.toml:
-the run evaluates the start's application of cat, a symbol hooked SET.concat at
-kk:t405-hook-attribute [ruling.kore] (2)'s signature, and a sentence of the text applies cat, which is
-kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's point; kore.k answers its interim ticket
-KK-WAVE0-S2-HOOK-EQ there (TICKETS.toml).
+kore.k reaches it since HOOKEQSET (its expectation waiver in native/FLOW.toml is gone): cat is hooked
+SET.concat at kk:t405-hook-attribute [ruling.kore] (2)'s signature, and its sentence, kept by its form
+(not the erratum's, not an order sentence), is read by witness (hlKeep, section 9): K at the empty set
+(both sides the empty set) and at SetItem(x), x one element of KItem's carrier (rule
+t35-hook-eq-set-witness: el, hooked SET.element, gives the set of one item at every KItem), where the left
+side has no value and the right side one (rule t35-hook-eq-set-void-fails); the text-level step answers
+nomodel(kk:t35-set-concat-overlap) before the start is read (hookVoidBy, section 5).
+What this control kills. t35-set-void-named-t340-taken (MUTATIONS.toml) names that failure t340's,
+nomodel(kk:t340-hook-eq-values): a different id set.
 '''
 
 [[end]]
-nomodel = "kk:t35-set-concat-overlap"
+nomodel = ["kk:t35-set-concat-overlap"]

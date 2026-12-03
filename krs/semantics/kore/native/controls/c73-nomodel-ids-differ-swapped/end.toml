@@ -17,27 +17,33 @@ reads the number from the marks (kk:t12-eq-priority-owise [ruling.kore], "The nu
 the marks as kk:t02-step-successors [ruling.kore] (1) reads a rule's"), and the candidates of
 kk:t425-eq-owise-beside-another-priority are the stated numbers, 40 and 200, whichever is written
 first. So the theory, the point and the two readings are c72's.
-Under 40 (priority-attribute): f(a) = b against q's c, no model ruled by kk:t12-eq-priority-owise
-(t12 [ruling.kore], 3rd bullet). Under 200 (priority-owise): f(a) = c, d steps to c, c to g(a),
-where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise. The argument is c72's,
-line for line.
-Across the readings. Two readings reach no model under two different ids, so by k-rust-a8's ruling
-(a), 2026-11-25, case 2, a run that forked on t425's point would answer the interim
-unsupported("KK-EQ-NO-MODEL"). No run forks on it now (below), so that is no end of this control;
-t409's equation forks carry the case (native/controls/c129-t409-nomodel-ids-differ).
-What this control tells. With c72, that the strict run's end does not turn on the order the marks
-are written in: the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an
-end read from the first mark would differ from c72's.
-The strict run (KDEFAULTS, k-rust-a8's ruling (A)). As in c72: the registry's policy
-least-candidate for equation-owise-beside-priority gives e1 40 whichever mark is written first,
-no fork is made, f(a) = b against q's c, and the end is nomodel("kk:t12-eq-priority-owise"),
-c72's.
-Why the end stays strict, an interim (k-rust-a8, END-SHAPE), as at c72: the end is kore.k's current
-answer, not a ruling that the text settles it. Across t425's readings the end is the interim
-KK-EQ-NO-MODEL, not a decision about a value, so the end does not take the open-plus-[default_end]
-shape of a registry-decided reading. Once that gap closes, with a no-model answer that carries a set
-of ids, the strict end becomes open on t425's point or that answer.
+Under 40 (priority-attribute): f(a) = b against q's c, no model stated by
+kk:t836-written-facts-no-denotation (an applying equation against an applying \equals, its clause (e), as at c72;
+k-rust-a8's ruling of 2026-12-01, NOMODELSET; t12 [ruling.kore], 3rd bullet, gives the restriction
+it rests on, and was named before). Under 200 (priority-owise): f(a) = c, d steps to c, c to g(a),
+where g1 and g2 state a and e, no model ruled by kk:t210-eq-several-owise beside
+kk:t836-written-facts-no-denotation's clause (a) (k-rust-a8's ruling of 2026-12-02, SINGLESB2: an
+owise tie of two written-apart values is nomodel {t210, t836}). The argument is c72's, line for line.
+Across the readings. The two readings reach no model under two different id sets, and the ids a no model
+carries are part of its value (a different decided nomodel id Set is a different value, k-rust-a8's
+ruling of 2026-12-01), so the readings give two different ends and t425's point bears: the strict end
+is open on kk:t425-eq-owise-beside-another-priority, as at c72. The same-rank union of ids applies
+within one run, not across the runs of two readings, and no fork is made on a point the registry
+decides (k-rust-a8's ruling of 2026-12-01 on c72/c73, withdrawing NOMODELSET2's union; KDRESID3's
+removal of cross-run combination stands). The registry decides the point (parameter
+equation-owise-beside-priority, policy least-candidate: the candidates 40 and 200, so
+priority-attribute's 40, whichever mark is written first), and the [default_end] is that run's end,
+nomodel({kk:t836-written-facts-no-denotation}).
+What kore.k answers. As in c72: its run takes 40 whichever mark is written first, makes no fork, and
+answers nomodel({kk:t836-written-facts-no-denotation}), f(a) = b against q's c, the default end.
+What this control tells. With c72, that the end does not turn on the order the marks are written in:
+the first mark here is owise{}(), whose candidate 200 is priority-owise's, and an end read from the
+first mark alone would be the owise tie's no model, {t210, t836}.
 '''
 
 [[end]]
-nomodel = "kk:t12-eq-priority-owise"
+open = ["kk:t425-eq-owise-beside-another-priority"]
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { equation-owise-beside-priority = "priority-attribute" }

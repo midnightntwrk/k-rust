@@ -141,11 +141,13 @@ fn generation(baseline: &Baseline) -> CandidateGeneration<'_> {
 fn tests(vocabulary: &EventVocabulary) -> Vec<TestCase> {
     vec![
         TestCase {
+            start_readings: Vec::new(),
             id: "t1".to_owned(),
             initial_state: counter_state(),
             oracles: vec![whole_term(), occurs(vocabulary, "increment")],
         },
         TestCase {
+            start_readings: Vec::new(),
             id: "t2".to_owned(),
             initial_state: choose_state(),
             oracles: vec![whole_term()],
@@ -165,6 +167,7 @@ fn run(
             module: "COUNTER",
             observation: specs,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         },

@@ -48,6 +48,7 @@ use crate::support::{
     ScriptedQuery, ScriptedSolver, ceil_div_definition, condition_exhausted, first_origin,
     ground_cell_set_definition, ground_overload_definition, internal_term, rule, search_definition,
     unstopped::{rewrite_step, rewrite_step_sequential_with_solver, rewrite_step_with_solver},
+    with_constructor_axioms,
 };
 
 /// The pins hash a result's `Debug` rendering without the lines of fields added after they were
@@ -152,6 +153,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `constructors-unless-equated`). Its unset line is left out: no
                         // constructor of these pins' definitions heads an equation.
                         | "constructor_equated: false,"
+                        // `SymbolAttributes::equated_with_variable`, added later (kk:t396 (4)'s
+                        // variable side). Its unset line is left out: no constructor of these
+                        // pins' definitions stands against a variable in an equation.
+                        | "equated_with_variable: false,"
+                        // `SymbolAttributes::unit_law`, added later (kk:t396 (11) at kk:t100's
+                        // unit law). Its unset line is left out: no constructor of these pins'
+                        // definitions carries `unit{}()`.
+                        | "unit_law: false,"
                         // `TermAttributes`' `reading_float`, added later: whether a term holds
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
@@ -165,10 +174,53 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // Its empty line is left out: no axiom of these pins' definitions lists
                         // one.
                         | "frontend_readings: [],"
+                        // `SymbolAttributes::t400_selected` and `t400_functional`, added later
+                        // (kk:t400's reader's test): their unset lines are left out, so a pin
+                        // whose symbols the test selects none of keeps its digest. The pins T1,
+                        // T2, T7 and T15, whose constructors the test selects, were re-taken with
+                        // them set; nothing else moved (the step asks no successor count, ruling
+                        // a8, so no t400 reading is on their branches or leaves).
+                        | "t400_selected: false,"
+                        | "t400_functional: false,"
+                        // `SymbolAttributes::one_element_by_unit_law`, added later (the unit
+                        // of a unit law at a symbol t400's test selects). Its unset line is
+                        // left out: no symbol of these pins' definitions carries `unit{}(..)`
+                        // unhooked; a set line still moves the pin.
+                        | "one_element_by_unit_law: false,"
+                        // `SymbolAttributes::anywhere_equated`, added later (kk:t818's
+                        // `kore-anywhere-apart`): the symbol heads an equation that carries the
+                        // axiom attribute `anywhere{}()`, none with a requires clause. Its unset
+                        // line is left out: no axiom of these pins' definitions carries
+                        // `anywhere{}()`; a set line still moves the pin.
+                        | "anywhere_equated: false,"
+                        // `SymbolAttributes::anywhere_roots`, added later (kk:t818 (7): the
+                        // class of roots the anywhere equations relate a symbol's terms to). Its
+                        // unset line is left out: no axiom of these pins' definitions carries
+                        // `anywhere{}()`, so every symbol is `Unrelated`; a set line still moves
+                        // the pin.
+                        | "anywhere_roots: Unrelated,"
+                        // `SymbolAttributes::written_function`, added later (kk:t818's scope
+                        // keyed on the written `function{}()` without `value-production{}()`,
+                        // a8 decision A of 2026-12-03): it restates `declared_function`, which
+                        // the rendering shows, so both lines are left out.
+                        | "written_function: false,"
+                        | "written_function: true,"
+                        // The `open` of `HaltReason::Branch`, `CutPointRule`, `TerminalRule` and
+                        // `DepthBound`, added later (T400-END, ruling a8, 2026-12-02: those leaves
+                        // are ends, asking the count their path owes, a strict run's point
+                        // carried on the leaf). Its unset line is left out: the pinned leaves of
+                        // T2, T15 (Branch, at depth 0) and T16 (CutPointRule, TerminalRule) owe
+                        // no count or record its reading, so they carry no point, and their
+                        // digests are the ones taken before the field.
+                        | "open: None,"
                 )
         })
         .collect::<Vec<_>>()
         .join("\n");
+    // The rendering holds each term's `hash`, which hashes a domain value's `KoreString`. That
+    // hash takes in the wide mark (`KoreString::is_wide`, bytesdv), so every pin whose capture
+    // holds a domain value (T1, T2, T7, T8, T9, T12 to T16) was re-taken once with it: nothing
+    // else of those captures moved (the pins hold with the mark left out of the hash).
     let mut actual = String::with_capacity(64);
     for byte in Sha256::digest(rendered.as_bytes()) {
         write!(actual, "{byte:02x}").unwrap();
@@ -208,7 +260,10 @@ impl SmtSolver for FixedSolver {
 /// `SortS` carries a hook the backend does not know (`BOX.Box`): the tests read its literals of
 /// different texts as different values and each as one element, which a hookless sort's literals
 /// are only under a reading of kk:t440-hookless-token-dv. They are generic tokens, not strings, so
-/// no `STRING` hook applies to them and the solver sees each as an opaque constant.
+/// no `STRING` hook applies to them and the solver sees each as an opaque constant. The text
+/// states kompile's no-confusion and injectivity sentences for `wrap` and `done`
+/// (`support::with_constructor_axioms`), so they are apart and decompose by written sentences,
+/// not by kk:t396-ctor-attribute-alone.
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
@@ -226,7 +281,8 @@ fn definition(axioms: &str) -> BackendDefinition {
                 {axioms}
             endmodule []"#
     );
-    let syntax = parse_definition(&source).expect("definition should parse");
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
@@ -518,7 +574,8 @@ fn spawning_a_distinct_normalized_ground_cell_has_no_residual_inequality() {
 fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     // The cell's value, which makes `SetItem(C) SetItem(C)` a repeated element, rests on `f`'s
     // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
-    // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
+    // elements one and stops at an undecided match of `f(X)` against the cell's value, leaving
+    // `X` unbound (krust-load-claims-carry-readings); a default
     // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
     // (Trivial); a strict step stops at the attribute
     // (`a_duplicate_ground_cell_stops_strict_at_the_functional_attribute`).
@@ -543,10 +600,12 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
             &result,
             RewriteResult::Indeterminate {
                 pattern,
-                reason: IndeterminateReason::Instantiation { rule_id, .. },
-            } if pattern == &subject && rule_id == "spawn-duplicate"
+                reason,
+            } if pattern == &subject
+                && unbound_by_undecided_match(reason, "spawn-duplicate")
+                    .is_some_and(|unbound| unbound.len() == 1)
         ),
-        "outside a run the duplicate set rule stops at its instantiation: {result:#?}"
+        "outside a run the duplicate set rule stops at an undecided match: {result:#?}"
     );
 }
 
@@ -671,9 +730,9 @@ fn a_duplicate_ground_cell_stops_strict_at_the_functional_attribute() {
         matches!(
             &result,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { point, .. },
+                reason: IndeterminateReason::OpenPoint { points, .. },
                 ..
-            } if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+            } if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
         "{result:#?}"
     );
@@ -821,10 +880,10 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
                         &stopped,
                         RewriteResult::Indeterminate {
                             pattern,
-                            reason: IndeterminateReason::OpenPoint { rule_id, point },
+                            reason: IndeterminateReason::OpenPoint { rule_id, points, .. },
                         } if *pattern == subject
                             && rule_id == "list-update-pattern"
-                            && *point == k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
+                            && *points ==k_rust_backend::open_point::OpenPoint::LIST_OFF_RANGE
                     ),
                     "({index}, {value}) strict: {stopped:?}"
                 );
@@ -856,9 +915,17 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
     }
 }
 
+/// The coverage fixtures (`rewrite-coverage.kore`, `cell-map-coverage.kore`,
+/// `cell-set-coverage.kore`) model kompiled heating and lookup texts, so their builders here add
+/// kompile's no-confusion and injectivity sentences for the constructors
+/// (`support::with_constructor_axioms`): the tests' subject is the anywhere heads' rigidity, and
+/// a constructor root they meet is apart from another, or decomposed, by a written sentence,
+/// not by kk:t396-ctor-attribute-alone. The fixture files stay bare; other modules read them.
 fn rewrite_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/rewrite-coverage.kore"))
-        .expect("coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/rewrite-coverage.kore"))
+            .expect("coverage fixture should parse"),
+    );
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("coverage fixture should internalize")
 }
@@ -868,13 +935,6 @@ fn rewrite_coverage_definition() -> BackendDefinition {
 /// in the cell-map and cell-set ones.
 const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
 const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
-
-/// kk:t400-ctor-functional's `one-value`, as a scope records it.
-const CONSTRUCTOR_ONE_VALUE: k_rust_backend::open_point::ParameterReading =
-    k_rust_backend::open_point::ParameterReading::at(
-        k_rust_backend::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
-        "one-value",
-    );
 
 /// kk:t493-injective-attribute-alone's default `injectivity-unless-equated`, as a scope records it.
 const INJECTIVITY_UNLESS_EQUATED: k_rust_backend::open_point::ParameterReading =
@@ -907,7 +967,9 @@ fn rigid_coverage_definition(source: &str, module: &str, heads: &[&str]) -> Back
         "[anywhere{}(), injective{}()]",
         "[functional{}(), anywhere{}(), injective{}()]",
     );
-    let syntax = parse_definition(&source).expect("rigid coverage definition should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(&source).expect("rigid coverage definition should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, module)
         .expect("rigid coverage definition should internalize");
     assert_rigid_heads(&definition, heads, true);
@@ -940,8 +1002,10 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
 }
 
 fn cell_map_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
-        .expect("cell-map coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
+            .expect("cell-map coverage fixture should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, "CELL-MAP-COVERAGE")
         .expect("cell-map coverage fixture should internalize");
     assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
@@ -988,8 +1052,10 @@ fn cell_map_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
 }
 
 fn cell_set_coverage_definition() -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
-        .expect("cell-set coverage fixture should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(include_str!("../fixtures/cell-set-coverage.kore"))
+            .expect("cell-set coverage fixture should parse"),
+    );
     let definition = BackendDefinition::internalize(&syntax, "CELL-SET-COVERAGE")
         .expect("cell-set coverage fixture should internalize");
     assert_rigid_heads(&definition, &CELL_COVERAGE_HEADS, false);
@@ -1126,12 +1192,18 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 }
 
 /// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
-/// statement heads are refuted (the fallback applies) and the literal head selects its element.
+/// statement heads are refuted (the fallback applies). The literal head does not select its
+/// element alone: the other element `expA()` is a constructor against the rigid
+/// `heat(HOLE, K1)`, an `anywhere{}()` symbol that heads no equation carrying the axiom
+/// attribute `anywhere{}()` (outside kk:t818-kore-anywhere-apart's scope, its (7)), at which no
+/// equation applies: ruling a8's case (d), KK-KRUST-L3-UNSTATED-APARTNESS, so the step is
+/// withheld at the heating rule (re-expected from the literal
+/// head's selection, which read `expA()` apart from every `heat` value without a sentence).
 /// Re-expected for the fixture's plain `heat` under the never-rigid ruling (`kk:t490`): neither
 /// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
 /// state stays open at the heating rule.
 #[test]
-fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() {
+fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_literal_head() {
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
     let impossible = |definition: &BackendDefinition| {
@@ -1171,26 +1243,24 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         assert_eq!(applied.unique_id, "fallback");
         assert!(applied.pattern.constraints.is_empty());
     }
-    let (subject, other) = literal(&definition);
+    // The Set match keeps the element pair `expA()` / `heat(HOLE, K1)` as its remainder, so the
+    // step is withheld at `heat` as an undecided match: the collection solver drops the element
+    // match's undecided reason (`PairSolution::Indeterminate` carries none), so it does not yet
+    // carry the case (d) fact `MissingFact::Apartness` through (TODO: carry it, then pin
+    // `IndeterminateReason::UnstatedFact` here).
+    let (subject, _) = literal(&definition);
     let result =
         taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
-    let RewriteResult::Finished(applied) = result else {
-        panic!("the literal heating head should select exactly one Set element: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "heat");
-    assert_eq!(
-        applied.pattern.term,
-        Term::application(
-            definition.symbols()["heated"].clone(),
-            Vec::new(),
-            vec![
-                internal_term(&definition, "expA{}()"),
-                internal_term(&definition, "expB{}()"),
-                other,
-            ],
-        )
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
+        "{result:?}"
     );
-    assert!(applied.pattern.constraints.is_empty());
 
     let definition = cell_set_coverage_definition();
     for subject in impossible(&definition) {
@@ -1317,8 +1387,10 @@ endmodule []"#,
 }
 
 fn ground_anywhere_defense_definition() -> BackendDefinition {
-    let syntax = parse_definition(&ground_anywhere_defense_source())
-        .expect("ground defense definition should parse");
+    let syntax = with_constructor_axioms(
+        parse_definition(&ground_anywhere_defense_source())
+            .expect("ground defense definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "REWRITE-COVERAGE")
         .expect("ground defense definition should internalize")
 }
@@ -1331,13 +1403,19 @@ fn rigid_rewrite_coverage_definition() -> BackendDefinition {
     )
 }
 
-/// The constructor `id()` under `state` against the heating rule's `state(box(E))`: with the
-/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, so the heating rule
-/// does not block the lookup. Re-expected for the fixture's plain `box` under the never-rigid
-/// ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted against `id()`,
-/// so the step stays open at the heating rule.
+/// The constructor `id()` under `state` against the heating rule's `state(box(E))`. With the
+/// rigid `box` (`functional{}()` beside `anywhere{}()`) the roots differ, and `box` heads the
+/// fixture's one anywhere equation, which has no requires clause (its premise holds only `\top`
+/// and the argument's membership): a production kk:t818-kore-anywhere-apart's row
+/// `kore-anywhere-apart` speaks of (its (7)), at which no equation applies. Under the row's
+/// default `congruence-apart` that normal form shares no element with `id()`, so a default run
+/// refutes the heating rule, records the reading, and the lookup applies. Outside a run the row
+/// is open: under `written-only` the two may share an element, so the heating rule stays open
+/// as an undecided match and blocks the lookup. Re-expected for the fixture's plain `box` under
+/// the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): `box(E)` is not refuted
+/// against `id()`, so the step stays open at the heating rule.
 #[test]
-fn concrete_anywhere_head_rejects_a_different_rigid_head() {
+fn a_constructor_against_a_concrete_anywhere_production_reads_the_anywhere_row() {
     let subject = |definition: &BackendDefinition| Pattern {
         term: internal_term(definition, "state{}(id{}())"),
         constraints: Vec::new(),
@@ -1346,12 +1424,33 @@ fn concrete_anywhere_head_rejects_a_different_rigid_head() {
     let definition = rigid_rewrite_coverage_definition();
     let rigid_subject = subject(&definition);
     assert!(rigid_subject.term.attributes().constructor_like);
+    {
+        let scope = crate::support::default_run();
+        let mut fresh = FreshCounter::default();
+        let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
+        let RewriteResult::Finished(applied) = result else {
+            panic!("congruence-apart refutes the heating rule, so the lookup applies: {result:?}");
+        };
+        assert_eq!(applied.unique_id, "lookup");
+        assert!(
+            scope.readings().contains(&crate::support::CONGRUENCE_APART),
+            "{:?}",
+            scope.readings()
+        );
+        assert_eq!(fresh.next_index(), 0);
+    }
     let mut fresh = FreshCounter::default();
     let result = rewrite_step(&definition, &rigid_subject, &mut fresh);
-    let RewriteResult::Finished(applied) = result else {
-        panic!("a different anywhere head must not block the applicable lookup: {result:?}");
-    };
-    assert_eq!(applied.unique_id, "lookup");
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::Match { rule_id, .. },
+                ..
+            } if rule_id == "heat"
+        ),
+        "outside a run the row is open: {result:?}"
+    );
     assert_eq!(fresh.next_index(), 0);
 
     let definition = rewrite_coverage_definition();
@@ -1397,6 +1496,11 @@ endmodule []",
             validity: Ok(Validity::Contingent),
         };
         let mut fresh = FreshCounter::default();
+        // The step to `heated(id())` writes a constructor written with its F1 sentence, whose
+        // count rests on kk:t400's `one-value` (ruling a8 (1)), which work outside every run
+        // withholds. That count is not this test's subject, so the step runs in a default-mode
+        // scope, which takes it.
+        let _run = crate::support::default_run();
         let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
         if binds {
             let RewriteResult::Branch { branches, .. } = result else {
@@ -1472,9 +1576,11 @@ fn anywhere_normalization_and_covered_matching_remain_available() {
 
 /// A ground configuration is not narrowed to instantiate a rule's free variable: with the rigid
 /// `box` and `overloadedList` (`functional{}()` beside `anywhere{}()`) the heating rule is
-/// refuted and the step stops at `ground-defense`'s uninstantiated `E`. Re-expected for the
+/// refuted and the step stops at `ground-defense`'s unbound `E`. Re-expected for the
 /// fixture's plain heads under the never-rigid ruling (`kk:t490`): the step stops at the heating
-/// rule's `E` instead, still without narrowing.
+/// rule's `E` instead, still without narrowing. Either stop is an undecided match naming the
+/// application its variable's part was not decided against, not a match that reaches the
+/// rule's instantiation with the variable unbound.
 #[test]
 fn ground_anywhere_fragments_do_not_enable_narrowing() {
     let subject = |definition: &BackendDefinition| Pattern {
@@ -1497,13 +1603,9 @@ fn ground_anywhere_fragments_do_not_enable_narrowing() {
         assert!(
             matches!(
                 result,
-                RewriteResult::Indeterminate {
-                    reason: IndeterminateReason::Instantiation {
-                        ref rule_id,
-                        ref missing_variables,
-                    },
-                    ..
-                } if rule_id == "heat" && missing_variables.len() == 1
+                RewriteResult::Indeterminate { ref reason, .. }
+                    if unbound_by_undecided_match(reason, "heat")
+                        .is_some_and(|unbound| unbound.len() == 1)
             ),
             "{result:?}"
         );
@@ -1523,16 +1625,15 @@ fn ground_anywhere_fragments_do_not_enable_narrowing() {
     assert!(subject.term.concrete_after_normalization());
     let mut fresh = FreshCounter::default();
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
-    assert!(matches!(
-        result,
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::Instantiation {
-                ref rule_id,
-                ref missing_variables,
-            },
-            ..
-        } if rule_id == "ground-defense" && missing_variables.len() == 1
-    ));
+    assert!(
+        matches!(
+            result,
+            RewriteResult::Indeterminate { ref reason, .. }
+                if unbound_by_undecided_match(reason, "ground-defense")
+                    .is_some_and(|unbound| unbound.len() == 1)
+        ),
+        "{result:?}"
+    );
     assert_eq!(
         fresh.next_index(),
         0,
@@ -1618,6 +1719,41 @@ fn ground_narrowing_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
+/// The left-hand-side variables `reason` leaves unbound where it is an undecided match of `rule`
+/// on a variable-free configuration: the variables of its pairs' rule sides that its
+/// substitution does not bind. `None` unless the reason is such a match naming at least one pair,
+/// each with a subject side that holds no variable (the part of the configuration the rule's
+/// part was not decided against).
+fn unbound_by_undecided_match(
+    reason: &IndeterminateReason,
+    rule: &str,
+) -> Option<BTreeSet<Variable>> {
+    let IndeterminateReason::Match {
+        rule_id,
+        substitution,
+        remainder,
+    } = reason
+    else {
+        return None;
+    };
+    if rule_id != rule
+        || remainder.is_empty()
+        || remainder
+            .iter()
+            .any(|(_, subject)| !subject.attributes().variables.is_empty())
+    {
+        return None;
+    }
+    Some(
+        remainder
+            .iter()
+            .flat_map(|(rule_side, _)| rule_side.attributes().variables.iter())
+            .filter(|variable| !substitution.contains_key(*variable))
+            .cloned()
+            .collect(),
+    )
+}
+
 /// Whether a pattern holds a variable a rewrite minted.
 #[cfg(feature = "z3")]
 fn holds_a_minted_variable(pattern: &Pattern) -> bool {
@@ -1629,8 +1765,9 @@ fn holds_a_minted_variable(pattern: &Pattern) -> bool {
 fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration() {
     // A variable-free configuration denotes at most one state: a rule variable the match leaves
     // unbound is fixed by that state wherever the rule applies, so an existential minted for it
-    // only restates the configuration's unknown value. Execution and search end the path as an
-    // instantiation outcome instead.
+    // only restates the configuration's unknown value. Execution and search end the path
+    // undecided instead: an undecided match naming the part of the configuration the variables'
+    // part of the left side was not decided against.
     let definition = ground_narrowing_definition();
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     for (subject, rule, missing) in [
@@ -1664,10 +1801,9 @@ fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration(
         assert!(
             matches!(
                 &leaf.halt_reason,
-                HaltReason::Indeterminate(IndeterminateReason::Instantiation {
-                    rule_id,
-                    missing_variables,
-                }) if rule_id == rule && missing_variables.len() == missing
+                HaltReason::Indeterminate(reason)
+                    if unbound_by_undecided_match(reason, rule)
+                        .is_some_and(|unbound| unbound.len() == missing)
             ),
             "{subject}: {execution:#?}"
         );
@@ -1701,9 +1837,10 @@ fn execution_and_search_halt_instead_of_narrowing_a_variable_free_configuration(
                 matches!(
                     incomplete.as_slice(),
                     [k_rust_backend::search::IncompleteSearch::Indeterminate {
-                        reason: IndeterminateReason::Instantiation { rule_id, .. },
+                        reason,
                         ..
-                    }] if rule_id == rule
+                    }] if unbound_by_undecided_match(reason, rule)
+                        .is_some_and(|unbound| unbound.len() == missing)
                 ),
                 "{subject}: {rendered}"
             );
@@ -1810,13 +1947,18 @@ fn concrete_disequality_does_not_invent_an_operand() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
-    assert!(matches!(
-        rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver),
-        RewriteResult::Indeterminate {
-            reason: IndeterminateReason::Instantiation { .. },
-            ..
-        }
-    ));
+    // `false` is `equal(V, chosen())` for some `V` or for none; the match does not decide which,
+    // so the step is an undecided match leaving `VALUE` unbound, with no operand minted.
+    let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
+    assert!(
+        matches!(
+            &result,
+            RewriteResult::Indeterminate { reason, .. }
+                if unbound_by_undecided_match(reason, "equality")
+                    .is_some_and(|unbound| unbound.len() == 1)
+        ),
+        "{result:?}"
+    );
     assert_eq!(fresh.next_index(), 0);
 }
 
@@ -2254,7 +2396,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             defined.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 ..
             }]
         ),
@@ -2287,7 +2429,7 @@ fn an_initial_configuration_empty_by_its_term_definedness_is_vacuous() {
         matches!(
             undecided.leaves.as_slice(),
             [ExecutionLeaf {
-                halt_reason: HaltReason::DepthBound,
+                halt_reason: HaltReason::DepthBound { open: None },
                 depth: 0,
                 ..
             }]
@@ -2324,7 +2466,7 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
     assert!(matches!(
         rewrite_step(&definition, &initial, &mut fresh),
         RewriteResult::Indeterminate {
-            reason: IndeterminateReason::OpenPoint { point: open, .. },
+            reason: IndeterminateReason::OpenPoint { points: open, .. },
             ..
         } if open == point
     ));
@@ -4147,6 +4289,7 @@ fn stopping_at_a_symbolic_branch_preserves_its_remainder() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4215,6 +4358,7 @@ fn stopping_at_a_branch_expands_remainders_through_lower_priorities() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4249,6 +4393,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4278,7 +4423,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "ad160ffb90e606cfda18bd9dd2bd9a62cd7d17e32ce280005a63af37689fa40f",
+        "5afe122aff1fd4c90b3465e754d1ffa9dab757780cf2e4cab9e76ec5c9526f0c",
     );
 }
 
@@ -4301,6 +4446,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4319,7 +4465,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "b93be8e3cd355016b7408c600374ebb2900e8f6f0cf6858ed70acd952eb6e1d6",
+        "3a4f58b7c4677e105815f0f4365abddbea4e0680e64391b33ac868b5486121cc",
     );
 }
 
@@ -4359,6 +4505,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
                 HaltReason::Branch {
                     branches,
                     remainder: Some(remainder),
+                    ..
                 },
             ..
         },
@@ -4376,7 +4523,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "e5aeccace7802f6e0da5cf15928a31121269fe5719f2d8983283a70f28e4355f",
+        "de0d4f982cafff1feb34f6f2815d8d09e95f761ad11bb9320d9d90f3311d03e9",
     );
 }
 
@@ -4437,7 +4584,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "ab9bc0dab239f95a465b1deea80876cdc2e92bcc97423445ba16442f882d2d8b",
+        "3b6f45ea5791d39866d8fe4916b68c19d6dc8eec48bcf7d988daee7e6bb67d32",
     );
 }
 
@@ -4496,6 +4643,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with an indeterminate remainder: {result:#?}");
@@ -4510,7 +4658,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "804cea92004f17fde91267715afe8205fa840f803dca91793bdef31b2ad1f8ed",
+        "89417764522668c59c9430bf71d33c75e9b451ee861ce9b116e71b43dcdf1bcd",
     );
 }
 
@@ -4580,7 +4728,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "60c26f7fa566588943a4ea2ea28fa7e62c4dcc110dfeb4867258d80712cd7ffe",
+        "ac2e97b9153a77455fbf0020d2349a43a36bf933633c651b005d6d4a0250c483",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4640,6 +4788,7 @@ fn cascade_continues_where_a_reattempt_would_have_been_indeterminate() {
                 HaltReason::Branch {
                     branches,
                     remainder: None,
+                    ..
                 },
             ..
         },
@@ -4730,7 +4879,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "8ebcbb113b0ad5b9251b444ab2b72aefbb4b06e76c2eabef1172bdae3f8bfbc6",
+        "f77e8170db068ed156e461e85ed560353a2e7aa1cff0b78fb17eefba8df9ea24",
     );
 }
 
@@ -4794,7 +4943,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "6f9a082bb755c284e0fcd9ffae0134234687b2ac762ad4663821e538f3a2ba03",
+        "9b67fc639ac90aebdcecd7c7d3c1a11ab9c7380fabc7c2f5e1304e8295fdb981",
     );
 }
 
@@ -4856,7 +5005,7 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
     assert_be08_capture(
         "T14 result and solver transcript",
         &(&result, &transcript),
-        "8199a116b46c9af966ab829cbd5bb0ac47fcc645555a72b00f3a6c758fdd4c7c",
+        "ae953dc614268d551d5967bb08e4c144860c381ca0b5d9a07876d5f6be954be7",
     );
 }
 
@@ -4867,7 +5016,11 @@ fn ground_io_candidates_are_rejected_without_touching_the_retained_cursor_across
 /// `\bottom` through `dead`'s equation, so the instances `X <Int 0`, where it applies and blocks
 /// `stop`, are its `Trivial` leaf at depth 0 (one more satisfiability query, the leaf's), before
 /// the stop rule's leaf; and again when the stop rule's leaf came to stand only for `stop`'s own
-/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them.
+/// instances, `not (X <Int 0)`: the cut-point leaf's state is restricted to them. Re-taken when
+/// `HaltReason::CutPointRule` gained `open` (ruling a8, 2026-12-02: a cut-point leaf is an end):
+/// its rendering adds `open: None`, nothing being owed (no reading is recorded anywhere in the
+/// result), and nothing else moved; that line is now left out of every capture
+/// ([`assert_be08_capture`]), which gives back the digest taken before the field.
 #[test]
 fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     let definition = be08_portable_definition(
@@ -4919,7 +5072,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "ea6d7a2c394a6cecd37e05822bba3cb603e62231021428a6031dbf48f5058784",
+        "2e9e21bc1c400dab9b151fa025c536a6a66e9e01d4f23a3f78725fbdeb77fccc",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -4939,7 +5092,10 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     };
     assert!(undefined_step(trivial), "{cut:#?}");
     assert_eq!(cut_leaf.depth, 0);
-    let HaltReason::CutPointRule { rule, next_states } = &cut_leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &cut_leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", cut_leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -4955,7 +5111,8 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
     assert_eq!(
         terminal_leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(terminal_leaf.pattern, proposed.pattern);
@@ -5375,22 +5532,16 @@ fn any_mode_uses_declaration_order_within_a_priority() {
         &solver,
     );
     // t493 unique-output: a declared function's injective licenses no decomposition. Matching
-    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first,
-    // cannot be instantiated and the step is indeterminate before lookup is reached.
-    let RewriteResult::Indeterminate {
-        reason:
-            IndeterminateReason::Instantiation {
-                rule_id,
-                missing_variables,
-            },
-        ..
-    } = &result
-    else {
+    // `injectiveFunction(X)` against `"value"` therefore binds no `X`, so heat, tried first, is
+    // an undecided match leaving `X` unbound and the step is indeterminate before lookup is
+    // reached.
+    let RewriteResult::Indeterminate { reason, .. } = &result else {
         panic!("heat is tried first and leaves its X unbound: {result:?}");
     };
-    assert_eq!(rule_id, "heat");
+    let unbound = unbound_by_undecided_match(reason, "heat")
+        .unwrap_or_else(|| panic!("heat's match is undecided: {result:?}"));
     assert_eq!(
-        missing_variables
+        unbound
             .iter()
             .map(|variable| variable.name.as_ref())
             .collect::<Vec<_>>(),
@@ -6059,7 +6210,11 @@ fn ite_rewrite_definition(lhs: &str) -> BackendDefinition {
                 ) [label{}("choose")]
             endmodule []"#
         .replace("$LHS", lhs);
-    let syntax = parse_definition(&source).expect("ITE definition should parse");
+    // Kompile's constructor sentences (`support::with_constructor_axioms`): `chosen` and
+    // `rejected` are apart, and `state` decomposes, by written sentences, so each branch's match
+    // rests on the `ite` split alone, not on kk:t396-ctor-attribute-alone.
+    let syntax =
+        with_constructor_axioms(parse_definition(&source).expect("ITE definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("ITE definition should internalize")
 }
 
@@ -6389,11 +6544,29 @@ fn execution_leaf_carries_the_budget_exhaustion_of_its_path_without_a_collector(
     };
     assert_eq!(leaf.halt_reason, HaltReason::Stuck);
     assert_eq!(leaf.depth, 1);
-    assert_eq!(leaf.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
 }
+
+/// The readings a stuck leaf of [`growing_equation_definition`] records for the count its path
+/// owes (T400-END: a stuck leaf is an end, its state claimed reached). Each rule's right side
+/// writes an application of a `functional{}()` constructor (`held(..)`, `b()`), so a default run
+/// records the pair, t400's `one-value` and t397's `functional-axiom`, at each leaf's end. They
+/// are facts of the leaf's own path, beside the budget's diagnostic, never in its place.
+const END_COUNT: [BackendDiagnostic; 2] = [
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+    BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+];
 
 /// Only the path that reaches the exhausting equation carries its diagnostic: the sibling that
 /// rewrote to a constructor shares the parent state, which emitted nothing, and no later state.
+/// Each leaf records the count of its own end ([`END_COUNT`]).
 #[test]
 fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let definition = growing_equation_definition(true);
@@ -6404,9 +6577,16 @@ fn execution_attributes_a_diagnostic_to_the_branch_that_emitted_it_only() {
     let exhausted = leaf_ending_in(&result, "held");
     let normal = leaf_ending_in(&result, "b");
     assert_eq!(exhausted.halt_reason, HaltReason::Stuck);
-    assert_eq!(exhausted.diagnostics, [term_budget_exhausted(3)]);
+    assert_eq!(
+        exhausted.diagnostics,
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
+    );
     assert_eq!(normal.halt_reason, HaltReason::Stuck);
-    assert_eq!(normal.diagnostics, []);
+    assert_eq!(normal.diagnostics, END_COUNT);
 }
 
 /// A caller collecting around the whole execution, as a same-thread adapter does, still receives
@@ -6423,9 +6603,13 @@ fn a_collector_around_execution_sees_every_diagnostic_of_every_path() {
     assert_eq!(diagnostics, COLLECTED_AROUND_GROWING_BRANCHES);
     assert_eq!(
         leaf_ending_in(&result, "held").diagnostics,
-        [term_budget_exhausted(3)]
+        [
+            term_budget_exhausted(3),
+            END_COUNT[0].clone(),
+            END_COUNT[1].clone()
+        ]
     );
-    assert_eq!(leaf_ending_in(&result, "b").diagnostics, []);
+    assert_eq!(leaf_ending_in(&result, "b").diagnostics, END_COUNT);
 }
 
 const COLLECTED_AROUND_GROWING_BRANCHES: &[BackendDiagnostic] = &[
@@ -6672,6 +6856,7 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch without a remainder: {leaf:#?}");
@@ -6754,6 +6939,7 @@ fn remainder_work_is_attributed_to_the_remainder_path() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch with a remainder: {leaf:#?}");
@@ -7957,10 +8143,35 @@ fn assert_indeterminate_on_unevaluated_prepare(result: &ExecutionResult) {
     );
 }
 
+/// The reading a default run of `equation_requires_budget_definition` records where it decides a
+/// `prepare` instance held: the instance binds `S` to the chain, a term of constructors (`cons`,
+/// `nil`) written with their one-value sentences (form F1), and `S` stands in its `requires`
+/// (`size(S)`), which is decided with the chain written for `S`. Using the instance rests on the
+/// chain denoting one element, kk:t400-ctor-functional's `one-value` (ruling a8 (ii), the
+/// equation-instance site), not on a budget. Where the budget leaves both instances undecided,
+/// no instance is used and nothing rests on the count: the run records no reading
+/// ([`assert_records_no_count`]).
+fn budget_run_reading() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE)
+}
+
+/// Asserts [`budget_run_reading`] is not among `diagnostics`: an undecided instance asks nothing
+/// of the counts it owes (ruling a8, the equation-instance site). The contrast is
+/// `equation_requires_within_budget_emits_no_exhaustion`, the same chain and equations within
+/// budget, where `prepare-ok`'s instance holds and the run records the reading.
+fn assert_records_no_count(diagnostics: &[BackendDiagnostic]) {
+    assert!(
+        !diagnostics.contains(&budget_run_reading()),
+        "an undecided instance records no t400 reading: {diagnostics:?}"
+    );
+}
+
 /// The diagnostics are exactly one budget exhaustion over `Predicates` for each `prepare`
-/// equation, each qualified by the equation it left unapplied; the repeated attempts on the same
-/// redex report the same fact once.
+/// equation, each qualified by the equation it left unapplied, and no reading
+/// ([`assert_records_no_count`]); the repeated attempts on the same redex report the same fact
+/// once.
 fn assert_only_prepare_exhaustions(run: &EquationRequiresRun, limit: usize) {
+    assert_records_no_count(&run.diagnostics);
     let diagnostics = run.diagnostics.as_slice();
     let exhaustion = BackendDiagnostic::SimplificationBudgetExhausted {
         limit,
@@ -8001,7 +8212,8 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
     assert_eq!(path.len(), 3, "{path:?}");
     // The step that reached it left an undefined sub-case beside it (`leaves[0]`, where
     // `\ceil(prepare(S))` fails), whose right-hand side may have no value and whose instances no
-    // solver refutes: it took `applied-blocks`, recorded first.
+    // solver refutes: it took `applied-blocks`, recorded first. The leaf's path records no
+    // [`budget_run_reading`] either.
     path.insert(0, applied_blocks_reading());
     assert_eq!(run.result.leaves[1].diagnostics, path);
 }
@@ -8033,7 +8245,7 @@ fn equation_requires_within_budget_emits_no_exhaustion() {
     );
 
     assert_prepare_evaluates_to(&run.result, "ok");
-    assert_eq!(run.diagnostics, []);
+    assert_eq!(run.diagnostics, [budget_run_reading()]);
 }
 
 fn assert_prepare_evaluates_to(result: &ExecutionResult, expected: &str) {
@@ -8061,7 +8273,7 @@ fn assert_ground_function_requires_run_to_their_value(depth: usize) {
     );
 
     assert_prepare_evaluates_to(&run.result, "overflow");
-    assert_eq!(run.diagnostics, []);
+    assert_eq!(run.diagnostics, [budget_run_reading()]);
     let bound = 4 * depth as u64 + 64;
     for counter in [Counter::SimplifyRounds, Counter::SimplifyEquationAttempts] {
         let observed = run.counters.get(counter);
@@ -8854,7 +9066,10 @@ fn stops_exactly_at_the_requested_depth_bound() {
     assert_eq!(result.leaves.len(), 1);
     assert_eq!(result.leaves[0].depth, 3);
     assert_eq!(result.leaves[0].trace.len(), 3);
-    assert_eq!(result.leaves[0].halt_reason, HaltReason::DepthBound);
+    assert_eq!(
+        result.leaves[0].halt_reason,
+        HaltReason::DepthBound { open: None }
+    );
 }
 
 #[test]
@@ -8901,7 +9116,7 @@ fn stuck_branch_and_depth_bounded_branch_are_both_results() {
         .find(|leaf| leaf.pattern == subject(&definition, "loop"))
         .expect("the branch stopped at the bound is a result");
     assert_eq!(looping.depth, 2);
-    assert_eq!(looping.halt_reason, HaltReason::DepthBound);
+    assert_eq!(looping.halt_reason, HaltReason::DepthBound { open: None });
 }
 
 fn stop_rule_definition() -> BackendDefinition {
@@ -8943,7 +9158,10 @@ fn stops_before_applying_a_cut_point_rule() {
     assert_eq!(leaf.depth, 1);
     assert_eq!(leaf.pattern, subject(&definition, "middle"));
     assert_eq!(leaf.trace.len(), 1);
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt, found {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "stop");
@@ -8978,7 +9196,8 @@ fn stops_after_applying_a_terminal_rule() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
 }
@@ -9124,7 +9343,10 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
     for (rules, expected) in [
         (
             [through_b.as_str(), direct.as_str()].concat(),
-            vec![(2, HaltReason::DepthBound), (1, HaltReason::Stuck)],
+            vec![
+                (2, HaltReason::DepthBound { open: None }),
+                (1, HaltReason::Stuck),
+            ],
         ),
         (
             [direct.as_str(), through_b.as_str()].concat(),
@@ -9191,18 +9413,35 @@ fn a_stuck_leaf_absorbs_a_later_bound_leaf_of_its_configuration_but_not_the_reve
             leaf.diagnostics.clone(),
         )
     };
+    // Each path ends at `c`, a stuck leaf at depth 1 and a depth-bound one at 2, and each end
+    // asks the count its path owes (T400-END): the steps wrote applications of `functional{}()`
+    // constructors, so each records the pair, t400's `one-value` and t397's `functional-axiom`,
+    // first, beside the `norm` path's exhausted condition; the absorbing leaf holds each once.
+    let counted = |diagnostics: &[BackendDiagnostic]| {
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ]
+        .into_iter()
+        .chain(diagnostics.iter().cloned())
+        .collect::<Vec<_>>()
+    };
     let path_set = run(ResultModality::PathSet);
     assert_eq!(
         path_set.leaves.iter().map(read).collect::<Vec<_>>(),
         [
-            (1, HaltReason::Stuck, Vec::new()),
-            (2, HaltReason::DepthBound, condition.to_vec()),
+            (1, HaltReason::Stuck, counted(&[])),
+            (
+                2,
+                HaltReason::DepthBound { open: None },
+                counted(&condition)
+            ),
         ]
     );
     let state_set = run(ResultModality::StateSet);
     assert_eq!(
         state_set.leaves.iter().map(read).collect::<Vec<_>>(),
-        [(1, HaltReason::Stuck, condition.to_vec())]
+        [(1, HaltReason::Stuck, counted(&condition))]
     );
 }
 
@@ -9228,7 +9467,20 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
             constraints: Vec::new(),
         };
         let c = internal_term(&definition, "c{}()");
-        let condition = condition_exhausted(&definition, "norm-c", 3);
+        // Both steps write a constructor (`c`, and `a` under `norm`, whose successor `c` the
+        // step introduced), each `functional{}()`, so every path's end at `c` asks the count it
+        // owes (T400-END: a stuck leaf is an end) and records the pair, t400's `one-value` and
+        // t397's `functional-axiom`, first; the merged leaf holds each once.
+        let counted = |diagnostics: &[BackendDiagnostic]| {
+            [
+                BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+                BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+            ]
+            .into_iter()
+            .chain(diagnostics.iter().cloned())
+            .collect::<Vec<_>>()
+        };
+        let condition = counted(&condition_exhausted(&definition, "norm-c", 3));
         let run = |result_modality| {
             execute(
                 &definition,
@@ -9275,8 +9527,8 @@ fn a_state_set_leaf_keeps_the_diagnostics_of_every_merged_path() {
         assert_eq!(
             paths,
             [
-                ("to-c".to_owned(), Vec::new()),
-                ("to-norm".to_owned(), condition.to_vec()),
+                ("to-c".to_owned(), counted(&[])),
+                ("to-norm".to_owned(), condition.clone()),
             ],
             "{rules:?}"
         );
@@ -9340,6 +9592,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
     };
     let terminal = || HaltReason::TerminalRule {
         rule: "a-to-c".to_owned(),
+        open: None,
     };
 
     for modality in [ResultModality::PathSet, ResultModality::StateSet] {
@@ -9347,7 +9600,7 @@ fn a_terminal_leaf_does_not_absorb_a_bound_leaf() {
             run(2, modality),
             [
                 ("c".to_owned(), 1, terminal()),
-                ("c".to_owned(), 2, HaltReason::DepthBound)
+                ("c".to_owned(), 2, HaltReason::DepthBound { open: None })
             ],
             "{modality:?}"
         );
@@ -10007,7 +10260,18 @@ fn a_cut_point_candidate_owns_both_the_diagnostics_and_the_evaluations_of_its_wo
     let [next] = next_states.as_slice() else {
         panic!("expected one proposed successor");
     };
-    assert!(leaf.diagnostics.is_empty(), "{:?}", leaf.diagnostics);
+    // The leaf carries none of the candidate's work; it records only the count its own state
+    // owes, the cut-point leaf being an end at functional{}() constructors (kk:t400 and kk:t397
+    // asked at an end, ruling a8, 2026-12-02; re-recorded from no diagnostics).
+    assert_eq!(
+        leaf.diagnostics,
+        [
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
+            BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
+        ],
+        "{:?}",
+        leaf.diagnostics
+    );
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
     assert!(leaf.branch.is_empty());
     assert_eq!(next.diagnostics, [term_budget_exhausted(3)]);
@@ -10112,7 +10376,10 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
     };
     assert_eq!(leaf.depth, 0);
     assert_eq!(leaf.pattern.term, internal_term(&definition, "start{}()"));
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {:?}", leaf.halt_reason);
     };
     assert_eq!(rule, "to-g");
@@ -10178,17 +10445,21 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "to-g".into()
+            rule: "to-g".into(),
+            open: None
         }
     );
     assert_eq!(leaf.depth, 1);
     // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
-    // the contradiction rests on, in place of the ground contradiction's record.
+    // the contradiction rests on, in place of the ground contradiction's record. The terminal
+    // leaf is an end, so it also records the count the step that introduced its constructors
+    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded).
     assert_eq!(
         leaf.diagnostics,
         [
             BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
-            term_budget_exhausted(3)
+            term_budget_exhausted(3),
+            BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         ]
     );
     assert_observations_anchor_into_branch(leaf);
@@ -10219,6 +10490,7 @@ fn without_observations(mut result: ExecutionResult) -> ExecutionResult {
             HaltReason::Branch {
                 branches,
                 remainder,
+                ..
             } => {
                 for applied in branches {
                     applied.observations.clear();
@@ -10360,6 +10632,7 @@ fn branch_halt_candidates_carry_their_own_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: None,
+        ..
     } = &leaf.halt_reason
     else {
         panic!("expected a branch halt: {:?}", leaf.halt_reason);
@@ -10416,6 +10689,7 @@ fn a_single_surviving_remainder_keeps_its_normalization_evaluations() {
     let HaltReason::Branch {
         branches,
         remainder: Some(remainder),
+        ..
     } = &leaf.halt_reason
     else {
         panic!(
@@ -10449,7 +10723,10 @@ fn depth_bound_leaf_anchors_its_normalization_at_its_branch_length() {
     let [leaf] = result.leaves.as_slice() else {
         panic!("expected one depth-bound leaf: {:?}", result.leaves);
     };
-    assert!(matches!(leaf.halt_reason, HaltReason::DepthBound));
+    assert!(matches!(
+        leaf.halt_reason,
+        HaltReason::DepthBound { open: None }
+    ));
     assert_eq!(
         observed(leaf),
         [
@@ -11472,7 +11749,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11499,7 +11776,7 @@ fn search_graph_observation_preserves_solver_queries_and_results() {
             state.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11542,7 +11819,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
         baseline
             .incomplete
             .iter()
-            .all(|entry| matches!(entry, IncompleteSearch::DepthBound(_)))
+            .all(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
     );
 
     for observation in [
@@ -11568,7 +11845,7 @@ fn search_paths_observation_preserves_solver_queries_and_results() {
             witness.observations.clear();
         }
         for entry in &mut observed.incomplete {
-            let IncompleteSearch::DepthBound(state) = entry else {
+            let IncompleteSearch::DepthBound { state, .. } = entry else {
                 panic!("unexpected incomplete search: {entry:#?}");
             };
             state.branch.clear();
@@ -11881,6 +12158,7 @@ fn stops_at_a_rewrite_branch_when_requested() {
     let HaltReason::Branch {
         branches,
         remainder,
+        ..
     } = &result.leaves[0].halt_reason
     else {
         panic!("expected an unconditional branch point");
@@ -13344,7 +13622,10 @@ fn console_cut_point_keeps_candidate_output_out_of_the_parent_transcript() {
         panic!("expected one cut-point leaf: {result:#?}");
     };
     assert!(leaf.io.transcript().is_empty());
-    let HaltReason::CutPointRule { rule, next_states } = &leaf.halt_reason else {
+    let HaltReason::CutPointRule {
+        rule, next_states, ..
+    } = &leaf.halt_reason
+    else {
         panic!("expected a cut-point halt: {leaf:#?}");
     };
     assert_eq!(rule, "stop");
@@ -13414,7 +13695,8 @@ fn console_terminal_rule_commits_the_selected_transition_output() {
     assert_eq!(
         leaf.halt_reason,
         HaltReason::TerminalRule {
-            rule: "stop".into()
+            rule: "stop".into(),
+            open: None
         }
     );
     assert_eq!(leaf.io.transcript().len(), 1);
@@ -13755,7 +14037,7 @@ fn explore_all_covers_the_distinct_final_states_of_generated_reachability_graphs
                     assert_eq!(leaf.pattern, subject(&definition, &node));
                     let bounded = match leaf.halt_reason {
                         HaltReason::Stuck => false,
-                        HaltReason::DepthBound => true,
+                        HaltReason::DepthBound { open: None } => true,
                         ref other => panic!("unexpected halt reason: {other:?}"),
                     };
                     let labels = leaf
@@ -14091,9 +14373,9 @@ fn rewrites_through_a_direct_symbol_overload() {
         matches!(
             &withheld,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { point, .. },
+                reason: IndeterminateReason::OpenPoint { points, .. },
                 ..
-            } if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+            } if *points == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
         ),
         "{withheld:?}"
     );
@@ -14215,6 +14497,10 @@ fn unifies_kequal_operands_when_matching_true() {
         constraints: Vec::new(),
     };
     let mut fresh = FreshCounter::default();
+    // Unifying with `chosen()`, a constructor written with its F1 sentence, uses its one value,
+    // kk:t400's `one-value` (ruling a8 (1)), which work outside every run withholds; the K
+    // equality, not that count, is this test's subject.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("true K equality should unify its operands");
@@ -14367,6 +14653,9 @@ fn negates_kequal_operand_unification_when_matching_false() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
+    // As in `unifies_kequal_operands_when_matching_true`: `chosen()`'s one value is t400's
+    // `one-value`, not this test's subject, so the step runs in a default-mode scope.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Branch {
         branches,
@@ -14411,6 +14700,9 @@ fn constrains_configuration_kequal_operands_when_matching_true() {
     };
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     let mut fresh = FreshCounter::default();
+    // As in `unifies_kequal_operands_when_matching_true`: `chosen()`'s one value is t400's
+    // `one-value`, not this test's subject, so the step runs in a default-mode scope.
+    let _run = crate::support::default_run();
 
     let RewriteResult::Branch {
         branches,
@@ -14563,17 +14855,11 @@ fn taking_readings<T>(
 /// (`[anywhere{}(), injective{}()]`, one value by its written functional sentence): no equation
 /// of the fixture has `heat`'s application as its left side (its functional sentence is a stated
 /// fact, and its rule a rewrite), so kk:t493's default `injectivity-unless-equated` states
-/// `heat`'s no confusion with itself, and the step's unification takes it there, beside kk:t400's
-/// `one-value` for the constructor arguments (matching reads no injectivity from the attribute).
+/// `heat`'s no confusion with itself, and the step's unification takes it there (matching reads
+/// no injectivity from the attribute). Binding `HOLE` and `K1` each to one constructor argument
+/// is a lone binding, which asks nothing of kk:t400 (ruling a8, 9d76ec19cb).
 fn taking_hook_carries_and_heat_injectivity<T>(step: impl FnOnce() -> T) -> T {
-    taking_readings(
-        &[
-            CONSTRUCTOR_ONE_VALUE,
-            HOOK_CARRIES,
-            INJECTIVITY_UNLESS_EQUATED,
-        ],
-        step,
-    )
+    taking_readings(&[HOOK_CARRIES, INJECTIVITY_UNLESS_EQUATED], step)
 }
 
 #[test]
@@ -15512,7 +15798,7 @@ fn updating_a_map_value_beside_an_opaque_rest_keeps_the_absence_obligation() {
             result.leaves
         );
     };
-    assert_eq!(leaf.halt_reason, HaltReason::DepthBound);
+    assert_eq!(leaf.halt_reason, HaltReason::DepthBound { open: None });
     assert_eq!(leaf.depth, 20);
     assert_eq!(
         leaf.pattern.constraints,
@@ -15613,7 +15899,7 @@ fn a_consumed_map_split_by_unification_is_charged_as_the_binding_builds_it() {
             result.leaves
         );
     };
-    assert_eq!(frame.halt_reason, HaltReason::DepthBound);
+    assert_eq!(frame.halt_reason, HaltReason::DepthBound { open: None });
     // `R = (K |-> V) F`, `a` distinct from `K`, and `a` absent from `F`; `K` absent from `F` is
     // the binding's own consequence.
     assert_eq!(
@@ -16065,7 +16351,7 @@ fn a_depth_bounded_leaf_is_externalised_in_the_simplifier_normal_form() {
             ..ExecutionOptions::default()
         },
         &NoSolver,
-        |halt_reason| matches!(halt_reason, HaltReason::DepthBound),
+        |halt_reason| matches!(halt_reason, HaltReason::DepthBound { open: None }),
     );
 }
 
@@ -16329,6 +16615,7 @@ fn a_discarded_operand_keeps_its_definedness_obligation_at_every_leaf() {
         let HaltReason::Branch {
             branches,
             remainder,
+            ..
         } = &leaf.halt_reason
         else {
             panic!("expected a branch leaf, found {:?}", leaf.halt_reason);

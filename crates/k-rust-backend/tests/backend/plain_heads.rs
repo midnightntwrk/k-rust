@@ -163,7 +163,12 @@ fn anywhere_definition(w_attributes: &str, rule_left: &str) -> BackendDefinition
                 \and{{SortW{{}}}}(\top{{SortW{{}}}}(), done{{}}())) []{w_equation}{f_equation}
         endmodule []"#
     );
-    let syntax = parse_definition(&source).expect("definition should parse");
+    // Kompile's F2/F3 for the free constructors: the contrast `w` a free constructor (FREE) is
+    // then apart from `b` by a written sentence, kk:t396 not being these tests' subject. A plain
+    // `w` is no constructor, so no sentence separates its applications from `b` (kk:t490).
+    let syntax = super::support::with_constructor_axioms(
+        parse_definition(&source).expect("definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should load")
 }
 

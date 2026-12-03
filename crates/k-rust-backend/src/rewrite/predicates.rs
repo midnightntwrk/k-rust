@@ -596,8 +596,11 @@ pub(crate) enum UndecidedCause {
     /// literal (kk:t440-hookless-token-dv, sentence (b): a literal is one SMT value only where it
     /// denotes at most one element), in work that withholds the point or in a strict run that
     /// stops at it. The readings with (b) may refute the constraints, so the caller ends
-    /// undecided at the point.
-    Point(crate::open_point::OpenPoint),
+    /// undecided at the point. Likewise a strict query the solver left `Unknown` where its
+    /// translation stopped at a constructor term's value count (`constructor-term-value-count`,
+    /// a8's T400-SMT (7)). Work that stopped at several points together is undecided at their
+    /// set.
+    Point(crate::open_point::OpenPoints),
     /// The solver did not decide the query: it answered `Unknown` within its own bounds (a
     /// per-query timeout or resource limit among them), there is no solver, or it refused the
     /// query (an untranslatable predicate, a fault, a rejected script). The payload is that
@@ -612,16 +615,41 @@ impl UndecidedCause {
     /// ([`IndeterminateReason::Smt`]).
     pub(crate) fn reason(self, rule_id: String) -> super::IndeterminateReason {
         match self {
-            Self::Point(point) => super::IndeterminateReason::OpenPoint { rule_id, point },
+            Self::Point(points) => super::IndeterminateReason::OpenPoint {
+                rule_id,
+                points,
+                at: super::OpenPointAt::Step,
+            },
             Self::Solver(error) => super::IndeterminateReason::Smt { rule_id, error },
         }
     }
 }
 
+/// The point a satisfiability query that gave `answer` is undecided at, where the run's scope
+/// stopped at one during it (since `stops`): a strict query whose translation left a
+/// constructor term's value count unread (`constructor-term-value-count`,
+/// kk:t400-ctor-functional) answers `Unknown`, and a reading of the count may decide it (a8's
+/// T400-SMT (7)), so a consumer that acts on "not refuted" is undecided at the point, not by
+/// the solver, and names it instead of a bare `Unknown`. Any point the query's work stopped at
+/// is named so, not only that one: the query's answer may rest on each, and the points named
+/// are the last stop the scope recorded (`open_point::stopped_since`): one point, or several
+/// together. `None` where the query decided, or stopped at no point.
+pub(crate) fn undecided_at_point(
+    stops: &crate::open_point::StopMark,
+    answer: &Result<crate::smt::Satisfiability, crate::smt::SmtError>,
+) -> Option<crate::open_point::OpenPoints> {
+    use crate::smt::Satisfiability;
+    if matches!(answer, Ok(Satisfiability::Sat | Satisfiability::Unsat)) {
+        return None;
+    }
+    crate::open_point::stopped_since(stops)
+}
+
 /// Whether `constraints` have an instance ([`Refutation`]): decided by their constants where
 /// those decide them, otherwise by asking `solver`. A stop of the query is returned. A query the
 /// solver left undecided after its translation took no reading of a hookless literal is
-/// undecided at that point ([`UndecidedCause::Point`]), any other with the solver's answer.
+/// undecided at that point ([`UndecidedCause::Point`]), as is one whose work stopped at a point
+/// ([`undecided_at_point`]); any other with the solver's answer.
 pub(crate) fn solver_refutation(
     solver: &dyn crate::smt::SmtSolver,
     constraints: &[Predicate],
@@ -632,16 +660,19 @@ pub(crate) fn solver_refutation(
         Truth::True => Refutation::NotRefuted,
         Truth::Unknown => {
             let unread = crate::hookless::unread_mark();
-            let error = match solver.is_sat(constraints, &Substitution::new())? {
+            let stops = crate::open_point::stops();
+            let answer = solver.is_sat(constraints, &Substitution::new())?;
+            let point = undecided_at_point(&stops, &answer);
+            let error = match answer {
                 Ok(Satisfiability::Unsat) => return Ok(Refutation::Refuted),
                 Ok(Satisfiability::Sat) => return Ok(Refutation::NotRefuted),
                 Ok(Satisfiability::Unknown(reason)) => SmtError::Unknown(reason),
                 Err(error) => error,
             };
             Refutation::Undecided(if crate::hookless::unread_since(unread) {
-                UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
+                UndecidedCause::Point(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
             } else {
-                UndecidedCause::Solver(error)
+                point.map_or(UndecidedCause::Solver(error), UndecidedCause::Point)
             })
         }
     })
@@ -708,9 +739,12 @@ fn collect_constructor_exclusions(
     let Some((subject, constructor, head)) = pair else {
         return;
     };
-    if !is_functional_pattern(subject)
-        || !subject.attributes().variables.is_disjoint(&binders)
+    // The functional-pattern test, which may ask a constructor's count, comes last: the
+    // reading-free tests decline first, and a decline records nothing (ruling a8, which sites
+    // ask t400 (3)).
+    if !subject.attributes().variables.is_disjoint(&binders)
         || !constructor_pattern_covers_head(constructor, &binders)
+        || !is_functional_pattern(subject)
     {
         return;
     }
@@ -772,7 +806,10 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         // Two different constructor-like terms holding no hookless literal are different
         // values, except where they differ only through an overloaded production at uncovered
         // arguments, which its family's reading of kk:t407-overload-uncovered decides
-        // (`Term::constructor_like_terms_separate`). With a hookless literal they are apart only
+        // (`Term::constructor_like_terms_separate`), or only through a free constructor's no
+        // confusion that `constructor{}()` alone states, which kk:t396-ctor-attribute-alone's
+        // `constructors-unless-equated` decides (asked there, as in the apartness search that
+        // `structurally_distinct_after_normalization` runs). With a hookless literal they are apart only
         // under kk:t440-hookless-token-dv's sentence (a), which the apartness search reads where
         // no other pair separates them. A constructor-like term is defined (the `Ceil` arm
         // below); two other apart terms refute their equality only where one is defined
@@ -908,5 +945,113 @@ mod tests {
 
         assert_eq!(&predicates[..20], original);
         assert_eq!(predicates[20], Predicate::True);
+    }
+
+    /// A free constructor's application of sort `SortS`, with the no-confusion sentences a
+    /// kompiled text writes (one way, and apart from each of `apart`) when `written`.
+    fn constructor(name: &str, arguments: Vec<Term>, written: Option<&[&str]>) -> Term {
+        let sort = Sort::simple("SortS");
+        let mut symbol = crate::term::Symbol::constructor(name, vec![sort; arguments.len()], sort);
+        if let Some(apart) = written {
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        true,
+                        apart
+                            .iter()
+                            .map(|name| crate::term::Name::from(*name))
+                            .collect(),
+                    ));
+        }
+        Term::application(std::sync::Arc::new(symbol), Vec::new(), arguments)
+    }
+
+    /// `\equals(l, r)` of two different constructor-like terms whose difference rests on a free
+    /// constructor's no confusion with no written sentence, at a clash (`a` against `b`) or at
+    /// a decomposition (`f(a)` against `f(b)`, `f` stated one way by no sentence), is `false`
+    /// in every reading where no sentence equates the constructors (kk:t396-ctor-attribute-alone
+    /// (4)): reading nothing, in every mode and outside a run. Where a written equation equates
+    /// one of them with a variable of its sort, the readings of kk:t396 part, and the same
+    /// pairs are `false` only under `constructors-unless-equated` (ruling a8): a default-mode
+    /// run records it, a strict run stops there, and work no run answers with leaves the
+    /// equality undecided. Over constructors whose written sentences state them apart and one
+    /// way the pairs are `false` reading nothing, the equation or not.
+    #[test]
+    fn constructor_like_equality_reads_constructors_unless_equated_only_where_a_sentence_equates() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let a = || constructor("a", Vec::new(), None);
+        let b = || constructor("b", Vec::new(), None);
+        let reading_free = [
+            (a(), b()),
+            (
+                constructor("f", vec![constructor("a", Vec::new(), Some(&["b"]))], None),
+                constructor("f", vec![constructor("b", Vec::new(), Some(&["a"]))], None),
+            ),
+            (
+                constructor("f", vec![a()], Some(&[])),
+                constructor("f", vec![b()], Some(&[])),
+            ),
+        ];
+        for (left, right) in reading_free {
+            let equality = Predicate::Equals(left, right);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+                assert!(scope.readings().is_empty());
+                assert_eq!(scope.opened(), None);
+            }
+        }
+        // A free constructor a written equation `X = c(...)` equates with a variable of its sort.
+        let equated = |name: &str, arguments: Vec<Term>| {
+            let sort = Sort::simple("SortS");
+            let mut symbol =
+                crate::term::Symbol::constructor(name, vec![sort; arguments.len()], sort);
+            symbol.attributes.equated_with_variable = true;
+            Term::application(std::sync::Arc::new(symbol), Vec::new(), arguments)
+        };
+        let attribute_only = [
+            (equated("a", Vec::new()), b()),
+            (
+                equated("f", vec![constructor("a", Vec::new(), Some(&["b"]))]),
+                equated("f", vec![constructor("b", Vec::new(), Some(&["a"]))]),
+            ),
+        ];
+        for (left, right) in attribute_only {
+            let equality = Predicate::Equals(left.clone(), right.clone());
+            assert_eq!(predicate_truth(&equality), Truth::Unknown, "{equality:?}");
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                assert_ne!(predicate_truth(&equality), Truth::False, "{equality:?}");
+                assert_eq!(
+                    scope.opened(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+                );
+            }
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            assert_eq!(scope.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        }
+        let a = constructor("a", Vec::new(), Some(&["b"]));
+        let b = constructor("b", Vec::new(), Some(&["a"]));
+        let written = [
+            (a.clone(), b.clone()),
+            (
+                constructor("f", vec![a], Some(&[])),
+                constructor("f", vec![b], Some(&[])),
+            ),
+        ];
+        for (left, right) in written {
+            let equality = Predicate::Equals(left, right);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(predicate_truth(&equality), Truth::False, "{equality:?}");
+            assert!(scope.readings().is_empty());
+            assert_eq!(scope.opened(), None);
+        }
     }
 }

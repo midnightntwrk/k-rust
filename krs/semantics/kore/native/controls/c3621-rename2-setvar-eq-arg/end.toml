@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c3621-rename2-setvar-eq-arg (README.md, "Controls";
+# KDRENAME2): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3621-RENAME2-SETVAR-EQ-ARG"
+argument = '''
+The text: sort S, constants a and c, f a function of one argument from S to S; written sentences state
+that a and c have one value each. The one equation is f(@X) = c(), @X a set variable of S. The start is
+f(a).
+No model. A sentence with a set variable states its two sides equal at every assignment of a set of
+elements of the variable's sort, the empty set among them (kk:t91-set-variable-lemmas, settled). At
+@X the empty set, f(@X) is f applied to the empty set, which denotes nothing (a symbol applied to the
+empty set is empty; kk:t308-rule-rhs-bottom-inside [ruling] (1), settled, with kk:t10-fn-innermost (2),
+settled), and c() denotes at least one element in every model of the text: the text writes c's
+functional axiom, \exists V. V = c() (its second axiom), which states that some element equals c(),
+and that written sentence is the premise of the lower bound. It holds in every model whatever the
+attributes say (c carries none, so no reading of an attribute is needed here, the constructor
+attribute's lower bound of kk:t396-ctor-attribute-alone (5) among them). \equals of two patterns
+that denote different sets denotes nothing (introduction-to-matching-logic.tex:882-883, as
+kk:t191-eq-rhs-unbound-var [ruling.kore] quotes it), so the equation does not hold at that
+assignment, in any model: the text has no model. No open point is met (t91, t308 and t10 are settled; t396's open points, no junk and
+equated constructors, are not met), so the end is no model whatever is started:
+nomodel("kk:t91-set-variable-lemmas").
+What kore.k reaches. Since SINGLESA3 its whole-text check at the empty set (rule
+[t91-set-variable-empty]) finds the equation false there and answers this no model before the start is
+read. Before, it evaluated f(a) by the equation, whose argument pattern @X is no term the matcher
+reads, and answered the form ticket of a set variable, KK-WAVE0-S2-SETVAR (formTicket), under a
+FLOW.toml waiver. A reader that read @X as an element variable would end at {c}, and one that read it
+at its non-empty sets only would too.
+'''
+
+[[end]]
+nomodel = ["kk:t91-set-variable-lemmas"]

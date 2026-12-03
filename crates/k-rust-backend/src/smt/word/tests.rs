@@ -263,23 +263,42 @@ fn word_meanings_compose_through_map_only_and_opaque_targets_without_assuming_eq
 #[test]
 fn compound_boolean_word_guards_reuse_source_constructor_decisions_and_refuse_effects() {
     use crate::smt::{SmtSolver, Validity, Z3Solver};
-    for effect in [false, true] {
-        // `zero` and `carry` are ordinary constructors, with their one-value sentences (form
-        // F1) written as a kompiled text writes them.
+    // `zero` and `carry` are ordinary constructors, with their one-value sentences (form F1)
+    // and, where `written`, their no-confusion sentence (form F2) written as a kompiled text
+    // writes them. `eq(zero, carry)` is `false` under either count of their values where they
+    // are apart in every reading, so reading it owes neither count (ruling a8, which sites ask
+    // t400 (b)): outside any run the guard is read. Without F2 they are still apart in every
+    // reading of kk:t396-ctor-attribute-alone, since no sentence equates them (t396 (4)), and
+    // the guard is read alike. The contrast is the cause: where `carry` carries `unit{}()`, the
+    // default `constructors-unless-equated` does not state its distinctness (t396 (11)), so
+    // the counts stay owed, are withheld outside a run, and the guard is not read.
+    for (effect, written, unit) in [
+        (false, true, false),
+        (true, true, false),
+        (false, false, false),
+        (false, false, true),
+    ] {
         let source = definition_source().replace(
             "endmodule",
             &format!(
                 r#"sort SortCondition{{}} []
                 symbol zero{{}}() : SortCondition{{}} [constructor{{}}()]
-                symbol carry{{}}() : SortCondition{{}} [constructor{{}}()]
+                symbol carry{{}}() : SortCondition{{}} [constructor{{}}(){unit}]
                 axiom{{R}} \exists{{R}}(Val:SortCondition{{}}, \equals{{SortCondition{{}}, R}}(Val:SortCondition{{}}, zero{{}}())) []
                 axiom{{R}} \exists{{R}}(Val:SortCondition{{}}, \equals{{SortCondition{{}}, R}}(Val:SortCondition{{}}, carry{{}}())) []
+                {apart}
                 hooked-symbol eq{{}}(SortCondition{{}},SortCondition{{}}) : SortBool{{}} [function{{}}(),total{{}}(),hook{{}}("KEQUAL.eq")]
                 hooked-symbol andThen{{}}(SortBool{{}},SortBool{{}}) : SortBool{{}} [function{{}}(),total{{}}(),hook{{}}("BOOL.andThen")]
                 hooked-symbol orElse{{}}(SortBool{{}},SortBool{{}}) : SortBool{{}} [function{{}}(),total{{}}(),hook{{}}("BOOL.orElse")]
                 symbol observed{{}}(SortInt{{}}) : SortBool{{}} [function{{}}(),total{{}}(){effect}]
                 endmodule"#,
                 effect = if effect { ",impure{}()" } else { "" },
+                unit = if unit { ",unit{}(zero{}())" } else { "" },
+                apart = if written {
+                    r"axiom{} \not{SortCondition{}}(\and{SortCondition{}}(zero{}(), carry{}())) []"
+                } else {
+                    ""
+                },
             ),
         );
         let d =
@@ -313,10 +332,14 @@ fn compound_boolean_word_guards_reuse_source_constructor_decisions_and_refuse_ef
             unreachable!()
         };
         known.push(Predicate::Ceil(value.clone()));
+        // The word flag is planned wherever the guard holds no effect; whether the constructor
+        // case is read beside it is what the verdict shows.
+        let read = !effect && !unit;
         let q = query(&d, &known, std::slice::from_ref(&checked));
         assert_eq!(
             q.base().contains("bvand") || q.checked().to_string().contains("bvand"),
-            !effect
+            !effect,
+            "effect={effect}, written={written}, unit={unit}"
         );
         assert!(q.model_mappings().is_none());
         let result = Z3Solver::new(&d)
@@ -324,7 +347,11 @@ fn compound_boolean_word_guards_reuse_source_constructor_decisions_and_refuse_ef
             .check_predicates(&known, &Substitution::new(), &[checked])
             .unwrap()
             .unwrap();
-        assert_eq!(result == Validity::Valid, !effect);
+        assert_eq!(
+            result == Validity::Valid,
+            read,
+            "effect={effect}, written={written}, unit={unit}"
+        );
     }
 }
 

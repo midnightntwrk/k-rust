@@ -49,7 +49,8 @@ use crate::{
     stop::{Layered, Stoppable, Unwind},
     substitution::{Substitution, compose, substitute},
     term::{
-        HeadRole, Sort, Sorts, Symbol, Term, TermKind, Variable, VariableKind, Variables,
+        ConstructorCountAsks, HeadRole, Sort, Sorts, Symbol, Term, TermKind, Variable,
+        VariableKind, Variables,
         names::{VariableProvenance, split_marker},
     },
     unification::{
@@ -223,6 +224,9 @@ fn recover_by_simplifying_pairs(
                 } => {
                     retain_pattern_bindings(&mut found);
                     let mut complete = true;
+                    // The constructor readings the pairs owe are asked once every pair is
+                    // taken, never on a decline (ruling a8, which sites ask t400 (3)).
+                    let mut owed = ConstructorCountAsks::default();
                     for (left, right) in remainder {
                         let left = substitute(&left, &found);
                         let right = substitute(&right, &found);
@@ -232,10 +236,14 @@ fn recover_by_simplifying_pairs(
                             .iter()
                             .chain(right.attributes().variables.iter())
                             .any(|v| pattern_variables.contains(v));
-                        if !is_functional_pattern(&left) || !is_functional_pattern(&right) {
+                        let (Some(left_owed), Some(right_owed)) = (
+                            functional_pattern_owing(&left),
+                            functional_pattern_owing(&right),
+                        ) else {
                             complete = false;
                             break;
-                        }
+                        };
+                        owed = owed.join(left_owed).join(right_owed);
                         if unknown {
                             if is_collection_term(&left) || is_collection_term(&right) {
                                 complete = false;
@@ -250,7 +258,7 @@ fn recover_by_simplifying_pairs(
                             Predicate::Equals(left, right),
                         ]);
                     }
-                    complete.then_some(found)
+                    (complete && owed.read()).then_some(found)
                 }
                 MatchResult::Failed(_) | MatchResult::Undecided(_) => None,
             };
@@ -590,9 +598,20 @@ pub(crate) fn collection_unification_definedness(
 /// configuration variable.
 ///
 /// Rule variables left unbound by ordinary matching become fresh variables in the successor. The
-/// resulting equality is retained on the applied branch and negated on its complementary branch.
+/// resulting condition is retained on the applied branch and negated on its complementary branch.
 /// Function-like fragments additionally retain the definedness conditions produced by their
 /// `ceil` theory.
+///
+/// The configuration variable `X` denotes one element, and the rule's term `t` matches it exactly
+/// where that element is one of `t`'s: `X ∈ t`, which holds in every reading of the count of
+/// `t`'s values. `X = t` says more, that `t` denotes `X` alone, and is `X ∈ t` only where `t`
+/// denotes at most one element. Where that rests on a reading of a constructor's count
+/// (kk:t400-ctor-functional's `one-value`, or kk:t397's `functional-axiom`), which condition
+/// the branch keeps is the site's ask of that reading (ruling a8, which sites ask t400 (1)):
+/// taken (and recorded) by a default-mode run, the branch keeps `X = t`, which the solver
+/// reasons with; elsewhere it keeps `X ∈ t`, opaque to the solver, so a query holding it is
+/// `Approximate`, and nothing stops. The reading is asked once every pair is otherwise
+/// recovered, so a decline asks nothing.
 pub(super) fn recover_functional_symbolic_match(
     definition: &BackendDefinition,
     rule: &RewriteRule,
@@ -608,7 +627,7 @@ pub(super) fn recover_functional_symbolic_match(
         let TermKind::Variable(configuration_variable) = configuration_term.kind() else {
             return None;
         };
-        if !is_functional_pattern(&rule_term)
+        if functional_pattern_owing(&rule_term).is_none()
             || rule_term
                 .attributes()
                 .variables
@@ -625,7 +644,7 @@ pub(super) fn recover_functional_symbolic_match(
     let (substitution, fresh_variables) =
         freshen_unbound_rule_variables(rule, pattern, substitution, fresh_counter, one_state);
 
-    let mut conditions = Vec::new();
+    let mut recovered = Vec::new();
     for (rule_term, configuration_term) in remainder {
         let rule_term = substitute(rule_term, &substitution);
         let configuration_term = substitute(configuration_term, &substitution);
@@ -635,7 +654,7 @@ pub(super) fn recover_functional_symbolic_match(
         let TermKind::Variable(configuration_variable) = configuration_term.kind() else {
             return None;
         };
-        debug_assert!(is_functional_pattern(&rule_term));
+        let owed = functional_pattern_owing(&rule_term)?;
         debug_assert!(
             definition
                 .sort_graph()
@@ -647,7 +666,16 @@ pub(super) fn recover_functional_symbolic_match(
         } else {
             Vec::new()
         };
-        conditions.push(Predicate::Equals(configuration_term, rule_term));
+        recovered.push((configuration_term, rule_term, owed, definedness));
+    }
+
+    let mut conditions = Vec::new();
+    for (configuration_term, rule_term, owed, definedness) in recovered {
+        conditions.push(if owed.read_symbolically() {
+            Predicate::Equals(configuration_term, rule_term)
+        } else {
+            Predicate::In(configuration_term, rule_term)
+        });
         for predicate in definedness {
             if matches!(
                 &predicate,
@@ -676,8 +704,10 @@ pub(super) fn freshen_unbound_rule_variables(
     // `RuleContext::one_state` in apply.rs) fixes each of the rule's variables wherever the rule
     // applies, so an unbound one only means the matcher has not computed it, and an existential
     // would stand for a value the state already determines. Keep such variables free for a
-    // `requires` equality to bind; apply_rule_with_match reports the step as undetermined
-    // (`IndeterminateReason::Instantiation`) when the substitution still leaves one unbound.
+    // `requires` equality to bind; apply_rule_with_match reports the step as undetermined when
+    // the substitution still leaves one unbound: an undecided match naming the pairs of the match
+    // that hold it (`IndeterminateReason::Match`), or `IndeterminateReason::Instantiation` where
+    // none does (`instantiate` in apply.rs).
     if one_state {
         return (substitution, BTreeSet::new());
     }
@@ -758,10 +788,20 @@ fn is_collection_term(term: &Term) -> bool {
     )
 }
 
-/// The local part of functional-pattern checking, shared with memoized query walks.
-/// The caller must also establish this property for every immediate subterm.
-pub(crate) fn functional_pattern_node(term: &Term) -> bool {
-    match term.kind() {
+/// The local part of functional-pattern checking, shared with memoized query walks: `None`
+/// where the node does not denote at most one element, else what its reading as at most one
+/// element owes. A constructor whose at most one value rests on a reading
+/// ([`crate::term::SymbolAttributes::one_value_rests_on_constructor_reading`]) is not asked
+/// here: it is owed ([`ConstructorCountAsks`]), and the site asks it only where it takes the
+/// answer that rests on one value (ruling a8, which sites ask t400 (3)). The caller must also
+/// establish this property for every immediate subterm.
+pub(crate) fn functional_pattern_node_owing(term: &Term) -> Option<ConstructorCountAsks> {
+    let functional = match term.kind() {
+        TermKind::Application { symbol, .. }
+            if symbol.attributes.one_value_rests_on_constructor_reading() =>
+        {
+            return Some(ConstructorCountAsks::of_symbol(&symbol.attributes));
+        }
         TermKind::Application { symbol, .. } => symbol
             .attributes
             .has_one_value(crate::term::OneValue::AtMost),
@@ -780,7 +820,8 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
         | TermKind::Map { .. }
         | TermKind::List { .. }
         | TermKind::Set { .. } => true,
-    }
+    };
+    functional.then(ConstructorCountAsks::default)
 }
 
 /// Whether `term` denotes at most one element: every symbol is interpreted as a partial function
@@ -788,35 +829,45 @@ pub(crate) fn functional_pattern_node(term: &Term) -> bool {
 /// concatenation and element symbols, and an element variable denotes one element. It answers
 /// no at an `\and`, which also denotes at most one element when an operand does, because a
 /// conjunction is no term a caller can state in place of a variable or bind a variable to.
+///
+/// [`functional_pattern_owing`] read: the constructor readings are asked only once the whole
+/// term is otherwise functional. A site that may still decline after this answer uses
+/// [`functional_pattern_owing`] and asks where it takes the answer.
 pub(crate) fn is_functional_pattern(term: &Term) -> bool {
-    if !functional_pattern_node(term) {
-        return false;
+    functional_pattern_owing(term).is_some_and(ConstructorCountAsks::read)
+}
+
+/// [`is_functional_pattern`] asking no constructor reading: `None` where `term` does not denote
+/// at most one element whatever those readings say, else what reading it as at most one element
+/// owes ([`functional_pattern_node_owing`]).
+pub(crate) fn functional_pattern_owing(term: &Term) -> Option<ConstructorCountAsks> {
+    fn all<'a>(terms: impl IntoIterator<Item = &'a Term>) -> Option<ConstructorCountAsks> {
+        terms
+            .into_iter()
+            .try_fold(ConstructorCountAsks::default(), |asks, term| {
+                functional_pattern_owing(term).map(|owed| asks.join(owed))
+            })
     }
-    match term.kind() {
-        TermKind::Application { arguments, .. } => arguments.iter().all(is_functional_pattern),
-        TermKind::Map { entries, rest, .. } => {
-            entries
-                .iter()
-                .all(|(key, value)| is_functional_pattern(key) && is_functional_pattern(value))
-                && rest.as_ref().is_none_or(is_functional_pattern)
-        }
-        TermKind::List { heads, rest, .. } => {
-            heads.iter().all(is_functional_pattern)
-                && rest.as_ref().is_none_or(|(middle, tails)| {
-                    is_functional_pattern(middle) && tails.iter().all(is_functional_pattern)
-                })
-        }
-        TermKind::Set { elements, rest, .. } => {
-            elements.iter().all(is_functional_pattern)
-                && rest.as_ref().is_none_or(is_functional_pattern)
-        }
-        // A hookless literal was answered by `functional_pattern_node` above.
-        TermKind::DomainValue { .. } => true,
+    let node = functional_pattern_node_owing(term)?;
+    let below = match term.kind() {
+        TermKind::Application { arguments, .. } => all(arguments),
+        TermKind::Map { entries, rest, .. } => all(entries
+            .iter()
+            .flat_map(|(key, value)| [key, value])
+            .chain(rest.as_ref())),
+        TermKind::List { heads, rest, .. } => all(heads.iter().chain(
+            rest.iter()
+                .flat_map(|(middle, tails)| std::iter::once(middle).chain(tails.iter())),
+        )),
+        TermKind::Set { elements, rest, .. } => all(elements.iter().chain(rest.as_ref())),
+        // A hookless literal was answered by `functional_pattern_node_owing` above.
+        TermKind::DomainValue { .. } => Some(ConstructorCountAsks::default()),
         // An element variable denotes one element; a set variable denotes an arbitrary pattern.
-        TermKind::Variable(_) => true,
-        TermKind::Injection { term, .. } => is_functional_pattern(term),
-        TermKind::And(..) => unreachable!("rejected by functional_pattern_node"),
-    }
+        TermKind::Variable(_) => Some(ConstructorCountAsks::default()),
+        TermKind::Injection { term, .. } => functional_pattern_owing(term),
+        TermKind::And(..) => unreachable!("rejected by functional_pattern_node_owing"),
+    }?;
+    Some(node.join(below))
 }
 
 fn contains_function_pattern(term: &Term) -> bool {
@@ -1308,14 +1359,34 @@ pub(super) fn recover_equality_matches(
     one_state: bool,
     overloaded: &mut Option<OverloadedDecomposition>,
 ) -> Option<Vec<PartialRuleMatch>> {
-    let (index, split) = remainder
-        .iter()
-        .enumerate()
-        .find_map(|(index, (left, right))| {
-            let left = substitute(left, &substitution);
-            let right = substitute(right, &substitution);
-            split_equality_pair(definition, &left, &right).map(|split| (index, split))
-        })?;
+    // The first pair that splits. Reading the equality as its operands' equation rests on
+    // each operand denoting at most one element (`equality_arguments`); the constructor
+    // readings that owes are asked once the pair splits and the strategy does not decline for
+    // a cause resting on no reading (an operand's definedness `ceil_term` cannot state), where
+    // the strategy takes the split (ruling a8, which sites ask t400 (3)). Not read, the pair
+    // does not split.
+    let mut found = None;
+    for (index, (left, right)) in remainder.iter().enumerate() {
+        let left = substitute(left, &substitution);
+        let right = substitute(right, &substitution);
+        let Some((split, owed)) = split_equality_pair(definition, &left, &right) else {
+            continue;
+        };
+        let obligations = if matches!(split.side, SplitSide::Subject) {
+            let left = substitute(&split.left, &substitution);
+            let right = substitute(&split.right, &substitution);
+            let mut obligations = ceil_term(definition, &left).ok()?;
+            extend_unique(&mut obligations, ceil_term(definition, &right).ok()?);
+            obligations
+        } else {
+            Vec::new()
+        };
+        if owed.read() {
+            found = Some((index, split, obligations));
+            break;
+        }
+    }
+    let (index, split, obligations) = found?;
     let mut untouched = remainder
         .iter()
         .enumerate()
@@ -1368,13 +1439,7 @@ pub(super) fn recover_equality_matches(
     };
     let left = substitute(&split.left, &substitution);
     let right = substitute(&split.right, &substitution);
-    let mut conditions = if matches!(split.side, SplitSide::Subject) {
-        let mut obligations = ceil_term(definition, &left).ok()?;
-        extend_unique(&mut obligations, ceil_term(definition, &right).ok()?);
-        obligations
-    } else {
-        Vec::new()
-    };
+    let mut conditions = obligations;
     let equality = Predicate::Equals(left, right);
     let condition = if split.value {
         equality
@@ -1397,27 +1462,36 @@ fn split_equality_pair(
     definition: &BackendDefinition,
     left: &Term,
     right: &Term,
-) -> Option<EqualitySplit> {
-    if let Some((operand1, operand2)) = equality_arguments(left)
+) -> Option<(EqualitySplit, ConstructorCountAsks)> {
+    if let Some((operand1, operand2, owed)) = equality_arguments(left)
         && let Some(value) = bool_domain_value(definition, right)
     {
-        return Some(EqualitySplit {
-            side: SplitSide::Pattern,
-            value,
+        return Some((
+            EqualitySplit {
+                side: SplitSide::Pattern,
+                value,
+                left: operand1,
+                right: operand2,
+            },
+            owed,
+        ));
+    }
+    let (operand1, operand2, owed) = equality_arguments(right)?;
+    Some((
+        EqualitySplit {
+            side: SplitSide::Subject,
+            value: bool_domain_value(definition, left)?,
             left: operand1,
             right: operand2,
-        });
-    }
-    let (operand1, operand2) = equality_arguments(right)?;
-    Some(EqualitySplit {
-        side: SplitSide::Subject,
-        value: bool_domain_value(definition, left)?,
-        left: operand1,
-        right: operand2,
-    })
+        },
+        owed,
+    ))
 }
 
-fn equality_arguments(term: &Term) -> Option<(Term, Term)> {
+/// The operands of a hooked equality whose application is a functional pattern, with the
+/// constructor readings that reading owes, asked by the caller where it takes the split
+/// ([`functional_pattern_owing`]).
+fn equality_arguments(term: &Term) -> Option<(Term, Term, ConstructorCountAsks)> {
     let TermKind::Application {
         symbol, arguments, ..
     } = term.kind()
@@ -1427,14 +1501,14 @@ fn equality_arguments(term: &Term) -> Option<(Term, Term)> {
     if !matches!(
         symbol.attributes.hook.as_deref(),
         Some("INT.eq" | "STRING.eq" | "KEQUAL.eq")
-    ) || !is_functional_pattern(term)
-    {
+    ) {
         return None;
     }
+    let owed = functional_pattern_owing(term)?;
     let [left, right] = arguments.as_slice() else {
         return None;
     };
-    Some((left.clone(), right.clone()))
+    Some((left.clone(), right.clone(), owed))
 }
 
 /// The Boolean of a domain value of a sort the definition hooks `BOOL.Bool`
@@ -1711,6 +1785,12 @@ mod tests {
     /// literal's sort: the same text at a sort with an unknown hook (outside the point) is
     /// functional in every scope with no reading. A strict "no" asked first leaves no trace a
     /// default-mode scope then reuses: it still answers yes and records the reading.
+    ///
+    /// The constructors `c` and `o` take their arguments to `SortK`, which kk:t400-ctor-functional's
+    /// reader's test does not select, so their written one-value sentences state their count
+    /// whatever t400 reads and no t400 reading enters the answer: the literal's sort alone
+    /// differs between the two terms. (At another result sort the test selects them, and their
+    /// one element rests on t400's `one-value` too, `open_point::value_count_reading`.)
     #[test]
     fn a_hookless_literal_is_a_functional_pattern_only_where_a_default_scope_reads_the_point() {
         use crate::open_point::{ReadingMode, ReadingScope, stopped_since, stops};
@@ -1719,11 +1799,11 @@ mod tests {
             module MAIN
                 sort SortKey{} [hasDomainValues{}()]
                 hooked-sort SortOdd{} [hook{}("ODD.Odd"), hasDomainValues{}()]
-                sort SortC{} []
-                symbol c{}(SortKey{}) : SortC{} [constructor{}()]
-                symbol o{}(SortOdd{}) : SortC{} [constructor{}()]
-                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, c{}(K0:SortKey{}))) []
-                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, o{}(K0:SortOdd{}))) []
+                sort SortK{} []
+                symbol c{}(SortKey{}) : SortK{} [constructor{}()]
+                symbol o{}(SortOdd{}) : SortK{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, c{}(K0:SortKey{}))) []
+                axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, o{}(K0:SortOdd{}))) []
             endmodule []"#,
         )
         .expect("the definition parses");
@@ -1782,9 +1862,14 @@ mod tests {
         let set = Term::variable(Variable::set("Y", sort));
         // An ordinary constructor, its one value stated (form F1) as a kompiled text states it.
         let mut pair_symbol = Symbol::constructor("pair", vec![sort, sort], sort);
-        pair_symbol.attributes = pair_symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
-        );
+        pair_symbol.attributes =
+            pair_symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    BTreeSet::new(),
+                ));
         let pair_symbol = Arc::new(pair_symbol);
         let pair = |left: Term, right: Term| {
             Term::application(Arc::clone(&pair_symbol), Vec::new(), vec![left, right])
@@ -1797,5 +1882,124 @@ mod tests {
         )));
         assert!(!is_functional_pattern(&set));
         assert!(!is_functional_pattern(&pair(element, set)));
+    }
+
+    /// A constructor whose at most one value rests on kk:t400-ctor-functional's `one-value`
+    /// (no written sentence states it) is asked only where the whole term is taken as a
+    /// functional pattern (ruling a8, which sites ask t400 (3)). Beside a set variable the term
+    /// is no functional pattern whatever the reading says: that "no" relies on nothing, so a
+    /// default-mode scope records nothing and a strict one does not stop. Alone, the term's
+    /// "yes" rests on the reading: a default-mode scope records it, a strict one stops.
+    #[test]
+    fn a_constructor_reading_is_asked_only_where_the_term_is_taken_as_functional() {
+        use crate::open_point::{ReadingMode, ReadingScope, stopped_since, stops};
+        let sort = Sort::simple("SortS");
+        let set = Term::variable(Variable::set("Y", sort));
+        let pair_symbol = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+        let unit_symbol = Arc::new(Symbol::constructor("unit", vec![], sort));
+        let unit = Term::application(unit_symbol, Vec::new(), Vec::new());
+        let declined = Term::application(pair_symbol, Vec::new(), vec![unit.clone(), set]);
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(!is_functional_pattern(&declined));
+            assert!(scope.readings().is_empty());
+            assert!(is_functional_pattern(&unit));
+            assert!(!scope.readings().is_empty());
+        }
+        {
+            let mark = stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!is_functional_pattern(&declined));
+            assert_eq!(stopped_since(&mark), None);
+            assert!(!is_functional_pattern(&unit));
+            assert!(stopped_since(&mark).is_some());
+        }
+    }
+
+    /// A configuration variable `X` matched by the rule's constructor term `c(Y)` keeps
+    /// `X = c(Y)` only where `c(Y)` is read as one element, which for `c`, a constructor no
+    /// written sentence states one value of, is kk:t400-ctor-functional's `one-value` (ruling
+    /// a8, which sites ask t400 (1)): a default-mode run takes it and records it. A strict run,
+    /// and work outside a run, keep `X ∈ c(Y)`, which holds in every reading, and stop nowhere.
+    /// The contrast differs only in the head: `w`'s one value is written (form F1) at a sort the
+    /// reader's test does not select, so `X = w(Y)` is kept in every scope, asking nothing.
+    #[test]
+    fn a_variable_matched_by_a_constructor_term_is_equal_to_it_only_where_its_count_is_read() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope, stopped_since, stops};
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortK{} []
+                symbol c{}(SortK{}) : SortK{} [constructor{}()]
+                symbol w{}(SortK{}) : SortK{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, w{}(K0:SortK{}))) []
+                axiom{} \rewrites{SortK{}}(
+                    \and{SortK{}}(c{}(Y:SortK{}), \top{SortK{}}()),
+                    Y:SortK{}
+                ) []
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+        let term = |source: &str| {
+            definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                    &[],
+                )
+                .expect("the term internalizes")
+        };
+        let rule = definition
+            .rewrite_theory()
+            .values()
+            .flat_map(|groups| groups.values())
+            .flatten()
+            .next()
+            .map(|stored| stored.rule.clone())
+            .expect("the rewrite rule is indexed");
+        let x = term("X:SortK{}");
+        let pattern = Pattern {
+            term: x.clone(),
+            constraints: Vec::new(),
+        };
+        let recovered = |rule_term: &Term| {
+            recover_functional_symbolic_match(
+                &definition,
+                &rule,
+                &pattern,
+                Substitution::new(),
+                &[(rule_term.clone(), x.clone())],
+                &mut crate::fresh::FreshCounter::default(),
+                true,
+            )
+            .expect("the match is recovered")
+            .1
+        };
+        let resting = term("c{}(Y:SortK{})");
+        let written = term("w{}(Y:SortK{})");
+        let equal = |rule_term: &Term| vec![Predicate::Equals(x.clone(), rule_term.clone())];
+        let member = |rule_term: &Term| vec![Predicate::In(x.clone(), rule_term.clone())];
+
+        let mark = stops();
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(recovered(&resting), member(&resting));
+            assert_eq!(recovered(&written), equal(&written));
+            assert!(strict.readings().is_empty() && strict.opened().is_none());
+        }
+        {
+            let withholding = ReadingScope::withholding();
+            assert_eq!(recovered(&resting), member(&resting));
+            assert!(withholding.readings().is_empty());
+        }
+        assert_eq!(stopped_since(&mark), None);
+        {
+            let default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(recovered(&written), equal(&written));
+            assert!(default.readings().is_empty());
+            assert_eq!(recovered(&resting), equal(&resting));
+            assert_eq!(default.readings(), [ONE_VALUE]);
+        }
     }
 }

@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c3573-condnfnarrow2-nojunk-three-apart-nomodel
+# (README.md, "Controls"; CONDNFNARROW2, k-rust-a8's ruling (5) of 2026-11-30): the module whose theory
+# is read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file. c3571's text with
+# its sort E replaced by a sort D holding three constants pairwise apart beside a no-junk sentence of
+# two of them: the near miss of rule [t423-condnf-nojunk-apart]'s over-count test.
+module = "C3573-CONDNFNARROW2-NOJUNK-THREE-APART-NOMODEL"
+argument = '''
+The text. native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits's text without its two no-junk
+sentences (at Cmd and at YCell), with one more sort D and, at D, three constants a, b and c carrying
+no attribute, their one-value axioms, the apart axioms \not(\and(a, b)), \not(\and(a, c)) and
+\not(\and(b, c)), and the no-junk sentence axiom{} \or{D}(a, b, \bottom{D}()) [constructor{}()],
+whose generators are a and b. The start is ys(z).
+The theory has no model. Each of a, b and c denotes exactly one element (its one-value axiom), and
+the three are pairwise distinct (the apart axioms: \not(\and(x, y)) holds where x and y share no
+element). A disjunction denotes the union of what its disjuncts denote
+(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled; the
+three-operand \or as written, kk:t745-propositional-connectives-quantifiers (3)(a), settled: an
+n-operand \or is the union of its operands), and an axiom
+holds in a model only where it denotes the whole carrier, so every element of D is a's or b's. c's
+element is then a's or b's, which c's apart axioms deny. So no model satisfies the text, whatever the
+other sentences, and under every reading of every entry (the argument reads only written sentences,
+no attribute): the end is nomodel. The sentences at D name no symbol of the run and are at no sort of
+its terms; they bear on the run's end only by leaving the text no model. Without the no-junk sentence
+the text is c3571's without its sentence at E, whose end is c3570's conditioned list.
+What kore.k answers. kore.k does not decide that the text has no model. Its split gate (rule
+[t423-condnf-nojunk-apart]) finds the sentence at D apart from the fact's element closure (since
+CONDNFNARROW2 the closure takes no predicate's sort variable, so the one-value axioms at D, which share
+only R with ys's, do not bring D in) and with a base (a, a valued nullary symbol), but c, a symbol of
+result sort D, is no generator, so kore.k does not establish that the sentence leaves D's carrier as
+large as the read sentences need (rule [t423-condnf-nojunk-count], which computes no count: by meaning
+the read apartness needs three elements and the generators supply at most two); it holds the sentence as
+bearing and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"), which is
+not this end (FLOW.toml's waiver). Since UNSTG1 kore.k decides the no model by meaning, with the
+other whole-text no-model checks before any step (rule [t192-nojunk-apart-term]: c, whose written
+one-value axiom keeps it non-empty under every reading of kk:t400-ctor-functional, is written apart
+from each of the sentence's nullary generators a and b), and answers this end (krust 48414cea98
+krun on mac-worker, answer.ts); the gate is no longer reached here.
+What this control kills. The mutation t423-condnf-nojunk-base-only-taken (MUTATIONS.toml) sets aside a
+no-junk sentence apart from the closure wherever it has a base, the rule as CONDNFNARROW wrote it:
+here a is a base, so it takes the split and answers c3570's conditioned list, ys(z) cut by ys(w) and q
+under their meet, a value where the end is no model. Since UNSTG1 the whole-text check answers
+nomodel before the gate is asked, under the mutation too, so this control no longer kills it
+(FLOW.toml's mutation waiver: survivor, needs killer).
+'''
+
+[[end]]
+nomodel = ["kk:t192-sort-no-constructor"]

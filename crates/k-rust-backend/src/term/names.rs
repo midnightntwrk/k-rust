@@ -479,7 +479,8 @@ pub enum HookNamespace {
     String,
     Substitution,
     RangeMap,
-    /// `JSON.json2string` and `JSON.string2json` (`json.md`), `builtin::json`.
+    /// `JSON.json2string` and `JSON.string2json` (`json.md`), and `JSON.isValid`, which a
+    /// definition may declare (kore.k does), `builtin::json`.
     Json,
     /// A namespace a provider of the default hook table serves
     /// ([`crate::hook_table::default_table_namespaces`]): `KRYPTO`, `HASH` and `SECP256K1` under

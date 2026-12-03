@@ -22,12 +22,40 @@ has no value (kk:t36-map-concat); in one where they denote two, concat is the ma
 lookup gives a (kk:t37-map-lookup-missing). Which holds rests on the apart fact of a and b, which the
 text does not write (HOOK-PLAN.md section 5 (a): "An undecided pair is the matcher's missing-fact
 answer"). A syntactic difference between a and b decides nothing.
-The end: the missing fact's answer where no reading of an entry states it (README.md, "The step",
-Matching: neither symbol carries constructor{}(), so kk:t396-ctor-attribute-alone's point is not met):
-unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer to kk:t423-unstated-fact-conditional-end's
-ruled end, a finals list conditioned on the missing fact, whose normal form is not ruled. No end
-with a collection is involved.
+Until L3-COND the end was the missing fact's answer where no reading of an entry states it
+(README.md, "The step", Matching: neither symbol carries constructor{}(), so
+kk:t396-ctor-attribute-alone's point is not met): unsupported("KK-WAVE0-L3-UNSTATED"), the interim
+answer to kk:t423-unstated-fact-conditional-end's ruled end. No end with a collection is involved.
+The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+Under kk:t400-ctor-functional's default one-value (its test selects go, a, b and c) the theory is
+fixed and does not decide whether a and b are one element: t423 (6)(ii)'s kind, whose end (5) is a
+conditioned list, the condition the fact written as a pattern of the text's symbols. The cases:
+- a and b two elements: the result c(a) is one element, go steps to it, and it is final (apart from
+  go): c(a) under \not of \ceil of the meet of a and b.
+- a and b one element: concat has no value, so the rule's right side has none, the case
+  (a8's Q3, 2026-12-01) where the value the step needs may be no value, and the end conditions on
+  that definedness: the condition above is exactly where concat is defined. Here
+  kk:t03-applied-rule-blocks's point bears: under applied-blocks, its decided default
+  (rule-blocks-with-undefined-result), go has no successor and is not final, and this branch adds
+  no final; under undefined-rhs-does-not-block go is final, which would add go under \ceil of the
+  meet of a and b.
+So under the defaults the end is the one final below, which denotes c(a)'s element where a and b are
+apart and nothing where they are one, in every model.
+kk:t400-ctor-functional's point bears too (as at c14-t14-silent): under at-least-one a may be two
+elements, a = {x, y} and b = {z}, and then lookup at a gives x and y at the maps their pairs build,
+c of it two elements, and two models alike in every symbol's interpretation, go stepping to c(x)
+alone in one and to c(y) alone in the other, have different finals while every pattern without
+\next, \rewrites or \mu denotes one set in both: t423 (7)'s pair. So the strict end is open on both
+entries, and their defaults give the [default_end] below. kore.k answers KK-WAVE0-L3-UNSTATED there
+until UNSTG4, under a FLOW.toml expectation waiver; since then it answers this end (rules
+t423-meet-key-ask and t423-meet-split).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lblc{}(Lbla{}()), \not{SortS{}}(\ceil{SortKItem{}, SortS{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}()))))''',
+]
+defaults = { constructor-term-value-count = "one-value", rule-blocks-with-undefined-result = "applied-blocks" }

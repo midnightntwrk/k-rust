@@ -111,6 +111,7 @@ fn search_in(dir: &std::path::Path, depth: usize, rounds: usize) -> Vec<Vec<Valu
         schedule: kink_campaign::ScheduleMode::FirstKill,
         lock: None,
         locked: false,
+        from: Vec::new(),
     };
     (0..rounds)
         .map(|_| {

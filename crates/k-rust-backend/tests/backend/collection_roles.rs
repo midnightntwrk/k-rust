@@ -6,9 +6,11 @@
 //! which the two disagree gives a role application two sorts and is refused at load: the symbol
 //! has no sort parameters, its result sort is `C`, the unit takes no argument, the element one
 //! (two for a map), the concatenation two of sort `C`, and its hook, if any, is the role's own.
-//! A role symbol need not carry a hook.
+//! A named symbol need not carry a hook to load, but then it plays no role: a symbol plays a
+//! role only by the role's hook (kk:t794-collection-sort-keys).
 
 use k_rust_backend::{
+    builtin::CollectionRole,
     definition::{BackendDefinition, DefinitionError},
     term::TermKind,
 };
@@ -170,17 +172,74 @@ fn set_concat_hooked_union_is_refused() {
     );
 }
 
-/// Hooks on role symbols are optional: the collection sort's attributes alone fix what its role
-/// symbols build.
+/// The sort's keys state no sentence of their own (kk:t794-collection-sort-keys): a symbol they
+/// name that carries no hook loads as a plain symbol, and its application builds no list. With
+/// no symbol at the sort hooked with a role's hook, every role is unwritten, the unit first.
 #[test]
-fn hookless_well_sorted_roles_load_and_build_collections() {
+fn hookless_named_roles_load_as_plain_symbols() {
     let definition = internalize(WELL_SORTED).expect("well-sorted hookless roles should load");
     let item = internal_term(&definition, r#"liItem{}(\dv{SortInt{}}("1"))"#);
     assert!(
-        matches!(item.kind(), TermKind::List { .. }),
+        matches!(item.kind(), TermKind::Application { .. }),
         "{:?}",
         item.kind()
     );
+    let unwritten = definition.unwritten_collection_roles();
+    let [collection] = unwritten.as_slice() else {
+        panic!("{unwritten:?}");
+    };
+    assert_eq!(&*collection.sort, "SortLI");
+    assert_eq!(collection.role, CollectionRole::Unit);
+    assert_eq!(&*collection.symbol, "dotLI");
+    assert!(collection.builders.is_empty(), "{collection:?}");
+}
+
+/// Beside the named, unhooked symbols, symbols at the sort hooked with each role's hook play the
+/// roles: they build the list and write it, the named ones stay plain, and no role is unwritten.
+#[test]
+fn the_symbols_hooked_with_the_roles_play_them_whatever_the_keys_name() {
+    let source = with(
+        CONCAT,
+        &format!(
+            "{CONCAT}\n  {}\n  {}\n  {}",
+            r#"hooked-symbol hUnit{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+            r#"hooked-symbol hItem{}(SortInt{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+            r#"hooked-symbol hConcat{}(SortLI{}, SortLI{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.concat")]"#,
+        ),
+    );
+    let definition = internalize(&source).expect("the definition should load");
+    let hooked = internal_term(&definition, r#"hItem{}(\dv{SortInt{}}("1"))"#);
+    assert!(
+        matches!(hooked.kind(), TermKind::List { .. }),
+        "{:?}",
+        hooked.kind()
+    );
+    let named = internal_term(&definition, r#"liItem{}(\dv{SortInt{}}("1"))"#);
+    assert!(
+        matches!(named.kind(), TermKind::Application { .. }),
+        "{:?}",
+        named.kind()
+    );
+    let unwritten = definition.unwritten_collection_roles();
+    assert!(unwritten.is_empty(), "{unwritten:?}");
+}
+
+/// With only the element hooked `LIST.element`, the unit is unwritten, and the hooked element
+/// is the one builder of the sort's values.
+#[test]
+fn a_role_no_symbol_is_hooked_with_is_unwritten() {
+    let source = with(
+        ELEMENT,
+        r#"hooked-symbol liItem{}(SortInt{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+    );
+    let definition = internalize(&source).expect("the definition should load");
+    let unwritten = definition.unwritten_collection_roles();
+    let [collection] = unwritten.as_slice() else {
+        panic!("{unwritten:?}");
+    };
+    assert_eq!(collection.role, CollectionRole::Unit);
+    let builders: Vec<&str> = collection.builders.iter().map(|name| &**name).collect();
+    assert_eq!(builders, ["liItem"]);
 }
 
 /// A role symbol declared `constructor` has the hooked collection sort as its result sort,

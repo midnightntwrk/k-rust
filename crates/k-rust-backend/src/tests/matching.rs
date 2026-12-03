@@ -142,6 +142,8 @@ fn taking_hook_carries<T>(work: impl FnOnce() -> T) -> T {
     result
 }
 
+/// `p` and `q` carry kompile's written no-confusion sentences (F2 apart, F3 each injective), so
+/// pairing their elements reads no `constructor{}()` meaning (kk:t396), only `hook-carries`.
 #[test]
 fn a_collection_solution_states_an_element_equation_under_a_later_element_binding() {
     let syntax = parse_definition(
@@ -157,6 +159,9 @@ fn a_collection_solution_states_an_element_equation_under_a_later_element_bindin
             symbol p{}(SortElement{}) : SortWrapped{} [constructor{}(), injective{}()]
             symbol q{}(SortElement{}) : SortWrapped{} [constructor{}(), injective{}()]
             symbol g{}(SortElement{}) : SortElement{} [function{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(p{}(X0:SortElement{}), q{}(Y0:SortElement{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(p{}(X0:SortElement{}), p{}(Y0:SortElement{})), p{}(\and{SortElement{}}(X0:SortElement{}, Y0:SortElement{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(q{}(X0:SortElement{}), q{}(Y0:SortElement{})), q{}(\and{SortElement{}}(X0:SortElement{}, Y0:SortElement{}))) [constructor{}()]
         endmodule []"#,
     )
     .expect("collection definition should parse");
@@ -1265,7 +1270,10 @@ fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_re
         let mark = crate::hookless::unread_mark();
         let expanded = expand_list_pair(&definition, &pattern, &one_item);
         assert!(crate::hookless::unread_since(mark), "{expanded:?}");
-        assert_eq!(scope.opened(), Some(OpenPoint::HOOKLESS_TOKEN_LITERAL));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
+        );
         assert_eq!(scope.readings(), Vec::new());
     }
     {
@@ -1598,6 +1606,589 @@ fn sort_graph() -> SortGraph {
         graph.insert(name, []);
     }
     graph
+}
+
+/// A pattern element absent from a subject set only by the two zeros below a free
+/// constructor's decomposition, `{c(0.0)}` against `{c(-0.0)}`: its absence, which refutes the
+/// match, rests on `written-sign` and on `c`'s injectivity, so the decomposition's ground is
+/// asked as well as the reading. A `c` no sentence equates is injective in every reading of
+/// kk:t396-ctor-attribute-alone (t396 (4)): the match fails reading `written-sign` alone. One a
+/// written equation equates with a variable is injective only under the default
+/// `constructors-unless-equated` (t396 (4)), which a default run also records, failing the
+/// match; one carrying `unit{}()` is injective under no reading the default takes (t396 (11)),
+/// so the match is undecided after the default records that reading.
+#[test]
+fn an_element_absent_only_by_a_reading_below_a_decomposition_rests_on_its_ground() {
+    use crate::open_point::{
+        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        WRITTEN_SIGN,
+    };
+    use crate::term::{DomainKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+    let free = Symbol::constructor("c", vec![float_sort], Sort::simple("SetElement"));
+    let mut equated = free.clone();
+    equated.attributes.equated_with_variable = true;
+    let mut unit = free.clone();
+    unit.attributes.unit_law = true;
+    let definition = set_definition();
+    for (symbol, refuted, readings) in [
+        (free, true, vec![sign]),
+        (equated, true, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+        (unit, false, vec![sign, CONSTRUCTORS_UNLESS_EQUATED]),
+    ] {
+        let symbol = Arc::new(symbol);
+        let set_of = |text: &str| {
+            let element = Term::application(Arc::clone(&symbol), Vec::new(), vec![float(text)]);
+            Term::set(definition.clone(), vec![element], None)
+        };
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let result = match_terms(
+            MatchMode::Rewrite,
+            &sort_graph(),
+            &set_of("0.0"),
+            &set_of("-0.0"),
+        );
+        if refuted {
+            assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
+        } else {
+            assert!(
+                matches!(
+                    result,
+                    MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+                ),
+                "{result:?}"
+            );
+        }
+        let mut recorded = scope.readings().to_vec();
+        recorded.sort_by_key(|reading| (reading.parameter, reading.reading));
+        let mut expected = readings;
+        expected.sort_by_key(|reading| (reading.parameter, reading.reading));
+        assert_eq!(recorded, expected, "{symbol:?}");
+    }
+}
+
+/// The constructors `p`, a variant of it, and `q`, constants of `sort`, for the contrasts of
+/// a refutation resting on `p` against `q`: `p` no sentence equates (their distinctness holds
+/// in every reading of kk:t396-ctor-attribute-alone, t396 (4)); `p` a written equation
+/// equates with a variable (distinct only under `constructors-unless-equated`, t396 (4)); `p`
+/// carrying `unit{}()` (distinct under no reading the default takes, t396 (11)); and a domain
+/// value of `sort` in `p`'s place, which no reading of kk:t396 puts apart from `q` (t396 (13)).
+fn constructor_contrasts(sort: Sort) -> (Term, [(Term, &'static str); 4]) {
+    use crate::term::Symbol;
+    let constant = |symbol: Symbol| Term::application(Arc::new(symbol), Vec::new(), Vec::new());
+    let free = Symbol::constructor("p", Vec::new(), sort);
+    let mut equated = free.clone();
+    equated.attributes.equated_with_variable = true;
+    let mut unit = free.clone();
+    unit.attributes.unit_law = true;
+    (
+        constant(Symbol::constructor("q", Vec::new(), sort)),
+        [
+            (constant(free), "free"),
+            (constant(equated), "equated"),
+            (constant(unit), "unit"),
+            (domain_value(sort, "p"), "value"),
+        ],
+    )
+}
+
+/// What a match of `pattern` against `subject` gives in a default and in a strict run, with
+/// the readings each recorded and the point the strict run stopped at.
+fn match_in_each_mode(
+    pattern: &Term,
+    subject: &Term,
+) -> [(
+    MatchResult,
+    Vec<crate::open_point::ParameterReading>,
+    Option<crate::open_point::OpenPoints>,
+); 2] {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms(MatchMode::Rewrite, &sort_graph(), pattern, subject);
+        (result, scope.readings().to_vec(), scope.opened())
+    })
+}
+
+/// A refutation by a key or element held by no subject member, or by a variable bound to two
+/// constructor-like terms that differ, rests on the separation of the two terms (ruling a8):
+/// `p` against `q` where no sentence equates `p` refutes reading nothing (t396 (4)); where a
+/// written equation equates `p` with a variable it refutes only under
+/// `constructors-unless-equated`, which a default run records and at which a strict run stops,
+/// the match undecided; where `p` carries `unit{}()` the default states no no confusion of it
+/// (t396 (11)), so the match is undecided after the default records that reading, and a
+/// strict run stops there; and a domain value against `q` is apart under no reading of
+/// kk:t396 (t396 (13)), so the match is undecided with nothing asked. Each is checked for an
+/// absent set element, an absent map key, and `pair(X, X)` against `pair(p, q)`.
+#[test]
+fn an_absent_member_or_a_conflicting_binding_rests_on_the_ground_of_its_two_terms() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint};
+    use crate::term::Symbol;
+    let unread = Vec::new;
+    let asked = || vec![CONSTRUCTORS_UNLESS_EQUATED];
+    let undecided = |reason: UndecidedReason| MatchResult::Undecided(reason);
+    let set = set_definition();
+    let (set_q, set_members) = constructor_contrasts(Sort::simple("SetElement"));
+    let map = map_definition();
+    let (map_q, map_members) = constructor_contrasts(Sort::simple("MapKey"));
+    let value = domain_value(Sort::simple("MapValue"), "v");
+    let sort = Sort::simple("SomeSort");
+    let (pair_q, pair_members) = constructor_contrasts(sort);
+    let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+    let pair_of = |left: Term, right: Term| {
+        Term::application(Arc::clone(&pair), Vec::new(), vec![left, right])
+    };
+    let mut shapes = Vec::new();
+    for (member, name) in set_members {
+        shapes.push((
+            format!("set {name}"),
+            Term::set(set.clone(), vec![member], None),
+            Term::set(set.clone(), vec![set_q.clone()], None),
+            name,
+        ));
+    }
+    for (member, name) in map_members {
+        shapes.push((
+            format!("map {name}"),
+            Term::map(map.clone(), vec![(member, value.clone())], None),
+            Term::map(map.clone(), vec![(map_q.clone(), value.clone())], None),
+            name,
+        ));
+    }
+    for (member, name) in pair_members {
+        let x = var("X", sort);
+        shapes.push((
+            format!("binding {name}"),
+            pair_of(x.clone(), x),
+            pair_of(member, pair_q.clone()),
+            name,
+        ));
+    }
+    for (shape, pattern, subject, name) in shapes {
+        let [
+            (default, default_read, default_open),
+            (strict, strict_read, strict_open),
+        ] = match_in_each_mode(&pattern, &subject);
+        match name {
+            "free" => {
+                assert!(
+                    matches!(default, MatchResult::Failed(_)),
+                    "{shape}: {default:?}"
+                );
+                assert!(
+                    matches!(strict, MatchResult::Failed(_)),
+                    "{shape}: {strict:?}"
+                );
+                assert_eq!((default_read, strict_open), (unread(), None), "{shape}");
+            }
+            "equated" => {
+                assert!(
+                    matches!(default, MatchResult::Failed(_)),
+                    "{shape}: {default:?}"
+                );
+                assert_eq!(default_read, asked(), "{shape}");
+                assert_eq!(
+                    strict,
+                    undecided(UndecidedReason::ConstructorAttribute),
+                    "{shape}"
+                );
+                assert_eq!(
+                    strict_open,
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                    "{shape}"
+                );
+            }
+            "unit" => {
+                assert_eq!(
+                    default,
+                    undecided(UndecidedReason::ConstructorAttribute),
+                    "{shape}"
+                );
+                assert_eq!(default_read, asked(), "{shape}");
+                assert_eq!(
+                    strict_open,
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                    "{shape}"
+                );
+            }
+            _ => {
+                for result in [&default, &strict] {
+                    assert_eq!(
+                        *result,
+                        undecided(UndecidedReason::UnstatedApartness),
+                        "{shape}"
+                    );
+                }
+                assert_eq!((default_read, strict_open), (unread(), None), "{shape}");
+            }
+        }
+        assert!(strict_read.is_empty(), "{shape}: {strict_read:?}");
+        assert_eq!(default_open, None, "{shape}");
+    }
+}
+
+/// A list scan's way that binds one variable to two constructor-like terms that differ is
+/// refuted on the ground of their difference (ruling a8): `A X B X C` against `p q` has no way
+/// reading nothing where no sentence equates `p`; one equated with a variable is apart from
+/// `q` only under `constructors-unless-equated`, which a default run records, refuting the
+/// way, while a strict run stops there and leaves it open; one carrying `unit{}()` is apart
+/// under no reading the default takes (t396 (11)), so the way stays open after the default
+/// records that reading; and a domain value is apart from `q` under no reading of kk:t396
+/// (t396 (13)), the way open with nothing asked.
+#[test]
+fn a_list_scan_refutes_a_way_binding_one_variable_twice_on_the_ground_of_the_two_terms() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope};
+    let definition = collection_definition();
+    let element = Sort::simple("SortElement");
+    let (q, members) = constructor_contrasts(element);
+    let pattern = concat_list(
+        &definition,
+        &[
+            "A:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "B:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "C:SortList{}",
+        ],
+    );
+    let written = concat_list(
+        &definition,
+        &["listItem{}(P:SortElement{})", "listItem{}(Q:SortElement{})"],
+    );
+    for (member, name) in members {
+        let subject = crate::substitution::substitute(
+            &written,
+            &Substitution::from([
+                (variable("P", element), member),
+                (variable("Q", element), q.clone()),
+            ]),
+        );
+        let ways = |mode| {
+            let scope = ReadingScope::enter(mode);
+            let ways = list_ways(&definition, &pattern, &subject);
+            (
+                ways.complete && ways.solutions.is_empty(),
+                scope.readings().to_vec(),
+                scope.opened(),
+            )
+        };
+        let (refuted, open) = match name {
+            "free" => ((true, Vec::new(), None), (true, Vec::new(), None)),
+            "equated" => (
+                (true, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                ),
+            ),
+            "unit" => (
+                (false, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                (
+                    false,
+                    Vec::new(),
+                    Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                ),
+            ),
+            _ => ((false, Vec::new(), None), (false, Vec::new(), None)),
+        };
+        assert_eq!(ways(ReadingMode::Default), refuted, "{name}");
+        assert_eq!(ways(ReadingMode::Strict), open, "{name}");
+    }
+}
+
+/// An element absent from a subject set, `two(p, 0.0)` against `{two(p, -0.0), two(q, 0.0)}`
+/// (the pattern's rest takes what is left): from the first member it is apart only by
+/// `written-sign`, from the second by `p` against `q`. Where a written equation equates `p`
+/// with a variable, the second rests on `constructors-unless-equated` (t396 (4)), short of
+/// every reading, and the absence on both rows' readings, which one held-back refutation
+/// cannot ask: the match is undecided in either mode with nothing asked. The contrast is the
+/// cause: where no sentence equates `p`, the second holds in every reading, and the absence
+/// rests on `written-sign` alone, which a default run records, refuting the match, and at
+/// which a strict run stops.
+#[test]
+fn an_element_apart_by_a_reading_from_one_member_and_by_the_attribute_from_another_is_undecided() {
+    use crate::open_point::{OpenPoint, ParameterReading, WRITTEN_SIGN};
+    use crate::term::{DomainKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+    let set = set_definition();
+    let sort = Sort::simple("SetElement");
+    let two = Arc::new(Symbol::constructor("two", vec![sort, float_sort], sort));
+    let two_of = |left: &Term, zero: &str| {
+        Term::application(
+            Arc::clone(&two),
+            Vec::new(),
+            vec![left.clone(), float(zero)],
+        )
+    };
+    let (q, [(free, _), (equated, _), ..]) = constructor_contrasts(sort);
+    let rest = Term::variable(variable("REST", Sort::simple("SetSort")));
+    for (p, name) in [(free, "free"), (equated, "equated")] {
+        let pattern = Term::set(set.clone(), vec![two_of(&p, "0.0")], Some(rest.clone()));
+        let subject = Term::set(
+            set.clone(),
+            vec![two_of(&p, "-0.0"), two_of(&q, "0.0")],
+            None,
+        );
+        let [
+            (default, default_read, default_open),
+            (strict, strict_read, strict_open),
+        ] = match_in_each_mode(&pattern, &subject);
+        assert!(strict_read.is_empty(), "{name}: {strict_read:?}");
+        assert_eq!(default_open, None, "{name}");
+        if name == "free" {
+            let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+            assert!(
+                matches!(default, MatchResult::Failed(_)),
+                "{name}: {default:?}"
+            );
+            assert_eq!(default_read, vec![sign], "{name}");
+            assert!(
+                !matches!(strict, MatchResult::Failed(_)),
+                "{name}: {strict:?}"
+            );
+            assert_eq!(
+                strict_open,
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()),
+                "{name}"
+            );
+        } else {
+            for result in [&default, &strict] {
+                assert_eq!(
+                    *result,
+                    MatchResult::Undecided(UndecidedReason::UnstatedApartness),
+                    "{name}"
+                );
+            }
+            assert_eq!((default_read, strict_open), (Vec::new(), None), "{name}");
+        }
+    }
+}
+
+/// Two constructor-like terms that differ at `p` against `q` and at `0.0` against `-0.0`,
+/// `two(p, 0.0)` and `two(q, -0.0)`, are apart on the strongest ground a position gives
+/// reading nothing, `p` against `q`'s: the two zeros are apart only under `written-sign`, not
+/// in every reading, so they mask nothing. Where no sentence equates `p` the refutation reads
+/// nothing in either mode; where a written equation equates `p` with a variable it rests on
+/// `constructors-unless-equated` (t396 (4)), which a default run records, while a strict run
+/// stops there and leaves the match undecided (the list scan's way open); where `p` carries
+/// `unit{}()` the default states no no confusion of it (t396 (11)), so the match is undecided
+/// after the default records that reading, and a strict run stops there; and where `p` is a
+/// domain value, apart from `q` under no reading of kk:t396 (t396 (13)), no position separates
+/// the two reading nothing and they are apart only by the zeros: a default run records
+/// `written-sign`, refuting the match, and a strict run stops at float-zero-literal-sign.
+///
+/// The contrast is the second zero: against `two(q, 1.0)`, `0.0` and `1.0` are apart in every
+/// reading, so whatever `p` is the refutation reads nothing in either mode: no `p` position
+/// masks that one either. Checked for `X` bound to both (`pair(X, X)`), for the first as an
+/// element absent from a set holding the second, and for a list scan binding `X` to both.
+#[test]
+fn a_reading_pair_value_masks_no_route_resting_on_the_attribute() {
+    use crate::open_point::{
+        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints, ParameterReading, ReadingMode,
+        ReadingScope, WRITTEN_SIGN,
+    };
+    use crate::term::{DomainKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+    let two_of = |sort: Sort, left: Term, zero: &str| {
+        let two = Symbol::constructor("two", vec![sort, float_sort], sort);
+        Term::application(Arc::new(two), Vec::new(), vec![left, float(zero)])
+    };
+    let expected =
+        |name: &str, second: &str| -> [(bool, Vec<ParameterReading>, Option<OpenPoints>); 2] {
+            let stop = Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into());
+            match (name, second) {
+                ("free", _) | (_, "1.0") => [(true, Vec::new(), None), (true, Vec::new(), None)],
+                ("equated", _) => [
+                    (true, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                    (false, Vec::new(), stop),
+                ],
+                ("unit", _) => [
+                    (false, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                    (false, Vec::new(), stop),
+                ],
+                _ => [
+                    (true, vec![sign], None),
+                    (
+                        false,
+                        Vec::new(),
+                        Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into()),
+                    ),
+                ],
+            }
+        };
+    // Refuted, or undecided on the cause its readings and stop name.
+    let refuted = |result: &MatchResult, name: &str| match (result, name) {
+        (MatchResult::Failed(_), _) => true,
+        (MatchResult::Undecided(UndecidedReason::ConstructorAttribute), "equated" | "unit")
+        | (MatchResult::Undecided(UndecidedReason::ReadingPair(_)), "value") => false,
+        (other, _) => panic!("{name}: {other:?}"),
+    };
+    let set = set_definition();
+    let set_sort = Sort::simple("SetElement");
+    let (set_q, set_members) = constructor_contrasts(set_sort);
+    let sort = Sort::simple("SomeSort");
+    let (pair_q, pair_members) = constructor_contrasts(sort);
+    let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+    for second in ["-0.0", "1.0"] {
+        for (p, name) in set_members.clone() {
+            let pattern = Term::set(set.clone(), vec![two_of(set_sort, p, "0.0")], None);
+            let subject = Term::set(
+                set.clone(),
+                vec![two_of(set_sort, set_q.clone(), second)],
+                None,
+            );
+            let found = match_in_each_mode(&pattern, &subject)
+                .map(|(result, read, open)| (refuted(&result, name), read, open));
+            assert_eq!(found, expected(name, second), "set {name} {second}");
+        }
+        for (p, name) in pair_members.clone() {
+            let x = var("X", sort);
+            let pattern = Term::application(Arc::clone(&pair), Vec::new(), vec![x.clone(), x]);
+            let subject = Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![two_of(sort, p, "0.0"), two_of(sort, pair_q.clone(), second)],
+            );
+            if (name, second) == ("value", "-0.0") {
+                // Two bindings apart only at the zeros are left to the predicate layer, which
+                // decides their equation through the pair's route: nothing is read here.
+                for (result, read, open) in match_in_each_mode(&pattern, &subject) {
+                    assert!(
+                        matches!(result, MatchResult::Indeterminate { .. }),
+                        "binding {name} {second}: {result:?}"
+                    );
+                    assert_eq!((read, open), (Vec::new(), None), "binding {name} {second}");
+                }
+                continue;
+            }
+            let found = match_in_each_mode(&pattern, &subject)
+                .map(|(result, read, open)| (refuted(&result, name), read, open));
+            assert_eq!(found, expected(name, second), "binding {name} {second}");
+        }
+    }
+    let definition = collection_definition();
+    let element = Sort::simple("SortElement");
+    let (list_q, list_members) = constructor_contrasts(element);
+    let pattern = concat_list(
+        &definition,
+        &[
+            "A:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "B:SortList{}",
+            "listItem{}(X:SortElement{})",
+            "C:SortList{}",
+        ],
+    );
+    let written = concat_list(
+        &definition,
+        &["listItem{}(P:SortElement{})", "listItem{}(Q:SortElement{})"],
+    );
+    for second in ["-0.0", "1.0"] {
+        for (p, name) in list_members.clone() {
+            let subject = crate::substitution::substitute(
+                &written,
+                &Substitution::from([
+                    (variable("P", element), two_of(element, p, "0.0")),
+                    (
+                        variable("Q", element),
+                        two_of(element, list_q.clone(), second),
+                    ),
+                ]),
+            );
+            let found = [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+                let scope = ReadingScope::enter(mode);
+                let ways = list_ways(&definition, &pattern, &subject);
+                (
+                    ways.complete && ways.solutions.is_empty(),
+                    scope.readings().to_vec(),
+                    scope.opened(),
+                )
+            });
+            assert_eq!(found, expected(name, second), "list {name} {second}");
+        }
+    }
+}
+
+/// A collection position holding a value whose separation rests on a reading masks no route
+/// beside it either: `X` bound to `wrap(p, {0.0})` and `wrap(q, {-0.0})`. The two sets are one
+/// set under the `rest` reading of float-zero-literal-sign, so they are apart only under
+/// `written-sign`, and the ground is `p` against `q`'s: nothing read where no sentence equates
+/// `p`; `constructors-unless-equated` recorded in a default run, a stop in a strict one, where
+/// a written equation equates `p` with a variable (t396 (4)). The contrast is the second set:
+/// `{0.0}` against `{1.0}` are sets of members apart in every reading, so the binding is
+/// refuted reading nothing whatever `p` is.
+#[test]
+fn a_collection_apart_only_by_a_reading_masks_no_route_beside_it() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint};
+    use crate::term::{DomainKind, SetDefinition, SetSortKind, Symbol};
+    use k_rust_kore::names::BuiltinSort;
+    let float_sort = Sort::builtin(BuiltinSort::Float);
+    let floats = Arc::new(SetDefinition {
+        symbols: collection_symbols("floatSet"),
+        element_sort: float_sort,
+        list_sort: "FloatSet".into(),
+        set_kind: SetSortKind::Library,
+    });
+    let set_of = |text: &str| {
+        let float = Term::domain_value_of(DomainKind::Float, float_sort, text);
+        Term::set(floats.clone(), vec![float], None)
+    };
+    let sort = Sort::simple("SomeSort");
+    let wrap = Arc::new(Symbol::constructor(
+        "wrap",
+        vec![sort, Sort::simple("FloatSet")],
+        sort,
+    ));
+    let pair = Arc::new(Symbol::constructor("pair", vec![sort, sort], sort));
+    let (q, [(free, _), (equated, _), ..]) = constructor_contrasts(sort);
+    let x = var("X", sort);
+    let pattern = Term::application(Arc::clone(&pair), Vec::new(), vec![x.clone(), x]);
+    for second in ["-0.0", "1.0"] {
+        for (p, name) in [(free.clone(), "free"), (equated.clone(), "equated")] {
+            let subject = Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![
+                    Term::application(Arc::clone(&wrap), Vec::new(), vec![p, set_of("0.0")]),
+                    Term::application(
+                        Arc::clone(&wrap),
+                        Vec::new(),
+                        vec![q.clone(), set_of(second)],
+                    ),
+                ],
+            );
+            let found = match_in_each_mode(&pattern, &subject).map(|(result, read, open)| {
+                let refuted = match result {
+                    MatchResult::Failed(_) => true,
+                    MatchResult::Undecided(UndecidedReason::ConstructorAttribute) => false,
+                    other => panic!("{name} {second}: {other:?}"),
+                };
+                (refuted, read, open)
+            });
+            let expected = if name == "equated" && second == "-0.0" {
+                [
+                    (true, vec![CONSTRUCTORS_UNLESS_EQUATED], None),
+                    (
+                        false,
+                        Vec::new(),
+                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                    ),
+                ]
+            } else {
+                [(true, Vec::new(), None), (true, Vec::new(), None)]
+            };
+            assert_eq!(found, expected, "{name} {second}");
+        }
+    }
 }
 
 #[test]
@@ -2339,7 +2930,9 @@ fn each_candidate_frame_of_a_symbolic_element_is_one_removal_from_the_subject() 
 /// A set of the constructor terms `wrap(K)`, whose elements a pattern can alias, a constructor
 /// pairing one with such a set, and a map between such terms, keyed like a `multiplicity="*"`
 /// cell's instances by a part of their values, with a constructor pairing a key with such a map.
-/// Keys hooked `STRING.String`, as in [`collection_definition`].
+/// Keys hooked `STRING.String`, as in [`collection_definition`]. Its constructors carry
+/// kompile's written no-confusion sentences (F2 pairwise apart, F3 each injective), so telling
+/// `wrap(2)` from `wrap(4)` reads no `constructor{}()` meaning (kk:t396).
 fn wrapped_collections_definition() -> BackendDefinition {
     let syntax = parse_definition(
         r#"[]
@@ -2359,6 +2952,12 @@ fn wrapped_collections_definition() -> BackendDefinition {
             hooked-symbol wrappedMapItem{}(SortWrapped{}, SortWrapped{}) : SortWrappedMap{} [function{}(), total{}(), hook{}("MAP.element")]
             hooked-symbol wrappedMapConcat{}(SortWrappedMap{}, SortWrappedMap{}) : SortWrappedMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
             symbol keyedMap{}(SortKey{}, SortWrappedMap{}) : SortWrapped{} [constructor{}(), functional{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(wrap{}(X0:SortKey{}), pairOf{}(Y0:SortWrapped{}, Y1:SortWrappedSet{}))) [constructor{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(wrap{}(X0:SortKey{}), keyedMap{}(Y0:SortKey{}, Y1:SortWrappedMap{}))) [constructor{}()]
+            axiom{R} \not{SortWrapped{}}(\and{SortWrapped{}}(pairOf{}(X0:SortWrapped{}, X1:SortWrappedSet{}), keyedMap{}(Y0:SortKey{}, Y1:SortWrappedMap{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(wrap{}(X0:SortKey{}), wrap{}(Y0:SortKey{})), wrap{}(\and{SortKey{}}(X0:SortKey{}, Y0:SortKey{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(pairOf{}(X0:SortWrapped{}, X1:SortWrappedSet{}), pairOf{}(Y0:SortWrapped{}, Y1:SortWrappedSet{})), pairOf{}(\and{SortWrapped{}}(X0:SortWrapped{}, Y0:SortWrapped{}), \and{SortWrappedSet{}}(X1:SortWrappedSet{}, Y1:SortWrappedSet{}))) [constructor{}()]
+            axiom{R} \implies{SortWrapped{}}(\and{SortWrapped{}}(keyedMap{}(X0:SortKey{}, X1:SortWrappedMap{}), keyedMap{}(Y0:SortKey{}, Y1:SortWrappedMap{})), keyedMap{}(\and{SortKey{}}(X0:SortKey{}, Y0:SortKey{}), \and{SortWrappedMap{}}(X1:SortWrappedMap{}, Y1:SortWrappedMap{}))) [constructor{}()]
         endmodule []"#,
     )
     .expect("wrapped collections definition should parse");
@@ -2505,7 +3104,7 @@ fn an_aliased_set_element_whose_alias_is_bound_is_the_bound_value() {
     assert_eq!(scope.readings(), []);
     assert_eq!(
         scope.opened(),
-        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+        Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.into())
     );
 }
 
@@ -3273,7 +3872,12 @@ fn rule_application_does_not_scan_lists() {
 /// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
 /// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
 /// free constructor (kk:t396 constructors-unless-equated, kk:t400 one-value) and a sort injection
-/// (injection injectivity) are still compared by their arguments.
+/// (injection injectivity) are still compared by their arguments. No sentence of this text
+/// equates `c`, `a` or `b`, so `c`'s injectivity and `a` apart from `b` hold in every reading of
+/// kk:t396-ctor-attribute-alone (t396 (4)): `c(a)` against `c(b)` is refuted reading nothing.
+/// Where the decomposition is of `u`, a constructor carrying `unit{}()`, the default
+/// `constructors-unless-equated` states no injectivity (t396 (11), ruling a8), so the same
+/// clash below it refutes nothing after a default scope records that reading.
 #[test]
 fn a_declared_injective_function_is_not_matched_by_its_arguments() {
     let syntax = parse_definition(
@@ -3288,6 +3892,8 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
             symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
             symbol f{}(SortS{}) : SortS{} [function{}(), total{}(), injective{}()]
             symbol g{}(SortS{}) : SortS{} [function{}(), total{}()]
+            symbol u{}(SortS{}, SortS{}) : SortS{}
+                [constructor{}(), functional{}(), unit{}(a{}())]
             axiom{R} \exists{R}(Value:SortS{},
                 \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
                 [subsort{SortSub{}, SortS{}}()]
@@ -3335,7 +3941,24 @@ fn a_declared_injective_function_is_not_matched_by_its_arguments() {
                 internal_term(&definition, "b{}()")
             )]))
         );
+        let scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         assert!(run(mode, "c{}(a{}())", "c{}(b{}())").refutation().is_some());
+        assert!(
+            scope.readings().is_empty(),
+            "{mode:?}: {:?}",
+            scope.readings()
+        );
+        let under_unit = run(mode, "u{}(b{}(), b{}())", "u{}(c{}(b{}()), b{}())");
+        assert!(
+            under_unit.refutation().is_none(),
+            "{mode:?}: {under_unit:?}"
+        );
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::CONSTRUCTORS_UNLESS_EQUATED],
+            "{mode:?}"
+        );
+        drop(scope);
         let y = variable("Y", Sort::simple("SortSub"));
         assert_eq!(
             run(

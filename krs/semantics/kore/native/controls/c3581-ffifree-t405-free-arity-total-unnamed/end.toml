@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c3581-ffifree-t405-free-arity-total-unnamed
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C3581-FFIFREE-T405-FREE-ARITY-TOTAL-UNNAMED"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The text: sorts S, K and KItem; dotk{}() : SortK{}; a constant a of KItem; fr declared with
+hook{}("FFI.free") at two arguments (KItem, KItem) : K, function{}() and total{}(), with the
+functional axiom kompile writes for a symbol declared total; and the rewrite axiom go => c(fr(a, a)).
+The names read are dotk and the sorts SortK{} and SortKItem{} (kk:t405-hook-attribute [ruling.kore]
+(2)); no other.
+The value of fr(a, a). K's text describes FFI.free as an operation of one argument (#free(Key),
+kk:t778-ffi-hooks-ffitype (2)); a declaration of two arguments names no operation of K's text, so
+kk:t405-hook-attribute's signature test (2) fails, and fr is of t405 B's third kind, a hook K's text
+describes nowhere at that signature (registry row hook-at-declared-sort, its reason: "At another
+arity hook-carries carries nothing"; kk:t207-hook-result-sort's readings give no answer here, and
+neither states a value of fr). By kk:t405-hook-attribute (14), declared total it has exactly one
+value, which no sentence names (kk:t296-total-silent-hook (1), (3)): the unnamed application, which
+stands as itself (kore.k section 11, KKWORLD, [t405-free-arity-third-kind], then
+[t296-undescribed-unnamed]). go's rule applies at go, and c(fr(a, a)), one element, is its one
+successor, final (kk:t06-final-configuration). The end is that one final.
+What this control tells. t405-free-arity-carries-taken (the library's value .K carried to every
+arity) gives c(dotk()); that is not the unnamed value. t296-undescribed-none-unread (no value where
+none is stated) gives go no successor, {}. Before FFIFREE kore.k answered the ticket
+KK-T207-FFI-FREE-SIG here.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblfr{}(Lbla{}(), Lbla{}()))']

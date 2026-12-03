@@ -60,6 +60,12 @@ pub struct BackendMatchTarget {
     /// execution or search matched against it reads them, and marks every path
     /// (`k_rust_backend::definition::Admitted::for_execution`).
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// The readings the target is the target only under
+    /// ([`crate::kompile::CompiledSearchPattern::readings`]; none for a target read as KORE):
+    /// every answer of the execution or search matched against it rests on them, so the run
+    /// takes them at its start, beside its start's own
+    /// (`k_rust_backend::rewrite::ExecutionOptions::start_readings`).
+    pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -257,6 +263,7 @@ pub fn prepare_backend_match_target(
         generated_anonymous_variables,
         request_names: RequestNames::of_received(&[&compiled.pattern]),
         request_literals: literals.to_vec(),
+        readings: compiled.readings,
     })
 }
 

@@ -17,13 +17,26 @@ attribute; under exact-pattern function{}() is, and function{}("x") states nothi
 carries the function attribute and total{}(), kk:t465-total-with-function's case: h(a) is exactly
 one element, and no sentence names it. The two readings give one end, so t811's point does not bear
 here (the single-point test).
-The end by meaning. d steps to k(a), whose equation k(a) = h(a) gives it h(a)'s one element, which
-no sentence names and no run inspects: the final is that element, the unnamed application h(a)
-(kk:t14-total-no-equation's shape), the end the finals {h(a)}.
-The end, an interim. kore.k does not yet give a symbol carrying the function attribute and total{}()
-its one value from the attributes (t465's reader): h(a) is an uncovered application with total{}()
-and no one-value fact, and kore.k answers unsupported("KK-EQ-TOTAL-ATTR") (README.md, "Tickets"),
-as at c2200-fnargs-string-total and c28-and-total-first.
+The end by meaning. d steps to k(a), whose equality k(a) = h(a) (k(a) on its left, the term it gives
+a value to) gives it h(a)'s one element, which no sentence names: the unnamed application h(a)
+(kk:t14-total-no-equation's shape). Whether d => k(a) applies again there asks whether that element
+is d's, and no sentence states h(a) apart from d: the run inspects the unnamed value, as at
+native/controls/c13-t13-uncovered. Where it is not d's, no rule applies and it is final; where it is,
+d steps to d endlessly and nothing is final. So the end is h(a) cut by d, W1's \and(h(a), \not(d))
+(../SCHEMA.md 2.3, CONDNF), one list in every model while the element varies
+(kk:t423-unstated-fact-conditional-end (5)). (Until k-rust-a8's ruling of 2026-12-01 this argument
+said that no run inspects h(a), and stated {h(a)}.)
+t400's point. a, b and d carry no attribute and are declared by symbol sentences, so
+kk:t400-ctor-functional's reader's test selects each (h and k carry function{}() and are left out).
+Under its default one-value the end is the one above. Under at-least-one a may be two elements a1 and
+a2 and h(a) two elements, though h has one value at each; d steps to one of them in one model and to
+the other in another, and neither is d's, so the finals differ while every pattern without \next or
+\rewrites denotes the same set in both (t423 (7)'s limit). So the strict end is open on t400, and the
+[default_end] below is under one-value.
+What kore.k reaches. Since T465 kore.k gives h t465's one value (rule
+t465-total-function-one-value) and reaches the end above (krust krun and answer.ts, T465). Before it
+answered unsupported("KK-EQ-TOTAL-ATTR"), under a native/FLOW.toml expectation waiver now removed;
+until the end was stated by meaning (a ticket is never an end) this control expected that ticket.
 What this control tells. A reader that read the attribute both by its name and as function{}()
 alone answered alike here, both holding. Before FNARGS the run ended with no successor where h's
 attributes were indexed: the Set of h's attribute names was written as a concatenation holding
@@ -31,4 +44,8 @@ function twice (attrNames); FNARGS's |Set holds it once.
 '''
 
 [[end]]
-unsupported = "KK-EQ-TOTAL-ATTR"
+open = "kk:t400-ctor-functional"
+
+[default_end]
+finals = ['\and{SortS{}}(Lblh{}(Lbla{}()), \not{SortS{}}(Lbld{}()))']
+defaults = { constructor-term-value-count = "one-value" }

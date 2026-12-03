@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1915-kdt691k-assoc-one-operand.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text, K-shaped: sorts S, T and R, constructors p(S, S) : S, a : S, b : T, go : R, r(T) : R and
@@ -18,6 +19,22 @@
 #   (kk:t02-step-successors). The second rule's left side is r(b), which r(b) matches, so r(b) has the one
 #   successor done; no point of kk:t03-applied-rule-blocks is met. No left side holds done (go and r(..)
 #   are apart from done), so done is final (kk:t06-final-configuration). The end is {done}.
+#   The count of done (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor that
+#   kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects done,
+#   a symbol sentence at a sort other than SortK with none of the attributes it excludes, and done carries
+#   functional{}() (its K shape). Under t400's one-value, the registry's decided default
+#   (constructor-term-value-count), done's one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+#   kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value. Under either the argument above holds,
+#   and its end is the [default_end] below. Under at-least-one and stated-laws-only together, done's
+#   one-value axiom keeps its at-least part alone and no other sentence bounds done: the injectivity,
+#   no-confusion and no-junk axioms say which terms meet, not how many elements one denotes. It may denote
+#   two elements v1 and v2, and r(b)'s step, which the second rule writes into done, reaches v1 alone in one
+#   model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a),
+#   2026-11-30), so no pattern list gives the finals in every model. The two points part the end only
+#   together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+#   carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where done is
+#   final (C1).
 #   What this control tells. Reading a one-operand chain as an application of p with one argument, whose
 #   number fails condition 1b, or as a pattern of one of p's sorts, refuses the text
 #   (kk:t412-ill-sorted-application), since b is of T; leaving the chain unread answers its ticket; and a

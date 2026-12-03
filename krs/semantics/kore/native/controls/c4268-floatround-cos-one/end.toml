@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c4268-floatround-cos-one (README.md, "Controls"): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4268-FLOATROUND-COS-ONE"
+argument = '''
+The text: c4266-floatround-exp-one's, with cs declared with hook{}("FLOAT.cos") at (F) : F, function{}()
+and total{}(), with the functional axiom kompile writes for a symbol declared total, as K's text declares
+cosFloat (domains.md:1616), and the one rewrite axiom go => c(cs(1.0)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of cs(1.0). cos 1 is irrational (kk:t725-float-exp-sin-cos-atan (4)), the value of no datum of
+binary64, and cosFloat's sentence names no rounding (1592). By k-rust-a8's ruling of 2026-12-02
+(FLOATROUND) it takes the nearest-even default, as logFloat(2.0) does (c4265; c4266's argument).
+The end under nearest-even: cos 1 lies in [2^-1, 2^0), data the multiples of 2^-53. cos 1 = sum over k >= 0
+of (-1)^k/(2k)!, computed exactly in integers at 600 fractional bits (the error below 2^-590):
+cos 1 * 2^53 = 4866610526750347.5711..., above the midpoint 4866610526750347.5 by more than 2^-4, so the
+nearest datum is 4866610526750348 * 2^-53 = 1216652631687587 * 2^-51. Its spelling (kore.k's number
+writer, as c505 derives): I = 1216652631687587, J = -51; I * 5^51 =
+540302305868139765010482733487151563167572021484375, 51 digits: the end is
+{c(0.540302305868139765010482733487151563167572021484375p53x11)}, the pinned [default_end].
+The end under t725's reading unnamed (one Float none names): {c(cs(1.0))}; not the datum.
+The strict end: open on kk:t725-float-exp-sin-cos-atan (its point (4); c4266's argument).
+What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule t725-nonzero-nearest-even, the
+host's cosFloat(1.0), the pinned [default_end] (no waiver). What this control tells: under t725-unnamed-taken and
+t725-total-builtin-total-taken, {c(cs(1.0))}, a value, not the datum.
+'''
+
+[[end]]
+open = "kk:t725-float-exp-sin-cos-atan"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("0.540302305868139765010482733487151563167572021484375p53x11"))']
+defaults = { float-exp-sin-cos-atan-rounding = "nearest-even" }

@@ -49,18 +49,18 @@ use k_rust_hooks::{
     Alternative, BuiltinSort, ConstructorRequirement, Entry, Exhausted, HookTable, Kind,
     ListReading, Outcome, Reading, RequirementIndex, Served, StopPoll, Stopped, Value,
 };
-use k_rust_kore::names::BuiltinSort as KoreBuiltinSort;
+use k_rust_kore::{kore::string::LiteralEncoding, names::BuiltinSort as KoreBuiltinSort};
 
 use crate::{
     builtin::{
         BuiltinError, BuiltinResult, ChosenClass, HookResult, Undefinedness, UnsupportedHookReason,
-        read_bool, read_int,
+        payload_encoding, read_bool, read_int, reads_as_builtin,
     },
     choice_sampling,
     definition::{DefinitionError, OverloadGraph},
     stop::Stop,
     term::{
-        HeadRole, Sort, SortNode, Symbol, Term, TermKind,
+        DomainKind, HeadRole, Sort, SortNode, Symbol, Term, TermKind,
         names::{HookName, HookNamespace},
     },
 };
@@ -762,8 +762,16 @@ fn without_injections(mut term: &Term) -> &Term {
     term
 }
 
-/// The value of `term` at the builtin sort `sort`: a domain value of that sort as written (no
-/// injection is looked through), whose text is one of the sort's values.
+/// The value of `term` at the builtin sort `sort`: a domain value of a sort of that builtin's
+/// domain as written (no injection is looked through), whose text is one of the sort's values.
+///
+/// A sort's elements are its hook's (kk:t405-hook-attribute D), so a sort the definition under
+/// evaluation hooks with the builtin's domain under another name (`SortS` hooked
+/// `STRING.String`, `SortY` hooked `BYTES.Bytes`) is read as the builtin, as the builtin hooks'
+/// own readers read it ([`reads_as_builtin`]; [`read_int`] and [`read_bool`] for `Int` and
+/// `Bool`). A byte string's payload is stored in the encoding of its sort's name
+/// ([`payload_encoding`]): its octets at `SortBytes`, the UTF-8 of one code point per octet at
+/// any other name, so each code point is read back as the octet of its value.
 fn read_sort(sort: BuiltinSort, term: &Term) -> Option<Value> {
     match sort {
         BuiltinSort::Int => read_int(term).map(Value::Int),
@@ -776,11 +784,24 @@ fn read_sort(sort: BuiltinSort, term: &Term) -> Option<Value> {
             else {
                 return None;
             };
-            if !value_sort.is_builtin(kore_sort(sort)) {
+            let kind = match sort {
+                BuiltinSort::Bytes => DomainKind::Bytes,
+                _ => DomainKind::String,
+            };
+            if !reads_as_builtin(value_sort, kore_sort(sort), kind) {
                 return None;
             }
             match sort {
-                BuiltinSort::Bytes => Some(Value::Bytes(value.as_bytes().to_vec())),
+                BuiltinSort::Bytes => match payload_encoding(value_sort) {
+                    LiteralEncoding::Bytes => Some(Value::Bytes(value.as_bytes().to_vec())),
+                    LiteralEncoding::Utf8 => value
+                        .as_utf8()
+                        .ok()?
+                        .chars()
+                        .map(|code_point| u8::try_from(u32::from(code_point)).ok())
+                        .collect::<Option<Vec<u8>>>()
+                        .map(Value::Bytes),
+                },
                 _ => value.as_utf8().ok().map(|text| Value::String(text.into())),
             }
         }
@@ -1441,6 +1462,79 @@ mod tests {
         }
     }
 
+    /// A step whose successor writes the constructor `done` around an application whose hook
+    /// exhausts its fuel: the normalization that would settle the successor for t400's count
+    /// (`step::successor_introduced_count`) meets a limit of its own work, not an answer, so the
+    /// step is taken without the count, and the successor's own normalization meets the
+    /// exhaustion at depth 1 and stops there, in both reading modes. The step's state is not
+    /// the stopped one, and no reading of `constructor-term-value-count` is recorded, the count
+    /// not being asked.
+    #[test]
+    fn a_hook_exhaustion_in_the_successor_count_stops_the_successor_not_the_step() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortS{} []
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol st{}() : SortS{} [constructor{}()]
+                symbol done{}(SortBool{}) : SortS{} [constructor{}()]
+                hooked-symbol Lblexhausts{}() : SortBool{}
+                    [function{}(), total{}(), hook{}("TOY.exhausts")]
+                axiom{} \rewrites{SortS{}}(
+                    \and{SortS{}}(st{}(), \top{SortS{}}()),
+                    \and{SortS{}}(done{}(Lblexhausts{}()), \top{SortS{}}())
+                ) []
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let term = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes")
+        };
+        for mode in [
+            crate::open_point::ReadingMode::Default,
+            crate::open_point::ReadingMode::Strict,
+        ] {
+            let result = crate::rewrite::execute(
+                &definition,
+                crate::rewrite::Pattern {
+                    term: term("st{}()"),
+                    constraints: Vec::new(),
+                },
+                crate::rewrite::ExecutionOptions {
+                    reading_mode: mode,
+                    ..crate::rewrite::ExecutionOptions::default()
+                },
+            );
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{mode:?}: one leaf, got {:#?}", result.leaves);
+            };
+            assert_eq!(
+                leaf.halt_reason,
+                crate::rewrite::HaltReason::Stopped(toy_exhausted(Exhausted::Fuel)),
+                "{mode:?}"
+            );
+            assert_eq!(leaf.depth, 1, "{mode:?}");
+            assert_eq!(
+                leaf.pattern.term,
+                term("done{}(Lblexhausts{}())"),
+                "{mode:?}"
+            );
+            assert!(
+                leaf.readings()
+                    .iter()
+                    .all(|reading| reading.parameter != "constructor-term-value-count"),
+                "{mode:?}: {:?}",
+                leaf.readings()
+            );
+        }
+    }
+
     /// The record of provided hooks (`crate::provided_hooks`) through the composition, on a
     /// loaded definition: each exit of an application the table serves is recorded by its entry's
     /// name (an alias's too), a value, a stated `\bottom`, a failure and a stop included; an
@@ -1820,6 +1914,70 @@ mod tests {
         for (kind, term, reading) in cases {
             assert_eq!(host.read(&kind, &[], &term), reading, "{kind:?} {term:?}");
         }
+    }
+
+    /// A sort's elements are its hook's, whatever its name (kk:t405-hook-attribute D): under
+    /// the definition's sorts, as a hook evaluation reads them, a String parameter reads a
+    /// domain value of `SortS` and of `SortS2`, two sorts hooked `STRING.String`, and a Bytes
+    /// parameter one of `SortY` and `SortY2`, two sorts hooked `BYTES.Bytes`, each code point
+    /// the octet of its value (`\xe9` is the one octet 0xe9, though its payload there is two
+    /// bytes of UTF-8), as at `SortBytes`. A token sort's text is no String, and a String no
+    /// byte string. Outside the definition's sorts only the builtin's name is read.
+    #[test]
+    fn a_string_or_bytes_argument_reads_at_every_sort_hooked_with_its_domain() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortT{} [hasDomainValues{}()]
+                hooked-sort SortS{} [hook{}("STRING.String")]
+                hooked-sort SortS2{} [hook{}("STRING.String")]
+                hooked-sort SortY{} [hook{}("BYTES.Bytes")]
+                hooked-sort SortY2{} [hook{}("BYTES.Bytes")]
+                hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+            endmodule []"#,
+        )
+        .expect("the fixture parses");
+        let definition = BackendDefinition::internalize_with_hook_table(&syntax, "MAIN", table())
+            .expect("the fixture loads");
+        let term = |source: &str| {
+            let pattern =
+                k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses");
+            definition
+                .internalize_term(&pattern, &[])
+                .expect("the term internalizes")
+        };
+        let host = definition.hook_host();
+        let bytes = Kind::Sort(BuiltinSort::Bytes);
+        let octets = Reading::Value(Value::Bytes(vec![0xe9, b'a']));
+        let text = Reading::Value(Value::String("ab".into()));
+        let cases = [
+            (STRING, r#"\dv{SortS{}}("ab")"#, text.clone()),
+            (STRING, r#"\dv{SortS2{}}("ab")"#, text.clone()),
+            (STRING, r#"\dv{SortT{}}("ab")"#, Reading::Opaque),
+            (STRING, r#"\dv{SortY{}}("ab")"#, Reading::Opaque),
+            (bytes.clone(), r#"\dv{SortY{}}("\xe9a")"#, octets.clone()),
+            (bytes.clone(), r#"\dv{SortY2{}}("\xe9a")"#, octets.clone()),
+            (
+                bytes.clone(),
+                r#"\dv{SortBytes{}}("\xe9a")"#,
+                octets.clone(),
+            ),
+            (bytes.clone(), r#"\dv{SortS{}}("ab")"#, Reading::Opaque),
+        ];
+        {
+            let _sorts = crate::builtin::HookSorts::enter(Some(definition.sort_table()));
+            for (kind, source, reading) in &cases {
+                assert_eq!(host.read(kind, &[], &term(source)), *reading, "{source}");
+            }
+        }
+        assert_eq!(
+            host.read(&STRING, &[], &term(r#"\dv{SortS{}}("ab")"#)),
+            Reading::Opaque
+        );
+        assert_eq!(
+            host.read(&bytes, &[], &term(r#"\dv{SortBytes{}}("\xe9a")"#)),
+            octets
+        );
     }
 
     #[test]

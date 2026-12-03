@@ -8,8 +8,8 @@
 #   kk:t788-ffi-world-results whose arguments are no Bytes value and whose sorts K's text gives as Int,
 #   String, Bytes or KItem (FFI.address, FFI.alloc). FFI.bytes_address, FFI.read and FFI.write take a
 #   Bytes argument, which is a Bytes value in the end; they are c1430-world-t788-ffi-bytes-rest, split off
-#   so that this part holds while no written form of a Bytes value in an end is given
-#   (KK-WAVE0-S2-BYTES-END). FFI.call and FFI.call_variadic are left out of both: their return-type
+#   so that this part held while no written form of a Bytes value in an end was given
+#   (KK-WAVE0-S2-BYTES-END, retired since BYTESEND). FFI.call and FFI.call_variadic are left out of both: their return-type
 #   argument is of sort FFIType, which carries no sort hook, and kk:t405-hook-attribute [ruling.kore]
 #   (2)'s test reads it by its KORE name SortFFIType{} (kk:t798-hookless-library-sort-recognition,
 #   settled), a reading this case was not written to test.

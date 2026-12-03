@@ -1281,6 +1281,113 @@ fn components(term: &Term) -> (usize, &CollectionSymbols) {
     }
 }
 
+/// A collection value that [`term`] writes with a symbol that plays no role of its sort
+/// ([`unwritable_value`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnwritableValue {
+    /// The collection sort of the value.
+    pub sort: Sort,
+    /// The first role, in unit, element, concatenation order, that writing the value needs and
+    /// that no symbol of the signature plays.
+    pub role: crate::builtin::CollectionRole,
+}
+
+/// The first collection value, in preorder of `pattern`'s term and then of its constraints, that
+/// has no writing in the text's symbols, or `None` where every value has one.
+///
+/// [`term`] writes a collection of `n` components (map entries, list items, set elements and
+/// rests) with its sort's `unit` where `n` is 0, its `element` at each entry or item, and its
+/// `concat` where `n` is at least 2 ([`collection`]). A symbol plays a role only by the role's
+/// hook (kk:t794-collection-sort-keys), so the name a role carries in the collection's symbols
+/// denotes the role only where `plays` holds of it: where the sort has no symbol of that role,
+/// the name kept there is a plain symbol of its own declaration, and an application of it
+/// written for the value would state another value. Such a value is settled, only its writing
+/// is missing: kore.k's `unwritable` end. An application, a variable and a domain value are
+/// written under their own names, whatever the role symbols are.
+pub fn unwritable_value(
+    pattern: &Pattern,
+    plays: &impl Fn(&crate::term::Name) -> bool,
+) -> Option<UnwritableValue> {
+    if let Some(found) = unwritable_in_term(&pattern.term, plays) {
+        return Some(found);
+    }
+    let mut found = None;
+    for predicate in &pattern.constraints {
+        predicate.visit_terms(&mut |term| {
+            if found.is_none() {
+                found = unwritable_in_term(term, plays);
+            }
+        });
+        if found.is_some() {
+            break;
+        }
+    }
+    found
+}
+
+fn unwritable_in_term(
+    term: &Term,
+    plays: &impl Fn(&crate::term::Name) -> bool,
+) -> Option<UnwritableValue> {
+    use crate::builtin::CollectionRole;
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        let items = match term.kind() {
+            TermKind::Application { arguments, .. } => {
+                pending.extend(arguments.iter().rev());
+                continue;
+            }
+            TermKind::And(left, right) => {
+                pending.extend([right, left]);
+                continue;
+            }
+            TermKind::Injection { term, .. } => {
+                pending.push(term);
+                continue;
+            }
+            TermKind::DomainValue { .. } | TermKind::Variable(_) => continue,
+            TermKind::Map { entries, rest, .. } => {
+                pending.extend(rest);
+                for (key, value) in entries.iter().rev() {
+                    pending.extend([value, key]);
+                }
+                entries.len()
+            }
+            TermKind::List { heads, rest, .. } => {
+                let mut items = heads.len();
+                if let Some((middle, tails)) = rest {
+                    items += tails.len();
+                    pending.extend(tails.iter().rev());
+                    pending.push(middle);
+                }
+                pending.extend(heads.iter().rev());
+                items
+            }
+            TermKind::Set { elements, rest, .. } => {
+                pending.extend(rest);
+                pending.extend(elements.iter().rev());
+                elements.len()
+            }
+        };
+        let (count, symbols) = components(term);
+        let needed = [
+            (CollectionRole::Unit, &symbols.unit, count == 0),
+            (CollectionRole::Element, &symbols.element, items > 0),
+            (CollectionRole::Concat, &symbols.concat, count >= 2),
+        ];
+        if let Some((role, _, _)) = needed
+            .into_iter()
+            .find(|(_, name, needed)| *needed && !plays(name))
+        {
+            return Some(UnwritableValue {
+                sort: term.sort(),
+                role,
+            });
+        }
+    }
+    None
+}
+
 /// The component of the collection `term` at `index`.
 fn component(term: &Term, index: usize) -> External<'_> {
     match term.kind() {

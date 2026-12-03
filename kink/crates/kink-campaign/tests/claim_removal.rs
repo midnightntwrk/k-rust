@@ -61,6 +61,7 @@ fn validator(name: &str) -> NativeValidator {
 
 fn test(id: &str, program: Pattern) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: support::initial_state(program, "SortProg"),
         oracles: oracles(),
@@ -77,6 +78,7 @@ fn campaign<'a>(
         module,
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time: Duration::from_secs(60),

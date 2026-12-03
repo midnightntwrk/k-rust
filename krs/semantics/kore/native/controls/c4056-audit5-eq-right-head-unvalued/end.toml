@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4056-audit5-eq-right-head-unvalued (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4056-AUDIT5-EQ-RIGHT-HEAD-UNVALUED"
+argument = '''
+The text: native/controls/c4055-audit5-eq-right-head-not-equality's without eg, so g has no equation
+axiom. Constants a, b, c and go and r of one argument, constructors with one-value and apart axioms;
+f and g from S to S, each function{}() and no hook; e40, f(X0) = c where X0 is a, marked
+priority{}("40"); e50, f(X0) = g(X) where X0 is X, unmarked; and go => r(g(a)). The start is go.
+The sentences. e40 and e50 are f's equation axioms (kk:t12-eq-priority-owise [ruling.kore], 2nd
+bullet), sentences about f's value; e50's right side is a term evaluated by its own symbols and states
+nothing of g (k-rust-a8's ruling of 2026-11-30, kore.k section 6). By t12's priority convention e50
+holds only where e40 does not apply: f(a) = c, and f(x) = g(x) at every x other than a's element.
+No sentence states anything of g at a.
+The value the run reads. g(a) is an application of a function at which no equation axiom applies:
+kk:t13-fn-no-equation's point, decided rest (function-application-without-equation): per
+interpretation none or one element, held as the residual. Where it has none the rule's right side has
+no value, kk:t03-applied-rule-blocks's point, decided applied-blocks. So the strict end is open on
+both, and under the decided defaults the end is the residual final {r(g(a))}, as at
+native/controls/c182-t13-residual-in-successor. The text has models with g(a) = a, b or c alike (e50
+says nothing at a, and e40 fixes f alone), so no final names g(a)'s element.
+What this control tells (AUDIT5). equation-read-as-right-head-equality (MUTATIONS.toml) would read
+e50 as an equality of g too, g(X) = f(X0); at a that would give g(a) = f(a) = c, a final r(c) that
+holds in some models only, against the residual end. e50's right side is in kompile's form
+\and(g(X), \top), which denotes what g(X) does; before READAND addEquality read no application there
+and the mutant gave this end (AUDIT5). Since READAND it holds g(X) = f(X0) under X0 is X, whose X0
+g's argument does not bind, and answers KK-WAVE0-S2-UNBOUND-VAR at g(a) (READAND, krust 48414cea98
+krun of the mutant's own kcompile on mac-worker, answer.ts --expect), a ticket, no kill. The control
+pins kore.k's residual end and kills nothing.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
+
+[default_end]
+finals = ['Lblr{}(Lblg{}(Lbla{}()))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

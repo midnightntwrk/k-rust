@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c2508-kdsmall2-t794-unit-by-hook (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C2508-KDSMALL2-T794-UNIT-BY-HOOK"
+argument = '''
+Lane KDSMALL2: a collection's unit is found by its hook, not by the sort's unit{}() key
+(kk:t794-collection-sort-keys, settled; a8 via e5, 2026-11-30).
+The text: c292-kkcollq-set-difference-intersection-inclusion-list2set's, with the key unit{}(Lblnil{}())
+left out of T's sort declaration. nil is still declared at () : T with hook SET.unit, so it is T's unit
+by kk:t34-collection-values [ruling.kore] (2), which takes a collection sort's unit as the symbol at the
+sort declared with the unit hook of its domain. t794 states that the keys concat{}(), element{}() and
+unit{}() of a sort state no sentence and that unit{}() is read by no convention: a text with it removed
+means what it meant. element{}(Lblel{}()) stays, so kk:t405-hook-attribute [ruling.kore] (2)'s test of
+T's element sorts reads as at c292.
+The start is c292's: r(sdiff({1, 2}, {2, 3}), sdiff({1, 2}, nil), sdiff({1, 2}, {1, 2}),
+inter({1, 2}, {2, 3}), inter(el(k(1)), el(k(2))), sincl(el(k(1)), {1, 2}), sincl({1, 2}, el(k(1))),
+sincl({1, 2}, {1, 2}), l2s(lcat(li(k(1)), lcat(li(k(2)), li(k(1))))), l2s(lcat(li(k(2)), li(k(1)))),
+l2s(lnil)), {a, b} for cat(el(k(a)), el(k(b))).
+The values are c292's (kk:t503-set-difference-intersection, kk:t205-set-inclusion-equal,
+kk:t504-list-membership-list2set): {1}, {1, 2}, .Set, {2}, .Set, true, false, true, {1, 2}, {1, 2}, .Set.
+The end. c292's: one final, r at those values, each Set value in SCHEMA 2.3's normal form, the empty
+set written as nil, T's unit by its hook; no rule applies to r.
+What this control tells. Reading the unit through the sort's unit{}() key, which t794 rules is read by
+no convention, finds none at T and gives unwritable("SortT{}", "kk:t503-set-difference-intersection")
+(t794-role-by-sort-key-taken), the end before KDSMALL2's t794 change.
+'''
+
+[[end]]
+finals = ['''Lblr{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), Lblnil{}(), Lblel{}(Lblk{}(\dv{SortN{}}("2"))), Lblnil{}(), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), Lblcat{}(Lblel{}(Lblk{}(\dv{SortN{}}("1"))), Lblel{}(Lblk{}(\dv{SortN{}}("2")))), Lblnil{}())''']

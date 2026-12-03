@@ -1,0 +1,18 @@
+[]
+module C3506-ALIAS-REC-LITERAL-AXIOM
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // loop{}(X) is defined by an application of loop itself
+  alias loop{}(SortS{}) : SortS{} where loop{}(X:SortS{}) := loop{}(X:SortS{}) []
+  // a string literal standing alone as the axiom's pattern (kore-syntax.md:166, 273-274)
+  axiom{} "abc" []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  // a => loop(b)
+  axiom{} \rewrites{SortS{}} (Lbla{}(), loop{}(Lblb{}())) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

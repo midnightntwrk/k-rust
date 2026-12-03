@@ -86,8 +86,13 @@ endmodule []"#;
 
 const IDX: &str = "symbol idx{}(SortExp{}, SortInts{}) : SortExp{} [anywhere{}(), function{}(), value-production{}()]";
 
+/// `source` with kompile's no-confusion and injectivity sentences for its constructors
+/// (`crate::support::with_constructor_axioms`), as the SIMPLE text it models carries: `a` and
+/// `b` are apart, and `ints` and `got` decompose, by written sentences.
 fn internalize(source: &str) -> BackendDefinition {
-    let syntax = parse_definition(source).expect("definition should parse");
+    let syntax = crate::support::with_constructor_axioms(
+        parse_definition(source).expect("definition should parse"),
+    );
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 

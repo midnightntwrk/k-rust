@@ -52,8 +52,6 @@ pub const FLOAT_ZERO_RESULT_SIGN: &str = "float-zero-result-sign";
 pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 /// `FLOAT.floor` of an infinity (kk:t143-float-special-operands, point floor-infinity).
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
-/// `FLOAT.rem` where the text gives no value.
-pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
 /// `no-value`: the length counts the elements replaced, and no run holds a negative number of
 /// them). `LIST.fill` has no evaluator yet; when it has one, a negative length gives no value.
@@ -64,10 +62,6 @@ pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
 pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 /// A `MINT` hook at a sort `MInt{..}` that names no width.
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
-/// The chosen class `float-destination`.
-pub const FLOAT_DESTINATION: &str = "float-destination";
-/// The chosen class `signed-zero`.
-pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
 pub const FRESH_NAME: &str = "fresh-name";
 /// The chosen class `effect-order`.
@@ -100,10 +94,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         point: "rootFloat at a degree <= 0, or an even degree of a negative value or -0.0",
     },
     PendingRow {
-        name: FLOAT_REM_OFF_DOMAIN,
-        point: "%Float where the text gives no value",
-    },
-    PendingRow {
         name: ECDSA_OFF_DOMAIN,
         point: "ECDSAPubKey and ECDSARecover outside their documented inputs",
     },
@@ -114,14 +104,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: MINT_SORT_WITHOUT_WIDTH,
         point: "a MINT hook at a sort MInt{..} that names no width",
-    },
-    PendingRow {
-        name: FLOAT_DESTINATION,
-        point: "the result format of a Float operation over a binary32 and a binary64 operand",
-    },
-    PendingRow {
-        name: SIGNED_ZERO,
-        point: "minFloat and maxFloat of +0.0 and -0.0",
     },
     PendingRow {
         name: FRESH_NAME,
@@ -173,8 +155,6 @@ pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
         | ChosenClass::JsonText => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
-        ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
         ChosenClass::FreshAssociation => FRESH_ASSOCIATION,
@@ -198,7 +178,12 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// The hooks without an evaluator whose refusal on values names rows, and the rows: each row's
 /// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
 /// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
-/// the in-domain applications too, for want of an evaluator. A key ending in `.` names every hook
+/// the in-domain applications too, for want of an evaluator. `memsetBytes` has an evaluator only
+/// where its value is stated (`builtin::bytes`), and refuses at every point of each of its rows:
+/// a run that leaves `dest` (memset-bounds), a `v` off -128..127 (memset-value-range, and
+/// memset-empty-value-range at a count of 0), a negative start (bytes-negative-start), a negative
+/// count (memset-negative-count), and a count of 0 off the range (memset-empty-off-range). So its
+/// refusal names all six. A key ending in `.` names every hook
 /// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
 /// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
 /// `updateRng`) is read by an evaluator (`builtin::rangemap`), and the one hook still without one
@@ -217,9 +202,11 @@ const REFUSALS: &[(&str, &[&str])] = &[
             "memset-bounds",
             "memset-value-range",
             "bytes-negative-start",
+            "memset-negative-count",
+            "memset-empty-value-range",
+            "memset-empty-off-range",
         ],
     ),
-    ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -313,8 +300,6 @@ mod tests {
         for class in [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::FloatDestination,
-            ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
             ChosenClass::FreshAssociation,
@@ -407,7 +392,7 @@ mod tests {
             );
         }
         // The points of kk:t143-float-special-operands are registry readings, no class: no
-        // site classifies these hooks outside-domain, and signed-zero names its own row at
+        // site classifies these hooks outside-domain, and float-rounding names its own row at
         // every hook. (`signFloat` of a NaN is no class either: the registry reading
         // float-nan-literal-identity.)
         for hook in [
@@ -420,8 +405,8 @@ mod tests {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
         }
         assert_eq!(
-            chosen_row("FLOAT.sub", ChosenClass::SignedZero),
-            Some(SIGNED_ZERO)
+            chosen_row("FLOAT.sub", ChosenClass::FloatRounding),
+            Some(FLOAT_ROUNDING)
         );
         assert_eq!(
             chosen_row("STRING.length", ChosenClass::OutsideDomain),
@@ -467,7 +452,9 @@ mod tests {
             detail: "a detail".to_owned(),
         };
         assert_eq!(refusal_text("LIST.fill", &other), "a detail");
-        assert_eq!(refusal_rows("FLOAT.rem"), &[FLOAT_REM_OFF_DOMAIN]);
+        // `%Float` has an evaluator, which reads its special operands at the five rows of
+        // kk:t809-float-rem-special-operands without refusing: no refusal names a row.
+        assert!(refusal_rows("FLOAT.rem").is_empty());
         // `minValueFloat` has an evaluator: its refusal at a format the backend does not compute
         // names no row, and `p1x1` is the open point float-min-value-off-domain, read there.
         assert!(refusal_rows("FLOAT.minValue").is_empty());
@@ -511,11 +498,16 @@ mod tests {
             readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
             Vec::<String>::new()
         );
-        // krust's own pick sign-kept at float-nan-sign-after-negation; a name that is neither a
-        // reading of the entry nor one of krust's own picks there is no recordable name.
+        // A name that is neither a reading of the entry nor one of krust's own picks there is no
+        // recordable name: sign-kept (moved: krust's own pick at float-nan-sign-after-negation
+        // until a8's ruling of 2026-12-01, which nothing takes now), and sign-flips.
         assert_eq!(
             readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-kept\n"),
-            Vec::<String>::new()
+            vec![
+                "line 1: sign-kept is no reading of float-nan-sign-after-negation \
+                 (kk:t143-float-special-operands)"
+                    .to_owned()
+            ]
         );
         assert_eq!(
             readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-flips\n"),
@@ -537,8 +529,8 @@ mod tests {
             vec!["line 1: no-such-row names no registry row".to_owned()]
         );
         assert_eq!(
-            readings_tsv_problems("x\tsigned-zero\tsome-value\n"),
-            vec!["line 1: signed-zero is a pending row, which no run reads".to_owned()]
+            readings_tsv_problems("x\tfloat-rounding\tsome-value\n"),
+            vec!["line 1: float-rounding is a pending row, which no run reads".to_owned()]
         );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tresidue\n"),

@@ -15,6 +15,7 @@ pub mod fuzz;
 mod kompiled_start;
 mod lexical_census;
 mod llvm_end;
+mod nomodel_term;
 pub mod pattern_reading;
 mod ruling_status;
 mod stated_facts;
@@ -1101,6 +1102,16 @@ impl NativeRunnableDefinition {
             ),
             _ => napi_error(error),
         })?;
+        // The KORE given carries no list of readings, so a pattern that is its text's only under
+        // a macro rule's reading is refused rather than given under it.
+        if let Some(reading) = compiled.readings.first() {
+            return Err(Error::from_reason(format!(
+                "the pattern is its macro expansion only under the reading {}={} a macro rule's \
+                 parse took, and this KORE records no reading: it is refused rather than given \
+                 under that reading unrecorded",
+                reading.parameter, reading.reading
+            )));
+        }
         serialized_kore(&compiled.pattern, width)
     }
 
@@ -1623,8 +1634,10 @@ pub fn mark_free_constructors_native(definition_text: String) -> Result<String> 
 /// for the same declarations as far as their constructors and total functions go: each
 /// constructor's missing marks, and its functional, injectivity, no-confusion and no-junk axioms,
 /// each total function's `functional{}()` mark and functional axiom, every input byte kept; as
-/// JSON `{ text, applied, skipped, contradictions }` (`form_rewrites::kompile_shape`). The text
-/// written states what was added, so no hypothesis is taken; `applied` lists every mark and axiom
+/// JSON `{ text, applied, skipped, left, contradictions, readings }`
+/// (`form_rewrites::kompile_shape`). The text written states what was added, so no hypothesis is
+/// taken beyond the t397 default reading, which `readings` records by its catalogue id where a
+/// symbol left at a hooked sort gets its functional axiom; `applied` lists every mark and axiom
 /// added, `contradictions` each pair of the control's axioms that deny each other where their
 /// sorts are inhabited (an overload equation and a no-confusion axiom), on every run. A text
 /// of other than one module, a symbol of another class than function or constructor, and an
@@ -1671,7 +1684,9 @@ pub fn normalize_llvm_end_kore_spelling_native(
 
 /// kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
 /// included), as JSON `{ text }`, or `{ refused, reason }` with `refused` one of `nan`,
-/// `infinity`, `above-range` and `unreadable` (`float_text::kore_k_float_text`). It never throws.
+/// `infinity` and `unreadable` (`float_text::kore_k_float_text`); an above-range literal is a
+/// `text`, its rational's exact decimal and `pNxM`. It never throws; writing the above-range text
+/// adds no size bound, so a huge exponent meets the process's memory bound.
 #[napi]
 pub fn kore_k_float_text_native(literal: String) -> String {
     float_text::kore_k_float_text(&literal)

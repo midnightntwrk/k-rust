@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c3660-ffifree-t778-free-unwritable (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3660-FFIFREE-T778-FREE-UNWRITABLE"
+argument = '''
+Lane FFIFREE: FFI.free's value stated at K's signature in a text whose signature cannot write it
+(../SCHEMA.md 2.3, unwritable; k-rust-a8's ruling of 2026-11-30).
+The text: c998-kdworld-t778-free-unit's without the empty sequence's symbol. Sorts K and KItem, a
+constant a of KItem, fr declared with hook{}("FFI.free") at (SortKItem{}) : SortK{}, function{}() and
+no total{}(), as K's text declares #free (ffi.md:181), and the rewrite axiom go => c(fr(a)). It
+declares no dotk{}() : SortK{} and no other symbol of result sort K but fr. Its K-shaped sentences
+are c998's less the ones that name dotk: no no-junk axiom at K is written, since one with no
+constructor of K would leave K empty and the text with no model, which is not the text read here.
+The names read are the sorts SortK{} and SortKItem{}, which K's text names
+(kk:t405-hook-attribute [ruling.kore] (2)); no other.
+The value of fr(a). K's text states #free(Key) is .K at every KItem Key ("The function returns `.K`.",
+ffi.md:178; kk:t778-ffi-hooks-ffitype (2)), a value with no case left to the world. At the sorts at
+which K's text states the hook, (SortKItem{}) : SortK{} here, the symbol convention adds fr(v) = .K
+at every value v (kk:t405-hook-attribute [ruling.kore] (2)); a is one element, so fr(a) is .K, the
+empty sequence, an element of K (kk:t104-kseq-attributes), the same in every model. go's rule applies
+at go, and c(.K) is its one successor, final (kk:t06-final-configuration).
+The end. .K's one writing in a text's symbols is dotk{}() (kk:t104-kseq-attributes; prelude.kore:9),
+which this text does not declare, and fr(a) is the application whose value it is, not a writing of
+it apart from fr. No reading of any entry parts the value and the run ends there, so the end is
+neither open nor a final that can be written: it is unwritable at sort SortK{} and entry t778, the
+settled entry that states the value. Not a ticket.
+What this control tells. Before this change kore.k answered the ticket KK-T207-FFI-FREE-SIG here
+(freeArgs at fsNoDotk); c998, the same text with dotk declared, ends at c(dotk()).
+'''
+
+[[end]]
+unwritable = { sort = "SortK{}", entry = "kk:t778-ffi-hooks-ffitype" }

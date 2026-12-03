@@ -1,0 +1,20 @@
+[]
+module C3652-PARAM5-T468-NO-WIDTH-REST
+  sort SortS{} []
+  hooked-sort SortInt{} [hasDomainValues{}(), hook{}("INT.Int")]
+  // a sort with neither mark of a width: its name is no numeral after Sort, and it carries no nat
+  sort SortW{} []
+  hooked-sort SortMInt{W} [hasDomainValues{}(), hook{}("MINT.MInt")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortMInt{SortW{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // Int2MInt by its attribute, at its sort parameter, a function; no sentence states its totality
+  hooked-symbol LblInt2MInt{W}(SortInt{}) : SortMInt{W} [function{}(), hook{}("MINT.integer")]
+  // go steps to c(Int2MInt{W}(5))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortMInt{SortW{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortMInt{SortW{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortMInt{SortW{}}), Lblc{}(Y0:SortMInt{SortW{}})), Lblc{}(\and{SortMInt{SortW{}}}(X0:SortMInt{SortW{}}, Y0:SortMInt{SortW{}}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortMInt{SortW{}}, Lblc{}(X0:SortMInt{SortW{}})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

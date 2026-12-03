@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4041-side4-t745-floor-iff-both-empty (README.md,
+# "Controls"; lane SIDE4, KK-WAVE0-S2-CONNECTIVE's slice 3): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file. It tells \iff from \and under
+# \floor by a value: its two operands both denote nothing, where c1040-gram-iff-forall-floor's two
+# terms leave the \and reading on a ticket.
+module = "C4041-SIDE4-T745-FLOOR-IFF-BOTH-EMPTY"
+argument = '''
+A hand-written text, not passed through tools/kshape.ts: c4040-kdside3-t745-floor-iff-strict's text
+with the \iff's second operand \bottom in place of 5; the derivation below uses only the sentences
+written here.
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int the hooked sort INT.Int, and tdiv the hook
+INT.tdiv at (Int, Int) : Int, declared function and not total. r1 =
+\and{S}(go(X), \floor{Int, S}(\iff{Int}(tdiv(1, X), \bottom{Int}()))) => b (50), and r2 = go(X) => c
+[priority(60)]. The start is go(0).
+At X = 0, 1 /Int 0 has no value (kk:t31-int-division), so tdiv(1, 0) denotes the empty set, and
+\bottom{Int}() denotes the empty set (kk:t745-propositional-connectives-quantifiers [ruling] (2)).
+\iff{Int}(A, B) denotes the elements in both [A] and [B] or in neither (t745 [ruling] (2)): here no
+element is in either, so every element is in neither, the whole of Int's carrier. \floor{Int, S}(P)
+is the whole of S where [P] is the whole of Int's carrier (kk:t746-definedness-equality-membership
+[ruling] (1)), so the \floor holds at X = 0, and go(X) with it denotes go(0) there
+(kk:t234-lhs-and-pred [ruling] (1)): r1 applies (kk:t01-rule-applies [ruling]) and steps go(0) to b.
+r2 is not tried, r1 being of the smaller number and applying (kk:t08-priority-order). b is a
+constructor no rule rewrites, final (kk:t06-final-configuration).
+The end: {b}. A reader that read \iff{Int}(A, B) as \and{Int}(A, B), the elements in both, would
+have the empty set, which is not the whole of Int's carrier (every carrier has an element,
+kk:t782-unification-world): the \floor would fail, r1 would not apply, r2 would step go(0) to c and
+the end would be {c}.
+'''
+
+[[end]]
+finals = ["Lblb{}()"]

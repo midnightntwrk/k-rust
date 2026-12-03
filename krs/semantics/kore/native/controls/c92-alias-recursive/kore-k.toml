@@ -30,7 +30,9 @@
 #   refused row's default-mode case; kore.k section 15, rule t481-undefined). No other construct of the
 #   text is unread, so no ticket stands before the refusal.
 #   The end: refused("kk:t481-recursive-alias"). Before KDALSET kore.k answered the ticket
-#   KK-WAVE0-S2-ALIAS-REC here, which the mutation t481-least-fixpoint-taken gives back.
+#   KK-WAVE0-S2-ALIAS-REC here. least-fixpoint has no mutant: t481-least-fixpoint-taken, which gave that
+#   ticket back, is retired by construction (AUDIT2, a8 2026-12-01; native/UNMUTATED.toml records the
+#   reading), so this control kills no mutation of t481 by its end.
 
 [inputs]
 DEF = { "$file" = "c92-alias-recursive.kore" }

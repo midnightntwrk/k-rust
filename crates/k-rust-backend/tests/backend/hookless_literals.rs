@@ -10,14 +10,14 @@
 
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::evaluation::EvaluationMode;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode};
+use k_rust_backend::open_point::{OpenPoint, OpenPoints, ReadingMode};
 use k_rust_backend::rewrite::{
     ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern, execute,
 };
 use k_rust_backend::simplify::SimplificationError;
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::internal_term;
+use crate::support::{internal_term, with_constructor_axioms};
 
 const POINT: OpenPoint = OpenPoint::HOOKLESS_TOKEN_LITERAL;
 const DISTINCT: (&str, &str) = ("hookless-token-literal", "distinct-elements");
@@ -82,7 +82,10 @@ const RULES: &str = r#"
 
 fn definition(axioms: &str) -> BackendDefinition {
     let source = format!("[]\nmodule MAIN\n{PRELUDE}\n{RULES}\n{axioms}\nendmodule []\n");
-    let syntax = parse_definition(&source).expect("the definition parses");
+    // kompile's no-confusion and injectivity sentences for the constructors, so a match or a
+    // definedness question that fails only at hookless literals reads that point alone, not
+    // kk:t396-ctor-attribute-alone as well.
+    let syntax = with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
 }
 
@@ -138,7 +141,11 @@ fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Exec
 
 /// One leaf: its term as the internal term prints, its readings, and the open point it halted
 /// at, before a step or in the simplification of its state.
-type Leaf = (String, Vec<(&'static str, &'static str)>, Option<OpenPoint>);
+type Leaf = (
+    String,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+);
 
 fn leaves(result: &ExecutionResult) -> Vec<Leaf> {
     result
@@ -152,10 +159,12 @@ fn leaves(result: &ExecutionResult) -> Vec<Leaf> {
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                        points, ..
+                    })
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
-                        point, ..
-                    }) => Some(*point),
+                        points, ..
+                    }) => Some(*points),
                     _ => None,
                 },
             )
@@ -171,29 +180,50 @@ fn printed(definition: &BackendDefinition, source: &str) -> String {
 /// `start` writes as `wrap(application)`, rests on the point. The application is defined in
 /// every reading, so the step applies in both modes: a strict run then stops when it simplifies
 /// the step's result, the application left as written, taking no reading, and a default-mode
-/// run reaches `end`, recording `distinct-elements`.
+/// run reaches `end`, recording `distinct-elements`, and `one-value` for the count its path owes
+/// ([`END_COUNT`]).
 fn assert_reads(definition: &BackendDefinition, start: &str, stopped: &str, end: &str) {
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Strict)),
-        [(printed(definition, stopped), vec![], Some(POINT))],
+        [(
+            printed(definition, stopped),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )],
         "{start}: strict"
     );
     assert_eq!(
         leaves(&run(definition, start, ReadingMode::Default)),
-        [(printed(definition, end), vec![DISTINCT], None)],
+        [(printed(definition, end), vec![END_COUNT, DISTINCT], None)],
         "{start}: default"
     );
 }
 
-/// The step from `start` rests on no reading: both modes reach `end` and record nothing.
+/// kk:t400-ctor-functional's `one-value`, the count a path owes where its rule wrote an
+/// application of a constructor no sentence gives one value (the rules' `done(..)`, `atK(..)`,
+/// `atI(..)`). T400-END: a final leaf is an end, its state claimed reached, which rests on that
+/// count, so a default-mode run records it there and a strict one stops there
+/// ([`assert_decided`]). It is no reading of the hookless point these tests are about.
+const END_COUNT: (&str, &str) = ("constructor-term-value-count", "one-value");
+
+/// The step from `start` rests on no reading of the hookless point: both modes reach `end`. Only
+/// the end's own count ([`END_COUNT`]) is read there: a default-mode run records it, and a strict
+/// one stops at the end, its state `end`, naming the count's point, not the hookless one.
 fn assert_decided(definition: &BackendDefinition, start: &str, end: &str) {
-    for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        assert_eq!(
-            leaves(&run(definition, start, mode)),
-            [(printed(definition, end), vec![], None)],
-            "{start}: {mode:?}"
-        );
-    }
+    assert_eq!(
+        leaves(&run(definition, start, ReadingMode::Strict)),
+        [(
+            printed(definition, end),
+            vec![],
+            Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT))
+        )],
+        "{start}: strict"
+    );
+    assert_eq!(
+        leaves(&run(definition, start, ReadingMode::Default)),
+        [(printed(definition, end), vec![END_COUNT], None)],
+        "{start}: default"
+    );
 }
 
 /// A key absent from a map whose keys are hookless literals of other texts (`MAP.in_keys`,
@@ -652,7 +682,11 @@ fn a_match_failing_only_at_hookless_literals_reads_the_point() {
     let start = r#"atK{}(\dv{SortKey{}}("k2"))"#;
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Strict)),
-        [(printed(&definition, start), vec![], Some(POINT))]
+        [(
+            printed(&definition, start),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, start, ReadingMode::Default)),
@@ -687,7 +721,11 @@ fn a_requires_over_a_hookless_literal_reads_only_where_it_fails() {
     let failing = r#"chk{}(\dv{SortKey{}}("k2"))"#;
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Strict)),
-        [(printed(&definition, failing), vec![], Some(POINT))]
+        [(
+            printed(&definition, failing),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Default)),
@@ -724,11 +762,15 @@ fn a_rule_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
     let lacking = format!("wr{{}}({})", key("k2"));
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Strict)),
-        [(printed(&definition, &lacking), vec![], Some(POINT))]
+        [(
+            printed(&definition, &lacking),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Default)),
-        [(printed(&definition, end), vec![DISTINCT], None)]
+        [(printed(&definition, end), vec![END_COUNT, DISTINCT], None)]
     );
 }
 
@@ -736,16 +778,28 @@ fn a_rule_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
 /// both modes with no reading, the bound argument holding the written literal (a kompiled
 /// start's initializer writes `$PGM`, which its configuration map binds, so). `fw(k2)` stops in
 /// strict mode, the application left as written, and evaluates recording `distinct-elements` in
-/// default mode.
+/// default mode. The leaf `atK(k1)` is reached by no rewrite step, so its end owes no count
+/// ([`END_COUNT`]): no mode reads one there, unlike the rule's leaf above.
 #[test]
 fn an_equation_writing_a_literal_reads_the_point_only_where_the_subject_lacks_it() {
     let definition = definition(WRITES_K1);
     let end = r#"atK{}(\dv{SortKey{}}("k1"))"#;
-    assert_decided(&definition, &format!("fw{{}}({})", key("k1")), end);
+    let bound = format!("fw{{}}({})", key("k1"));
+    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+        assert_eq!(
+            leaves(&run(&definition, &bound, mode)),
+            [(printed(&definition, end), vec![], None)],
+            "{mode:?}"
+        );
+    }
     let lacking = format!("fw{{}}({})", key("k2"));
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Strict)),
-        [(printed(&definition, &lacking), vec![], Some(POINT))]
+        [(
+            printed(&definition, &lacking),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, &lacking, ReadingMode::Default)),
@@ -774,7 +828,8 @@ fn a_repeated_hookless_key_reads_the_point() {
     assert!(
         strict
             .iter()
-            .all(|(_, readings, point)| readings.is_empty() && *point == Some(POINT)),
+            .all(|(_, readings, point)| readings.is_empty()
+                && *point == Some(OpenPoints::from(POINT))),
         "{strict:#?}"
     );
     assert!(!strict.is_empty());
@@ -803,8 +858,10 @@ fn a_repeated_hookless_key_reads_the_point() {
 /// element, which kk:t400-ctor-functional's `one-value` states of a constructor no written
 /// sentence gives one value (the simplifier's repeated-collection step asks it, beside the
 /// hookless literal's sentence (b) above): a strict run stops at constructor-term-value-count
-/// and a default-mode run records `one-value`; with the constructor's one-value sentence (F1)
-/// written, neither.
+/// and a default-mode run records `one-value`. With the constructor's one-value sentence (F1)
+/// written, the same: `box` is a constructor kk:t400's reader's test selects, and under
+/// `at-least-one` its F1 sentence states its at-least part alone, so the at most one element is
+/// still t400's point (ruling a8 (1), `open_point::value_count_reading`).
 #[test]
 fn a_repeated_constructor_key_reads_one_value() {
     const BOX: &str = "symbol box{}(SortInt{}) : SortP{} [constructor{}()]";
@@ -821,7 +878,7 @@ fn a_repeated_constructor_key_reads_one_value() {
         !strict.is_empty()
             && strict
                 .iter()
-                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())),
         "{strict:#?}"
     );
     let default = leaves(&run(&definition, &repeated, ReadingMode::Default));
@@ -836,11 +893,18 @@ fn a_repeated_constructor_key_reads_one_value() {
     let strict = leaves(&run(&stated, &repeated, ReadingMode::Strict));
     assert!(
         !strict.is_empty()
-            && strict.iter().all(|(_, readings, point)| {
-                !readings.contains(&ONE_VALUE)
-                    && *point != Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
-            }),
+            && strict
+                .iter()
+                .all(|(_, _, point)| *point == Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())),
         "{strict:#?}"
+    );
+    let default = leaves(&run(&stated, &repeated, ReadingMode::Default));
+    assert!(
+        !default.is_empty()
+            && default
+                .iter()
+                .all(|(_, readings, point)| readings.contains(&ONE_VALUE) && point.is_none()),
+        "{default:#?}"
     );
 }
 
@@ -861,7 +925,11 @@ fn a_proof_evaluation_answers_the_point_as_a_run() {
             ReadingMode::Strict,
             EvaluationMode::Proof
         )),
-        [(printed(&definition, &stopped), vec![], Some(POINT))]
+        [(
+            printed(&definition, &stopped),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run_in(
@@ -870,7 +938,7 @@ fn a_proof_evaluation_answers_the_point_as_a_run() {
             ReadingMode::Default,
             EvaluationMode::Proof
         )),
-        [(printed(&definition, end), vec![DISTINCT], None)]
+        [(printed(&definition, end), vec![END_COUNT, DISTINCT], None)]
     );
 }
 
@@ -882,7 +950,7 @@ fn a_strict_run_stops_after_a_default_one() {
     let start = format!("eq{{}}({}, {})", key("k1"), key("k2"));
     assert_eq!(
         leaves(&run(&definition, &start, ReadingMode::Default))[0].1,
-        vec![DISTINCT]
+        vec![END_COUNT, DISTINCT]
     );
     assert_eq!(
         leaves(&run(&definition, &start, ReadingMode::Strict)),
@@ -892,7 +960,7 @@ fn a_strict_run_stops_after_a_default_one() {
                 &format!("done{{}}(eqK{{}}({}, {}))", key("k1"), key("k2"))
             ),
             vec![],
-            Some(POINT)
+            Some(OpenPoints::from(POINT))
         )]
     );
 }
@@ -1081,7 +1149,10 @@ fn sorted(mut leaves: Vec<Leaf>) -> Vec<Leaf> {
 /// the remainder as a third, stuck leaf, a final the readings with (b) do not have, so a strict
 /// run stops at the point instead, and a default-mode run reads it and reaches the hooked
 /// answer. The contrast is the same split over a `SortOdd` value (an unknown hook, outside the
-/// point): two leaves, no reading, in both modes.
+/// point): two leaves and no reading of the hookless point, in both modes. Each leaf `atI(n)` is
+/// an end at a constructor the rule wrote, which reads only its own count ([`END_COUNT`]): a
+/// default-mode run records it, and a strict one stops at each end, its state kept, naming the
+/// count's point.
 #[cfg(feature = "z3")]
 #[test]
 fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
@@ -1089,7 +1160,7 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
     let hookless = r#"chkI{}(fK{}(\dv{SortKey{}}("a")))"#;
     let opaque = r#"chkI{}(fO{}(\dv{SortOdd{}}("a")))"#;
-    let finals = |readings: Vec<(&'static str, &'static str)>| {
+    let finals = |readings: Vec<(&'static str, &'static str)>, point: Option<OpenPoints>| {
         sorted(
             ["1", "2"]
                 .into_iter()
@@ -1100,19 +1171,20 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
                             &format!(r#"atI{{}}(\dv{{SortInt{{}}}}("{value}"))"#),
                         ),
                         readings.clone(),
-                        None,
+                        point,
                     )
                 })
                 .collect(),
         )
     };
-    for mode in [ReadingMode::Strict, ReadingMode::Default] {
-        assert_eq!(
-            sorted(run_with(&definition, &solver, opaque, mode)),
-            finals(vec![]),
-            "{mode:?}"
-        );
-    }
+    assert_eq!(
+        sorted(run_with(&definition, &solver, opaque, ReadingMode::Strict)),
+        finals(vec![], Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())),
+    );
+    assert_eq!(
+        sorted(run_with(&definition, &solver, opaque, ReadingMode::Default)),
+        finals(vec![END_COUNT], None),
+    );
     assert_eq!(
         sorted(run_with(
             &definition,
@@ -1120,11 +1192,13 @@ fn a_query_refuting_a_branch_over_a_hookless_literal_reads_the_point() {
             hookless,
             ReadingMode::Default
         )),
-        finals(vec![DISTINCT])
+        finals(vec![END_COUNT, DISTINCT], None)
     );
     let strict = run_with(&definition, &solver, hookless, ReadingMode::Strict);
     assert!(
-        strict.iter().any(|(_, _, point)| *point == Some(POINT))
+        strict
+            .iter()
+            .any(|(_, _, point)| *point == Some(OpenPoints::from(POINT)))
             && strict.iter().all(|(_, readings, _)| readings.is_empty()),
         "{strict:#?}"
     );
@@ -1142,14 +1216,17 @@ fn a_cached_query_answer_is_not_shared_between_reading_modes() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("the solver starts");
     let hookless = r#"chkI{}(fK{}(\dv{SortKey{}}("a")))"#;
     let stops = |leaves: &[Leaf]| {
-        leaves.iter().any(|(_, _, point)| *point == Some(POINT))
+        leaves
+            .iter()
+            .any(|(_, _, point)| *point == Some(OpenPoints::from(POINT)))
             && leaves.iter().all(|(_, readings, _)| readings.is_empty())
     };
+    // Each final `atI(n)` also records its end's own count ([`END_COUNT`]).
     let reads = |leaves: &[Leaf]| {
         leaves.len() == 2
             && leaves
                 .iter()
-                .all(|(_, readings, point)| readings == &[DISTINCT] && point.is_none())
+                .all(|(_, readings, point)| readings == &[END_COUNT, DISTINCT] && point.is_none())
     };
     for _ in 0..2 {
         let default = run_with(&definition, &solver, hookless, ReadingMode::Default);
@@ -1163,12 +1240,21 @@ fn a_cached_query_answer_is_not_shared_between_reading_modes() {
         ReadingMode::Strict,
         ReadingMode::Default,
     ] {
+        // No reading of the hookless point; each end reads only its own count ([`END_COUNT`]),
+        // which a default run records and at which a strict one stops.
         let leaves = run_with(&definition, &solver, opaque, mode);
+        let (count, point) = match mode {
+            ReadingMode::Strict => (
+                vec![],
+                Some(OpenPoints::from(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+            ),
+            _ => (vec![END_COUNT], None),
+        };
         assert!(
             leaves.len() == 2
                 && leaves
                     .iter()
-                    .all(|(_, readings, point)| readings.is_empty() && point.is_none()),
+                    .all(|(_, readings, stop)| *readings == count && *stop == point),
             "{mode:?}: {leaves:#?}"
         );
     }
@@ -1234,9 +1320,9 @@ fn a_query_withheld_at_a_hookless_literal_leaves_the_branch_undecided() {
         matches!(
             &hookless,
             RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { rule_id, point },
+                reason: IndeterminateReason::OpenPoint { rule_id, points, .. },
                 ..
-            } if rule_id == "second" && *point == POINT
+            } if rule_id == "second" && *points == POINT
         ),
         "{hookless:#?}"
     );
@@ -1338,7 +1424,9 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
                 (
                     0,
                     &ProofLeafOutcome::Indeterminate(
-                        ProofIndeterminateReason::EmptinessOpenPoint { point: POINT }
+                        ProofIndeterminateReason::EmptinessOpenPoint {
+                            points: OpenPoints::from(POINT)
+                        }
                     )
                 ),
                 "{label}: {strict:#?}"
@@ -1364,9 +1452,9 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
             && matches!(
                 &leaf.outcome,
                 ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
-                    IndeterminateReason::OpenPoint { rule_id, point }
+                    IndeterminateReason::OpenPoint { rule_id, points, .. }
                 )) if rule_id == "drop"
-                    && *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                    && *points == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
             ),
         "{opaque:#?}"
     );
@@ -1423,7 +1511,11 @@ fn a_failing_condition_at_an_unhooked_sort_bool_reads_the_point() {
     let failing = r#"chk{}(\dv{SortBool{}}("false"))"#;
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Strict)),
-        [(printed(&definition, failing), vec![], Some(POINT))]
+        [(
+            printed(&definition, failing),
+            vec![],
+            Some(OpenPoints::from(POINT))
+        )]
     );
     assert_eq!(
         leaves(&run(&definition, failing, ReadingMode::Default)),

@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c2507-kdsmall2-unwritable-set-difference.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KDSMALL2: a value an entry states that the text's signature cannot write (../SCHEMA.md 2.3,
+#   unwritable; k-rust-a8's ruling of 2026-11-30 on KK-WAVE0-S2-COLL-UNWRITTEN).
+#   The text: N declared with INT.Int's sort hook; T with SET.Set's, its element el at (SortKItem{}). cat
+#   and el are T's concatenation and element by their hooks, sdiff at (T, T) : T is SET.difference, so each
+#   passes kk:t405-hook-attribute [ruling.kore] (2)'s test. No symbol of the text is hooked SET.unit. r and
+#   k are constructors, so k(1) and k(2) are two elements, apart. Write {a, b} for cat(el(k(a)), el(k(b))),
+#   a concatenation of sets with no item in common (t35 not reached).
+#   The start is r(sdiff({1, 2}, {1, 2})).
+#   The value. S1 -Set S2 is the set of the items of S1 not items of S2 (kk:t503-set-difference-intersection,
+#   points 1-4): the empty set, in every model; the hook gives the operation's value, one element
+#   (kk:t405-hook-attribute (A)).
+#   The end. The empty set's one writing in a collection's symbols is its unit, the symbol at T hooked
+#   SET.unit (kk:t34-collection-values [ruling.kore] (2)), and a collection's unit, element and
+#   concatenation are found by their hooks alone, never by a key of the sort (kk:t794-collection-sort-keys).
+#   The text declares none, so no term of its symbols denotes the value: the run reaches a value of T that
+#   t503 states and the signature cannot write, the end unwritable at sort SortT{} and entry t503. Not a
+#   ticket: no reading of any entry parts the value, and the run ends there (no rule applies to r).
+#   What this control tells. A text whose signature lacks the writing symbol reaches unwritable at a
+#   t501-t504 writer (SET.difference), not the ticket KK-WAVE0-S2-COLL-UNWRITTEN that main answered before.
+
+[inputs]
+DEF = { "$file" = "c2507-kdsmall2-unwritable-set-difference.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C2507-KDSMALL2-UNWRITABLE-SET-DIFFERENCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unwritable(#token(\"\\\"SortT{}\\\"\",\"String\"),#token(\"\\\"kk:t503-set-difference-intersection\\\"\",\"String\"))" } }]

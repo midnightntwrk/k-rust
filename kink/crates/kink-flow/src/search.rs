@@ -17,7 +17,10 @@
 //!    the mutant has exactly the specification's models, and the mutation is `equivalent` with
 //!    reason [`VALID_CONDITION_REASON`] instead.
 //! 2. Choose the programs O: the comparable programs of the up-to-date result cache, in
-//!    `FLOW.toml`'s order. Every live call runs first the programs of the call whose cached
+//!    `FLOW.toml`'s order, but a program whose run refutes its own expectation. A program whose
+//!    baseline ends in a ticket, an end the flow declares incomplete, stays in O: kink-campaign's
+//!    ticket rule (`TicketJudge`, `crate::results::BaselineRunner`) makes every pair with a side
+//!    at a ticket unknown (a ticket answer is never a kill, a8's ruling, 2026-12-01). Every live call runs first the programs of the call whose cached
 //!    coverage witnesses the mutant's edit, then the rest, each group in O's order (the search
 //!    order C, README 5.6 step 3): once the mutant's claim-free side
 //!    compiles, the runner gives its compiled edit as a ground program witnesses it
@@ -128,22 +131,33 @@
 //!
 //! A selection of programs (`run --full --program ID`, `--programs-from SUMMARY`;
 //! [`RunOptions::programs`]) asks some cells of the kill matrix, such as those `compare --explain`
-//! lacks, without the rest:
+//! lacks, or the one cell that confirms a mutant's kill, without the rest:
 //!
-//! - Every program's baseline runs, or is read from the result cache, as in any run, and every
-//!   comparable program stays a candidate: the floor `P_max` of the bound of polls, the stop sets
-//!   and every key are the full run's. Only O changes: it holds the selected candidates, in
-//!   corpus order, as a cell asked alone holds one ([`Search::within`]); a grammar mutation's
-//!   stated cases are the selected ones. A live call is the full call restricted to them, through
-//!   the same `--jobs` pools, so each test it executes has the request, the sides and the slots a
-//!   full call gives it (a program's outcome does not depend on which programs ran before it
-//!   wherever tier 1 is on, step 2), and each tier-1 record and mutant ends record it writes is
-//!   the one a full run writes for that cell, under the same key; no other is written.
+//! - The run is the run of a corpus holding the selected programs alone (a8, 2026-12-02): only
+//!   their baselines run, or are read from the result cache, under the keys any run gives them
+//!   (no key names the corpus's other programs), so a one-program confirmation is one program's
+//!   work. O holds the selected candidates, in corpus order; a grammar mutation's stated cases
+//!   are the selected ones. The stop sets and the tests are each program's own, as in a full run.
+//!   The one corpus fact a cell rests on beyond its program, the floor `P_max` of the bound of
+//!   polls, is the selection's largest baseline polls (`poll_floor`, with `poll_floor_over`
+//!   `selection`), at most the corpus's: each mutant's bound `max(work_factor × P, P_max)` is at
+//!   most a full run's. A cut is never a kill and polls are deterministic, so a kill on the
+//!   selection is the full run's kill and a decided not-killed the full run's; only a run the
+//!   smaller bound cuts may be [`UNDECIDED_ON_SELECTION`] where the full run decides. Where the
+//!   selection holds the corpus's largest `P`, the floor and so every cell is the full run's. A
+//!   record names the bound its run was made under and serves only the requests that make that
+//!   run (`outcomes::RunPolls::serves`), so no record of a selection serves a request it does not
+//!   answer. A live call is the full call restricted to the selection, through the same `--jobs`
+//!   pools, so each test it executes has the request, the sides and the slots a full call gives
+//!   it (a program's outcome does not depend on which programs ran before it wherever tier 1 is
+//!   on, step 2). `run --baselines-only` takes a selection too: the selected programs'
+//!   baselines alone.
 //! - A mutation some selected program kills is `killed`, its `killed_by` the selected killers. One
 //!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
 //!   kill it), in its own status and under each listed projection; its kill check is not run and
-//!   its expectation not checked. An O with no program, where the corpus has comparable ones, is
-//!   such a row ([`NO_SELECTED_PROGRAM`]). A `timeout` or `unknown` that rests on the mutant's
+//!   its expectation not checked. An O with no program, where no selected program is comparable,
+//!   is such a row ([`NO_SELECTED_PROGRAM`]); the run, which made no baseline of a program left
+//!   out, does not ask whether the corpus has one. A `timeout` or `unknown` that rests on the mutant's
 //!   runs of the selected programs (its `executed` lists some) is [`UNDECIDED_ON_SELECTION`],
 //!   with the status those runs give as `selected_status`, in its own status and under each
 //!   listed projection: no selected program kills it, a program left out may, so it says
@@ -323,7 +337,7 @@ mod document;
 mod entries;
 mod grammar;
 mod kill;
-mod progress;
+pub(crate) mod progress;
 mod projections;
 mod session;
 mod waived;
@@ -359,7 +373,7 @@ use crate::{
     projected::{self, Judge, ProjectionStatus, Verdict},
     reparse,
     report::{
-        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, WORK_BUDGET_REASON, action,
+        MutantCensus, OPEN_APPLICATION_REASON, RUN_SCHEMA, TICKET_REASON, WORK_BUDGET_REASON, action,
         action_spelled, claims_value, executed_cause, horizon_reason, matrix, observation_slot,
         observation_verdict, open_application_cause, refused_action, rules_value, slots_value,
         specification_diagnostics_value, survivor_horizons, survivors, typing_diagnostics_value,
@@ -540,6 +554,9 @@ pub struct RunOptions {
     /// `--locked`: compare the lock the run would write with the file and leave the lock
     /// unwritten (the cache is written as in any run); a difference is a finding (exit 1).
     pub locked: bool,
+    /// `--from DOCUMENT` (repeatable): run nothing, and settle `--lock` with the run of the whole
+    /// list these run documents of `--only` decide together ([`crate::compose`]).
+    pub from: Vec<PathBuf>,
     /// `--jobs N`: up to N jobs at once, each on a worker thread, as the host's memory admits
     /// them ([`crate::jobs`]; `None` or 1: the serial run, exactly). Every live baseline result
     /// run is such a job (module documentation, "Threads"). Every run document (but its
@@ -579,6 +596,7 @@ impl Default for RunOptions {
             schedule: ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
             jobs: None,
             memory_reserve_kib: None,
             programs: Vec::new(),
@@ -655,7 +673,9 @@ struct Candidate<'r> {
 
 fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candidate<'r>> {
     // A program whose class cannot kill, or whose run refutes its own expectation, kills nothing
-    // (`ProgramRow::counts`).
+    // (`ProgramRow::counts`). One whose baseline ends in a ticket stays in O: kink-campaign's
+    // ticket rule makes its every difference unknown (a8's ruling: a ticket answer is never a
+    // kill), so a mutant whose only differences are there is `unknown`, not `survived`.
     if !row.counts() {
         return None;
     }
@@ -702,6 +722,9 @@ struct Selection {
     candidates: BTreeSet<usize>,
     /// Every selected program's id, in corpus order.
     ids: Vec<String>,
+    /// Every program of the corpus left out of the selection, by id: the run is that of a corpus
+    /// holding the selection alone, so these are no program of its manifest, yet of the corpus.
+    outside: BTreeSet<String>,
 }
 
 /// A corpus error: no verdict for the mutation, and the run stops.

@@ -153,51 +153,41 @@ fn a_listing_of_two_or_more_items_stays_unevaluated_outside_an_execution() {
     }
 }
 
-/// Inside a default-mode execution every listing is evaluated, in k-rust's order, as the reading
-/// `value-order` of collection-member-order (kk:t451-collection-member-order), which the run
-/// records: decimal text order for Int keys, so 10 before 2. (Moved: the listings were evaluated
-/// with no reading scope, as the mark `order`; a scope-less execution is no run, which leaves
-/// them unevaluated now, as every open point does.)
+/// Inside an execution too, in both reading modes and with no reading scope, a listing of two or
+/// more items stays unevaluated and records no reading: its order is the open point
+/// collection-member-order (kk:t451-collection-member-order), which the text names in no model,
+/// so the application itself is its value in every one (ruling a8, 2026-11-30). A listing of
+/// zero or one item is evaluated. (Moved: a default-mode execution listed the keys in k-rust's
+/// order, `-1, 10, 2`, recording `value-order`.)
 #[test]
-fn a_listing_is_evaluated_inside_an_execution() {
+fn a_listing_of_several_items_is_left_unevaluated_inside_an_execution() {
     use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let definition = definition();
     for source in listings(&[10, 2, -1]) {
-        let scope = ReadingScope::enter(ReadingMode::Default);
-        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &source)
-        });
-        assert!(is_list(&term), "{source}: {term:?}");
-        let readings = scope
-            .readings()
-            .iter()
-            .map(|reading| (reading.parameter, reading.reading))
-            .collect::<Vec<_>>();
-        assert_eq!(
-            readings,
-            [("collection-member-order", "value-order")],
-            "{source}"
-        );
-        drop(scope);
-        let (unread, _) = with_evaluation(EvaluationMode::Execution, || {
-            simplified(&definition, &source)
-        });
-        assert_eq!(unread, internal_term(&definition, &source), "{source}");
+        for mode in [Some(ReadingMode::Default), Some(ReadingMode::Strict), None] {
+            let scope = mode.map(ReadingScope::enter);
+            let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+                simplified(&definition, &source)
+            });
+            assert_eq!(
+                term,
+                internal_term(&definition, &source),
+                "{source}: {mode:?}"
+            );
+            if let Some(scope) = scope {
+                assert!(scope.readings().is_empty(), "{source}: {mode:?}");
+            }
+        }
     }
-    let _scope = ReadingScope::enter(ReadingMode::Default);
-    let (keys, _) = with_evaluation(EvaluationMode::Execution, || {
-        simplified(&definition, &listings(&[10, 2, -1])[0])
-    });
-    let expected = internal_term(
-        &definition,
-        &format!(
-            "Lbl'Unds'List'Unds'{{}}(LblListItem{{}}({}), Lbl'Unds'List'Unds'{{}}(LblListItem{{}}({}), LblListItem{{}}({})))",
-            int(-1),
-            int(10),
-            int(2)
-        ),
-    );
-    assert_eq!(keys, expected);
+    for items in [&[][..], &[7][..]] {
+        for source in listings(items) {
+            let _scope = ReadingScope::enter(ReadingMode::Default);
+            let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+                simplified(&definition, &source)
+            });
+            assert!(is_list(&term), "{source}: {term:?}");
+        }
+    }
 }
 
 /// A listing left unevaluated is a defined value: a closed map with distinct constructor-like
@@ -1079,4 +1069,228 @@ fn a_bottom_outside_a_described_domain_is_of_unknown_definedness_outside_an_exec
             "{mode:?}"
         );
     }
+}
+
+/// `decodeBytes` declared `function{}()` and `functional{}()` and not `total{}()`, with no
+/// written one-value sentence: its totality rests on `functional{}()` alone, kk:t397's reading
+/// `functional-axiom`. The dispatch hands that totality to the evaluation unasked, and it is
+/// asked only where the outcome depends on it: at `\xff`, outside the arguments the hook's
+/// description covers, whether the application has a value is the declaration's; at `a`, the
+/// description gives the value in every reading.
+#[test]
+fn a_totality_resting_on_functional_alone_is_asked_only_where_the_outcome_depends_on_it() {
+    use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    let source = OUTSIDE_BOTTOMS.replace(
+        "endmodule []",
+        "hooked-symbol funcDec{}(SortString{}, SortBytes{}) : SortString{}\n    [function{}(), functional{}(), hook{}(\"BYTES.decodeBytes\")]\nendmodule []",
+    );
+    let syntax = parse_definition(&source).expect("the fixture parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("it internalizes");
+    let application = |bytes: &str| {
+        internal_term(
+            &definition,
+            &format!(
+                r#"funcDec{{}}(\dv{{SortString{{}}}}("UTF-8"), \dv{{SortBytes{{}}}}("{bytes}"))"#
+            ),
+        )
+    };
+    let reading = ParameterReading {
+        parameter: "functional-attribute-meaning",
+        reading: "functional-axiom",
+    };
+    let simplify = |term: &Term| {
+        let _ =
+            k_rust_backend::simplify::simplify(&definition, term, SimplificationOptions::default());
+    };
+    // Where the declaration decides the outcome, a default-mode scope takes the reading and
+    // records it, and a strict scope stops there.
+    let outside = application(r"\xff");
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        simplify(&outside);
+        assert_eq!(scope.readings(), [reading]);
+        assert_eq!(scope.opened(), None);
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        simplify(&outside);
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
+        );
+    }
+    // Where the description gives the value, the same symbol's totality does not matter: no
+    // mode records or stops at it. The contrast differs only in the argument.
+    let inside = application("a");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let scope = ReadingScope::enter(mode);
+        let simplified =
+            unstopped::simplify(&definition, &inside, SimplificationOptions::default())
+                .expect("the application simplifies");
+        assert!(
+            matches!(simplified.term.kind(), TermKind::DomainValue { .. }),
+            "{mode:?}: {:?}",
+            simplified.term
+        );
+        assert!(scope.readings().is_empty(), "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+    }
+}
+
+/// `vals(\and(ListItem(V), Rest)) => got(V, Rest)`: a rewrite rule whose left side is an `as`
+/// pattern on a list, the form kompile gives `vals(ListItem(V) #as _)`, and `ev`, a function
+/// whose one equation gives `vals(ListItem(X))` for an argument that is a list of at least one
+/// item `X`.
+#[cfg(feature = "z3")]
+fn as_pattern_definition() -> BackendDefinition {
+    let rule = r#"
+  sort SortS{} []
+  symbol vals{}(SortList{}) : SortS{} [constructor{}(), functional{}()]
+  symbol got{}(SortKItem{}, SortList{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortS{}}(
+      \and{SortS{}}(
+          vals{}(\and{SortList{}}(LblListItem{}(VarV:SortKItem{}), VarRest:SortList{})),
+          \top{SortS{}}()),
+      \and{SortS{}}(got{}(VarV:SortKItem{}, VarRest:SortList{}), \top{SortS{}}())
+  ) [label{}("vals-one")]
+  symbol ev{}(SortList{}) : SortS{} [function{}()]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortList{}, R}(X0:SortList{},
+          Lbl'Unds'List'Unds'{}(LblListItem{}(VarX:SortKItem{}), VarR:SortList{})), \top{R}())),
+      \equals{SortS{}, R}(ev{}(X0:SortList{}),
+          \and{SortS{}}(vals{}(LblListItem{}(VarX:SortKItem{})), \top{SortS{}}()))
+  ) [label{}("ev-first")]
+endmodule []"#;
+    let source = FIXTURE.replace("endmodule []", rule);
+    let syntax = parse_definition(&source).expect("the as-pattern fixture parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the as-pattern fixture internalizes")
+}
+
+/// The leaves of an execution of the variable-free `source` with Z3, as krun runs one.
+#[cfg(feature = "z3")]
+fn executed(
+    definition: &BackendDefinition,
+    source: &str,
+) -> Vec<k_rust_backend::rewrite::ExecutionLeaf> {
+    let term = internal_term(definition, source);
+    assert!(term.attributes().variables.is_empty(), "{source}");
+    let solver = k_rust_backend::smt::Z3Solver::new(definition).expect("Z3 starts");
+    execute_with_solver_and_observer(
+        definition,
+        Pattern {
+            term,
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            max_depth: 4,
+            ..ExecutionOptions::default()
+        },
+        &solver,
+        |_| {},
+    )
+    .leaves
+}
+
+/// A rule's left side `vals(\and(ListItem(V), Rest))` against a variable-free configuration.
+///
+/// Where the subject evaluates to a list of one item (`vals(ListItem(7))`, `keys_list` of a
+/// one-key map, which every order lists alike, and `ev(ListItem(7))`, which `ev-first` evaluates
+/// to `vals(ListItem(7))` first), the rule applies and binds both conjuncts' variables.
+///
+/// `keys_list` of a two-key map lists its keys in an order the text leaves open
+/// (kk:t451-collection-member-order), so it stays an application, and whether it is one
+/// `ListItem` is not decided. Under `ev`, whose one equation cannot decide that argument,
+/// `ev(...)` stays an application too, and nothing of `vals(...)` is matched against it: `V`
+/// and `Rest` are bound by no part of the subject. The configuration denotes one state, so some
+/// values would bind them wherever the rule applies; that the match leaves them unbound says
+/// only that the matcher has not decided whether the unevaluated `ev(...)` is a `vals(...)`.
+/// The attempt is an undecided match naming that subject, never a match that reaches the
+/// rule's instantiation with its variables unbound. The contrast, `vals` straight over the same
+/// listing, differs only in the unevaluated application's head: the variable conjunct binds
+/// `Rest` there, and the undecided pair is `ListItem(V)` against the listing.
+#[cfg(feature = "z3")]
+#[test]
+fn an_unevaluated_subject_of_an_as_pattern_is_an_undecided_match_naming_it() {
+    use k_rust_backend::{
+        rewrite::{HaltReason, IndeterminateReason},
+        term::Variable,
+    };
+    let definition = as_pattern_definition();
+    for source in [
+        format!("vals{{}}(LblListItem{{}}({}))", int(7)),
+        format!("vals{{}}(keysList{{}}({}))", map(&[7])),
+        format!("ev{{}}(LblListItem{{}}({}))", int(7)),
+    ] {
+        let leaves = executed(&definition, &source);
+        let [leaf] = leaves.as_slice() else {
+            panic!("{source}: expected one leaf: {leaves:#?}");
+        };
+        let expected = internal_term(
+            &definition,
+            &format!("got{{}}({}, LblListItem{{}}({}))", int(7), int(7)),
+        );
+        assert_eq!(leaf.pattern.term, expected, "{source}: {leaf:#?}");
+        assert_eq!(leaf.depth, 1, "{source}");
+    }
+
+    let names = |variables: &mut dyn Iterator<Item = &Variable>| {
+        let mut names = variables
+            .map(|variable| variable.name.to_string())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let undecided = |source: &str| {
+        let leaves = executed(&definition, source);
+        let [leaf] = leaves.as_slice() else {
+            panic!("{source}: expected one halted leaf: {leaves:#?}");
+        };
+        assert_eq!(leaf.depth, 0, "{source}");
+        let HaltReason::Indeterminate(reason) = &leaf.halt_reason else {
+            panic!("{source}: expected an indeterminate halt: {leaf:#?}");
+        };
+        let IndeterminateReason::Match {
+            rule_id,
+            substitution,
+            remainder,
+        } = reason
+        else {
+            panic!("{source}: expected an undecided match: {reason:#?}");
+        };
+        assert_eq!(rule_id, "vals-one", "{source}");
+        (substitution.clone(), remainder.clone())
+    };
+
+    let listing = format!("keysList{{}}({})", map(&[1, 2]));
+    let source = format!("vals{{}}({listing})");
+    let (substitution, remainder) = undecided(&source);
+    assert_eq!(
+        names(&mut substitution.keys()),
+        ["Rule#VarRest"],
+        "{source}"
+    );
+    let listing_term = internal_term(&definition, &listing);
+    assert!(
+        remainder
+            .iter()
+            .any(|(_, subject)| *subject == listing_term),
+        "{source}: {remainder:#?}"
+    );
+
+    let source = format!("ev{{}}({listing})");
+    let (substitution, remainder) = undecided(&source);
+    assert!(
+        names(&mut substitution.keys()).is_empty(),
+        "{source}: {substitution:#?}"
+    );
+    let subject = internal_term(&definition, &source);
+    let [(rule_side, named)] = remainder.as_slice() else {
+        panic!("{source}: expected one undecided pair: {remainder:#?}");
+    };
+    assert_eq!(*named, subject, "{source}");
+    assert_eq!(
+        names(&mut rule_side.attributes().variables.iter()),
+        ["Rule#VarRest", "Rule#VarV"],
+        "{source}"
+    );
 }

@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c3582-ffifree-t405-free-arity-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3582-FFIFREE-T405-FREE-ARITY-REST"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The text: c3581-ffifree-t405-free-arity-total-unnamed's, with fr declared a function and not total and
+no functional axiom: fr at (KItem, KItem) : K hooked FFI.free, and go => c(fr(a, a)).
+The value of fr(a, a). As at c3581, fr is of kk:t405-hook-attribute B's third kind (registry row
+hook-at-declared-sort: "At another arity hook-carries carries nothing"). By kk:t405-hook-attribute
+(14), declared a function and not total, it has at most one value, and whether it has one is
+kk:t468-rand-uuid-results's point: under closure-none fr(a, a) has no value, and go's right side
+denotes nothing (kk:t10-fn-innermost), where kk:t03-applied-rule-blocks's readings part as well;
+under any-member and rest the final holds a value no sentence names. The strict end is open on both.
+The end under the registry's decided defaults, random-and-uuid-results' rest and
+rule-blocks-with-undefined-result's applied-blocks: the application stays a residual of unknown
+definedness (kore.k section 11, KKWORLD, [t405-free-arity-third-kind], then [t468-foreign-rest]), and
+the end is the one final c(fr(a, a)), unconditioned (../SCHEMA.md 2.3, CONDNF), as at
+c2308-libhook-t405-foreign-rest.
+What this control tells. t405-free-arity-carries-taken (the library's value .K carried to every
+arity) gives c(dotk()); that is not the residual. t468-closure-none-taken-foreign (no value) gives go
+no successor under applied-blocks, {}. Before FFIFREE kore.k answered the ticket KK-T207-FFI-FREE-SIG
+here.
+'''
+
+[[end]]
+open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblfr{}(Lbla{}(), Lbla{}()))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

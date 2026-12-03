@@ -12,10 +12,12 @@ each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (
 under every reading of kk:t290-float-literal-neg-zero, so the quotient 5/0 names no real number and
 no integer is nearest it.
 kk:t536-float-rem-non-tie (settled) states F %Float G for finite floats of one format with G
-nonzero; a zero divisor is not ruled there (t536 (6)), and no other entry rules it. So the catalogue
-gives no value of rem(5.0, 0.0) to compute, and kore.k would not ask its host for one even where the
-host evaluated %Float: the application answers ticketFloatPointUnread (fGapBy, outside fGapDom),
-open work of kore.k's, never coverage; it moves when an entry rules the point. It is decided before
+nonzero; a zero divisor is not ruled there (t536 (6)). It is the point zero-divisor of
+kk:t809-float-rem-special-operands (since FLOATREM, 2026-11-30), unsettled between no value and a
+NaN, with no registry row yet. So the catalogue gives no value of rem(5.0, 0.0) to compute, and
+kore.k would not ask its host for one even where the host evaluated %Float: the application answers
+ticketFloatPointUnread (fGapBy, outside fGapDom), open work of kore.k's, never coverage; it moves
+when t809's zero-divisor is decided. It is decided before
 the host gap of %Float (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM), met only inside the ruled domain.
 What this control tells. A reader that drops the nonzero divisor from %Float's domain (mutation
 t536-zero-divisor-unchecked) takes the application for one inside the ruled domain and answers the

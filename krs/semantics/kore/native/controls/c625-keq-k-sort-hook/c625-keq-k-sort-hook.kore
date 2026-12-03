@@ -10,27 +10,24 @@ module C625-KEQ-K-SORT-HOOK
   symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // a K sequence: an item before a sequence, and the empty one
-  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
-  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
   // k makes an item of an Int, a constructor of the text's own at KItem
-  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} []
   // eqk is KEQUAL.eq by its hook, at (K, K) : B
   hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq"), functional{}()]
   // go, every c-term, every kseq-term, dotk and every k-term denote exactly one element
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
-  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) [functional{}()]
-  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) [functional{}()]
-  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblk{}(K0:SortN{}))) []
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
   // go steps to c(eqk([k(7)], [k(07)])), two spellings of one integer under k
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lblk{}(\dv{SortN{}}("7")), dotk{}()), kseq{}(Lblk{}(\dv{SortN{}}("07")), dotk{}())))) []
   axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}))) [constructor{}()]
   axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
-  axiom{} \implies{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))) [constructor{}()]
-  axiom{} \not{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), dotk{}())) [constructor{}()]
-  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
   axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbleqk{}(K0:SortK{}, K1:SortK{}))) [functional{}()]
   axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, Lblc{}(X0:SortB{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

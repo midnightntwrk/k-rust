@@ -20,26 +20,34 @@
 #   sort's own marks write no other width (t800 (3a); t427 (4)).
 #   The ends per reading of t800:
 #   - by-name: Sort64 writes 64 by its name, whatever its declaration's attributes, and the suffix is 8.
-#     That is the \dv t800 (8) and t427 (4) leave unruled, a literal whose suffix differs from the width
-#     its sort's marks write (t800 (8)'s example \dv{SortMInt{Sort64{}}}("0p8")): no entry states that
-#     5p8 is a machine integer of 8 bits at M{Sort64}, nor of 64 bits, nor uv's value at it, so no end is
-#     stated (c1582's case, where both marks write 64).
+#     That is a literal whose suffix differs from the width its sort's marks write,
+#     kk:t829-mint-literal-suffix-against-marks's point (c1582's case, where both marks write 64), and
+#     c1582's argument gives its ends: under t829's literal-width {c(5)} where
+#     kk:t400-ctor-functional's one-value holds; under marks-width the \dv is no literal of MInt{64},
+#     kk:t815-dv-outside-domain's case (a), refused naming t815 under not-valid, and under no-sentence a
+#     pattern D of MInt{64} that only the text's sentences constrain, which may denote none, one or
+#     several elements, so that c(uv(D))'s one value, which the step asks, is t423 (7)'s pair under
+#     every reading of kk:t03-applied-rule-blocks and of t400: undetermined.
 #   - by-nat: nat writes 8, whatever X's name, the literal's width; by (3a) M{Sort64} is MInt{8}, uv
 #     passes at width 8 (t454 [ruling.kore] (2)), MInt2Unsigned(5p8) is 5 (domains.md:2911-2915;
-#     kk:t521-mint-to-int), go steps to the one element of c(5) and to no other
-#     (kk:t02-step-successors [ruling.kore] (2) and (3)), which is final by the apart axiom
-#     (kk:t06-final-configuration): the end is {c(5)}.
+#     kk:t521-mint-to-int), and under t400's one-value (its test selects go and c, which carry no
+#     attribute) go steps to the one element of c(5) and to no other (kk:t02-step-successors
+#     [ruling.kore] (2) and (3)), which is final by the apart axiom (kk:t06-final-configuration): the end
+#     is {c(5)}. Under t400's at-least-one c(5) may be two elements, t423 (7)'s pair (c1585's argument):
+#     no list.
 #   - rest: X writes a width only where both marks give it; here they give 64 and 8, so the marks write
-#     no width, and by (3a) as under by-nat the end is {c(5)}.
-#   by-name gives no stated end and by-nat {c(5)}, which differ, so the end is t800's open point,
-#   open("kk:t800-mint-kore-width") (../SCHEMA.md 2.3, `open`), the strict block.
+#     no width, and by (3a) as under by-nat the end is {c(5)} under one-value.
+#   The strict end. by-name and by-nat part it, so t800 bears; under by-name t829 and t815 part it, and
+#   under by-nat t400 does: open on the four (../SCHEMA.md 2.3, `open`).
 #   The default-mode end. KCore decides t800's point, parameter mint-kore-width, at by-name (rel33b,
-#   accepted by k-rust-a8 2026-11-29; its registry row lands with e1 on the kcore/ side): nat is a hint
-#   that cannot make Sort64 another sort. The end rests on that reading: under by-nat or rest it would be
-#   {c(5)}. Under by-name the \dv is t800 (8)'s and t427 (4)'s unruled point, so the decided end is that
-#   point's ticket, KK-WAVE0-S2-MINT-WIDTH (native/TICKETS.toml), open work, never coverage: the
-#   [default_end] below. It kills the mutants t800-by-nat-taken (taken, nat writes 8, the literal's
-#   width: {c(5)}) and t800-rest-taken (taken, the marks part and write no width: {c(5)}).
+#   accepted by k-rust-a8 2026-11-29): nat is a hint that cannot make Sort64 another sort. It decides
+#   t829's at marks-width (row mint-literal-suffix-against-marks), t815's at no-sentence (row
+#   dv-outside-domain) and t400's at one-value. Under them the end is undetermined, naming
+#   kk:t423-unstated-fact-conditional-end (7): the [default_end] below. kore.k answers it
+#   since kdmintwidth2, as at c1582; before t829 was decided the default end was the ticket
+#   KK-WAVE0-S2-MINT-WIDTH, and a ticket is never an end. The end tells the mutants
+#   t800-by-nat-taken (taken, nat writes 8, the literal's width: {c(5)}) and t800-rest-taken (taken, the
+#   marks part and write no width: {c(5)}) from by-name.
 
 [inputs]
 DEF = { "$file" = "c1589-mintwidth-t800-name-parts-nat.kore" }
@@ -48,4 +56,4 @@ MODULE = "C1589-MINTWIDTH-T800-NAME-PARTS-NAT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-MINT-WIDTH\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "undetermined(#token(\"\\\"kk:t423-unstated-fact-conditional-end (7)\\\"\",\"String\"))" } }]

@@ -174,6 +174,7 @@ fn search(dir: &Path) -> (Value, bool) {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     )
 }
@@ -310,6 +311,7 @@ mod kink_tier {
             let spec = admission.spec.as_ref().unwrap();
             let test = admission.programs[0].outcome.clone().unwrap();
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 oracles: kink_flow::results::fixed_oracles(),
                 ..test
             }];
@@ -319,6 +321,7 @@ mod kink_tier {
                 module: &module,
                 observation: &[],
                 classify: &kink_corpus::runner::all_normal,
+                tickets: None,
                 tests: &tests,
                 budget: kink_flow::results::execution_budget(manifest.budget),
             };
@@ -512,6 +515,7 @@ mod kink_tier {
                 difference: serde_json::Value::Null,
                 cause: None,
                 open_application: false,
+                ticket: false,
                 smt_unknowns: 0,
                 decider_smt_unknowns: 0,
                 allowance_bytes: None,

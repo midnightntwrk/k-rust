@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c3935-floatnan3-float2string-nan-round-trip
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C3935-FLOATNAN3-FLOAT2STRING-NAN-ROUND-TRIP"
+argument = '''
+The text: c3681-floatnan-string2float-nan's, with f2s declared with hook{}("STRING.float2string") at
+(F) : T, function{}() and total{}(), with the functional axiom kompile writes for that, as K's text
+declares Float2String (domains.md:1813); go => d(s2f(f2s(NaN))) and d(NaN) => e. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of s2f(f2s(NaN)). kk:t471-float2string-spelling (settled) (2)(c): "converting that String
+back to a Float is guaranteed to return the original Float" (1803-1804), the element converted, not
+one ==Float equal to it. Which string f2s(NaN) is the text does not name, but String2Float of it is
+the NaN literal's element itself, the literal of a format denoting one element whatever its spelling
+(kk:t90-float-literal-forms (3), since KCore's rel65). So d(s2f(f2s(NaN))) is d(NaN), which meets the
+second rule's left side: go => d(NaN) => e, and e is final. The end is {e}, strict; no open point
+bears on it.
+What this control tells. Before lane FLOATNAN3 kore.k gave Float2String at a NaN literal the unnamed
+application and did not read it back. Under t471-round-trip-nan-some-nan-taken (some NaN of the format
+no sentence names) whether d(s2f(f2s(NaN))) meets d(NaN) rests on which NaN it is: the conditioned
+list.
+Here the final term T is e, headed by e, reached by the second step.
+The count of the final term (T400K3, 2026-12-02; k-rust-a8's rulings of 2026-12-01 23:20, BYTES2
+narrowed, and 2026-12-02 07:15, with kk:t423-unstated-fact-conditional-end (7)'s pair). The final
+term T the run reaches by a step is headed by a symbol kk:t400-ctor-functional's reader's test selects
+([ruling.kore] (3): a symbol sentence at a result sort other than SortK{}, none of the attributes it
+excludes), and the one sentence that bounds that head's count from above is its written one-value
+axiom (t400 [ruling.kore] (1), (4)): no unit law, equation or other sentence of the text bounds it,
+and the head carries no functional{}(), so kk:t397-functional-attribute-alone's point is not met at
+it and t400's point parts the end without t397's. Under t400's at-least-one the axiom keeps its
+at-least part alone, so T may denote two elements v1 and v2. Take two models that agree on every
+symbol, with T = {v1, v2}: in one the step into T reaches v1 alone, in the other v2 alone. Each
+satisfies every sentence that stands under at-least-one (the at-least parts, the apart and one-way
+axioms, each rewrite axiom, which asks for a successor in its right side, and the closure, which
+steps only into a right side), their finals differ, and every pattern without \next or \rewrites
+denotes the same set in both. So no pattern list gives the finals in every model, and the strict end
+is open on kk:t400-ctor-functional. Under one-value, the registry's decided default (parameter
+constructor-term-value-count), the end is the finals above, the [default_end] below. This paragraph
+is the same in every control T400K3 opens on t400 at a final reached by a step.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = ['Lble{}()']

@@ -6,7 +6,7 @@
 //   bun native/tools/kshape.ts apply   --binding BINDING ID...
 //
 // Run from native/. BINDING is the napi binding's entry (dist/index.js) of a build that has
-// `kompileShape`; DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
+// `kompileShape` with its `left` and `readings` (main at FORMRW-5, 1f32d17cef, or later); DEF is `krust kcompile native/kore.k ...` as for native/tools/expect.ts.
 //
 // A control's text is controls/<id>/<id>.kore (README.md, "Controls"). `kompileShape` writes the control
 // kompile writes for the same declarations: each constructor's marks (constructor, functional, injective)
@@ -27,7 +27,12 @@
 //   - `contradictions`: kompileShape reports contradicting axiom pairs, which must be ruled on first;
 //   - `shaped`: kompileShape adds nothing; the text is already K-shaped;
 //   - `invalid`, `not-fixed-point`, `hypothesis-left`: the shaped text breaks validity(), gains more
-//     from a second kompileShape, or still takes a mark or leaves a symbol at the reference legs' step 0;
+//     from a second kompileShape, or still takes a mark or leaves a symbol at the reference legs' step 0
+//     (beyond the symbols at a hooked sort kompileShape itself leaves, its `left`);
+//   - `takes-reading`: kompileShape's `readings` is not empty (the row lists them by catalogue
+//     id): the shaped text writes as a sentence what the text states only under a reading of its
+//     attributes (kk:t397-functional-attribute-alone#functional-axiom, the functional axiom of a
+//     symbol it leaves at a hooked sort), so it means the original only under that reading;
 //   - `multi-block`: end.toml has several [[end]] blocks (documents under other READINGS), which
 //     compare does not run.
 // compare: DIR1/<id>.out and DIR2/<id>.out are krust krun outputs (`--sort KorePattern`) of the control's
@@ -60,7 +65,7 @@ if (STARTING_LIST.size !== 33) throw new Error(`starting list holds ${STARTING_L
 // derives the end from, contradict what it says the text is, or the unmarked text is a fixture. Each
 // end.toml argument opens with the same reason ("Deliberately unmarked (KK-KSHAPE; ...)").
 const KEPT_BY_HAND: Record<string, string> = {
-  "c27-and-silent-first": "h's added one-value axiom removes KK-EQ-TOTAL-ATTR's conjunct, the point c27 and c28 order",
+  "c27-and-silent-first": "h's added one-value axiom states what kk:t465-total-with-function reads from h's attributes, the conjunct c27 and c28 order (KK-EQ-TOTAL-ATTR's until T465)",
   "c28-and-total-first": "as c27",
   "c63-c1-set-concat-common": "SET.concat's added idem law states a value at a shared item; the argument says no axiom states one",
   "c931-kdnank-nan-spelling-set": "as c63: SET.concat's idem law added",
@@ -88,11 +93,15 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c797-kd790-t790-sign-swapped": "as c796: b2i's added one-value axiom gives b2i(<FF FE>, BE, LblsignedBytes) a value, which t790's reading rest leaves possibly none",
   "c798-kd790-t790-id-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none",
   "c799-kd790-t790-kywd-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, LbllittleEndianBytes) a value, which t790's reading rest leaves possibly none",
+  "c1338-t495-described-defined": "as c796: i2b's added one-value axiom gives i2b(2, 257, le) a value, which t790's reading rest leaves possibly none",
   // FNARGS, FNREAD (2026-11-30): h carries a function attribute written with an argument (by-name,
   // kk:t811-function-attribute-arguments) beside total{}(); as c27 and c28, the added one-value axiom
   // removes the point their interim end names (KK-EQ-TOTAL-ATTR, kk:t465-total-with-function's reader).
   "c2200-fnargs-string-total": "as c27: kompileShape adds h's functional mark and one-value axiom, which states what kk:t465-total-with-function reads from h's attributes and removes the point the interim end names",
   "c2202-fnargs-bare-beside": "as c2200: kompileShape adds h's functional mark and one-value axiom",
+  // T465 (2026-12-01): h carries function{}() and total{}() alone, the case kk:t465-total-with-function
+  // rules; the added one-value axiom would state h's one value and remove the point the control shows.
+  "c4070-t465-total-uninspected": "as c2200: kompileShape adds h's functional mark and one-value axiom, which states what kk:t465-total-with-function reads from h's attributes",
 };
 
 const args = process.argv.slice(2);
@@ -111,7 +120,7 @@ const CONTROLS = "controls";
 const textOf = (id: string) => `${CONTROLS}/${id}/${id}.kore`;
 const allIds = () => readdirSync(CONTROLS).filter((d) => existsSync(textOf(d))).sort();
 
-type Row = { id: string; status: string; reason?: string; added?: Record<string, number>; skipped?: unknown[] };
+type Row = { id: string; status: string; reason?: string; added?: Record<string, number>; skipped?: unknown[]; readings?: string[] };
 
 function classify(id: string): { row: Row; text?: string } {
   if (STARTING_LIST.has(id)) return { row: { id, status: "starting-list" } };
@@ -131,14 +140,30 @@ function classify(id: string): { row: Row; text?: string } {
   if (conv.applied.length === 0) return { row: { id, status: "shaped" } };
   // The shaped text must be valid, a fixed point of kompileShape, and need no hypothesis at the
   // reference legs' step 0 (adapters/reference-k-direct.mts: addHasDomainValues, wrapRewriteSides,
-  // then markFreeConstructors marks nothing and leaves nothing).
+  // then markFreeConstructors marks nothing and leaves no symbol but those kompileShape itself
+  // leaves). kompileShape's `left` (FORMRW-3) is a symbol marked neither way at a sort carrying a
+  // hook, no constructor since the hook fixes the sort's elements (kk:t405-hook-attribute D, (6),
+  // (12); kk:t396-ctor-attribute-alone (13)): the shaped text gives it no mark and no axiom, and
+  // step 0c leaves it for the same reason, taking no hypothesis. Any other symbol step 0c leaves
+  // (sortInjection, anywhere, ..) keeps the control unconverted, as before.
   const violation = b.KoreDefinition.parse(conv.text).validity();
   if (violation) return { row: { id, status: "invalid", reason: JSON.stringify(violation) } };
   if (b.kompileShape(conv.text).applied.length !== 0) return { row: { id, status: "not-fixed-point" } };
   const marked = b.markFreeConstructors(b.wrapRewriteSides(b.addHasDomainValues(conv.text).text).text);
-  if (marked.applied.length || marked.left.length) {
-    return { row: { id, status: "hypothesis-left", reason: JSON.stringify({ applied: marked.applied, left: marked.left }) } };
+  if (!Array.isArray(conv.left)) throw new Error("the binding's kompileShape reports no `left`: use a build from main at FORMRW-3 (8dc4114cc6) or later");
+  const leftByShape = new Set(conv.left.map((l: any) => `${l.module}\u0000${l.symbol}\u0000${l.mark}`));
+  const left = marked.left.filter((l: any) => !leftByShape.has(`${l.module}\u0000${l.symbol}\u0000${l.mark}`));
+  if (marked.applied.length || left.length) {
+    return { row: { id, status: "hypothesis-left", reason: JSON.stringify({ applied: marked.applied, left }) } };
   }
+  // kompileShape's `readings` (FORMRW-5) are the readings of the text's attributes its additions
+  // take, by catalogue id: a symbol it leaves at a hooked sort gets the functional axiom its own
+  // functional{}() states only under kk:t397-functional-attribute-alone's default reading
+  // functional-axiom. The shaped text writes that reading as a sentence, so under t397's other
+  // reading it states an at-most the original text does not, and the control's strict end would
+  // lose t397's point; the conversion is a by-hand decision, as for `cites-t396-t397`.
+  if (!Array.isArray(conv.readings)) throw new Error("the binding's kompileShape reports no `readings`: use a build from main at FORMRW-5 (1f32d17cef) or later");
+  if (conv.readings.length > 0) return { row: { id, status: "takes-reading", readings: conv.readings } };
   // A control with several [[end]] blocks is several documents, some under READINGS other than
   // readings{}(); compare only checks the strict one, so it is left for a later pass.
   if ((end.end ?? []).length !== 1) return { row: { id, status: "multi-block" } };
@@ -148,6 +173,8 @@ function classify(id: string): { row: Row; text?: string } {
   // mark states: facts about functions, which a control may have left unwritten on purpose
   // (KK-EQ-TOTAL-ATTR's controls), so plan lists them for the argument's check. It over-lists: a
   // symbol the text already marks constructor{}() is listed too, since only added marks are seen.
+  // A candidate takes no reading (above), so no functional axiom of a symbol kompileShape leaves
+  // at a hooked sort reaches this list.
   const ctors = new Set(conv.applied.filter((a: any) => a.added === "constructor-mark").map((a: any) => a.symbol));
   const functionFacts = [...new Set(conv.applied
     .filter((a: any) => (a.added === "functional-axiom" && !ctors.has(a.symbol)) || /^(assoc|idem|unit)-axiom$/.test(a.added))

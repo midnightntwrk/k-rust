@@ -68,13 +68,18 @@ kore.k ends {k(b)} (krust krun of both kcompiles and answer.ts, READCTOR6); that
 request it passes up, f() then the residual itself (apply) and the premise b = f() undecided, is
 argued from those rules, not measured: a premise undecided from the start would answer the same. So
 k(b) stands (rule [t12-ctor-equation-undecided]), and the step rests on whether k(b) is k(a)'s element, on which the
-equation bears and which kore.k does not derive. The split gate counts the equation among the
-unread, and it applies k and a of the split's left side (rules [t423-condnf-ctor-combined] and
-[t423-condnf-unread]), so kore.k keeps the ticket there: unsupported("KK-WAVE0-L3-UNSTATED"), which
-FLOW.toml waives (krust krun of kdreadctor's kore.k and answer.ts, READCTOR6). Here the theory does
-not decide the fact (the two models of the step at k(b)), so the list a split would give is the
-default end; the ticket is the gate's promise kept (it may block where nothing decides, never splits
-where something could), not a guard against a wrong list. A request can come from such a premise only
+equation bears and which kore.k does not derive. Until UNSTG5 the split gate counted the equation
+among the unread, as it applies k and a of the split's left side (rules [t423-condnf-ctor-combined]
+and [t423-condnf-unread]), and kore.k kept the ticket unsupported("KK-WAVE0-L3-UNSTATED") there under
+a FLOW.toml waiver (READCTOR6). k-rust-a8's ruling of 2026-12-02 (UNSTG4 (4)) loosened the gate to
+the denotation test: a sentence that bears only on which branch's condition holds does not block the
+split. The equation is such a sentence: no other sentence, the start or the equation's own sides
+apply f, and no sentence states f's value, so it denies no model the other sentences leave (with f()
+empty it states nothing) and decides no fact that applies no f; it bears only on whether k(b) meets
+k(a), the split's condition, and each branch's steps apply k and a, never f, so no branch's own step
+applies it. kore.k reads it so (rule [t423-condnf-free-premise]), splits on the meet, and answers the
+[default_end] below (krust krun on mac-worker of kdunstg4 f9a1381fa6's kore.k and answer.ts --expect,
+UNSTG6); the waiver is gone. A request can come from such a premise only
 where no sentence fixes f()'s value (one that kore.k does not read makes f()'s value
 unsupported("KK-EQ-OFF-FORM") instead), so at a request the equation can bear on the fact and never
 decide it alone.

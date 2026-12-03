@@ -65,6 +65,7 @@ fn initial() -> Pattern {
 
 fn tests() -> [TestCase; 1] {
     [TestCase {
+        start_readings: Vec::new(),
         id: "bus".into(),
         initial_state: initial(),
         oracles: vec![
@@ -89,6 +90,7 @@ fn campaign<'a>(validator: &'a NativeValidator, tests: &'a [TestCase]) -> Campai
         module: "BUSLOG",
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time: NO_CLOCK,

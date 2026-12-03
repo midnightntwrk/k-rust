@@ -82,11 +82,6 @@ pub enum Line<'a> {
         /// The jobs' ceiling.
         ceiling: usize,
     },
-    /// `run`: a baseline ran on a job thread (in the order the jobs end).
-    BaselineOnJob {
-        /// Its program.
-        id: &'a str,
-    },
     /// `run`: a program's baseline row is decided, in corpus order.
     BaselineRow {
         /// Its place, from 0.
@@ -234,7 +229,6 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
             "run: {} to run live, up to {ceiling} at once",
             plural(queued, "baseline"),
         ),
-        Line::BaselineOnJob { id } => format!("run: baseline of `{id}` ran on a job thread"),
         Line::BaselineRow {
             position,
             count,
@@ -326,8 +320,21 @@ pub fn say(sink: Sink<'_>, line: Line<'_>) {
 
 /// Whether `KINK_FLOW_PROGRESS` is set to anything but empty or `0`: stderr progress lines
 /// without `--progress`.
-pub(crate) fn progress_enabled() -> bool {
+fn progress_enabled() -> bool {
     std::env::var_os("KINK_FLOW_PROGRESS").is_some_and(|v| !v.is_empty() && v != "0")
+}
+
+/// `work` given `sink`; without one, given a sink that prints to stderr where
+/// `KINK_FLOW_PROGRESS` is set (to anything but empty or `0`), or no sink. It gives back only
+/// what `work` returned, so the variable decides which lines print and nothing else.
+pub(crate) fn with_env_sink<R>(sink: Sink<'_>, work: impl FnOnce(Sink<'_>) -> R) -> R {
+    match sink {
+        Some(sink) => work(Some(sink)),
+        None if progress_enabled() => {
+            work(Some(&|text: &str| eprintln!("kink-flow progress: {text}")))
+        }
+        None => work(None),
+    }
 }
 
 /// `work` (a live definition baseline of program `id`), with a line on stderr when it starts and

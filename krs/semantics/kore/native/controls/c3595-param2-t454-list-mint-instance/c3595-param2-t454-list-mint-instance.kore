@@ -1,0 +1,32 @@
+[]
+module C3595-PARAM2-T454-LIST-MINT-INSTANCE
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; L is List's domain by its sort hook, its element el at KItem;
+  // M is MInt by its sort hook, at one parameter; each width sort's name and nat write one numeral
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort8{} [nat{}("8")]
+  sort Sort64{} [nat{}("64")]
+  // q and k are constructors
+  symbol Lblq{}(SortKItem{}, SortKItem{}, SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el and nil are LIST.concat, LIST.element and LIST.unit by their hooks
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  // gm and um are LIST.getMInt and LIST.updateMInt by their hooks, each declared at one sort parameter
+  // as the library declares them, function and not total (domains.md:969, 979)
+  hooked-symbol Lblgm{W}(SortL{}, SortM{W}) : SortKItem{} [function{}(), hook{}("LIST.getMInt")]
+  hooked-symbol Lblum{W}(SortL{}, SortM{W}, SortKItem{}) : SortL{} [function{}(), hook{}("LIST.updateMInt")]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblq{}(K0:SortKItem{}, K1:SortKItem{}, K2:SortL{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblq{}(X0:SortKItem{}, X1:SortKItem{}, X2:SortL{}), Lblq{}(Y0:SortKItem{}, Y1:SortKItem{}, Y2:SortL{})), Lblq{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortKItem{}}(X1:SortKItem{}, Y1:SortKItem{}), \and{SortL{}}(X2:SortL{}, Y2:SortL{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortKItem{}, \exists{SortS{}}(X1:SortKItem{}, \exists{SortS{}}(X2:SortL{}, Lblq{}(X0:SortKItem{}, X1:SortKItem{}, X2:SortL{})))), \bottom{SortS{}}()) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblnil{}())) [functional{}()]
+endmodule []

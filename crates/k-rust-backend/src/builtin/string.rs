@@ -21,13 +21,14 @@ use crate::{
     },
 };
 
-/// The application a `STRING` hook evaluates, beyond its arguments: its declared result sort,
-/// the declarations of the definition it belongs to, and whether its symbol is declared `total`.
+/// The application a `STRING` hook evaluates, beyond its arguments: its declared result sort and
+/// the declarations of the definition it belongs to. Whether its symbol is declared `total` is
+/// the application's scope's (`super::declared_total`), read only at the step whose answer
+/// depends on it.
 #[derive(Clone, Copy)]
 pub(super) struct Declaration<'a> {
     pub(super) result_sort: Option<&'a Sort>,
     pub(super) facts: Option<&'a dyn DeclarationFacts<Sort = Sort>>,
-    pub(super) total: bool,
 }
 
 pub(super) fn evaluate(
@@ -77,7 +78,18 @@ fn compare(
     // defined. The application is strict; the caller states the argument's definedness
     // (`simplify::hook_argument_definedness`). A domain value is read below instead: a payload
     // that is not UTF-8 is no `String` value, so no comparison of it is evaluated.
-    if arguments[0] == arguments[1] && !matches!(arguments[0].kind(), TermKind::DomainValue { .. })
+    //
+    // That value is the comparison's only where the term denotes one string, since the
+    // application compares each string the term denotes with each: a variable does, and a term
+    // in which no count rests on a reading. Where the term holds a constructor no written
+    // sentence states one value of, or a hookless literal, it denotes one string only under
+    // kk:t400-ctor-functional's `one-value`, or kk:t440-hookless-token-dv's sentence (b) (ruling
+    // a8, which sites ask t400 (3')), asked here where the value rests on it
+    // ([`Term::at_most_one_element_read`]); not read, the comparison is left to the reading
+    // below, which evaluates no such term.
+    if arguments[0] == arguments[1]
+        && !matches!(arguments[0].kind(), TermKind::DomainValue { .. })
+        && arguments[0].at_most_one_element_read()
     {
         return Ok(BuiltinResult::Value(bool_term(comparison(&[], &[]))));
     }
@@ -889,8 +901,10 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))))
 }
 
-/// The token's code points as a `String`. A `Bytes` payload holds one byte per code point, every
-/// other payload their UTF-8 (`kore::string::LiteralEncoding`).
+/// The token's code points as a `String`. A payload stores them in the encoding of its sort's
+/// name (`kore::string::LiteralEncoding::of_domain_value`): one byte per code point at
+/// `SortBytes`, their UTF-8 at every other name, a sort hooked `BYTES.Bytes` under another name
+/// included. So the encoding is read off the name here, not the hook.
 fn token_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.token2string", arguments, 1)?;
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
@@ -935,7 +949,7 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
     let (Some(result_sort), Some(facts)) = (declaration.result_sort, declaration.facts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let names_no_element = || names_no_element(&arguments[0], declaration.total);
+    let names_no_element = || names_no_element(&arguments[0]);
     let Some(kind) = facts.domain_kind(result_sort) else {
         // A closed sort with domain values and no kind is a sort hooked `MINT.MInt` that names no
         // width, so no text is a literal of it. A sort whose argument is still a sort variable
@@ -979,23 +993,33 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
         Err(TextRejection::HooklessParametricSort) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
+        // A format with a field of 1 is no size bound: the backend reads no value of it, as every
+        // Float hook at it is refused (`builtin::float`), so the application is unsupported.
+        Err(TextRejection::BeyondBound(DomainValueBound::FloatFormat)) => Ok(
+            BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+                detail: format!(
+                    "String2Token of {} at {}: the backend does not compute a Float format whose \
+                     precision or exponent-bits field is 1",
+                    described_text(text),
+                    externalize::sort(result_sort),
+                ),
+            }),
+        ),
         Err(TextRejection::BeyondBound(bound)) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ResultTooLarge {
                 detail: format!(
-                    "String2Token of {}: the value it names at {} is beyond a bound of the \
-                     backend: {}",
+                    "String2Token of {}: the value it names at {} is beyond a resource bound of \
+                     the build: {}",
                     described_text(text),
                     externalize::sort(result_sort),
                     match bound {
                         DomainValueBound::MIntResidue { .. } =>
                             "its canonical text is beyond the bound on the integers the backend \
                              computes",
-                        DomainValueBound::FloatCanonicalText { .. } =>
+                        DomainValueBound::FloatCanonicalText { .. }
+                        | DomainValueBound::FloatFormat =>
                             "its canonical text, the exact decimal of the Float value it rounds \
                              to, is beyond MAX_FLOAT_CANONICAL_BITS",
-                        DomainValueBound::FloatFormat =>
-                            "the backend does not compute a Float format whose precision or \
-                             exponent-bits field is 1",
                     }
                 ),
             },
@@ -1035,13 +1059,11 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
 /// answer is settled before the point is asked (every refusal of [`string_to_token`] is decided
 /// first), so nothing asked here is undone. Under `no-model` or `rest`, named for a run, krust
 /// computes nothing here (`None`).
-fn names_no_element(at: &Term, total: bool) -> HookResult<BuiltinResult> {
+///
+/// The declaration is read only by [`super::at_open_point`], where the result depends on it;
+/// nothing here asks it ahead of that (where it rests on `functional{}()` alone, kk:t397).
+fn names_no_element(at: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, UNNAMED_ELEMENT, chosen_reading};
-    debug_assert_eq!(
-        total,
-        super::declared_total(),
-        "String2Token's declaration is the application's"
-    );
     let point = OpenPoint::STRING_TO_TOKEN_NO_ELEMENT;
     let reading = chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
@@ -1106,16 +1128,19 @@ fn saturating_i64(value: &BigInt) -> i64 {
     })
 }
 
-/// A `String` domain value's code points, stored as UTF-8 (`kore::string::LiteralEncoding`).
-/// Every reader stores them so; a payload built otherwise is not a `String` value these hooks
-/// evaluate.
+/// A `String` domain value's code points, stored as UTF-8 (`kore::string::LiteralEncoding`), at
+/// every sort the definition under evaluation hooks `STRING.String` (kk:t405-hook-attribute D:
+/// such a sort is the Strings whatever its name, `super::reads_as_builtin`, as for Int and
+/// Float). Every reader stores them so; a payload built otherwise is not a `String` value these
+/// hooks evaluate.
 pub(super) fn read_string(term: &Term) -> Option<&str> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
-    sort.is_builtin(BuiltinSort::String)
-        .then(|| value.as_utf8().ok())
-        .flatten()
+    if !super::reads_as_builtin(sort, BuiltinSort::String, DomainKind::String) {
+        return None;
+    }
+    value.as_utf8().ok()
 }
 
 fn string_term(value: impl AsRef<str>) -> Term {
@@ -1125,6 +1150,41 @@ fn string_term(value: impl AsRef<str>) -> Term {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A `String` term compared with itself takes the comparison's value at equal operands only
+    /// where it denotes one string (ruling a8, which sites ask t400 (3')). A variable does in
+    /// every reading: no scope stops or records. A constructor application of sort `String`
+    /// whose one value no written sentence states does only under kk:t400-ctor-functional's
+    /// `one-value`: a strict run stops at it and leaves the comparison unevaluated, a
+    /// default-mode run takes the value and records the reading. The contrast differs only in
+    /// the compared term.
+    #[test]
+    fn a_string_term_compared_with_itself_asks_the_count_unless_it_denotes_one_string() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        use crate::term::{Symbol, Variable};
+        let string = Sort::builtin(BuiltinSort::String);
+        let symbol = std::sync::Arc::new(Symbol::constructor("c", vec![], string));
+        let constant = Term::application(symbol, vec![], vec![]);
+        let variable = Term::variable(Variable::new("S", string));
+        let le = |term: &Term| evaluate("STRING.le", vec![term.clone(), term.clone()]);
+        let truth = BuiltinResult::Value(bool_term(true));
+        {
+            let stops = crate::open_point::stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(le(&variable), truth);
+            assert_eq!(crate::open_point::stopped_since(&stops), None);
+            assert_eq!(le(&constant), BuiltinResult::NotApplicable);
+            assert_eq!(
+                crate::open_point::stopped_since(&stops),
+                Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+            );
+        }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(le(&variable), truth);
+        assert!(scope.readings().is_empty());
+        assert_eq!(le(&constant), truth);
+        assert_eq!(scope.readings(), [ONE_VALUE]);
+    }
 
     fn evaluate(hook: &str, arguments: Vec<Term>) -> BuiltinResult {
         super::evaluate(hook, &arguments, declared(None)).unwrap()
@@ -1142,12 +1202,12 @@ mod tests {
         result
     }
 
-    /// An application declared at `result_sort`, outside any definition, not `total`.
+    /// An application declared at `result_sort`, outside any definition (outside an
+    /// application's scope, so not `total`).
     fn declared(result_sort: Option<&Sort>) -> Declaration<'_> {
         Declaration {
             result_sort,
             facts: None,
-            total: false,
         }
     }
 
@@ -1791,11 +1851,8 @@ mod tests {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
         use crate::open_point::{OpenPoint, ReadingMode};
         let stated = BuiltinResult::Bottom(Undefinedness::Stated);
-        let total = Declaration {
-            result_sort: None,
-            facts: None,
-            total: true,
-        };
+        // Declared `total` by the application's scope each case enters (`Application::enter`).
+        let total = declared(None);
         let off: Vec<(&str, Term)> = vec![
             ("STRING.ord", string_term("ab")),
             ("STRING.ord", string_term("")),
@@ -2762,5 +2819,67 @@ mod tests {
                 "{text:?}"
             );
         }
+    }
+
+    /// A definition whose Strings are the sort `SortS`, hooked `STRING.String`, with no sort
+    /// named `SortString`.
+    const RENAMED_STRING: &str = r#"[]
+module MAIN
+  hooked-sort SortS{} [hook{}("STRING.String"), hasDomainValues{}()]
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortK{} []
+  hooked-symbol concat{}(SortS{}, SortS{}) : SortS{} [function{}(), total{}(), hook{}("STRING.concat")]
+  hooked-symbol length{}(SortS{}) : SortInt{} [function{}(), total{}(), hook{}("STRING.length")]
+  hooked-symbol log{}(SortS{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString")]
+endmodule []"#;
+
+    /// kk:t405-hook-attribute D: a sort hooked `STRING.String` is the Strings whatever it is
+    /// named. The `STRING` hooks read a `\dv` of `SortS` as the code points it writes and give
+    /// their value at the application's declared sort, and `IO.logString` logs it. Before the
+    /// readers keyed on the hook each application was left unevaluated (not applicable).
+    #[test]
+    fn string_hooks_read_and_write_a_string_sort_of_another_name() {
+        use crate::evaluation::EvaluationMode;
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        let syntax = parse_definition(RENAMED_STRING).expect("the definition parses");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads");
+        let term = |pattern: &str| {
+            definition
+                .internalize_term(&parse_pattern(pattern).expect("the pattern parses"), &[])
+                .unwrap_or_else(|error| panic!("{pattern}: {error}"))
+        };
+        let s = |text: &str| term(&format!(r#"\dv{{SortS{{}}}}("{text}")"#));
+        let evaluate = |hook: &str, arguments: Vec<Term>, result: Sort| {
+            match super::super::evaluate_declared(
+                hook,
+                &arguments,
+                &result,
+                true,
+                &definition,
+                EvaluationMode::Execution,
+                None,
+            ) {
+                Ok(Ok(result)) => result,
+                Ok(Err(failure)) => panic!("{hook}: {failure:?}"),
+                Err(stop) => panic!("{hook}: stopped: {stop:?}"),
+            }
+        };
+        assert_eq!(
+            evaluate("STRING.concat", vec![s("ab"), s("é")], Sort::simple("SortS")),
+            BuiltinResult::Value(s("abé"))
+        );
+        assert_eq!(
+            evaluate("STRING.length", vec![s("aé")], Sort::builtin(BuiltinSort::Int)),
+            BuiltinResult::Value(int_term(2.into()))
+        );
+        // `IO.logString` is no hook `evaluate_declared` takes: its reader, in the definition's
+        // sort scope as the evaluation entry opens one.
+        let _sorts = super::super::HookSorts::enter(Some(definition.sort_table()));
+        assert_eq!(
+            super::super::io_log_string(&[s("hé")]).expect("a log"),
+            BuiltinResult::Effect(super::super::BuiltinEffect::UserLog("hé".into()))
+        );
     }
 }

@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control
+# c4242-h2none3-t177-bytes-get-past-end-written-one-value (README.md, "Controls"): the module whose theory
+# is read, the end, and the argument for it from the entries' rulings. Written by hand (lane H2NONE3,
+# c306-bytesslice-t450-memset-value's frame with BYTES.get past the end and get's one-value sentence
+# written, as c4210-h2none-t31-div-zero-written-one-value does for tdiv); it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4242-H2NONE3-T177-BYTES-GET-PAST-END-WRITTEN-ONE-VALUE"
+argument = '''
+The text: B a sort hooked BYTES.Bytes, N one hooked INT.Int, E a plain sort with the one constructor
+bigEndianBytes; i2b declared total with hook{}("BYTES.int2bytes") and its one-value sentence; get from
+B, N to N declared function{}() and hook{}("BYTES.get"), and get's one-value sentence written, \exists
+Val. Val = get(K0, K1) at every K0 of B and K1 of N; go and c(N) constructors, each one element, apart.
+go's one rewrite axiom is go => c(get(i2b(2, 0, bigEndianBytes), 5)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+i2b(2, 0, bigEndianBytes) is two bytes, each 0 (Int2Bytes, its one value by its written sentence and
+K's sentence of the operation). Two written facts about get of it at 5. (1) The hook: get is BYTES.get
+(kk:t405-hook-attribute [ruling] (A)), and where K's text states the operation has no value, the
+production has none there (its (B)); K's text states that a Bytes is read only at a valid index, 0 up to
+its length less one (kk:t177-bytes-valid-index, settled), and 5 is past a length of 2. So the
+application is the empty set. (2) The written one-value sentence: it is exactly one element of N
+(introduction-to-matching-logic.tex:960-964).
+No subset of N's carrier is both empty and one element, so the text has no model, by the model
+definition alone (tex:704-713): kk:t836-written-facts-no-denotation's construct, its clause (c), widened
+by k-rust-a8's CHRREC ruling of 2026-12-01 to a hook's stated no value beside a one-value sentence. The
+end names t836. The text is not silent there, so kk:t296-total-silent-hook's point does not reach it. No
+reading of an unsettled entry is used, so the strict end is the no model. kore.k reads it at rule
+t177-get-stated-no-value (h2NoneStated) and rule t836-hook-no-value-no-model.
+What this control kills. t177-get-stated-unread: the site read as the unsorted no value (h2None), the
+application empty whatever the text writes of get's one value, go's rule applied with no successor
+(kk:t03-applied-rule-blocks's decided default applied-blocks), {}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

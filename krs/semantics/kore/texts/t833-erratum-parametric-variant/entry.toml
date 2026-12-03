@@ -1,0 +1,52 @@
+id = "t833-erratum-parametric-variant"
+kind = "text"
+family = "attributes"
+subject = "A hand-written KORE text holding a sentence of kk:t100-ctor-unit [ruling.kore] (4)'s erratum form but for a sort parameter its pattern does not use, axiom{R} in place of axiom{}: the parametric variant t100 (4) puts outside its form and leaves to an entry of its own. Whether the text is valid, what the sentence states, and what the text's theory is beside the unit law at the same symbol."
+rests_on = ["kk:t100-ctor-unit"]
+
+[text]
+files = ["t833-erratum-parametric-variant.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) The text is valid. Definition condition 1 asks that every sort variable a sentence uses appear in its sort variable list, and that the list hold no name twice. The sentence at t833-erratum-parametric-variant.kore:13 lists R and uses no sort variable, so it meets both; no condition asks that a listed variable be used.
+(2) What the sentence states: its pattern, as the same sentence with an empty list would. A sentence with sort variables stands for its instances, one at each assignment of sorts to its variables, as the matching logic text uses its parametric sentences, schemas "for all sorts". R occurs nowhere in the pattern, so every instance is the pattern itself, and the text has at least one sort, so there is at least one instance: axiom{R} P states P. Here P is kk:t100-ctor-unit [ruling.kore] (4)(b)'s pattern, plus's no confusion with itself.
+(3) It is no erratum, and stays in the theory. kk:t100-ctor-unit [ruling.kore] (4) states its form with no sort parameters and says that a parametric variant "is outside the form: it is not this erratum, the form is never extended to it by analogy". An erratum leaves the theory only by its entry's exact form (t100 (4): "A convention's scope is no route by which a written sentence leaves the theory; an erratum is one"), and no other erratum form is of this sentence (kk:t35-set-concat-overlap's idempotency axiom of _Set_, kk:t446-cell-collection-nojunk-erratum's no-junk axiom). So the sentence is a fact of the text, read as written, as kk:t100-ctor-unit (4) reads a sentence of another form that states the negation of the unit law.
+(4) This text has no model. The unit law at plus with .E is a convention keyed on unit{}() (kk:t100-ctor-unit [ruling.kore] (2)): plus(K, .E) = K and plus(.E, K) = K, K an element variable. Take an element x1 of x and an element e of .E (each has at least one, :8 and :7), and plus has at least one value at (x1, e) and at (e, x1) (:9). x1 is no element of .E (:11). plus(x1, e) is within plus(x1, .E), a symbol's application to a set being the union of its applications to the set's elements, and plus(x1, .E) is {x1} by the right unit law, so plus(x1, e) is {x1}; by the left unit law plus(e, x1) is {x1}. The sentence at X0 = x1, X1 = e, Y0 = e, Y1 = x1 puts their conjunction {x1} within plus(x1 and e, e and x1), plus applied to the empty set, which is empty. No model holds that. The steps use only the at-least-one part of the written one-value axioms, so no reading of kk:t400-ctor-functional bears.
+(5) The class. An axiom whose sort variable list holds variables its pattern does not use states its pattern, whatever that pattern is. Where the pattern is of kk:t100-ctor-unit [ruling.kore] (4)'s form, (a) or (b), at a symbol with unit{}(e()), it stays as the fact it states. Beside the unit law, that fact leaves the text no model where (4)'s steps have an element to start from, and not otherwise. At (4)(b)'s variant the steps need an element y of c's sort that is no element of e (here x1, by :11): c(y, e1) and c(e1, y) are both {y} for an element e1 of e, and the sentence puts {y} within c applied to the empty set. Where nothing gives the sort such an element, the variant and the unit law alone have a model, the sort of e's one element with c(e1, e1) = {e1}, and this entry states no no model there. At (4)(a)'s variant, c and d apart, the steps need an element y of some application of d: c(y, e1) is {y}, so the conjunction of c(X0, X1) and that application of d at X0 = y, X1 = e1 is not empty, against the sentence (here d is x and y is x1, an element of x by :8); where no application of d has an element, the variant holds and this entry states no no model. Not ruled here: a parametric variant whose pattern uses its sort variable (a connective or a symbol applied at R), which is no instance-by-instance copy of a sentence with an empty list.
+(6) Aliases: as expanded. The tests of (3) and (5), whether a sentence's pattern is of kk:t100-ctor-unit [ruling.kore] (4)'s form and whether it uses a sort variable of its list, read the sentence with each alias application replaced by what it denotes, the alias's right side at the instance its sort arguments write with the arguments in place of its variables (kk:t480-alias-sort-instance (2)), not the sentence as written. So an alias application whose right side writes none of the alias's sort parameters, applied at R, leaves no R in the expansion, and a sentence whose expansion is of the form is of it. Not ruled here: an application whose denotation no entry gives (kk:t480-alias-sort-instance (4), a binder of the right side that captures a name free in an argument; kk:t481-recursive-alias, an alias reached again in its own right side).'''
+reason = '''(1) Validity. kore-syntax.md:303-305 states definition condition 1 of every sentence; a sort is a sort variable or a sort constructor applied to sort parameters (kore-syntax.md:142), so R, listed and unused, is a sort variable that no occurrence in the sentence names.
+(2) The instances. KORE's text says no more of a sentence's sort variables than condition 1; the matching logic text, which KORE's sentences are read in, writes its parametric sentences as "schemas parametric in the sorts", an axiom schema holding "for all sorts" (introduction-to-matching-logic.tex:1521, 1541): a schema stands for its instances. An instance substitutes sorts for the variables; with none occurring, each instance is the pattern unchanged, and a set of patterns holding one pattern several times holds it once.
+(3) The erratum's form. kk:t100-ctor-unit [ruling.kore] (4) fixes its form "explicitly", sort parameters included, and names the parametric variant as a point this entry rules. A reading under which the variant is left out as the erratum would extend the form by the analogy t100 forbids; a reading under which it states nothing would contradict (2). Neither has a sentence behind it, so neither is a reading.
+(4) The no model. kk:t100-ctor-unit [ruling.kore] (3) gives the steps at its own errata with one-element constants; (4) of the statement repeats them at elements x1 and e, so that they hold whether the one-value axioms bound the count or give only its at-least part (introduction-to-matching-logic.tex:704-715 for the pointwise extension; :1017-1027 at t100 (3) for a conjunction of elements).
+(5) Aliases. An alias sentence defines its application by := as its right side (kore-syntax.md:271), and an application in a sentence denotes that right side at its instance (kk:t480-alias-sort-instance (2)): an alias is a definitional abbreviation, and a sentence holding one states what the sentence with it expanded states. Neither kk:t100-ctor-unit [ruling.kore] (4) nor this entry speaks of aliases. t100 (4)'s "exact form", its "matched up to their renaming" and "the sentence is the form" fix the shape a sentence must have, the order of its conjuncts and inner pairs and its sort parameters, and set its own attributes aside; none of them says whether the sentence compared is the one written or the one its abbreviations stand for. A test that read only the written sentence would tell apart two sentences that state the same pattern by how they spell it, and no sentence grounds that, so the test reads the expansion.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:303-305 (K 7.1.337)"
+quote = '''1.  In any sentence,
+    a. every sort variable used in the sentence appears in the sort variable list;
+    b. the sort variable list contains only distinct sort variable names (without duplicates).'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:142 (K 7.1.337)"
+quote = "A sort is either a _sort variable_ or a _sort constructor_ applied to a list of _sort parameters_."
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1521-1522 (K 7.1.337)"
+quote = '''However, they are defined as schemas parametric in the sorts of their
+hole and result, respectively, and their application is controlled by'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1541 (K 7.1.337)"
+quote = '''& \textrm{axiom schema for identity contexts, for all sorts $s$}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-715 (K 7.1.337)"
+quote = '''and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$. ... We tacitly use the same notation $\sigma_M$ for its extension to argument sets,'''

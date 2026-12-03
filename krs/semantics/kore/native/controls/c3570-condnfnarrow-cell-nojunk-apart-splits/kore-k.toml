@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. Sorts S, Cmd, YCell and YL; YL hooked LIST.List with the attributes concat, element and
+#   unit, its element yel declared at (YCell); the cells y : Cmd -> YCell and ys : YL -> S, declared
+#   with cell{}() alone; yunit, yel and ycat declared with function{}() and the LIST hooks, as kompile
+#   writes a List cell collection's (kk:t813-list-cell-collection [ruling.kore] (1)); constants go and
+#   done of Cmd carrying constructor{}() and functional{}(), z and w of YL and q of S carrying none; the
+#   one-value axioms of go, done, z, w, q and of every y- and ys-term; the apart axioms
+#   \not(\and(go, done)) and \not(\and(ys(X0), q)); the no-junk sentences kompile writes at Cmd,
+#   \or{Cmd}(done, go, \bottom), and at YCell, \or{YCell}(\exists X0:Cmd. y(X0), \bottom) (t813
+#   kore.txt:212, 226); and the rewrite axiom ys(w) => q. The start is ys(z). No sentence is written at
+#   YL but the one-value axioms of z and w, and none relates YL's elements to YCell's.
+#   The two no-junk sentences. Cmd's makes every element of Cmd go or done; with go apart from done
+#   and each one element, Cmd has exactly two elements. YCell's makes every element of YCell some
+#   y(c), c in Cmd; y has one value at every argument, so YCell has one or two elements. Both hold in a
+#   model (Cmd = {go, done}, YCell = {y(go), y(done)}), whatever S and YL are, and neither names ys, z,
+#   w or q, nor a sort of theirs, nor a symbol or sort a sentence about those names: they bound Cmd and
+#   YCell, which no sentence connects to S or YL, and no LIST symbol is applied in the run, so no reading
+#   of kk:t207-hook-result-sort bears on the step. Under kk:t396-ctor-attribute-alone's readings go and
+#   done are at most Cmd's constructors, whose no junk is Cmd's written one: no reading parts the step.
+#   The step at ys(z). ys(z) is one element (ys's and z's one-value axioms). Whether ys(w)'s rule applies
+#   at that element is whether it is ys(w)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). No
+#   sentence states it: ys carries no constructor{}() or injective{}(), and no sentence names z against
+#   w. In the model where ys maps every element of YL to one element and z, w are two elements, ys(z)
+#   is ys(w)'s and steps to q; in the model where ys is one to one, it is not, and ys(z) is final; Cmd
+#   and YCell are the two- and one-or-two-element sets above in both. q is final in every model: q is
+#   apart from every ys-term (written), the one rule's left side. So whether ys(z) is ys(w)'s element
+#   is a fact the theory does not state (kk:t423-unstated-fact-conditional-end (6)(ii)), the facts
+#   beside it written (t423 (7)), and under kk:t400-ctor-functional's default one-value the end is one
+#   conditioned list (../SCHEMA.md 2.3, CONDNF): ys(z) cut by ys(w); and q under the predicate
+#   \ceil(\and(ys(w), ys(z))).
+#   t400's point: z, w, q, ys and y carry no attribute its reader's test excludes ([ruling.kore] (3)), so
+#   it selects them. Under at-least-one the at-most part of each written one-value axiom is an erratum
+#   ((1), (4)), t423 (7)'s limit is met, and no end of t423 (5)'s kind is stated, so the strict end is
+#   open on t400, as at native/controls/c2774-listcell-t446-list-nojunk-dropped. In default mode the
+#   end is the conditioned list, the [default_end] below.
+#   What this control pins. kore.k reads neither no-junk sentence. Before CONDNFNARROW its split gate
+#   counted both as bearing (rule [t423-condnf-unread]): its closed set takes the read one-value axioms'
+#   sort variable R as a sort, so ys's one-value axiom brings R in, and every other one-value axiom,
+#   y's and go's among them, meets it there and brings YCell and Cmd in; kore.k answered the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of main's kore.k at 48fa2b691f, measured). Rule
+#   [t423-condnf-nojunk-apart] sets each aside: it meets nothing of the element closure, which takes no
+#   predicate's sort variable, and it has a base (go, a valued nullary symbol at Cmd; y, valued, at
+#   Cmd, which go grounds), and no over-count (CONDNFNARROW2, rule [t423-condnf-nojunk-count]: go and
+#   done are the only symbols at Cmd and y the only one at YCell, each a generator of its sort's
+#   sentence, and neither sort is hooked or has a sort below it), so it bears neither through the
+#   fact's sorts nor through no model. The split is taken and kore.k answers the conditioned list.
+
+[inputs]
+DEF = { "$file" = "c3570-condnfnarrow-cell-nojunk-apart-splits.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3570-CONDNFNARROW-CELL-NOJUNK-APART-SPLITS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblys\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblys\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblys\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblys\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

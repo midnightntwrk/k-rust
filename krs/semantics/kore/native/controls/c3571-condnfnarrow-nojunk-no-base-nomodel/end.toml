@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c3571-condnfnarrow-nojunk-no-base-nomodel (README.md,
+# "Controls"; CONDNFNARROW, k-rust-a8's ruling of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file. c3570's text without its no-junk
+# sentences at Cmd and YCell, with a sort E and a no-junk sentence at E with no generator: the near
+# miss of rule [t423-condnf-nojunk-apart].
+module = "C3571-CONDNFNARROW-NOJUNK-NO-BASE-NOMODEL"
+argument = '''
+The text. native/controls/c3570-condnfnarrow-cell-nojunk-apart-splits's text without its two no-junk
+sentences (at Cmd and at YCell), with one more sort E, at which no symbol is declared, and one more
+sentence, axiom{} \or{E}(\bottom{E}()) [constructor{}()], a no-junk sentence at E whose disjunction
+holds no generator. The start is ys(z).
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3); at any number of
+operands, the one-operand \or here its operand, kk:t745-propositional-connectives-quantifiers (3)(a),
+settled), so \or{E}(\bottom{E}())
+denotes the empty set at every valuation, and an axiom holds in a model only where it denotes the whole
+carrier: E's carrier would be empty. Every carrier of a model is non-empty
+(kk:t192-sort-no-constructor (1), settled; introduction-to-matching-logic.tex:704-707). So no model
+satisfies the sentence, whatever the other sentences, and under every reading of every entry: the end
+is nomodel, by t192 (1). The sentence names no symbol of the run and is at no sort of its terms; it
+bears on the run's end only by leaving the text no model. Without it the text is c2774's without the
+sentence at YL, whose end is c3570's conditioned list.
+What kore.k answers. kore.k reads no sentence of this form and does not decide that the text has no
+model. Its split gate (rule [t423-condnf-nojunk-apart]) finds the sentence at E apart from the fact's
+element closure and with no base among its disjuncts (none is a generator), so it holds it as bearing
+and the ticket stands: kore.k answers the interim unsupported("KK-WAVE0-L3-UNSTATED"), which is not
+this end (FLOW.toml's waiver). Before CONDNFNARROW the gate's set, closed over the read sentences, met
+nothing of E (no one-value axiom is written at E, so the one-value axioms' sort variable R does not
+bring E in, and no other sentence is unread), the sentence was let through, and kore.k took the split
+and answered c3570's conditioned list, a value at a text with no model (krust krun of main's kore.k at
+48fa2b691f and answer.ts, measured). Since UNSTG1 kore.k decides the no model by meaning, with the
+other whole-text no-model checks before any step (rule [t192-nojunk-empty]: a written no-junk
+sentence whose disjuncts are all \bottom), and answers this end (krust 48414cea98 krun on
+mac-worker, answer.ts); the gate is no longer reached here.
+What this control kills. The mutation t423-condnf-nojunk-base-dropped (MUTATIONS.toml) sets aside
+every no-junk sentence apart from the closure, base or none: here it takes the split and answers
+c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where the end is no
+model. Since UNSTG1 the whole-text check answers nomodel before the gate is asked, under the
+mutation too, so this control no longer kills it (FLOW.toml's mutation waiver: survivor, needs
+killer).
+'''
+
+[[end]]
+nomodel = ["kk:t192-sort-no-constructor"]

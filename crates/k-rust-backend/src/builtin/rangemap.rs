@@ -9,8 +9,12 @@
 //! application of those three symbols, its normal form, and each hook here reads such a
 //! term when it is ground, its bounds Int domain values (as `KItem`s) and its value comparisons
 //! decided, as the disjoint ranges it binds ([`read`]). Any other argument (a variable, a bound
-//! of another sort, a value whose equality with a neighbour's is not decided where it matters)
-//! leaves the application unevaluated (`NotApplicable`), as a symbolic argument does.
+//! not known to be an Int or no Int, a value whose equality with a neighbour's is not decided
+//! where it matters) leaves the application unevaluated (`NotApplicable`), as a symbolic argument
+//! does. A bound or a key known to be no Int ([`no_int`]) is answered by
+//! kk:t806-rangemap-non-int-arguments (settled): `elementRng`, `updateRng`, `removeRng` at a pair
+//! with such a bound, and `lookup` at such a key, have no value; at such a key `lookupOrDefault`
+//! gives its default and `in_keys` is false.
 //!
 //! The hooks a run may read a value from here are the observers whose result is no range map:
 //! `lookup`, `lookupOrDefault`, `in_keys`, `find_range`, `size`, `inclusion`, `choice`, `keys`,
@@ -131,11 +135,11 @@ pub(super) fn evaluate(
         "RANGEMAP.difference" => built(difference, 2),
         "RANGEMAP.updateAll" => built(update_all, 2),
         "RANGEMAP.unit" => unit(arguments),
-        "RANGEMAP.elementRng" => element(arguments),
+        "RANGEMAP.elementRng" => element(arguments, sorts),
         "RANGEMAP.concat" => concat(arguments),
-        "RANGEMAP.lookup" => lookup(arguments),
-        "RANGEMAP.lookupOrDefault" => lookup_or_default(arguments),
-        "RANGEMAP.in_keys" => in_keys(arguments),
+        "RANGEMAP.lookup" => lookup(arguments, sorts),
+        "RANGEMAP.lookupOrDefault" => lookup_or_default(arguments, sorts),
+        "RANGEMAP.in_keys" => in_keys(arguments, sorts),
         "RANGEMAP.find_range" => find_range(arguments, sorts),
         "RANGEMAP.size" => size(arguments, sorts),
         "RANGEMAP.inclusion" => inclusion(arguments, sorts),
@@ -198,6 +202,51 @@ fn int_key(term: &Term) -> Option<BigInt> {
         TermKind::Injection { term: inner, .. } => read_int(inner),
         _ => read_int(term),
     }
+}
+
+/// Whether a key or a bound written as a `KItem` is known to be no Int: a domain value, or its
+/// injection, at a sort the definition gives a builtin domain other than `Int` by its hook and
+/// that shares no subsort with any sort of `Int`'s kind (`super::domain_apart_from_int`).
+/// Injections of two sorts with no common subsort share no element
+/// (kk:t401-inj-ctor-distinct (2)), so such a `KItem` is the injection of no Int. A hookless
+/// literal, whose element is a reading's (kk:t440-hookless-token-dv), a variable, an application
+/// and every term without the sort graph are not known so.
+fn no_int(term: &Term, sorts: Option<&SortGraph>) -> bool {
+    let Some(sorts) = sorts else {
+        return false;
+    };
+    let value = match term.kind() {
+        TermKind::Injection { term: inner, .. } => inner,
+        _ => term,
+    };
+    if value.attributes().holds_hookless_literal() {
+        return false;
+    }
+    let TermKind::DomainValue { sort, .. } = value.kind() else {
+        return false;
+    };
+    super::domain_apart_from_int(sort, sorts)
+}
+
+/// Whether `range` is a written pair `[A, B)`, the constructor application of two values that
+/// [`written_range`] reads, one of whose bounds is known to be no Int ([`no_int`]). Such a pair
+/// is no range of a range map: it denotes no set of Int keys, empty or not
+/// (kk:t806-rangemap-non-int-arguments, settled), and `elementRng`, `updateRng` and `removeRng`
+/// have no value at it, whatever the other bound.
+fn non_int_range(range: &Term, sorts: Option<&SortGraph>) -> bool {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = range.kind()
+    else {
+        return false;
+    };
+    if symbol.attributes.hook.is_some() || !range.attributes().constructor_like {
+        return false;
+    }
+    let [low, high] = arguments.as_slice() else {
+        return false;
+    };
+    no_int(low, sorts) || no_int(high, sorts)
 }
 
 /// A written range: its bounds as integers and as written, and its constructor.
@@ -412,24 +461,45 @@ fn same_pieces<'p>(
 /// fused (rangemap-contiguous-split-writing's `merged`), each with whether it fused written
 /// pieces. `None` where two contiguous values' equality is not decided. What one equality reads
 /// is asked only once every one is decided (`super::asked_once_settled`): a pair left undecided
-/// after it leaves the ranges undecided, asking nothing.
+/// after it leaves the ranges undecided, asking nothing. A pair left undecided only where the
+/// reading taken, `constructors-unless-equated`, states nothing of its separation
+/// (`super::undecided_by_default_silence`) is kept apart, as `no-confusion` would keep it, to
+/// decide the others: where every other is decided, the ranges are open under that reading,
+/// which is asked.
 fn merged(pieces: &[Piece], sorts: Option<&SortGraph>) -> Option<Vec<(Piece, bool)>> {
-    super::asked_once_settled(Option::is_some, || {
-        let mut ranges: Vec<(Piece, bool)> = Vec::new();
-        for piece in pieces {
-            if let Some((last, fused)) = ranges.last_mut()
-                && last.high == piece.low
-                && evaluate_equality(&last.value, &piece.value, sorts)?
-            {
-                last.high = piece.high.clone();
-                last.high_term = piece.high_term.clone();
-                *fused = true;
-                continue;
+    super::asked_once_settled(
+        |(ranges, silent): &(Option<Vec<(Piece, bool)>>, bool)| ranges.is_some() || *silent,
+        || {
+            let mut ranges: Vec<(Piece, bool)> = Vec::new();
+            let mut silent = false;
+            for piece in pieces {
+                if let Some((last, fused)) = ranges.last_mut()
+                    && last.high == piece.low
+                {
+                    match super::undecided_by_default_silence(|| {
+                        evaluate_equality(&last.value, &piece.value, sorts)
+                    }) {
+                        (Some(true), _) => {
+                            last.high = piece.high.clone();
+                            last.high_term = piece.high_term.clone();
+                            *fused = true;
+                            continue;
+                        }
+                        (Some(false), _) => {}
+                        (None, true) => silent = true,
+                        (None, false) => return (None, false),
+                    }
+                }
+                ranges.push((piece.clone(), false));
             }
-            ranges.push((piece.clone(), false));
-        }
-        Some(ranges)
-    })
+            if silent {
+                (None, true)
+            } else {
+                (Some(ranges), false)
+            }
+        },
+    )
+    .0
 }
 
 /// A constructor's application at arguments its description gives a value: the range map,
@@ -454,9 +524,13 @@ fn unit(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// constructor-like `V` it is the range map binding the keys of `R` to `V`, which the
 /// application denotes as written. At another `V` (a variable, an application not yet a value)
 /// it is the description of a range map whose value rests on `V`'s, left as it is
-/// (`NotApplicable`), as a symbolic argument leaves any application.
-fn element(arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// (`NotApplicable`), as a symbolic argument leaves any application. At a pair one of whose
+/// bounds is no Int it has no value, in every model ([`non_int_range`]).
+fn element(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.elementRng", arguments, 2)?;
+    if non_int_range(&arguments[0], sorts) {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let Some((low, high, ..)) = written_range(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -500,10 +574,16 @@ fn map_and_key(map: &Term, key: &Term) -> Option<(Vec<Piece>, BigInt)> {
     Some((read(map)?, int_key(key)?))
 }
 
-/// `M [ K ]`: the value `M` binds `K` to; at a key `M` does not bind, no value under
-/// rangemap-off-domain's `no-value`.
-fn lookup(arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// `M [ K ]`: the value `M` binds `K` to; at an Int key `M` does not bind, no value under
+/// rangemap-off-domain's `no-value`. A key that is no Int ([`no_int`]) is in no range map, so
+/// the application has no value there, in every model and for every `M`
+/// (kk:t806-rangemap-non-int-arguments, settled), which is no point of rangemap-off-domain, whose
+/// keys are Ints.
+fn lookup(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.lookup", arguments, 2)?;
+    if no_int(&arguments[1], sorts) {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -513,9 +593,14 @@ fn lookup(arguments: &[Term]) -> HookResult<BuiltinResult> {
     }
 }
 
-/// `M [ K ] orDefault D`: the value `M` binds `K` to, or `D` where it binds none.
-fn lookup_or_default(arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// `M [ K ] orDefault D`: the value `M` binds `K` to, or `D` where it binds none. A key that is
+/// no Int ([`no_int`]) is in no range map (kk:t806-rangemap-non-int-arguments, settled), so at a
+/// ground `M` the answer there is `D`.
+fn lookup_or_default(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.lookupOrDefault", arguments, 3)?;
+    if no_int(&arguments[1], sorts) && read(&arguments[0]).is_some() {
+        return Ok(BuiltinResult::Value(arguments[2].clone()));
+    }
     let Some((pieces, key)) = map_and_key(&arguments[0], &arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -525,9 +610,13 @@ fn lookup_or_default(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))
 }
 
-/// `K in_keys(M)`: whether `M` binds `K`.
-fn in_keys(arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// `K in_keys(M)`: whether `M` binds `K`. A key that is no Int ([`no_int`]) is in no range map
+/// (kk:t806-rangemap-non-int-arguments, settled), so at a ground `M` the answer there is false.
+fn in_keys(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.in_keys", arguments, 2)?;
+    if no_int(&arguments[0], sorts) && read(&arguments[1]).is_some() {
+        return Ok(BuiltinResult::Value(bool_term(false)));
+    }
     let Some((pieces, key)) = map_and_key(&arguments[1], &arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -1009,12 +1098,16 @@ fn updated(
 /// `M [ R <- V ]` (domains.md:564-566): the map that binds the keys of `R` to `V` and every other
 /// key as `M` does. At a range that holds no key, empty or reversed, the answer rests on
 /// rangemap-update-improper-range: `update-no-value` gives none, `update-unchanged` gives `M`.
+/// At a pair one of whose bounds is no Int ([`non_int_range`]) it has no value, for every `M`.
 fn update(
     arguments: &[Term],
     sorts: Option<&SortGraph>,
     symbols: &RangeMapSymbols,
 ) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.updateRng", arguments, 3)?;
+    if non_int_range(&arguments[1], sorts) {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let (Some(pieces), Some((low, high, low_term, high_term, range))) =
         (read(&arguments[0]), written_range(&arguments[1]))
     else {
@@ -1062,13 +1155,18 @@ fn update_all(
 /// `M [ R <- undef ]` (domains.md:574-577): `M` with the keys of `R` unbound. A range that holds
 /// no key, empty or reversed, unbinds none, so the answer there is `M` itself, in every mode and
 /// with no reading (kk:t717-rangemap-update-improper-range (2), the point KCore's rel51 settles
-/// at `M`).
+/// at `M`). A pair one of whose bounds is no Int ([`non_int_range`]) is no range, neither empty
+/// nor holding keys, and the application has no value there, for every `M`
+/// (kk:t806-rangemap-non-int-arguments, settled).
 fn remove(
     arguments: &[Term],
-    _: Option<&SortGraph>,
+    sorts: Option<&SortGraph>,
     symbols: &RangeMapSymbols,
 ) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.removeRng", arguments, 2)?;
+    if non_int_range(&arguments[1], sorts) {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    }
     let (Some(pieces), Some(range)) = (read(&arguments[0]), written_range(&arguments[1])) else {
         return Ok(BuiltinResult::NotApplicable);
     };

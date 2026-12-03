@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c3482-unnamed-neg-nan-literal-rule (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3482-UNNAMED-NEG-NAN-LITERAL-RULE"
+argument = '''
+The text: c3481-unnamed-neg-nan-number-rule's, with the literal NaN in place of 1.0 in the second
+rewrite axiom: go => c(neg(NaN)) and c(NaN) => e, each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+neg(NaN). --Float is declared total and its functional axiom states one element; no sentence names
+which. Under kk:t143-float-special-operands's neg-nan, decided, it is a NaN of binary64, and which NaN
+datum, so whether it is the literal NaN's element, is nan-sign-after-negation, decided rest: unsaid.
+Under neg-nan's other reading, rest, it is one Float no sentence names, again possibly the literal's
+element or not. The literal NaN is one element (kk:t90-float-literal-forms (3)).
+The step at c(neg(NaN)). The rule c(NaN) => e inspects the argument: it meets c(neg(NaN)) exactly
+where neg(NaN) is NaN's element (c's one-way axiom), a fact no sentence decides. c(neg(NaN)) is one
+element and c(NaN) is ground, so in each model either the state is in the left side or it shares no
+element with it (kk:t423-unstated-fact-conditional-end; ../SCHEMA.md 2.3, "A value the text names
+none of": where the run inspects the unnamed value, the end is conditioned). Not met, the state stays,
+cut by the left side (W1), and is final: \and(c(neg(NaN)), \not(c(NaN))). Met, the step gives e under
+the predicate that the state meets the left side (W2), \and(e, \ceil(\and(c(neg(NaN)), c(NaN)))), and
+e is final (kk:t06-final-configuration). The two finals are one list in every model, under every
+reading of the points the run meets, so the strict end is that list.
+What this control tells. kore.k conditions the end on what the step asks where an unnamed value's class
+leaves the verdict to which member it is (rule t423-unnamed-inspected-which, lane UNNAMEDDATA). Taken
+apart (mutation t423-unnamed-inspected-apart-taken) the run ends at {c(neg(NaN))} alone; read as the
+literal's element (t143-nan-sign-after-negation-sign-kept-taken), at {e}.
+Here the step's right side is c(neg(NaN)), headed by c, and the literal's term is c(NaN).
+The count of the step's term under the conditioned finals (T400K3, 2026-12-02; k-rust-a8's rulings of
+2026-12-01 23:20, BYTES2 narrowed, and 2026-12-02 07:15). The finals above are
+kk:t423-unstated-fact-conditional-end (5)'s conditioned form, and the run is the one its (7) reads:
+go steps into a term c(v) whose head kk:t400-ctor-functional's reader's test selects ([ruling.kore]
+(3)), whose count from above only its written one-value axiom bounds (c's one-way axiom bounds no
+count, and no unit law or equation reaches c), and which carries no functional{}(), so
+kk:t397-functional-attribute-alone's point is not met at it and t400's point parts the end without
+t397's. Under at-least-one the at-most part of that axiom is set aside, and (7)'s pair applies as
+written: take two models that agree on every symbol, c(v) denoting two elements v1 and v2 that c's
+literal term does not hold; in one go steps to v1 alone, in the other to v2 alone. Each satisfies
+every sentence that stands under at-least-one (the at-least parts, the apart and one-way axioms, the
+rewrite axioms and the closure), their finals are {v1} and {v2}, and every pattern without \next or
+\rewrites denotes the same set in both. So under at-least-one the text has no end of (5)'s kind, and
+the strict end is open on kk:t400-ctor-functional. Under one-value, the registry's decided default
+(parameter constructor-term-value-count), the end is the conditioned finals above, the [default_end]
+below. This paragraph is the same in every control T400K3 opens on t400 at t423 (5)'s conditioned
+finals.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '\and{SortS{}}(Lblc{}(Lblneg{}(\dv{SortF{}}("NaN"))), \not{SortS{}}(Lblc{}(\dv{SortF{}}("NaN"))))',
+  '\and{SortS{}}(Lble{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblc{}(Lblneg{}(\dv{SortF{}}("NaN"))), Lblc{}(\dv{SortF{}}("NaN")))))',
+]

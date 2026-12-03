@@ -211,6 +211,7 @@ fn tests(vocabulary: &EventVocabulary) -> Vec<TestCase> {
     ]
     .into_iter()
     .map(|(id, program)| TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state: program,
         oracles: oracles.clone(),
@@ -256,6 +257,7 @@ impl Symmem {
             module: "SYMMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -308,6 +310,7 @@ impl Guarded {
         ]
         .into_iter()
         .map(|(id, initial_state)| TestCase {
+            start_readings: Vec::new(),
             id: id.into(),
             initial_state,
             oracles: oracles.clone(),
@@ -327,6 +330,7 @@ impl Guarded {
             module: "GUARDEDMEM",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -889,6 +893,7 @@ fn audit_a6_name_kept_meaning_change_is_not_killed() {
         let fixture = Symmem::new();
         let generation = coupled(fixture.validator.baseline(), true);
         let valued = [TestCase {
+            start_readings: Vec::new(),
             id: "ground-shared-value".into(),
             initial_state: fixture.tests[0].initial_state.clone(),
             oracles: vec![binds(
@@ -907,6 +912,7 @@ fn audit_a6_name_kept_meaning_change_is_not_killed() {
         assert!(run.mutants[0].report.killing_test_ids.is_empty());
 
         let zero_valued = [TestCase {
+            start_readings: Vec::new(),
             id: "ground-zero-value".into(),
             initial_state: state(addr(z()), z(), addr(z()), z()),
             oracles: vec![
@@ -941,6 +947,7 @@ fn audit_a6_name_kept_meaning_change_is_not_killed() {
             &patch,
         );
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "ground-distinct-values".into(),
             initial_state: state(
                 addr(support::int(1)),
@@ -1030,6 +1037,7 @@ fn whole_term() -> OracleDeclaration {
 
 fn case(id: &str, initial_state: Pattern, oracles: &[OracleDeclaration]) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.into(),
         initial_state,
         oracles: oracles.to_vec(),
@@ -1061,6 +1069,7 @@ impl GuardedEq {
             module: "GUARDEDEQ",
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1313,6 +1322,7 @@ impl EiMemory {
             module: &self.module,
             observation: &self.observation,
             classify: &normal,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -1552,6 +1562,7 @@ fn unbound_audit(
             module: "UNBOUND",
             observation: &fixture.observation,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -1745,6 +1756,7 @@ fn tv01_audit(
             module: "TV01TERMINAL",
             observation: &fixture.observation,
             classify: &tv01_classify,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -1915,6 +1927,7 @@ fn tv01_fix1_audit(
             module: "TV01TERMINAL",
             observation: &observation,
             classify: &tv01_classify,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -2250,6 +2263,7 @@ fn vi_rotations(tests: &[TestCase], spellings: &[&str]) -> Vec<Vec<TestCase>> {
             tests
                 .iter()
                 .map(|test| TestCase {
+                    start_readings: Vec::new(),
                     initial_state: vi_renamed(&test.initial_state, &renaming),
                     ..test.clone()
                 })
@@ -2689,6 +2703,7 @@ fn vi_freshgen_namings(tests: &[TestCase]) -> Vec<Vec<TestCase>> {
         tests
             .iter()
             .map(|test| TestCase {
+                start_readings: Vec::new(),
                 initial_state: vi_renamed(&test.initial_state, renaming),
                 ..test.clone()
             })
@@ -3098,6 +3113,7 @@ fn t11_campaign<'a>(validator: &'a NativeValidator, tests: &'a [TestCase]) -> Ca
         module: "TB02INPUT",
         observation: &[],
         classify: &tv01_classify,
+        tickets: None,
         tests,
         budget: BUDGET,
     }
@@ -3216,6 +3232,7 @@ fn t11_rows(
             module,
             observation,
             classify: &tv01_classify,
+            tickets: None,
             tests,
             budget: BUDGET,
         }
@@ -3723,10 +3740,16 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 /// - `A1` (`tb02float.k`, whose own rules apply only `FLOAT.int2float`): the guard `V ==Float 1.0`
 ///   holds on the one value the test reaches, `1.0p53x11`, so the mutant takes the baseline's
 ///   step and Survives.
-/// - `A2` and `M1` (Z3 profile): the respelled literal names the baseline's element, so the mutant
-///   loads to the baseline's backend definition and Survives (M1 determined: `01` is the integer 1,
-///   in range for width 8, domains.md 2878-2880 and 2887). Without Z3 the MInt fixture is not
-///   loadable.
+/// - `A2` and `M1`: the respelled literal names the baseline's element, so the mutant loads to the
+///   baseline's backend definition and Survives (M1 determined: `01` is the integer 1, in range
+///   for width 8, domains.md 2878-2880 and 2887). Re-pin PORTRED: M1 is measured in both
+///   profiles. Until k-rust 4d1fda9c53 the build without Z3 refused to load `z3/t12mint.k`
+///   (`Z3InferenceRequired`), as its sort inference left every tree writing a sort parameter
+///   under a sort head (`MInt{W}`) to Z3. Since then it decides a parametric instance that the
+///   constraints leave one candidate for, and every tree of this fixture has one: `m1c` takes
+///   `MInt{8}`, the one declared instance, so `1p8` and `m1o`'s `_` are `MInt{8}` (measured:
+///   the portable load parses them so). M1's run is ground and asks no solver, so it Survives
+///   in both profiles.
 /// - R3-ADMIT-FLOAT fix round 1: the census refuses the `t12probe.k` rows before any run, so
 ///   they exercise no canonicalization; `census_free_float_spelling_routes_are_not_killed` runs
 ///   F6, F8, F9, F11, F12 and V5b on census-free rows of `floatzero.k`.
@@ -3904,32 +3927,6 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
         };
         let mut rows = Vec::new();
         for (id, fixture, module, label, edit, start, arg) in routes {
-            if id == "M1" && !cfg!(feature = "z3") {
-                let path = support::dir().join(fixture);
-                let mut resolver = |_: &str, required: &str| {
-                    k_rust::builtin::embedded(required)
-                        .ok_or_else(|| format!("{required} is not embedded"))
-                };
-                let error = Baseline::load(
-                    k_rust::outer::ResolvedSource::new(
-                        fixture,
-                        std::fs::read_to_string(path).expect("MInt fixture"),
-                    ),
-                    module,
-                    None,
-                    &mut resolver,
-                    &support::options(),
-                )
-                .expect_err("portable MInt fixture is not loadable");
-                assert!(
-                    format!("{error:?}").contains("Z3InferenceRequired"),
-                    "{error:?}"
-                );
-                for mode in schedules {
-                    eprintln!("TB03 {profile} M1 {mode:?}: NotLoadable(Z3InferenceRequired)");
-                }
-                continue;
-            }
             let validator = shared_validator(fixture, module);
             let baseline = validator.baseline();
             let label = format!("{module}.{label}");
@@ -3945,6 +3942,7 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
                 module,
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -4413,6 +4411,7 @@ mod kink_tier {
             let fixture = Symmem::new();
             let generation = coupled(fixture.validator.baseline(), false);
             let bound = [TestCase {
+                start_readings: Vec::new(),
                 id: "sym-shared-bindings".into(),
                 initial_state: fixture.tests[1].initial_state.clone(),
                 oracles: vec![binds(
@@ -4464,6 +4463,7 @@ mod kink_tier {
                 &patch,
             );
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "sym-zero-write".into(),
                 initial_state: state(
                     addr(support::int(0)),
@@ -4510,6 +4510,7 @@ mod kink_tier {
             };
             let one = app("s", vec![z()]);
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "dv-addresses".into(),
                 initial_state: state(dv("a"), one.clone(), dv("b"), one),
                 oracles: fixture.tests[0].oracles.clone(),
@@ -4585,6 +4586,7 @@ mod kink_tier {
                 ),
             ];
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "X".into(),
                 initial_state: program(nat("X")),
                 oracles,
@@ -4606,6 +4608,7 @@ mod kink_tier {
                     module: "SYMPARTIAL",
                     observation: &observation,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -5600,6 +5603,7 @@ mod kink_tier {
                 module: "RESIDUE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -5890,6 +5894,7 @@ mod kink_tier {
                 module: "GUARDEDDIV",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -6156,6 +6161,7 @@ mod kink_tier {
                     module: "CONFLATE",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -6198,6 +6204,7 @@ mod kink_tier {
                     module: "CONFLATE3",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -6288,6 +6295,7 @@ mod kink_tier {
                 module: "SCOPEFORGE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -7386,6 +7394,7 @@ mod kink_tier {
                 .iter()
                 .map(|name| {
                     vec![TestCase {
+                        start_readings: Vec::new(),
                         initial_state: vi_renamed(&tests[0].initial_state, &[("N", name)]),
                         ..tests[0].clone()
                     }]
@@ -7401,6 +7410,7 @@ mod kink_tier {
                                 module: "CONFLATE",
                                 observation: &[],
                                 classify: &normal,
+                                tickets: None,
                                 tests,
                                 budget: BUDGET,
                             },
@@ -7621,6 +7631,7 @@ mod kink_tier {
                         module: "SYMWRAPTOTAL",
                         observation: &observation,
                         classify: &normal,
+                        tickets: None,
                         tests: std::slice::from_ref(test),
                         budget: BUDGET,
                     };
@@ -7957,6 +7968,7 @@ mod kink_tier {
                 module: "SCOPEFORGE",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8080,6 +8092,7 @@ mod kink_tier {
                     module: "CONFLATE",
                     observation: &observation,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8199,6 +8212,12 @@ mod kink_tier {
     /// state and its `run(X) -> done(1)` whole-transition slot are Unknown, never a Distinguish
     /// against the baseline's `halt` and Match. Ground, identical in both profiles; Full and
     /// FirstKill alike.
+    ///
+    /// FLOATBATCH (k-rust krust-floatbatch-2): the mutant's `1.0f` sum is the decided point
+    /// `float-arith-mixed-formats` (`some-value`), so its leaves record that reading and carry no
+    /// mark (kink-native `bridge.rs` `audit_so_rule_condition_failed_leaf_is_never_complete` pins
+    /// its incomplete paths). This test is unaffected: the input gate refuses the test-written Float before
+    /// either side runs.
     #[test]
     #[ignore = "kink"]
     fn audit_so_rule_condition_failed_mutant_is_not_killed() {
@@ -8253,6 +8272,7 @@ mod kink_tier {
                 module: "RULECONDFAIL",
                 observation: &observation,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8409,6 +8429,7 @@ mod kink_tier {
                     module: "TB02PRED",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8462,6 +8483,7 @@ mod kink_tier {
                     module: "TB02PRED",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8651,6 +8673,7 @@ mod kink_tier {
                         module,
                         observation: &observation,
                         classify: &tv01_classify,
+                        tickets: None,
                         tests: &tests,
                         budget: BUDGET,
                     };
@@ -8726,6 +8749,7 @@ mod kink_tier {
                 module: "TB02PRED",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -8843,6 +8867,7 @@ mod kink_tier {
                     module: "TB02BYTES",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -8937,6 +8962,7 @@ mod kink_tier {
                     module: "TB02FLOAT",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9009,6 +9035,7 @@ mod kink_tier {
                     module: "T12HOOK",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9093,6 +9120,7 @@ mod kink_tier {
                     module: "T12UNEV",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9194,6 +9222,7 @@ mod kink_tier {
                     module: "T12TOKEN",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9255,6 +9284,7 @@ mod kink_tier {
                 module: "T12HOOK",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9317,6 +9347,7 @@ mod kink_tier {
                 module: "T12HOOK",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9384,6 +9415,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9440,6 +9472,7 @@ mod kink_tier {
                 module: "T12FOLDCLEAN",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9511,6 +9544,7 @@ mod kink_tier {
                     module: "T12INT",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9598,6 +9632,7 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9679,6 +9714,7 @@ mod kink_tier {
                 module: "FLOATZERO",
                 observation: &[],
                 classify: &tv01_classify,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -9819,6 +9855,7 @@ mod kink_tier {
                     module: "FLOATZERO",
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
@@ -9859,29 +9896,150 @@ mod kink_tier {
         });
     }
 
+    /// The event-free paths of the baseline's run of `test` on `compiled`, each with its leaf's
+    /// readings and whether the leaf carries an `implementation-chosen-value` mark.
+    fn fold_baseline_paths(
+        compiled: &kink_native::ValidatedDefinition,
+        module: &str,
+        test: &TestCase,
+    ) -> Vec<(bool, kink_pattern::PathStop, Vec<String>, bool)> {
+        use k_rust::backend::{Backend, BackendDiagnosticOutput, BackendOptions};
+        use kink_native::bridge::BridgeContext;
+        use kink_native::execution::{ExecutionAdapter, SolverProfile};
+        use kink_native::step_events::ObservationDecider;
+        let mut backend = Backend::new(
+            &compiled.artifacts().definition_kore,
+            module,
+            BackendOptions::default(),
+        )
+        .expect("backend");
+        let execution = ExecutionAdapter::with_profile(SolverProfile::BUILD)
+            .execute(&mut backend, &test.initial_state, BUDGET)
+            .expect("execution adapts");
+        let parsed = k_rust::kore::parser::parse_definition(&compiled.artifacts().definition_kore)
+            .expect("KORE");
+        let sorts = kink_pattern::SymbolSorts::from_definition(&parsed);
+        let bridged = backend
+            .with_solver(None, |definition, solver| {
+                let decider = ObservationDecider::new(
+                    definition,
+                    solver,
+                    TestInitialState::of_test(&test.initial_state),
+                );
+                Ok::<_, k_rust::backend::BackendError>(kink_native::bridge::paths_from_execution(
+                    &execution,
+                    &BridgeContext {
+                        test_id: "fold",
+                        classify: &tv01_classify,
+                        sorts: &sorts,
+                    },
+                    &|term| decider.definition_independent(term),
+                ))
+            })
+            .expect("backend definition")
+            .expect("bridges");
+        assert_eq!(bridged.paths.len(), execution.leaves().len());
+        bridged
+            .paths
+            .iter()
+            .zip(execution.leaves())
+            .map(|(path, leaf)| {
+                let marked = leaf.diagnostics.iter().any(|diagnostic| {
+                    matches!(
+                        diagnostic,
+                        BackendDiagnosticOutput::ImplementationChosenValue { .. }
+                    )
+                });
+                (path.complete, path.stop, leaf.readings.clone(), marked)
+            })
+            .collect()
+    }
+
     /// R3-ADMIT-FLOAT fix round 1: kompile's constant fold writes Float literals the definition
-    /// does not. `floatzero.k`'s `fold` writes `0.1 +Float 0.2`; kompile folds the binary64 sum
-    /// into a literal, so the compiled definition applies no hook the census reads (its
-    /// definition exclusion is none) and the representation gate admits the literal. From
-    /// `fold(0)` the folded value reaches `fpoint`: a respelling of `fpoint`'s
-    /// `0.30000000000000004` to another decimal of the same binary64 value Survives, and its
-    /// respelling to `0.3` is killed. That kill rests on k-rust's IEEE 754 addition under
-    /// roundTiesToEven (kink's `trust.md`, premises P-F1 and P-F4), which the census, reading only the
-    /// compiled rules, never sees. FLOATMIXED's `0.1f +Float 0.2` sums a binary32 and a binary64
-    /// literal, whose result format only an execution chooses, so kompile leaves `FLOAT.add`
-    /// applied.
+    /// does not. `floatzero.k`'s `fold` writes `0.1 +Float 0.2`; until k-rust's FLOATBATCH
+    /// kompile folded the binary64 sum into a literal (see below), so the compiled definition
+    /// applied no hook the census reads (its definition exclusion is none) and the representation
+    /// gate admitted the literal. From `fold(0)` the sum reaches `fpoint`: a respelling of
+    /// `fpoint`'s `0.30000000000000004` to another decimal of the same binary64 value Survives,
+    /// and its respelling to `0.3` is killed. That kill rests on k-rust's IEEE 754 addition under
+    /// roundTiesToEven (kink's `trust.md`, premises P-F1 and P-F4), which the census, reading only
+    /// the compiled rules, never sees.
     ///
-    /// Re-pin kink27 R3-CENSUS-RUNLEVEL: `FLOAT.add` is a k-rust class (`float-destination`),
-    /// judged per run, so the census no longer flags FLOATMIXED; the baseline's run from `mixed(0)`
-    /// evaluates the mixed sum, notes it on its `implementationChosenValues` list and is excluded
-    /// (`implementation-chosen-value`), so the baseline is still refused before any mutant runs.
-    /// Before: the census excluded the definition (`implementation-chosen-hook`).
+    /// Re-pin FLOATBATCH for the `fold` rows (results unchanged): the elements `0.1` and `0.2`
+    /// name have an exact sum no binary64 element holds, so `0.1 +Float 0.2` is inexact
+    /// one-format arithmetic, the point `float-inexact-arithmetic-rounding`
+    /// (`kk:t804-float-inexact-arithmetic`) decided `nearest-even`. kompile's fold now leaves it
+    /// unfolded, so `fold` applies `FLOAT.add`, which is no census hook (the definition exclusion
+    /// stays none), and the baseline's run computes the sum: measured, one complete `Terminal`
+    /// path, unmarked, recording `kk:t804-float-inexact-arithmetic#nearest-even`. Under that
+    /// reading the sum is the element roundTiesToEven gives, `0.30000000000000004`'s, as the fold
+    /// wrote, so both rows keep their results; the `0.3` kill now rests on the decided
+    /// `nearest-even` reading the run records, not on a folded literal. A recorded reading is no
+    /// exclusion and no open value (`kink_native::exclusion::determinacy_of`), so the kill stands
+    /// as one of the definition under that reading. The test's name still says "folded", which
+    /// this sum no longer is. FLOATMIXED's `0.1f +Float 0.2` sums a binary32 and a binary64
+    /// literal, to which no sentence gives a result format, so kompile does not fold it and
+    /// leaves `FLOAT.add` applied.
+    ///
+    /// Re-pin kink27 R3-CENSUS-RUNLEVEL: the census stopped flagging FLOATMIXED, and the
+    /// baseline's run from `mixed(0)` was refused per run instead (`implementation-chosen-value`)
+    /// while k-rust marked the mixed sum. Before: the census excluded the definition
+    /// (`implementation-chosen-hook`).
+    ///
+    /// Re-pin FLOATBATCH (k-rust krust-floatbatch-2): `+Float` at two formats is no k-rust class
+    /// any more but the decided point `float-arith-mixed-formats`
+    /// (`kk:t145-float-arith-two-formats`, `some-value`): the sum has one value, of a format no
+    /// text names. A default-mode run, as kink's are, records that reading on its leaves and
+    /// leaves the application unevaluated; no leaf is marked, so no exclusion refuses the
+    /// baseline, and the run is judged by its own readings. `fchk` of the unevaluated sum meets
+    /// `mpoint`'s literal, and whether the sum is the binary64 element `0.30000000000000004`
+    /// names is a question about that unnamed value which nothing decides, so every path of the
+    /// run is incomplete (`SolverUnknown`; measured: two leaves, each recording the reading,
+    /// neither marked), the baseline's whole-term side is Unknown, and admission refuses the
+    /// campaign (`BaselineOracleFailed`, with no exclusion) before any mutant runs, as it refuses
+    /// an end over a symbolic operand. That is the refusal the meaning calls for: the definition
+    /// does not fix whether the baseline reaches `done(7)` or `done(0)`, so no mutant's end can
+    /// be compared with it. Before: the same refusal, through `implementation-chosen-value`.
+    ///
+    /// Re-pin PORTRED (path count only): the two leaves above were measured in the Z3 profile,
+    /// where the step from `fchk` of the sum splits into `mpoint` and `mpointow` and the solver
+    /// decides neither side. Without Z3 the choice between the two rules is an SMT query with no
+    /// solver, so the run stops before the split: measured, one leaf at `fchk` of the
+    /// unevaluated sum, `Indeterminate` with cause `Smt { error: Unavailable }`, bridged as one
+    /// incomplete `SolverUnknown` path recording the same reading, unmarked. Both say what the
+    /// meaning says, that the end is undecided; they differ only in how far the run goes before
+    /// saying it. Every other assertion, and the refusal with no exclusion, holds in both.
+    ///
+    /// Re-pin FLOATMERGE (k-rust FLOATMERGE-4/5, main 5d3dc0ab8f; a8 2026-12-02): `+Float` at two
+    /// formats reads `float-inexact-arithmetic-rounding` (`kk:t804-float-inexact-arithmetic`,
+    /// `nearest-even`) beside `float-arith-mixed-formats` unless the exact result is a datum of
+    /// every format holding both operands. The exact sum of the binary32 element `0.1f` names and
+    /// the binary64 element `0.2` names is no binary64 datum, so each leaf now records both
+    /// readings, t145's `some-value` and t804's `nearest-even`. Both are decided and recorded, no
+    /// leaf is marked, and the format of the sum is still unnamed, so the paths stay incomplete and
+    /// the refusal (`BaselineOracleFailed`, no exclusion) is unchanged. Before: t145's reading alone.
+    ///
+    /// Re-pin T400-END (k-rust INTEG9, main 3cd3079e18): an end at a state a rule's step wrote is
+    /// one configuration only if the selected constructor the step wrote denotes one value, which
+    /// a default-mode run reads by the meaning of its `functional` attribute and records at the
+    /// end: `constructor-term-value-count` (`kk:t400-ctor-functional`, `one-value`) and
+    /// `functional-attribute-meaning` (`kk:t397-functional-attribute-alone`, `functional-axiom`).
+    /// FLOATZERO's one terminal path is such an end, so it records both beside t804's
+    /// `nearest-even`, in the order the path lists them (measured). Both are decided, so the path
+    /// stays complete and unmarked and the verdicts are unchanged. Before: t804's reading alone.
+    /// FLOATMIXED's incomplete paths stop at a state a rule's step wrote too, and a leaf reports
+    /// that state as reached, so each records the same two readings beside t145's and t804's (in
+    /// the order the path lists them, measured); they stay incomplete and unmarked, and the
+    /// refusal is unchanged. That is the Z3 profile's two leaves, past the split. Without Z3 the
+    /// one leaf stops at the SMT query before the split (PORTRED above) and records t145's and
+    /// t804's readings alone (measured at main 20b1353092).
     #[test]
     #[ignore = "kink"]
     fn folded_float_literals_are_admitted_and_mixed_formats_are_not() {
         use kink_native::exclusion::DefinitionExclusions;
         with_stack(|| {
             let mut rows = Vec::new();
+            let mut mixed_paths = None;
             for (module, label, start, to, expected) in [
                 (
                     "FLOATZERO",
@@ -9920,9 +10078,30 @@ mod kink_tier {
                     module,
                     observation: &[],
                     classify: &tv01_classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 };
+                if module == "FLOATMIXED" {
+                    mixed_paths = Some(fold_baseline_paths(&compiled, module, &tests[0]));
+                } else {
+                    let paths = fold_baseline_paths(&compiled, module, &tests[0]);
+                    eprintln!("R3-FLOAT FLOATZERO baseline paths {paths:?}");
+                    assert_eq!(
+                        paths,
+                        [(
+                            true,
+                            kink_pattern::PathStop::Terminal,
+                            vec![
+                                "kk:t400-ctor-functional#one-value".to_owned(),
+                                "kk:t804-float-inexact-arithmetic#nearest-even".to_owned(),
+                                "kk:t397-functional-attribute-alone#functional-axiom".to_owned(),
+                            ],
+                            false
+                        )],
+                        "{module} -> {to}"
+                    );
+                }
                 for mode in [ScheduleMode::Full, ScheduleMode::FirstKill] {
                     let outcome = run_campaign(&campaign, &generation, mode);
                     let result = ViResult::of_outcome(&outcome);
@@ -9930,9 +10109,10 @@ mod kink_tier {
                         .as_ref()
                         .err()
                         .and_then(|failure| failure.exclusion());
+                    let detail = outcome.as_ref().err().map(ToString::to_string);
                     eprintln!(
                         "R3-FLOAT fold {module} -> {to} {mode:?}: {result:?} {exclusion:?} \
-                         census {:?} {hooks:?}",
+                         {detail:?} census {:?} {hooks:?}",
                         exclusions.definition_exclusion()
                     );
                     rows.push((
@@ -9945,6 +10125,28 @@ mod kink_tier {
                         exclusion,
                     ));
                 }
+            }
+            eprintln!("R3-FLOAT FLOATMIXED baseline paths {mixed_paths:?}");
+            let mixed_paths = mixed_paths.expect("the FLOATMIXED row ran");
+            let leaves = if cfg!(feature = "z3") { 2 } else { 1 };
+            assert_eq!(mixed_paths.len(), leaves, "{mixed_paths:?}");
+            for (complete, stop, readings, marked) in &mixed_paths {
+                assert!(!complete && !marked, "{mixed_paths:?}");
+                assert_eq!(*stop, kink_pattern::PathStop::SolverUnknown);
+                let expected: &[&str] = if cfg!(feature = "z3") {
+                    &[
+                        "kk:t400-ctor-functional#one-value",
+                        "kk:t145-float-arith-two-formats#some-value",
+                        "kk:t804-float-inexact-arithmetic#nearest-even",
+                        "kk:t397-functional-attribute-alone#functional-axiom",
+                    ]
+                } else {
+                    &[
+                        "kk:t145-float-arith-two-formats#some-value",
+                        "kk:t804-float-inexact-arithmetic#nearest-even",
+                    ]
+                };
+                assert_eq!(readings, expected);
             }
             for (module, to, expected, mode, census, result, exclusion) in rows {
                 let context = format!("{module} -> {to} {mode:?}");
@@ -9972,7 +10174,7 @@ mod kink_tier {
                             (result, exclusion),
                             (
                                 ViResult::Refused(CampaignFailureKind::BaselineOracleFailed),
-                                Some(Exclusion::ImplementationChosenValue)
+                                None
                             ),
                             "{context}"
                         );

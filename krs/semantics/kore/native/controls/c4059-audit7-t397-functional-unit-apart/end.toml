@@ -1,0 +1,40 @@
+# The end the native kore.k must give the control c4059-audit7-t397-functional-unit-apart (README.md,
+# "Controls"; AUDIT7): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4059-AUDIT7-T397-FUNCTIONAL-UNIT-APART"
+argument = '''
+The text: c4058-audit7-judge-alias-ground-arg's, with a constant d of Exp declared with
+functional{}() and anywhere{}() and no sentence of its value, and the alias al{}(Y:Exp) := d() in
+place of x(). Its one axiom on plus is axiom{} \not{Exp}(\and{Exp}(plus(X0, X1), al(x()))). The start
+is go. The text is valid (kk:t419-alias-sentence (3)).
+No erratum. As at c4058, the axiom's second application al{}(x()) is at a ground argument, so the
+sentence as written is of no form of kk:t100-ctor-unit [ruling.kore] (4) and stays in the theory
+(k-rust-a8's ruling of 2026-11-27: the filter comes first, alias reading is meaning). Read through al
+it states that no plus-term shares an element with d.
+d's value count. d carries functional{}() and anywhere{}(), so kk:t400-ctor-functional's reader's test
+does not select it ([ruling.kore] (3): anywhere{}() excludes), and its count is
+kk:t397-functional-attribute-alone's point alone. Under the registry's decided default functional-axiom
+(parameter functional-attribute-meaning) the attribute states \exists y. d() = y, as though written:
+d is exactly one element.
+No model under the default. t100 [ruling.kore] (2)'s unit law at plus at K = d: plus(d, .E) = d, one
+element. plus(d, .E) is within the union of plus(a, b) over the elements a of d and b of .E, each
+apart from d by the axiom, so plus(d, .E) shares no element with d, while it is d's element (if .E
+denotes nothing, plus(d, .E) denotes nothing and the law makes d empty, against its one value). By
+t100 (3)'s principle, ruled in its (4) for a written sentence of another form than its errata that
+states the law's negation, the theory has no model: the [default_end] is nomodel(kk:t100-ctor-unit).
+kore.k computes it by section 3's no-model check (unitClash's apartValued: dpair(plus, d), d valued by
+rule t397-functional-attribute-meaning).
+Why the strict end is open. Under t397's reading stated-laws-only the attribute adds nothing, d's
+value count is unstated, and the theory has a model where d denotes nothing (plus(t, .E) = plus(.E, t)
+= t, the apart axiom then empty of content): go steps to done, final by the apart axiom of go and
+done, and that reading's end is the finals done. So the end rests on t397's point, and this control
+tells functional-axiom from stated-laws-only by a value: a no model against a final.
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+defaults = { functional-attribute-meaning = "functional-axiom" }
+nomodel = ["kk:t100-ctor-unit"]

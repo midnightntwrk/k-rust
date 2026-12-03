@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1265-str2tok-t529-off-literal-unstated.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort T declared with hook{}("STRING.String") and a sort N declared with
@@ -22,15 +23,40 @@
 #   and kk:t464-total-attribute-alone are not met; s2n carries no constructor{}(), so
 #   kk:t400-ctor-functional's test leaves it out). So t529's registry row
 #   (string-to-token-no-element, default unnamed-element, one element of N that no sentence names) is
-#   not met: it speaks of a production the text states one value of. How many elements s2n("abc")
-#   denotes, none, one or several, is a fact no sentence written states, and the step at go needs it:
+#   not met: it speaks of a production the text states one value of. Whether s2n("abc") denotes an
+#   element is a fact no sentence written states, and the step at go needs it:
 #   c(s2n("abc")) is a successor only as far as it denotes exactly one element
 #   (kk:t02-step-successors [ruling.kore] (3), the result restriction), and c's one-value axiom gives
-#   that only at an argument that is one element. kk:t423-unstated-fact-conditional-end (7) rules that a
-#   text leaving a result's one value unstated has no end of the conditioned kind; no entry rules what
-#   it has.
-#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a fact a step needs is left
-#   unstated (README.md, "The step", Matching, "one value"), as at c135-kd400-one-value-unselected.
+#   that only at an argument that is one element.
+#   Until L3-COND the end was unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a fact a step
+#   needs is left unstated (README.md, "The step", Matching, "one value").
+#   The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+#   s2n carries function{}(), and kk:t244-eq-many-valued-no-functional [ruling.kore] (5) adds at every
+#   symbol or hooked-symbol declaration that carries it the bound that each application holds at most
+#   one element. So s2n("abc") is no element of N or one, never several, and which holds is a fact the
+#   fixed theory does not decide: t423 (6)(ii)'s kind, whose end (5) is one list conditioned on it.
+#   Under kk:t400-ctor-functional's default one-value (its test selects go and c), the cases:
+#   - s2n("abc") one element: c of it is one element, go steps to it, and it is final (apart from go).
+#     Its value no sentence names, and nothing inspects it, so the final holds the application itself
+#     (../SCHEMA.md 2.3, "A value the text names none of").
+#   - s2n("abc") no element: the rule's right side has no value, the case (a8's Q3, 2026-12-01) where
+#     the end conditions on definedness. kk:t03-applied-rule-blocks's point bears there: under
+#     applied-blocks, its decided default (rule-blocks-with-undefined-result), go has no successor and
+#     is not final, and this case adds no final; under undefined-rhs-does-not-block go is final, which
+#     adds go under \not of \ceil of s2n("abc").
+#   Under the defaults the end is c(s2n("abc")) alone. Its condition on definedness is the final's own:
+#   the application denotes nothing where s2n("abc") has no value, so the final is c of the unnamed
+#   element where it has one and nothing where it has none, and \and of it with \ceil of s2n("abc") is
+#   the same pattern by absorption, which the normal form drops (../SCHEMA.md 2.3, "The definedness of a
+#   residual application the state holds is not written"). t529's decided default unnamed-element, read
+#   at this production, would make s2n("abc") one element and give this same end.
+#   kk:t400-ctor-functional's point bears (as at c14-t14-silent): under at-least-one c at one element
+#   may be two elements, go steps to one of them, and two models alike in every symbol's interpretation
+#   that differ only in which, have different finals while every pattern without \next, \rewrites or \mu
+#   denotes one set in both: t423 (7)'s pair. So the strict end is open on both entries, and their
+#   defaults give the [default_end] below. Until UNSTATED kore.k answered KK-WAVE0-L3-UNSTATED there,
+#   under a FLOW.toml expectation waiver; since UNSTATED it holds the application as a residual of
+#   unknown definedness (rule t423-tok-at-most-held) and answers this end.
 #   What this control tells. It is kore.k's branch tokOff(false) (section 17): at a literal the value
 #   needs no one-value fact (the same text with "07" in place of "abc" ends at {c(\dv{N}("7"))}, krust
 #   krun at STR2TOK2), so the ticket here is the off-literal string's, not the step's. A reading of
@@ -45,4 +71,4 @@ MODULE = "C1265-STR2TOK-T529-OFF-LITERAL-UNSTATED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2n\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abc\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

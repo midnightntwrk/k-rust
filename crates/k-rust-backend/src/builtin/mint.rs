@@ -39,12 +39,14 @@ use crate::open_point::{self, OpenPoint};
 use crate::term::{MIntWidth, Sort, Term, TermKind, mint_width, mint_width_digits};
 
 /// `total`: the application's symbol is declared `total`, which the conversions read at a sort
-/// that names no width ([`no_width`]).
+/// that names no width ([`no_width_conversion`]), at width 0 ([`width_zero`]) and where no sentence
+/// names the value ([`unnamed`]): only there does the answer depend on it, so only there is it
+/// read ([`declared`]).
 pub(super) fn evaluate(
     hook: &str,
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     match hook {
         "MINT.integer" => integer(arguments, result_sort, total),
@@ -217,36 +219,111 @@ fn limit(bits: u64) -> u64 {
     result_size_limit(super::bounded_floor(MAX_INT_RESULT_BITS), bits)
 }
 
+/// Whether the symbol of the application under evaluation is declared `total`, `total` its
+/// totality, read at the step whose answer depends on it (kk:t400's rule: a reading is asked
+/// only where the answer changes with it). A totality that rests on `functional{}()` alone is
+/// asked through the application's scope (`super::declared_total`), which [`evaluate`]'s
+/// dispatch enters with this totality, so the application's other sites and its provider's
+/// record read the same answer.
+fn declared(total: super::Totality) -> bool {
+    match total {
+        super::Totality::Stated(total) => total,
+        super::Totality::RestsOnFunctionalAttribute => super::declared_total(),
+    }
+}
+
+/// The ticket under which a hook whose width comes from a machine-integer sort that names no
+/// width is withheld ([`no_width`]).
+pub(super) const NO_WIDTH_TICKET: &str = "KK-KRUST-L3-MINT-NO-WIDTH";
+
 /// The outcome of `operation` at a machine-integer sort whose argument names no width
-/// (`MInt{Foo}`): the hook's description is in terms of that width, so it gives the application
-/// no value, and the application is left unevaluated.
+/// (`MInt{Foo}`), withheld under [`NO_WIDTH_TICKET`]: the application is left unevaluated, and
+/// nothing is claimed of its definedness, whatever its declaration says.
 ///
-/// Whether it has a value all the same is the declaration's statement, not the hook's. A symbol
-/// declared `total` has a value in every model of the definition at arguments that have values,
-/// which only leaves open which one, so its application over defined arguments is defined and
-/// its `\ceil` holds. Application is pointwise: an argument that denotes nothing makes the
-/// application denote nothing, so it is defined only where every argument is defined by its own
-/// construction (`super::arguments_defined`). `bitwidthMInt` reads only its argument's sort, so
-/// a residual partial application of that sort reaches this. A symbol declared without `total`
-/// states no value where its hook gives none, so nothing entails that its application is
-/// defined, and its `\ceil` stays an open obligation.
-pub(super) fn no_width(operation: &str, total: bool) -> BuiltinResult {
+/// No entry answers the case. kk:t800-mint-kore-width (8) gives such a sort no width under any
+/// reading and leaves what a hook gives there to kk:t207-hook-result-sort (7). The row
+/// hook-at-declared-sort decides (7) `hook-carries`, the library operation at the declared
+/// sorts, whose scope gives no value where the library operation's stated value at the arguments
+/// is no element of the declared sort, or an argument is no element of the operation's. Here
+/// the library states no value at all: each `MINT` hook's description is in terms of the width.
+/// And the instance fails kk:t454-sort-parametric-hook-signature's test (it passes a `MINT` hook
+/// only where the width sort writes a width, kk:t800-mint-kore-width (3)), which the same row
+/// sends to kk:t405-hook-attribute B's third kind as "no answer of this row's". Each entry sends
+/// the case to the other, so neither its value nor its definedness is read here.
+pub(super) fn no_width(operation: &str) -> BuiltinResult {
     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-        detail: format!("{operation} at a machine-integer sort whose argument names no width"),
-        defined: total && super::arguments_defined(),
-        defined_at_defined_arguments: total,
+        detail: format!(
+            "{operation} at a machine-integer sort whose argument names no width: no entry \
+             answers it (kk:t800-mint-kore-width (8), kk:t207-hook-result-sort (7)); ticket \
+             {NO_WIDTH_TICKET}"
+        ),
+        defined: false,
+        defined_at_defined_arguments: false,
         point: None,
+    })
+}
+
+/// `operation`, one of `Int2MInt`, `roundMInt` and `bitwidthMInt`, at an instance where a
+/// position the library's signature holds `MInt{Width}` at is a sort that names no width
+/// (kk:t823-mint-no-width, settled). The hook states nothing there. Where the symbol is declared
+/// `total`, its functional axiom gives the application exactly one value, which no sentence names
+/// (kk:t296-total-silent-hook's form): left unevaluated, defined at defined arguments, and no
+/// reading is taken. Where it is not, whether it has a value is kk:t468-rand-uuid-results' point
+/// (t823 (9)), read at `at` ([`undescribed_rest`]).
+///
+/// Where the totality rests on `functional{}()` alone and a strict run takes no reading of
+/// kk:t397-functional-attribute-alone, the run lacks that point first: t468's point is asked only
+/// under t397's readings other than `functional-axiom`, so the run stops at t397's point, at `at`,
+/// and asks nothing of t468 (a8's ruling, 2026-12-02; once a stop names a set of points, it is
+/// {t397, t468}).
+pub(super) fn no_width_conversion(
+    operation: &str,
+    total: super::Totality,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    // The existence bases of the declaration (`super::existence_basis`), the stop at t397 among
+    // them, as every declaration reading asks them.
+    if !super::existence_basis(total, at)? {
+        return undescribed_rest(at);
+    }
+    Ok(unnamed(
+        format!(
+            "{operation} at a machine-integer sort whose argument names no width: the hook states \
+             nothing, and the functional axiom gives one value no sentence names \
+             (kk:t823-mint-no-width)"
+        ),
+        true,
+    ))
+}
+
+/// An application of a hooked symbol declared `function` and not `total`, at an instance whose
+/// signature K's text describes nowhere: here a `MINT` or MInt-variant hook whose value K's text
+/// states through a width, at a sort that names no width (kk:t823-mint-no-width (3), (9)). The
+/// hook states nothing there, the function declaration bounds the application to at most one
+/// value, and whether it has one is kk:t468-rand-uuid-results' point, to which
+/// kk:t405-hook-attribute (14) routes such a hook (a8's ruling, 2026-11-30): registry row
+/// random-and-uuid-results, decided `rest`, which states the application's own value or none in
+/// each interpretation. That is the application left unevaluated, its definedness unknown, so a
+/// default-mode run takes `rest` and records it, a strict run stops at `at`, and work in no scope
+/// withholds ([`super::at_open_point`]). krust computes nothing under the other readings
+/// (`closure-none`, `any-member`).
+pub(super) fn undescribed_rest(at: &Term) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
+    // The row is decided `rest` by its default, which reads no fact of the instance.
+    let reading = open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == open_point::REST).then_some(Stated::Nothing)
     })
 }
 
 /// `Int2MInt`: its argument modulo `2^W`, `W` the width of the application's sort. Without a
 /// declared result sort there is no width, and at a sort whose width is a sort variable it is
 /// not fixed yet; a sort `MInt{Foo}` has no width at all, so the description gives no value
-/// there ([`no_width`]).
+/// there ([`no_width_conversion`]).
 fn integer(
     arguments: &[Term],
     result_sort: Option<&Sort>,
-    total: bool,
+    total: super::Totality,
 ) -> HookResult<BuiltinResult> {
     expect_arity("MINT.integer", arguments, 1)?;
     let Some(sort) = result_sort else {
@@ -254,7 +331,9 @@ fn integer(
     };
     let width = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("Int2MInt", total)),
+        Some(MIntWidth::NoWidth) => {
+            return no_width_conversion("Int2MInt", total, &arguments[0]);
+        }
         Some(MIntWidth::Bits(width)) => Some(width),
         Some(MIntWidth::Unrepresentable) => None,
     };
@@ -262,21 +341,33 @@ fn integer(
         return Ok(BuiltinResult::NotApplicable);
     };
     let limit = limit(value.bits());
-    Ok(match wrap(&value, width, limit) {
-        Some(residue) => BuiltinResult::Value(word_term(sort, &residue)),
-        None => too_large(&format!("Int2MInt({})", describe_int(&value)), sort, limit),
-    })
+    match wrap(&value, width, limit) {
+        // The width is the result sort's, which no literal reaches.
+        Some(residue) => by_name(
+            &arguments[0],
+            BuiltinResult::Value(word_term(sort, &residue)),
+        ),
+        None => Ok(too_large(
+            &format!("Int2MInt({})", describe_int(&value)),
+            sort,
+            limit,
+        )),
+    }
 }
 
 /// `bitwidthMInt`: the width of its argument's sort, which every element of the sort has, so
 /// any argument of a sort with a numeral width gives it. A sort `MInt{Foo}` has no width, so the
-/// description gives no value there ([`no_width`]).
-fn bitwidth(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+/// description gives no value there ([`no_width_conversion`]). A literal argument marks its
+/// sort's width under every reading (kk:t800-mint-kore-width (3a)); over any other argument the
+/// width is the one the sort's name writes, the reading `by-name` ([`by_name`]).
+fn bitwidth(arguments: &[Term], total: super::Totality) -> HookResult<BuiltinResult> {
     expect_arity("MINT.bitwidth", arguments, 1)?;
     let sort = arguments[0].sort();
-    Ok(match mint_width(&sort) {
-        None => BuiltinResult::NotApplicable,
-        Some(MIntWidth::NoWidth) => no_width("bitwidthMInt", total),
+    let result = match mint_width(&sort) {
+        None => return Ok(BuiltinResult::NotApplicable),
+        Some(MIntWidth::NoWidth) => {
+            return no_width_conversion("bitwidthMInt", total, &arguments[0]);
+        }
         Some(MIntWidth::Bits(width)) => BuiltinResult::Value(int_term(BigInt::from(width))),
         Some(MIntWidth::Unrepresentable) => {
             let digits = mint_width_digits(&sort).expect("a numeral width has digits");
@@ -284,7 +375,11 @@ fn bitwidth(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
                 digits.parse().expect("width digits are a decimal numeral"),
             ))
         }
-    })
+    };
+    if read_mint(&arguments[0]).is_some() {
+        return Ok(result);
+    }
+    by_name(&arguments[0], result)
 }
 
 /// `MInt2Signed` and `MInt2Unsigned`: a reading of a literal as an `Int`.
@@ -353,6 +448,30 @@ fn by_zero(divisor: &Term) -> HookResult<BuiltinResult> {
         // whose sites compute by a named reading (`open_point::ALTERNATIVE_READINGS`), so the
         // reading is the registry's default. Were one to, krust computes no value for it.
         _ => None,
+    })
+}
+
+/// kk:t800-mint-kore-width's reading `by-name`: the width of `SortMInt{X}` is the numeral `X`'s
+/// name writes after `Sort` (`Sort64` writes 64), the registry's default (row mint-kore-width).
+pub(super) const BY_NAME: open_point::ParameterReading =
+    open_point::parameter_reading!(OpenPoint::MINT_KORE_WIDTH, "by-name");
+
+/// `result`, computed at a machine-integer sort's width where no literal of that sort reaches the
+/// application (the result sort of `Int2MInt`, `roundMInt`, `lengthMInt` and `size(L)`, the
+/// argument sort of `bitwidthMInt` over a term that is no literal), the open point
+/// mint-kore-width (kk:t800-mint-kore-width (5)). Its registry row is decided `by-name`, the width
+/// the sort's name writes, but the entry is not settled: a default-mode run takes that reading
+/// and records it, a strict run stops, and work in no scope withholds
+/// ([`super::at_open_point`]). Where a literal of the sort reaches the application its width is
+/// the sort's under every reading ((3a), (4)), and no site calls this.
+pub(super) fn by_name(at: &Term, result: BuiltinResult) -> HookResult<BuiltinResult> {
+    let point = OpenPoint::MINT_KORE_WIDTH;
+    // The parameter has a default, which reads no fact of the instance.
+    let reading = open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        // Only `by-name` is computed: krust reads no width from `nat` (`by-nat`), and `rest`
+        // gives the sort no width at all.
+        (reading? == BY_NAME.reading).then_some(Stated::Answer(result))
     })
 }
 
@@ -557,7 +676,7 @@ const POWER_WORK_BITS: u64 = MAX_INT_RESULT_BITS;
 /// without computing. Elsewhere the residue is computed by square-and-multiply modulo `2^W`,
 /// refused where the width times the exponent's bit length exceeds [`POWER_WORK_BITS`], and at a
 /// width beyond `u64`. A width of 0 is refused ([`width_zero`]).
-fn power(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+fn power(arguments: &[Term], total: super::Totality) -> HookResult<BuiltinResult> {
     let Some((base, exponent)) = read_pair("MINT.pow", arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -565,7 +684,7 @@ fn power(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
     let value = |residue: BigUint| Ok(BuiltinResult::Value(word_term(&sort, &residue)));
     let width = base.width;
     if width == Some(0) {
-        return Ok(width_zero("^MInt at width 0", total));
+        return Ok(width_zero("^MInt at width 0", declared(total)));
     }
     if exponent.residue.is_zero() || base.residue.is_one() {
         return value(BigUint::one());
@@ -635,16 +754,28 @@ pub(super) fn width_zero(application: &str, total: bool) -> BuiltinResult {
 /// states exactly one value and names none (t562 (4)), so the application is left unevaluated,
 /// not read as the identity. A width of 0 at either side is not ruled (t562 (6)): refused
 /// ([`width_zero`]), left unevaluated likewise.
-fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookResult<BuiltinResult> {
+fn round(
+    arguments: &[Term],
+    result_sort: Option<&Sort>,
+    total: super::Totality,
+) -> HookResult<BuiltinResult> {
     expect_arity("MINT.round", arguments, 1)?;
     let Some(sort) = result_sort else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let target = match mint_width(sort) {
         None => return Ok(BuiltinResult::NotApplicable),
-        Some(MIntWidth::NoWidth) => return Ok(no_width("roundMInt", total)),
+        Some(MIntWidth::NoWidth) => {
+            return no_width_conversion("roundMInt", total, &arguments[0]);
+        }
         Some(_) => numeral_width(sort).expect("a numeral width"),
     };
+    // A source sort that names no width (`roundMInt{Sort8, SortW}(Y)`) is kk:t823-mint-no-width's
+    // too: the operand is no machine integer K's text describes, so it is never read as one, and
+    // the application at any operand of that sort is what [`no_width_conversion`] gives.
+    if let Some(MIntWidth::NoWidth) = mint_width(&arguments[0].sort()) {
+        return no_width_conversion("roundMInt", total, &arguments[0]);
+    }
     let Some(word) = read_mint(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
@@ -652,7 +783,7 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
     if target.is_zero() || source.is_zero() {
         return Ok(width_zero(
             &format!("roundMInt from width {source} to width {target} (kk:t562-mint-round (6))"),
-            total,
+            declared(total),
         ));
     }
     if target == source {
@@ -661,7 +792,7 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
                 "roundMInt at one width, {target}: the text states one value and names none \
                  (kk:t562-mint-round (4))"
             ),
-            total,
+            declared(total),
         ));
     }
     // Narrower: the low `N1` bits. A residue of more than `N1` bits has at most `N2` bits, so
@@ -672,7 +803,11 @@ fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookRes
         }
         _ => word.residue,
     };
-    Ok(BuiltinResult::Value(word_term(sort, &residue)))
+    // The target width is the result sort's, which no literal reaches.
+    by_name(
+        &arguments[0],
+        BuiltinResult::Value(word_term(sort, &residue)),
+    )
 }
 
 /// The one width, in bits, at which `MInt2Bytes`'s value is stated: 256, written as 32 bytes.
@@ -681,7 +816,7 @@ const MINT2BYTES_WIDTH: u64 = 256;
 /// `MInt2Bytes` (kk:t473-mint-bytes-conversion): at width 256, the 32 bytes of the operand's
 /// bits, most significant byte first. At every other width the symbol, declared `total`, has
 /// exactly one value and no sentence names it, so the application is left unevaluated.
-fn to_bytes(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+fn to_bytes(arguments: &[Term], total: super::Totality) -> HookResult<BuiltinResult> {
     expect_arity("MINT.MInt2bytes", arguments, 1)?;
     let Some(word) = read_mint(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
@@ -693,7 +828,7 @@ fn to_bytes(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
                  (kk:t473-mint-bytes-conversion)",
                 word.width_value()
             ),
-            total,
+            declared(total),
         ));
     }
     let length = usize::try_from(MINT2BYTES_WIDTH / 8).expect("32 fits");
@@ -726,11 +861,23 @@ mod tests {
             );
         }
         assert_eq!(
-            evaluate("MINT.eq", &[literal("01p8"), literal("1p8")], None, true).unwrap(),
+            evaluate(
+                "MINT.eq",
+                &[literal("01p8"), literal("1p8")],
+                None,
+                crate::builtin::Totality::Stated(true)
+            )
+            .unwrap(),
             BuiltinResult::NotApplicable
         );
         assert_eq!(
-            evaluate("MINT.uvalue", &[literal("01p8")], None, true).unwrap(),
+            evaluate(
+                "MINT.uvalue",
+                &[literal("01p8")],
+                None,
+                crate::builtin::Totality::Stated(true)
+            )
+            .unwrap(),
             BuiltinResult::NotApplicable
         );
     }
@@ -753,9 +900,65 @@ mod tests {
                     point,
                     NO_VALUE,
                     &BuiltinResult::Bottom(Undefinedness::Stated),
-                    || evaluate(hook, &operands, None, false),
+                    || {
+                        evaluate(
+                            hook,
+                            &operands,
+                            None,
+                            crate::builtin::Totality::Stated(false),
+                        )
+                    },
                 );
             }
         }
+    }
+
+    /// A totality that rests on `functional{}()` alone (kk:t397-functional-attribute-alone) is
+    /// read only where the answer depends on it (kk:t400's rule). `bitwidthMInt` at a sort whose
+    /// width is 8 is 8 whatever the declaration, so a strict run opens nothing there. The
+    /// contrast differs only in the sort's width: at `MInt{SortFoo}`, which names none, the
+    /// application is left unevaluated, defined at defined arguments exactly where the symbol is
+    /// total (kk:t823-mint-no-width), so the strict run opens kk:t397's point there and, taking
+    /// no reading, stops there: whether the application has a value is
+    /// kk:t468-rand-uuid-results' point (t823 (9), kk:t405-hook-attribute (14)) only under t397's
+    /// readings other than `functional-axiom`, so t397's is the point the run lacks first, and
+    /// t468's is not asked (a8's ruling, 2026-12-02).
+    #[test]
+    fn a_functional_attribute_alone_is_read_only_where_the_machine_integer_answer_depends_on_it() {
+        use crate::builtin::{Application, Totality};
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        use crate::stop::Unwind;
+        let rests = Totality::RestsOnFunctionalAttribute;
+        let bitwidth = |width: &str| {
+            let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple(width)]);
+            let arguments = [Term::raw_domain_value(sort, "1p8")];
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let result = {
+                let _application = Application::enter(rests, &arguments);
+                evaluate("MINT.bitwidth", &arguments, None, rests)
+            };
+            (result, scope.opened())
+        };
+        let (result, opened) = bitwidth("Sort8");
+        assert!(
+            matches!(&result, Ok(BuiltinResult::Value(value)) if *value == int_term(BigInt::from(8))),
+            "{result:?}"
+        );
+        assert_eq!(opened, None);
+        let (result, opened) = bitwidth("SortFoo");
+        // The stop names t397's point alone until a stop can name a set of points (STOPSET);
+        // then it is {functional-attribute-meaning, random-and-uuid-results}.
+        assert!(
+            matches!(
+                &result,
+                Err(Unwind::Fail(error)) if matches!(
+                    &**error,
+                    BuiltinError::OpenPoint { points, .. }
+                        if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+                )
+            ),
+            "{result:?}"
+        );
+        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()));
     }
 }

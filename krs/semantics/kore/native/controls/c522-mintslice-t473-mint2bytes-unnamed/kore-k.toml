@@ -1,22 +1,56 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c522-mintslice-t473-mint2bytes-unnamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: as c521's, with a sort SixtyFour for Word and the one rewrite axiom
-#   go => c(m2b(\dv{M{SixtyFour}}("1p64"))). The run starts at go.
+#   go => c(m2b(\dv{M{SixtyFour}}("1p64"))). m2b is hooked MINT.MInt2bytes, declared function{}() and
+#   total{}(), and the text writes no one-value axiom of m2b. The run starts at go.
 #   The value. 1p64 is the machine integer of width 64 and value 1 under both readings
 #   (kk:t427-mint-literal-width (2), (3)); a literal marks its sort's width, its suffix's (t454 (6),
 #   t427 (4)); a sort no literal marks is kk:t800-mint-kore-width's point, not met here.
 #   kk:t473-mint-bytes-conversion (settled) (2): at a width other than 256 no sentence states
-#   MInt2Bytes's value ("Currently we only support" states no absence of one), and the symbol being
-#   total, MInt2Bytes(1p64) is one Bytes no sentence names, so c of it is one final whose argument no
-#   sentence names. kore.k carries no such value: it answers
-#   KK-WAVE0-S2-BYTES-UNNAMED, decided before any host call, whatever the host computes.
+#   MInt2Bytes's value ("Currently we only support" states no absence of one), and no sentence names one.
+#   Whether m2b(1p64) has a value is the text's own declaration's: m2b is declared with function{}() and
+#   total{}(), and kk:t465-total-with-function (settled) gives such a symbol exactly one value at every
+#   argument (function{}() the upper bound, total{}() the lower). The attributes are read through
+#   kk:t405-hook-attribute [ruling.kore] (1)'s bridge, keyed on the attribute strings and the signature,
+#   never on whether a hook is present (k-rust-a8's existence basis (e), 2026-12-02 05:00, which corrects
+#   the 23:50 wording BYTES1 read here). The hook gives the library operation where K's text states its
+#   value; at width 64 it states none, so m2b(1p64) is one Bytes that no sentence names,
+#   kk:t296-total-silent-hook's point at a total hooked symbol (as kk:t725-float-exp-sin-cos-atan (4)
+#   reads it; kk:t473-mint-bytes-conversion's statement: "being total, has exactly one value at each
+#   argument"), not kk:t468-rand-uuid-results's, which takes a hooked function that is not total
+#   (kk:t405-hook-attribute (14)).
+#   The steps. Write v for m2b(1p64). go's one successor is c(v); no rule applies at a c-term, so it is
+#   final (kk:t06-final-configuration). go's right side always has a value, so
+#   kk:t03-applied-rule-blocks does not part the end.
+#   The ends per reading (k-rust-a8's open-set ruling, 2026-12-01: an end is open on a point only where
+#   its finals differ between that point's readings, the other points held fixed; ../SCHEMA.md 2.3,
+#   "Where a point bears"). m2b is hooked, which kk:t400-ctor-functional's test does not select; c,
+#   declared with no attribute, is selected.
+#   - t400 one-value: [c(v)], c(v) one element by c's written one-value axiom.
+#   - t400 at-least-one: the at-most part of c's written one-value axiom is set aside (t400
+#     [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite axiom asks for a successor
+#     in c(v), not for every element of it, so the step reaches one of them in one model and both in
+#     another, and no pattern list gives the finals in every model (t423 (7)'s pair; a8's t400 parting
+#     test 3(a), 2026-11-30): no set of ends.
+#   So the strict end is open on kk:t400-ctor-functional alone. kk:t468-rand-uuid-results and
+#   kk:t03-applied-rule-blocks do not bear: m2b(1p64)'s existence is t465's, settled, and go's right
+#   side always has a value.
+#   The end under t400's decided default one-value (constructor-term-value-count): the one final
+#   c(m2b(\dv{SortM{SortSixtyFour{}}}("1p64"))), the unnamed application, as at
+#   c2309-libhook-t405-foreign-total-unnamed.
 #   What this control tells. MInt2Bytes applied as the host's at width 64 would give some Bytes, a value
-#   no sentence states, and MInt2Bytes read as having no value there (the support remark read as
-#   stating an absence, which t473 (2) rejects) would give no final; this control ends at the ticket
-#   instead, and c521 the stated side at width 256.
+#   no sentence states. A reading of m2b(1p64) as having no value (t468-closure-none-taken-declared,
+#   t296-declared-none-unread) gives go no successor under applied-blocks, {}. Before BYTES1 kore.k
+#   answered KK-WAVE0-S2-BYTES-UNNAMED here, under a FLOW.toml waiver, gone at HOURSLAND.
+#   L3-COND (main, 2026-12-01) read m2b's function{}() and total{}() as the one-value fact and wrote the
+#   end as the unnamed application open on t400 alone. BYTES1 and HOURSLAND read them, by a8's existence
+#   ruling as worded at 2026-12-01 23:50, as no basis, and left m2b(1p64)'s existence to t468, open on
+#   t468, t03 and t400. a8's basis (e) (2026-12-02 05:00) settles it as L3-COND had it (HOURSLAND2): open
+#   on t400 alone, the default finals unchanged.
 
 [inputs]
 DEF = { "$file" = "c522-mintslice-t473-mint2bytes-unnamed.kore" }
@@ -25,4 +59,4 @@ MODULE = "C522-MINTSLICE-T473-MINT2BYTES-UNNAMED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-UNNAMED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblm2b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortSixtyFour\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p64\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

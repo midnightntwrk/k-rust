@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c4464-singlesb2-t836-c-functional-attribute (README.md,
+# "Controls"): the module whose theory is read, the end (open, with its [default_end]), and the argument
+# for it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4464-SINGLESB2-T836-C-FUNCTIONAL-ATTRIBUTE"
+argument = '''
+The text (a bare line number is a line of c4464-singlesb2-t836-c-functional-attribute.kore),
+hand-written, with no K-shaping: at the one sort SortS{}, a constant a and a unary k, with no
+attribute (:4, :5); f, unary, with function{}() and functional{}() (:7). :9 is a's one-value
+sentence (introduction-to-matching-logic.tex:960-964). :11 is f(X0) = \and(\bottom, \top) where X0
+is in a, with no mark. No sentence of the text states f's one value; no rewrite axiom. The start is
+k(f(a)).
+At f(a). :11 is f's only equation, so it applies at a's element unrestricted
+(kk:t12-eq-priority-owise [ruling.kore]), and its right side denotes nothing by its own form
+(kk:t128-eq-rhs-bottom): f(a) is the empty set. f carries function{}(), so kk:t400-ctor-functional's
+test leaves it out, and its one value rests on functional{}() alone: kk:t397-functional-attribute-alone's
+point (basis (d) of k-rust-a8's existence ruling of 2026-12-01 23:50).
+The default end. Under t397's decided default functional-axiom the attribute states f's one value at
+every argument, so f(a) is exactly one element and the empty set: no set is both, and the text has no
+model. k-rust-a8's ruling (4) of 2026-12-02: kk:t836-written-facts-no-denotation's clause (c) (its
+reason (6)) is named where the one-value fact rests only on functional{}() under t397, the reading
+recorded; so the [default_end] is the no model of the one id t836, with t397's reading among its
+defaults.
+The strict end. Under t397's other reading the attribute states no value count, nothing gives f(a)
+an element, so f(a) is empty in every model, k(f(a)) denotes nothing, and the end is no finals:
+the two readings give different ends, so the strict end is open on t397 (../SCHEMA.md 2.3). No other
+point bears: a's one value is written, and k, a and f are read by no other unsettled entry here.
+What the mutation t836-empty-beside-functional-one-value-unnamed (the rule
+t836-empty-beside-functional-attribute answering false) answers here: the interim ticket
+KK-EQ-NO-MODEL, the no model left unnamed (measured, SINGLESB2), which is no kill; it survives and
+needs a killer with a named no model beside this one.
+'''
+
+[[end]]
+open = "kk:t397-functional-attribute-alone"
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { functional-attribute-meaning = "functional-axiom" }

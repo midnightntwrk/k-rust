@@ -1,0 +1,94 @@
+id = "t828-mint-signed-division-negative"
+kind = "text"
+family = "integers"
+subject = '''/sMInt and %sMInt (MINT.sdiv, MINT.srem; function and not total) at a divisor that is not 0 and an operand whose signed reading is negative: the rounding of the quotient, the sign of the modulus, and the least signed value divided by -1, whose integer quotient 2^(N-1) is the signed reading of no machine integer of N bits. Here, at width 8, (--MInt 7p8) /sMInt 2p8, (--MInt 7p8) %sMInt 2p8, 7p8 /sMInt (--MInt 2p8), 7p8 %sMInt (--MInt 2p8), (--MInt 7p8) /sMInt (--MInt 2p8), (--MInt 7p8) %sMInt (--MInt 2p8), and (64p8 +MInt 64p8) /sMInt (~MInt 0p8) and %sMInt (~MInt 0p8). kk:t441-mint-division-by-zero names these as not ruled there; a zero divisor is its point.'''
+rests_on = ["kk:t499-mint-result-outside-width", "kk:t497-mint-bitwise", "kk:t31-int-division", "kk:t140-float-ieee-references", "kk:t405-hook-attribute", "kk:t454-sort-parametric-hook-signature"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:3005-3006 (K 7.1.337)", quote = '| MInt{Width} "/sMInt" MInt{Width} [function, hook(MINT.sdiv), smt-hook(bvsdiv)] | MInt{Width} "%sMInt" MInt{Width} [function, hook(MINT.srem), smt-hook(bvsrem)]' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MINT.sdiv", "MINT.srem"]
+statement = '''For m and n of MInt{N} with s(n) not 0, s the signed (2's complement) reading of kk:t497-mint-bitwise, let q be the integer quotient of s(m) by s(n) rounded towards zero (t-division) and r = s(m) - q*s(n), the remainder, which is 0 or has the sign of s(m), with |r| < |s(n)|. Then m %sMInt n is the machine integer of MInt{N} whose signed reading is r, and m /sMInt n is the machine integer congruent modulo 2^N to q: the one whose signed reading is q wherever q is a signed value of N bits, which it is at every argument but s(m) = -2^(N-1), s(n) = -1, where q = 2^(N-1) and the value is the residue, the least signed value itself (N bits 10...0), and the modulus is 0. At width 8: (--MInt 7p8) /sMInt 2p8 is --MInt 3p8 (signed -3) and %sMInt is --MInt 1p8 (signed -1); 7p8 /sMInt (--MInt 2p8) is --MInt 3p8 and %sMInt is 1p8; (--MInt 7p8) /sMInt (--MInt 2p8) is 3p8 and %sMInt is --MInt 1p8; (64p8 +MInt 64p8) /sMInt (~MInt 0p8) is 64p8 +MInt 64p8 (signed -128) and %sMInt is 0p8.'''
+points = [
+  { at = "(--MInt 7p8) /sMInt 2p8, (--MInt 7p8) %sMInt 2p8", value = "--MInt 3p8, --MInt 1p8" },
+  { at = "7p8 /sMInt (--MInt 2p8), 7p8 %sMInt (--MInt 2p8)", value = "--MInt 3p8, 1p8" },
+  { at = "(--MInt 7p8) /sMInt (--MInt 2p8), (--MInt 7p8) %sMInt (--MInt 2p8)", value = "3p8, --MInt 1p8" },
+  { at = "(64p8 +MInt 64p8) /sMInt (~MInt 0p8), (64p8 +MInt 64p8) %sMInt (~MInt 0p8)", value = "64p8 +MInt 64p8, 0p8" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "Compute the quotient `/sMInt` of two `MInt`s interpreted as signed integers." and "Compute the modulus `%sMInt` of two `MInt`s interpreted as signed integers." (2982-2983). The declarations carry the hooks MINT.sdiv and MINT.srem at {Width}, operands and result of one sort MInt{Width}, function and not total (3005-3006): at most one value at each pair of arguments (user_manual.md:540-544), not being total naming no argument without one (kk:t405-hook-attribute (5)). The operands are read signed, s(m) and s(n), the 2's complement readings of kk:t497-mint-bitwise (2911-2915). The operands of the points are built by settled operations: --MInt 7p8 is the machine integer whose signed reading is -7, --MInt 2p8 the one of -2 (kk:t499-mint-result-outside-width), ~MInt 0p8 the eight 1 bits, signed -1 (kk:t497-mint-bitwise), and 64p8 +MInt 64p8 the bits 10000000, signed -128, the least signed value of width 8 (t499 point 3).
+(2) Where the quotient's rounding bears. At s(m) >= 0 and s(n) > 0 every rounding of a quotient that a division names gives one integer, the q with 0 <= s(m) - q*s(n) < s(n). Where an operand's signed reading is negative and the quotient is no integer, the integer quotient depends on the division: towards zero (-7 by 2 is -3, remainder -1), towards minus infinity (-4, remainder 1), or Euclidean, the remainder non-negative (-4, remainder 1; 7 by -2 is -3, remainder 1). The sentences say "the quotient" and "the modulus" and name no division.
+(3) The division the sentences name. K's text uses the pair quotient and modulus twice in INT's list, and each item names its division: "Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero", and "Compute the quotient `divInt` or modulus `modInt` of two integers using Euclidean division" (1233-1237; kk:t31-int-division (1), (2)). So a quotient and a modulus written with the signs / and % are, in K's text, those of t-division, and the Euclidean ones are written by name, divInt and modInt. /sMInt and %sMInt are the signs / and % with the signed marker s, in an item that pairs a quotient with a modulus as INT's /Int and %Int item does. Their sign carries the division, as kk:t535-float-pow-exact (2) reads the sign ^Float as carrying the base's place, and so the sentences name t-division: the quotient rounded towards zero, the modulus s(m) - q*s(n), which is 0 or has the dividend's sign. No sentence of the MINT section writes divInt, modInt, floor or Euclidean division, and no other sentence of K's text gives an operation written / or % on integers another division. %Float is the one other % of the file, and its sentence names its own rounding, to the nearest integer (1557-1558): a sentence of floats that states its rule, which by its own words is said of it alone. So the sentences carry one sense, not a silence: a silence would leave unstated the rounding of %Int too, whose sign K's text explains by t-division.
+(4) The modulus is in range. With q the quotient towards zero, |r| < |s(n)| <= 2^(N-1) and r is 0 or of s(m)'s sign, so r is a signed value of N bits at every argument: m %sMInt n is the machine integer whose signed reading is r. At s(m) = -2^(N-1), s(n) = -1, q*s(n) = s(m) exactly, so r = 0 under every rounding.
+(5) The quotient past the range. q is a signed value of N bits at every argument but one: |q| <= |s(m)| <= 2^(N-1), and q = 2^(N-1) only at s(m) = -2^(N-1), s(n) = -1. There the integer quotient is exact, 2^(N-1), and is the signed reading of no machine integer of N bits. This is kk:t499-mint-result-outside-width's case at another operation: the sentence, read as the integer it names, names no value of MInt{N} there (t499 (5)), and the one sentence with a subject of its own on MInt's values, "machine integers of arbitrary bit width represented in 2's complement" (2886-2887), gives the integer's residue modulo 2^N, read as the MInt of width N (t499 (6)): 2^(N-1) modulo 2^N is the bits 10...0, the least signed value itself. As at <<MInt in t499, the declaration is not total, and not being total names no argument without a value (kk:t405-hook-attribute (5)); here an integer quotient exists, unlike at a zero divisor (kk:t441-mint-division-by-zero (3)), so the case is t499's and not t441's. At every other argument the residue of q is the machine integer whose signed reading is q, so the statement's two forms of the quotient agree.
+(6) The points. -7 by 2 is -3.5: towards zero -3, remainder -7 - (-3)(2) = -1; so (--MInt 7p8) /sMInt 2p8 is the machine integer of signed reading -3, --MInt 3p8, and %sMInt is --MInt 1p8. 7 by -2: q = -3, r = 7 - (-3)(-2) = 1: --MInt 3p8 and 1p8. -7 by -2 is 3.5: q = 3, r = -7 - (3)(-2) = -1: 3p8 and --MInt 1p8. -128 by -1: q = 128, residue 10000000, which is 64p8 +MInt 64p8, and r = 0, 0p8.
+(7) Sentences checked against the ruling, none of which states another value: the smt-hook attributes bvsdiv and bvsrem (3005-3006), which give the term a query encodes the production by and state nothing of its value (user_manual.md:2387-2389; kk:t140-float-ieee-references (6)); the section's opening, "arbitrarily large fixed-precision binary integers" that "makes use of native machine integers for certain sizes" (2872-2876), the template every hooked sort opens with, which states no value (kk:t140-float-ieee-references (2)) and which this entry does not rest on; and >>aMInt, whose value kk:t500-mint-right-shifts reads as a floor, a shift's own sentence and no sentence of a quotient.
+(8) The step most open to reversal is (3): that the sign / and % with a paired quotient and modulus carries t-division, as INT's item explains those signs, and that "the quotient" alone, the word K's text also uses for divInt, does not leave Euclidean division open. If the sign were held to carry no division, the text would state nothing at a negative operand whose quotient is no integer, and would state (4)'s and (5)'s values only where every division agrees. Next is (5): t499's residue read past the range of a quotient, as of a sum.
+(9) Not ruled here: a zero divisor (kk:t441-mint-division-by-zero); /uMInt and %uMInt, whose operands are read unsigned and are never negative; literals whose signed reading is negative (-7p8), which are kk:t427-mint-literal-width's half-range literals, which is why the points write their operands with --MInt, ~MInt and +MInt. A KORE text: a literal marks its sort's width (kk:t454-sort-parametric-hook-signature [ruling.kore] (4)); this entry states the operations at the K sorts MInt{N} and has no [ruling.kore].
+(10) Coverage. Read: domains.md 1222-1246 (INT arithmetic's list), 1548-1571 (FLOAT arithmetic), 2869-3073 (MINT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2982-2983 (K 7.1.337)"
+quote = '''* Compute the quotient `/sMInt` of two `MInt`s interpreted as signed integers.
+* Compute the modulus `%sMInt` of two `MInt`s interpreted as signed integers.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:3005-3006 (K 7.1.337)"
+quote = '''| MInt{Width} "/sMInt" MInt{Width} [function, hook(MINT.sdiv), smt-hook(bvsdiv)]
+                               | MInt{Width} "%sMInt" MInt{Width} [function, hook(MINT.srem), smt-hook(bvsrem)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1237 (K 7.1.337)"
+quote = '''* Compute the quotient `/Int` or modulus `%Int` of two integers using
+  t-division, which rounds towards zero. Division by zero is `#False`.
+* Compute the quotient `divInt` or modulus `modInt` of two integers using
+  Euclidean division, in which the remainder is always non-negative. Division
+  by zero is `#False`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1556-1558 (K 7.1.337)"
+quote = '''* Compute the product `*Float`, quotient `/Float`, or remainder `%Float` of two
+  floats. The remainder is computed based on rounding the quotient of the two
+  floats to the nearest integer.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2886-2887 (K 7.1.337)"
+quote = '''/*@\section{Description} The MInt implements machine integers of arbitrary
+   * bit width represented in 2's complement. */'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2911-2915 (K 7.1.337)"
+quote = '''You can convert from an `MInt` to an `Int` using the `MInt2Signed` and
+`MInt2Unsigned` functions. an `MInt` does not have a sign; its sign is instead
+reflected in how operators interpret its value either as a signed integer or as
+an unsigned integer. Thus, you can interpret a `MInt` as a signed integer witth
+`MInt2Signed`, or as an unsigned integer respectively using `MInt2Unsigned`.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:2387-2389 (K 7.1.337)"
+quote = "`smt-hook(...)` allows you to specify a term in SMTLIB2 format which should be used to encode that production, and assumes that all symbols appearing in the term are already declared by the SMT solver."
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured: llvm-backend/src/main/native/llvm-backend/lib/codegen/CreateTerm.cpp:1117-1139 (K 7.1.337's checkout) compiles MINT.sdiv and MINT.srem to LLVM IR's SDiv and SRem instructions at the sort's width, which divide towards zero and give the remainder the dividend's sign. Evidence only."
+
+[[note]]
+implementation = "krust"
+text = "Read from source, not measured: crates/k-rust-backend/src/builtin/hook_models/mint.rs:225-226 evaluates MINT.sdiv and MINT.srem by Rust's wrapping_div and wrapping_rem of the signed readings at a nonzero divisor: towards zero, the least value by -1 the least value, its remainder 0. Evidence only."

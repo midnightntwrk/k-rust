@@ -6,7 +6,7 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   KSHAPE3: plus's added one-value axiom holds at elements and names no value; L denotes none K's text
-#   names, so plus(L, "35") still has no value the text states, and the ticket stands.
+#   names, so plus(L, "35") still has no value the text states.
 #   The text: a sort N declared with hook{}("INT.Int"); plus declared with hook{}("INT.add") at (N, N) :
 #   N, function{}() and total{}(); a constructor c at (N) and the one-value axiom of every c-term. No
 #   rewrite axiom. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): plus passes t405
@@ -23,12 +23,17 @@
 #   is no digit: L is no literal of Int, and K's text states no value of a \dv of Int's domain whose
 #   string is none (HOOK-PLAN 4 (a)). So plus(L, "35") has no value the text states: INT.add is
 #   described at two integers (domains.md:1238), and L denotes none K's text names.
-#   The end. kore.k reads an argument of an INT hook from its decoded text (litOf through decodeLit),
-#   finds no literal (dvLitNone; escLit's branch at a backslash of the decoded text) and answers INT.add's
-#   literal ticket before any host call: unsupported(KK-WAVE0-S2-ADD-LIT), as at c30-h0-int-not-literal
-#   and c32-h0b-int-empty. At a hook's argument the undecodable branch (dvLitEsc) would give the same
-#   ticket (litArg's owise): the two differ only where a fact of a \dv is needed (KK-WAVE0-S2-DV against
-#   KK-WAVE0-L3-UNSTATED, litWhy).
+#   The text is valid (t405 (11), settled; kk:t815-dv-outside-domain (2)): L is a pattern of N that only
+#   the text's sentences constrain, and plus(L, "35") a pattern whose value is what plus's sentences and
+#   L's give. No host operation applies.
+#   The end. The theory has no rewrite axiom, so no rule stands at the start's sort and each element of
+#   the start is a final configuration (kk:t02-step-successors [ruling.kore] (2); kk:t06-final-
+#   configuration): the end is the start, needing no fact of it, its literal 35 in Int's one spelling
+#   and L as written (no Int value has it as its spelling). kore.k reads L from its decoded text (litOf
+#   through decodeLit), finds no literal (dvLitNone; escLit's branch at a backslash of the decoded text)
+#   and holds plus's application itself (KDADDLIT, rules t405-no-literal-held and t815-hook-held); before
+#   KDADDLIT it answered INT.add's literal ticket, KK-WAVE0-S2-ADD-LIT, now retired. t405 settles the \dv
+#   at Int, so no open point of kk:t815-dv-outside-domain bears, and the end is strict.
 #   What this control tells. A reader that took the raw text 4\\2, or dropped the backslash, would still
 #   find no literal; one that read \\ as an escape of nothing, giving 42, would answer c(77).
 
@@ -39,4 +44,4 @@ MODULE = "C266-H1-INT-DECODED-BACKSLASH"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-ADD-LIT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblplus\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\\\\\\2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"35\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

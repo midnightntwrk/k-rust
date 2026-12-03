@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3501-assocstr-left-chain-mixed-sorts-ill.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S, T and R, constructors q(T, S) : S, s : S, t, u : T, go : R and r(S) : R,
+#   with kompile's one-value, injectivity, no-confusion and no-junk axioms. One rewrite axiom:
+#   go => r(\left-assoc{}(q(t, u, s))).
+#   What the argument stands for. q is declared binary, so \left-assoc{}(q(t, u, s)) stands for the chain
+#   nested on the left, q(q(t, u), s) (kk:t691-assoc-chain (1)(a), (d)).
+#   Validity. Condition 1b is read of each application of that chain (t691 (2)): the inner q(t, u) has u,
+#   of sort T, as its second argument, where q(T, S) asks a pattern of sort S, so it fails 1b's sorts; the
+#   outer application has q(t, u), of sort S, as its first argument, where q asks T, and fails it too (for
+#   \left-assoc, (2) asks q's first argument sort to be its result sort, and T is not S). The text fails
+#   no condition that kore.k decides before 1b: no name is declared twice, no sort variable is used, the
+#   chain has operands, there is no import, and every name and sort is declared. A text that is not valid
+#   is refused naming the entry that rules the condition, whatever its run would be. The end is
+#   refused("kk:t412-ill-sorted-application").
+#   What this control tells. Reading the construct as the chain nested on the right, q(t, q(u, s)), makes
+#   every application agree with q's declaration, and the text valid with the end {r(q(t, q(u, s)))}.
+
+[inputs]
+DEF = { "$file" = "c3501-assocstr-left-chain-mixed-sorts-ill.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3501-ASSOCSTR-LEFT-CHAIN-MIXED-SORTS-ILL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t412-ill-sorted-application\\\"\",\"String\"))" } }]

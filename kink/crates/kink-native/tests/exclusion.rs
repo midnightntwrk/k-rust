@@ -106,21 +106,62 @@ fn strict_run(side: &ValidatedDefinition, module: &str, program: Pattern) -> Ada
         .unwrap()
 }
 
-/// Of each leaf of `execution`, whether it stopped at an open point and whether it records the
-/// reading `value-order` of `collection-member-order` (`kk:t451-collection-member-order`).
-fn value_order(execution: &AdaptedExecution) -> Vec<(bool, bool)> {
-    execution
-        .leaves()
-        .iter()
-        .map(|leaf| {
-            (
-                kink_native::bridge::open_point_leaf(leaf),
-                leaf.readings
+/// `MAP`'s `keys_list` symbol, as kompile names it.
+const KEYS_LIST: &str = "Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map";
+
+/// What kink reads of one leaf of a run that may list a map's keys.
+#[derive(Debug, PartialEq, Eq)]
+struct ListingEnd {
+    halt: HaltClass,
+    /// The leaf stopped at an open point (`bridge::open_point_leaf`).
+    open_point: bool,
+    /// The readings the leaf records.
+    readings: Vec<String>,
+    /// The state holds an application of `keys_list` (`bridge::open_applications`).
+    unevaluated_listing: bool,
+    /// The state's term has a terminal value (TV-01, `ObservationDecider::terminal_value`, with
+    /// collections trusted as the definition's exclusions say).
+    value: bool,
+}
+
+/// Of each leaf of `execution`, a run of `initial` on `side`, what [`ListingEnd`] says.
+fn listing_ends(
+    side: &ValidatedDefinition,
+    module: &str,
+    exclusions: &DefinitionExclusions,
+    initial: &Pattern,
+    execution: &AdaptedExecution,
+) -> Vec<ListingEnd> {
+    let functions = BTreeSet::from([KEYS_LIST.to_owned()]);
+    backend(side, module)
+        .with_solver(None, |definition, solver| {
+            let decider =
+                ObservationDecider::new(definition, solver, TestInitialState::of_test(initial))
+                    .trusting_collections(exclusions.collections_trusted());
+            Ok::<_, k_rust::backend::BackendError>(
+                execution
+                    .leaves()
                     .iter()
-                    .any(|id| id == "kk:t451-collection-member-order#value-order"),
+                    .map(|leaf| {
+                        let term = match &leaf.branch.state {
+                            Pattern::And { arguments, .. } => &arguments[0],
+                            term => term,
+                        };
+                        ListingEnd {
+                            halt: leaf.halt,
+                            open_point: kink_native::bridge::open_point_leaf(leaf),
+                            readings: leaf.readings.clone(),
+                            unevaluated_listing: !kink_native::bridge::open_applications(
+                                leaf, &functions,
+                            )
+                            .is_empty(),
+                            value: decider.terminal_value(term).is_some(),
+                        }
+                    })
+                    .collect(),
             )
         })
-        .collect()
+        .unwrap()
 }
 
 /// The run's `implementationChosenValues` list, as `(hook, class)`.
@@ -397,6 +438,23 @@ fn k_rust_backend() -> PathBuf {
 /// (`builtin::member_order`), so the classifier's hook set keeps the five collection hooks and
 /// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` is unchanged.
 ///
+/// Re-pin for k-rust's T451RESID (2026-11-30; `fcc789c0c0`, ruling a8; be2cd109 -> ed233358):
+/// an execution no longer answers `collection-member-order`: `builtin::member_order` leaves
+/// `choice`, `keys_list`, `Set2List` and `values` of two or more stored items unevaluated in every
+/// reading mode, taking and recording no reading and stopping nowhere, since the text gives each
+/// application one value it does not name and no value krust could compute holds in every model.
+/// `chosen_value`'s text differs from be2cd109 by one arm alone: `MAP.keys_list | MAP.values`
+/// splits in two, and `values` no longer fires where every binding's value is one term
+/// (`map::values_are_one_term`), a listing every order gives alike and krust now computes in
+/// every evaluation. The `order` and `item` arms keep all five hooks, still the class an
+/// evaluation outside an execution leaves the application unevaluated by, so the classifier's
+/// hook set is unchanged and the five stay on `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. Taking them
+/// off would make them census hooks (`census_hook`: on `IMPLEMENTATION_CHOSEN_HOOKS` and on no
+/// k-rust list), which no run's reading calls for: no run takes their value at two or more items,
+/// and an end that holds the unevaluated application is no value (TV-01,
+/// `a_listing_of_two_keys_ends_unevaluated_and_is_no_value`). So no definition-level status
+/// moves.
+///
 /// Re-pin for floatrows (2026-11-28; k-rust `d5ed006fc3`, krust t143, merged by `7d80343976`):
 /// the registry rows of `kk:t143-float-special-operands` that default to `rest` are marked where
 /// the evaluator computes a value no sentence states, and `chosen_value` gains two fallthrough
@@ -503,6 +561,20 @@ fn k_rust_backend() -> PathBuf {
 /// stays unsupported, on the run's `unsupportedHooks`, while `JSON2String` with no definition is
 /// not applicable.
 ///
+/// Re-pin for k-rust's FLOATBATCH (2026-11-30; krust-floatbatch-2 `7a41bc7b13`): `chosen_value`
+/// is byte-identical, and `float::mixed_destination` (c219eec2 -> 884dd9d7) gains one early
+/// return: at a hook of `MIXED_FORMAT_HOOKS` it answers `None` before reading an operand. Those
+/// hooks over two formats are the decided point `float-arith-mixed-formats`
+/// (`kk:t145-float-arith-two-formats`, `some-value`), which a default-mode run records and leaves
+/// unevaluated, and no execution rounds them to binary64. So of `BinaryOperation::of`'s six
+/// operations only `FLOAT.min` and `FLOAT.max` are still classified (`float-destination` at two
+/// formats, and `signed-zero` through `signed_zeros`), and `FLOAT.add`, `FLOAT.sub`, `FLOAT.mul`
+/// and `FLOAT.div` leave the classifier's set (`K_RUST_MIXED_FORMAT_ROW_HOOKS`). They leave
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and the census list together; none was or is a census
+/// hook, so no definition-level status moves. A run that reached one at two formats was excluded
+/// by its `float-destination` mark and now goes on under the recorded reading
+/// (`every_k_rust_class_is_judged_per_run`, `mixed` and `mdiv`).
+///
 /// Re-pin for k-rust's PENDROWS (2026-11-30; krust-pending-settled `14cc9741d0`, `e4ed843e52`;
 /// be2cd109 -> b65915e6): the text of `chosen_value` differs from be2cd109 in its scoped arm
 /// alone, whose pattern narrows from `BYTES.decodeBytes`, `STRING.string2int`,
@@ -535,26 +607,45 @@ fn k_rust_backend() -> PathBuf {
 /// third dropped row, string-to-bytes-wide-char (`e4ed843e52`), moves no list: `String2Bytes`
 /// above code point 255 is left as before (unevaluated, no reading, a strict run does not stop),
 /// now cited to kk:t461-bytes-string-char-map (3), one `Bytes` no sentence names.
+///
+/// Re-pin for k-rust's ONEVALUE (2026-12-01; branch `krust-one-value` `5ce35d24df`, a8's ruling:
+/// a written F1 axiom gives one value per instance, kk:t296 and kk:t454 (3), kk:t397 asked
+/// lazily; 2ff80593 -> a0fd1509): the text of `chosen_value` differs in its signature alone,
+/// `total: bool` becoming `total: impl Into<Totality>` with `let total = total.into();` before
+/// the first arm; no arm is added, removed or changed, and the hook list derived from the arms
+/// ([`arm_hooks`]) is the one it was. `total` is read nowhere in the arms: it reaches only
+/// `ChosenValue::of_application`, which sets `defined`, a field outside the value's identity
+/// (hook, class, `withheld_in_proof`) and read by no list of kink's. One effect of `total` moves:
+/// `defined_at_defined_arguments` now reads it with `Totality::read` only where the class may
+/// give no value, so where the symbol's one value rests on `functional{}()` alone it is there,
+/// inside `chosen_value`, that kk:t397's `functional-axiom` is asked (a default-mode run records
+/// it, a strict run stops), where the callers asked it before the call, at every dispatch; and a
+/// partial function with a written F1 at the instance is now total there (kk:t296). Neither
+/// touches the class: what a run's mark names is the hook and its class, which `chosen_value`
+/// decides from the hook, the arguments and the outcome as before. So the classifier's set,
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and the census are unchanged, and no definition-level
+/// status moves.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
     let builtin = std::fs::read_to_string(backend.join("src/builtin.rs")).unwrap();
     let float = std::fs::read_to_string(backend.join("src/builtin/float.rs")).unwrap();
     let chosen = function(&builtin, "chosen_value");
-    let mixed = function(&float, "mixed_destination");
     let of = function(
         &float[float
             .find("impl BinaryOperation {")
             .expect("BinaryOperation")..],
         "of",
     );
-    let zeros = function(&float, "signed_zeros");
     // The decided t143 rows: floatrows' two helpers are gone from `builtin/float.rs`; rel22:
-    // `nan_sign` is gone too.
+    // `nan_sign` is gone too; T523MINMAX: `mixed_destination` and `signed_zeros`
+    // (`K_RUST_MIN_MAX_HOOKS`).
     for gone in [
         "special_operand_outside_domain",
         "zero_difference",
         "nan_sign",
+        "mixed_destination",
+        "signed_zeros",
     ] {
         assert!(!float.contains(&format!("fn {gone}(")), "{gone}");
     }
@@ -564,7 +655,11 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // three LIST hooks off their domain an open point; -> 804645ee at the silent points, `ordChar`
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
-    // arm and the `zero_difference` disjunct; -> adce228c at the decided String rows, the
+    // arm and the `zero_difference` disjunct (`mixed_destination`'s -> 884dd9d7 at FLOATBATCH, its
+    // early return at `MIXED_FORMAT_HOOKS`; -> e6f440ba at k-rust's T523MINMAX, which names only
+    // the operands of one value or two NaNs, kk:t523-float-max-min (5): over two that differ
+    // the value is the selected operand, no class; still only `FLOAT.min` and `FLOAT.max`, so
+    // the derived list is unchanged); -> adce228c at the decided String rows, the
     // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
     // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone;
     // -> 1fa91a73 at rel22, the `nan_sign` arm gone, K_RUST_NAN_LITERAL_HOOKS; -> 4fa3611a at rel25,
@@ -573,52 +668,49 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // added; -> 37f1fa04 at the Float conversions, the `float-spelling` arm added; -> c29fd83a at
     // the JSON conversions, the `JSON.string2json` and `JSON.json2string` arms added; -> be2cd109
     // at rel66, `STRING.string2token` gone from the outside-domain arm, its text naming no element
-    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); ->
-    // b65915e6 at PENDROWS, the scoped arm narrowed to `BYTES.decodeBytes`, the three integer
-    // conversions off their stated domains no value in every model (`K_RUST_STATED_DOMAIN_HOOKS`,
-    // `K_RUST_RADIX_STRING_HOOKS`); as the doc above says), and
+    // now the decided row string-to-token-no-element (`K_RUST_STRING_TOKEN_ROW_HOOKS`); -> ed233358
+    // at T451RESID, the `MAP.keys_list | MAP.values` arm split, `values` of one shared value no
+    // class; -> b65915e6 at PENDROWS (from be2cd109), the scoped arm narrowed to
+    // `BYTES.decodeBytes`, the three integer conversions off their stated domains no value in
+    // every model (`K_RUST_STATED_DOMAIN_HOOKS`, `K_RUST_RADIX_STRING_HOOKS`); -> 2ff80593 where
+    // both land (INTEG6 merge of main), each arm as its own re-pin above says and no other;
+    // -> a0fd1509 at ONEVALUE, the signature's `total` an `impl Into<Totality>`, no arm
+    // changed; as the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
     // adds `FLOAT.abs` and `FLOAT.neg` of a NaN; -> f7e3a96f again at the decided t143 rows,
     // which removes them: GAP K6's text, `FLOAT.sign` alone; gone at rel22, with `chosen_value`'s
-    // arm that called it); a changed text needs the hook list re-derived from it.
-    let digests = [
-        ("chosen_value", chosen),
-        ("float::mixed_destination", mixed),
-        ("BinaryOperation::of", of),
-        ("float::signed_zeros", zeros),
-    ]
-    .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
+    // arm that called it); a changed text needs the hook list re-derived from it. T523MINMAX
+    // (b65915e6 -> fb83d165): `chosen_value`'s two Float fallthrough arms
+    // (`float::mixed_destination`, `float::signed_zeros`) are gone with their helpers and
+    // classes, and its fallthrough is `_ => None` (`K_RUST_MIN_MAX_HOOKS`); no other arm changed.
+    // INTEG8 (a0fd1509 -> 1f4f3627): ONEVALUE's signature and T523MINMAX's removed arms where
+    // both land; no other arm changed.
+    let digests = [("chosen_value", chosen), ("BinaryOperation::of", of)]
+        .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
         digests,
         [
             (
                 "chosen_value",
-                "b65915e690372f803e8239aa3c03e60a4945159aefb0aa0df8a0cfacd925dbb5".to_owned()
-            ),
-            (
-                "float::mixed_destination",
-                "c219eec25b1ad8899f7af425aed682f2edcb72010065a62f60a019324354d623".to_owned()
+                "1f4f3627b8ba1991083d1f6cc02bcc33bfbd51bac194ea7323d0ea7d4cbcca2e".to_owned()
             ),
             (
                 "BinaryOperation::of",
                 "7d79eac8ebb73ef293b15f4a731b339f576b74f29b3b93de85080b52d0b20eca".to_owned()
             ),
-            (
-                "float::signed_zeros",
-                "4f3a6a28b4aa2a95fb9ef1d2c1b87a638bec25f8f459507ba5d48191a90566ff".to_owned()
-            ),
         ]
     );
-    // The fallthrough arms are exactly the two Float helpers (floatrows added two more, and
-    // the decided t143 rows removed them; rel22 removed `nan_sign`'s).
+    // The fallthrough arm classifies nothing (floatrows added two Float helpers and the decided
+    // t143 rows removed them; rel22 removed `nan_sign`'s; T523MINMAX the last two).
     assert!(
-        chosen.contains("_ if float::mixed_destination(hook, arguments).is_some() =>")
+        chosen.contains("        _ => None,\n    }?;")
+            && !chosen.contains("mixed_destination")
+            && !chosen.contains("signed_zeros")
             && !chosen.contains("nan_sign")
             && !chosen.contains("special_operand_outside_domain")
-            && !chosen.contains("zero_difference")
-            && chosen.contains("            float::signed_zeros(hook, arguments),\n        ),"),
+            && !chosen.contains("zero_difference"),
         "{chosen}"
     );
     // HM-10d: a served outcome's class is the provider's, before any arm, and no arm names a
@@ -655,17 +747,33 @@ fn implementation_chosen_hooks_are_k_rusts() {
         "{hooks:?} {served:?}"
     );
     hooks.extend(served);
-    assert!(mixed.contains("BinaryOperation::of(hook)?"), "{mixed}");
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
-    hooks.extend(operations);
+    // FLOATBATCH: of `BinaryOperation::of`'s six, the four of `MIXED_FORMAT_HOOKS` are
+    // `K_RUST_MIXED_FORMAT_ROW_HOOKS`; T523MINMAX: the other two, `minFloat` and `maxFloat`,
+    // are classified nowhere either (`K_RUST_MIN_MAX_HOOKS`).
+    let (row, rest): (BTreeSet<_>, BTreeSet<_>) = operations
+        .into_iter()
+        .partition(|hook| k_rust_backend::builtin::MIXED_FORMAT_HOOKS.contains(&hook.as_str()));
+    assert_eq!(
+        row,
+        K_RUST_MIXED_FORMAT_ROW_HOOKS
+            .map(str::to_owned)
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+    );
+    assert_eq!(
+        rest,
+        K_RUST_MIN_MAX_HOOKS
+            .map(str::to_owned)
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+    );
+    for hook in &rest {
+        assert!(!hooks.contains(hook), "{hook}: picks no value");
+    }
     // rel22: `FLOAT.sign` is classified nowhere ([`K_RUST_NAN_LITERAL_HOOKS`]).
     assert!(!chosen.contains("FLOAT.sign"), "{chosen}");
-    assert!(
-        zeros.contains(r#"if !matches!(hook, "FLOAT.min" | "FLOAT.max") {"#),
-        "{zeros}"
-    );
-    hooks.extend(["FLOAT.min".to_owned(), "FLOAT.max".to_owned()]);
     // The decided t143 rows: the hooks floatrows added left the classifier's set again.
     // (`FLOAT.div` and `FLOAT.sub`, whose rows floatrows widened, stay `BinaryOperation::of`'s.)
     for hook in K_RUST_FLOATROWS_HOOKS {
@@ -749,6 +857,16 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // lists and no census hook; it was no census hook before either, and k-rust's classes are
     // not read by the initial-state check, so its leaving moves no definition-level status.
     for hook in K_RUST_NAN_LITERAL_HOOKS {
+        assert!(
+            !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
+                && !census_hook(hook),
+            "{hook}"
+        );
+    }
+    // FLOATBATCH: the four left k-rust's list and the census list together, and none is a census
+    // hook, before (`census_hook` excludes k-rust's list) or after.
+    for hook in K_RUST_MIXED_FORMAT_ROW_HOOKS {
         assert!(
             !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
                 && !IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
@@ -844,8 +962,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // would let a definition that reads it be compared), but the hooks a judged change took out:
     // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
     // v11 the byte conversions whose map the registry decides, since rel22 `signFloat`, a
+    // decided point a run records, since FLOATBATCH the four mixed-format arithmetic hooks, a
     // decided point a run records, since PENDROWS `Base2String`, whose letter case is a decided
-    // point a run records and which off its radix domain has no value in every model, and no
+    // point a run records and which off its radix domain has no value in every model, since
+    // T523MINMAX `minFloat` and `maxFloat`, which pick no value anywhere, and no
     // other (`RangeMap`'s `choice`, off from the RANGEMAP sweep, is back since rel25 as a k-rust
     // class).
     let census = IMPLEMENTATION_CHOSEN_HOOKS
@@ -862,7 +982,9 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let decided = SETTLED_BYTE_CONVERSIONS
         .into_iter()
         .chain(K_RUST_NAN_LITERAL_HOOKS)
+        .chain(K_RUST_MIXED_FORMAT_ROW_HOOKS)
         .chain(K_RUST_RADIX_STRING_HOOKS)
+        .chain(K_RUST_MIN_MAX_HOOKS)
         .collect::<BTreeSet<_>>();
     assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
@@ -1179,6 +1301,31 @@ const K_RUST_STRING_TOKEN_ROW_HOOKS: [&str; 1] = ["STRING.string2token"];
 /// `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`), and the census, which never read it, is
 /// the 501f18b9 one less it (`implementation_chosen_hooks_are_k_rusts`).
 const K_RUST_NAN_LITERAL_HOOKS: [&str; 1] = ["FLOAT.sign"];
+
+/// The hooks k-rust's FLOATBATCH (krust-floatbatch-2, `8c9ea5786b`, `c25b674599`) took out of
+/// `chosen_value`'s reach: `+Float`, `-Float`, `*Float` and `/Float` over two formats are the
+/// decided point `float-arith-mixed-formats` (kk:t145-float-arith-two-formats, `some-value`),
+/// which a strict run stops at and a default-mode run takes, records and leaves unevaluated, so
+/// the class `float-destination` no longer fires for them (`float::mixed_destination` answers
+/// `None` at a hook of `MIXED_FORMAT_HOOKS`). kink re-derived its lists from it: the four are off
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`),
+/// and the census, which never read them, is the 501f18b9 one less them
+/// (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_MIXED_FORMAT_ROW_HOOKS: [&str; 4] =
+    ["FLOAT.add", "FLOAT.sub", "FLOAT.mul", "FLOAT.div"];
+
+/// The hooks k-rust's T523MINMAX lanes took out of `chosen_value`: `minFloat` and `maxFloat`.
+/// Over two formats (kk:t821-float-max-min-formats, settled) the value is the selected operand
+/// where the finite values differ, and one of the two data, unnamed and no open point, at one
+/// value, so the class `float-destination` and `float::mixed_destination` went; at a format's
+/// two zeros (kk:t814-float-max-min-zero (4), settled) the value is a zero whose sign the text
+/// does not state, one datum of the two and no open point, so the class `signed-zero` and
+/// `float::signed_zeros` went. k-rust leaves each such application unevaluated, defined, and
+/// picks nothing. kink re-derived its lists from it: the two are off
+/// `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS` and `IMPLEMENTATION_CHOSEN_HOOKS` (`src/exclusion.rs`),
+/// and the census, which never read them (they were k-rust classes, judged by a run's list), is
+/// the 501f18b9 one less them (`implementation_chosen_hooks_are_k_rusts`).
+const K_RUST_MIN_MAX_HOOKS: [&str; 2] = ["FLOAT.min", "FLOAT.max"];
 
 /// The hooks floatrows (k-rust `d5ed006fc3`, krust t143) added to k-rust's `chosen_value`: the
 /// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`
@@ -1642,7 +1789,58 @@ fn builtin_files_leave_these_hook_values_open() {
 /// `UNDOCUMENTED_EVALUATED_HOOKS` or the census. The set was first scraped short of them: a
 /// lone quote in the new `ChosenClass::JsonText` documentation desynced `dispatch_arm_hooks`,
 /// which now drops comment lines.
-const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
+///
+/// k-rust's FLOATBATCH (krust-floatbatch-2, 2026-11-30; `59c68bee24`, `74a3970bf6`,
+/// `1fb46419a6`, `c25b674599`) added three:
+/// - `FLOAT.rem` (`%Float`), now evaluated: off its NOT_EVALUATED list. Over one format its
+///   value is the one `domains.md` states (1556-1558, "rounding the quotient of the two floats to
+///   the nearest integer", `f - n*g`, settled kk:t536, its tie the even quotient, settled
+///   kk:t146), always a datum of the format, so no rounding is read; its special operands are the
+///   five decided rows of kk:t809, which a default-mode run takes and records and a strict run
+///   stops at. None is a class: `chosen_value` is byte-identical
+///   (`implementation_chosen_hooks_are_k_rusts`), so nothing of it is k-rust's pick.
+/// - `FLOAT.pow` and `FLOAT.atan2` (`^Float`, `atan2Float`), scraped from the dispatch's
+///   `float::power_or_arctangent` arm, which reads the two operands only to find two formats, the
+///   decided point `float-arith-mixed-formats` (kk:t145, `some-value`): a default-mode run records
+///   it and leaves the application unevaluated, a strict run stops. At one format both stay on
+///   k-rust's NOT_EVALUATED list (the dispatch answers `NotImplemented`), so a run that needs such
+///   a value lists it on `unsupportedHooks`. Neither takes a value on any route, so neither is a
+///   class or a census hook.
+///
+/// k-rust's FLOATPOW (krust-floatpow) moved `FLOAT.pow` off NOT_EVALUATED: its arm is now
+/// `float::power` (`FLOAT.atan2`'s `float::arctangent`), which at one format gives the datum
+/// kk:t535-float-pow-exact (settled) states where the real power of two positive operands is the
+/// value of a datum of their format (`2.0 ^Float 3.0` is `8.0`), reading no point, and answers
+/// `NotImplemented` elsewhere. Its stated value is no pick, so it is still no class; it is
+/// declared in `domains.md`, so no census hook either.
+/// All three are declared in `domains.md`, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the
+/// census.
+///
+/// k-rust's BYTESHOOKS (krust-byteshooks, `17286806a7`) added two, both declared and valued in
+/// `domains.md` (2095, 2167), so neither joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census:
+/// `BYTES.memset`, valued where its run lies inside `dest` and `v` in -128..127 and refused with
+/// its rows elsewhere, and `BYTES.bytes2hex`, valued where every digit is 0 to 9 and left
+/// unevaluated at a digit a to f, whose case no sentence names (no chosen value).
+///
+/// k-rust's RAT2FLOAT (krust-rat2float) added `FLOAT.rat2float`, declared in `rat.md` (226) and
+/// valued by the file, as the other Float hooks: the rational rounded to the nearest
+/// representable value, ties to even (kk:t537-rat2float-nearest), a pair at a non-positive
+/// denominator read as its quotient (kk:t827). Above the range it is the open point
+/// rat2float-above-range, whose reading the run records (an open point, not a chosen value), so
+/// it joins neither `UNDOCUMENTED_EVALUATED_HOOKS`, the census, nor the implementation-chosen list.
+///
+/// k-rust's FLOATNAN (`6d53ddb2b6`, landed with FLOATMERGE, main 5d3dc0ab8f) added nine,
+/// scraped from the dispatch's `float::undescribed_unary` arm: `FLOAT.exp`, `sin`, `cos`,
+/// `atan`, `log`, `tan`, `asin`, `acos` and `exponent`. All nine stay on k-rust's own
+/// NOT_EVALUATED list (`builtin/evaluated.rs`): the arm gives no value on any route. A NaN
+/// operand takes the declaration reading, the application left unevaluated (a NaN is no number,
+/// so no sentence names a value there); a finite nonzero operand of exp, sin, cos or atan reads
+/// row float-exp-sin-cos-atan-rounding, whose `nearest-even` leaves the application unevaluated
+/// with a value krust does not compute (`ValueUncomputed`), and a strict run stops at the row;
+/// every other operand answers `NotImplemented`. A reading the run records is an open point, not
+/// a chosen value, so none is a class; each is declared in `domains.md`, so none joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS` or the census.
+const K_RUST_EVALUATED_HOOKS: [&str; 252] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1652,6 +1850,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "BOOL.or",
     "BOOL.orElse",
     "BOOL.xor",
+    "BYTES.bytes2hex",
     "BYTES.bytes2int",
     "BYTES.bytes2string",
     "BYTES.concat",
@@ -1663,6 +1862,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "BYTES.int2bytes",
     "BYTES.length",
     "BYTES.lengthMInt",
+    "BYTES.memset",
     "BYTES.padLeft",
     "BYTES.padLeftMInt",
     "BYTES.padRight",
@@ -1677,10 +1877,17 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "BYTES.updateMInt",
     "FFI.free",
     "FLOAT.abs",
+    "FLOAT.acos",
     "FLOAT.add",
+    "FLOAT.asin",
+    "FLOAT.atan",
+    "FLOAT.atan2",
     "FLOAT.ceil",
+    "FLOAT.cos",
     "FLOAT.div",
     "FLOAT.eq",
+    "FLOAT.exp",
+    "FLOAT.exponent",
     "FLOAT.exponentBits",
     "FLOAT.float2int",
     "FLOAT.floor",
@@ -1689,6 +1896,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "FLOAT.int2float",
     "FLOAT.isNaN",
     "FLOAT.le",
+    "FLOAT.log",
     "FLOAT.lt",
     "FLOAT.max",
     "FLOAT.maxValue",
@@ -1696,11 +1904,16 @@ const K_RUST_EVALUATED_HOOKS: [&str; 237] = [
     "FLOAT.minValue",
     "FLOAT.mul",
     "FLOAT.neg",
+    "FLOAT.pow",
     "FLOAT.precision",
+    "FLOAT.rat2float",
+    "FLOAT.rem",
     "FLOAT.root",
     "FLOAT.round",
     "FLOAT.sign",
+    "FLOAT.sin",
     "FLOAT.sub",
+    "FLOAT.tan",
     "FLOAT.trunc",
     "HASH.keccak256",
     "HASH.ripemd160",
@@ -3046,6 +3259,17 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// their other values a text's, and the census reads the same. (Since KCore's T461ROWS that map
 /// is no registry reading: the text settles it, kk:t461-bytes-string-char-map, latin1.)
 ///
+/// Re-pin for k-rust's FLOATBATCH (2026-11-30; krust-floatbatch-2 `7a41bc7b13`; text only): the
+/// "Not open" line (4a67d066 -> bc56f1e2) changes only in its `FLOAT` clauses. The one-format
+/// `+Float`, `-Float`, `*Float` and `/Float` are listed at an exact result that is a datum of the
+/// format (no longer by their `smt-hook`s' `roundNearestTiesToEven`), an inexact one being the
+/// registry row `float-inexact-arithmetic-rounding`, a reading; `Int2Float` and `roundFloat` are
+/// listed when exact, an inexact one being the row `float-inexact-conversion`, a reading; and
+/// `Int2Float(0, P, E)` cites AM-5 alone. Every changed clause names a `FLOAT` hook, none of this
+/// list; the digest, hex-case, ECDSA and BN128 clauses of the line are byte-identical. So the
+/// crypto hooks' open values are still exactly class `outside-domain`, their other values a
+/// text's, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -3092,11 +3316,18 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 1,
                 "22ca3619cae4425ade6858e691ecc522a5b030a2c870e82463e8ff3e9f62b3a2",
             ),
+            // Re-derived after FLOATNAN-K-2 (`b40c15573a`, main 5d3dc0ab8f): the sentence no longer
+            // counts `minFloat`/`maxFloat` at one NaN operand or `rootFloat` at a NaN among the
+            // values a text fixes (each now takes the declaration reading there and gives no value),
+            // and names `floorFloat`, `ceilFloat` and `truncFloat` at a NaN. Its crypto, digest,
+            // BN128 and console clauses, the ones this test reads, are word for word as before, and
+            // a value leaving the list leaves no value for k-rust to pick, so no hook becomes a
+            // class or a census hook (`implementation_chosen_hooks_are_k_rusts` is unmoved).
             passage(
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "4a67d066ad46944d4bcdaf2374f31679bf75e69b36bc2e8b83d0a6539ca329e9",
+                "5f97340375b7ae50ce7e7e446e7fb2eec9bdeed579f7b24573040835f1edba58",
             ),
         ],
     );
@@ -3468,10 +3699,12 @@ fn a_short_circuit_step_over_an_undefined_operand_is_excluded() {
 /// `false`, `true` or `#if true`; k-rust lists it `undefined` under that rule, and the run is
 /// `short-circuit-reading` with the step named. On 1 the operand is defined, the list is empty, and
 /// the run is judged: the short-circuiting reading gives the same run. `rqa`'s condition `false
-/// andBool 10 /Int I >Int 0` is a positive conjunct, unflagged: on 0 its attempt lists the reading
-/// under `rqa`, which on a ground run counts not (the analysis shows `rqa` applies in the same
-/// cases in both readings); from a symbolic `I` it counts, since a symbolic run can evaluate a term
-/// a flagged rule built under a later rule's path condition. An initial state that applies `f` is
+/// andBool 10 /Int I >Int 0` is a predicate's positive conjunct chain, on which k-rust notes no
+/// reading (it holds in either reading exactly where every link is true). `gd`'s condition calls
+/// `guard`, whose own work reads `10 /Int I >Int 0` beside `I =/=Int 0`: on 0 the attempt lists
+/// the reading under the unflagged `gd`, which on a ground run counts not (the analysis shows `gd`
+/// applies in the same cases in both readings); from a symbolic `I` it counts, since a symbolic run
+/// can evaluate a term a flagged rule built under a later rule's path condition. An initial state that applies `f` is
 /// normalized by no rule's work, whose entry counts; the state check of a run reads the same
 /// entries (on 1 the list is empty and the state is judged; with no list it is excluded), and the
 /// static state check is left to routes without a run. On `scmlat.k`, which the analysis clears,
@@ -3519,17 +3752,32 @@ fn a_flagged_definition_judges_each_run_by_its_short_circuit_readings() {
             );
             assert_eq!(exclusions.run_exclusion(&defined), None, "{label}(1)");
         }
-        let conjunct = run(
-            &side,
-            &module,
-            support::app("Lblrqa", vec![support::int(0)]),
-        );
+        // Re-pin SHORTCIRC-A (main d8549e6cbb): `rqa`'s requires `false andBool 10 /Int I >Int 0`
+        // is a predicate's positive conjunct chain, which holds in either reading exactly where
+        // every link is true, so k-rust notes no reading there, ground or symbolic. Before: the
+        // attempt listed the strict reading under `rqa`, which counted on a symbolic `I` only.
+        for argument in [support::int(0), support::var("VarI", "SortInt")] {
+            let conjunct = run(&side, &module, support::app("Lblrqa", vec![argument]));
+            assert_eq!(
+                conjunct.facts().short_circuit_readings.as_deref(),
+                Some(&[][..]),
+                "{:?}",
+                conjunct.facts()
+            );
+            assert_eq!(exclusions.run_exclusion(&conjunct), None);
+        }
+        // `gd`'s requires calls `guard`, whose own work evaluates `10 /Int I >Int 0` beside
+        // `I =/=Int 0`: the reading is noted inside the function's work, under the unflagged
+        // `gd`. On 0 the run is ground and the entry counts not (gd applies in neither reading);
+        // from a symbolic `I` it counts, since a symbolic run can evaluate a term a flagged rule
+        // built under a later rule's path condition.
+        let conjunct = run(&side, &module, support::app("Lblgd", vec![support::int(0)]));
         let listed = conjunct.facts().short_circuit_readings.clone().unwrap();
         assert!(
             !listed.is_empty()
                 && listed
                     .iter()
-                    .all(|entry| entry.rewrite_rule_label.as_deref() == Some("SCRHS.rqa")),
+                    .all(|entry| entry.rewrite_rule_label.as_deref() == Some("SCRHS.gd")),
             "{listed:?}"
         );
         assert!(
@@ -3541,7 +3789,7 @@ fn a_flagged_definition_judges_each_run_by_its_short_circuit_readings() {
         let symbolic = run(
             &side,
             &module,
-            support::app("Lblrqa", vec![support::var("VarI", "SortInt")]),
+            support::app("Lblgd", vec![support::var("VarI", "SortInt")]),
         );
         assert!(!symbolic.facts().ground);
         assert!(
@@ -4675,23 +4923,30 @@ fn a_base2string_rule_records_the_decided_letter_case() {
             );
             assert_eq!(
                 open_points(&execution),
+                // Re-pin INTEG9 (T400-END (C), main 3cd3079e18): `start(9)`'s strict run reaches
+                // `str("9")`, a rule-written selected constructor declared `functional{}()`, whose
+                // claim to be a reached end rests on the count its path owes, so it stops there,
+                // open at t397 and t400 together (registry order). Before: `(false, None)`, an end.
+                // `start(255)` stops earlier, at the letter case, as before.
                 if reads {
-                    vec![(true, Some("base2string-letter-case"))]
+                    vec![(true, Some(vec!["base2string-letter-case"]))]
                 } else {
-                    vec![(false, None)]
+                    vec![(
+                        true,
+                        Some(vec![
+                            "functional-attribute-meaning",
+                            "constructor-term-value-count",
+                        ]),
+                    )]
                 },
                 "start({argument}): {execution:?}"
             );
-            // The strict run's open-point leaf at the letter case is its only obstacle, so its
-            // determinacy is open; the run that reads a determined value is decided (kink
-            // `trust.md`, "What a determinacy kill trusts").
+            // The strict run's open-point leaf is its only obstacle, so its determinacy is open
+            // (kink `trust.md`, "What a determinacy kill trusts"). Re-pin INTEG9: `start(9)`'s
+            // strict run now stops at its end's count too, so it is open as well. Before: decided.
             assert_eq!(
                 exclusions.determinacy(&execution, None),
-                if reads {
-                    Determinacy::Open
-                } else {
-                    Determinacy::Decided
-                },
+                Determinacy::Open,
                 "start({argument})"
             );
         }
@@ -4751,6 +5006,7 @@ fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
         .push(k_rust::backend::UnevaluatedHookOutput {
             hook: "X.y".to_owned(),
             reason: "unsupported".to_owned(),
+            resource_bound: false,
             observed_in: k_rust::backend::ObservedInOutput::Run,
         });
     let exclusions = DefinitionExclusions::default();
@@ -4795,8 +5051,31 @@ fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
 /// exactly the runs that read it was `a_base2string_rule_excludes_the_runs_that_read_a_letter_digit`,
 /// and since base2string-letter-case is `run_facts.rs`'s
 /// `an_open_value_on_the_run_list_excludes_the_run`.
+///
+/// Re-pin for k-rust's T451RESID (`fcc789c0c0`, ruling a8 2026-11-30): `choice`, `keys_list`,
+/// `Set2List` and `values` of two or more stored items are left unevaluated in every evaluation,
+/// in every reading mode. Re-derivation: the text gives `keys_list((1 |-> 1) (2 |-> 1))` exactly
+/// one value, a listing of the two keys, and names neither order; which order it is differs
+/// between the models of every reading of `collection-member-order`, `value-order` included,
+/// whose order on `KItem` the text does not name either. So no listing krust could compute holds
+/// in every model, while the application itself denotes the right listing in each. A run
+/// therefore takes no reading of the point and does not stop at it: `start(1)` steps to
+/// `keys(keys_list((1 |-> 1) (2 |-> 1)))`, which no rule matches, and ends there, stuck, in both
+/// modes alike, with no mark, no reading and no open-point leaf, so neither list excludes it.
+/// What keeps that end from being read as the listing is the end check (TV-01): a compared end
+/// is data, built from constructors, injections, identity-safe domain values and trusted
+/// collections, and `keys_list` is a hooked function, neither a constructor nor a data head. So
+/// the end has no terminal value and the path is incomplete: the run decides nothing, as the
+/// strict stop did before. `count(3)`'s end `keys(ListItem(3))` has one, which shows that the
+/// listing, not the collection around it, is what the check refuses. The same holds of a seed
+/// that lists two keys on `keysfree`: its normalization leaves the listing in place, the run
+/// ends stuck there, and its end is no value (before: a strict run stopped in the
+/// normalization, an `indeterminate` open-point leaf, and a default-mode run took
+/// `value-order`). The initial-state check still need not flag such a seed, for the same
+/// reason. Renamed from `a_listing_of_two_keys_stops_at_collection_member_order`, which no
+/// longer holds: nothing stops.
 #[test]
-fn a_listing_of_two_keys_stops_at_collection_member_order() {
+fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
     on_a_big_stack(|| {
         let (side, module) = r0b("implchosen");
         let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
@@ -4805,37 +5084,56 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
             "{exclusions:?}"
         );
         assert_eq!(exclusions.definition_exclusion(), None);
-        for (symbol, argument, stops) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
+        for (symbol, argument, listed) in [("Lblstart", 1, true), ("Lblcount", 3, false)] {
             let program = support::app(symbol, vec![support::int(argument)]);
-            let execution = run(&side, &module, program.clone());
-            assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
-            assert_eq!(
-                exclusions.run_exclusion(&execution),
-                None,
-                "{symbol}({argument})"
-            );
-            let read = value_order(&execution);
-            assert!(
-                !read.is_empty() && read.iter().all(|(open, value)| !open && *value == stops),
-                "{symbol}({argument}): {execution:?}"
-            );
-            let execution = strict_run(&side, &module, program);
-            assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
-            assert_eq!(
-                exclusions.run_exclusion(&execution),
-                None,
-                "{symbol}({argument})"
-            );
-            let open = open_points(&execution);
-            if stops {
+            let initial = support::initial_state(program.clone(), "SortProg");
+            let mut ends = Vec::new();
+            for (strict, execution) in [
+                (false, run(&side, &module, program.clone())),
+                (true, strict_run(&side, &module, program.clone())),
+            ] {
+                assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
                 assert_eq!(
-                    open,
-                    [(true, Some("collection-member-order"))],
-                    "{symbol}({argument}): {execution:?}"
+                    exclusions.run_exclusion(&execution),
+                    None,
+                    "{symbol}({argument})"
                 );
-            } else {
-                assert_eq!(open, [(false, None)], "{symbol}({argument}): {execution:?}");
+                let read = listing_ends(&side, &module, &exclusions, &initial, &execution);
+                // Re-pin INTEG9 (T400-END (C), main 3cd3079e18): the stuck end `keys(..)` is a
+                // rule-written selected constructor, so a default-mode run records the end-count
+                // pair on it and a strict run stops at that end, one open-point leaf at the same
+                // state (`at: end`, open at t397 and t400 together); whether that state's term has
+                // a value is the state's, the same in both modes. Neither reads
+                // collection-member-order. Before: one stuck leaf recording nothing in both.
+                let expected = if strict {
+                    ListingEnd {
+                        halt: HaltClass::Indeterminate,
+                        open_point: true,
+                        readings: Vec::new(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }
+                } else {
+                    ListingEnd {
+                        halt: HaltClass::Stuck,
+                        open_point: false,
+                        readings: END_COUNT.map(str::to_owned).to_vec(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }
+                };
+                assert_eq!(read, [expected], "{symbol}({argument}): {execution:?}");
+                ends.push(
+                    execution
+                        .leaves()
+                        .iter()
+                        .map(|leaf| leaf.branch.state.clone())
+                        .collect::<Vec<_>>(),
+                );
             }
+            // The default-mode and the strict run reach the same state: the strict one stops at
+            // the end the default-mode one records.
+            assert_eq!(ends[0], ends[1], "{symbol}({argument})");
         }
 
         let (free, free_module) = r0b("keysfree");
@@ -4855,76 +5153,59 @@ fn a_listing_of_two_keys_stops_at_collection_member_order() {
             r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))))"#,
         )
         .unwrap();
-        let plain = support::app("Lblstart", vec![support::int(3)]);
-        let (listed, unlisted) = backend(&free, &free_module)
-            .with_solver(None, |definition, _| {
-                Ok::<_, k_rust::backend::BackendError>((
-                    state_references_implementation_chosen(
-                        definition,
-                        &support::initial_state(keys.clone(), "SortProg"),
-                    ),
-                    state_references_implementation_chosen(
-                        definition,
-                        &support::initial_state(plain.clone(), "SortProg"),
-                    ),
-                ))
-            })
-            .unwrap();
-        assert!(!listed && !unlisted);
-        let execution = run(&free, &free_module, keys);
-        assert!(chosen(&execution).is_empty(), "{execution:?}");
-        assert_eq!(exclusions.run_exclusion(&execution), None);
-        // collection-member-order: a seed that lists two keys is not flagged either, and its
-        // normalization, part of the run, meets the point, noting no mark. In default mode it
-        // takes `value-order` and records it, and no leaf is open. In strict mode k-rust reports
-        // a stop in a state's normalization as the open-point halt (`Indeterminate`, cause
-        // `open(collection-member-order)`, no rule; k-rust `f856ca2ab`), so it is an open-point
-        // leaf (`bridge::open_point_leaf`): the run gives no end, and it has no other terminal
-        // a one-sided kill could read. The halt is pinned so that a change of either side is
-        // read again.
         let two = parse_pattern(
             r#"Lblkeys{}(Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map{}(Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))))"#,
         )
         .unwrap();
+        let plain = support::app("Lblstart", vec![support::int(3)]);
         let flagged = backend(&free, &free_module)
             .with_solver(None, |definition, _| {
-                Ok::<_, k_rust::backend::BackendError>(state_references_implementation_chosen(
-                    definition,
-                    &support::initial_state(two.clone(), "SortProg"),
-                ))
+                Ok::<_, k_rust::backend::BackendError>([&keys, &two, &plain].map(|program| {
+                    state_references_implementation_chosen(
+                        definition,
+                        &support::initial_state(program.clone(), "SortProg"),
+                    )
+                }))
             })
             .unwrap();
-        assert!(!flagged);
-        let execution = run(&free, &free_module, two.clone());
-        assert!(chosen(&execution).is_empty(), "{execution:?}");
-        assert_eq!(exclusions.run_exclusion(&execution), None);
-        let read = value_order(&execution);
-        assert!(
-            !read.is_empty() && read.iter().all(|(open, value)| !open && *value),
-            "{execution:?}"
-        );
-        let execution = strict_run(&free, &free_module, two);
-        assert!(chosen(&execution).is_empty(), "{execution:?}");
-        assert_eq!(exclusions.run_exclusion(&execution), None);
-        assert_eq!(
-            open_points(&execution),
-            [(true, Some("collection-member-order"))],
-            "{execution:?}"
-        );
-        assert_eq!(
-            execution
-                .leaves()
-                .iter()
-                .map(|leaf| leaf.halt)
-                .collect::<Vec<_>>(),
-            [HaltClass::Indeterminate]
-        );
+        assert_eq!(flagged, [false; 3]);
+        // One key: a determined listing, computed in the seed's normalization; the end is a
+        // value. Two keys: the listing stays in place and the end is no value, in both modes.
+        for (program, listed) in [(&keys, false), (&two, true)] {
+            let initial = support::initial_state(program.clone(), "SortProg");
+            for execution in [
+                run(&free, &free_module, program.clone()),
+                strict_run(&free, &free_module, program.clone()),
+            ] {
+                assert!(chosen(&execution).is_empty(), "{execution:?}");
+                assert_eq!(exclusions.run_exclusion(&execution), None);
+                assert_eq!(
+                    listing_ends(&free, &free_module, &exclusions, &initial, &execution),
+                    [ListingEnd {
+                        halt: HaltClass::Stuck,
+                        open_point: false,
+                        readings: Vec::new(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }],
+                    "{execution:?}"
+                );
+            }
+        }
     });
 }
 
+/// The readings a default-mode end at a rule-written selected constructor declared
+/// `functional{}()` records since INTEG9 (T400-END (C), main 3cd3079e18), in k-rust's order:
+/// the end's claim to be reached rests on the count its path owes. Both decided.
+const END_COUNT: [&str; 2] = [
+    "kk:t400-ctor-functional#one-value",
+    "kk:t397-functional-attribute-alone#functional-axiom",
+];
+
 /// Of each leaf of `execution`, whether it stopped at an open point
 /// (`kink_native::bridge::open_point_leaf`) and the parameter its `open(<parameter>)` cause names.
-fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
+fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<Vec<&str>>)> {
     execution
         .leaves()
         .iter()
@@ -4932,9 +5213,14 @@ fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
             (
                 kink_native::bridge::open_point_leaf(leaf),
                 match &leaf.cause {
-                    Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
-                        Some(parameter.as_str())
-                    }
+                    Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    }) => Some(k_rust::backend::OpenPointNames::read(
+                        parameter.as_ref(),
+                        parameters.as_ref(),
+                    )),
                     _ => None,
                 },
             )
@@ -5243,30 +5529,56 @@ fn a_mutant_leaf_is_admitted_under_the_mutant_definition() {
 mod kink_tier {
     use super::*;
 
-    /// Decision 4 / finding C-09: census rule C stays exercised by a definition k-rust 501f18b9
-    /// compiles: a well-sorted List whose role symbols carry no role hook is flagged under rule C for
-    /// each of its three roles, so kink-corpus admission refuses it (`vi-t13`).
+    /// Re-pin of decision 4 / finding C-09 after COLLROLE (kk:t794-collection-sort-keys): a symbol
+    /// plays a collection role only by the role's hook. The well-sorted List whose `unit`,
+    /// `element` and `concat` keys name symbols carrying no hook therefore has no symbol that plays
+    /// a role: k-rust gives none of them the collection's description, and census rule C, which
+    /// flags a symbol k-rust treats as a role when the role is not natural, has nothing to flag.
+    /// Each is a plain function symbol of its own declaration, and the census is natural.
     #[test]
     #[ignore = "kink"]
-    fn a_compiling_hookless_role_is_refused_by_census_rule_c() {
+    fn a_compiling_hookless_role_plays_no_role_so_the_census_is_natural() {
         on_a_big_stack(|| {
             let (side, _) = r0b("hooklessrole");
             let census = kink_native::declaration_census(&side).unwrap();
-            assert_eq!(census.verdict(), kink_native::CensusVerdict::Flagged);
-            let findings = census
-                .findings()
-                .iter()
-                .map(|finding| (finding.class, finding.symbol.clone()))
-                .collect::<Vec<_>>();
-            eprintln!("HOOKLESS {}", census.text());
-            assert_eq!(findings.len(), 3, "{}", census.text());
-            assert!(
-                findings
-                    .iter()
-                    .all(|(class, _)| *class == kink_native::CensusClass::C),
+            assert_eq!(
+                census.verdict(),
+                kink_native::CensusVerdict::Natural,
                 "{}",
                 census.text()
             );
+            assert!(census.findings().is_empty(), "{}", census.text());
+        });
+    }
+
+    /// Decision 4 / finding C-09: census rule C stays exercised by a definition k-rust compiles
+    /// (`r0b/playedconcat.k`). LI's `concat` key names `_LI_`, which carries no hook, so the one
+    /// symbol at LI hooked `LIST.concat`, `cc(List, LI)`, plays the concatenation and carries LI's
+    /// description (kk:t794-collection-sort-keys). k-rust refuses a key-named role symbol off the
+    /// role's signature, but not the symbol that stands in for one, and the LIST.concat hook
+    /// signature admits `cc` (each operand is a list whose elements are LI's). Rule C is reachable
+    /// only through such a stand-in: `cc` is not at the concatenation's signature `LI LI -> LI`,
+    /// so its role is not natural and the census flags it under rule C (`vi-t13`).
+    #[test]
+    #[ignore = "kink"]
+    fn a_stand_in_role_off_the_role_signature_is_refused_by_census_rule_c() {
+        on_a_big_stack(|| {
+            let (side, _) = r0b("playedconcat");
+            let census = kink_native::declaration_census(&side).unwrap();
+            eprintln!("PLAYEDCONCAT {}", census.text());
+            assert_eq!(
+                census.verdict(),
+                kink_native::CensusVerdict::Flagged,
+                "{}",
+                census.text()
+            );
+            let rule_c = census
+                .findings()
+                .iter()
+                .filter(|finding| finding.class == kink_native::CensusClass::C)
+                .map(|finding| finding.symbol.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(rule_c, ["Lblcc"], "{}", census.text());
         });
     }
 

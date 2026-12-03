@@ -183,7 +183,7 @@ use k_rust_backend::substitution::Substitution;
 use k_rust_backend::{
     definition::{Admission, Admitted, BackendDefinition, DefinitionError},
     evaluation::{EvaluationMode, EvaluationScope},
-    externalize,
+    externalize::{self, UnwritableValue},
     fresh::RequestNames,
     implication::{ImplicationFailure, ImplicationStatus},
     proof::{ProofError, ProofLeafOutcome, ProofOptions, ProofSearchOrder, ProofStatus},
@@ -1182,6 +1182,7 @@ impl<K, S> ExecutionLeaf<K, S> {
             observations,
             stops,
             arrivals,
+            unwritable,
         } = self;
         (
             ExecutionLeaf {
@@ -1204,6 +1205,7 @@ impl<K, S> ExecutionLeaf<K, S> {
                 observations,
                 stops,
                 arrivals,
+                unwritable,
             },
             had,
         )
@@ -1567,8 +1569,9 @@ pub struct ChainCompletionOutput<K = Value> {
     pub steps: Vec<ChainStepMatchOutput<K>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub diagnostics: Vec<BackendDiagnosticOutput<K>>,
-    /// The readings of open parameters the path's steps took ([`wire::ReadingOutput`]); omitted
-    /// when none.
+    /// The readings of open parameters the path's steps took and those counting the last step's
+    /// state as one reached state took ([`wire::ReadingOutput`]; the parts' matches take none),
+    /// sorted, each once; omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
     /// A step state's term holds a term-level `\and` (present only when true).
@@ -1587,6 +1590,15 @@ pub struct ChainStepMatchOutput<K = Value> {
     pub state: K,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bindings: Vec<BindingOutput<K>>,
+    /// As [`StateMatchOutput::unwritable`], of the step's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
+    /// The first collection value one of `bindings`' values holds that has no writing in the
+    /// text's symbols ([`UnwritableOutput`]); omitted when each has one. When present, that
+    /// binding's `value` is not the value's writing. A match may bind a value the state does
+    /// not hold as such (a list's rest), so the state's mark does not cover it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bindings_unwritable: Option<UnwritableOutput>,
 }
 
 /// The undecided matches of one part of a chain for one reason: how many, and the first, with
@@ -1603,6 +1615,10 @@ pub struct ChainUndecidedOutput<K = Value> {
     pub first: StateMatchOutput<K>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bindings: Vec<BindingOutput<K>>,
+    /// As [`ChainStepMatchOutput::bindings_unwritable`], of `bindings`, which `first`'s mark
+    /// does not cover: they are values earlier steps bound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bindings_unwritable: Option<UnwritableOutput>,
 }
 
 /// A part of a chain: a step, or a step's `unless`.
@@ -1634,6 +1650,11 @@ pub struct StateMatchOutput<K = Value> {
     /// The state's term holds a term-level `\and` (present only when true).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub term_conjunction: bool,
+    /// The first collection value the state holds that has no writing in the text's symbols
+    /// ([`UnwritableOutput`]); omitted when every value it holds has one. When present, `state`
+    /// is not the state's writing, as for [`ExecutionLeaf::unwritable`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 /// The readings each count of [`StateMatchesOutput`] rests on, keyed by the count's name, for
@@ -1712,6 +1733,10 @@ fn is_zero_u64(value: &u64) -> bool {
 pub struct UnevaluatedHookOutput {
     pub hook: String,
     pub reason: String,
+    /// Whether the application has a value beyond a resource bound of the build
+    /// (`UnsupportedHookReason::is_resource_bound`); omitted when false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub resource_bound: bool,
     pub observed_in: wire::ObservedInOutput,
 }
 
@@ -1720,6 +1745,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
         Self {
             hook: unevaluated.hook.clone(),
             reason: unevaluated.reason.to_string(),
+            resource_bound: unevaluated.reason.is_resource_bound(),
             observed_in: unevaluated.observed_in.into(),
         }
     }
@@ -1727,7 +1753,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `signed-zero`,
+/// values": `order`, `item`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `rangemap-order`, `float-spelling`, `json-term`, `json-edge-term`, `json-text`, `literal`). For
 /// `fresh-association`, the
@@ -2653,6 +2679,13 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// condition held.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub arrivals: Option<u64>,
+    /// The first collection value the leaf's state holds that has no writing in the text's
+    /// symbols ([`UnwritableOutput`]); omitted when every value it holds has one. When present,
+    /// `state` is not the state's writing: it writes the value with the plain symbol the sort's
+    /// key names for the missing role, which states another value. A mark converted by
+    /// [`ExecutionMark::of`] or [`ExecutionMark::held`] carries it as the result's marks do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2669,6 +2702,9 @@ pub struct ExecutionCandidateOutput<K = Value> {
     /// ([`wire::ReadingOutput`]); omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// As [`ExecutionLeaf::unwritable`], of the candidate's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -2683,6 +2719,9 @@ pub struct ExecutionRemainderOutput<K = Value> {
     /// ([`wire::ReadingOutput`]); omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// As [`ExecutionLeaf::unwritable`], of the remainder's state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -3025,35 +3064,44 @@ pub struct ProofLeafOutput<K> {
     pub detail: Option<String>,
     /// The parameter P of an `indeterminate` leaf that stopped at a step depending on P, taking
     /// no reading of it (strict mode, or an undecided parameter); what lies past the step may or
-    /// may not differ between P's readings. Absent on every other leaf.
+    /// may not differ between P's readings. Absent on every other leaf, and on a leaf open at
+    /// several parameters together, which names them in [`Self::open_points`] instead
+    /// ([`wire::OpenPointNames`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_point: Option<String>,
+    /// The parameters of an `indeterminate` leaf that stopped at a step open at all of them
+    /// together (it parts only where every one takes another reading than the one that restores
+    /// it), taking no reading of any, in the registry's row order. Absent on every other leaf.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_points: Option<Vec<String>>,
 }
 
-/// The parameter at which a proof leaf of `outcome` stopped open, if it did
-/// ([`ProofLeafOutput::open_point`]).
-fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> Option<String> {
+/// The parameters at which a proof leaf of `outcome` stopped open, if it did
+/// ([`ProofLeafOutput::open_point`], [`ProofLeafOutput::open_points`]).
+fn proof_leaf_open_points(
+    outcome: &k_rust_backend::proof::ProofLeafOutcome,
+) -> Option<wire::OpenPointNames> {
     use k_rust_backend::proof::{ClaimIndeterminateReason, ProofIndeterminateReason};
     use k_rust_backend::rewrite::IndeterminateReason;
     let k_rust_backend::proof::ProofLeafOutcome::Indeterminate(reason) = outcome else {
         return None;
     };
-    let point = match reason {
-        ProofIndeterminateReason::EmptinessOpenPoint { point }
-        | ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { point, .. })
+    let points = match reason {
+        ProofIndeterminateReason::EmptinessOpenPoint { points }
+        | ProofIndeterminateReason::Rewrite(IndeterminateReason::OpenPoint { points, .. })
         | ProofIndeterminateReason::Simplification(SimplificationError::OpenPoint {
-            point, ..
+            points, ..
         })
         | ProofIndeterminateReason::Claim {
             reason:
                 ClaimIndeterminateReason::Simplification(SimplificationError::OpenPoint {
-                    point, ..
+                    points, ..
                 }),
             ..
-        } => point,
+        } => *points,
         _ => return None,
     };
-    Some(point.parameter_name().to_owned())
+    Some(wire::OpenPointNames::of(points))
 }
 
 /// Where the proof left one state of the claim's search.
@@ -3147,6 +3195,10 @@ pub enum BackendErrorKind {
     InvalidState,
     /// The request's state is executable but could not be internalized in the definition.
     StateNotInternalized,
+    /// The request's state holds a domain value whose canonical text is beyond a resource bound
+    /// of the build (`DefinitionError::DomainValueTooLarge`): the literal names an element, and
+    /// the build declines to compute it.
+    DomainValueTooLarge,
     /// The request's patterns are nested deeper than the largest stack the backend provides for
     /// one operation: the depth exceeds a reservation the build fixes, so the refusal is a
     /// function of the request (`DefinitionError::InsufficientStack`).
@@ -3200,10 +3252,9 @@ pub fn request_start_readings(
             };
             // A frontend row's reading is one a start may rest on too: the configuration's
             // parse took it (`Parameter::listed`).
-            let row =
-                k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(|| {
-                    refused(format!("{:?} is no parameter krust runs", pair.parameter))
-                })?;
+            let row = k_rust_backend::open_point::Parameter::listed(&pair.parameter).ok_or_else(
+                || refused(format!("{:?} is no parameter krust runs", pair.parameter)),
+            )?;
             if !row.choice_known() {
                 return Err(refused(format!(
                     "this build of krust knows no rule for {}'s policy, so no run asks it",
@@ -3265,8 +3316,10 @@ pub fn named_readings_apply(
             format!(
                 "krust cannot apply the hypothesis {}: the definition's load read {} by {}, \
                  and its verdicts rest on that reading",
-                k_rust_backend::open_point::Parameter::named(asked.parameter)
-                    .map_or_else(|| asked.parameter.to_owned(), |row| row.reading_id(asked.reading)),
+                k_rust_backend::open_point::Parameter::named(asked.parameter).map_or_else(
+                    || asked.parameter.to_owned(),
+                    |row| row.reading_id(asked.reading)
+                ),
                 asked.parameter,
                 load.reading,
             ),
@@ -3633,6 +3686,46 @@ impl Backend {
         self.session.definition(module)
     }
 
+    /// The sentences of the theory of `module` that could leave the text no model and that
+    /// krust does not show true (`crate::whole_text::read_sentences`), read from the text the
+    /// session holds, the added modules included: those decided false of every model and the
+    /// others. A route whose answer presumes a model answers "no model" where one is decided
+    /// false and otherwise refuses where one not decided refuses (`execution::TextAnswer`); the
+    /// execute and search requests of this facade report their states and leave that answer to
+    /// the host, as they leave a contradicted claim's (`execution::NoModel`). The work reads the
+    /// whole theory, so a host asks it once per loaded module.
+    ///
+    /// # Errors
+    ///
+    /// Where the module cannot be selected, and where the backend holds no text of it: a backend
+    /// seeded with a loaded definition ([`Self::from_internalized`]) has none, and its sentences
+    /// are not read, which is not that none is undecided.
+    pub fn text_sentences(
+        &self,
+        module: Option<&str>,
+    ) -> Result<crate::whole_text::TextSentences, BackendError> {
+        let definition = self
+            .session
+            .definition(module)
+            .map_err(error("could not select backend module"))?;
+        let name = definition.main_module().to_string();
+        let syntax = self
+            .session
+            .syntax()
+            .filter(|syntax| syntax.modules.iter().any(|module| module.name == name))
+            .ok_or_else(|| {
+                BackendError::new(format!(
+                    "the backend holds no text of the module {name}, so the sentences of its \
+                     theory are not read"
+                ))
+            })?;
+        Ok(crate::whole_text::read_sentences(
+            syntax,
+            &name,
+            &definition,
+        ))
+    }
+
     pub fn add_module(&mut self, source: &str, name_as_id: bool) -> Result<String, BackendError> {
         let module = parse_module(source).map_err(error("could not parse KORE module"))?;
         self.add_parsed_module(source, module, name_as_id)
@@ -3681,6 +3774,10 @@ impl Backend {
     /// The result's KORE is held as patterns, each built from the operation's terms inside the
     /// operation, which its holder clones, compares, drops and prints with explicit stacks.
     /// The result serialized with serde is the JSON text [`Self::execute_json`] writes.
+    ///
+    /// A leaf, candidate or remainder state that holds a collection value with no writing in the
+    /// text's symbols carries [`ExecutionLeaf::unwritable`]: its KORE writes that value with a
+    /// plain symbol and so is not its writing. Every execute form marks its states so.
     ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn execute_kore(
@@ -3909,9 +4006,8 @@ impl Backend {
                 .admit_unverified(&syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize execution state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             // The target is internalized as `search_pattern_kore` internalizes its pattern. It is
             // not added to the run's request names: the matcher matches only states without
@@ -4021,6 +4117,7 @@ impl Backend {
                 (false, None) => execute_with_solver(definition, initial, options, solver),
             };
             wire::execute_answer(
+                definition,
                 request.cancelled_result,
                 request.stop_count.is_some() || asked,
                 asked,
@@ -4037,12 +4134,34 @@ impl Backend {
     /// The response's KORE is held as patterns, as [`Self::execute_kore`]'s; serialized with
     /// serde, it is the JSON text [`Self::search_json`] writes.
     ///
+    /// A reported state that holds a collection value with no writing in the text's symbols
+    /// carries [`SearchStateOutput::unwritable`]: its KORE writes that value with a plain symbol
+    /// and so is not its writing. Every search form marks its states so.
+    ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn search_kore(
         &mut self,
         request: SearchRequest,
     ) -> Result<KoreSearchResponse, BackendError> {
-        self.search_using(request, None)
+        self.search_using(request, None, None)
+    }
+
+    /// [`Self::search_kore`], and beside the response, for each of its final states in order,
+    /// the first collection value the state holds that has no writing in the text's symbols
+    /// (`k_rust_backend::definition::BackendDefinition::unwritable_value`), or `None`: the
+    /// typed form of the state's [`SearchStateOutput::unwritable`] mark, with the sort as a
+    /// backend sort. The response writes such a value with the name its sort's key gives the
+    /// missing role, a plain symbol that states another value; a reader of the response takes
+    /// the state's end as `unwritable` instead (`crate::direct_answer`).
+    ///
+    /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
+    pub fn search_kore_unwritable(
+        &mut self,
+        request: SearchRequest,
+    ) -> Result<(KoreSearchResponse, Vec<Option<UnwritableValue>>), BackendError> {
+        let mut unwritable = Vec::new();
+        let response = self.search_using(request, None, Some(&mut unwritable))?;
+        Ok((response, unwritable))
     }
 
     /// [`Self::search_kore`] with observation, as [`Self::execute_observed_kore`] is
@@ -4054,13 +4173,14 @@ impl Backend {
         &mut self,
         request: ObservedRequest<SearchRequest>,
     ) -> Result<KoreSearchResponse, BackendError> {
-        self.search_using(request.request, Some(request.rules))
+        self.search_using(request.request, Some(request.rules), None)
     }
 
     fn search_using<K: wire::WireKore>(
         &mut self,
         request: SearchRequest,
         observation_rules: Option<Option<Vec<String>>>,
+        unwritable: Option<&mut Vec<Option<UnwritableValue>>>,
     ) -> Result<SearchResponse<K>, BackendError> {
         request.validate_schema()?;
         let schema_version = request.schema_version;
@@ -4086,10 +4206,7 @@ impl Backend {
                 .admit_unverified(&syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
-                    "could not internalize search state",
-                    BackendErrorKind::StateNotInternalized,
-                ))?;
+                .map_err(state_not_internalized("could not internalize search state"))?;
             let options = SearchOptions {
                 request_literals: literals.to_vec(),
                 ..options
@@ -4107,7 +4224,14 @@ impl Backend {
                 }
                 None => search_graph_with_solver(definition, initial, options, solver),
             };
-            wire::search_response(result, schema_version)
+            if let Some(unwritable) = unwritable {
+                *unwritable = result
+                    .states
+                    .iter()
+                    .map(|state| definition.unwritable_value(&state.pattern))
+                    .collect();
+            }
+            wire::search_response(definition, result, schema_version)
         })
     }
 
@@ -4168,9 +4292,8 @@ impl Backend {
                 .admit_unverified(&syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize path-search state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             let options = SearchOptions {
                 request_literals: literals.to_vec(),
@@ -4189,7 +4312,7 @@ impl Backend {
                 }
                 None => search_paths_with_solver(definition, initial, options, solver),
             };
-            wire::path_search_response(result, schema_version)
+            wire::path_search_response(definition, result, schema_version)
         })
     }
 
@@ -4256,9 +4379,8 @@ impl Backend {
                 .admit_unverified(&initial_syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize pattern-search state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             let target = definition
                 .admit_unverified(&target_syntax, &[])
@@ -4284,7 +4406,7 @@ impl Backend {
                 }
                 None => search_pattern_with_solver(definition, initial, &target, options, solver),
             };
-            wire::pattern_search_response(result, schema_version)
+            wire::pattern_search_response(definition, result, schema_version)
         })
     }
 
@@ -4346,9 +4468,8 @@ impl Backend {
                 .admit_unverified(&initial_syntax, &[])
                 .for_execution(&literals)
                 .internalize_pattern()
-                .map_err(kinded(
+                .map_err(state_not_internalized(
                     "could not internalize path-pattern-search state",
-                    BackendErrorKind::StateNotInternalized,
                 ))?;
             let target = definition
                 .admit_unverified(&target_syntax, &[])
@@ -4376,7 +4497,7 @@ impl Backend {
                     search_pattern_paths_with_solver(definition, initial, &target, options, solver)
                 }
             };
-            wire::path_pattern_search_response(result, schema_version)
+            wire::path_pattern_search_response(definition, result, schema_version)
         })
     }
 
@@ -4417,14 +4538,18 @@ impl Backend {
     }
 
     pub fn search_json(&mut self, request: SearchRequest) -> Result<String, BackendError> {
-        serialize_wire(&self.search_using::<Box<RawValue>>(request, None)?)
+        serialize_wire(&self.search_using::<Box<RawValue>>(request, None, None)?)
     }
 
     pub fn search_observed_json(
         &mut self,
         request: ObservedRequest<SearchRequest>,
     ) -> Result<String, BackendError> {
-        serialize_wire(&self.search_using::<Box<RawValue>>(request.request, Some(request.rules))?)
+        serialize_wire(&self.search_using::<Box<RawValue>>(
+            request.request,
+            Some(request.rules),
+            None,
+        )?)
     }
 
     pub fn search_paths_json(&mut self, request: SearchRequest) -> Result<String, BackendError> {
@@ -4780,9 +4905,11 @@ impl Backend {
                     .map(|leaf| {
                         let (outcome, detail) =
                             proof_leaf_outcome(&leaf.outcome, &leaf.pattern.term.sort())?;
-                        let open_point = proof_leaf_open_point(&leaf.outcome);
+                        let (open_point, open_points) = proof_leaf_open_points(&leaf.outcome)
+                            .map_or((None, None), wire::OpenPointNames::fields);
                         Ok(ProofLeafOutput {
                             open_point,
+                            open_points,
                             state: K::from_source(&externalize::constrained_pattern(
                                 &leaf.pattern,
                             ))?,
@@ -5135,12 +5262,16 @@ fn halt_reason(
         HaltReason::Vacuous { .. } => (HaltReasonOutput::Vacuous, None),
         HaltReason::Branch { .. } => (HaltReasonOutput::Branch, detail()),
         HaltReason::CutPointRule { .. } => (HaltReasonOutput::CutPoint, detail()),
+        // The user's stop; the detail names the rule and any open point the state's claim rests
+        // on.
         HaltReason::TerminalRule { .. } => (HaltReasonOutput::Terminal, detail()),
         HaltReason::StopUndecided { .. } => (HaltReasonOutput::StopUndecided, detail()),
         HaltReason::ProbeDifference { .. } => (HaltReasonOutput::ProbeDifference, detail()),
         HaltReason::ProbeDone { .. } => (HaltReasonOutput::ProbeDone, detail()),
         HaltReason::ProbeMark { .. } => (HaltReasonOutput::ProbeMark, detail()),
-        HaltReason::DepthBound => (HaltReasonOutput::DepthBound, None),
+        HaltReason::DepthBound { open: None } => (HaltReasonOutput::DepthBound, None),
+        // The user's limit; the detail names the open point the state's claim rests on.
+        HaltReason::DepthBound { open: Some(_) } => (HaltReasonOutput::DepthBound, detail()),
         HaltReason::BreadthBound => (HaltReasonOutput::BreadthBound, None),
         HaltReason::WorkBound => (HaltReasonOutput::WorkBound, None),
         HaltReason::Indeterminate(_) => (HaltReasonOutput::Indeterminate, detail()),
@@ -5386,6 +5517,21 @@ fn kinded<E: fmt::Display>(
     kind: BackendErrorKind,
 ) -> impl FnOnce(E) -> BackendError {
     move |cause| BackendError::of_kind(kind, format!("{context}: {cause}"))
+}
+
+/// [`kinded`] for a request state the definition could not internalize: `DomainValueTooLarge`
+/// where the state holds a literal beyond a resource bound of the build, `StateNotInternalized`
+/// otherwise.
+fn state_not_internalized(context: &'static str) -> impl FnOnce(DefinitionError) -> BackendError {
+    move |cause| {
+        let kind = match &cause {
+            DefinitionError::DomainValueTooLarge { bound, .. } if bound.is_resource_bound() => {
+                BackendErrorKind::DomainValueTooLarge
+            }
+            _ => BackendErrorKind::StateNotInternalized,
+        };
+        kinded(context, kind)(cause)
+    }
 }
 
 #[cfg(test)]
@@ -6128,8 +6274,6 @@ mod tests {
         let classes = [
             ChosenClass::Order,
             ChosenClass::Item,
-            ChosenClass::FloatDestination,
-            ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
             ChosenClass::FreshAssociation,
@@ -6219,6 +6363,8 @@ mod tests {
         }
     }
 
+    /// The free constructors `a`, `b` and `c` of `SortS` carry the no-confusion sentences (F2)
+    /// kompile writes beside them, so they are apart by written sentences.
     const DEFINITION: &str = r#"[]
         module MAIN
             sort SortS{} []
@@ -6228,6 +6374,9 @@ mod tests {
             symbol c{}() : SortS{} [constructor{}()]
             symbol t{}() : SortT{} [constructor{}()]
             symbol macroValue{}() : SortS{} [constructor{}(), macro{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), c{}())) [constructor{}()]
+            axiom{} \not{SortS{}}(\and{SortS{}}(b{}(), c{}())) [constructor{}()]
             alias weakExistsFinally{S}(S) : S
                 where weakExistsFinally{S}(@X:S) := @X:S []
             axiom{} \rewrites{SortS{}}(
@@ -6820,13 +6969,27 @@ mod tests {
             trace: Vec::new(),
             branch: Vec::new(),
             observations: Vec::new(),
+            unwritable: Some(UnwritableOutput {
+                sort: "SortL{}".into(),
+                role: CollectionRoleOutput::Unit,
+                entry: UNWRITABLE_ENTRY.into(),
+            }),
         };
         let variants = vec![
             IncompleteSearchOutput::ResultBound,
             IncompleteSearchOutput::DepthBound {
                 state: state.clone(),
+                open: None,
+            },
+            IncompleteSearchOutput::DepthBound {
+                state: state.clone(),
+                open: Some(SearchFailureOutput::Requires {
+                    rule: "rule-id".into(),
+                    predicates: Vec::new(),
+                }),
             },
             IncompleteSearchOutput::BreadthBound {
+                open: Vec::new(),
                 states: vec![state.clone()],
             },
             IncompleteSearchOutput::Indeterminate {
@@ -7218,6 +7381,67 @@ mod tests {
         );
     }
 
+    /// A strict stop at constructor-term-value-count serializes where it stands (ruling a8,
+    /// 2026-12-02, T400-END (C)): from `go()` through `go() => out(b())`, exploring all branches
+    /// the path ends stuck at `out(b())`, whose claim to be reached rests on the count, and the
+    /// cause carries `"at": "end"`; stopping at branches the run asks the count before the step,
+    /// whose one successor it would take, and the cause has no `at`, as a step's stop always had.
+    #[test]
+    fn a_strict_count_stop_marks_an_end_and_leaves_a_step_unmarked() {
+        let mut backend = Backend::new(
+            r#"[]
+            module MAIN
+              sort SortS{} []
+              sort SortK{} []
+              symbol b{}() : SortS{} [constructor{}()]
+              symbol go{}() : SortK{} [constructor{}()]
+              symbol out{}(SortS{}) : SortK{} [constructor{}()]
+              axiom{} \rewrites{SortK{}}(\and{SortK{}}(go{}(), \top{SortK{}}()), \and{SortK{}}(out{}(b{}()), \top{SortK{}}())) [UNIQUE'Unds'ID{}("go-out")]
+            endmodule []"#,
+            "MAIN",
+            BackendOptions::DEFAULT,
+        )
+        .unwrap();
+        let mut cause = |stop_at_branch: bool| {
+            let result = backend
+                .execute_kore(ExecuteRequest {
+                    stop_at_branch,
+                    reading_mode: wire::ReadingModeArg::Strict,
+                    ..ExecuteRequest::new(kore("go{}()"))
+                })
+                .unwrap();
+            let value = serde_json::to_value(result).unwrap();
+            let [leaf] = value["leaves"].as_array().unwrap().as_slice() else {
+                panic!("one leaf: {value:#}");
+            };
+            assert_eq!(leaf["reason"], "indeterminate", "{value:#}");
+            (leaf["depth"].clone(), leaf["cause"].clone())
+        };
+        assert_eq!(
+            cause(false),
+            (
+                serde_json::json!(1),
+                serde_json::json!({
+                    "kind": "open-point",
+                    "parameter": "constructor-term-value-count",
+                    "rule": "go-out",
+                    "at": "end"
+                })
+            )
+        );
+        assert_eq!(
+            cause(true),
+            (
+                serde_json::json!(0),
+                serde_json::json!({
+                    "kind": "open-point",
+                    "parameter": "constructor-term-value-count",
+                    "rule": "go-out"
+                })
+            )
+        );
+    }
+
     /// rewrite-free-set-variable (decided, default `model-condition`), stopping at branches:
     /// from `a(c())` through `a(@X) => b(@X)` the run takes the diagonal step and goes on to
     /// `b(c())`, its last leaf, recording the reading; the open alternative, further successors
@@ -7273,7 +7497,18 @@ mod tests {
             "b{}(c{}())"
         );
         assert!(path.get("candidates").is_none(), "{value:#}");
-        assert_eq!(path["readings"], model_condition, "{value:#}");
+        // T400-END: the path's leaf `b(c())` is an end at the `functional{}()` constructor `b`
+        // the rule wrote, so it also records that count's pair; the open leaf, the start, is no
+        // end and records the set-variable reading alone.
+        assert_eq!(
+            path["readings"],
+            serde_json::json!([
+                {"parameter": "constructor-term-value-count", "reading": "one-value"},
+                {"parameter": "functional-attribute-meaning", "reading": "functional-axiom"},
+                {"parameter": "rewrite-free-set-variable", "reading": "model-condition"}
+            ]),
+            "{value:#}"
+        );
     }
 
     #[test]

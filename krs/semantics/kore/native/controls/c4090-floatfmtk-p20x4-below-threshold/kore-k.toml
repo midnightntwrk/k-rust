@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4090-floatfmtk-p20x4-below-threshold.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped as c760's (kompileShape's marks, no-confusion and no-junk axioms); the derivation
+#   below uses only the hand-written sentences, which the shaped text keeps.
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   L holds 255.9998p20x4, of both of kk:t90-float-literal-forms's readings' forms; its suffix names 20
+#   bits of precision and 4 of exponent (domains.md:1484-1490), a format like any other
+#   (kk:t141-float-thin-formats). Its rational is 2559998 / 10^4. On IEEE 754's binary representation at
+#   those widths (domains.md:1481-1483) emax = 2^3 - 1 = 7, so the largest finite value MAX is
+#   (2^20 - 1) * 2^(7 - 20 + 1) = 1048575 / 4096 = 255.999755859375, its unit in the last place 2^-12,
+#   and the rounding threshold T = MAX + 2^-13 = 255.9998779296875. The rational lies in (MAX, T): there
+#   t90 (3) states the value under every sense of "rounded to the nearest possible value" (MAX is less
+#   than half a unit in its last place from it, every other finite datum farther, an infinity at no
+#   finite distance; rounded at the precision with the exponent unbounded it is MAX as well). So L is
+#   MAX, and abs at a positive datum is that datum (domains.md:1608). Under the defaults below the end is
+#   {c(255.999755859375p20x4)}, the datum's exact decimal and the suffix.
+#   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+#   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+#   a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+#   functional{}() (the K-shape's marks). Under t400's one-value, the registry's decided default
+#   (constructor-term-value-count), c's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+#   under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value at every argument. Under either the
+#   argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+#   together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(abs(L)): it
+#   may denote two elements v1 and v2, and go's step, which the rule writes into that c-term, reaches v1
+#   alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400
+#   parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part
+#   the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
+#   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
+#   end, where the c-term is final (C1); abs's value is the hook's and needs none.
+#   What this control tells. p20x4 has more bits of precision than its largest exponent (N = 20 > emax
+#   = 7): its MAX's unit in the last place, 2^(emax - N + 1), is a power of a negative exponent, and
+#   MAX's significand 2^20 - 1 lies past the format's range though MAX does not. A reader that states T
+#   by 2^(emax - N + 1) as an integer has no T here, and one that converts the significand at the
+#   literal's own format before scaling it, or a writer that scales the datum to its significand at that
+#   format, meets a value past the range (FLOATFMT-K: fOverT, fDatum, fSigOf).
+#   kore.k's host computes no format but binary32 and binary64 yet, so the run answers the format's
+#   ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the format's arithmetic).
+
+[inputs]
+DEF = { "$file" = "c4090-floatfmtk-p20x4-below-threshold.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4090-FLOATFMTK-P20X4-BELOW-THRESHOLD"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"255.999755859375p20x4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

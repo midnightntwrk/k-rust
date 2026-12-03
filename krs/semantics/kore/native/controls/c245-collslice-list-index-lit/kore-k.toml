@@ -6,7 +6,8 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   KSHAPE3: the added one-value axioms are of r, k and the total cat, el and nil, at elements; get gains
-#   none, and none names an element of the index, so the ticket stands.
+#   none, and none names an element of the index, so no added sentence decides get's value there and
+#   the end below stands.
 #   Node COLLSLICE, the LIST increment's gaps: LIST.get at an index that is a \dv of an Int sort whose
 #   string is no literal of Int.
 #   The text: c242's sorts and constructors, with cat, el, nil and get declared as there (t405
@@ -18,11 +19,28 @@
 #   has none of the literal sentences), as at c30-h0-int-not-literal. So no sentence names an element
 #   of the index, and get's value there, the item of the sequence k(1), k(2) at that index or none
 #   (domains.md:960-968), is not what any entry rules.
-#   The end: unsupported("KK-WAVE0-S2-HOOK-LIT"), the interim answer of the hook slices
-#   (native/HOOK-PLAN.md section 4 (a)): a \dv whose string is no literal of its hooked sort answers
-#   the hook's literal ticket (native/TICKETS.toml), and no index is read from it. No catalogue end is
-#   stated for this point, so the ticket stands until one is. The control fails where kore.k reads an
-#   index out of such a \dv (an item, or no value as off the list).
+#   Until L3-COND the end was unsupported("KK-WAVE0-S2-HOOK-LIT"), the interim answer of the hook
+#   slices (native/HOOK-PLAN.md section 4 (a)): a \dv whose string is no literal of its hooked sort
+#   answers the hook's literal ticket (native/TICKETS.toml), and no index is read from it. The control
+#   fails where kore.k reads an index out of such a \dv (an item, or no value as off the list).
+#   The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+#   The text writes no rewrite axiom, so no rule applies to any state, every state is final
+#   (kk:t06-final-configuration), and the run takes no step: the finals are exactly the states the start
+#   denotes, in every model. The start holds the \dv as written (t405 (11)): across the models it may
+#   denote no integer, one, or several, and get at it the item of each, or none (get's function{}()
+#   bounds each index to at most one item, kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so
+#   the start denotes no state, one, or several; whichever it denotes, those states are the finals. So
+#   one list holds in every model: the start pattern itself, which states the end the way
+#   kk:t423-unstated-fact-conditional-end (5) asks, by the text's symbols, with no \next, \rewrites or
+#   \mu, while the elements it denotes vary (../SCHEMA.md 2.3, "A value the text names none of"). Its
+#   condition on definedness is its own: where get there has no value the pattern denotes nothing, as
+#   the finals are. No step chooses among the elements, so the models do not disagree as at
+#   c30-h0-int-not-literal, where a step does (t423 (7) does not hold here), and no reading parts it:
+#   kk:t03-applied-rule-blocks speaks of a rule that applies, and kk:t400-ctor-functional's at-least-one
+#   widens what the start denotes but not that the finals are what it denotes. The end is strict.
+#   Since lane COLLRESID kore.k holds the application at a \dv with no Int literal (evCollHeld,
+#   collRestBy, as rule t815-hook-held at H1's hooks) and gives this end; before it,
+#   KK-WAVE0-S2-HOOK-LIT under a FLOW.toml expectation waiver.
 
 [inputs]
 DEF = { "$file" = "c245-collslice-list-index-lit.kore" }
@@ -31,4 +49,4 @@ MODULE = "C245-COLLSLICE-LIST-INDEX-LIT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LIT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblget\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"one\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

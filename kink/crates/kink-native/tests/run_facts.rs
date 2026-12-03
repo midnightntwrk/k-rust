@@ -118,6 +118,16 @@ fn path_facts(leaf: &AdaptedLeaf) -> usize {
         .count()
 }
 
+/// The readings a default-mode end at a rule-written selected constructor declared
+/// `functional{}()` records since INTEG9 (T400-END (C), main 3cd3079e18), in the order k-rust
+/// lists them: the end's claim that each element of its pattern is a reached state rests on the
+/// count its path owes, t400's `one-value` beside t397's `functional-axiom`. Both are decided, so
+/// no verdict moves; a strict run stops at that end instead, one open-point leaf at the pair.
+const END_COUNT: [&str; 2] = [
+    "kk:t400-ctor-functional#one-value",
+    "kk:t397-functional-attribute-alone#functional-axiom",
+];
+
 /// Whether the leaf's configuration holds the symbol `symbol`.
 fn holds(leaf: &AdaptedLeaf, symbol: &str) -> bool {
     let mut found = false;
@@ -591,7 +601,31 @@ fn the_passages_the_short_circuit_judgement_rests_on_are_pinned() {
 /// `4c3857505a` (provisional work asks the mode through `reads_in_default_mode`, an
 /// `Ask::DefaultMode` that `record` takes only in a default-mode scope) is in the pinned text of
 /// `record` and `provisionally`; a class value withheld in strict mode is still withheld there.
-const RECORDING_PATH_PASSAGES: [passage::Passage; 8] = [
+///
+/// The re-pin for the stop's row (k-rust `49eeebc6bb`, "a stop names the row whose reading the
+/// run lacks"; `answer_in` 3f71229e moved). Where the scope answers open, `answer_in` now stops at
+/// `halt_point(mode, point, readings, named)` instead of `point`: where the scope takes `point`'s
+/// own reading, the first of the site's other readings it does not take alone, else `point`.
+/// Re-derived: only the name of the point a stop carries moves. Whether `answer_in` reads, stops
+/// or withholds is `takes_in` and `answers_open` as before, and where it reads it still extends
+/// `used` first, so a reading taken is a reading recorded and kink's leaf check, which reads a
+/// leaf's `readings` and not the row a stop names, is unchanged. A stop now names the row a run
+/// would have to be granted to go on, which is what a grant read off the stop wants.
+///
+/// The re-pin for INTEG9 (main 3cd3079e18: STOPSET, T400-END; `answer_in` 5a10459e and
+/// `PendingReads::record` f002bc14 moved). `answer_in` is unchanged but for STOPSET's type: a stop
+/// names a set of points (`stop(record, OpenPoints)`), one point as before where it is one. A
+/// second funnel joined `answer_decided`: `answer_either_decided`, which answers an ask whose
+/// decided alternatives are readings of several parameters, any one of which is enough (the
+/// end-count ask at a constructor declared `functional{}()`, t400 or t397). Re-derived: in a
+/// default-mode scope it takes every decided alternative and extends `used` with their readings
+/// before it reads, notes each on the path, stops where the scope answers open at the open
+/// alternatives' set, and withholds otherwise; provisional work notes the ask, and
+/// `PendingReads::record` takes it in the enclosing scope only where `either_in` takes it, then
+/// puts it again through `answer_either_decided` there. So a reading taken is still a reading
+/// recorded, now through either funnel, and kink's leaf check is unchanged. It is pinned beside
+/// `answer_decided`, and `record` grows to its whole (52 lines).
+const RECORDING_PATH_PASSAGES: [passage::Passage; 9] = [
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "pub fn admits(",
@@ -611,7 +645,14 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 8] = [
         anchor: "fn answer_in(",
         opening: "/// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point",
         lines: 23,
-        digest: "3f71229e16f32b793d72ed56e1741325d9f85b1cbfeb1a4e4338241f24ae0160",
+        digest: "072bf3b677cc6e4ab3804d8774ecbf9d6c0da47d06b361729a40a581e2ec0c34",
+    },
+    passage::Passage {
+        file: "crates/k-rust-backend/src/open_point.rs",
+        anchor: "fn answer_either_decided(",
+        opening: "fn answer_either_decided(alternatives: &[Alternative]) -> Answer {",
+        lines: 37,
+        digest: "bee0832d79305d7abf50928d3d9f2df7930789078a848fd4fec31afb4605a70b",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -624,8 +665,8 @@ const RECORDING_PATH_PASSAGES: [passage::Passage; 8] = [
         file: "crates/k-rust-backend/src/open_point.rs",
         anchor: "pub(crate) fn record(",
         opening: "/// Ask every point the work met, in the order met, in the innermost scope, where it takes",
-        lines: 47,
-        digest: "f002bc14952e1abf793aeccbfe0ab5e1c7e9f11c9ca23043342d84970e97ddb8",
+        lines: 52,
+        digest: "792711feaf38b4a912bbdb778882b930e74cc9676d9f84fd56228420f740d496",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/open_point.rs",
@@ -1186,7 +1227,9 @@ mod kink_tier {
                 };
                 assert!(holds_value(leaf, "233"), "{program:?}: {leaf:?}");
                 assert!(!holds(leaf, STRING2BYTES), "{program:?}");
-                assert!(leaf.readings.is_empty(), "{program:?}: {leaf:?}");
+                // Re-pin INTEG9 (T400-END (C)): the stuck end is a rule-written selected
+                // constructor, so it records the end-count pair and nothing else. Before: nothing.
+                assert_eq!(leaf.readings, END_COUNT, "{program:?}: {leaf:?}");
                 assert_eq!(exclusions.run_exclusion(&execution), None, "{program:?}");
             }
             let wide = run(&side, &module, call("enc", 255));
@@ -1209,7 +1252,9 @@ mod kink_tier {
             // value: the end holds the unevaluated application.
             assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
             assert!(holds(leaf, STRING2BYTES), "enc(255): {leaf:?}");
-            assert!(leaf.readings.is_empty(), "enc(255): {leaf:?}");
+            // Re-pin INTEG9 (T400-END (C)): the stuck end is a rule-written selected
+            // constructor, so it records the end-count pair and nothing else.
+            assert_eq!(leaf.readings, END_COUNT, "enc(255): {leaf:?}");
             assert_eq!(
                 exclusions.run_exclusion(&wide),
                 Some(Exclusion::UnsupportedHook)
@@ -1309,6 +1354,16 @@ mod kink_tier {
     /// kink's were (v10), ends in one open-point leaf naming `collection-member-order`, which no
     /// verdict reads as an end (one-sided v8), and lists no mark either. Their one-item controls
     /// are unchanged.
+    /// T451RESID (k-rust `fcc789c0c0`, ruling a8): the text gives each of these applications one
+    /// value, a member or a listing, and names none; which one differs between the models of
+    /// every reading of the point, `value-order` included. So no value krust could compute holds
+    /// in every model, and every evaluation leaves the application unevaluated, its own value in
+    /// each. Neither mode takes a reading or stops: each of the five runs ends in one stuck leaf,
+    /// not open, recording nothing, whose `done(...)` holds the application, the same in both
+    /// modes, with no mark and no list exclusion. That end is no value (TV-01: the hooked
+    /// function is neither a constructor nor a data head), so the run decides nothing, as the
+    /// strict stop did; exclusion.rs's `a_listing_of_two_keys_ends_unevaluated_and_is_no_value`
+    /// pins the end check.
     /// floatrows (2026-11-28; k-rust `d5ed006fc3`, merged by `7d80343976`): the zero difference of
     /// `-Float` (two equal finite operands of one format, binary64's `0.0 -Float 0.0` excepted,
     /// which `domains.md`:1553 states) is class `signed-zero`, the registry row
@@ -1334,6 +1389,20 @@ mod kink_tier {
     /// mark and are not excluded by the list; before, each listed `letter-case` and was
     /// `implementation-chosen-value`. In kink's default mode each takes `lowercase` and records it
     /// on every leaf, and their controls at 9 record nothing; the routes are the same.
+    /// FLOATBATCH (k-rust krust-floatbatch-2 `7a41bc7b13`): `+Float` and `/Float` over a binary32
+    /// and a binary64 operand are no class any more but the decided point
+    /// `float-arith-mixed-formats` (`kk:t145-float-arith-two-formats`, `some-value`: one value, of
+    /// a format no text names). So `mixed(1)` and `mdiv(1)` list no mark and are not excluded by
+    /// the list; before, each listed `float-destination` and was `implementation-chosen-value`.
+    /// In default mode each takes `some-value`, records it on every leaf, none of which is an
+    /// open-point leaf, and leaves the application unevaluated in its end; a strict run ends in one
+    /// open-point leaf naming `float-arith-mixed-formats`.
+    /// T523MINMAX-3 (`kk:t814-float-max-min-zero`, settled): `minFloat` and `maxFloat` of a
+    /// format's two zeros are a zero whose sign the text does not state, one datum of the two and
+    /// no open point (t814 (4)), so the class `signed-zero` is gone: `mz(1)` and `mx(1)`, whose
+    /// operands are `+0.0` and `-0.0`, list no mark and are not excluded by the list; before,
+    /// each listed `signed-zero` and was `implementation-chosen-value`. The application stays
+    /// unevaluated in their end, defined, reading nothing, in every mode.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1351,13 +1420,16 @@ mod kink_tier {
             // decided t143 rows made both registry readings, recorded and no mark, so each probe
             // lists its own class alone again.
             let probes: [(_, _, &[(&str, &str)]); 26] = [
-                ("mixed", 1, &[("FLOAT.add", "float-destination")]),
-                ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
+                // FLOATBATCH: two formats are the decided point float-arith-mixed-formats, a
+                // recorded reading, no mark (checked below).
+                ("mixed", 1, &[]),
+                ("mdiv", 1, &[]),
                 // rel22: `signFloat` of the NaN is the decided point nan-literal-identity, a
                 // recorded reading, no mark (`nan-sign` is gone).
                 ("nan", 1, &[]),
-                ("mz", 1, &[("FLOAT.min", "signed-zero")]),
-                ("mx", 1, &[("FLOAT.max", "signed-zero")]),
+                // T523MINMAX-3: the two zeros, no mark (kk:t814-float-max-min-zero (4)).
+                ("mz", 1, &[]),
+                ("mx", 1, &[]),
                 ("b2s", 255, &[]),
                 ("lit", 0, &[]),
                 ("cond", 255, &[]),
@@ -1405,13 +1477,87 @@ mod kink_tier {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
             }
-            // collection-member-order: no mark and no list exclusion in either mode; in default
-            // mode every leaf records `value-order` and none is open, and a strict run ends in one
-            // open-point leaf naming the point.
+            // T451RESID: no mark and no list exclusion in either mode, and neither mode takes a
+            // reading of collection-member-order or stops at it: each run ends in one stuck
+            // leaf, not open, recording nothing, whose state holds the hook's application
+            // unevaluated (`bridge::open_applications`), the same state in both modes.
             let mut stop_failures = Vec::new();
-            for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
+            let read = |execution: &AdaptedExecution, function: &str| {
+                let functions = std::collections::BTreeSet::from([function.to_owned()]);
+                execution
+                    .leaves()
+                    .iter()
+                    .map(|leaf| {
+                        (
+                            kink_native::bridge::open_point_leaf(leaf),
+                            leaf.readings.clone(),
+                            leaf.halt,
+                            !kink_native::bridge::open_applications(leaf, &functions).is_empty(),
+                            leaf.branch.state.clone(),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            };
+            for (symbol, function) in [
+                (
+                    "keys",
+                    "Lblkeys'Unds'list'LParUndsRParUnds'MAP'Unds'List'Unds'Map",
+                ),
+                ("vals", "Lblvalues'LParUndsRParUnds'MAP'Unds'List'Unds'Map"),
+                (
+                    "s2l",
+                    "LblSet2List'LParUndsRParUnds'COLLECTIONS'Unds'List'Unds'Set",
+                ),
+                ("choiceMap", "LblMap'Coln'choice"),
+                ("choiceSet", "LblSet'Coln'choice"),
+            ] {
                 let execution = run(&side, &module, call(symbol, 1));
                 judge(format!("{symbol}(1)"), &execution, &[]);
+                // Re-pin INTEG9 (T400-END (C)): the stuck end `done(..)` is a rule-written
+                // selected constructor, so the default-mode leaf records the end-count pair
+                // (`END_COUNT`) and the strict run stops at that end, one open-point leaf at the
+                // same state, recording nothing. Neither reads collection-member-order. Before:
+                // both modes one stuck leaf recording nothing.
+                let default = read(&execution, function);
+                eprintln!("{symbol}(1) default: {default:?}");
+                if default.len() != 1
+                    || default
+                        .iter()
+                        .any(|(open, readings, halt, unevaluated, _)| {
+                            *open
+                                || *readings != END_COUNT
+                                || *halt != HaltClass::Stuck
+                                || !unevaluated
+                        })
+                {
+                    stop_failures.push(format!("{symbol}(1) default: {default:?} {execution:?}"));
+                }
+                let execution = strict_run(&side, &module, call(symbol, 1));
+                judge(format!("{symbol}(1) strict"), &execution, &[]);
+                let stops = read(&execution, function);
+                eprintln!("{symbol}(1): {stops:?}");
+                let expected = default
+                    .iter()
+                    .map(|(_, _, _, unevaluated, state)| {
+                        (
+                            true,
+                            Vec::new(),
+                            HaltClass::Indeterminate,
+                            *unevaluated,
+                            state.clone(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                if stops != expected {
+                    stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
+                }
+            }
+            // FLOATBATCH: `+Float` and `/Float` over a binary32 and a binary64 operand list no mark
+            // and are not excluded by the list; in default mode every leaf records
+            // `some-value`, none is an open-point leaf, and its end holds the application
+            // unevaluated; a strict run ends in one open-point leaf naming the point.
+            for symbol in ["mixed", "mdiv"] {
+                let execution = run(&side, &module, call(symbol, 1));
                 let read = execution
                     .leaves()
                     .iter()
@@ -1419,16 +1565,17 @@ mod kink_tier {
                         (
                             kink_native::bridge::open_point_leaf(leaf),
                             leaf.readings.clone(),
+                            format!("{:?}", leaf.halt),
                         )
                     })
                     .collect::<Vec<_>>();
                 eprintln!("{symbol}(1) default: {read:?}");
                 if read.is_empty()
-                    || read.iter().any(|(open, readings)| {
+                    || read.iter().any(|(open, readings, _)| {
                         *open
                             || !readings
                                 .iter()
-                                .any(|id| id == "kk:t451-collection-member-order#value-order")
+                                .any(|id| id == "kk:t145-float-arith-two-formats#some-value")
                     })
                 {
                     stop_failures.push(format!("{symbol}(1) default: {read:?} {execution:?}"));
@@ -1444,15 +1591,19 @@ mod kink_tier {
                             match &leaf.cause {
                                 Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                                     parameter,
+                                    parameters,
                                     ..
-                                }) => Some(parameter.as_str()),
+                                }) => Some(k_rust::backend::OpenPointNames::read(
+                                    parameter.as_ref(),
+                                    parameters.as_ref(),
+                                )),
                                 _ => None,
                             },
                         )
                     })
                     .collect::<Vec<_>>();
                 eprintln!("{symbol}(1): {stops:?}");
-                if stops != [(true, Some("collection-member-order"))] {
+                if stops != [(true, Some(vec!["float-arith-mixed-formats"]))] {
                     stop_failures.push(format!("{symbol}(1): {stops:?} {execution:?}"));
                 }
             }
@@ -1865,7 +2016,8 @@ mod kink_tier {
                 panic!("find(-1): one leaf: {find:?}")
             };
             assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
-            assert!(leaf.readings.is_empty(), "{leaf:?}");
+            // Re-pin INTEG9 (T400-END (C)): the end `done(2)` records only the end-count pair.
+            assert_eq!(leaf.readings, END_COUNT, "{leaf:?}");
             assert!(holds(leaf, "Lbldone") && holds_value(leaf, "2"), "{leaf:?}");
             // Decided `scalar-values-only` gives no character, so `[chr]` has no successor; the
             // leaf that stays (`[zero]`'s) records the decided reading, an end.
@@ -1874,17 +2026,24 @@ mod kink_tier {
                 panic!("chr(55296): one leaf: {chr:?}")
             };
             assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            // Re-pin INTEG9 (T400-END (C)): the end also records the end-count pair, first.
             assert_eq!(
                 leaf.readings,
-                ["kk:t802-string-surrogate-characters#scalar-values-only"]
+                [
+                    END_COUNT[0],
+                    END_COUNT[1],
+                    "kk:t802-string-surrogate-characters#scalar-values-only"
+                ]
             );
             assert!(holds(leaf, "Lbldone") && holds_value(leaf, "0"), "{leaf:?}");
-            // Control: a number that is no surrogate reads nothing, and both rules end.
+            // Control: a number that is no surrogate reads no surrogate row, and both rules end.
+            // Re-pin INTEG9 (T400-END (C)): each end is a rule-written selected constructor, so
+            // each records the end-count pair and nothing else. Before: nothing.
             let control = run(&side, &module, call("chr", 65));
             assert_eq!(control.leaves().len(), 2, "{control:?}");
             for leaf in control.leaves() {
                 assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
-                assert!(leaf.readings.is_empty(), "{leaf:?}");
+                assert_eq!(leaf.readings, END_COUNT, "{leaf:?}");
             }
         });
     }
@@ -1949,9 +2108,13 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                             &leaf.cause,
                             Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                                 parameter,
+                                parameters,
                                 rule: Some(_),
                                 ..
-                            }) if parameter == "bytes-negative-start"
+                            }) if k_rust::backend::OpenPointNames::read(
+                                parameter.as_ref(),
+                                parameters.as_ref(),
+                            ) == ["bytes-negative-start"]
                         ),
                         "{label}: {:?}",
                         leaf.cause
@@ -1960,11 +2123,14 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                 } else {
                     assert_eq!(leaf.halt, HaltClass::Stuck, "{label}");
                     assert_eq!(leaf.cause, None, "{label}");
-                    assert_eq!(
-                        leaf.readings,
-                        ["kk:t447-replaceat-memset-negative-start#no-value"],
-                        "{label}"
-                    );
+                    // Re-pin INTEG9 (T400-END (C)): `eq(5)`'s end `val(2)` is a rule-written
+                    // selected constructor, so it also records the end-count pair; `rl(5)` ends
+                    // where it began, a state no rule wrote, which owes no count.
+                    let mut readings = vec!["kk:t447-replaceat-memset-negative-start#no-value"];
+                    if symbol == "eq" {
+                        readings.extend(END_COUNT);
+                    }
+                    assert_eq!(leaf.readings, readings, "{label}");
                     // The guarded axiom has no successor: under `no-value` its guard is not
                     // true. `rl(5)` has no other rule, so the run ends where it began; `f(5)`'s
                     // other equation is `owise`, applied because `f-open` does not apply, so
@@ -1988,7 +2154,21 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                 let [end] = control.leaves() else {
                     panic!("{symbol}(7) {mode}: {:?}", control.leaves())
                 };
-                assert_eq!(end.halt, HaltClass::Stuck, "{symbol}(7) {mode}");
+                // Re-pin INTEG9 (T400-END (C)): the control's end `val(1)` is a rule-written
+                // selected constructor, so a strict run stops at it, one open-point leaf at the
+                // same state, and a default-mode run records the end-count pair. Before: stuck in
+                // both modes.
+                if strict {
+                    assert_eq!(end.halt, HaltClass::Indeterminate, "{symbol}(7) {mode}");
+                    assert!(
+                        kink_native::bridge::open_point_leaf(end),
+                        "{symbol}(7) {mode}: {:?}",
+                        end.cause
+                    );
+                } else {
+                    assert_eq!(end.halt, HaltClass::Stuck, "{symbol}(7) {mode}");
+                    assert_eq!(end.readings, END_COUNT, "{symbol}(7) {mode}");
+                }
                 assert!(
                     holds(end, "Lblval") && holds_value(end, "1"),
                     "{symbol}(7) {mode}"

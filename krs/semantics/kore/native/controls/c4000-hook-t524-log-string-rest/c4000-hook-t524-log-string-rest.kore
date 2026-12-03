@@ -1,0 +1,20 @@
+[]
+module C4000-HOOK-T524-LOG-STRING-REST
+  sort SortS{} []
+  // K by that name; no constructor of it is declared
+  sort SortK{} []
+  // String is String's domain by its sort hook
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // lg is IO.logString at K's signature, declared a function and not total: no one-value fact is written
+  hooked-symbol Lbllg{}(SortString{}) : SortK{} [function{}(), hook{}("IO.logString")]
+  // go steps to c(lg("hello"))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllg{}(\dv{SortString{}}("hello")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}), Lblc{}(Y0:SortK{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, Lblc{}(X0:SortK{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

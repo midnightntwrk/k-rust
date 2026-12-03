@@ -1,25 +1,50 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c2093-nonground-verdict-varies.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c2090-nonground-t710-occurs's (z and s(T) of T; check(T, T), found and other of P; every
-#   symbol a constructor with one value; r1 check(X, X) => found of priority 40, r2 check(X, Z) => other of
-#   priority 50). The start is check(Y, z), Y an element variable of T.
-#   The point. At a valuation giving Y the value y, r1 holds the start's element exactly where y = z (check
-#   one way under kk:t396-ctor-attribute-alone's default), so the start steps to found where y is z's
-#   element and to other elsewhere, under every reading of every entry: the step varies with the
-#   variable's value, not with a model. The end is then not one set of states independent of the
-#   valuation: {found} at one valuation, {other} at another. k-rust-a8's ruling of 2026-11-30
-#   (../SCHEMA.md 2.3, the finals row) reads the start's variable at each valuation, not as the union of
-#   the states over every valuation ({found, other}): at every valuation and in every model the end
-#   denotes the start's finals there, so the ruled end is the list conditioned on Y, found where the start
-#   meets r1's left side and other where it does not (in SCHEMA 2.3's writing convention, W2's predicate
-#   and W1's cut carried past r2's step, Y free in both). kore.k does not build that end yet (native/kore.k
-#   section 4b: section 5b's split admits no verdict undecided by valuation, and its finals rename every
-#   variable as a bound one), so it answers the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND, the
-#   interim answer, not the ruled end. A reader that refuted every pair of different non-ground subterms
-#   would give {other}; one that matched them would give {found}.
+#   symbol carrying constructor{}() and stated by a written sentence to have one value at every argument;
+#   r1 check(X, X) => found of priority 40, r2 check(X, Z) => other of priority 50). No sentence is an
+#   equation. The start is check(Y, z), Y an element variable of T: at each valuation one element where z
+#   is one (kk:t750-element-variable (2)).
+#   The point. r2 matches the start at every valuation (X := y, Z := z); r1 holds the start's element at a
+#   valuation exactly where it meets \exists X. check(X, X), which, check being one way under
+#   kk:t396-ctor-attribute-alone's constructors property, is where y = z for y the variable's value. So the
+#   step varies with the variable's value, not with a model: found at y = z's element, other elsewhere.
+#   The end under one value (kk:t400-ctor-functional's one-value: z one element). At a valuation the start
+#   is one element; it steps to found where it meets r1's left side and to other where it does not
+#   (kk:t02-step-successors (1), r1 tried first), and found and other are final (no left side holds them,
+#   kk:t06-final-configuration; found and other are apart from check's terms under every reading of t396,
+#   each stating a constructor's no confusion where no sentence heads an equation with it). The end is read
+#   at each valuation of the start's free variable (../SCHEMA.md 2.3, the finals row, k-rust-a8's
+#   per-valuation ruling of 2026-11-30), not as the union of the states over every valuation
+#   ({found, other}): the list of two finals, found under W2's predicate that the start meets
+#   \exists X. check(X, X), and other under W1's cut carried past r2's step, the \not of that same
+#   predicate; Y keeps its name in both, the rule's X is bound (VarAlpha0). The list is the binding's
+#   normalizeEnd of that draft at the start. It is the same in every model of the text and at every
+#   valuation; only what it denotes varies ({found} at y = z, {other} elsewhere). The predicate says
+#   "the start meets r1's left side" whatever check's injectivity or T's elements are, so no reading of
+#   t396 or of kk:t710-ctor-terms-finite parts it.
+#   kk:t400-ctor-functional parts it (the single-point test, ../SCHEMA.md 2.3, "Where a point bears").
+#   Under at-least-one the at-most part of z's written one-value axiom is an erratum and z may be several
+#   elements (the reading's own answer: Yellow() denotes one or more elements). T's elements a_n and b_n
+#   for n >= 0, z = {a_0, b_0}, s(a_n) = a_(n+1) and s(b_n) = b_(n+1): s is one to one, z meets no
+#   s-value, and every element is a finite term of z and s, so no confusion, no junk and t710's generated
+#   hold; P is interpreted by its constructor terms. A model of the text under at-least-one and the
+#   defaults of t396 and t710. At y = a_0 the start is the two elements check(a_0, a_0) and
+#   check(a_0, b_0): the first steps to found, the second to other, so the finals there are
+#   {found, other}, while the list denotes {found} (its predicate holds, so the cut's \not denotes
+#   nothing). The list is not the end under at-least-one, so the strict end is open on t400 (as at
+#   native/controls/c2094-nonground-cycle-hooked-sort and c1990-cutvar-var-cut-steps), and the
+#   [default_end] is the list, under t400's decided default one-value.
+#   What this control tells. A reader that refutes every pair of different non-ground subterms gives
+#   {other}, an end the valuation y = z denies; one that matches them gives {found}, which every other
+#   valuation denies. Before NONGROUND2 kore.k built no end whose verdict varies by valuation and
+#   answered the ticket of the non-ground start, KK-WAVE0-S2-NONGROUND (under FLOW.toml's expectation
+#   waiver, SMALL4); since then it splits on r1's verdict (native/kore.k section 4b, rule
+#   ng-split-verdict-varies) and answers the list.
 
 [inputs]
 DEF = { "$file" = "c2093-nonground-verdict-varies.kore" }
@@ -28,4 +53,4 @@ MODULE = "C2093-NONGROUND-VERDICT-VARIES"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-NONGROUND\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

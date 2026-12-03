@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3440-param1-t454-round-instance.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   PARAM1: roundMInt at instances of a declaration with two sort parameters, as the library declares it.
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"); sorts Sort4, Sort8, Sort16 and Sort64, each
+#   declared with nat{}() holding the numeral its name ends with; go and c (four arguments) are
+#   constructors, K-shaped (one value each, injective, apart, no junk); rr{W1, W2}(M{W2}) : M{W1} declared
+#   with hook{}("MINT.round"), function{}() and total{}(), as K's text declares roundMInt at {Width1,
+#   Width2} (domains.md:3066), with a one-value sentence at each of its four instances applied; one
+#   rewrite axiom of go. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The instances. A declaration with sort parameters is one symbol per instance, the symbol a declaration
+#   without sort parameters at the instance's sorts is (kk:t454-sort-parametric-hook-signature (1)), and
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
+#   (t454 [ruling.kore] (2), settled). rr{Sort4, Sort8}, rr{Sort16, Sort8}, rr{Sort8, Sort64} and
+#   rr{Sort8, Sort8} are (M{Sort8}) : M{Sort4}, (M{Sort8}) : M{Sort16}, (M{Sort64}) : M{Sort8} and
+#   (M{Sort8}) : M{Sort8}: each an instance of roundMInt's signature, Width2 given the argument's width
+#   sort and Width1 the result's, the two parameters free to differ, each MInt place a SortMInt{X} of M
+#   hooked MINT.MInt (t454 [ruling.kore] (2), (4)).
+#   The widths. Each X writes a width (t454 (4)). At M{Sort8} and M{Sort64} the literals 21p8, 5p8 and
+#   277p64 mark 8 and 64 (t454 reason (6); kk:t427-mint-literal-width (4), under every reading of its
+#   point), the widths the sorts' own marks write. At M{Sort4} and M{Sort16} no literal is written; each
+#   sort's name and its nat give one numeral, 4 and 16, so every reading of kk:t800-mint-kore-width's point
+#   gives that width (its (4)): no default is leaned on. So every instance passes, and K's text states
+#   roundMInt there at those widths.
+#   The literals. 21p8 and 5p8 have 0 <= v < 2^7 and 277p64 has 0 <= v < 2^63 (t427 (2)): under every
+#   reading the machine integer whose unsigned and signed values are both v.
+#   The values, kk:t562-mint-round (settled), at m of MInt{N2} and the result's width N1, which no
+#   argument carries (the instance's result sort, t562 (1)):
+#   - N1 < N2, the low N1 bits of m: rr{Sort4, Sort8}(21p8), 21 = 00010101, low four bits 0101, 5p4;
+#     rr{Sort8, Sort64}(277p64), 277 = 100010101, low eight bits 00010101, 21p8;
+#   - N1 > N2, m zero-extended: rr{Sort16, Sort8}(5p8) is 5p16;
+#   - N1 = N2: rr{Sort8, Sort8}(5p8) is exactly one machine integer of MInt{8}, none named by the text
+#     (t562 (4), kk:t14-total-no-equation's shape): the end holds the application itself, one element
+#     (kk:t296-total-silent-hook; its one-value sentence is written), with no value named for it. It is
+#     written with its sort arguments: the instance is the symbol (t454 (1)), and rr at other sorts is
+#     another symbol.
+#   Each named result has top bit 0 at its width, so its spelling "<unsigned>p<width>" is reading-free
+#   (t427 (2)).
+#   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go steps
+#   to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element by the
+#   apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default. Were
+#   the instances not read, kore.k would answer KK-WAVE0-S2-PARAM (before PARAM1); a same-width round
+#   read as the identity, a value t562 (4) does not name, gives 5p8 at the fourth place (mutant
+#   t562-round-same-width-identity-taken).
+
+[inputs]
+DEF = { "$file" = "c3440-param1-t454-round-instance.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3440-PARAM1-T454-ROUND-INSTANCE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort4\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p4\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort16\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p16\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"21p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblrr\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"Sort8\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"5p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

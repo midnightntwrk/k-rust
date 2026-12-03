@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4132-keysorder5-fincount-exact-clique.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BOOL.Bool"); six symbols px, py, pz, x, y and z of no
+#   argument and result B, declared in that order, each carrying constructor{}(); a sort P with go,
+#   carrying constructor{}(). The written sentences: each of the six denotes exactly one element
+#   (\exists{R}(Val, \equals(Val, h())), introduction-to-matching-logic.tex:960-964); each heads an
+#   equation h() = h(), true at every element; and six apart sentences \not(\and(x, y)),
+#   \not(\and(y, z)), \not(\and(x, z)), \not(\and(x, px)), \not(\and(y, py)), \not(\and(z, pz)): the
+#   elements of each pair differ (a conjunction of two one-element patterns is empty only where they
+#   differ). The start is go.
+#   The carrier. kk:t405-hook-attribute's D (settled): B is the two values true and false, and no other.
+#   No model. x, y and z each denote one element of B, and the three are pairwise different by the
+#   written apart sentences: three different elements of a carrier of two. So the theory has no model,
+#   whatever else it holds. Every fact this reads is written (the one-element sentences and the apart
+#   sentences), so no reading of an open point bears: the equations h() = h() withhold
+#   kk:t396-ctor-attribute-alone's default apartness of the six (constructors-unless-equated: a symbol
+#   heading an equation is apart from none by that default), and none of t396's readings adds
+#   an equation or removes a written sentence. The end is nomodel("kk:t405-hook-attribute"), the settled
+#   entry whose carrier the written sentences meet, as at c2190.
+#   What kore.k reaches. Its count at a finite hooked carrier (section 3, finCountNoModel, read at
+#   modelOf before any step) finds the largest set of pairwise apart valued heads, {x, y, z}, three
+#   elements against two: nomodel("kk:t405-hook-attribute"). The text declares px, py and pz first: a
+#   set grown greedily from each head in turn over px, py, pz, x, y, z in that order stops at two
+#   everywhere ({px, x}, {x, px}, {y, py}, ...). Kore.k before KEYSORDER5 grew such sets (finBest,
+#   finPick) over keys_list's order of the symbol map, which no entry fixes
+#   (kk:t451-collection-member-order), found no three, and answered KK-NOMODEL-FINITE-APART
+#   (finApartOpen), here and at c4133 (measured by krust 48414cea98 krun of kore.k at a0f0827c7a and
+#   answer.ts --expect, KEYSORDER5). Since KEYSORDER5 the count is an exhaustive search over the sets of
+#   pairwise apart heads up to the cap, the same for every order of the heads; c4133 is this text with
+#   x, y and z declared first.
+
+[inputs]
+DEF = { "$file" = "c4132-keysorder5-fincount-exact-clique.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4132-KEYSORDER5-FINCOUNT-EXACT-CLIQUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")))" } }]

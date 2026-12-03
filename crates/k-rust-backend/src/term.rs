@@ -78,7 +78,7 @@
 use std::{
     cell::Cell,
     cmp::Ordering,
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt,
     hash::{Hash, Hasher},
     sync::{Arc, LazyLock, OnceLock},
@@ -226,6 +226,230 @@ pub enum OneValue {
     AtMost,
 }
 
+/// What fixes how many elements the applications a rewrite rule's right side writes of symbols
+/// kk:t400-ctor-functional's reader's test selects denote ([`Term::written_selected_count`]):
+/// the readings `open_point::value_count_reading` chooses at their symbols, each asked by the
+/// step (`open_point::written_successor_count_stop`).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct WrittenSelectedCount {
+    /// Some application's count rests on kk:t397's `functional-axiom`.
+    pub(crate) functional_axiom: bool,
+    /// Some application's count rests on kk:t400's `one-value`.
+    pub(crate) one_value: bool,
+    /// Some application's count rests on kk:t400's `one-value` or kk:t397's `functional-axiom`,
+    /// either sufficing: a selected symbol written `functional{}()` (ruling a8, 2026-12-02,
+    /// from KRS's T400K survey). Under t400's `at-least-one` its F1 sentence, if written, states
+    /// its at-least part alone, and the attribute, of which no sentence states anything more,
+    /// is t397's, which under `functional-axiom` reads it as `∀x̄ ∃y. f(x̄) = y`, exactly one
+    /// value. So the application denotes more than one element only where both readings fail,
+    /// and the count rests on the pair (`open_point::written_successor_count_stop`). The point
+    /// a strict stop names, the stop naming one point though the open set is both
+    /// (`rewrite::IndeterminateReason::OpenPoint`), is the one
+    /// `open_point::value_count_reading` chooses at the symbol: t400's where an F1 sentence is
+    /// written ([`Self::either_at_one_value`]), t397's where none is
+    /// ([`Self::either_at_functional_axiom`]).
+    pub(crate) either_at_functional_axiom: bool,
+    /// [`Self::either_at_functional_axiom`]'s pair at a symbol with a written F1 sentence.
+    pub(crate) either_at_one_value: bool,
+}
+
+impl WrittenSelectedCount {
+    /// The count of one application of `symbol`, `None` where the reader's test does not select
+    /// it, or where a unit law the theory states makes it one element under both of
+    /// kk:t400-ctor-functional's readings (`SymbolAttributes::one_element_by_unit_law`).
+    fn of(symbol: &Symbol) -> Option<Self> {
+        if !symbol.attributes.t400_selected || symbol.attributes.one_element_by_unit_law {
+            return None;
+        }
+        let (reading, pair) = symbol.attributes.value_count_ask();
+        Some(Self::of_reading(reading, pair))
+    }
+
+    /// The count one application rests on whose symbol's chosen reading is `reading`
+    /// (`open_point::value_count_reading`), `pair` where it rests on the pair of t400's
+    /// `one-value` and t397's `functional-axiom` instead (`open_point::value_count_pair`).
+    #[must_use]
+    pub(crate) fn of_reading(
+        reading: Option<crate::open_point::ValueCountReading>,
+        pair: bool,
+    ) -> Self {
+        use crate::open_point::ValueCountReading;
+        Self {
+            functional_axiom: !pair && reading == Some(ValueCountReading::FunctionalAxiom),
+            one_value: !pair && reading == Some(ValueCountReading::ConstructorOneValue),
+            either_at_functional_axiom: pair && reading == Some(ValueCountReading::FunctionalAxiom),
+            either_at_one_value: pair && reading == Some(ValueCountReading::ConstructorOneValue),
+        }
+    }
+
+    /// Each ask the count owes, as (the reading chosen at the symbols, whether they rest on the
+    /// pair): the single readings first, then the pairs, `functional-axiom` first in each
+    /// (`open_point::value_count_answer_at`).
+    pub(crate) fn asks(self) -> impl Iterator<Item = (crate::open_point::ValueCountReading, bool)> {
+        use crate::open_point::ValueCountReading;
+        [
+            (
+                self.functional_axiom,
+                ValueCountReading::FunctionalAxiom,
+                false,
+            ),
+            (
+                self.one_value,
+                ValueCountReading::ConstructorOneValue,
+                false,
+            ),
+            (
+                self.either_at_functional_axiom,
+                ValueCountReading::FunctionalAxiom,
+                true,
+            ),
+            (
+                self.either_at_one_value,
+                ValueCountReading::ConstructorOneValue,
+                true,
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(owed, reading, pair)| owed.then_some((reading, pair)))
+    }
+
+    /// The count of the applications counted by `count` and by `found`.
+    pub(crate) fn joined(count: Option<Self>, found: Option<Self>) -> Option<Self> {
+        match (count, found) {
+            (Some(count), Some(found)) => Some(count.or(found)),
+            (count, None) => count,
+            (None, found) => found,
+        }
+    }
+
+    /// Each reading either count rests on.
+    #[must_use]
+    pub(crate) const fn or(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+            one_value: self.one_value || other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                || other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value || other.either_at_one_value,
+        }
+    }
+
+    /// The readings of `self` that `other` rests on too.
+    #[must_use]
+    pub(crate) const fn and(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom && other.functional_axiom,
+            one_value: self.one_value && other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                && other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value && other.either_at_one_value,
+        }
+    }
+
+    /// The readings of `self` that `other` does not rest on.
+    #[must_use]
+    pub(crate) const fn without(self, other: Self) -> Self {
+        Self {
+            functional_axiom: self.functional_axiom && !other.functional_axiom,
+            one_value: self.one_value && !other.one_value,
+            either_at_functional_axiom: self.either_at_functional_axiom
+                && !other.either_at_functional_axiom,
+            either_at_one_value: self.either_at_one_value && !other.either_at_one_value,
+        }
+    }
+}
+
+/// The readings a decision owes where it reads applications of constructors whose at most one
+/// value rests on a reading ([`SymbolAttributes::one_value_rests_on_constructor_reading`]) as
+/// denoting at most one element, gathered by a walk that asks nothing (ruling a8, which sites
+/// ask t400 (3)). A walk that decides whether a term denotes at most one element may still
+/// decline for a reason that rests on no reading: a node further on that is not functional, an
+/// effect, a budget. A decline relies on nothing, so it records nothing and never stops a
+/// strict run. The walk gathers what it owes here and the site asks it ([`Self::read`]) only
+/// where it takes the answer that rests on one value.
+///
+/// A symbol written `functional{}()` in t400's reach owes the pair of t400's `one-value` and
+/// t397's `functional-axiom`, either sufficing (`open_point::value_count_pair`; ruling a8,
+/// 2026-12-02), asked after the single readings.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct ConstructorCountAsks {
+    /// The readings owed, single and paired ([`WrittenSelectedCount::asks`]).
+    owed: WrittenSelectedCount,
+}
+
+impl ConstructorCountAsks {
+    /// What reading an application of `symbol` read as at most one element owes: nothing where
+    /// its at most one value rests on no constructor reading.
+    #[must_use]
+    pub(crate) fn of_symbol(symbol: &SymbolAttributes) -> Self {
+        let (_, pair) = symbol.value_count_ask();
+        Self {
+            owed: WrittenSelectedCount::of_reading(symbol.constructor_count_reading(), pair),
+        }
+    }
+
+    /// Whether nothing is owed.
+    #[must_use]
+    pub(crate) fn owes_nothing(self) -> bool {
+        self.owed_count().is_none()
+    }
+
+    /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
+    /// `functional-axiom`, a reading of another parameter, alone or as one of a pair (a pair's
+    /// count may rest on `functional-axiom`, which is not `one-value`'s).
+    #[must_use]
+    pub(crate) fn owes_one_value_alone(self) -> bool {
+        let WrittenSelectedCount {
+            functional_axiom,
+            one_value,
+            either_at_functional_axiom,
+            either_at_one_value,
+        } = self.owed;
+        one_value && !functional_axiom && !either_at_functional_axiom && !either_at_one_value
+    }
+
+    /// What both owe.
+    #[must_use]
+    pub(crate) fn join(self, other: Self) -> Self {
+        Self {
+            owed: self.owed.or(other.owed),
+        }
+    }
+
+    /// The readings owed, as the count a state carries to where a claim rests on it
+    /// (`rewrite::OwedCount`); `None` where nothing is owed.
+    #[must_use]
+    pub(crate) fn owed_count(self) -> Option<WrittenSelectedCount> {
+        (self.owed != WrittenSelectedCount::default()).then_some(self.owed)
+    }
+
+    /// Asks each reading owed, the single readings first, `functional-axiom` first, as
+    /// [`SymbolAttributes::constructor_one_value_read`] asks it of one symbol: a default-mode
+    /// run takes and records it, a strict run stops at the first it does not name, and work
+    /// that must hold in every reading answers no. True, asking nothing, where nothing is owed.
+    /// Called only where the site takes the answer that rests on one value.
+    #[must_use]
+    pub(crate) fn read(self) -> bool {
+        use crate::open_point::{Answer, constructor_one_value_answer};
+        self.owed
+            .asks()
+            .all(|(reading, pair)| constructor_one_value_answer(reading, pair) == Answer::Read)
+    }
+
+    /// [`Self::read`] at a site whose weaker statement holds in every reading of the count
+    /// (`open_point::value_count_decides_symbolically_at`): a default-mode scope takes and
+    /// records each reading owed, and anywhere else (strict, work no run answers with, a named
+    /// `at-least-one` where it leaves no reading to decide) the answer is no without stopping,
+    /// the site keeping its weaker statement. True, asking nothing, where nothing is owed.
+    #[must_use]
+    pub(crate) fn read_symbolically(self) -> bool {
+        use crate::open_point::value_count_decides_symbolically_at;
+        self.owed
+            .asks()
+            .all(|(reading, pair)| value_count_decides_symbolically_at(reading, pair))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,
@@ -295,6 +519,14 @@ impl AlgebraicAxioms {
     pub const fn is_empty(&self) -> bool {
         !self.assoc && !self.comm && !self.idem && !self.unit
     }
+    /// Whether every law these axioms state relates an application of the symbol only to
+    /// applications of the symbol: `assoc{}()` (`f(f(x, y), z) = f(x, f(y, z))`) and
+    /// `comm{}()` (`f(x, y) = f(y, x)`) do, `unit{}()` (`f(x, e) = x`) and `idem{}()`
+    /// (`f(x, x) = x`) relate it to an argument, whose root may be any.
+    #[must_use]
+    pub const fn keeps_root(&self) -> bool {
+        !self.idem && !self.unit
+    }
     #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self {
@@ -317,6 +549,10 @@ impl AlgebraicAxioms {
 #[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct StatedSymbolFacts {
     one_value: bool,
+    /// The instances of a sort-parametric symbol at which an F1 sentence written at less than
+    /// every instance states one value, each as sort arguments whose sort variables are the
+    /// axiom's and stand for any sort (`k_rust_kore::kore::stated_facts::StatedFact::OneValueAt`).
+    one_value_instances: Arc<BTreeSet<Vec<Sort>>>,
     one_way: bool,
     apart_from: Arc<BTreeSet<Name>>,
 }
@@ -328,9 +564,39 @@ impl StatedSymbolFacts {
     pub fn new(one_value: bool, one_way: bool, apart_from: BTreeSet<Name>) -> Self {
         Self {
             one_value,
+            one_value_instances: Arc::default(),
             one_way,
             apart_from: Arc::new(apart_from),
         }
+    }
+
+    /// These facts with the instances at which an F1 sentence written at less than every
+    /// instance states one value ([`Self::one_value_at`]).
+    #[must_use]
+    pub fn with_one_value_instances(mut self, instances: BTreeSet<Vec<Sort>>) -> Self {
+        self.one_value_instances = Arc::new(instances);
+        self
+    }
+
+    /// The instances written by [`Self::with_one_value_instances`], in order.
+    #[must_use]
+    pub fn one_value_instances(&self) -> &BTreeSet<Vec<Sort>> {
+        &self.one_value_instances
+    }
+
+    /// A sentence states that every application of the symbol at its instance `sort_arguments`
+    /// has exactly one value: one written at every instance ([`Self::one_value`]), or one
+    /// written at an instance that gives `sort_arguments` with some sort for each of its
+    /// axiom's sort variables (an axiom holds at every instance of its own sort variables;
+    /// kk:t454 (3)). A sort variable of `sort_arguments` is a sort not known here, which only an
+    /// axiom variable covers.
+    #[must_use]
+    pub fn one_value_at(&self, sort_arguments: &[Sort]) -> bool {
+        self.one_value
+            || self
+                .one_value_instances
+                .iter()
+                .any(|written| instance_of(written, sort_arguments))
     }
 
     /// A sentence states that every application has exactly one value.
@@ -352,6 +618,41 @@ impl StatedSymbolFacts {
     pub fn apart_from(&self, other: &str) -> bool {
         self.apart_from.contains(other)
     }
+
+    /// A sentence states the symbol apart from some other symbol (form F2): kompile writes one
+    /// for every pair of constructors of a sort, a hand-written text without them none.
+    #[must_use]
+    pub fn states_some_apartness(&self) -> bool {
+        !self.apart_from.is_empty()
+    }
+}
+
+/// Whether `instance` is an instance of `written`, sort arguments of an axiom whose sort
+/// variables stand for any sort: some sort for each variable of `written`, the same at each of
+/// its positions, makes the two equal. One-sided: a sort variable of `instance` is one sort not
+/// known here, equal only to itself, so only a variable of `written` covers it.
+fn instance_of(written: &[Sort], instance: &[Sort]) -> bool {
+    fn bind(written: Sort, instance: Sort, bound: &mut BTreeMap<&'static Name, Sort>) -> bool {
+        match written.as_variable() {
+            Some(name) => *bound.entry(name).or_insert(instance) == instance,
+            None => {
+                instance.as_variable().is_none()
+                    && written.name() == instance.name()
+                    && written.arguments().len() == instance.arguments().len()
+                    && written
+                        .arguments()
+                        .iter()
+                        .zip(instance.arguments().iter())
+                        .all(|(written, instance)| bind(*written, *instance, bound))
+            }
+        }
+    }
+    let mut bound = BTreeMap::new();
+    written.len() == instance.len()
+        && written
+            .iter()
+            .zip(instance)
+            .all(|(written, instance)| bind(*written, *instance, &mut bound))
 }
 
 /// What the declaration and identifying axioms imply about applications, computed by [`SymbolAttributes::head_role`].
@@ -517,6 +818,160 @@ pub struct SymbolAttributes {
     /// [`Self::constructor_equated`]. Read from the definition's axioms as
     /// `injective_unequated` is, false until then.
     pub(crate) constructor_equated: bool,
+    /// The symbol is a constructor that a written sentence of the theory that is no claim
+    /// equates with a variable of its sort, `X = c(...)`. Read by
+    /// [`Self::equated_with_variable`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) equated_with_variable: bool,
+    /// The symbol is a constructor declared with `unit{}()`, whose unit law a convention adds.
+    /// Read by [`Self::unit_law`]. Read from the definition's declarations once every symbol is
+    /// known, false until then.
+    pub(crate) unit_law: bool,
+    /// kk:t400-ctor-functional's reader's test selects the symbol ([ruling.kore] (3),
+    /// `definition::t400_scope`): it is declared by a symbol sentence, not a hooked-symbol
+    /// sentence, with a result sort other than `SortK`, and carries none of `function{}()`,
+    /// `sortInjection{}()`, `anywhere{}()`, `macro{}()`, `macro-rec{}()`, `alias{}()` and
+    /// `alias-rec{}()`. Under `one-value`, the registry's default, each of its applications at
+    /// arguments that each denote one element denotes exactly one element; under `at-least-one`
+    /// at least one, a written one-value sentence of it then stating its at-least part alone
+    /// ([ruling.kore] (1), (4)). So how many elements such an application denotes is the
+    /// reading's, and a step whose right side writes one reaches all of them only under
+    /// `one-value` (`Term::written_selected_count`), or, at a symbol also written
+    /// `functional{}()` ([`Self::t400_functional`]), under kk:t397's `functional-axiom`. Not
+    /// part of the declaration: it is read from the definition's sentences once every symbol is
+    /// known, so it is false until then.
+    pub(crate) t400_selected: bool,
+    /// The symbol is [`Self::t400_selected`] and its symbol sentence writes `functional{}()`.
+    /// Under kk:t397-functional-attribute-alone's `functional-axiom` the attribute states
+    /// exactly one value at every argument, as though that sentence were written, so the count
+    /// of its application is fixed whatever kk:t400 reads; under `stated-laws-only` it states
+    /// nothing beyond the written laws, and the count is t400's again. Read with
+    /// `t400_selected`, false until then.
+    pub(crate) t400_functional: bool,
+    /// The symbol, of no argument, is the unit `e` of a unit law the theory states at a symbol
+    /// `c : S, S -> S` (kk:t100-ctor-unit [ruling.kore] (2): `c(K, e()) = K` and
+    /// `c(e(), K) = K`, `k_rust_kore::kore::unit_law::unit_laws_in`) that kk:t400-ctor-functional's
+    /// reader's test selects. Then `e()` denotes one element under both of t400's readings: it
+    /// denotes at least one (reason (2)), and were `e1` and `e2` two of its elements, the left law
+    /// at `K = e2` puts `c(e1, e2)` within `{e2}` and the right law at `K = e1` within `{e1}`,
+    /// so `c(e1, e2)`, an application of a selected symbol at elements, would denote nothing,
+    /// which reason (2) rules out. So the count of an application of it rests on no reading
+    /// (`WrittenSelectedCount::of`). Read from the definition's sentences once every symbol is
+    /// known, false until then.
+    pub(crate) one_element_by_unit_law: bool,
+    /// The symbol heads the left side of an equation that carries the axiom attribute
+    /// `anywhere{}()` (the test of `definition::equation_left_heads` on such an axiom), and
+    /// every such equation it heads has no requires clause and its sides apply only symbols
+    /// declared with no `function{}()` and with no algebraic or overload attribute (domain
+    /// values allowed): the scope of kk:t818-kore-anywhere-apart's row
+    /// `kore-anywhere-apart` (its (7); `definition::anywhere_equation_in_apart_scope`). Read by
+    /// [`Self::anywhere_production`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) anywhere_equated: bool,
+    /// The source symbol writes the KORE `function` attribute without `value-production{}()`:
+    /// beside that marker a written `function{}()` is one added so that KORE verifiers admit
+    /// equations headed by the symbol (docs/compatibility.md), and the symbol is read as no
+    /// function (a8 decision A of 2026-12-03). Read by kk:t818-kore-anywhere-apart's scope
+    /// ([`Self::anywhere_production`], [`Self::anywhere_roots_apart_from`] and the definition's
+    /// root classes and equation scope). It now restates `declared_function`, which the role
+    /// ([`Self::head_role`]) reads, in every builder. Not part of the declaration
+    /// ([`SymbolDeclaration`]), so that a finding name's digest, which names the declaration's
+    /// fields, is the same as before it: the internalizer sets it from the written attributes
+    /// (`definition::symbol_attributes`), and every other builder from `declared_function`.
+    pub(crate) written_function: bool,
+    /// The class of root heads the definition's anywhere equations relate this symbol's terms
+    /// to ([`AnywhereRoots`]). Read by [`Self::anywhere_roots_apart_from`]. Read from the
+    /// definition's axioms as `anywhere_equated` is, [`AnywhereRoots::Unrelated`] until then.
+    pub(crate) anywhere_roots: AnywhereRoots,
+    /// Where [`Self::anywhere_roots`] is a bounded class, the source sorts `S'` at which an
+    /// injection `inj{S', S}(x)` is apart from every term of the class under
+    /// kk:t818-kore-anywhere-apart's `congruence-apart` (its (7), k-rust-a8's ruling of
+    /// 2026-12-03, Q3): those at which kk:t401-inj-ctor-distinct's argument holds of every member
+    /// of the class, the member's `anywhere{}()` set aside (`definition::anywhere_class_sources`).
+    /// Empty for every other symbol, and until the definition's axioms are read.
+    pub(crate) class_apart_from_injections: Arc<ClassApartness>,
+}
+
+/// The source sorts at which an injection is apart from every term of a bounded class of
+/// anywhere side roots under kk:t818-kore-anywhere-apart's `congruence-apart` (its (7),
+/// k-rust-a8's ruling Q3 of 2026-12-03; [`SymbolAttributes::class_apart_from_injections`]),
+/// and what the members' values rest on.
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ClassApartness {
+    /// The sources at which kk:t401-inj-ctor-distinct's argument holds of every member, the
+    /// member's `anywhere{}()` set aside.
+    pub(crate) sources: BTreeSet<Sort>,
+    /// t401's reason (2) asks that a member's term at arguments that have values have one. The
+    /// readings that give some member that value where no written sentence states it
+    /// ([`ValueReadings`]); the apartness rests on them beside `congruence-apart`.
+    pub(crate) readings: ValueReadings,
+}
+
+/// The readings a value of an anywhere class member rests on where no written sentence states
+/// it (no functional axiom, kk:t818 (4); no constructor; no total function), for t401's reason
+/// (2) in [`ClassApartness`] (k-rust-a8's rulings of 2026-12-03, Q3 and Q2).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ValueReadings {
+    /// A `value-production` head: kk:t491-anywhere-production-value's `is-value` gives the value.
+    pub(crate) production_value: bool,
+    /// A head whose one value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]):
+    /// kk:t397-functional-attribute-alone's `functional-axiom` gives the value.
+    pub(crate) functional_axiom: bool,
+}
+
+impl ValueReadings {
+    /// No reading: every member's value is stated by a written sentence.
+    #[must_use]
+    pub(crate) fn is_empty(self) -> bool {
+        !self.production_value && !self.functional_axiom
+    }
+
+    /// The readings either rests on.
+    #[must_use]
+    pub(crate) fn union(self, other: Self) -> Self {
+        Self {
+            production_value: self.production_value || other.production_value,
+            functional_axiom: self.functional_axiom || other.functional_axiom,
+        }
+    }
+}
+
+/// Where a symbol stands among the roots of the sides of the definition's equations that carry
+/// the axiom attribute `anywhere{}()` (k-rust-a8's ruling of 2026-12-02 on
+/// kk:t818-kore-anywhere-apart (7), scope by root-head closures). Each such equation relates a
+/// term whose root is its left side's head to one whose root is its right side's root, and a
+/// congruence keeps the root of a term whatever it relates below that root; so the terms those
+/// equations relate to a term rooted at `h` are rooted in the class of `h` under the
+/// equivalence the equations' pairs of side roots generate. The equivalence, not the roots
+/// reachable from `h` in the written direction alone: equality is symmetric, so a term rooted
+/// at `g` that one equation relates to an `h` term and another to a `c` term relates the two.
+/// A side whose root is no symbol (a variable, a domain value), an injection, or a symbol whose
+/// terms its own axioms relate to terms of other roots (a function, a symbol named by an
+/// overload attribute, one with `unit{}()` or `idem{}()`, a macro or alias, one heading an
+/// equation without `anywhere{}()` other than its own `assoc{}()` or `comm{}()` law) leaves the
+/// class without bound: its terms may be any term, a term of every other root among them, so
+/// its equation relates every root to its other side's, and then no class is bounded (the
+/// collapse `p(X, Y) = X` relates `c` to `p(c, Y)`; beside `p(X, Y) = Y`, any two terms).
+/// `assoc{}()` and `comm{}()` relate terms of one root to terms of that root, so a root
+/// carrying them keeps its head; and what a symbol below a side's root is, an algebraic one
+/// among them, bears on no root head (a8 2026-12-02 Q2). An equation's requires clause only narrows the instances it relates, so its side roots
+/// join the class whatever the clause says: the class over-approximates the roots reachable,
+/// which keeps an apartness drawn from it sound (a8 2026-12-02 Q2).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) enum AnywhereRoots {
+    /// The root of no side of an anywhere equation: its terms' class is its own root alone where
+    /// every side bounds its class, and holds every root where one does not (then no symbol is
+    /// [`Self::Class`]).
+    #[default]
+    Unrelated,
+    /// A side's root in the class `class`, every side of every anywhere equation bounding its
+    /// class. `head`: the symbol heads the left side of one of them.
+    Class { class: u32, head: bool },
+    /// A side's root where some side of some anywhere equation leaves its class without bound:
+    /// that side may be any term, so its equation relates every root to its other side's, and
+    /// no class is bounded.
+    Unbounded,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -591,6 +1046,15 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            equated_with_variable: false,
+            unit_law: false,
+            t400_selected: false,
+            t400_functional: false,
+            one_element_by_unit_law: false,
+            anywhere_equated: false,
+            written_function: declared_function,
+            anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 }
@@ -626,6 +1090,15 @@ impl SymbolAttributes {
             functional_constructor: false,
             injective_unequated: false,
             constructor_equated: false,
+            equated_with_variable: false,
+            unit_law: false,
+            t400_selected: false,
+            t400_functional: false,
+            one_element_by_unit_law: false,
+            anywhere_equated: false,
+            written_function: false,
+            anywhere_roots: AnywhereRoots::Unrelated,
+            class_apart_from_injections: Arc::default(),
         }
     }
 
@@ -668,16 +1141,36 @@ impl SymbolAttributes {
     /// uses it asks through [`Self::has_one_value`]; this form serves definedness and
     /// classification, which hold in both readings) and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
     /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
-    /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
+    /// written sentence, form F1, and nothing else. A written F1 sentence states it of every
+    /// symbol, whatever its attributes, a partial function's included: the sentence
+    /// `∃V. V = f(X̄)` is in the theory and says that `f` has exactly one value at every argument
+    /// (introduction-to-matching-logic.tex:960-964; kk:t397 reason (2); kk:t296), at every
+    /// instance of a sort-parametric `f` where the sentence is written at the axiom's own sort
+    /// variables ([`StatedSymbolFacts::one_value`]). Not a symbol whose one value rests on
     /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
     /// a reading of kk:t397-functional-attribute-alone, asked where a step uses it.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
+        self.exactly_one_value_stated(self.stated.one_value)
+    }
+
+    /// [`Self::exactly_one_value`] of the symbol's instance at `sort_arguments`, the sort
+    /// arguments of an application in hand: a written F1 sentence counts where it is written at
+    /// every instance or at an instance that gives this one
+    /// ([`StatedSymbolFacts::one_value_at`]; kk:t454 (3)). Every site that holds an application
+    /// asks this form; the form without an instance answers for every instance at once.
+    #[must_use]
+    pub fn exactly_one_value_at(&self, sort_arguments: &[Sort]) -> bool {
+        self.exactly_one_value_stated(self.stated.one_value_at(sort_arguments))
+    }
+
+    /// [`Self::exactly_one_value`] where a written F1 sentence states one value exactly when
+    /// `stated` holds.
+    fn exactly_one_value_stated(&self, stated: bool) -> bool {
         match self.symbol_type {
             SymbolType::Constructor => true,
-            SymbolType::Function(FunctionType::Total) => !self.functional_axiom_alone,
-            SymbolType::Function(FunctionType::Partial) => false,
-            SymbolType::Plain => self.stated.one_value,
+            SymbolType::Function(FunctionType::Total) => stated || !self.functional_axiom_alone,
+            SymbolType::Function(FunctionType::Partial) | SymbolType::Plain => stated,
         }
     }
 
@@ -689,31 +1182,94 @@ impl SymbolAttributes {
         self.functional_axiom_alone
     }
 
-    /// The symbol is a declared constructor whose at most one value at every argument no
-    /// written sentence states (form F1): kk:t400-ctor-functional gives its application a value
-    /// in both readings, and at most one only under the default `one-value` (under
-    /// `at-least-one` a constructor term may denote several elements). In a kompiled text
-    /// every constructor but the prelude's `kseq` and `dotk` has its F1 sentence written. A step
-    /// that uses that at most one value asks the reading where it does
-    /// ([`Self::has_one_value`] with [`OneValue::AtMost`],
-    /// `open_point::rests_on_constructor_one_value`); where the symbol is also declared
-    /// `functional{}()` it asks kk:t397's `functional-axiom` beside it.
+    /// [`Self::one_value_rests_on_functional_axiom`] at the symbol's instance `sort_arguments`:
+    /// not at an instance where a written F1 sentence states the one value
+    /// ([`StatedSymbolFacts::one_value_at`]).
     #[must_use]
-    pub(crate) fn one_value_rests_on_constructor_reading(&self) -> bool {
-        self.symbol_type == SymbolType::Constructor
-            && self.declared_constructor
-            && !self.stated.one_value
+    pub(crate) fn one_value_rests_on_functional_axiom_at(&self, sort_arguments: &[Sort]) -> bool {
+        self.functional_axiom_alone && !self.stated.one_value_at(sort_arguments)
     }
 
-    /// Asks kk:t400-ctor-functional's `one-value` where a step uses this constructor's at most
-    /// one value ([`Self::one_value_rests_on_constructor_reading`]): a default-mode run takes
-    /// it and records it, a strict run stops there (`open(constructor-term-value-count)`), and
-    /// work that must hold in every reading answers no. Elsewhere it answers yes, asking
-    /// nothing.
+    /// Every instance of the symbol has exactly one value, and at most one, wherever its
+    /// arguments do, with no reading asked and without any F1 sentence written at less than
+    /// every instance ([`StatedSymbolFacts::one_value_instances`]): by its class (a sort
+    /// injection, which embeds each element of its source sort as one element; a
+    /// `function{}()` beside `total{}()`), or by an F1 written at every instance. Then such an
+    /// instance F1 changes no answer of the readers that take an instance
+    /// ([`Self::exactly_one_value_at`], [`Self::has_one_value_at`] at either count,
+    /// [`Self::one_value_rests_on_functional_axiom_at`]): it states nothing the symbol does not
+    /// have without it. Not a declared constructor whose at most one value rests on
+    /// kk:t400-ctor-functional's reading, nor a symbol whose one value rests on `functional{}()`
+    /// alone, nor a partial function or a plain symbol: at an instance an F1 is written at, that
+    /// F1 gives the one value with no reading asked.
+    #[must_use]
+    pub(crate) fn one_value_without_instance_sentences(&self) -> bool {
+        self.exactly_one_value()
+            && self.at_most_one_value()
+            && !self.one_value_rests_on_constructor_reading()
+            && !self.functional_axiom_alone
+    }
+
+    /// The symbol is a declared constructor whose at most one value at every argument nothing
+    /// but kk:t400-ctor-functional's reading states: no written sentence states it (form F1),
+    /// or one does and the row's reader's test selects the symbol ([`Self::t400_selected`]).
+    /// The row gives its application a value in both readings, and at most one only under the
+    /// default `one-value` (under `at-least-one` a constructor term may denote several
+    /// elements). At a selected symbol a written F1 sentence states its at-least part alone
+    /// under `at-least-one` ([ruling.kore] (1), (4)), so its at most one value is the row's
+    /// point whether the sentence is written or not (ruling a8 (ii)). In a kompiled text every
+    /// constructor but the prelude's `kseq` and `dotk` has its F1 sentence written, and every
+    /// one of a sort other than `SortK` is selected. A step that uses that at most one value
+    /// asks the reading where it does ([`Self::has_one_value`] with [`OneValue::AtMost`],
+    /// [`Self::constructor_one_value_answer`]). Which reading is the one choice of
+    /// [`Self::value_count_reading`] (ruling a8, which entry governs): t400's `one-value` where
+    /// a written F1 sentence speaks of a selected constructor or where `functional{}()` is not
+    /// written, kk:t397's `functional-axiom` alone where the constructor is written
+    /// `functional{}()` and no sentence speaks of it. Definedness is not
+    /// asked here: both readings give the value ([`Self::exactly_one_value`]).
+    #[must_use]
+    pub(crate) fn one_value_rests_on_constructor_reading(&self) -> bool {
+        self.constructor_count_reading().is_some()
+    }
+
+    /// The written facts of this symbol that decide which entry governs its application's
+    /// count (`open_point::value_count_reading`).
+    #[must_use]
+    pub(crate) fn written_count_facts(&self) -> crate::open_point::WrittenCountFacts {
+        crate::open_point::WrittenCountFacts {
+            selected: self.t400_selected,
+            constructor: self.symbol_type == SymbolType::Constructor && self.declared_constructor,
+            one_value_written: self.stated.one_value,
+            functional_written: self.functional_constructor || self.t400_functional,
+        }
+    }
+
+    /// The reading a decision that uses this symbol's at most one value records, chosen from
+    /// its written facts (`open_point::value_count_reading`); `None` where it rests on none.
+    #[must_use]
+    pub(crate) fn value_count_reading(&self) -> Option<crate::open_point::ValueCountReading> {
+        crate::open_point::value_count_reading(self.written_count_facts())
+    }
+
+    /// [`Self::value_count_reading`] at a declared constructor, the symbols whose at most one
+    /// value [`Self::has_one_value`] and the decisions by term identity ask
+    /// ([`Self::one_value_rests_on_constructor_reading`]); `None` elsewhere. A symbol the reader's
+    /// test selects without `constructor{}()` is asked by the rewrite step alone
+    /// (`Term::written_selected_count`).
+    #[must_use]
+    fn constructor_count_reading(&self) -> Option<crate::open_point::ValueCountReading> {
+        (self.symbol_type == SymbolType::Constructor && self.declared_constructor)
+            .then(|| self.value_count_reading())
+            .flatten()
+    }
+
+    /// Asks the reading [`Self::value_count_reading`] chooses where a step uses this
+    /// constructor's at most one value ([`Self::one_value_rests_on_constructor_reading`]): a
+    /// default-mode run takes it and records it, a strict run stops at its point, and work that
+    /// must hold in every reading answers no. Elsewhere it answers yes, asking nothing.
     #[must_use]
     pub(crate) fn constructor_one_value_read(&self) -> bool {
-        !self.one_value_rests_on_constructor_reading()
-            || crate::open_point::rests_on_constructor_one_value(self.functional_constructor)
+        self.constructor_one_value_answer() == crate::open_point::Answer::Read
     }
 
     /// [`Self::constructor_one_value_read`]'s answer itself
@@ -721,11 +1277,36 @@ impl SymbolAttributes {
     /// asked), for a caller that reports a stop apart from a withheld decision.
     #[must_use]
     pub(crate) fn constructor_one_value_answer(&self) -> crate::open_point::Answer {
-        if self.one_value_rests_on_constructor_reading() {
-            crate::open_point::constructor_one_value_answer(self.functional_constructor)
-        } else {
-            crate::open_point::Answer::Read
-        }
+        let pair = self.value_count_ask().1;
+        self.constructor_count_reading()
+            .map_or(crate::open_point::Answer::Read, |reading| {
+                crate::open_point::constructor_one_value_answer(reading, pair)
+            })
+    }
+
+    /// The points a stop at [`Self::constructor_one_value_answer`] names: the chosen reading's,
+    /// or at a pair the set the run's named readings leave open
+    /// (`open_point::value_count_stop_point`); kk:t400's where none is chosen.
+    #[must_use]
+    pub(crate) fn constructor_count_point(&self) -> crate::open_point::OpenPoints {
+        let pair = self.value_count_ask().1;
+        self.constructor_count_reading().map_or(
+            crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into(),
+            |reading| crate::open_point::value_count_stop_point(reading, pair),
+        )
+    }
+
+    /// How a decision that uses this symbol's at most one value asks it: the reading
+    /// [`Self::value_count_reading`] chooses, and whether it rests on the pair of t400's
+    /// `one-value` and t397's `functional-axiom` instead (`open_point::value_count_pair`). Two
+    /// symbols ask alike only where both agree.
+    #[must_use]
+    pub(crate) fn value_count_ask(&self) -> (Option<crate::open_point::ValueCountReading>, bool) {
+        let facts = self.written_count_facts();
+        (
+            crate::open_point::value_count_reading(facts),
+            crate::open_point::value_count_pair(facts),
+        )
     }
 
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
@@ -811,6 +1392,13 @@ impl SymbolAttributes {
         !self.exactly_one_value()
     }
 
+    /// [`Self::owes_definedness`] of the symbol's instance at `sort_arguments`: the negation of
+    /// [`Self::exactly_one_value_at`].
+    #[must_use]
+    pub fn owes_definedness_at(&self, sort_arguments: &[Sort]) -> bool {
+        !self.exactly_one_value_at(sort_arguments)
+    }
+
     /// Every application has at most one value. For a constructor or a function this is the
     /// convention of a `function{}()` symbol (kk:t244-eq-many-valued-no-functional), built in
     /// for every constructed or computed symbol; a plain symbol carries no `function{}()` to key
@@ -872,6 +1460,25 @@ impl SymbolAttributes {
             ),
         };
         stated || (rests && crate::open_point::rests_on_functional_axiom())
+    }
+
+    /// [`Self::has_one_value`] of the symbol's instance at `sort_arguments`, the sort arguments
+    /// of an application in hand: a written F1 sentence that states exactly one value at this
+    /// instance ([`StatedSymbolFacts::one_value_at`]; kk:t454 (3)) gives both counts and asks
+    /// nothing; elsewhere the instance is asked as every instance is. Not the at most one value
+    /// of a constructor kk:t400-ctor-functional's reader's test selects
+    /// ([`Self::t400_selected`]): there a written F1 sentence states its at-least part alone
+    /// under `at-least-one` ([ruling.kore] (1), (4); ruling a8 (ii)), so the instance's sentence
+    /// gives no at most one value and the row's reading is asked as at every instance.
+    #[must_use]
+    pub fn has_one_value_at(&self, count: OneValue, sort_arguments: &[Sort]) -> bool {
+        if count == OneValue::AtMost
+            && self.t400_selected
+            && self.one_value_rests_on_constructor_reading()
+        {
+            return self.constructor_one_value_read();
+        }
+        self.stated.one_value_at(sort_arguments) || self.has_one_value(count)
     }
 
     /// An equation may replace an application by another term: a function, a macro or alias,
@@ -939,6 +1546,20 @@ impl SymbolAttributes {
         self
     }
 
+    /// These attributes as a production declared `anywhere{}()` without `constructor{}()` or
+    /// `function{}()`, heading the left side of unconditional equations that carry the axiom
+    /// attribute `anywhere{}()` where `anywhere_equated`, as loading reads it from the axioms
+    /// (`definition::BackendDefinition`): a unit-test fixture for kk:t818-kore-anywhere-apart's
+    /// scope ([`Self::anywhere_production`]) in and out of it.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn into_anywhere_production_for_test(mut self, anywhere_equated: bool) -> Self {
+        self.declared_constructor = false;
+        self.anywhere = true;
+        self.anywhere_equated = anywhere_equated;
+        self
+    }
+
     /// These attributes with the identifying axioms supplied by the definition.
     #[must_use]
     pub fn with_algebraic_axioms(mut self, algebraic: AlgebraicAxioms) -> Self {
@@ -956,6 +1577,7 @@ impl SymbolAttributes {
     #[must_use]
     pub fn with_declared_function(mut self, declared: bool) -> Self {
         self.declared_function = declared;
+        self.written_function = declared;
         self
     }
 
@@ -1058,17 +1680,115 @@ impl SymbolAttributes {
     /// one against another root, or reads one as built by it alone. Distinctness then holds
     /// between two constructors only where neither heads such an equation.
     ///
-    /// Withholding there takes no reading of the row and records none: every reading of
-    /// kk:t396 states at least what the default states (`constructors-for-sort` and
-    /// `no-confusion` state the no confusion here too, pairwise `stated-laws-only` at an
-    /// equation whose other side is no constructor), so what krust concludes without the no
-    /// confusion holds in each. Nor does krust record the row where a free constructor
-    /// decomposes or clashes: every reading states that no confusion between constructors no
-    /// equation heads. The no junk the default keeps is not read at such a symbol, which is
-    /// weaker.
+    /// What krust concludes without the no confusion holds in every reading of kk:t396. But the
+    /// readings part at such a symbol (`no-confusion` states its no confusion anyway, ruling a8
+    /// 2026-12-01), so where a free constructor's clash or decomposition involves it, the
+    /// default's undecided answer rests on the reading it took
+    /// (`head::ConstructorGround::DefaultStatesNothing`: a default run records it, a strict run
+    /// stops). While the role is [`HeadRole::Uninterpreted`] a pair of such a symbol against a
+    /// free constructor is not compared as a clash and asks nothing (open: e1, ruling a8 (1)).
+    /// The no junk the default keeps is not read at such a symbol, which is weaker.
     #[must_use]
     pub(crate) fn constructor_equated(&self) -> bool {
         self.constructor_equated
+    }
+
+    /// The symbol is a constructor that a written sentence of the theory that is no claim
+    /// equates with a variable of its sort, and so with terms of every constructor of its sort,
+    /// itself included: `X = c(...)` (`definition::variable_side_heads`; the unit law is
+    /// [`Self::unit_law`]'s). By kk:t396-ctor-attribute-alone (4) ("the test
+    /// is pairwise"; "a variable side speaks of c against every constructor of the sort") the
+    /// readings of the row part at such a symbol: its injectivity and its distinctness from
+    /// the sort's other constructors are no reading-free fact
+    /// (`term::head::ConstructorGround::ReadingFree`), and a step that rests on them asks the
+    /// row. Where the symbol heads no written equation's left side it stays a free constructor
+    /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
+    /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
+    /// 2026-12-01).
+    #[must_use]
+    pub(crate) fn equated_with_variable(&self) -> bool {
+        self.equated_with_variable
+    }
+
+    /// The symbol is a constructor declared with `unit{}(e())`, at which a convention adds the
+    /// unit law `c(K, e()) = K`, `c(e(), K) = K` (kk:t100-ctor-unit [ruling.kore] (2); at a
+    /// declaration of another shape the law's form is open, the same paragraph). The law's left
+    /// side is headed by the symbol, so the default `constructors-unless-equated` of
+    /// kk:t396-ctor-attribute-alone states no no confusion of it (t396 (11)), while
+    /// `no-confusion` does: a step that separates by its injectivity or its distinctness
+    /// separates nothing under the default and records the reading, and a strict run stops
+    /// there (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01). The
+    /// symbol keeps the role [`HeadRole::FreeConstructor`], so that a written sentence of no
+    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`).
+    #[must_use]
+    pub(crate) fn unit_law(&self) -> bool {
+        self.unit_law
+    }
+
+    /// The symbol is what kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of:
+    /// written with neither `function{}()` nor `constructor{}()`, an equation head
+    /// ([`HeadRole::EquationHead`], so no algebraic attribute), heading the left side of
+    /// equations that carry the axiom attribute `anywhere{}()`, none with a requires clause and
+    /// none whose sides apply a function or a symbol with an algebraic or overload attribute,
+    /// this one among them (`anywhere_equated`): the productions its (7) states the readings
+    /// speak of. The row is read only against a free constructor named by no overload attribute
+    /// (`term::head::anywhere_production_clash`). The declaration's `anywhere{}()` is not the
+    /// key: it states nothing
+    /// (kk:t490-anywhere-symbol-attribute). Under the row's default `congruence-apart` (K's
+    /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
+    /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
+    /// shares no element with a free constructor's application of its sort; the matcher reads
+    /// the row where a refutation rests on it. Not where some anywhere side leaves its class
+    /// without bound ([`AnywhereRoots::Unbounded`]): the scope's sides are built from its symbols
+    /// and variables, and a side that is a bare variable (`p(X, Y) = X`) relates the symbol's
+    /// terms to terms of every root, which the reading then makes one element with them
+    /// (`p(c, Y)` is `c`), as does any other side that may be any term.
+    ///
+    /// A written `function{}()` makes the symbol a function here, except beside
+    /// `value-production{}()`, which marks a `function{}()` added for KORE verifiers
+    /// (`written_function`, a8 decision A of 2026-12-03): such a symbol is read as no function,
+    /// here as for the role ([`Self::head_role`]). A text that writes `function{}()` alone has
+    /// a function, which no row speaks of here.
+    #[must_use]
+    pub(crate) fn anywhere_production(&self) -> bool {
+        self.anywhere_equated
+            && self.anywhere_roots != AnywhereRoots::Unbounded
+            && !self.written_function
+            && !self.declared_constructor
+            && self.head_role() == HeadRole::EquationHead
+    }
+
+    /// The symbol is a production kk:t818-kore-anywhere-apart's row speaks of against the free
+    /// constructor `constructor` by their roots' classes (k-rust-a8's ruling of 2026-12-02 on its
+    /// (7), scope by root-head closures): declared with neither `function{}()` nor
+    /// `constructor{}()`, an equation head heading the left side of an equation that carries the
+    /// axiom attribute `anywhere{}()`, in a class of side roots every side bounds
+    /// ([`AnywhereRoots::Class`]), and `constructor` outside that class and in no class left
+    /// without bound. The terms the anywhere equations relate to this symbol's terms are then
+    /// rooted in its class and those they relate to the constructor's in the constructor's own:
+    /// the two classes are disjoint, so the congruence those equations generate relates no term
+    /// of the one to a term of the other, whatever functions or symbols named by an overload
+    /// attribute compute below the roots, and under the row's default `congruence-apart` the
+    /// two share no element. An equation's requires clause and the algebraic symbols below its
+    /// sides' roots bear on no root head, and a root carrying `assoc{}()` or `comm{}()` keeps
+    /// its head (a8 2026-12-02 Q2; `definition::anywhere_root_classes`). Where the classes meet,
+    /// below-root functions decide which terms the congruence relates, and
+    /// [`Self::anywhere_production`] alone says whether the row speaks of the pair.
+    #[must_use]
+    pub(crate) fn anywhere_roots_apart_from(&self, constructor: &SymbolAttributes) -> bool {
+        let AnywhereRoots::Class { class, head: true } = self.anywhere_roots else {
+            return false;
+        };
+        // A written `function{}()` makes the symbol a function, except beside
+        // `value-production{}()` (a8 decision A of 2026-12-03; `written_function`).
+        !self.written_function
+            && !self.declared_constructor
+            && self.head_role() == HeadRole::EquationHead
+            && match constructor.anywhere_roots {
+                AnywhereRoots::Unrelated => true,
+                AnywhereRoots::Class { class: other, .. } => other != class,
+                AnywhereRoots::Unbounded => false,
+            }
     }
 
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
@@ -1159,6 +1879,25 @@ impl SymbolAttributes {
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.
             constructor_equated: _,
+            // Read from the definition's sentences by kk:t400's reader's test, not declared by
+            // this symbol.
+            t400_selected: _,
+            // Read with `t400_selected`.
+            t400_functional: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            one_element_by_unit_law: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            equated_with_variable: _,
+            // Read from the definition's `unit{}()` attributes once every symbol is known.
+            unit_law: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            anywhere_equated: _,
+            // Restates `declared_function`, which the declaration holds; kept out of the digest.
+            written_function: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            anywhere_roots: _,
+            // Read with `anywhere_roots` and kk:t401's scope test, not declared by this symbol.
+            class_apart_from_injections: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -1433,6 +2172,9 @@ pub struct TermAttributes {
     /// a subterm of the kind, which [`Term`]'s `Drop` releases before it reads the kind's
     /// subterms' counts.
     first_conjunct: Option<Term>,
+    /// See [`TermAttributes::text_separation`]; set only by `Term::allocate`, from the kind
+    /// ([`items::TextSeparation::of_kind`]).
+    text_separation: items::TextSeparation,
     hash: u64,
 }
 
@@ -1454,13 +2196,15 @@ impl Default for TermAttributes {
             may_be_rigid: false,
             shape: head::Shape::Variable,
             first_conjunct: None,
+            text_separation: items::TextSeparation::OPAQUE,
             hash: 0,
         }
     }
 }
 
 /// Every field but `first_conjunct`, which is a subterm the kind printed beside the attributes
-/// already holds (a chain of conjunctions would print it again at every level).
+/// already holds (a chain of conjunctions would print it again at every level), and
+/// `text_separation`, bits of sort hashes that the kind gives.
 impl fmt::Debug for TermAttributes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -1493,6 +2237,16 @@ impl TermAttributes {
     #[must_use]
     pub(crate) fn shape(&self) -> head::Shape {
         self.shape
+    }
+
+    /// The sorts at which this term holds domain values and built nodes, or opaque where some
+    /// node is of another kind ([`items::TextSeparation`]): a collection hook separates two
+    /// different constructor-like terms by their texts only where theirs combine to one that
+    /// [`items::TextSeparation::separates`].
+    #[inline]
+    #[must_use]
+    pub(crate) fn text_separation(&self) -> items::TextSeparation {
+        self.text_separation
     }
 
     /// Whether the backend makes a value claim about this term: whether the `evaluated` mark of
@@ -2837,9 +3591,96 @@ impl Term {
     /// family's reading separates ([`crate::open_point::separates_overload_family`], which
     /// records the reading or names the point). A collection that differs is read as one
     /// position, the row's where either holds such an application.
+    ///
+    /// A position's separation may also rest on a free constructor's no confusion, its
+    /// distinctness at a clash or its injectivity at a decomposition the walk went through to
+    /// reach the position. Where only `constructor{}()` states it, no written sentence
+    /// ([`head::ConstructorGround::AttributeOnly`]), the position separates the terms only under
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8), asked only where
+    /// no position separates them reading nothing
+    /// ([`crate::open_point::rests_on_constructors_unless_equated`]: recorded in default mode, a
+    /// stop in strict mode, withheld outside a run); not read, the terms are not separated here,
+    /// which holds in every reading. A position whose route the default states nothing of
+    /// ([`head::ConstructorGround::DefaultStatesNothing`]) separates nothing; where no other
+    /// does, the same reading is asked for that undecided answer.
     pub(crate) fn constructor_like_terms_separate(&self, other: &Self) -> bool {
-        constructor_like_difference(self, other)
-            .is_none_or(crate::open_point::separates_overload_family)
+        let Some(difference) = constructor_like_difference(self, other) else {
+            return true;
+        };
+        let separate = Self::constructor_like_difference_separates(&difference);
+        // No other position separated them, and one the default states nothing of would under
+        // `no-confusion`: the undecided answer rests on the default, which is asked
+        // ([`head::ConstructorGround::separates`]).
+        if !separate && difference.default_silent {
+            head::ConstructorGround::separates(Some(head::ConstructorGround::DefaultStatesNothing));
+        }
+        separate
+    }
+
+    /// The ground on which two different constructor-like terms are apart, for a reader that
+    /// holds a refutation resting on their difference back and asks its reading when it
+    /// concludes (the matcher's absent key or element, and its variable bound twice). One
+    /// position that separates them suffices, so the strongest ground a position gives is kept
+    /// ([`constructor_like_difference`]):
+    /// - `None` where some position separates them in every reading of
+    ///   kk:t396-ctor-attribute-alone and kk:t407-overload-uncovered, and where they differ
+    ///   through an overload family's row that separates them, asked here as
+    ///   [`Self::constructor_like_terms_separate`] asks it;
+    /// - [`head::ConstructorGround::AttributeOnly`] where some position separates them under
+    ///   `constructors-unless-equated` alone;
+    /// - [`head::ConstructorGround::DefaultStatesNothing`] where some position would separate
+    ///   them under `no-confusion` alone (t396 (11));
+    /// - [`head::ConstructorGround::Unstated`] where no position does in any reading: a free
+    ///   constructor against a domain value (t396 (13)) or across sorts (t396 (6)). Two equal
+    ///   terms, which no position separates, are given this too, and so are two apart only at
+    ///   values whose separation rests on a reading (`0.0` against `-0.0`, two hookless
+    ///   literals), which a reader taking that reading meets by its own route.
+    pub(crate) fn constructor_like_ground(&self, other: &Self) -> Option<head::ConstructorGround> {
+        use head::ConstructorGround;
+        let difference = constructor_like_difference(self, other)?;
+        if difference.on_attribute {
+            return Some(ConstructorGround::AttributeOnly);
+        }
+        if difference.overload.is_some() && Self::constructor_like_difference_separates(&difference)
+        {
+            return None;
+        }
+        Some(if difference.default_silent {
+            ConstructorGround::DefaultStatesNothing
+        } else {
+            ConstructorGround::Unstated
+        })
+    }
+
+    /// [`Self::constructor_like_terms_separate`] at a difference no position separates reading
+    /// nothing, by its positions that rest on the attribute or on an overload family's row.
+    fn constructor_like_difference_separates(difference: &ConstructorLikeDifference) -> bool {
+        // The overload family's route, where the reading of kk:t396 it may rest on was taken
+        // (`attribute_read`) or it rests on none.
+        let overload = |attribute_read: bool| {
+            difference
+                .overload
+                .is_some_and(|(meet_closed, on_attribute)| {
+                    (attribute_read || !on_attribute)
+                        && crate::open_point::separates_overload_family(meet_closed)
+                })
+        };
+        if difference.on_attribute {
+            // One ask of kk:t396: read, every route that rests on it is taken.
+            return if crate::open_point::rests_on_constructors_unless_equated() {
+                true
+            } else {
+                overload(false)
+            };
+        }
+        if difference
+            .overload
+            .is_some_and(|(_, on_attribute)| on_attribute)
+            && !crate::open_point::rests_on_constructors_unless_equated()
+        {
+            return false;
+        }
+        overload(true)
     }
 
     /// R-ground: restrict symbolic apartness to two concrete terms before minting [`head::Distinct`].
@@ -2856,6 +3697,14 @@ impl Term {
     /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for, or,
     /// where the only obligations are one values resting on `functional{}()` alone, kk:t397's
     /// reading `functional-axiom`, asked in the reader's scope ([`with_one_side_defined`]).
+    ///
+    /// A route that rests on a free constructor's no confusion that only `constructor{}()`
+    /// states, no written sentence ([`head::ConstructorGround::AttributeOnly`]), separates the
+    /// pair only under kk:t396-ctor-attribute-alone's `constructors-unless-equated` (ruling a8),
+    /// asked once the search found it ([`head::ConstructorGround::separates`]: recorded in
+    /// default mode, a stop in strict mode, withheld outside a run); one the default states
+    /// nothing of ([`head::ConstructorGround::DefaultStatesNothing`]) separates nothing, after
+    /// the same ask.
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -2865,8 +3714,11 @@ impl Term {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
             return None;
         }
-        with_one_side_defined(self, other, || self.apart_with(other, injections))
-            .map(head::Distinct::of_concrete)
+        with_one_side_defined(self, other, || {
+            self.apart_with(other, injections)
+                .filter(|apart| head::ConstructorGround::separates(apart.constructor_ground()))
+        })
+        .map(head::Distinct::of_concrete)
     }
 
     /// The first application in this term, in pre-order, of a constructor whose at most one
@@ -2888,6 +3740,183 @@ impl Term {
             pending.extend(children.into_iter().rev());
         }
         None
+    }
+
+    /// What fixes the count of the applications in this term of symbols kk:t400-ctor-functional's
+    /// reader's test selects (`SymbolAttributes::t400_selected`), asking nothing: `None` where it
+    /// holds none, else the readings `open_point::value_count_reading` chooses at their symbols
+    /// ([`WrittenSelectedCount`]). Read of a rewrite rule's right side as written, not of its
+    /// instance: a variable there denotes one element at each match, whatever the term the match
+    /// bound it to, so only an application the rule writes adds a count of its own to the
+    /// successor. Every application is read, not the first: each one's count rests on its own
+    /// symbol's reading.
+    #[must_use]
+    pub(crate) fn written_selected_count(&self) -> Option<WrittenSelectedCount> {
+        self.selected_count_where(&|_| true)
+    }
+
+    /// [`Self::written_selected_count`] of the applications in this term whose symbol `kept`
+    /// holds of.
+    fn selected_count_where(&self, kept: &dyn Fn(&Symbol) -> bool) -> Option<WrittenSelectedCount> {
+        let mut count = None;
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && kept(symbol)
+            {
+                count = WrittenSelectedCount::joined(count, WrittenSelectedCount::of(symbol));
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        count
+    }
+
+    /// The names of the symbols of the selected applications this term, a rewrite rule's right
+    /// side as written, holds, where the normalization of its instance keeps each such
+    /// application's head: every node of it is a variable, a domain value, an application of a
+    /// declared `function{}()`, or an application or injection `followed` says the
+    /// normalization rewrites only by rebuilding it from its arguments
+    /// ([`Self::introduced_selected_count`]). `None` where some node is none of these.
+    fn written_selected_heads(&self, followed: &dyn Fn(&Term) -> bool) -> Option<BTreeSet<Name>> {
+        let mut heads = BTreeSet::new();
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            match term.kind() {
+                TermKind::Variable(_) | TermKind::DomainValue { .. } => {}
+                TermKind::Application { symbol, .. } if followed(term) => {
+                    if WrittenSelectedCount::of(symbol).is_some() {
+                        heads.insert(symbol.name.clone());
+                    }
+                }
+                TermKind::Application { symbol, .. } if symbol.attributes.declared_function => {}
+                TermKind::Injection { .. } if followed(term) => {}
+                _ => return None,
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        Some(heads)
+    }
+
+    /// [`Self::written_selected_count`] of the applications in this term, a rewrite step's
+    /// normalized successor, that the step introduced, asking nothing. Read by position: this
+    /// term is walked beside `written`, the rule's right side as written, from the root, and
+    /// each position is told by what the right side writes there.
+    ///
+    /// - A position the walk follows is one where `written` and this term apply the same symbol
+    ///   to as many arguments, at the same sort arguments, and `followed` says the normalization
+    ///   rewrites no application of that head at its root (an injection: the same sorts on both
+    ///   sides, and `followed` holds of it). The normalization is a chain of equalities that
+    ///   rewrites a node at its root or rebuilds it from its rewritten arguments, so at a
+    ///   followed position this term's node is the written node rebuilt, and its arguments stand
+    ///   where the written arguments stood. Its application is the step's own, and its count is
+    ///   asked where its symbol is selected, an application equal to one the match bound
+    ///   included: it is another occurrence.
+    /// - A position where `written` holds a variable that `bound`, the step's match, binds, and
+    ///   this term holds the term bound to it, adds no count: below followed positions only, it
+    ///   is the bound term as the state held it, and the variable denotes one element of it at
+    ///   each match. Where the normalization rewrote it there, it is read as below.
+    /// - A position where `written` applies a declared `function{}()` `f` to arguments whose
+    ///   every node the normalization keeps the head of ([`Self::written_selected_heads`]) counts
+    ///   only the selected applications in this term there whose symbol the arguments write. Its
+    ///   value is `f`'s at the arguments' instances, which the normalization reached by
+    ///   equalities alone. An equation of a declared function states, at each element of what
+    ///   its variables are bound to, that the application is what its right side denotes there,
+    ///   and the convention keyed on `function{}()` bounds that application to at most one
+    ///   element (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)): so the nodes an
+    ///   equation's right side writes add no count of their own, the right side denoting at most
+    ///   one element at each element of its bindings (`d => f(a)`, `f(X) = b` where `X` is in
+    ///   `a`, ends at `b`, one element in every reading). What may hold more is what the
+    ///   bindings carry: the arguments' own applications, which keep their heads, so an
+    ///   application of such a head is counted (`f(X) = w(X)` ends at `w(a)`, which holds `a`,
+    ///   `f(a1)` and `f(a2)` where `a` denotes two). An application of another head is the
+    ///   equations' or the state's, the latter carried by [`crate::rewrite::OwedCount`]. A node
+    ///   whose head the normalization may rewrite (a constructor an equation is indexed at, an
+    ///   `anywhere{}()` symbol, whose equations state no bound) leaves the position read whole.
+    /// - Every other position (a head `followed` leaves out, a function's application above all,
+    ///   whose equations may give the bound term or a written one; a collection; a head the
+    ///   normalization changed; a variable the match does not bind) is read whole: every selected
+    ///   application in this term there is taken as introduced, the bound ones included. That is
+    ///   an over-ask, where the normalization took apart what the right side wrote: nothing in
+    ///   the normalized term says which of its nodes came from the bound terms, and a node
+    ///   identical to a bound one may still be the step's (an equation's ground right side is
+    ///   its own node at every evaluation, and a recorded normal form is served as recorded).
+    #[must_use]
+    pub(crate) fn introduced_selected_count(
+        &self,
+        written: &Term,
+        bound: &crate::substitution::Substitution,
+        followed: &dyn Fn(&Term) -> bool,
+    ) -> Option<WrittenSelectedCount> {
+        let mut count = None;
+        let mut pending = vec![(written, self)];
+        while let Some((written, term)) = pending.pop() {
+            let found = match (written.kind(), term.kind()) {
+                (TermKind::Variable(variable), _)
+                    if bound.get(variable).is_some_and(|value| value == term) =>
+                {
+                    None
+                }
+                (
+                    TermKind::Application {
+                        symbol: written_symbol,
+                        sort_arguments: written_sorts,
+                        arguments: written_arguments,
+                    },
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        arguments,
+                    },
+                ) if symbol.name == written_symbol.name
+                    && sort_arguments == written_sorts
+                    && arguments.len() == written_arguments.len()
+                    && followed(written) =>
+                {
+                    pending.extend(written_arguments.iter().zip(arguments));
+                    WrittenSelectedCount::of(symbol)
+                }
+                (
+                    TermKind::Injection {
+                        source: written_source,
+                        target: written_target,
+                        term: written_inner,
+                    },
+                    TermKind::Injection {
+                        source,
+                        target,
+                        term: inner,
+                    },
+                ) if source == written_source && target == written_target && followed(written) => {
+                    pending.push((written_inner, inner));
+                    None
+                }
+                (
+                    TermKind::Application {
+                        symbol: written_symbol,
+                        arguments: written_arguments,
+                        ..
+                    },
+                    _,
+                ) if written_symbol.attributes.declared_function => {
+                    let heads = written_arguments.iter().try_fold(
+                        BTreeSet::new(),
+                        |mut heads, argument| {
+                            heads.extend(argument.written_selected_heads(followed)?);
+                            Some(heads)
+                        },
+                    );
+                    match heads {
+                        Some(heads) => {
+                            term.selected_count_where(&|symbol| heads.contains(&symbol.name))
+                        }
+                        None => term.written_selected_count(),
+                    }
+                }
+                _ => term.written_selected_count(),
+            };
+            count = WrittenSelectedCount::joined(count, found);
+        }
+        count
     }
 
     /// Whether work that reads this term as at most one element (a key seen twice, a binding
@@ -2951,10 +3980,14 @@ impl Term {
         self.attributes().ceil_free()
             || match self.kind() {
                 TermKind::Application {
-                    symbol, arguments, ..
+                    symbol,
+                    sort_arguments,
+                    arguments,
                 } => {
-                    (!symbol.attributes.owes_definedness()
-                        || symbol.attributes.one_value_rests_on_functional_axiom())
+                    (!symbol.attributes.owes_definedness_at(sort_arguments)
+                        || symbol
+                            .attributes
+                            .one_value_rests_on_functional_axiom_at(sort_arguments))
                         && arguments.iter().all(defined)
                 }
                 TermKind::Injection { term, .. } => defined(term),
@@ -3018,19 +4051,52 @@ impl Term {
     /// ([`head::ReadingPair::separates`]): `f(1, k1)` and `f(2, k2)` are apart by their first
     /// arguments, with no reading, and so are `f(1, 0.0)` and `f(2, -0.0)`. Where the search met
     /// several, the one a reading may separate is asked.
+    ///
+    /// A pair separated by the reading taken is lifted to the terms as any other apart pair
+    /// is, by the search run again with that reading taken ([`TAKEN_READING`]): through each
+    /// application pair above it, which may ask its own reading (`lifts_apart_argument`), and
+    /// with the ground of each free constructor decomposition it passes
+    /// ([`head::Apart::through_argument`]). `c(0.0)` and `c(-0.0)` are apart only where the
+    /// work takes `written-sign` and, where `c`'s injectivity rests on `constructor{}()` alone,
+    /// kk:t396's reading too: the route the second search returns carries that ground, which
+    /// its reader asks ([`head::ConstructorGround::separates`]).
     #[must_use]
     pub(crate) fn apart_with(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        let outer = READING_PAIR.replace(None);
-        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
-        let pair = READING_PAIR.replace(outer);
-        found.or_else(|| {
-            pair.and_then(head::ReadingPair::separates)
-                .map(head::Apart::of_reading_pair)
-        })
+        let pair = match self.apart_reading_free_or_pair(other, injections) {
+            Ok(apart) => return Some(apart),
+            Err(pair) => pair?,
+        };
+        let read = pair.separates()?;
+        self.apart_with_reading_taken(other, injections, pair, read)
+    }
+
+    /// The route on which `self` and `other` are apart once the work took the reading `read`
+    /// separating `pair`, the pair [`Self::apart_reading_free_or_pair`] met: the search run
+    /// again with that reading taken ([`TAKEN_READING`]), so that a pair of that route is lifted
+    /// to the terms as any other apart pair is, with the ground of every free constructor
+    /// decomposition above it ([`head::Apart::through_argument`]). A caller that took the
+    /// reading itself, later than the search (a matcher that answers a reading after every other
+    /// pair had its chance), lifts the pair here, so that its decision rests on that ground as
+    /// well as on the reading: a pair below a decomposition is never apart on more than the
+    /// decomposition's own ground gives.
+    #[must_use]
+    pub(crate) fn apart_with_reading_taken(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+        pair: head::ReadingPair,
+        read: head::PairRead,
+    ) -> Option<head::Apart> {
+        let outer_pair = READING_PAIR.replace(None);
+        let outer_taken = TAKEN_READING.replace(Some((pair, read)));
+        let lifted = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        TAKEN_READING.set(outer_taken);
+        READING_PAIR.set(outer_pair);
+        lifted
     }
 
     /// [`Self::apart_with`] without a reading: a pair whose separation rests on one
@@ -3054,8 +4120,12 @@ impl Term {
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Result<head::Apart, Option<head::ReadingPair>> {
+        // A search nested in another's (through its injection callback) takes no reading the
+        // outer one took, and leaves the outer one's pair as it was.
         let outer = READING_PAIR.replace(None);
+        let outer_taken = TAKEN_READING.replace(None);
         let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        TAKEN_READING.set(outer_taken);
         let pair = READING_PAIR.replace(outer);
         found.ok_or(pair)
     }
@@ -3179,6 +4249,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
+    attributes.text_separation = items::TextSeparation::of_kind(kind);
     attributes.first_conjunct = match kind {
         TermKind::And(left, _) => Some(left.first_conjunct().clone()),
         _ => None,
@@ -3364,8 +4435,10 @@ fn ceil_free(kind: &TermKind) -> bool {
     let free = |term: &Term| term.attributes().ceil_free;
     match kind {
         TermKind::Application {
-            symbol, arguments, ..
-        } => !symbol.attributes.owes_definedness() && arguments.iter().all(free),
+            symbol,
+            sort_arguments,
+            arguments,
+        } => !symbol.attributes.owes_definedness_at(sort_arguments) && arguments.iter().all(free),
         // Sides without obligations hold no set variable and each denote one element, the one
         // their first conjuncts denote; the conjunction owes nothing more exactly when those
         // are equal (`definedness::and_side`). Stored, so this is O(1) for a chain of any shape,
@@ -3552,7 +4625,9 @@ fn held_below(
     if let Some((held, rest)) = held {
         return held || rest.as_ref().is_some_and(|rest| node(rest.attributes()));
     }
-    fold_children(kind, false, |found, child| found || node(child.attributes()))
+    fold_children(kind, false, |found, child| {
+        found || node(child.attributes())
+    })
 }
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
@@ -3631,29 +4706,83 @@ fn k_cells(kind: &TermKind) -> u8 {
     })
 }
 
-/// Whether [`Term::apart_with`] decides two fixed roots that differ: two
-/// applications, or an application and an injection, whose values have different roots. A
-/// domain value against another root, and every collection, stay undecided there.
+/// What [`constructor_like_difference`] finds of two different constructor-like terms whose
+/// difference no position separates reading nothing.
+struct ConstructorLikeDifference {
+    /// Some position separates them in every reading of kk:t407-overload-uncovered, but only
+    /// through a free constructor's no confusion that `constructor{}()` alone states
+    /// ([`head::ConstructorGround::AttributeOnly`]): at the position's clash, or at a
+    /// decomposition the walk went through to reach it.
+    on_attribute: bool,
+    /// Some position's route rests on a no confusion the default `constructors-unless-equated`
+    /// states nothing of ([`head::ConstructorGround::DefaultStatesNothing`]): it separates
+    /// nothing under the default, while `no-confusion` would separate there.
+    default_silent: bool,
+    /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
+    /// difference passes through is closed under meets, and whether some route to such a
+    /// position rests on a no confusion that only `constructor{}()` states.
+    overload: Option<(bool, bool)>,
+}
+
+/// How two different constructor-like terms differ ([`Term::constructor_like_terms_separate`]):
+/// `None` where some position separates them in every reading of kk:t407-overload-uncovered and
+/// of kk:t396-ctor-attribute-alone, so that nothing is read. Walks the differing argument and
+/// operand pairs from the roots: two applications of one symbol outside every ruled family, or
+/// two injections of one source and target, differ where some pair below does; a root of a ruled
+/// family on either side (directly or under one injection) is the row's position; two domain
+/// values apart only by a reading ([`head::ReadingPair`]) separate nothing and are passed over,
+/// so that they mask no other position; any other differing pair (two symbols outside every
+/// family, two literals, two injections of different sorts, a collection) is separated in every
+/// reading of kk:t407, unless it is a collection holding an application of a ruled family.
+///
+/// Each position's route carries the weakest ground of the free constructors' no confusion it
+/// rests on ([`head::ConstructorGround`]): the injectivity of every free constructor decomposed
+/// on the way down ([`head::ConstructorGround::of_decomposition`]) and, at the position, the
+/// clash of its two roots ([`head::ConstructorGround::of_differing_roots`]). Two written lists of
+/// one length, and two maps of one key set whose keys are apart reading nothing, differ where
+/// some item or value pair does. Any other collection that differs is one position whose
+/// ground its collection's theory gives ([`collection_ground`]): lists of different lengths rest
+/// on no constructor, sets and maps whose members are apart reading nothing on none either, and
+/// otherwise the bound of the no confusion of the free constructors the two collections hold
+/// ([`collection_constructor_ground`]), so that its separation is never taken without a reading
+/// it may rest on (ruling a8).
 #[deny(clippy::wildcard_enum_match_arm)]
-/// Where two different constructor-like terms differ only through the row
-/// kk:t407-overload-uncovered ([`Term::constructor_like_terms_separate`]), whether every family
-/// their difference passes through is closed under meets; `None` where some position separates
-/// them in every reading of it. Walks the differing argument and operand pairs from the roots:
-/// two applications of one symbol outside every ruled family, or two injections of one source
-/// and target, differ where some pair below does; a root of a ruled family on either side
-/// (directly or under one injection) is the row's position; any other differing pair (two
-/// symbols outside every family, two literals, two injections of different sorts, a
-/// collection) is separated in every reading, unless it is a collection holding an application
-/// of a ruled family.
-fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
-    let mut gated: Option<bool> = None;
-    let mut pending = vec![(left, right)];
-    while let Some((left, right)) = pending.pop() {
+fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorLikeDifference> {
+    use head::ConstructorGround;
+    let mut on_attribute = false;
+    let mut default_silent = false;
+    let mut overload: Option<(bool, bool)> = None;
+    let mut pending: Vec<(&Term, &Term, Option<ConstructorGround>)> = vec![(left, right, None)];
+    while let Some((left, right, path)) = pending.pop() {
         if left == right {
             continue;
         }
+        let route_on_attribute = |leaf: Option<ConstructorGround>| {
+            leaf.max(path) == Some(ConstructorGround::AttributeOnly)
+        };
+        // A route the default states nothing of separates nothing under it, whatever its leaf.
+        let route_silent = |leaf: Option<ConstructorGround>| {
+            leaf.max(path) == Some(ConstructorGround::DefaultStatesNothing)
+        };
+        // A position no reading of kk:t396 reaches (a constructor against a domain value or a
+        // collection, or across sorts) separates nothing, and asks nothing; nor is kk:t818's
+        // row asked here (no constructor-like term holds an anywhere production's normal form).
+        let route_unstated = |leaf: Option<ConstructorGround>| {
+            matches!(
+                leaf.max(path),
+                Some(ConstructorGround::AnywhereCongruence | ConstructorGround::Unstated)
+            )
+        };
+        if route_silent(None) {
+            default_silent = true;
+            continue;
+        }
         if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
-            gated = Some(gated.unwrap_or(true) && meet_closed);
+            let (closed, through_attribute) = overload.unwrap_or((true, false));
+            overload = Some((
+                closed && meet_closed,
+                through_attribute || route_on_attribute(None),
+            ));
             continue;
         }
         match (left.kind(), right.kind()) {
@@ -3672,7 +4801,19 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
                 && left_sorts == right_sorts
                 && left_arguments.len() == right_arguments.len() =>
             {
-                pending.extend(left_arguments.iter().zip(right_arguments.iter()));
+                let path = if !left_arguments.is_empty()
+                    && left_symbol.attributes.head_role() == HeadRole::FreeConstructor
+                {
+                    path.max(Some(ConstructorGround::of_decomposition(left_symbol)))
+                } else {
+                    path
+                };
+                pending.extend(
+                    left_arguments
+                        .iter()
+                        .zip(right_arguments.iter())
+                        .map(|(left, right)| (left, right, path)),
+                );
             }
             (
                 TermKind::Injection {
@@ -3686,20 +4827,290 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
                     term: right_operand,
                 },
             ) if left_source == right_source && left_target == right_target => {
-                pending.push((left_operand, right_operand));
+                pending.push((left_operand, right_operand, path));
+            }
+            // Two written lists of one length are one list exactly where the items at each
+            // position are equal (kk:t34-collection-values [ruling.kore] (2)(c)): they differ
+            // where some item pair does, through LIST's theory, no constructor.
+            (TermKind::List { .. }, TermKind::List { .. })
+                if head::WrittenLists::of(left, right)
+                    .is_some_and(head::WrittenLists::same_length) =>
+            {
+                if let Some(lists) = head::WrittenLists::of(left, right) {
+                    pending.extend(lists.pairs().map(|(left, right)| (left, right, path)));
+                }
+            }
+            // Two maps of one key set whose keys are pairwise apart reading nothing
+            // ([`established_map_values`]) are one map exactly where the values at each key are
+            // equal: they differ where some value pair does.
+            (TermKind::Map { .. }, TermKind::Map { .. })
+                if established_map_values(left, right).is_some() =>
+            {
+                pending.extend(
+                    established_map_values(left, right)
+                        .into_iter()
+                        .flatten()
+                        .map(|(left, right)| (left, right, path)),
+                );
             }
             (TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }, _)
             | (_, TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }) => {
-                let meet_closed = [left, right]
+                let ground = collection_ground(left, right);
+                if route_unstated(ground) {
+                    continue;
+                }
+                if route_silent(ground) {
+                    default_silent = true;
+                    continue;
+                }
+                let through_attribute = route_on_attribute(ground);
+                match [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
-                    .reduce(|left, right| left && right)?;
-                gated = Some(gated.unwrap_or(true) && meet_closed);
+                    .reduce(|left, right| left && right)
+                {
+                    Some(meet_closed) => {
+                        let (closed, through) = overload.unwrap_or((true, false));
+                        overload = Some((closed && meet_closed, through || through_attribute));
+                    }
+                    None if through_attribute => on_attribute = true,
+                    None => return None,
+                }
+            }
+            // Two domain values of one sort whose separation rests on a reading
+            // ([`head::ReadingPair`]: `0.0` against `-0.0` only under `written-sign`, two hookless
+            // literals only under sentence (a) of kk:t440-hookless-token-dv) are apart in no
+            // reading this walk may take, so the position separates nothing here and is passed
+            // over: another position may separate the terms on a stronger ground, which one
+            // that read them apart in every reading would mask. A reader that takes the pair's
+            // reading meets it by its own route
+            // (`definedness::terms_apart_reading_free_or_pair`).
+            (
+                TermKind::DomainValue {
+                    sort: left_sort, ..
+                },
+                TermKind::DomainValue {
+                    sort: right_sort, ..
+                },
+            ) if crate::matching::sort_relation(left_sort, right_sort)
+                != crate::matching::SortRelation::Distinct
+                && head::ReadingPair::of_domain_values(left, right).is_some() => {}
+            _ if route_unstated(ConstructorGround::of_differing_roots(left, right)) => {}
+            _ if route_silent(ConstructorGround::of_differing_roots(left, right)) => {
+                default_silent = true;
+            }
+            _ if route_on_attribute(ConstructorGround::of_differing_roots(left, right)) => {
+                on_attribute = true;
             }
             _ => return None,
         }
     }
-    gated
+    Some(ConstructorLikeDifference {
+        on_attribute,
+        default_silent,
+        overload,
+    })
+}
+
+/// The weakest ground of the no confusion of the free constructors two collections hold, for a
+/// difference between them whose element comparisons [`constructor_like_difference`] does not
+/// see: the injectivity of each applied at one argument or more
+/// ([`head::ConstructorGround::of_decompositions_within`]) and the distinctness of each two of
+/// one sort and different names or sort arguments
+/// ([`head::ConstructorGround::of_differing_root_symbols`]: one parametric name at two sort
+/// arguments names two symbols, ruling a8); two applications of different sorts are never
+/// compared as one value's two spellings. `None` where they hold no free constructor.
+fn collection_constructor_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
+    use head::ConstructorGround;
+    let mut applied: Vec<(&Arc<Symbol>, &Sorts, Sort)> = Vec::new();
+    let mut pending = vec![left, right];
+    while let Some(term) = pending.pop() {
+        if let TermKind::Application {
+            symbol,
+            sort_arguments,
+            ..
+        } = term.kind()
+            && symbol.attributes.head_role() == HeadRole::FreeConstructor
+        {
+            let sort = term.sort();
+            if !applied.iter().any(|(known, known_sorts, known_sort)| {
+                known.name == symbol.name && *known_sorts == sort_arguments && *known_sort == sort
+            }) {
+                applied.push((symbol, sort_arguments, sort));
+            }
+        }
+        pending.extend(immediate_children(term.kind()));
+    }
+    let mut weakest = ConstructorGround::of_decompositions_within(left)
+        .max(ConstructorGround::of_decompositions_within(right));
+    for (index, (first, _, first_sort)) in applied.iter().enumerate() {
+        for (second, _, second_sort) in &applied[index + 1..] {
+            if first_sort == second_sort {
+                weakest = weakest.max(ConstructorGround::of_differing_root_symbols(
+                    Some(first),
+                    Some(second),
+                ));
+            }
+        }
+    }
+    weakest
+}
+
+/// The ground a difference between two different collections (or a collection and another
+/// root) rests on, read by each collection's own theory (ruling a8), for
+/// [`constructor_like_difference`]. The bound of the free constructors they hold
+/// ([`collection_constructor_ground`], with the clash of the roots where one is a constructor's
+/// application) is refined wherever it is not one every reading of kk:t396 gives
+/// ([`head::ConstructorGround::every_reading`]), whichever reading it rests on, as these
+/// separations read none of the constructors they hold:
+/// - two written lists of different lengths ([`head::WrittenLists`]) are apart by LIST's theory
+///   alone: equal lists have equal lengths (kk:t34-collection-values [ruling.kore] (2)(c)), so
+///   nothing of kk:t396 is read (`None`), even where an item holds a constructor the default
+///   states nothing of;
+/// - two sets, or two maps, of one collection sort and no rest are apart reading nothing where
+///   every two of their elements, or of their keys, that differ are apart reading nothing
+///   ([`members_apart_reading_nothing`]): the sets, or the maps' key sets, are then of different
+///   members or sizes on that ground alone.
+///
+/// Anywhere else the bound stands, so that a separation resting on a clash only a reading of
+/// kk:t396 gives asks it, and one no reading gives separates nothing.
+fn collection_ground(left: &Term, right: &Term) -> Option<head::ConstructorGround> {
+    let bound = head::ConstructorGround::of_differing_roots(left, right)
+        .max(collection_constructor_ground(left, right));
+    // The bound is of the constructors alone: where either holds a value whose separation rests
+    // on a reading ([`Term::holds_reading_pair_value`]), the two may differ only there, so the
+    // bound stands for nothing unless their theory separates them reading nothing (below).
+    let reading_values = left.holds_reading_pair_value() || right.holds_reading_pair_value();
+    if head::ConstructorGround::every_reading(bound) && !reading_values {
+        return bound;
+    }
+    if head::WrittenLists::of(left, right).is_some_and(|lists| !lists.same_length()) {
+        return None;
+    }
+    let members = |term: &Term| -> Option<Vec<Term>> {
+        match term.kind() {
+            TermKind::Set {
+                elements,
+                rest: None,
+                ..
+            } => Some(elements.iter().cloned().collect()),
+            TermKind::Map {
+                entries,
+                rest: None,
+                ..
+            } => Some(entries.iter().map(|(key, _)| key.clone()).collect()),
+            _ => None,
+        }
+    };
+    let same_sort = match (left.kind(), right.kind()) {
+        (
+            TermKind::Set {
+                definition: left_definition,
+                ..
+            },
+            TermKind::Set {
+                definition: right_definition,
+                ..
+            },
+        ) => left_definition == right_definition,
+        (
+            TermKind::Map {
+                definition: left_definition,
+                ..
+            },
+            TermKind::Map {
+                definition: right_definition,
+                ..
+            },
+        ) => left_definition == right_definition,
+        _ => false,
+    };
+    if same_sort
+        && let (Some(left_members), Some(right_members)) = (members(left), members(right))
+        && left_members != right_members
+        && members_apart_reading_nothing(left_members.iter().chain(&right_members))
+    {
+        return None;
+    }
+    if reading_values {
+        // Apart, if at all, only where a reading of such a value is taken, which this walk
+        // does not take: the position separates nothing here.
+        return Some(head::ConstructorGround::Unstated);
+    }
+    bound
+}
+
+/// Whether every two different terms of `members` are apart reading nothing of
+/// kk:t396-ctor-attribute-alone or kk:t407-overload-uncovered: [`constructor_like_difference`]
+/// finds a position that separates them in every reading. A member holding a collection is not
+/// compared here, so that the walk does not recurse into itself: such members leave the answer
+/// `false`.
+pub(crate) fn members_apart_reading_nothing<'t>(members: impl Iterator<Item = &'t Term>) -> bool {
+    let mut distinct: Vec<&Term> = Vec::new();
+    for member in members {
+        if !distinct.contains(&member) {
+            distinct.push(member);
+        }
+    }
+    let holds_collection = |term: &Term| {
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if matches!(
+                term.kind(),
+                TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. }
+            ) {
+                return true;
+            }
+            pending.extend(immediate_children(term.kind()));
+        }
+        false
+    };
+    if distinct.iter().any(|member| holds_collection(member)) {
+        return false;
+    }
+    distinct.iter().enumerate().all(|(index, first)| {
+        distinct[index + 1..]
+            .iter()
+            .all(|second| constructor_like_difference(first, second).is_none())
+    })
+}
+
+/// The value pairs of two maps of one collection sort and no rest with one key set, whose keys
+/// are pairwise apart reading nothing ([`members_apart_reading_nothing`]), in key order: such
+/// maps are one map exactly where the values at each key are equal. `None` for every other pair.
+fn established_map_values<'t>(
+    left: &'t Term,
+    right: &'t Term,
+) -> Option<Vec<(&'t Term, &'t Term)>> {
+    let (
+        TermKind::Map {
+            definition: left_definition,
+            entries: left_entries,
+            rest: None,
+        },
+        TermKind::Map {
+            definition: right_definition,
+            entries: right_entries,
+            rest: None,
+        },
+    ) = (left.kind(), right.kind())
+    else {
+        return None;
+    };
+    (left_definition == right_definition
+        && left_entries.len() == right_entries.len()
+        && left_entries
+            .iter()
+            .zip(right_entries.iter())
+            .all(|((left_key, _), (right_key, _))| left_key == right_key)
+        && members_apart_reading_nothing(left_entries.iter().map(|(key, _)| key)))
+    .then(|| {
+        left_entries
+            .iter()
+            .zip(right_entries.iter())
+            .map(|((_, left_value), (_, right_value))| (left_value, right_value))
+            .collect()
+    })
 }
 
 /// Whether `term` holds an application of a production of a ruled overload family
@@ -3810,6 +5221,14 @@ pub(crate) fn rigid_apart_skeleton_walk<'t>(
                 else {
                     unreachable!("an application root is an application");
                 };
+                // Two keys of one skeleton are apart without a call only where no decomposition
+                // on the way rests on `constructor{}()` alone; such a key is decided pairwise,
+                // where the reading is asked
+                // (`head::ConstructorGround::decomposes_short_of_every_reading`).
+                if head::ConstructorGround::decomposes_short_of_every_reading(symbol, arguments) {
+                    pending.clear();
+                    return None;
+                }
                 2_u8.hash(&mut hasher);
                 symbol.name.hash(&mut hasher);
                 sort_arguments.hash(&mut hasher);
@@ -4072,6 +5491,11 @@ std::thread_local! {
     /// leaves to the end of the search.
     static READING_PAIR: std::cell::Cell<Option<head::ReadingPair>> =
         const { std::cell::Cell::new(None) };
+    /// The route whose reading the innermost [`Term::apart_with`] on this thread took, with the
+    /// evidence, while it searches again to lift a pair of that route to its terms: such a pair
+    /// is then apart ([`head::Apart::of_reading_pair`]).
+    static TAKEN_READING: std::cell::Cell<Option<(head::ReadingPair, head::PairRead)>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// What one pair of [`Term::apart_with`]'s search decides at its roots.
@@ -4243,7 +5667,16 @@ fn apart_step<'t>(
             if distinct_roots_decide(left_root.root(), right_root.root())
                 && crate::open_point::separates_overloaded(left, right)
             {
-                ApartStep::Apart(head::Apart::of_roots(witness, left_root, right_root))
+                // A pair no reading of kk:t396 speaks of (a free constructor against a domain
+                // value, a collection, a symbol without `constructor{}()` outside kk:t818's
+                // scope, or one of another sort, t396 (6) and (13)) is not apart by its roots:
+                // the search goes on to the next pair, which may decide.
+                let apart = head::Apart::of_roots(witness, left_root, right_root);
+                if apart.constructor_ground() == Some(head::ConstructorGround::Unstated) {
+                    ApartStep::Undecided
+                } else {
+                    ApartStep::Apart(apart)
+                }
             } else {
                 // Two applications reach here only where the overload family's reading of
                 // kk:t407-overload-uncovered does not separate them, which that row names; a
@@ -4261,9 +5694,13 @@ fn apart_step<'t>(
             .map_or_else(
                 || {
                     if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
-                        READING_PAIR.set(Some(
-                            READING_PAIR.get().map_or(pair, |met| met.min(pair)),
-                        ));
+                        if let Some((taken, read)) = TAKEN_READING.get()
+                            && taken == pair
+                        {
+                            return ApartStep::Apart(head::Apart::of_reading_pair(read));
+                        }
+                        READING_PAIR
+                            .set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
                     }
                     ApartStep::Undecided
                 },
@@ -4382,7 +5819,12 @@ pub(crate) fn key_header_walk(key: &Term) -> bool {
             TermKind::Injection { term, .. } => node = term,
             TermKind::Application {
                 symbol, arguments, ..
-            } if symbol.attributes.head_role() == HeadRole::FreeConstructor => {
+            } if symbol.attributes.head_role() == HeadRole::FreeConstructor
+                // A decomposition that rests on `constructor{}()` alone separates two keys of
+                // one skeleton only under a reading the header cannot record
+                // (`head::ConstructorGround::decomposes_short_of_every_reading`).
+                && !head::ConstructorGround::decomposes_short_of_every_reading(symbol, arguments) =>
+            {
                 match arguments.split_first() {
                     Some((first, others)) => {
                         pending.extend(others);
@@ -6311,7 +7753,12 @@ mod tests {
     /// without a rest and without a repeat is `ceil_free`, read from the items' summary: key
     /// cells `id(1)`, `id(2)`, alone, injected, or nested in another constructor. Keys of two
     /// constructors, of one constructor over two sorts, under an equation head (`anywhere`), or
-    /// holding a variable share none.
+    /// holding a variable share none. Each constructor's injectivity is written (form F3, as
+    /// kompile writes it), but a constructor no sentence equates is injective in every reading
+    /// of kk:t396-ctor-attribute-alone (t396 (4)), so its keys (`kd`) share a header with no
+    /// written injectivity too. The contrast is the cause: keys of a constructor a written
+    /// equation equates with a variable (`ke`), whose injectivity rests on `constructor{}()`'s
+    /// reading alone, share none, so their pairs go to a decision that asks it.
     #[test]
     fn keys_of_one_free_constructor_skeleton_share_a_header() {
         let map_definition = Arc::new(MapDefinition {
@@ -6326,16 +7773,26 @@ mod tests {
             list_sort: "Set".into(),
             set_kind: crate::term::SetSortKind::Library,
         });
-        let symbol = |name: &str, anywhere: bool| {
+        let unwritten = |name: &str, equated: bool| {
             let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
-            symbol.attributes = SymbolAttributes::constructor().with_anywhere(anywhere);
+            symbol.attributes = SymbolAttributes::constructor();
+            symbol.attributes.equated_with_variable = equated;
             Arc::new(symbol)
         };
-        let (id, jd, pair, tag) = (
+        let symbol = |name: &str, anywhere: bool| {
+            let mut symbol = Symbol::constructor(name, vec![], Sort::simple("Key"));
+            symbol.attributes = SymbolAttributes::constructor()
+                .with_anywhere(anywhere)
+                .with_stated_facts(StatedSymbolFacts::new(false, true, BTreeSet::new()));
+            Arc::new(symbol)
+        };
+        let (id, jd, pair, tag, kd, ke) = (
             symbol("id", false),
             symbol("jd", false),
             symbol("pair", false),
             symbol("tag", true),
+            unwritten("kd", false),
+            unwritten("ke", true),
         );
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), vec![], arguments)
@@ -6374,6 +7831,14 @@ mod tests {
             ),
             (
                 vec![apply(&tag, vec![int("1")]), apply(&tag, vec![int("2")])],
+                false,
+            ),
+            (
+                vec![apply(&kd, vec![int("1")]), apply(&kd, vec![int("2")])],
+                true,
+            ),
+            (
+                vec![apply(&ke, vec![int("1")]), apply(&ke, vec![int("2")])],
                 false,
             ),
             (
@@ -6622,6 +8087,59 @@ mod tests {
         );
     }
 
+    /// A free constructor's application against a certified normal form of a production
+    /// kk:t818-kore-anywhere-apart's row does not speak of (it heads no anywhere equation,
+    /// t818 (7)) is apart by nothing: kk:t396 says nothing of a symbol without `constructor{}()`
+    /// (t396 (6)). The search does not stop at that pair, which would separate nothing, but goes
+    /// on to the next argument pair: `p(c(1), a)` and `p(wout(1), b)` are apart through `a` and
+    /// `b`, two free constructors no sentence equates, in every reading and reading nothing,
+    /// while `p(c(1), a)` and `p(wout(1), a)`, which differ only at the unstated pair, are not.
+    #[test]
+    fn an_unstated_root_pair_leaves_the_search_to_the_next_argument_pair() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let s = Sort::simple("SortS");
+        let constructor =
+            |name: &str, arity: usize| Arc::new(Symbol::constructor(name, vec![s; arity], s));
+        let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
+            Term::application(Arc::clone(symbol), Vec::new(), arguments)
+        };
+        let (c, p) = (constructor("c", 1), constructor("p", 2));
+        let (a, b) = (
+            apply(&constructor("a", 0), vec![]),
+            apply(&constructor("b", 0), vec![]),
+        );
+        let mut wout = Symbol::constructor("wout", vec![s], s);
+        wout.attributes = wout
+            .attributes
+            .clone()
+            .into_anywhere_production_for_test(false);
+        let wout = Arc::new(wout);
+        let one = Term::raw_domain_value(s, "1");
+        let c_one = apply(&c, vec![one.clone()]);
+        let wout_one = apply(&wout, vec![one]).with_evaluated_mark_for_test();
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        assert!(c_one.apart_with(&wout_one, &undecided).is_none());
+        assert!(wout_one.apart_with(&c_one, &undecided).is_none());
+        let left = apply(&p, vec![c_one.clone(), a.clone()]);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let apart = left.apart_with(&apply(&p, vec![wout_one.clone(), b.clone()]), &undecided);
+            assert!(
+                apart.is_some_and(|apart| head::ConstructorGround::every_reading(
+                    apart.constructor_ground()
+                )),
+                "{mode:?}"
+            );
+            assert!(
+                left.apart_with(&apply(&p, vec![wout_one.clone(), a.clone()]), &undecided)
+                    .is_none(),
+                "{mode:?}"
+            );
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), Vec::new());
+        }
+    }
+
     /// float-zero-literal-sign at apartness: the two zero tokens of one format are apart only
     /// where the work takes `written-sign`. A default-mode run takes and records it, a strict run
     /// stops there, and work in no scope withholds. Equal zero tokens, and a zero against a
@@ -6640,7 +8158,11 @@ mod tests {
             Sort::simple("Pair"),
         ));
         let pair_of = |left: &str, right: &str| {
-            Term::application(Arc::clone(&pair), Vec::new(), vec![float(left), float(right)])
+            Term::application(
+                Arc::clone(&pair),
+                Vec::new(),
+                vec![float(left), float(right)],
+            )
         };
         let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
         let apart = |left: &Term, right: &Term| left.apart_with(right, &undecided).is_some();
@@ -6678,7 +8200,7 @@ mod tests {
             {
                 let scope = ReadingScope::enter(ReadingMode::Strict);
                 assert!(!apart(&left, &right));
-                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.opened(), Some(point.into()));
                 assert_eq!(scope.readings(), Vec::new());
             }
             let scope = ReadingScope::enter(ReadingMode::Default);
@@ -6687,6 +8209,61 @@ mod tests {
             assert_eq!(
                 scope.readings(),
                 vec![ParameterReading::of(point, WRITTEN_SIGN)]
+            );
+        }
+    }
+
+    /// A pair separated by a reading below a free constructor's decomposition is lifted with
+    /// that decomposition's ground: `c(0.0)` and `c(-0.0)` are apart where the work takes
+    /// `written-sign` and `c`'s injectivity, which for a `c` a written equation equates with a
+    /// variable rests on `constructor{}()` alone (kk:t396-ctor-attribute-alone (4) holds only
+    /// where no sentence equates its terms), so its reader asks kk:t396's reading too. The
+    /// contrast differs only in that cause: a free `c` no sentence equates is injective in
+    /// every reading, and the pair reads `written-sign` alone.
+    #[test]
+    fn a_reading_pair_below_a_decomposition_keeps_the_decomposition_ground() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+            WRITTEN_SIGN,
+        };
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |source: &str| Term::domain_value_of(DomainKind::Float, float_sort, source);
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        let free = Symbol::constructor("c", vec![float_sort], Sort::simple("C"));
+        let mut equated = free.clone();
+        equated.attributes.equated_with_variable = true;
+        let sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let attribute = CONSTRUCTORS_UNLESS_EQUATED;
+        for (symbol, ground, readings) in [
+            (
+                equated,
+                head::ConstructorGround::AttributeOnly,
+                vec![attribute, sign],
+            ),
+            (free, head::ConstructorGround::ReadingFree, vec![sign]),
+        ] {
+            let symbol = Arc::new(symbol);
+            let of = |source: &str| {
+                Term::application(Arc::clone(&symbol), Vec::new(), vec![float(source)])
+            };
+            let (left, right) = (of("0.0"), of("-0.0"));
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            // A reader that keeps only the yes or no asks the route's ground.
+            assert!(crate::definedness::terms_apart_read(None, &left, &right));
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), readings, "{ground:?}");
+            let apart = left
+                .apart_with(&right, &undecided)
+                .expect("apart under written-sign");
+            assert_eq!(apart.constructor_ground(), Some(ground));
+            drop(scope);
+            // The search asks the pair's reading before its reader asks the ground, so a strict
+            // run stops at the pair's.
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!crate::definedness::terms_apart_read(None, &left, &right));
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN.into())
             );
         }
     }
@@ -7016,16 +8593,18 @@ mod tests {
         assert!(wrap.rigid_normal_forms_under_functional_axiom());
         assert!(!wrap.has_rigid_normal_forms());
         {
-            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
             assert!(wrap.has_rigid_normal_forms());
             assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
         }
         {
-            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            let strict =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
             assert!(!wrap.has_rigid_normal_forms());
             assert_eq!(
                 strict.opened(),
-                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         assert!(
@@ -7075,8 +8654,7 @@ mod tests {
         let term = |source: &str| {
             definition
                 .internalize_term(
-                    &k_rust_kore::kore::parser::parse_pattern(source)
-                        .expect("term should parse"),
+                    &k_rust_kore::kore::parser::parse_pattern(source).expect("term should parse"),
                     &[],
                 )
                 .expect("term should internalize")
@@ -7108,7 +8686,7 @@ mod tests {
             assert!(!apart(&agreeing));
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
             );
         }
         assert!(!apart(&agreeing));

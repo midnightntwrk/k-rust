@@ -42,7 +42,8 @@ use std::{
 #[cfg(test)]
 use k_rust::backend::BackendOptions;
 use k_rust::backend::{
-    Backend, BackendError, execution as backend_execution, implication as backend_implication,
+    Backend, BackendError, OpenPointNames, execution as backend_execution,
+    implication as backend_implication,
     simplification::{self as backend_simplification, request_literals},
 };
 use k_rust::kore::{
@@ -140,6 +141,10 @@ pub(super) struct RpcService {
     /// definition is internalized once per session and warned about once
     /// (`backend::execution::value_claim_warnings`).
     warned: BTreeSet<usize>,
+    /// The answer of the text of each definition (by address) a request whose answer presumes a
+    /// model ran over, read once per definition (`backend::execution::TextAnswer`,
+    /// [`Self::text_answer`]).
+    text_answers: BTreeMap<usize, k_rust::backend::execution::TextAnswer>,
     /// The floor of the reading mode of an `execute` request: the server's `--strict-readings`
     /// makes every request strict, whatever its `reading-mode` names.
     reading_mode: k_rust::backend::ReadingModeArg,
@@ -646,6 +651,7 @@ impl RpcService {
         Self {
             backend,
             warned: BTreeSet::new(),
+            text_answers: BTreeMap::new(),
             reading_mode: k_rust::backend::ReadingModeArg::Default,
         }
     }
@@ -671,6 +677,29 @@ impl RpcService {
             }
         }
         Ok(definition)
+    }
+
+    /// The answer of the text of `definition`, the definition of `module` [`Self::ensure_module`]
+    /// selected, to a request whose answer presumes a model: "no model" by the sentences of the
+    /// theory's own krust decides false of every model, and the refusal at the first it does not
+    /// decide whose form refuses (`Backend::text_sentences`), read the first time such a request
+    /// runs over the definition and kept for the session.
+    fn text_answer(
+        &mut self,
+        module: Option<&str>,
+        definition: &Arc<BackendDefinition>,
+    ) -> Result<k_rust::backend::execution::TextAnswer, RpcFault> {
+        let address = Arc::as_ptr(definition).addr();
+        if let Some(found) = self.text_answers.get(&address) {
+            return Ok(found.clone());
+        }
+        let found = k_rust::backend::execution::TextAnswer::of(
+            self.backend
+                .text_sentences(module)
+                .map_err(|error| RpcFault::runtime(error.to_string(), None))?,
+        );
+        self.text_answers.insert(address, found.clone());
+        Ok(found)
     }
 
     /// Handle one complete JSON-RPC message. Notifications intentionally produce no response.
@@ -857,6 +886,7 @@ impl RpcService {
         };
         let _booster_only = booster_only;
         let selected = self.ensure_module(module.as_deref())?;
+        let text = self.text_answer(module.as_deref(), &selected)?;
         let syntax = state.0;
         // The run validates and internalizes the state with its builtin collections associated
         // and is sized for that form; a fault locates its pattern in the state as received.
@@ -915,14 +945,26 @@ impl RpcService {
                 // answer the backend cannot give has, as an unsupported hook's is, its `error`
                 // naming the answer's ticket and each claim of its kind and its `term` the first
                 // of those claims' applications.
-                if let Some(no_model) =
-                    k_rust::backend::execution::NoModel::of(&result.contradicted_claims)
+                //
+                // A text that states a sentence of its own krust decides false of every model
+                // has no model whatever the run reached, and its `error` names the sentence and
+                // its entry beside any claim of the run that answers "no model". A text that
+                // states one krust does not decide is refused at the text whatever the run
+                // reached: only a decided "no model" stands before it, the answer under every
+                // reading of the sentence. Its `error` names the refusal's ticket and the
+                // sentence (`execution::withheld`). The `term` is the first application of the
+                // run's claims of the answer's kind; a sentence of the text has none.
+                if let Some(withheld) =
+                    k_rust::backend::execution::withheld(&result.contradicted_claims, &text)
                 {
-                    let application = result
-                        .contradicted_claims
-                        .iter()
-                        .find(|claim| {
-                            k_rust::backend::execution::claim_answer(claim) == Some(no_model.answer)
+                    let application = withheld
+                        .downcast_ref::<k_rust::backend::execution::NoModel>()
+                        .filter(|no_model| !no_model.claims.is_empty())
+                        .and_then(|no_model| {
+                            result.contradicted_claims.iter().find(|claim| {
+                                k_rust::backend::execution::claim_answer(claim)
+                                    == Some(no_model.answer)
+                            })
                         })
                         .and_then(|claim| {
                             claim
@@ -930,7 +972,7 @@ impl RpcService {
                                 .map(|total| &total.application)
                                 .or_else(|| claim.ceil_equation().map(|ceil| &ceil.application))
                         });
-                    return Err(RpcFault::runtime(no_model.to_string(), application));
+                    return Err(RpcFault::runtime(withheld.to_string(), application));
                 }
                 // Stopping at branches follows one path. The only other leaves are pushed when a
                 // step on that path is taken, so the path's own leaf is the last one: the
@@ -975,7 +1017,9 @@ impl RpcService {
                     HaltReason::Trivial { .. } | HaltReason::Vacuous { .. } => {
                         ("vacuous", None, None)
                     }
-                    HaltReason::DepthBound => ("depth-bound", None, None),
+                    // The user's limit, an open point its state's claim rests on included (named
+                    // below as `open-point`).
+                    HaltReason::DepthBound { .. } => ("depth-bound", None, None),
                     // An RPC request sets no work budget; a budget-stopped run is incomplete as
                     // a breadth-bound one is.
                     HaltReason::BreadthBound | HaltReason::WorkBound => ("aborted", None, None),
@@ -985,9 +1029,12 @@ impl RpcService {
                     HaltReason::Indeterminate(_) | HaltReason::Simplification(_) => {
                         ("aborted", None, None)
                     }
+                    // The stop at the branch, an open point its state's claim rests on included
+                    // (named below as `open-point`).
                     HaltReason::Branch {
                         branches,
                         remainder,
+                        ..
                     } => {
                         let mut next_states = branches
                             .iter()
@@ -1017,7 +1064,11 @@ impl RpcService {
                         }
                         ("branching", Some(next_states), None)
                     }
-                    HaltReason::CutPointRule { rule, next_states } => (
+                    // The user's stop, an open point its state's claim rests on included (named
+                    // below as `open-point`).
+                    HaltReason::CutPointRule {
+                        rule, next_states, ..
+                    } => (
                         "cut-point-rule",
                         Some(
                             next_states
@@ -1033,7 +1084,9 @@ impl RpcService {
                         ),
                         Some(rule.clone()),
                     ),
-                    HaltReason::TerminalRule { rule } => {
+                    // The user's stop, an open point its state's claim rests on included (named
+                    // below as `open-point`).
+                    HaltReason::TerminalRule { rule, .. } => {
                         ("terminal-rule", None, Some(rule.clone()))
                     }
                     // Only an in-process request with a stop condition has it.
@@ -1050,22 +1103,69 @@ impl RpcService {
                 };
                 output.insert("reason".into(), Value::String(reason.into()).into());
                 // k-rust extension: the parameter P of an `aborted` leaf that stopped at a step
-                // depending on P, taking no reading of it (`open-point`): no larger budget passes
-                // that step.
-                let open_point = match &leaf.halt_reason {
+                // depending on P, taking no reading of it (`open-point`), or the parameters of
+                // one open at several together (`open-points`, `OpenPointNames`): no larger
+                // budget passes that step. A `depth-bound`, `terminal-rule`, `cut-point-rule` or
+                // `branching` leaf names the points its state's claim stopped at the same way:
+                // the stop is the user's, the claim open there. Where the stop stands at an end,
+                // not a step (`OpenPointAt::End`: the state is reached and reported, only its
+                // claim to be reached rests on the points), `open-point-at` is `end`; a step's
+                // stop has none.
+                let open_points = match &leaf.halt_reason {
                     HaltReason::Indeterminate(
-                        k_rust_backend::rewrite::IndeterminateReason::OpenPoint { point, .. },
+                        k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                            points, at, ..
+                        },
                     )
-                    | HaltReason::Simplification(SimplificationError::OpenPoint {
-                        point, ..
-                    }) => Some(point.parameter_name()),
+                    | HaltReason::DepthBound {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                points,
+                                at,
+                                ..
+                            }),
+                    }
+                    | HaltReason::TerminalRule {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                points,
+                                at,
+                                ..
+                            }),
+                        ..
+                    }
+                    | HaltReason::CutPointRule {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                points,
+                                at,
+                                ..
+                            }),
+                        ..
+                    }
+                    | HaltReason::Branch {
+                        open:
+                            Some(k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                                points,
+                                at,
+                                ..
+                            }),
+                        ..
+                    } => Some((OpenPointNames::of(*points), *at)),
+                    HaltReason::Simplification(SimplificationError::OpenPoint {
+                        points, ..
+                    }) => Some((
+                        OpenPointNames::of(*points),
+                        k_rust_backend::rewrite::OpenPointAt::Step,
+                    )),
                     _ => None,
                 };
-                if let Some(parameter) = open_point {
-                    output.insert(
-                        "open-point".into(),
-                        Value::String(parameter.to_owned()).into(),
-                    );
+                if let Some((names, at)) = open_points {
+                    let (key, value) = names.member("open-point", "open-points");
+                    output.insert(key.into(), value.into());
+                    if at == k_rust_backend::rewrite::OpenPointAt::End {
+                        output.insert("open-point-at".into(), Value::String("end".into()).into());
+                    }
                 }
                 output.insert("depth".into(), Value::from(leaf.depth).into());
                 if stop_count.is_some() {
@@ -1167,13 +1267,13 @@ impl RpcService {
     }
 }
 
-
 /// The answer of a request that is no run, `work` in reading mode `mode` over `definition` and a
 /// request holding `literals` (`open_point::read_request`): `work`'s object with, in default
 /// mode, the readings it took as `readings` (a k-rust extension, absent when none), those
 /// `definition`'s load rests on included; or, where the request takes no reading of a point it
 /// meets (strict mode), the object `{"open-point": <parameter>}` in place of an answer only one
-/// reading gives, whatever `work` answered.
+/// reading gives, whatever `work` answered (`{"open-points": [<parameter>, …]}` where the request
+/// is open at several points together, `OpenPointNames`).
 fn read_request_answer(
     mode: k_rust::k_rust_backend::open_point::ReadingMode,
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
@@ -1181,10 +1281,10 @@ fn read_request_answer(
     work: impl FnOnce() -> Result<RpcValue, RpcFault>,
 ) -> Result<RpcValue, RpcFault> {
     match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
-        k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
-            "open-point",
-            RpcValue::from(Value::String(point.parameter_name().to_owned())),
-        )])),
+        k_rust_backend::open_point::RequestAnswer::Open(points) => {
+            let (key, value) = OpenPointNames::of(points).member("open-point", "open-points");
+            Ok(RpcValue::object([(key, RpcValue::from(value))]))
+        }
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             let mut value = value?;
             for (key, member) in readings_members(&readings) {
@@ -1311,7 +1411,7 @@ impl RpcService {
         // Internalized with its builtin collections associated, the form the stack is sized
         // for; a fault locates its pattern in the state as received.
         let associated = selected.associated_collections(&syntax);
-        self.backend.with_solver_over(
+        let answer = self.backend.with_solver_over::<Value, RpcFault>(
             params.module.as_deref(),
             &[&associated],
             |definition, solver| {
@@ -1339,7 +1439,16 @@ impl RpcService {
                     ModelResult::Unknown(_) => Ok(json!({ "satisfiable": "Unknown" })),
                 }
             },
-        )
+        )?;
+        // A `Sat` answer claims a model of the text in which the predicate holds: the text's
+        // "no model" or its refusal withholds it (`execution::TextAnswer`), with the runtime
+        // error `execute` gives them. `Unsat` and `Unknown` presume no model.
+        if answer.get("satisfiable").and_then(Value::as_str) == Some("Sat") {
+            self.text_answer(params.module.as_deref(), &selected)?
+                .presuming_a_model()
+                .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
+        }
+        Ok(answer)
     }
 
     fn implies(&mut self, params: ImpliesParams) -> Result<RpcValue, RpcFault> {
@@ -1358,7 +1467,9 @@ impl RpcService {
         // pattern there. Association rewrites no root these read, no variable and no sort.
         let associated_antecedent = selected.associated_collections(&antecedent);
         let associated_consequent = selected.associated_collections(&consequent);
-        self.backend.with_solver_over(
+        // Whether the verdict is `invalid`, which claims a countermodel.
+        let mut invalid = false;
+        let answer = self.backend.with_solver_over(
             params.module.as_deref(),
             &[&associated_antecedent, &associated_consequent],
             |definition, solver| {
@@ -1383,16 +1494,29 @@ impl RpcService {
                         &associated_consequent,
                         definition,
                         solver,
+                        &mut invalid,
                     )
                     .map(RpcValue::from)
                 })
             },
-        )
+        )?;
+        // An `invalid` verdict claims an instance of the antecedent outside the consequent in a
+        // model of the text: the text's "no model" or its refusal withholds it
+        // (`execution::TextAnswer`), with the runtime error `execute` gives them. A valid
+        // implication holds in every model, vacuously where there is none, and an indeterminate
+        // one claims nothing.
+        if invalid {
+            self.text_answer(params.module.as_deref(), &selected)?
+                .presuming_a_model()
+                .map_err(|withheld| RpcFault::runtime(withheld.to_string(), None))?;
+        }
+        Ok(answer)
     }
 }
 
 /// The `implies` answer of `antecedent` and `consequent` as received, read with their builtin
-/// collections associated (`associated_antecedent`, `associated_consequent`).
+/// collections associated (`associated_antecedent`, `associated_consequent`). `invalid` is set
+/// where the verdict is `invalid`.
 #[expect(
     clippy::needless_borrow,
     reason = "The body is the handler's, which owned the patterns; it borrows them as it did."
@@ -1408,6 +1532,7 @@ fn implies_admitted(
     associated_consequent: &KorePattern,
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
     solver: &dyn k_rust_backend::smt::SmtSolver,
+    invalid: &mut bool,
 ) -> Result<Value, RpcFault> {
     {
         if let Err(request_error) =
@@ -1552,6 +1677,7 @@ fn implies_admitted(
             &consequent_existentials,
             solver,
         ))?;
+        *invalid = matches!(verdict, ImplicationVerdict::Invalid { .. });
         let vacuous_antecedent = matches!(verdict, ImplicationVerdict::VacuouslyValid);
         if vacuous_antecedent {
             return implication_result(&antecedent, &consequent, &result_sort, verdict);
@@ -2111,6 +2237,14 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
                 "Uncertain about the remainder after applying a rule",
                 rule_ids.first(),
             ),
+            k_rust_backend::rewrite::IndeterminateReason::OpenPoint {
+                rule_id,
+                at: k_rust_backend::rewrite::OpenPointAt::End,
+                ..
+            } => (
+                "A reached state's claim to be reached rests on a parameter, taking no reading of it",
+                Some(rule_id),
+            ),
             k_rust_backend::rewrite::IndeterminateReason::OpenPoint { rule_id, .. } => (
                 "A rule stopped at a step depending on a parameter, taking no reading of it",
                 Some(rule_id),
@@ -2141,7 +2275,7 @@ fn failed_rewrite_log(reason: &HaltReason) -> Option<Value> {
         | HaltReason::Branch { .. }
         | HaltReason::CutPointRule { .. }
         | HaltReason::TerminalRule { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => return None,
     };
@@ -2561,6 +2695,21 @@ fn execute_state(
     )? {
         state.insert("substitution".into(), value);
     }
+    // k-rust extension: the first collection value the state holds that has no writing in the
+    // text's symbols, `{sort, role, entry}` (`k_rust::backend::UnwritableOutput`); absent when
+    // every value it holds has one. A symbol plays a collection role only by the role's hook
+    // (kk:t794-collection-sort-keys), so where no symbol plays a role the value needs, `term`
+    // writes it with the plain symbol the sort's key names, which states another value: the
+    // mark says `term` is not the state's writing.
+    if let Some(value) = definition.unwritable_value(pattern) {
+        let mark = k_rust::backend::UnwritableOutput::from(&value);
+        state.insert(
+            "unwritable".into(),
+            serde_json::to_value(mark)
+                .expect("an unwritable mark is plain JSON")
+                .into(),
+        );
+    }
     Ok(RpcValue::Object(state))
 }
 
@@ -2597,7 +2746,8 @@ fn readings_members(
 
 /// `state`, an `execute` state object, with the answer of a state whose successors a step left
 /// undecided (`undecided`), as an `aborted` leaf of `execute` gives it (k-rust extensions):
-/// `reason` `aborted`; at an open point, its parameter (`open-point`) and, when `with_rule`, the
+/// `reason` `aborted`; at an open point, its parameter (`open-point`; at several open together,
+/// their parameters, `open-points`, `OpenPointNames`) and, when `with_rule`, the
 /// rule whose attempt met it (`rule-id`); at an unstated symbol fact, no parameter but, when
 /// `with_rule`, the rule whose match needs the fact; and the readings its path took
 /// (`readings`), absent when none. A next state's `rule-id` names the rule that produced it, so a remainder among
@@ -2612,13 +2762,16 @@ fn with_undecided_answer(
         unreachable!("execute_state always returns an object")
     };
     object.insert("reason".into(), Value::String("aborted".into()).into());
-    let (point, rule) = match undecided {
-        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
-        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
-            (Some(point.parameter_name()), Some(rule_id))
-        }
-        UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            (Some(point.parameter_name()), None)
+    let (points, rule) = match undecided {
+        // A step's undecided remainder: a step's stop, never an end's.
+        UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint {
+            rule_id, points, ..
+        })
+        | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint {
+            rule_id, points, ..
+        }) => (Some(OpenPointNames::of(*points)), Some(rule_id)),
+        UndecidedStep::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+            (Some(OpenPointNames::of(*points)), None)
         }
         // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
         // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.
@@ -2630,11 +2783,9 @@ fn with_undecided_answer(
         | UndecidedStep::Incomplete(_)
         | UndecidedStep::Simplification(_) => (None, None),
     };
-    if let Some(parameter) = point {
-        object.insert(
-            "open-point".into(),
-            Value::String(parameter.to_owned()).into(),
-        );
+    if let Some(names) = points {
+        let (key, value) = names.member("open-point", "open-points");
+        object.insert(key.into(), value.into());
     }
     if let Some(rule) = rule.filter(|_| with_rule) {
         object.insert("rule-id".into(), Value::String(rule.clone()).into());
@@ -3904,6 +4055,72 @@ endmodule
         assert_eq!(response["result"]["depth"], 0, "{response}");
     }
 
+    /// A list sort whose element and concatenation are hooked; its unit's key names `Lbldot`,
+    /// hooked `LIST.unit` exactly when `unit_played`. The run from `a` ends at `wrap(make(0,
+    /// 1))`, the empty list `LIST.make` builds.
+    fn empty_list_service(unit_played: bool) -> RpcService {
+        let unit = if unit_played {
+            r#"hooked-symbol Lbldot{}() : SortL{} [function{}(), total{}(), hook{}("LIST.unit")]"#
+        } else {
+            "symbol Lbldot{}() : SortL{} [function{}(), total{}()]"
+        };
+        let text = format!(
+            r#"
+[]
+module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortKItem{{}} []
+  sort SortS{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  hooked-sort SortL{{}}
+    [hook{{}}("LIST.List"), unit{{}}(Lbldot{{}}()), element{{}}(Lblitem{{}}()), concat{{}}(Lblcat{{}}())]
+  {unit}
+  hooked-symbol Lblitem{{}}(SortInt{{}}) : SortL{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+  hooked-symbol Lblcat{{}}(SortL{{}}, SortL{{}}) : SortL{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat")]
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblwrap{{}}(SortL{{}}) : SortS{{}} [constructor{{}}()]
+  hooked-symbol Lblmake{{}}(SortInt{{}}, SortInt{{}}) : SortL{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.make")]
+  axiom{{}} \rewrites{{SortS{{}}}} (\and{{SortS{{}}}} (Lbla{{}}(), \top{{SortS{{}}}}()), Lblwrap{{}}(Lblmake{{}}(\dv{{SortInt{{}}}}("0"), \dv{{SortInt{{}}}}("1")))) []
+endmodule []
+"#
+        );
+        RpcService::with_backend(Backend::new(&text, "M", BackendOptions::DEFAULT).unwrap())
+    }
+
+    /// `execute`'s state that holds the empty list where no symbol plays the unit carries
+    /// `unwritable: {sort, role, entry}` (kk:t794-collection-sort-keys: a symbol plays a role
+    /// only by its hook, so `Lbldot` is a plain symbol); where the unit is played, the same
+    /// final carries no mark, and the state's `term` is the same text in both.
+    #[test]
+    fn execute_marks_a_state_holding_an_unwritable_list() {
+        let run = |unit_played| {
+            let mut service = empty_list_service(unit_played);
+            let state = encode_kore(&parse_pattern("Lbla{}()").unwrap()).unwrap();
+            request(&mut service, 1, "execute", json!({ "state": state }))
+        };
+        let marked = run(false);
+        let written = run(true);
+        assert_eq!(marked["result"]["reason"], "stuck", "{marked}");
+        assert_eq!(written["result"]["reason"], "stuck", "{written}");
+        assert_eq!(
+            marked["result"]["state"]["unwritable"],
+            json!({
+                "sort": "SortL{}",
+                "role": "unit",
+                "entry": "kk:t794-collection-sort-keys",
+            }),
+            "{marked}"
+        );
+        assert!(
+            written["result"]["state"].get("unwritable").is_none(),
+            "{written}"
+        );
+        assert_eq!(
+            marked["result"]["state"]["term"], written["result"]["state"]["term"],
+            "{marked} {written}"
+        );
+    }
+
     /// `go(I)` steps to `yes` where `tDiv(I) >Int 0` and to `no` otherwise; `tDiv` is declared
     /// `total`, and its equation reduces `tDiv(0)` to `10 /Int 0`, `\bottom`: at that
     /// application the declaration and the equation are two axioms no model holds together.
@@ -4031,6 +4248,185 @@ endmodule
         );
     }
 
+    /// The `execute` response for the native control `name`'s start, over a server of its text
+    /// whose default module is the control's.
+    fn whole_text_execute(name: &str) -> Value {
+        let directory = std::env::var_os("KRS_KORE_ROOT")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+            })
+            .join("native/controls")
+            .join(name);
+        let text = std::fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap();
+        let start = std::fs::read_to_string(directory.join("start.kore")).unwrap();
+        whole_text_request(&text, &name.to_uppercase(), "execute", "state", &start)
+    }
+
+    /// The `method` response for the request whose member `member` is `pattern`, over a server of
+    /// `text` whose default module is `module`.
+    fn whole_text_request(
+        text: &str,
+        module: &str,
+        method: &str,
+        member: &str,
+        pattern: &str,
+    ) -> Value {
+        let mut service = RpcService::with_backend(
+            Backend::new(text, module.to_owned(), BackendOptions::DEFAULT).unwrap(),
+        );
+        let pattern = encode_kore(&parse_pattern(pattern).unwrap()).unwrap();
+        request(&mut service, 1, method, json!({ member: pattern }))
+    }
+
+    /// c1840's text with only its sentence's right side changed from `B` to `h(B)`, `h` a
+    /// function at `B` the text declares with no sentence: or(B, true) = h(B) is false of the
+    /// hook only where `h(B)` is not true, which nothing states, so krust does not decide it
+    /// (`whole_text`'s hook-not-joined form), where c1840's sentence is decided false.
+    const UNDECIDED_HOOK_TEXT: &str = r#"[]
+module UNDECIDED
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblh{}(SortB{}) : SortB{} [function{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortB{}, R} (X0:SortB{}, VarB:SortB{}), \and{R} (\in{SortB{}, R} (X1:SortB{}, \dv{SortB{}}("true")), \top{R}()))), \equals{SortB{}, R} (Lblor{}(X0:SortB{}, X1:SortB{}), \and{SortB{}} (Lblh{}(VarB:SortB{}), \top{SortB{}}()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblor{}(\dv{SortB{}}("false"), \dv{SortB{}}("false")))) []
+endmodule []
+"#;
+
+    /// A sentence of the text's own that krust decides false of every model leaves the text no
+    /// model (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model
+    /// has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)): `execute`
+    /// gives no state but the runtime error a "no model" has, its `error` naming the ticket, the
+    /// sentence and its entry, and no `term`, which only a claim of the run has. One control of
+    /// each form decided false (c4053: a BOOL hook sentence false of the hook that no rule
+    /// applies; c1619: a LIST sentence of no law's form; c3573: a no-junk sentence beside symbols
+    /// written apart from every generator); the contrast c1841, whose sentence is true of the
+    /// hook, answers a state.
+    #[test]
+    fn execute_answers_no_model_at_a_whole_text_sentence_decided_false() {
+        for (name, entry, form) in [
+            (
+                "c4053-audit4-t340-bool-eq-false-unapplied",
+                "kk:t340-hook-eq-values",
+                "hook-not-joined",
+            ),
+            (
+                "c1619-hookeqc-t34-list-unit-false-kept",
+                "kk:t340-hook-eq-values",
+                "collection-law",
+            ),
+            (
+                "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+                "kk:t192-sort-no-constructor",
+                "nojunk-apart",
+            ),
+        ] {
+            let response = whole_text_execute(name);
+            assert!(response.get("result").is_none(), "{name}: {response:#}");
+            assert_eq!(response["error"]["code"], -32002, "{name}: {response:#}");
+            let error = response["error"]["data"]["error"].as_str().unwrap();
+            assert!(
+                error.starts_with("no model: ")
+                    && error.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                    && error.contains(&format!("({form}), false "))
+                    && error.contains(&format!("no model ({entry})"))
+                    && !error.contains("undecided text"),
+                "{name}: {error}"
+            );
+            assert!(
+                response["error"]["data"].get("term").is_none(),
+                "{name}: {response:#}"
+            );
+        }
+        let contrast = whole_text_execute("c1841-hookeqb-t193-bool-eq-true");
+        assert!(
+            contrast["result"]["state"].is_object(),
+            "c1841: {contrast:#}"
+        );
+    }
+
+    /// A sentence of the text's own that could leave it no model and that krust does not decide
+    /// (k-rust-a8's rule of 2026-12-02): `execute` gives no state beside it, but the runtime
+    /// error a refusal has, its `error` naming the ticket and the sentence, and no `term`. The
+    /// text differs from c1840's, which answers "no model", only in the sentence not being
+    /// decided false ([`UNDECIDED_HOOK_TEXT`]).
+    #[test]
+    fn execute_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
+        let response = whole_text_request(
+            UNDECIDED_HOOK_TEXT,
+            "UNDECIDED",
+            "execute",
+            "state",
+            "Lblgo{}()",
+        );
+        assert!(response.get("result").is_none(), "{response:#}");
+        assert_eq!(response["error"]["code"], -32002, "{response:#}");
+        let error = response["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("undecided text: ")
+                && error.contains(k_rust::direct_answer::tickets::HOOK_SENTENCE)
+                && error.ends_with(" (hook-not-joined)"),
+            "{error}"
+        );
+        assert!(
+            response["error"]["data"].get("term").is_none(),
+            "{response:#}"
+        );
+        let decided = whole_text_execute("c1840-hookeqb-t340-bool-eq-false");
+        let error = decided["error"]["data"]["error"].as_str().unwrap();
+        assert!(error.starts_with("no model: "), "c1840: {error}");
+    }
+
+    /// `get-model`'s `Sat` claims a model of the text in which the predicate holds: over a text
+    /// with a sentence decided false it answers "no model", and over one with a sentence not
+    /// decided it refuses, each with the runtime error `execute` gives. The contrast c1841,
+    /// whose sentence is true of the hook, answers `Sat`. The predicate `go = go` holds.
+    #[test]
+    fn get_model_sat_answers_the_text_s_no_model_or_refusal() {
+        let predicate = r#"\equals{SortS{}, SortS{}}(Lblgo{}(), Lblgo{}())"#;
+        let text = |name: &str| {
+            let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../krs/semantics/kore/native/controls")
+                .join(name);
+            std::fs::read_to_string(directory.join(format!("{name}.kore"))).unwrap()
+        };
+        let no_model = whole_text_request(
+            &text("c1840-hookeqb-t340-bool-eq-false"),
+            "C1840-HOOKEQB-T340-BOOL-EQ-FALSE",
+            "get-model",
+            "state",
+            predicate,
+        );
+        let error = no_model["error"]["data"]["error"].as_str().unwrap();
+        assert!(
+            error.starts_with("no model: ") && error.contains("kk:t340-hook-eq-values"),
+            "{no_model:#}"
+        );
+        let refused = whole_text_request(
+            UNDECIDED_HOOK_TEXT,
+            "UNDECIDED",
+            "get-model",
+            "state",
+            predicate,
+        );
+        let error = refused["error"]["data"]["error"].as_str().unwrap();
+        assert!(error.starts_with("undecided text: "), "{refused:#}");
+        let contrast = whole_text_request(
+            &text("c1841-hookeqb-t193-bool-eq-true"),
+            "C1841-HOOKEQB-T193-BOOL-EQ-TRUE",
+            "get-model",
+            "state",
+            predicate,
+        );
+        assert_eq!(contrast["result"]["satisfiable"], "Sat", "{contrast:#}");
+    }
+
     #[test]
     fn execute_omits_the_rule_when_a_trivial_leaf_is_vacuous_on_the_wire() {
         let mut service = carried_empty_candidate_service();
@@ -4141,13 +4537,15 @@ endmodule
         )
     }
 
-    /// `execute` is the step primitive of provers, so by default it evaluates no listing whose
-    /// order the definition leaves open: the rule whose `requires` holds only in k-rust's order
-    /// is not taken as one that applies, and the state branches on its condition. With
-    /// `"evaluation-mode": "execution"` the request is an execution, which lists keys in k-rust's
-    /// order and takes the rule.
+    /// kk:t451-collection-member-order: `keys_list` of a map of three keys has one value that
+    /// differs between models of the definition, so no evaluation mode evaluates it: the rule
+    /// whose `requires` holds only in k-rust's listing order is not taken as one that applies, and
+    /// the state branches on its condition, by default, as a proof and as an execution alike.
+    /// (Moved by T451RESID: `"evaluation-mode": "execution"` listed the keys in k-rust's order and
+    /// took the rule; this test was
+    /// `execute_evaluates_an_order_the_definition_leaves_open_only_on_request`.)
     #[test]
-    fn execute_evaluates_an_order_the_definition_leaves_open_only_on_request() {
+    fn execute_evaluates_an_order_the_definition_leaves_open_in_no_mode() {
         let mut service = keys_list_order_service();
         let state = encode_kore(
             &parse_pattern(
@@ -4161,24 +4559,19 @@ endmodule
                 && response["result"]["depth"] == 1
                 && response["result"]["state"].to_string().contains("Lblcond")
         };
-        // By default the condition is undecided, so the state branches on it.
-        let response = request(&mut service, 1, "execute", json!({ "state": state }));
-        assert_eq!(response["result"]["reason"], "branching", "{response}");
-        assert!(!taken(&response), "{response}");
-        let response = request(
-            &mut service,
-            2,
-            "execute",
-            json!({ "state": state, "evaluation-mode": "execution" }),
-        );
-        assert!(taken(&response), "{response}");
-        let response = request(
-            &mut service,
-            3,
-            "execute",
-            json!({ "state": state, "evaluation-mode": "proof" }),
-        );
-        assert_eq!(response["result"]["reason"], "branching", "{response}");
+        // In every mode the condition is undecided, so the state branches on it.
+        for (id, mode) in [(1, None), (2, Some("execution")), (3, Some("proof"))] {
+            let params = match mode {
+                None => json!({ "state": state }),
+                Some(mode) => json!({ "state": state, "evaluation-mode": mode }),
+            };
+            let response = request(&mut service, id, "execute", params);
+            assert_eq!(
+                response["result"]["reason"], "branching",
+                "{mode:?}: {response}"
+            );
+            assert!(!taken(&response), "{mode:?}: {response}");
+        }
     }
 
     fn mixed_float_service() -> RpcService {
@@ -4220,9 +4613,14 @@ endmodule
 
     /// A Float operation over a binary32 and a binary64 operand has a result format the
     /// definition leaves open, so a default `execute`, the step primitive of provers, leaves it
-    /// unevaluated; with `"evaluation-mode": "execution"` it is the quotient rounded to binary64.
+    /// unevaluated. With `"evaluation-mode": "execution"` it is still unevaluated: `/Float` is a
+    /// hook kk:t145-float-arith-two-formats names, so the run takes and records the registry's
+    /// some-value of float-arith-mixed-formats, a Float of a format no text names, beside the
+    /// rounding reading the one-format quotient rests on, and the end the step wrote records its
+    /// count. (Moved: the execution rounded it to binary64, class float-destination, since
+    /// removed; then re-pinned with the end's count, T400-END.)
     #[test]
-    fn execute_rounds_a_mixed_format_float_operation_only_on_request() {
+    fn execute_leaves_a_mixed_format_float_operation_unevaluated_in_either_mode() {
         let mut service = mixed_float_service();
         let state = encode_kore(
             &parse_pattern(
@@ -4250,7 +4648,41 @@ endmodule
         let result = response["result"]["state"].to_string();
         assert_eq!(response["result"]["reason"], "stuck", "{response}");
         assert!(
-            result.contains("Lblres") && result.contains(quotient) && !result.contains(operand),
+            result.contains("Lblres") && result.contains(operand) && !result.contains(quotient),
+            "{response}"
+        );
+        assert_eq!(
+            response["result"]["readings"],
+            json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
+                { "parameter": "float-arith-mixed-formats", "reading": "some-value" },
+                { "parameter": "float-inexact-arithmetic-rounding", "reading": "nearest-even" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" }
+            ]),
+            "{response}"
+        );
+        // The end, run again from itself with no step: it owes no count (T400-BOUND), so the
+        // readings left are the quotient's alone. Under some-value the quotient is the one-format
+        // quotient at the operands' values, and the exact 0.1f / 2 is no datum of p26x3, a format
+        // holding both operands (its least quantum 2^-27 is 0.1f's, the quotient's 2^-28), so
+        // whether it has a value rests on float-inexact-arithmetic-rounding
+        // (kk:t804-float-inexact-arithmetic), whose `nearest-even` gives one. The pair before it
+        // is the count of the end `res(..)` the step wrote, `res` a constructor written
+        // `functional{}()` (T400-END; ruling a8, 2026-12-02, the pair from the symbol).
+        let end = response["result"]["state"]["term"].clone();
+        let response = request(
+            &mut service,
+            3,
+            "execute",
+            json!({ "state": end, "max-depth": 0, "evaluation-mode": "execution" }),
+        );
+        assert_eq!(response["result"]["reason"], "depth-bound", "{response}");
+        assert_eq!(
+            response["result"]["readings"],
+            json!([
+                { "parameter": "float-arith-mixed-formats", "reading": "some-value" },
+                { "parameter": "float-inexact-arithmetic-rounding", "reading": "nearest-even" }
+            ]),
             "{response}"
         );
     }
@@ -7044,7 +7476,9 @@ endmodule
 
     /// The server's strict reading mode is a floor: a request that names `default` still stops
     /// at the step depending on the parameter, taking no reading; a default server answers a `default` request with the
-    /// step the reading gives and lists the reading.
+    /// step the reading gives and lists the reading, beside the count of the end `b` the step
+    /// wrote (T400-END), a constructor written `functional{}()`: the pair `one-value` and
+    /// `functional-axiom` (ruling a8, 2026-12-02, the pair from the symbol).
     #[test]
     fn a_strict_server_answers_open_whatever_reading_mode_a_request_names() {
         let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();
@@ -7062,7 +7496,11 @@ endmodule
         let response = request(&mut default, 1, "execute", params);
         assert_eq!(
             response["result"]["readings"],
-            json!([{ "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }]),
+            json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" },
+                { "parameter": "rule-with-two-priorities", "reading": "priority-smaller" }
+            ]),
             "{response:#}"
         );
     }
@@ -7200,11 +7638,16 @@ endmodule
             "execute",
             json!({ "state": state, "max-depth": 1 }),
         );
+        // The end `done(..)` the step wrote records its count (T400-END), `done` a constructor
+        // written `functional{}()`: the pair, decided readings, so no pick (ruling a8,
+        // 2026-12-02, the pair from the symbol).
         assert_eq!(
             response["result"]["readings"],
             json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
                 { "parameter": "count-empty-needle", "reading": "description" },
                 { "parameter": "float-to-int-non-finite", "reading": "unspecified" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" },
                 { "parameter": "search-at-length", "reading": "occurs-at-length" },
                 { "parameter": "string-count-overlapping-occurrences", "reading": "left-to-right" }
             ]),
@@ -7281,7 +7724,11 @@ endmodule
     /// standing at `a(c())`, `aborted` at the open point, so it claims no complete successor
     /// set. A strict server takes no reading and stops at `a(c())`. Contrast: through
     /// `a(X) => b(X)`, an element variable, the step is a plain step with nothing open and
-    /// nothing recorded.
+    /// no model-condition recorded. The end `b(c())` the step wrote, in both, records its count
+    /// (T400-END): `b` is a constructor written `functional{}()`, so the count rests on the pair
+    /// `one-value` and `functional-axiom` (ruling a8, 2026-12-02, the pair from the symbol);
+    /// the open alternative stands at the start, which no step wrote, and owes none
+    /// (T400-BOUND).
     #[test]
     fn execute_takes_a_set_variable_step_and_lists_its_open_alternative() {
         let state = encode_kore(&parse_pattern("a{}(c{}())").unwrap()).unwrap();
@@ -7289,6 +7736,10 @@ endmodule
         let diagonal = parse_pattern("b{}(c{}())").unwrap();
         let model_condition =
             json!([{ "parameter": "rewrite-free-set-variable", "reading": "model-condition" }]);
+        let end_count = json!([
+            { "parameter": "constructor-term-value-count", "reading": "one-value" },
+            { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" }
+        ]);
         let mut sets = set_variable_service("@X");
         let response = request(&mut sets, 1, "execute", json!({ "state": state }));
         let result = &response["result"];
@@ -7300,7 +7751,15 @@ endmodule
             "{response:#}"
         );
         assert!(result.get("next-states").is_none(), "{response:#}");
-        assert_eq!(result["readings"], model_condition, "{response:#}");
+        assert_eq!(
+            result["readings"],
+            json!([
+                { "parameter": "constructor-term-value-count", "reading": "one-value" },
+                { "parameter": "functional-attribute-meaning", "reading": "functional-axiom" },
+                { "parameter": "rewrite-free-set-variable", "reading": "model-condition" }
+            ]),
+            "{response:#}"
+        );
         let open = result["open-alternatives"]
             .as_array()
             .unwrap_or_else(|| panic!("{response:#}"));
@@ -7343,7 +7802,7 @@ endmodule
             diagonal,
             "{response:#}"
         );
-        assert!(result.get("readings").is_none(), "{response:#}");
+        assert_eq!(result["readings"], end_count, "{response:#}");
         assert!(result.get("open-alternatives").is_none(), "{response:#}");
     }
 
@@ -7796,7 +8255,7 @@ endmodule
     fn a_normalisation_stop_at_an_open_point_is_logged_as_open_with_no_rule() {
         let sort = BackendSort::simple("SortK");
         let reason = HaltReason::Simplification(SimplificationError::OpenPoint {
-            point: k_rust_backend::open_point::OpenPoint::COLLECTION_MEMBER_ORDER,
+            points: k_rust_backend::open_point::OpenPoint::COLLECTION_MEMBER_ORDER.into(),
             term: Term::raw_domain_value(sort, "3"),
         });
         let [log] = execute_failed_rewrite_logs(&reason).try_into().unwrap();

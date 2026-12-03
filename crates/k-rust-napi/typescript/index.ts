@@ -25,6 +25,7 @@ import {
   koreSentenceAttributeStringNative,
   koreSentenceLocationNative,
   koreSentencesEqualNative,
+  krustNomodelTermNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
   parseKoreDefinitionNative,
@@ -839,6 +840,13 @@ export interface ChainStepMatch {
   depth: number
   state: Kore
   bindings?: BackendBinding[]
+  /** As `StateMatch.unwritable`, of the step's state. */
+  unwritable?: UnwritableMark
+  /**
+   * The first collection value one of `bindings`' values holds that has no writing in the text's
+   * symbols; absent when each has one. When present, that binding's `value` is not its writing.
+   */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export interface ChainUndecided {
@@ -850,6 +858,8 @@ export interface ChainUndecided {
   first: StateMatch
   /** The values of the imported variables the part was matched with. */
   bindings?: BackendBinding[]
+  /** As `ChainStepMatch.bindingsUnwritable`, of `bindings`. */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export type ChainPart = 'step' | 'unless'
@@ -867,6 +877,11 @@ export interface StateMatch {
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface UndecidedStateMatches {
@@ -990,6 +1005,11 @@ export interface ExecutionLeaf {
   stops?: number
   /** Every arrival at a stop this leaf's path passed, present only for an in-process execution with a stop condition, which these bindings do not offer; 'stop-undecided' likewise. */
   arrivals?: number
+  /**
+   * The first collection value the leaf's state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionCandidate {
@@ -998,6 +1018,8 @@ export interface ExecutionCandidate {
   label?: string
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the candidate's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionRemainder {
@@ -1005,6 +1027,8 @@ export interface ExecutionRemainder {
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the remainder's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionResult {
@@ -1150,7 +1174,7 @@ export interface ShortCircuitReading {
 
 /**
  * A claim of the definition an evaluation found contradicted by the definition's own equations,
- * one of three kinds told apart by `claim`:
+ * one of five kinds told apart by `claim`:
  * - `claim: 'total'`: a symbol declared total (or functional) whose equation reduced an
  *   application to defined arguments to bottom, with the fields of `ContradictedTotal`;
  * - `claim: 'preserves-definedness'`: a rule declared so (`ruleId`, `ruleLabel`, `origin`) whose
@@ -1161,12 +1185,27 @@ export interface ShortCircuitReading {
  *   `ruleLabel`, `origin`) that states an application defined (`application`) which an equation
  *   of the definition, applied to it, reduced to bottom (`undefined`: where), with no `symbol` or
  *   `kLabel`.
+ * - `claim: 'equation-tie'`: two function equations of one priority group (`ruleId`,
+ *   `ruleLabel`, `origin`: the first; `tie`: the sibling and both values) that both apply at an
+ *   application (`application`, also `undefined`: it has no allowed denotation) with values that
+ *   share no element, one of them non-empty, with no `symbol` or `kLabel`;
+ * - `claim: 'owise-tie'`: the same, where every equation of the group is marked owise alone.
  * The other fields are `ContradictedClaimFields`.
  */
 export type ContradictedClaim =
   | ({ claim: 'total'; symbol: string; kLabel?: string } & ContradictedClaimFields)
   | ({ claim: 'preserves-definedness' } & ContradictedClaimFields)
   | ({ claim: 'ceil-equation' } & ContradictedClaimFields)
+  | ({ claim: 'equation-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+  | ({ claim: 'owise-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+
+/** The sibling equation of a tie record and the two values: the first equation's, then its. */
+export interface ContradictedTie {
+  otherRuleId: string
+  otherRuleLabel?: string
+  otherOrigin?: RuleOrigin
+  values: Kore[]
+}
 
 /**
  * The fields of a `ContradictedClaim` of any kind. `rewriteRule*` name the rewrite rule whose
@@ -1214,8 +1253,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'float-destination'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'
@@ -1523,6 +1560,13 @@ export interface TransitionObservation {
   after: Kore
   /** Attributes committed branch effects to this observed transition. */
   effects: BackendEffect[]
+  /**
+   * The first collection value `before` holds that has no writing in the text's symbols; absent
+   * when every value it holds has one. When present, `before` is not the state's writing.
+   */
+  beforeUnwritable?: UnwritableMark
+  /** As `beforeUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 /**
@@ -1540,6 +1584,10 @@ export interface EvaluationObservation {
   before: Kore
   after: Kore
   effects: BackendEffect[]
+  /** As `TransitionObservation.beforeUnwritable`, of `before`. */
+  beforeUnwritable?: UnwritableMark
+  /** As `TransitionObservation.afterUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 export interface UncommittedObservation {
@@ -1610,6 +1658,24 @@ export interface SearchState {
   trace: BackendTraceEntry[]
   branch?: TransitionId[]
   observations?: ObservationEvent[]
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
+}
+
+/**
+ * A reported state holds a value of the collection sort `sort` whose writing needs `role`,
+ * which no symbol of the signature plays (a symbol plays a role only by the role's hook,
+ * `entry` = `kk:t794-collection-sort-keys`). The state's KORE writes the value with the plain
+ * symbol the sort's key names for the role, which states another value.
+ */
+export interface UnwritableMark {
+  /** The collection sort, as KORE text. */
+  sort: string
+  role: 'unit' | 'element' | 'concat'
+  entry: string
 }
 
 export interface PathWitness {
@@ -1622,6 +1688,8 @@ export interface PathWitness {
   depth: number
   trace: BackendTraceEntry[]
   observations?: ObservationEvent[]
+  /** As `SearchState.unwritable`. */
+  unwritable?: UnwritableMark
 }
 
 export type BuiltinFailure =
@@ -1755,9 +1823,14 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known.
+   * on, where known. A stop open at several parameters together (the step parts only where every
+   * one takes another reading than the one that restores it) names them in `parameters`, in the
+   * registry's row order, and has no `parameter`. `at` is 'end' where the stop stands at an end,
+   * not a step: the state is reached and reported (a final or bound leaf, a terminal, cut-point
+   * or branch leaf, a search's result, bound entry or witness), and only its claim to be reached
+   * rests on the parameters (the count its path owes); absent at a step.
    */
-  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
+  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[] }))
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -2008,8 +2081,10 @@ export interface ProofLeaf {
     | 'indeterminate'
   /** Why a 'timeout', 'stack-exhausted' or 'indeterminate' leaf ended there, for a reader only. */
   detail?: string
-  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise. */
+  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise, and on a leaf open at several parameters together, which names them in `openPoints` instead. */
   openPoint?: string
+  /** The parameters of an 'indeterminate' leaf that stopped at a step open at all of them together (it parts only where every one takes another reading than the one that restores it), taking no reading of any, in the registry's row order. Absent otherwise. */
+  openPoints?: string[]
 }
 
 export interface ProofResult {
@@ -3088,6 +3163,17 @@ export function kastToken(text: string, sort: string): Kast {
 }
 
 /**
+ * kore.k's answer `nomodel(S)` of a theory with no model, `S` the K `Set` of the catalogue entries'
+ * full ids `entries` (a nomodel record's `reasons`, by their `value`s), built by k-rust's one
+ * builder (`k_rust::direct_answer::nomodel_term`): a function of the set, so the ids' order and
+ * repetitions do not change it. Print it with `printKast`. Throws for an empty `entries`: a theory
+ * has no model by at least one ruling.
+ */
+export function nomodelTerm(entries: string[]): Kast {
+  return JSON.parse(krustNomodelTermNative(entries)) as Kast
+}
+
+/**
  * The value a K `String` token denotes: its text's quotes removed and each escape decoded by
  * k-rust's decoder of K's `String` literals (`\"`, `\\`, `\n`, `\x41`, `é`, an octal `\101`,
  * ...), so a caller never unquotes a token itself. The token's sort must be K's `String`; a term
@@ -3253,7 +3339,8 @@ export class KoreDefinition {
    * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
    * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
    * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
-   * `\dv` is above range or unreadable (naming the literal).
+   * `\dv` is unreadable (naming the literal); an above-range Float is written as its own rational's
+   * exact decimal and `pNxM`.
    */
   normalizeEndKoreSpelling(
     sort: KoreSort,
@@ -3517,7 +3604,8 @@ export interface ExpectedEnd {
   assignment: Record<string, string> | null
   kind: 'finals' | 'nomodel' | 'open' | 'refused' | 'unsupported' | 'unwritable' | 'undetermined'
   /**
-   * An open end's ids in written order (a single string is one id); the one id of `nomodel` and
+   * An open end's ids in written order (a single string is one id); the ids of `nomodel`, a set
+   * of entry ids (a singleton included), sorted by code point, each once; the one id of
    * `refused`; the ticket of `unsupported`; the `entry` of `unwritable` and of `undetermined`;
    * none for `finals`.
    */
@@ -4161,7 +4249,8 @@ export interface KoreConstructorMarked {
 
 /**
  * One symbol declaration marked neither function nor constructor that `markFreeConstructors`
- * left so, because a mark of its own shows its applications are evaluated.
+ * left so: a mark of its own shows its applications are evaluated, or its result sort carries a
+ * sort hook, which fixes that sort's elements, whatever other attributes it carries.
  */
 export interface KoreSymbolLeft {
   module: string
@@ -4170,10 +4259,13 @@ export interface KoreSymbolLeft {
   /** The symbol's name. */
   symbol: string
   /**
-   * What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`, `sortInjection`,
-   * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`, `alias-rec`).
+   * What shows it: `hooked-symbol` (the keyword), the name of an attribute of its own (`hook`,
+   * `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`,
+   * `alias-rec`), or `result-sort-hook` (its result sort's `hook` attribute).
    */
   mark: string
+  /** Why it is left, in words, naming the symbol (and for `result-sort-hook` the sort and hook). */
+  reason: string
 }
 
 /**
@@ -4200,7 +4292,8 @@ export interface KoreHypothesisRewrite {
  * distinct elements (`injective`). A declaration with the `hooked-symbol` keyword, or an attribute
  * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
  * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
- * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing
+ * `functional`, `injective`, `cell` (kk:t759-cell-attribute: it states nothing of the symbol) or
+ * marks of how it is written is marked. A second run marks nothing
  * and returns `hypothesis: null`. Only the inserted bytes are new. Throws, naming the sentence,
  * where the text does not parse, where an unmarked declaration carries an attribute the
  * classification does not know, and where a symbol to be marked heads an operand of an `\equals`
@@ -4301,11 +4394,24 @@ export interface KoreShapeConversion {
   applied: KoreShapeAdded[]
   skipped: KoreNoJunkSkipped[]
   /**
+   * Each symbol marked neither function nor constructor, or anywhere symbol, whose result sort
+   * carries a sort hook, left unmarked (mark `result-sort-hook`), in sentence order. No axiom is
+   * written for it but its functional axiom where its declaration carries `functional{}()`.
+   */
+  left: KoreSymbolLeft[]
+  /**
    * The control's contradicting axiom pairs, reported on every run, a run on `kompileShape`'s own
    * output included (where `applied` is empty): a consumer must not take the control as consistent
    * before they are ruled on.
    */
   contradictions: KoreShapeContradiction[]
+  /**
+   * The readings of the input's attributes taken in what was added, each a catalogue reading id:
+   * `['kk:t397-functional-attribute-alone#functional-axiom']` (functional{}() read as its
+   * functional axiom (t397 default), the entry's default reading) exactly when `applied` names a
+   * symbol of `left` (its functional axiom or that axiom's attribute), else `[]`.
+   */
+  readings: string[]
 }
 
 /**
@@ -4316,7 +4422,8 @@ export interface KoreShapeConversion {
  * and kompile's functional, injectivity, no-confusion and no-junk axioms for it, and for each
  * function marked `total{}()` (hooked or not) the `functional{}()` mark and kompile's functional
  * axiom, in declaration order with the constructors' (a function not marked total is left as it
- * is), so no hypothesis is taken;
+ * is), so no hypothesis is taken beyond the t397 default reading, which `readings` records where
+ * a symbol left at a hooked sort gets the functional axiom its own `functional{}()` states;
  * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
  * marked neither function nor constructor and carrying only attributes a free constructor is
  * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
@@ -4344,12 +4451,18 @@ export function kompileShape(definitionText: string): KoreShapeConversion {
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */
 export interface KoreStatedFact {
   /**
-   * `one-value`: the symbol has one value at every argument; `apart`: the two symbols share no
-   * element; `one-way`: the symbol is injective ("no confusion, same constructor").
+   * `one-value`: the symbol has one value at every argument, at every instance; `one-value-at`:
+   * the same at the instances `instance` gives only; `apart`: the two symbols share no element;
+   * `one-way`: the symbol is injective ("no confusion, same constructor").
    */
-  form: 'one-value' | 'apart' | 'one-way'
+  form: 'one-value' | 'one-value-at' | 'apart' | 'one-way'
   /** The one symbol, or for `apart` the two in the order the axiom writes them. */
   symbols: string[]
+  /**
+   * For `one-value-at` only: the sort arguments the axiom applies the symbol at, each printed as
+   * KORE; the axiom's sort variables in them stand for any sort.
+   */
+  instance?: string[]
 }
 
 /** One axiom of `statedFactAxioms`. */
@@ -4412,8 +4525,9 @@ export function normalizeLlvmEnd(definitionText: string, endText: string, sort?:
  * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
  * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
  * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
- * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
- * a Float `\dv` is above range.
+ * point float-nan-sign-after-negation, decided rest); an above-range literal is written as its own
+ * rational's exact decimal and `pNxM`. Throws as `normalizeLlvmEnd` does, and where a Float `\dv`
+ * is unreadable.
  */
 export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
   return JSON.parse(
@@ -4425,11 +4539,13 @@ export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: st
  * kore.k's spelling of the Float value a literal names (`koreKFloatText`), or why it writes none:
  * `nan` and `infinity` are left raw (one NaN text would erase a computed NaN's sign, the open point
  * float-nan-sign-after-negation, decided rest; which value an infinity token names is open in
- * kore.k), `above-range` names no value, and `unreadable` has no canonical Float text.
+ * kore.k), and `unreadable` has no canonical Float text. An above-range literal is a `text`: its own
+ * rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39 zeros, then
+ * `.0p24x8`).
  */
 export type KoreKFloatText =
   | { text: string }
-  | { refused: 'nan' | 'infinity' | 'above-range' | 'unreadable'; reason: string }
+  | { refused: 'nan' | 'infinity' | 'unreadable'; reason: string }
 
 /**
  * kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c301-bytesslice-g10-bytes-end.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -15,13 +16,31 @@
 #   The run starts at go.
 #   The value. i2b(1, 5, LE) is the one byte 5 (kk:t180-int2bytes-length (2)), so go steps to k of that
 #   Bytes value, a k-term no rule rewrites: the one final (kk:t06-final-configuration).
-#   The end. That final holds a Bytes value, and no written form of a Bytes value in an end is given
-#   (HOOK-PLAN.md 6.2 (a), gap G10, a design item of D1's kind). Since its re-read of 2026-11-30
-#   kk:t405-hook-attribute (12) states the value of a \dv of B, the bytes of its decoded code points, one
-#   byte per code point, so \dv{B}("\x05") denotes the byte 5; whether that \dv is the end's written form
-#   is G10's question, which no ruling has answered. The end is not written: KK-WAVE0-S2-BYTES-END.
-#   What this control tells. A kore.k that wrote the byte as \dv{B}("\x05"), the spelling it carries the
-#   value in between steps, would end {k(\dv{B}("\x05"))}, an end no ruling of G10 gives yet.
+#   The end. That final holds a Bytes value. kk:t835-bytes-end-written-form (settled; gap G10) writes it:
+#   at B, declared with hook BYTES.Bytes, \dv{B}("\x05") denotes exactly the byte 5
+#   (kk:t405-hook-attribute [ruling.kore] (3)) in every model, so k(\dv{B}("\x05")) writes the final,
+#   and the end is that one final under the count's default below. A \dv needs no symbol of the
+#   text, so the value is not unwritable although the text declares no symbol hooked BYTES.empty or
+#   BYTES.concat (t835 (6)).
+#   The count of the k-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+#   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects k,
+#   a symbol sentence at a sort other than SortK with none of the attributes it excludes, and k carries
+#   functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+#   k's written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+#   kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+#   (functional-attribute-meaning), the attribute states one value at every argument. Under either the
+#   argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+#   together, k's one-value axiom keeps its at-least part alone and no other sentence bounds k(5) (KSHAPE3's
+#   added axiom is i2b's): it may denote two elements v1 and v2, and go's step, which the rule writes into
+#   k(5), reaches v1 alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart;
+#   a8's t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two
+#   points part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
+#   t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
+#   end, where k(5) is final (C1); the byte is the hook's value and needs none.
+#   What this control tells. kore.k writes the value as its \dv (rule t835-bytes-end-dv; before
+#   BYTESEND it answered the retired KK-WAVE0-S2-BYTES-END here). A kore.k that wrote the byte
+#   in another form than its \dv (the bytes of a UTF-8 reading, or the residual i2b(1, 5, LE)) would part
+#   from this end.
 
 [inputs]
 DEF = { "$file" = "c301-bytesslice-g10-bytes-end.kore" }
@@ -30,4 +49,4 @@ MODULE = "C301-BYTESSLICE-G10-BYTES-END"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-END\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\x05\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -202,13 +202,15 @@ fn finals(result: &Value) -> Vec<Pattern> {
 
 /// LLVM's end of c320 and the control's own expected end are one set of finals by meaning: the
 /// Float spellings differ and are one value each.
+///
+/// The finals are the control's default end: c320's end is open at t397 and t400's count in
+/// strict mode (T400-END, a8 2026-12-02), and its finals stand under the defaults
+/// (`[default_end]`), the finals LLVM's end is compared with.
 #[test]
 fn c320s_llvm_end_is_its_expected_end() {
     let end_toml: toml::Value =
         toml::from_str(&std::fs::read_to_string(c320_dir().join("end.toml")).unwrap()).unwrap();
-    let blocks = end_toml["end"].as_array().unwrap();
-    assert_eq!(blocks.len(), 1);
-    let expected = blocks[0]["finals"].as_array().unwrap();
+    let expected = end_toml["default_end"]["finals"].as_array().unwrap();
     assert_eq!(expected.len(), 1);
     let llvm = normalized(&C320, C320_LLVM_END);
     let control = normalized(&C320, expected[0].as_str().unwrap());
@@ -261,9 +263,28 @@ fn kore_k_spelling_respells_finite_floats_and_keeps_a_nan_as_written() {
         ])
     );
     assert_eq!(finals(&result).len(), 1);
+    let result: Value = serde_json::from_str(
+        &llvm_end::normalize_llvm_end_kore_spelling(
+            &C320,
+            "Lblc{}(\\dv{SortF{}}(\"1.0e400\"))",
+            None,
+        )
+        .unwrap_or_else(|error| panic!("{error}")),
+    )
+    .expect("JSON");
+    assert_eq!(
+        result["floats"],
+        json!([
+            {
+                "sort": "SortF",
+                "written": "1.0e400",
+                "canonical": format!("1{}.0p53x11", "0".repeat(400)),
+            },
+        ])
+    );
     let error = llvm_end::normalize_llvm_end_kore_spelling(
         &C320,
-        "Lblc{}(\\dv{SortF{}}(\"1.0e400\"))",
+        "Lblc{}(\\dv{SortF{}}(\"1.0x\"))",
         None,
     )
     .unwrap_err();
@@ -341,11 +362,27 @@ fn end_kore_spelling_merges_finals_equal_after_respelling() {
     );
 }
 
-/// An above-range Float throws, naming the literal.
+/// An above-range Float is written as its own rational's exact decimal and `pNxM`, and reported
+/// as respelled; two literals of one rational and format are one final.
 #[test]
-fn end_kore_spelling_refuses_an_above_range_float() {
-    let error = spelled(&["c{}(\\dv{F{}}(\"1.0e400\"),\\dv{T{}}(\"x\"))"]).unwrap_err();
-    assert!(error.contains("1.0e400"), "{error}");
-    assert!(error.contains("no kore.k spelling"), "{error}");
-    assert!(!error.contains("LLVM"), "{error}");
+fn end_kore_spelling_writes_an_above_range_float_as_its_rational() {
+    let result = spelled(&[
+        "c{}(\\dv{F{}}(\"1.0e39f\"),\\dv{T{}}(\"x\"))",
+        "c{}(\\dv{F{}}(\"10.0e38f\"),\\dv{T{}}(\"x\"))",
+    ])
+    .unwrap_or_else(|error| panic!("{error}"));
+    let text = "1000000000000000000000000000000000000000.0p24x8";
+    assert_eq!(
+        finals(&result),
+        vec![pattern(&format!(
+            "c{{}}(\\dv{{F{{}}}}(\"{text}\"),\\dv{{T{{}}}}(\"x\"))"
+        ))]
+    );
+    assert_eq!(
+        result["floats"],
+        json!([
+            { "sort": "F", "written": "1.0e39f", "canonical": text },
+            { "sort": "F", "written": "10.0e38f", "canonical": text },
+        ])
+    );
 }

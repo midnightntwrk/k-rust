@@ -165,6 +165,7 @@ fn counter_tests(specs: &[kink_native::step_events::StepEventSpec]) -> Vec<TestC
     let vocabulary = StepObservation::vocabulary_of(specs).unwrap();
     vec![
         TestCase {
+            start_readings: Vec::new(),
             id: "t1".into(),
             initial_state: counter_state(),
             oracles: vec![
@@ -173,6 +174,7 @@ fn counter_tests(specs: &[kink_native::step_events::StepEventSpec]) -> Vec<TestC
             ],
         },
         TestCase {
+            start_readings: Vec::new(),
             id: "t2".into(),
             initial_state: choose_state(),
             oracles: vec![
@@ -335,6 +337,7 @@ mod symmem {
         ]
         .into_iter()
         .map(|(id, program)| TestCase {
+            start_readings: Vec::new(),
             id: id.into(),
             initial_state: program,
             oracles: oracles.clone(),
@@ -485,6 +488,7 @@ fn build(file: &str, declaration: &ReplayDeclaration<'_>) -> (CampaignReport, St
         module: declaration.module,
         observation: declaration.observation,
         classify: declaration.classify,
+        tickets: None,
         tests: declaration.tests,
         budget: declaration.budget,
     };
@@ -632,6 +636,7 @@ fn equivalent_clone_reproduces() {
     with_stack(|| {
         let specs = step_support::counter(true);
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "increment".into(),
             initial_state: counter_state(),
             oracles: vec![whole_term(CrashPolicy::CompareIdentity)],

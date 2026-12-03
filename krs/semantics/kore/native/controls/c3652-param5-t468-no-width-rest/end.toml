@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c3652-param5-t468-no-width-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3652-PARAM5-T468-NO-WIDTH-REST"
+argument = '''
+PARAM5: Int2MInt at an instance of no width, its totality not written.
+The text: SortInt hooked INT.Int; SortW declared with no attribute; SortMInt{W} hooked MINT.MInt; go
+and c (of SortMInt{SortW}) are constructors, K-shaped (one value each, injective, apart, no junk);
+LblInt2MInt{W}(SortInt) : SortMInt{W} hooked MINT.integer, function{}() at its sort parameter, as the
+library declares Int2MInt (domains.md:2926), with no total{}(), no functional{}() and no one-value
+sentence at any instance; one rewrite axiom, go => c(Int2MInt{SortW}(5)), 5 a \dv of SortInt. No name is
+read.
+The instance. SortW writes no width (no numeral after Sort, no nat, no MInt literal at SortMInt{SortW}:
+kk:t823-mint-no-width (2)), so Int2MInt{SortW} fails t405 [ruling.kore] (2)'s test and K's text states
+no value there and no absence of one (t823 (2)-(4)). t823 (5) gives one unnamed value where the
+application's one value is written; here it is not, and the declaration states only function{}(): at
+most one value. The hook is then one K's text describes nowhere at that signature
+(kk:t405-hook-attribute B's third kind), and kk:t405-hook-attribute (14) takes such a function, not
+declared total, to kk:t468-rand-uuid-results's point: whether it has a value is not stated (readings
+closure-none, any-member, rest).
+The strict end. Under closure-none the application has no value and go has no final; under any-member
+it is one element no sentence names; under rest each interpretation has its own value or none. No one
+end follows from the text: the end is open on kk:t468-rand-uuid-results.
+The end under the registry's decided default rest (parameter random-and-uuid-results,
+kcore/open-points.toml). The application is its interpretation's own value or none; nothing computes
+it, and it stays a residual of unknown definedness. go's one rewrite axiom has no requires and no
+competitor, so it applies at go (under kk:t03-applied-rule-blocks's decided default applied-blocks
+where its right side has no value). Where the application is one element, c of it is go's one
+successor, which no axiom rewrites: final (kk:t06-final-configuration). Where it has none, c of it has
+none (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term denotes exactly the
+finals, its definedness condition absorbed, the residual under the application only (../SCHEMA.md 2.3,
+CONDNF). The end is that one final, unconditioned.
+What this control tells. Before PARAM5 kore.k answered KK-WAVE0-S2-PARAM (no instance of MINT.integer
+was read). Reading the instance as one unnamed value (t823's value, where the totality is not written)
+has this end's pattern by meaning and is told apart by kore.k's stop only; reading it as no value gives
+{}.
+'''
+
+[[end]]
+open = "kk:t468-rand-uuid-results"
+
+[default_end]
+finals = ['Lblc{}(LblInt2MInt{SortW{}}(\dv{SortInt{}}("5")))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

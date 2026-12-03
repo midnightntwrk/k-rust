@@ -640,6 +640,7 @@ fn differential(
     let tests = programs
         .iter()
         .map(|(id, state)| TestCase {
+            start_readings: Vec::new(),
             id: id.clone(),
             initial_state: state.clone(),
             oracles: fixed_oracles(),
@@ -668,6 +669,7 @@ fn differential(
         module: &module,
         observation: &[],
         classify: &all_normal,
+        tickets: None,
         tests: &tests,
         budget,
     };

@@ -65,7 +65,7 @@ use k_rust::backend::{
     ChosenValueOutput, ContradictedClaimOutput, ContradictedTotalOutput, CountReadingsOutput,
     EffectOutput, ExecuteRequest, ExecutionStrategy, GuardCollection, HaltReasonOutput, InProcess,
     KoreExecutionLeaf, KoreExecutionMark, KoreExecutionResult, MarkFactsOutput,
-    ObservationEventOutput, ObservedInOutput, ObservedRequest, PassedStopOutput,
+    ObservationEventOutput, ObservedInOutput, ObservedRequest, OpenPointNames, PassedStopOutput,
     ResultModalityOutput, RunCoverageOutput, SearchFailureOutput, ShortCircuitReadingOutput,
     StateMatchOutput, StateMatchesOutput, TraceEntry, TransitionClassOutput, TransitionIdOutput,
     UndecidedStateMatchesOutput, UnevaluatedHookOutput,
@@ -77,6 +77,7 @@ pub use k_rust::backend::{
     StateMatchRequest, StopArrival, StopCondition, StopDecision, StopSide,
     UndecidedMatchReasonOutput, UnlessRequest,
 };
+pub use k_rust::backend::{CollectionRoleOutput, UnwritableOutput};
 use k_rust::kore::ast::Pattern;
 use k_rust_backend::stop::{CancellationToken, StopCause, with_poll_budget};
 use k_rust_backend::timeout::StepTimeoutMode;
@@ -216,6 +217,30 @@ impl HaltClass {
     #[must_use]
     pub const fn is_probe(self) -> bool {
         matches!(self, Self::ProbeDifference | Self::ProbeDone)
+    }
+
+    /// Whether a leaf of this halt, a stop the request asked for, may carry an open point in its
+    /// `cause` ([`AdaptedLeaf::open_point`]): the point at which a strict run stopped the claim
+    /// that the leaf's state is the configurations its term writes, the leaf keeping the user's
+    /// halt (e1's T400-END, ruling a8: that claim rests on the count of kk:t400-ctor-functional
+    /// the leaf's path owes). Since INTEG9 (T400-END (C), `at: end` on the wire) every end site
+    /// does: a depth-bound, terminal, cut-point or branch leaf and a probe's difference or done
+    /// leaf, whose wire cause names the point (k-rust `wire.rs`, a leaf's `cause`). A probe's
+    /// mark is one as well (a8 2026-12-03: a latch stands for the `Differs` leaf, e1's LATCHEND);
+    /// until k-rust gives it a cause it carries none. Every other halt with a cause, an
+    /// `Indeterminate` step or a failed simplification, is no end and is read by its halt.
+    #[must_use]
+    pub const fn carries_open_point(self) -> bool {
+        matches!(
+            self,
+            Self::DepthBound
+                | Self::TerminalRule
+                | Self::CutPoint
+                | Self::Branch
+                | Self::ProbeDifference
+                | Self::ProbeDone
+                | Self::ProbeMark
+        )
     }
 
     /// Convert the public backend enum exhaustively.
@@ -785,7 +810,9 @@ pub struct AdaptedLeaf {
     pub branch: AdaptedBranch,
     /// `Unknown` for every leaf of a timed-out run, whose states are not read.
     pub feasibility: LeafFeasibility,
-    /// Why the step stopped, exactly for an `Indeterminate` halt.
+    /// Why the step stopped, for an `Indeterminate` halt; for a halt that carries an open point
+    /// ([`HaltClass::carries_open_point`]), the point its state's claim stopped at, where it did
+    /// ([`Self::open_point`]).
     pub cause: Option<SearchFailureOutput<Pattern>>,
     pub diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
     pub candidate_diagnostics: Vec<Vec<BackendDiagnosticOutput<Pattern>>>,
@@ -817,6 +844,33 @@ pub struct AdaptedLeaf {
     /// lists, on every leaf, the readings the start's content rests on ([`admitted_start`]):
     /// kk:t439-kompiled-start's `initializer-value` where the start writes `<generatedCounter>`.
     pub readings: Vec<String>,
+    /// k-rust's `unwritable` mark of the leaf's state (k-rust `ExecutionLeaf::unwritable`), or
+    /// `None`: where present, `branch.state` is not the state ([`unwritable_reason`]), so no
+    /// reader judges, compares or prints it as one. Its feasibility is `Unknown`, unasked.
+    pub unwritable: Option<UnwritableOutput>,
+}
+
+/// Why a state k-rust marks `unwritable` is not its KORE: the state holds a value of the
+/// collection sort `mark.sort` whose writing needs a role of the sort (`mark.role`) that no symbol
+/// of the signature plays, since a symbol plays a collection role only by the role's hook (the
+/// mark's entry, kk:t794-collection-sort-keys). The KORE writes that value with the plain symbol
+/// the sort's key names for the role, an application that states another value, so a match, a
+/// comparison, a feasibility question or a print of that KORE is of the other value. A state
+/// without the mark is its KORE. The reason names `unwritable` and the entry.
+#[must_use]
+pub fn unwritable_reason(mark: &UnwritableOutput) -> String {
+    let role = match mark.role {
+        CollectionRoleOutput::Unit => "unit",
+        CollectionRoleOutput::Element => "element",
+        CollectionRoleOutput::Concat => "concatenation",
+    };
+    format!(
+        "the state holds a value of the collection sort {} whose writing needs the sort's {role}, \
+         which no symbol of the signature plays (unwritable: {}, a symbol plays a role only by \
+         the role's hook), so its KORE writes that value with a plain symbol that states another \
+         value and is not the state",
+        mark.sort, mark.entry
+    )
 }
 
 /// The reading mode of every request kink sends for a run it judges or stores: k-rust's default
@@ -834,11 +888,14 @@ pub const READING_MODE: ReadingModeArg = ReadingModeArg::Default;
 /// its `default`, or one of its policy's `picks` (k-rust-backend `Choice::admits`). This is the
 /// one test k-rust's default mode applies before it takes and records a reading
 /// (`open_point::answer`), so a default-mode run records no other; k-rust's build generates
-/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. A
-/// parameter this build's registry does not hold is not decided.
+/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. The
+/// row is found as a reading list carries it (k-rust-backend `Parameter::listed`): a backend
+/// parameter, or a frontend row whose reading a parse took and a start or an axiom lists
+/// (`literal-own-prec-in-rule-view`, where a program a macro expands rests on the macro rule's
+/// parse), which a run takes as a listed reading. A parameter neither holds is not decided.
 #[must_use]
 pub fn reading_decided(reading: &ReadingOutput) -> bool {
-    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+    k_rust_backend::open_point::Parameter::listed(&reading.parameter)
         .is_some_and(|parameter| parameter.choice.admits(&reading.reading))
 }
 
@@ -867,7 +924,7 @@ pub fn under_decided_readings_taking<T>(
     match read_request(ReadingMode::Default, definition, &[], work) {
         RequestAnswer::Answered { value, readings }
             if readings.iter().all(|taken| {
-                Parameter::named(taken.parameter)
+                Parameter::listed(taken.parameter)
                     .is_some_and(|parameter| parameter.choice.admits(taken.reading))
             }) =>
         {
@@ -883,18 +940,34 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
     readings.iter().find(|reading| !reading_decided(reading))
 }
 
+/// The points of every reading of `readings` that is not decided ([`reading_decided`]), each
+/// once and in the registry's row order, as a set (`open_point::OpenPoints`), or `None` where
+/// every reading is decided. A reading of a parameter no registry row holds names no point and
+/// is left out: [`reading_id`] refuses the result that carries it before.
+fn undecided_points(readings: &[ReadingOutput]) -> Option<k_rust_backend::open_point::OpenPoints> {
+    k_rust_backend::open_point::OpenPoints::of(
+        readings
+            .iter()
+            .filter(|reading| !reading_decided(reading))
+            .filter_map(|reading| {
+                k_rust_backend::open_point::OpenPoint::of_listed(&reading.parameter)
+            }),
+    )
+}
+
 /// The id of a reading of a parameter of KCore's registry as a reader cites one,
 /// `<entry>#<reading>`: the catalogue entry that rules on the parameter (its registry `entry`,
 /// `kk:t440-hookless-token-dv`) and the entry's reading the step took (`distinct-elements`);
 /// for a parameter that decides one point of an entry of several, `<entry>/<point>#<reading>`
-/// (`open_point::Parameter::reading_id`).
+/// (`open_point::Parameter::reading_id`). A frontend row a reading list carries has an id too
+/// (`Parameter::listed`, [`reading_decided`]).
 ///
 /// # Errors
 ///
 /// Why it has none: the result names a parameter this build's registry does not hold, so the
 /// result is not of this build's backend.
 pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
-    k_rust_backend::open_point::Parameter::named(&reading.parameter)
+    k_rust_backend::open_point::Parameter::listed(&reading.parameter)
         .map(|parameter| parameter.reading_id(&reading.reading))
         .ok_or_else(|| {
             format!(
@@ -905,7 +978,39 @@ pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
         })
 }
 
+/// An open point in plain words: the registry parameters a run took no reading of (every one of
+/// a stop open at several together, in the registry's row order), or, for any other cause, that
+/// k-rust could not decide there.
+#[must_use]
+pub fn open_point_cause(cause: &SearchFailureOutput<Pattern>) -> String {
+    match cause {
+        SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } => format!(
+            "{}, taking no reading of it (open-point)",
+            k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
+                .join(", ")
+        ),
+        _ => "a point k-rust could not decide (indeterminate)".to_owned(),
+    }
+}
+
 impl AdaptedLeaf {
+    /// The open point the leaf's halt carries, or `None`: a stop the request asked for whose
+    /// state's claim, that it is the configurations its term writes, a strict run stopped at a
+    /// point it took no reading of ([`HaltClass::carries_open_point`]). Such a leaf keeps the
+    /// user's halt, but its state is not shown to be what the run reached: a leaf read as an end,
+    /// or its state read as a reached configuration, is undecided where it has one, as an
+    /// `Indeterminate` leaf at that point is.
+    #[must_use]
+    pub fn open_point(&self) -> Option<&SearchFailureOutput<Pattern>> {
+        self.cause
+            .as_ref()
+            .filter(|_| self.halt.carries_open_point())
+    }
+
     /// `leaf`, a leaf of halt `halt` the request admits, with `feasibility`. A probe's leaf
     /// gets its point from the probe's own answer ([`attach_probe_ends`], [`adapt_marks`]); the
     /// result does not carry it.
@@ -932,21 +1037,37 @@ impl AdaptedLeaf {
             halt,
             HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
         );
-        let (halt, cause) = match undecided_reading(&leaf.readings).filter(|_| !probe) {
-            Some(reading) => (
-                HaltClass::Indeterminate,
-                Some(SearchFailureOutput::OpenPoint {
-                    parameter: reading.parameter.clone(),
-                    rule: None,
-                    term: None,
-                }),
-            ),
+        // Where the path took several readings that are not decided, of different parameters,
+        // its end is reached under each of them, so the cause names every one of their points,
+        // in the registry's row order; a leaf of one such parameter is written as before.
+        let (halt, cause) = match undecided_points(&leaf.readings).filter(|_| !probe) {
+            Some(points) => {
+                let (parameter, parameters) = OpenPointNames::of(points).fields();
+                (
+                    HaltClass::Indeterminate,
+                    Some(SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        rule: None,
+                        term: None,
+                        at: None,
+                    }),
+                )
+            }
             None => (halt, leaf.cause),
         };
         let proposal = StopProposal::of(halt, leaf.candidates.as_deref())?;
+        // A marked state's KORE is not the state, so nothing judged of it, its feasibility
+        // included, is of the state ([`unwritable_reason`]).
+        let feasibility = if leaf.unwritable.is_some() {
+            LeafFeasibility::Unknown
+        } else {
+            feasibility
+        };
         Ok(Self {
             halt,
             feasibility,
+            unwritable: leaf.unwritable,
             proposal,
             probe: None,
             readings,
@@ -1316,9 +1437,19 @@ pub struct StopProposal {
     pub rule_id: String,
     /// The rule's label, when it has one.
     pub label: Option<String>,
+    /// k-rust's `unwritable` mark of the successor (k-rust `ExecutionCandidateOutput::unwritable`),
+    /// or `None`: where present, `successor` is not the successor ([`unwritable_reason`]), so no
+    /// reader takes it for one ([`Self::unwritable_successor`]).
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 impl StopProposal {
+    /// Why the successor's KORE is not the successor ([`unwritable_reason`]), or `None`.
+    #[must_use]
+    pub fn unwritable_successor(&self) -> Option<String> {
+        self.unwritable.as_ref().map(unwritable_reason)
+    }
+
     /// The proposal of a leaf of halt `halt` whose step candidates are `candidates`: `None` for
     /// every halt but `CutPoint`, whose one candidate it is. A cut-point leaf with another number
     /// of candidates is outside k-rust's contract (a cut point is a step with one successor).
@@ -1334,6 +1465,7 @@ impl StopProposal {
                 successor: candidate.state.clone(),
                 rule_id: candidate.unique_id.clone(),
                 label: candidate.label.clone(),
+                unwritable: candidate.unwritable.clone(),
             })),
             _ => Err(ExecutionAdapterFailure::ContractViolation(halt)),
         }
@@ -1491,6 +1623,31 @@ pub struct ChainStepMatch {
     pub depth: u64,
     pub state: Pattern,
     pub bindings: Vec<ChainBinding>,
+    /// k-rust's `unwritable` mark of the step's state (k-rust `ChainStepMatchOutput::unwritable`),
+    /// or `None`: where present, `state` is not the state ([`unwritable_reason`]).
+    pub unwritable: Option<UnwritableOutput>,
+    /// k-rust's mark of the first of `bindings`' values that has no writing (k-rust
+    /// `ChainStepMatchOutput::bindings_unwritable`), or `None`: where present, that binding's
+    /// `value` is not the value. A match may bind a value its state does not hold as such (a
+    /// list's rest), so the state's mark does not cover it.
+    pub bindings_unwritable: Option<UnwritableOutput>,
+}
+
+impl ChainStepMatch {
+    /// Why the step's state, or one of its bindings, is not its KORE ([`unwritable_reason`]),
+    /// naming which; `None` where k-rust marks neither.
+    #[must_use]
+    pub fn unwritable_step(&self) -> Option<String> {
+        let step = self.step;
+        self.unwritable
+            .as_ref()
+            .map(|mark| format!("the state of step {step}: {}", unwritable_reason(mark)))
+            .or_else(|| {
+                self.bindings_unwritable
+                    .as_ref()
+                    .map(|mark| format!("a binding of step {step}: {}", unwritable_reason(mark)))
+            })
+    }
 }
 
 /// A variable of a chain part and the value a match gave it.
@@ -1511,6 +1668,11 @@ pub struct ChainUndecided {
     pub count: u64,
     pub first: MatchedState,
     pub bindings: Vec<ChainBinding>,
+    /// k-rust's mark of the first of `bindings`' values that has no writing (k-rust
+    /// `ChainUndecidedOutput::bindings_unwritable`), or `None`: as
+    /// [`ChainStepMatch::bindings_unwritable`]. `first`'s own mark does not cover them: they are
+    /// values earlier steps bound.
+    pub bindings_unwritable: Option<UnwritableOutput>,
 }
 
 /// One matched state of a [`StateMatches`]: its depth, the state, the diagnostics of the path
@@ -1529,6 +1691,25 @@ pub struct MatchedState {
     /// here ([`admitted_start`]); its leaves list them.
     pub readings: Vec<ReadingOutput>,
     pub term_conjunction: bool,
+    /// k-rust's `unwritable` mark of the state (k-rust `StateMatchOutput::unwritable`), or
+    /// `None`: where present, `state` is not the state ([`unwritable_reason`]), so it is neither
+    /// printed nor matched again as the state ([`Self::unwritable_state`]).
+    pub unwritable: Option<UnwritableOutput>,
+}
+
+impl MatchedState {
+    /// Why the state's KORE is not the state ([`unwritable_reason`]), naming its depth; `None`
+    /// where k-rust does not mark it.
+    #[must_use]
+    pub fn unwritable_state(&self) -> Option<String> {
+        self.unwritable.as_ref().map(|mark| {
+            format!(
+                "the matched state at depth {}: {}",
+                self.depth,
+                unwritable_reason(mark)
+            )
+        })
+    }
 }
 
 /// The readings the counts of a [`StateMatches`] rest on beyond its entries (k-rust
@@ -1697,12 +1878,16 @@ impl ChainStepMatch {
             depth,
             state,
             bindings,
+            unwritable,
+            bindings_unwritable,
         } = output;
         Self {
             step,
             depth,
             state,
             bindings: bindings.into_iter().map(ChainBinding::of).collect(),
+            unwritable,
+            bindings_unwritable,
         }
     }
 }
@@ -1723,6 +1908,7 @@ impl ChainUndecided {
             count,
             first,
             bindings,
+            bindings_unwritable,
         } = output;
         Self {
             part,
@@ -1731,6 +1917,7 @@ impl ChainUndecided {
             count,
             first: MatchedState::of(first),
             bindings: bindings.into_iter().map(ChainBinding::of).collect(),
+            bindings_unwritable,
         }
     }
 }
@@ -1743,6 +1930,7 @@ impl MatchedState {
             diagnostics,
             readings,
             term_conjunction,
+            unwritable,
         } = output;
         Self {
             depth,
@@ -1750,6 +1938,7 @@ impl MatchedState {
             diagnostics,
             readings,
             term_conjunction,
+            unwritable,
         }
     }
 }
@@ -1794,6 +1983,24 @@ pub enum StepRunFailure {
 pub struct SteppedExecution {
     pub adapted: AdaptedExecution,
     pub states: Vec<Vec<Pattern>>,
+    /// k-rust's `unwritable` mark of each of `states`, in the same shape ([`step_states`]), or
+    /// `None` where it marks none: where present, that state's KORE is not the state
+    /// ([`unwritable_reason`]), so no step that state begins or ends is judged on it.
+    pub unwritable: Vec<Vec<Option<UnwritableOutput>>>,
+}
+
+impl SteppedExecution {
+    /// Why the `index`th state of the leaf `leaf`'s sequence is not its KORE
+    /// ([`unwritable_reason`]); `None` where k-rust does not mark it, or where `unwritable` holds
+    /// no entry for it.
+    #[must_use]
+    pub fn unwritable_state(&self, leaf: usize, index: usize) -> Option<String> {
+        self.unwritable
+            .get(leaf)?
+            .get(index)?
+            .as_ref()
+            .map(unwritable_reason)
+    }
 }
 
 /// The leaves of one run without observation rules ([`ExecutionAdapter::execute_unobserved`]).
@@ -1830,6 +2037,8 @@ pub struct BaselineLeaf {
     pub branch: Vec<TransitionIdOutput>,
     pub undefined_rule: Option<UndefinedStepRule>,
     pub contradicted_total: Option<ContradictedTotalOutput<Pattern>>,
+    /// As [`AdaptedLeaf::unwritable`]: where present, `state` is not the state.
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 impl AdaptedExecution {
@@ -1873,6 +2082,7 @@ impl AdaptedExecution {
                     branch: branch.identity,
                     undefined_rule: leaf.undefined_rule.clone(),
                     contradicted_total: leaf.contradicted_total.clone(),
+                    unwritable: leaf.unwritable.clone(),
                 }
             })
             .collect()
@@ -2428,10 +2638,10 @@ impl ExecutionAdapter {
 
     /// Executes `state` from the backend's default module as one result run with the default
     /// [`ResultRun`]: a state set without a work budget ([`Self::execute_result`]).
-    pub fn execute(
+    pub fn execute<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
         self.execute_result(backend, state, budget, ResultRun::default())
@@ -2449,10 +2659,10 @@ impl ExecutionAdapter {
     /// producer's claim on either run (D40, [`crate::exclusion`]). Under a work bound the state set
     /// can reach past the path set; only a mutant's run is bounded, and any exclusion makes it
     /// `Unknown`.
-    pub fn execute_result(
+    pub fn execute_result<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
     ) -> Result<AdaptedExecution, ExecutionAdapterFailure> {
@@ -2469,10 +2679,10 @@ impl ExecutionAdapter {
     /// asked for a stop: an empty list would not tell a run that passed none from one whose
     /// backend lists none, so the adapter answers [`ExecutionAdapterFailure::Backend`] and runs
     /// nothing.
-    pub fn execute_result_stopped(
+    pub fn execute_result_stopped<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2525,11 +2735,11 @@ impl ExecutionAdapter {
         reason = "one request's inputs: the backend and its tables, the start, the budget, the run, \
                   the stop rules, their count and their condition, none of which belong to another"
     )]
-    pub fn execute_result_counted(
+    pub fn execute_result_counted<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2594,11 +2804,11 @@ impl ExecutionAdapter {
                   the stop rules, their count and their condition, the probe and the pattern its \
                   states are matched against, none of which belong to another"
     )]
-    pub fn execute_result_probed(
+    pub fn execute_result_probed<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2641,11 +2851,11 @@ impl ExecutionAdapter {
         clippy::too_many_arguments,
         reason = "Self::execute_result_probed's inputs"
     )]
-    pub fn execute_result_marked(
+    pub fn execute_result_marked<'s>(
         &self,
         backend: &mut Backend,
         tables: &mut DefinitionTables,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
         run: ResultRun,
         stop: &StopRules,
@@ -2654,6 +2864,7 @@ impl ExecutionAdapter {
         probe: Option<RequestProbe<'_>>,
         matching: Option<&StateMatchRequest>,
     ) -> MarkedExecution {
+        let start = state.into();
         let unmarked = |execution| MarkedExecution {
             execution,
             marks: Vec::new(),
@@ -2683,7 +2894,7 @@ impl ExecutionAdapter {
             .and_then(|()| guards_order_free(requested, backend.capabilities()))
             .and_then(|()| {
                 with_definition(backend, |definition| {
-                    match uninhabited_variable(definition, &built.inhabitation, state) {
+                    match uninhabited_variable(definition, &built.inhabitation, start.state) {
                         Ok(None) => Ok(()),
                         Ok(Some(variable)) => {
                             Err(ExecutionAdapterFailure::UninhabitedVariable(variable))
@@ -2697,7 +2908,7 @@ impl ExecutionAdapter {
         }
         Self::result_once(
             backend,
-            state,
+            start,
             budget,
             (requested, self.reading_mode),
             condition,
@@ -2713,7 +2924,7 @@ impl ExecutionAdapter {
     )]
     fn result_once(
         backend: &mut Backend,
-        state: &Pattern,
+        start: RunStart<'_>,
         budget: ExecutionBudget,
         (requested, reading_mode): (Requested<'_>, ReadingModeArg),
         condition: Option<&mut dyn StopCondition>,
@@ -2721,7 +2932,7 @@ impl ExecutionAdapter {
         inhabitation: &Inhabitation,
         rewrites: &BTreeSet<String>,
     ) -> MarkedExecution {
-        let recorded = RecordedRun::of(backend, state);
+        let recorded = RecordedRun::of(backend, start.state);
         // The flags k-rust's facade converts the result, and so each mark, with.
         let asked = condition.is_some();
         let counted = requested.stop_count().is_some() || asked;
@@ -2730,7 +2941,7 @@ impl ExecutionAdapter {
         let outcome = match (condition, probe) {
             (None, None) => execute_with_watchdog(
                 backend,
-                state.clone(),
+                start,
                 budget,
                 requested,
                 reading_mode,
@@ -2738,7 +2949,7 @@ impl ExecutionAdapter {
             ),
             (Some(condition), None) => execute_with_watchdog(
                 backend,
-                state.clone(),
+                start,
                 budget,
                 requested,
                 reading_mode,
@@ -2749,7 +2960,7 @@ impl ExecutionAdapter {
                 let mut recording = Recording::new(probe, counted, asked);
                 let outcome = execute_with_watchdog(
                     backend,
-                    state.clone(),
+                    start,
                     budget,
                     requested,
                     reading_mode,
@@ -2859,14 +3070,7 @@ impl ExecutionAdapter {
                         .leaves
                         .iter()
                         .map(|leaf| {
-                            leaf_feasibility(
-                                definition,
-                                solver,
-                                inhabitation,
-                                &leaf.state,
-                                &undecided,
-                            )
-                            .map_err(host_stack_refused)
+                            read_feasibility(definition, solver, inhabitation, leaf, &undecided)
                         })
                         .collect::<Result<Vec<_>, _>>()
                 })
@@ -2895,17 +3099,17 @@ impl ExecutionAdapter {
     /// Execute once with every rewrite transition observed, retaining the states of each step:
     /// an observed path set without a work budget. An observation failure is returned
     /// separately from an execution failure.
-    pub fn execute_steps(
+    pub fn execute_steps<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<Result<SteppedExecution, StepRunFailure>, ExecutionAdapterFailure> {
         self.check_profile(backend)?;
-        let encoded = state.clone();
+        let start = state.into();
         let (inhabitation, ids, rewrites) = with_definition(backend, |definition| {
             let inhabitation = Inhabitation::of(definition);
-            match uninhabited_variable(definition, &inhabitation, state) {
+            match uninhabited_variable(definition, &inhabitation, start.state) {
                 Ok(None) => Ok((
                     inhabitation,
                     rewrite_ids(definition),
@@ -2919,10 +3123,10 @@ impl ExecutionAdapter {
             Ok(ids) => ids,
             Err(failure) => return Ok(Err(failure)),
         };
-        let recorded = RecordedRun::of(backend, state);
+        let recorded = RecordedRun::of(backend, start.state);
         let (result, timed_out) = execute_with_watchdog(
             backend,
-            encoded,
+            start,
             budget,
             STEPPED,
             self.reading_mode,
@@ -2950,16 +3154,17 @@ impl ExecutionAdapter {
                     recorded,
                 )?,
                 states: Vec::new(),
+                unwritable: Vec::new(),
             }));
         }
         let mut result = result;
-        let states = match result
+        let (states, unwritable): (Vec<_>, Vec<_>) = match result
             .leaves
             .iter_mut()
             .map(step_states)
             .collect::<Result<Vec<_>, _>>()
         {
-            Ok(states) => states,
+            Ok(states) => states.into_iter().unzip(),
             Err(failure) => return Ok(Err(failure)),
         };
         let undecided = Cell::new(0);
@@ -2970,8 +3175,7 @@ impl ExecutionAdapter {
                     .leaves
                     .iter()
                     .map(|leaf| {
-                        leaf_feasibility(definition, solver, &inhabitation, &leaf.state, &undecided)
-                            .map_err(host_stack_refused)
+                        read_feasibility(definition, solver, &inhabitation, leaf, &undecided)
                     })
                     .collect::<Result<Vec<_>, _>>()
             })
@@ -2987,23 +3191,27 @@ impl ExecutionAdapter {
             recorded,
         )?;
         adapted.facts.decider_smt_unknowns = undecided.get();
-        Ok(Ok(SteppedExecution { adapted, states }))
+        Ok(Ok(SteppedExecution {
+            adapted,
+            states,
+            unwritable,
+        }))
     }
 
     /// Executes the stepped run's path-set request without observation rules.
-    pub fn execute_unobserved(
+    pub fn execute_unobserved<'s>(
         &self,
         backend: &mut Backend,
-        state: &Pattern,
+        state: impl Into<RunStart<'s>>,
         budget: ExecutionBudget,
     ) -> Result<UnobservedExecution, ExecutionAdapterFailure> {
         self.check_profile(backend)?;
         let rewrites = with_definition(backend, |definition| Ok(rewrite_unique_ids(definition)))?;
-        let encoded = state.clone();
-        let recorded = RecordedRun::of(backend, state);
+        let start = state.into();
+        let recorded = RecordedRun::of(backend, start.state);
         let (result, timed_out) = execute_with_watchdog(
             backend,
-            encoded,
+            start,
             budget,
             STEPPED,
             self.reading_mode,
@@ -3043,6 +3251,7 @@ impl ExecutionAdapter {
                     branch: leaf.branch,
                     undefined_rule: UndefinedStepRule::of(halt, leaf.rule_id, leaf.rule_label),
                     contradicted_total: leaf.contradicted_total,
+                    unwritable: leaf.unwritable,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -3393,6 +3602,9 @@ fn adapt_marks(
                 HaltClass::from_output(last.reason) != HaltClass::ProbeMark
                     || last.depth != mark.leaf.depth
                     || last.state != mark.leaf.state
+                    // The last leaf listed is the mark's own, so it carries the same mark (two
+                    // values with no writing may share one KORE, so the state alone is no check).
+                    || last.unwritable != mark.leaf.unwritable
             })
         {
             return Err(violation());
@@ -3410,15 +3622,13 @@ fn adapt_marks(
                 let computed = bounded_analysis(|| {
                     let own = Cell::new(0);
                     let feasibility =
-                        leaf_feasibility(definition, solver, inhabitation, &mark.leaf.state, &own)
-                            .map_err(host_stack_refused)?;
+                        read_feasibility(definition, solver, inhabitation, &mark.leaf, &own)?;
                     let listed = Cell::new(0);
                     let leaves = mark
                         .leaves
                         .iter()
                         .map(|leaf| {
-                            leaf_feasibility(definition, solver, inhabitation, &leaf.state, &listed)
-                                .map_err(host_stack_refused)
+                            read_feasibility(definition, solver, inhabitation, leaf, &listed)
                         })
                         .collect::<Result<Vec<_>, _>>()?;
                     Ok::<_, ExecutionAdapterFailure>((
@@ -3992,7 +4202,7 @@ pub fn off_the_clock<R>(work: impl FnOnce() -> R) -> R {
 
 fn execute_with_watchdog(
     backend: &mut Backend,
-    state: Pattern,
+    start: RunStart<'_>,
     budget: ExecutionBudget,
     requested: Requested<'_>,
     reading_mode: ReadingModeArg,
@@ -4000,15 +4210,13 @@ fn execute_with_watchdog(
 ) -> Result<(KoreExecutionResult, bool), ExecutionAdapterFailure> {
     // The request starts at the start this side's definition admits, and passes the readings its
     // content rests on, which k-rust takes at the start and records on every leaf after it
-    // ([`admitted_start`], [`start_reading_args`]).
-    let start = with_definition(backend, |definition| {
-        admitted_start(definition, &state, reading_mode)
+    // ([`RunStart::admitted`], [`start_reading_args`]).
+    let (state, start_readings) = with_definition(backend, |definition| {
+        start
+            .admitted(definition, reading_mode)
             .map_err(|error| ExecutionAdapterFailure::InvalidState(error.to_string()))
     })?;
-    let (state, start_readings) = match start {
-        Some(start) => (start.pattern, start_reading_args(&start.content_readings)),
-        None => (state, Vec::new()),
-    };
+    let start_readings = start_reading_args(&start_readings);
     let token = CancellationToken::new();
     let fired = Arc::new(AtomicBool::new(false));
     // A zero budget has already expired; do not race the solver's entry poll against
@@ -4093,23 +4301,75 @@ fn execute_with_watchdog(
 ///
 /// Admission's refusal: a variable an initializer looks up that `state` does not bind, or, in
 /// a mode that does not read the evaluation, a start that cannot be built.
+///
+/// The readings `start` rests on ([`RunStart::readings`], those its assembly took) are the
+/// assembled start's own (k-rust `KompiledStart::content_readings`), which its admission keeps:
+/// the admission is that start written otherwise, so it rests on them as the start does.
 pub fn admitted_start(
     definition: &k_rust_backend::definition::BackendDefinition,
-    state: &Pattern,
+    start: RunStart<'_>,
     mode: ReadingModeArg,
 ) -> Result<Option<k_rust::kompile::AdmittedStart>, k_rust::kompile::ConfigurationError> {
-    let Pattern::Application { symbol, .. } = state else {
+    let Pattern::Application { symbol, .. } = start.state else {
         return Ok(None);
     };
     if definition.top_cell_initializer() != Some(symbol.name.as_str()) {
         return Ok(None);
     }
     k_rust::kompile::KompiledStart {
-        pattern: state.clone(),
-        content_readings: Vec::new(),
+        pattern: start.state.clone(),
+        content_readings: start.readings.to_vec(),
     }
     .admit(definition, mode.into())
     .map(Some)
+}
+
+/// The state a run or a search begins at and the readings it rests on as a whole, the readings
+/// it is the state it is only under: those the parses that assembled it took and those of the
+/// macro rules its expansion instantiated (k-rust `KompiledStart::content_readings`, at its
+/// root; kink-corpus `InputAssembler::assemble`, a test's `start_readings`). A state no parse
+/// gave (a state a run reached, a KORE state a case gives) rests on none, and converts from its
+/// pattern ([`From<&Pattern>`]). A test's start converts from its pattern too, so a caller that
+/// runs a test passes [`Self::new`] with the test's readings: a start run without them is run
+/// under readings it records nowhere.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RunStart<'a> {
+    pub state: &'a Pattern,
+    pub readings: &'a [k_rust::kompile::ContentReading],
+}
+
+impl<'a> RunStart<'a> {
+    /// `state`, resting on `readings`.
+    #[must_use]
+    pub const fn new(state: &'a Pattern, readings: &'a [k_rust::kompile::ContentReading]) -> Self {
+        Self { state, readings }
+    }
+
+    /// The start a run of this state sends on `definition` in reading mode `mode`, and the
+    /// readings it passes ([`start_reading_args`]): an initializer application's admission with
+    /// its readings ([`admitted_start`]); every other state as given, with the readings it rests
+    /// on, since it is the state it is only under them however the definition reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`admitted_start`]'s.
+    pub fn admitted(
+        self,
+        definition: &k_rust_backend::definition::BackendDefinition,
+        mode: ReadingModeArg,
+    ) -> Result<(Pattern, Vec<k_rust::kompile::ContentReading>), k_rust::kompile::ConfigurationError>
+    {
+        Ok(match admitted_start(definition, self, mode)? {
+            Some(start) => (start.pattern, start.content_readings),
+            None => (self.state.clone(), self.readings.to_vec()),
+        })
+    }
+}
+
+impl<'a> From<&'a Pattern> for RunStart<'a> {
+    fn from(state: &'a Pattern) -> Self {
+        Self::new(state, &[])
+    }
 }
 
 /// The readings an admitted start's content rests on ([`admitted_start`],
@@ -4296,24 +4556,48 @@ fn rewrite_ids(
 
 /// The configuration sequence of `leaf`: the state before each committed rewrite, taken out of
 /// its observations (which only this sequence consumes), then the leaf's own state; every
-/// reported id must equal its branch entry.
-fn step_states(leaf: &mut KoreExecutionLeaf) -> Result<Vec<Pattern>, StepRunFailure> {
+/// reported id must equal its branch entry. Beside it, in the same shape, k-rust's `unwritable`
+/// mark of each state: a rewrite's `beforeUnwritable`, the leaf's own mark for the last. A
+/// rewrite's `afterUnwritable` marks the next state too: the sequence reads that state as the
+/// step's after, so a mark of the step's own after bears on it.
+///
+/// Nothing else of an event is read: a transition's `after` (the next state is the next
+/// rewrite's `before`, or the leaf's state), its `bindings` and `introducedPredicates`, and
+/// every evaluation event are dropped unread, so no value with no writing is read from them.
+fn step_states(
+    leaf: &mut KoreExecutionLeaf,
+) -> Result<(Vec<Pattern>, Vec<Option<UnwritableOutput>>), StepRunFailure> {
     let mut reported = Vec::new();
     let mut states = Vec::new();
+    let mut marks: Vec<Option<UnwritableOutput>> = Vec::new();
+    // The mark of the last rewrite's after, which the next state takes.
+    let mut after_mark = None;
     for event in std::mem::take(&mut leaf.observations) {
-        if let ObservationEventOutput::Transition {
-            id, class, before, ..
-        } = event
-        {
-            match class {
+        match event {
+            ObservationEventOutput::Transition {
+                id,
+                class,
+                rule_label: _,
+                bindings: _,
+                introduced_predicates: _,
+                before,
+                after: _,
+                effects: _,
+                before_unwritable,
+                after_unwritable,
+            } => match class {
                 TransitionClassOutput::Rewrite => {
                     reported.push(id);
                     states.push(before);
+                    marks.push(before_unwritable.or(after_mark.take()));
+                    after_mark = after_unwritable;
                 }
                 TransitionClassOutput::Remainder | TransitionClassOutput::Claim => {
                     return Err(StepRunFailure::Unobservable);
                 }
-            }
+            },
+            ObservationEventOutput::Evaluation { .. }
+            | ObservationEventOutput::Uncommitted { .. } => {}
         }
     }
     if leaf
@@ -4328,7 +4612,8 @@ fn step_states(leaf: &mut KoreExecutionLeaf) -> Result<Vec<Pattern>, StepRunFail
     }
     // The leaf keeps its state as its branch's end; the sequence's last configuration is a copy.
     states.push(leaf.state.clone());
-    Ok(states)
+    marks.push(leaf.unwritable.clone().or(after_mark));
+    Ok((states, marks))
 }
 
 /// Runs `operation` on the definition of `backend`'s default module.
@@ -4362,6 +4647,23 @@ fn host_stack_refused(refused: k_rust_backend::nesting::SegmentRefused) -> Execu
     ExecutionAdapterFailure::Backend(format!("leaf feasibility: {refused}"))
 }
 
+/// The feasibility of `leaf`'s state ([`leaf_feasibility`]), or `Unknown` without a question
+/// where k-rust marks the state `unwritable` ([`unwritable_reason`]): its KORE states another
+/// value, so an answer of the solver about that KORE is no answer about the state.
+fn read_feasibility(
+    definition: &k_rust_backend::definition::BackendDefinition,
+    solver: &dyn k_rust_backend::smt::SmtSolver,
+    inhabitation: &Inhabitation,
+    leaf: &KoreExecutionLeaf,
+    undecided: &Cell<usize>,
+) -> Result<LeafFeasibility, ExecutionAdapterFailure> {
+    if leaf.unwritable.is_some() {
+        return Ok(LeafFeasibility::Unknown);
+    }
+    leaf_feasibility(definition, solver, inhabitation, &leaf.state, undecided)
+        .map_err(host_stack_refused)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -4374,7 +4676,10 @@ mod tests {
             SolverProfile::BUILD == SolverProfile::Z3,
             k_rust::backend::z3_version().is_some()
         );
-        assert_eq!(k_rust::Z3_INFERENCE, k_rust::backend::z3_version().is_some());
+        assert_eq!(
+            k_rust::Z3_INFERENCE,
+            k_rust::backend::z3_version().is_some()
+        );
         #[cfg(feature = "z3")]
         assert_eq!(SolverProfile::BUILD, SolverProfile::Z3);
         #[cfg(not(feature = "z3"))]
@@ -4475,6 +4780,7 @@ mod tests {
             observations: Vec::new(),
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         let adapted = |readings| {
             AdaptedLeaf::of(leaf(readings), HaltClass::Stuck, LeafFeasibility::Unknown).unwrap()
@@ -4492,9 +4798,11 @@ mod tests {
         assert_eq!(
             open.cause,
             Some(SearchFailureOutput::OpenPoint {
-                parameter: "int-pow-negative".to_owned(),
+                parameter: Some("int-pow-negative".to_owned()),
+                parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             })
         );
         assert_eq!(
@@ -4513,6 +4821,83 @@ mod tests {
         )
         .unwrap();
         assert_eq!(probe.halt, HaltClass::ProbeMark);
+    }
+
+    /// A leaf whose path took readings that are not decided of two parameters is open at both:
+    /// its cause names the two points under `parameters`, in the registry's row order
+    /// (`int-pow-negative`'s row before `hookless-token-literal`'s), whatever the order the leaf
+    /// lists them in, and no `parameter`; a leaf of one of them names it alone under `parameter`.
+    #[test]
+    fn a_leaf_with_readings_not_decided_of_two_parameters_names_both() {
+        let reading = |parameter: &str, reading: &str| ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        };
+        let leaf = |readings: Vec<ReadingOutput>| KoreExecutionLeaf {
+            state: Pattern::Application {
+                symbol: Symbol {
+                    name: "Lblunit".into(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            },
+            diagnostics: Vec::new(),
+            readings,
+            picks: Vec::new(),
+            candidates: None,
+            remainder: None,
+            depth: 1,
+            reason: HaltReasonOutput::Stuck,
+            rule_id: None,
+            rule_label: None,
+            contradicted_total: None,
+            cause: None,
+            detail: None,
+            trace: Vec::new(),
+            branch: Vec::new(),
+            effects: Vec::new(),
+            observations: Vec::new(),
+            stops: None,
+            arrivals: None,
+            unwritable: None,
+        };
+        let adapted = |readings| {
+            AdaptedLeaf::of(leaf(readings), HaltClass::Stuck, LeafFeasibility::Unknown).unwrap()
+        };
+        let both = adapted(vec![
+            reading("hookless-token-literal", "unconstrained"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(both.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            both.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: None,
+                parameters: Some(vec![
+                    "int-pow-negative".to_owned(),
+                    "hookless-token-literal".to_owned()
+                ]),
+                rule: None,
+                term: None,
+                at: None,
+            })
+        );
+        // The contrast: the same leaf with one of the two readings decided names the other alone.
+        let one = adapted(vec![
+            reading("hookless-token-literal", "distinct-elements"),
+            reading("int-pow-negative", "rest"),
+        ]);
+        assert_eq!(one.halt, HaltClass::Indeterminate);
+        assert_eq!(
+            one.cause,
+            Some(SearchFailureOutput::OpenPoint {
+                parameter: Some("int-pow-negative".to_owned()),
+                parameters: None,
+                rule: None,
+                term: None,
+                at: None,
+            })
+        );
     }
 
     /// A run's watchdog expires once its budget has passed on its clock: the time this thread
@@ -4630,6 +5015,8 @@ mod tests {
             before,
             after: state.clone(),
             effects: Vec::new(),
+            before_unwritable: None,
+            after_unwritable: None,
         };
         let mut leaf = KoreExecutionLeaf {
             state: state.clone(),
@@ -4651,6 +5038,7 @@ mod tests {
             observations: vec![event(TransitionClassOutput::Remainder, state.clone())],
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         assert_eq!(step_states(&mut leaf), Err(StepRunFailure::Unobservable));
         leaf.observations = vec![event(TransitionClassOutput::Rewrite, state.clone())];
@@ -4660,8 +5048,69 @@ mod tests {
         // taken out of the leaf.
         leaf.branch[0] = id.clone();
         leaf.observations = vec![event(TransitionClassOutput::Rewrite, before.clone())];
-        assert_eq!(step_states(&mut leaf), Ok(vec![before, state]));
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((vec![before.clone(), state.clone()], vec![None, None]))
+        );
         assert!(leaf.observations.is_empty());
+        // EXECUNWRIT-2: a rewrite's `beforeUnwritable` marks its before; its `afterUnwritable`
+        // the next state, the step's after as the sequence reads it; the leaf's own mark the
+        // last. The states are the same KORE either way.
+        let mark = UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        };
+        let marked = |before_mark: bool, after_mark: bool| {
+            let ObservationEventOutput::Transition {
+                id,
+                class,
+                rule_label,
+                bindings,
+                introduced_predicates,
+                before,
+                after,
+                effects,
+                ..
+            } = event(TransitionClassOutput::Rewrite, before.clone())
+            else {
+                unreachable!("a transition")
+            };
+            ObservationEventOutput::Transition {
+                id,
+                class,
+                rule_label,
+                bindings,
+                introduced_predicates,
+                before,
+                after,
+                effects,
+                before_unwritable: before_mark.then(|| mark.clone()),
+                after_unwritable: after_mark.then(|| mark.clone()),
+            }
+        };
+        leaf.observations = vec![marked(true, false)];
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((
+                vec![before.clone(), state.clone()],
+                vec![Some(mark.clone()), None]
+            ))
+        );
+        leaf.observations = vec![marked(false, true)];
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((
+                vec![before.clone(), state.clone()],
+                vec![None, Some(mark.clone())]
+            ))
+        );
+        leaf.observations = vec![marked(false, false)];
+        leaf.unwritable = Some(mark.clone());
+        assert_eq!(
+            step_states(&mut leaf),
+            Ok((vec![before, state], vec![None, Some(mark)]))
+        );
     }
 
     #[test]
@@ -5315,6 +5764,7 @@ mod tests {
             label: Some(name.to_owned()),
             diagnostics: Vec::new(),
             readings: Vec::new(),
+            unwritable: None,
         };
         let leaf = |reason, candidates| KoreExecutionLeaf {
             state: constant("Lblunit"),
@@ -5336,6 +5786,7 @@ mod tests {
             observations: Vec::new(),
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         let result = |leaf, passed_stops| KoreExecutionResult {
             modality: ResultModalityOutput::StateSet,
@@ -5418,8 +5869,39 @@ mod tests {
                 successor: constant("Lblnext"),
                 rule_id: "id-Lblnext".to_owned(),
                 label: Some("Lblnext".to_owned()),
+                unwritable: None,
             })
         );
+        // EXECUNWRIT: a mark k-rust puts on the proposed successor is carried on the proposal, so
+        // no reader takes its KORE for the successor; the leaf's own state stays as it was. A
+        // mark on the leaf's state is carried on the leaf, whose feasibility is then `Unknown`
+        // whatever was computed of its KORE. The unmarked cut point above carries neither.
+        let mark = || UnwritableOutput {
+            sort: "SortL{}".to_owned(),
+            role: CollectionRoleOutput::Unit,
+            entry: "kk:t794-collection-sort-keys".to_owned(),
+        };
+        assert_eq!(stopped.leaves()[0].unwritable, None);
+        assert_eq!(stopped.leaves()[0].feasibility, LeafFeasibility::Syntactic);
+        let mut successor_marked = cut();
+        if let Some([candidate]) = successor_marked.candidates.as_deref_mut() {
+            candidate.unwritable = Some(mark());
+        }
+        let marked = adapt(successor_marked, Vec::new(), &before).expect("a cut point");
+        let proposal = marked.leaves()[0].proposal.as_ref().expect("a proposal");
+        assert_eq!(proposal.unwritable, Some(mark()));
+        assert!(
+            proposal
+                .unwritable_successor()
+                .is_some_and(|why| why.contains("unwritable: kk:t794-collection-sort-keys"))
+        );
+        assert_eq!(marked.leaves()[0].unwritable, None);
+        assert_eq!(marked.leaves()[0].feasibility, LeafFeasibility::Syntactic);
+        let mut state_marked = cut();
+        state_marked.unwritable = Some(mark());
+        let marked = adapt(state_marked, Vec::new(), &before).expect("a cut point");
+        assert_eq!(marked.leaves()[0].unwritable, Some(mark()));
+        assert_eq!(marked.leaves()[0].feasibility, LeafFeasibility::Unknown);
         let ended = adapt(terminal(), Vec::new(), &after).expect("a requested terminal leaf");
         assert_eq!(ended.leaves()[0].halt, HaltClass::TerminalRule);
         assert_eq!(ended.leaves()[0].proposal, None);
@@ -5776,6 +6258,7 @@ mod tests {
             observations: Vec::new(),
             stops: None,
             arrivals: None,
+            unwritable: None,
         };
         let result = |leaves: Vec<KoreExecutionLeaf>| KoreExecutionResult {
             modality: ResultModalityOutput::PathSet,
@@ -6319,6 +6802,7 @@ mod tests {
                     undefined_rule: None,
                     contradicted_total: None,
                     proposal: None,
+                    unwritable: None,
                     probe: None,
                     readings: Vec::new(),
                 })

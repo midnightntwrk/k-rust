@@ -6,7 +6,7 @@ module = "C180-TIE-EMPTY-BESIDE-VALUE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
-An end reached at no model (KSHAPE2; the interim KK-EQ-NO-MODEL): sentences added to a text with no
+An end reached at no model (KSHAPE2; kk:t836-written-facts-no-denotation): sentences added to a text with no
 model leave it with none, and the shaped text adds no no-confusion, injectivity or one-value axiom
 here (each constructor's facts are written by hand); beside the marks only the no-junk axiom of the
 constructors' sort is new, which those constructors satisfy, so the inconsistency the argument names
@@ -25,15 +25,24 @@ in a model f(a) denotes both the empty set and b's element: the two sets are one
 is in one and not the other. No interpretation satisfies both, so the text has no model there
 (k-rust-a8's ruling, KDROWS3: tied equations' right sides are taken together, as axioms conjoin,
 never as a union).
+The ruling. The sentences :9 (a's one-value sentence), :10 (b's), :17 (e1) and :19 (e2) have no
+model on their own: this is kk:t836-written-facts-no-denotation's clause (a')
+(its reason (4)), a tie of one number at which one right side denotes nothing by its form and the
+other has an element by a written one-value sentence's at-least part, so that no apart axiom is
+needed. The derivation uses only those written sentences and the at-least parts of :9 and :10,
+which stand under both readings of kk:t400-ctor-functional (the constants carry no function{}(),
+so its test selects them); the constructor{}(), functional{}() and injective{}() marks, and the
+sentences the K-shaping adds, can only add sentences, which give no model to a set that has none.
+So the end rests on no reading and no decided default: no `defaults`.
 The end. The run reaches f(a) at d's one step (kk:t02-step-successors [ruling.kore]), so the
-end is no model. No settled entry rules this one: t128 rules an empty right side beside an owise
-sibling it restricts, not beside a tied one, and kk:t210-eq-several-owise and
-kk:t244-eq-many-valued-no-functional rule ties of element values. A no model that no settled
-entry names answers the interim, unsupported("KK-EQ-NO-MODEL") (k-rust-a8's ruling (a),
-2026-11-25), as two apart element values of one tie do.
+end is nomodel("kk:t836-written-facts-no-denotation"). t128 rules an empty right side beside an
+owise sibling it restricts, not beside a tied one, and kk:t210-eq-several-owise and
+kk:t244-eq-many-valued-no-functional rule ties of element values; t836 rules this tie.
+kore.k reaches this end since SINGLESB (rule t836-empty-tie-no-model, section 6's emptyAt); before
+it, it answered the interim unsupported("KK-EQ-NO-MODEL") under an expectation waiver.
 What this control tells. The tie's members are taken together: under their union, which kore.k
 took before KDROWS3, f(a) would be b's element and d would step to b, the end {b}.
 '''
 
 [[end]]
-unsupported = "KK-EQ-NO-MODEL"
+nomodel = ["kk:t836-written-facts-no-denotation"]

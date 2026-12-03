@@ -44,6 +44,7 @@ pub use manifest::{
     CAMPAIGN_MANIFEST_VERSION, CampaignManifest, ManifestError, ManifestInput, ManifestOperator,
     MultiManifestInput, OperatorId, campaign_manifest, campaign_manifest_multi,
     campaign_manifest_multi_with_budget, campaign_manifest_multi_with_options, same_admission,
+    with_start_readings,
 };
 pub use plan::{BudgetMutants, CampaignPlan, CampaignPlanError, campaign_plan};
 mod report;
@@ -80,10 +81,10 @@ pub use runner::{
     LeafCensus, MutantAdmission, MutantRefusal, MutantRun, MutantStage, MutantStarts,
     ONE_SIDED_VERSION, ObservedDifference, OneSided, OracleDeclaration, Outcome, Projection,
     RunNotes, RunOptions, RunRecording, RunStop, STOP_VERSION, SideRun, StateProjection, Stop,
-    Tally, TestCase, TestEvidence, ValuesRefusal, WorkBudget, claim_free_mutant, mutant_compiles,
-    observed_difference, observed_values, pattern_side, run_campaign, run_campaign_multi,
-    run_campaign_multi_ordered, run_campaign_multi_started, run_campaign_multi_with,
-    run_campaign_with, run_mutant_alone, slot_outcome, state_side, tally,
+    Tally, TestCase, TestEvidence, Ticket, TicketJudge, ValuesRefusal, WorkBudget,
+    claim_free_mutant, mutant_compiles, observed_difference, observed_values, pattern_side,
+    run_campaign, run_campaign_multi, run_campaign_multi_ordered, run_campaign_multi_started,
+    run_campaign_multi_with, run_campaign_with, run_mutant_alone, slot_outcome, state_side, tally,
 };
 
 /// Every cargo feature this crate declares, each with whether this build of the crate enabled

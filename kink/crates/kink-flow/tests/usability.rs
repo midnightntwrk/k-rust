@@ -85,6 +85,7 @@ fn search(manifest: &Path, mutations: &Path) -> Value {
             schedule: kink_campaign::ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     );
     assert!(ok, "{document:#}");
@@ -920,6 +921,7 @@ text = 'h(opaque(1), 2)'
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,
+                from: Vec::new(),
             },
         );
         assert!(ok, "{only:#}");
@@ -941,6 +943,7 @@ text = 'h(opaque(1), 2)'
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,
+                from: Vec::new(),
             },
         );
         assert_eq!(lines(&whole), [19, 20, 23, 24]);
@@ -967,6 +970,7 @@ text = 'h(opaque(1), 2)'
                 schedule: kink_campaign::ScheduleMode::FirstKill,
                 lock: None,
                 locked: false,
+                from: Vec::new(),
             },
         );
         assert_eq!(lines(&document), [19, 20, 21, 22, 23, 24]);

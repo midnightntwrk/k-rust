@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3934-floatnan3-rem-nan-operand.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c3686-floatnan2-min-nan-total's shape, with rm declared with hook{}("FLOAT.rem") at (F, F) : F,
+#   function{}() and no total{}(), as K's text declares %Float (domains.md:1567), with no one-value axiom.
+#   Constructors go and c of one argument, K-shaped; the one rewrite axiom go => c(rm(NaN, 3.0)), both
+#   operands \dv's of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value of rm(NaN, 3.0). kk:t809-float-rem-special-operands's point nan-operand (NaN %Float 3.0 is
+#   its example), with the readings nan-operand-nan (a NaN of the operands' format, which datum not named)
+#   and nan-operand-no-value; the registry decides nan-operand-nan (parameter float-rem-nan-operand). A
+#   sentence of the catalogue reads the point, so the declaration reading (k-rust-a8's ruling (a) of
+#   2026-12-01) is not taken here. The operands are of one format, so kk:t145-float-arith-two-formats is
+#   not met.
+#   The end per reading. Under nan-operand-nan rm(NaN, 3.0) is one Float, a NaN no sentence names: c's
+#   argument is that element, written as the application (kore.k's hNaNAny, the unnamed application), c is
+#   a constructor and nothing applies to c-terms: {c(rm(NaN, 3.0))}, 3.0 written as kore.k spells its
+#   datum of binary64 (c1560's convention). Under nan-operand-no-value go's right side denotes nothing
+#   (kk:t10-fn-innermost): under kk:t03-applied-rule-blocks's applied-blocks no state is final, {}; under
+#   undefined-rhs-does-not-block {go}. The end is open on t809 and t03; under the decided defaults it is
+#   the one below.
+#   What this control tells. Before lane FLOATNAN3 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
+#   t809-nan-operand-no-value-taken the run gives {}.
+
+[inputs]
+DEF = { "$file" = "c3934-floatnan3-rem-nan-operand.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3934-FLOATNAN3-REM-NAN-OPERAND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrm\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

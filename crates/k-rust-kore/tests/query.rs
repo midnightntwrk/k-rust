@@ -131,7 +131,7 @@ mod cell_collection {
     //! keyed by `<id>`) and t261-cell-nojunk-finite/kore.txt:4, 20, 30, 32, 36, 38 (a Set
     //! collection of `<x>`), each copied whole with the declarations of the sorts they name.
 
-    use k_rust_kore::kore::ast::{Definition, Sentence, Sort};
+    use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
     use k_rust_kore::kore::parser::parse_definition;
     use k_rust_kore::kore::query::{
         CellCollectionHook, cell_collection_key_equations, cell_collection_parts,
@@ -403,6 +403,48 @@ mod cell_collection {
         assert_eq!(hooks.as_array().unwrap().len(), 4);
         assert_eq!(hooks[1]["sort"], "MAP.Map");
         assert_eq!(hooks[2]["element"], "RANGEMAP.elementRng");
+    }
+
+    /// kk:t794-collection-sort-keys: the `element{}()` key states no sentence of its own, so the
+    /// collection's element is a symbol hooked with the element's hook. With the hook taken off
+    /// the symbol the key names, no symbol is the element and the sort is no cell collection's;
+    /// with a copy of the hooked symbol under another name beside it, that copy is the element
+    /// and the test passes again.
+    #[test]
+    fn the_element_is_the_symbol_hooked_with_the_elements_hook() {
+        let element = names(
+            cell_collection_parts(&set(), "SortXCellSet")
+                .unwrap()
+                .element
+                .map(|element| element.sentence.clone()),
+        )
+        .remove(0);
+        let hooked = symbol(&mut set(), &element).clone();
+        let mut unhooked = set();
+        if let Sentence::SymbolDeclaration {
+            hooked, attributes, ..
+        } = symbol(&mut unhooked, &element)
+        {
+            *hooked = false;
+            attributes.0.retain(|attribute| {
+                !matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "hook")
+            });
+        }
+        let parts = cell_collection_parts(&unhooked, "SortXCellSet").unwrap();
+        assert!(parts.element.is_none() && parts.instances.is_empty());
+        assert!(!cell_collection_sort(&unhooked, "SortXCellSet"));
+
+        let mut renamed = hooked;
+        if let Sentence::SymbolDeclaration { symbol, .. } = &mut renamed {
+            symbol.name = "LblPlayedElement".to_owned();
+        }
+        unhooked.modules[0].sentences.push(renamed);
+        let parts = cell_collection_parts(&unhooked, "SortXCellSet").unwrap();
+        assert_eq!(
+            names(parts.element.map(|element| element.sentence.clone())),
+            ["LblPlayedElement"]
+        );
+        assert!(cell_collection_sort(&unhooked, "SortXCellSet"));
     }
 }
 

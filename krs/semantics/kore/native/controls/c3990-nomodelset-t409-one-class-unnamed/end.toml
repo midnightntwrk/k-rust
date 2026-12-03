@@ -1,0 +1,65 @@
+# The end the native kore.k must give the control c3990-nomodelset-t409-one-class-unnamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3990-NOMODELSET-T409-ONE-CLASS-UNNAMED"
+argument = '''
+Text K-shaped as native/controls/c129-t409-nomodel-ids-differ's is (kompileShape's marks,
+no-confusion and no-junk axioms); the derivation below uses only the hand-written sentences, which
+the shaped text keeps. An end reached at no model: sentences added to a text with no model leave it
+with none, and beside the marks only the no-junk axiom of the constructors' sort (:34) is new, which
+those constructors satisfy, so the inconsistency the argument names is still the one the run meets.
+The text (a bare line number is a line of c3990-nomodelset-t409-one-class-unnamed.kore): at the one
+sort SortS{}, constants a, b, d and e, each denoting exactly one element (:11-14), no two sharing
+one (:16-21); f and g function symbols (:8, :9). :23 is f's one-value sentence at every argument K0
+(introduction-to-matching-logic.tex:960-964: f(K0) has exactly one element). e1 (:25), f(X0) =
+\and(\bottom, \top) where X0 is a, with priority{}("-1"); e2 (:27), f(X0) = b where X0 is a, with no
+priority mark; g1 and g2 (:29, :30), g(X0) = a and g(X0) = e where X0 is a, each with owise{}(); the
+rewrite axioms d => f(a) (:32) and b => g(a) (:33). The start is d.
+The point. e1's priority attribute's string is not one or more digits only:
+kk:t409-priority-not-numeral's form, and e2 (50, kk:t12-eq-priority-owise [ruling.kore]: neither
+mark, 50) has e1's premise, so it bears at f(a), which the run reaches at d's one step. The registry
+decides it (parameter priority-not-a-numeral, policy nonnegative-numeral-else-unstated, which picks
+unstated at "-1"; KDROWS3, k-rust-a8's ruling (A)): e1 has a natural number no sentence names, fixed
+by each interpretation, and the run takes one number of each class of its order against e2's 50.
+Below 50. e1 restricts e2 at a (t12's priority restriction), so the equation axioms state that f(a)
+denotes nothing: e1's right side denotes nothing by its own form (kk:t128-eq-rhs-bottom). :23 at
+K0 = a's element gives f(a) exactly one element. No set is both: kk:t836-written-facts-no-denotation,
+clause (c), "a right side that denotes nothing beside a written one-value sentence". The run reaches
+f(a) at d: no model, stated by t836.
+At 50. Neither equation restricts the other; both hold at a, so f(a) is the empty set by e1 and b's
+set by e2, which :12 (b's at-least part) gives an element: no set is both empty and non-empty, t836's
+clause (a') ("two such equations one of which states the application to denote nothing by its right
+side's form while a written one-value sentence gives the other an element"; reason (4a')). The run
+reaches f(a) at d: no model, stated by t836.
+Above 50. e2 restricts e1 at a, so f(a) = b, one element, as :23 asks. d steps to b
+(kk:t02-step-successors's conventions), and b steps by b => g(a). g1 and g2 both have 200 and are not
+ordered between themselves; both premises hold at a, so each states its right side there
+(kk:t11-eq-applies), g(a) = a and g(a) = e, two elements (:11, :14, :18). "Two [owise] equations that
+both apply at an argument state both their right sides there, so a text whose [owise] equations
+disagree where both apply has no model there" (kk:t210-eq-several-owise [ruling], settled), and the
+two are equations of one number that both apply and state two values the text makes apart (:18),
+t836's clause (a). The run reaches g(a) at b: no model, ruled by both, {t210, t836} (k-rust-a8's
+ruling of 2026-12-02, SINGLESB2, superseding its ruling of 2026-12-01 that named t210 alone).
+f(a) has a model's value b here, so no fact at f(a) bears at the point this run reaches.
+The end. Every class ends in no model, so no interpretation of any number is a model (rule
+t409-unstated-ends), and each class's entry is a reason that alone suffices for its
+interpretations. By k-rust-a8's ruling of 2026-12-01 (NOMODELSET) the end is nomodel of the union of
+the classes' ids, compared as a set: {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}.
+What kore.k reaches. kore.k names t210 and t836 at the owise tie above 50 (rule
+[t210-owise-tie-no-model], SINGLESB3), and since SINGLESB t836 below 50 (rule [t836-empty-beside-written-one-value]) and at 50 (rule
+[t836-empty-tie-no-model]), section 6's emptyAt, so it reaches this end. Before SINGLESB the two
+classes at and below 50 had no id and the run answered the interim KK-EQ-NO-MODEL under a
+native/FLOW.toml expectation waiver.
+What this control kills. Each of the two SINGLESB rules removed leaves one class unnamed, and the
+run answers the interim KK-EQ-NO-MODEL: a ticket, not a kill (their killers by value are
+native/controls/c4460 and c4461). The mutation nomodel-some-settled-id-answers, its killer before
+SINGLESB, now meets a settled id in every class here and answers this end: a survivor that needs a
+killer with one class still unnamed (c129-t409-nomodel-ids-differ, its killer before NOMODELSET, is
+the same). Before SINGLESB3 the class above 50 named t210 alone, so that mutation's answer differed
+from this end by meaning; since SINGLESB3 it names t836 beside t210 there too.
+'''
+
+[[end]]
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]
+defaults = {priority-not-a-numeral = "unstated"}

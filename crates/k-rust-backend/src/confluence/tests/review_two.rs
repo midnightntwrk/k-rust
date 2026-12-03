@@ -836,3 +836,61 @@ fn the_self_pair_brute_force_sees_a_disjunction_read_as_reading_nothing() {
         "no failure with a disjunctive right-hand side read as reading nothing"
     );
 }
+
+/// The base and step equations of a fold over a set, `sz(.Set) = mk(0)` and
+/// `sz(SetItem(X) S) = mk(1)`: their root pair is unified and has no overlap, since the empty
+/// set holds no item and `SetItem(X) S` at least one (kk:t34-collection-values [ruling.kore]
+/// (2)(c)), so the check reports nothing. The contrast differs only in the base's pattern, an
+/// element and a rest in place of the unit: the two patterns' items may meet, which the
+/// unifier does not decide, and the pair is reported as an unresolved collection.
+#[test]
+fn a_set_fold_base_and_step_do_not_overlap() {
+    let fold = |base: &str| {
+        let declarations = format!(
+            "{} symbol sz{{}}(SortC{{}}) : SortS{{}} [function{{}}()]",
+            collection("set", &["SortInt{}"])
+        );
+        load(
+            &declarations,
+            &[
+                equation(
+                    "sz",
+                    &["SortC{}"],
+                    "SortS{}",
+                    &[base.into()],
+                    &format!(r#"mk{{}}({})"#, int(0)),
+                    r"\top{R}()",
+                ),
+                equation(
+                    "sz",
+                    &["SortC{}"],
+                    "SortS{}",
+                    &["cConcat{}(cItem{}(VarX:SortInt{}), VarS:SortC{})".into()],
+                    &format!(r#"mk{{}}({})"#, int(1)),
+                    r"\top{R}()",
+                ),
+            ],
+        )
+        .value_claims_in_scope(crate::confluence::CheckScope::All)
+    };
+    // The one candidate pair is the base against the step; the only overlap is the step's
+    // self pair (its set pattern matches in several ways), which joins since `mk(1)` reads no
+    // variable the matching chooses.
+    let claims = fold("cUnit{}()");
+    let counts = claims.counts();
+    assert_eq!(
+        (counts.pairs, counts.overlaps, counts.several_matches),
+        (1, 1, 1),
+        "{counts:?}"
+    );
+    assert!(claims.unjoined().is_empty(), "{:?}", claims.unjoined());
+    let contrast = fold("cConcat{}(cItem{}(VarY:SortInt{}), VarT:SortC{})");
+    assert!(
+        contrast
+            .unjoined()
+            .iter()
+            .any(|pair| pair.reason == UnjoinedReason::Unresolved(UnresolvedShape::Collection)),
+        "{:?}",
+        contrast.unjoined()
+    );
+}

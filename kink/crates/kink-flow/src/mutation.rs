@@ -327,6 +327,33 @@ pub enum EditAction {
 }
 
 impl MutationList {
+    /// The identity of the list as written, as a run's verdicts read it: the SHA-256 of each
+    /// written mutation's id and every input its resolution reads ([`crate::memo::mutation_entry`]),
+    /// then each generated grammar set's id and the forms it names, in list order. A mutation's
+    /// prose, `expect` and `pending` marker are not in it: none enters a row of the lock. Two
+    /// runs of one list on one admitted specification judge the same mutations, the generated
+    /// ones included, so a run of `--only` records it (`selection.list_sha256`) and `run --from`
+    /// refuses to compose the lock from runs of different lists ([`crate::compose`]).
+    #[must_use]
+    pub fn identity_sha256(&self) -> String {
+        let value = serde_json::json!({
+            "mutations": self
+                .mutations
+                .iter()
+                .map(|mutation| serde_json::json!([
+                    mutation.id,
+                    crate::memo::mutation_entry(mutation),
+                ]))
+                .collect::<Vec<_>>(),
+            "grammar_sets": self
+                .grammar_sets
+                .iter()
+                .map(|set| serde_json::json!([set.id, set.set.value()]))
+                .collect::<Vec<_>>(),
+        });
+        sha256(value.to_string().as_bytes()).to_string()
+    }
+
     /// Read and decode the mutation list at `path`: a file is one list whose ids are as written;
     /// a directory is a mutations directory ([`Self::read_directory`]).
     pub fn read(path: &Path) -> Result<Self, ManifestError> {

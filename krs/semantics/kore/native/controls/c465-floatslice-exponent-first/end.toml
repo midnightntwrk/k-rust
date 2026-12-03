@@ -24,12 +24,34 @@ of that form either, and neither of t90's readings (productions, prose-form) adm
 sentences that could give a value are those of the K text of the sort, as the readings take them,
 and neither reading gives this one a value. So abs's argument has no value any entry states, and
 abs's value there is stated by no sentence either.
-The end: the interim answer of the hook slices (native/HOOK-PLAN.md section 4 (a)): a hook applied
-at a \dv whose string is no literal of its hooked sort answers its ticket, KK-WAVE0-S2-HOOK-LIT
-(native/TICKETS.toml), and no host operation is applied. No catalogue end is stated for this point,
-so the ticket stands until one is. The e is the string's first character, so no mantissa is cut
-before it.
+The e is the string's first character, so no mantissa is cut before it.
+Whether the text is valid is kk:t815-dv-outside-domain's open point (case (a), a FLOAT.Float \dv
+outside every reading's literal language). Under its reading not-valid the text is refused naming
+t815. Under no-sentence it is valid, the \dv a pattern only the text's sentences constrain, the
+hook's application held as itself (no host operation applies), and the result restriction asks the
+result's one value (kk:t02-step-successors [ruling.kore] (3)), which no sentence states: the
+one value of a \dv the text leaves unconstrained, where the text determines no finals list, the end
+undetermined naming kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3), as at
+c44-h1-bool-not-literal. Write D for the \dv: no sentence but the rewrite axiom writes it, and t405
+gives Float no sentence that F has no other element ((12)), so across the models D denotes none,
+one or several elements of F. D empty: abs(D) and the result denote nothing (pointwise extension);
+under kk:t03-applied-rule-blocks's applied-blocks go has no successor and is not final, the finals
+[], and under undefined-rhs-does-not-block go is final, [go]. D one element: abs's one-value axiom
+holds at elements, so the result is one element, apart from go and final, the finals [c(abs(D))].
+D two floats of different magnitudes, f1 and f2: the result denotes {c(|f1|), c(|f2|)}, and two
+models alike in every symbol's interpretation, go stepping to c(|f1|) alone in one and to c(|f2|)
+alone in the other, satisfy every sentence, with finals {c(|f1|)} and {c(|f2|)}, while every
+pattern without \next, \rewrites or \mu denotes one set in both (t423 (7)'s pair). No reading of
+t03 fixes a list (the single test, a8 2026-11-30), and t423 (7) rules that no other form holds.
+kore.k answers the default end there (rule t423-held-dv-undetermined, section 5a, L3COND). The
+readings part, so the strict end is t815's
+open point; the registry decides no-sentence (row dv-outside-domain), the [default_end] below
+(KDADDLIT; before it kore.k answered KK-WAVE0-S2-HOOK-LIT here).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-HOOK-LIT"
+open = "kk:t815-dv-outside-domain"
+
+[default_end]
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
+defaults = { dv-outside-domain = "no-sentence" }

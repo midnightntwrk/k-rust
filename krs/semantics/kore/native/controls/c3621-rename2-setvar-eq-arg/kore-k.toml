@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3621-rename2-setvar-eq-arg.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sort S, constants a and c, f a function of one argument from S to S; written sentences state
+#   that a and c have one value each. The one equation is f(@X) = c(), @X a set variable of S. The start is
+#   f(a).
+#   No model. A sentence with a set variable states its two sides equal at every assignment of a set of
+#   elements of the variable's sort, the empty set among them (kk:t91-set-variable-lemmas, settled). At
+#   @X the empty set, f(@X) is f applied to the empty set, which denotes nothing (a symbol applied to the
+#   empty set is empty; kk:t308-rule-rhs-bottom-inside [ruling] (1), settled, with kk:t10-fn-innermost (2),
+#   settled), and c() denotes at least one element in every model of the text: the text writes c's
+#   functional axiom, \exists V. V = c() (its second axiom), which states that some element equals c(),
+#   and that written sentence is the premise of the lower bound. It holds in every model whatever the
+#   attributes say (c carries none, so no reading of an attribute is needed here, the constructor
+#   attribute's lower bound of kk:t396-ctor-attribute-alone (5) among them). \equals of two patterns
+#   that denote different sets denotes nothing (introduction-to-matching-logic.tex:882-883, as
+#   kk:t191-eq-rhs-unbound-var [ruling.kore] quotes it), so the equation does not hold at that
+#   assignment, in any model: the text has no model. No open point is met (t91, t308 and t10 are settled; t396's open points, no junk and
+#   equated constructors, are not met), so the end is no model whatever is started:
+#   nomodel("kk:t91-set-variable-lemmas").
+#   What kore.k reaches. Since SINGLESA3 its whole-text check at the empty set (rule
+#   [t91-set-variable-empty]) finds the equation false there and answers this no model before the start is
+#   read. Before, it evaluated f(a) by the equation, whose argument pattern @X is no term the matcher
+#   reads, and answered the form ticket of a set variable, KK-WAVE0-S2-SETVAR (formTicket), under a
+#   FLOW.toml waiver. A reader that read @X as an element variable would end at {c}, and one that read it
+#   at its non-empty sets only would too.
+
+[inputs]
+DEF = { "$file" = "c3621-rename2-setvar-eq-arg.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3621-RENAME2-SETVAR-EQ-ARG"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t91-set-variable-lemmas\\\"\",\"String\")))" } }]

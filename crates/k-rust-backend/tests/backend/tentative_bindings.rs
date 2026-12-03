@@ -13,7 +13,7 @@ use k_rust_backend::{
 };
 use k_rust_kore::kore::parser::parse_definition;
 
-use crate::support::{internal_term, unstopped::simplify_with_solver};
+use crate::support::{internal_term, unstopped::simplify_with_solver, with_constructor_axioms};
 
 /// `cat` is a total commutative function without equations.
 /// - `lookcv((cat(K, J) |-> val(J, V)) _)` is `V`, else 0 (`owise`): the key binds `J`, the
@@ -81,8 +81,11 @@ const DEFINITION: &str = r#"[] module MAIN
     ) [label{}("reqcv-absent"), owise{}()]
 endmodule []"#;
 
+/// [`DEFINITION`] with kompile's injectivity sentence for `val`
+/// (`support::with_constructor_axioms`): the elements' match decomposes `val` by it.
 fn definition() -> BackendDefinition {
-    let syntax = parse_definition(DEFINITION).expect("the definition parses");
+    let syntax =
+        with_constructor_axioms(parse_definition(DEFINITION).expect("the definition parses"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
 }
 

@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c3598-param3-t454-size-mint-instance (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3598-PARAM3-T454-SIZE-MINT-INSTANCE"
+argument = '''
+PARAM3: LIST.sizeMInt at instances of a declaration with one sort parameter, as the library declares
+it (domains.md:1040: {Width} MInt{Width} ::= size(List)).
+The text: c3597's, with q of two places, M{Sort64} and M{Sort8}; Sort8 and Sort64 each declared with
+nat{}() holding the numeral its name ends with. sz{W} is hooked LIST.sizeMInt at (L) : M{W},
+function{}() and not total. No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The instances. A declaration with sort parameters is one symbol per instance, the symbol a declaration
+without sort parameters at the instance's sorts is (kk:t454-sort-parametric-hook-signature (1)), and
+t405 [ruling.kore] (2)'s test is passed or failed by each instance at its sorts (t454 [ruling.kore]
+(2), settled). sz{Sort64} and sz{Sort8} are (L) : M{Sort64} and (L) : M{Sort8}: the MInt place a sort
+M{X} of the sort hooked MINT.MInt (t454 (4)), the list place a sort of the hook's domain, so each
+instance passes, and K's text states LIST.sizeMInt there, one operation per instance; they are two
+symbols, as c3597's sz is the first's form at Sort8.
+The widths. No MInt literal is written; each sort's name and nat write one numeral, 64 and 8, so
+every reading of kk:t800-mint-kore-width's point gives one width (its (4)): no default is leaned on.
+The width is the instance's result sort's: no argument is an MInt.
+Let L12 be cat(el(k(1)), el(k(2))) and L123 be cat(el(k(1)), cat(el(k(2)), el(k(3)))), the sequences
+k(1), k(2) and k(1), k(2), k(3) (kk:t34-collection-values).
+The start is q(sz{Sort64}(L12), sz{Sort8}(L123)).
+The values. kk:t456-list-mint-variants-off-range (4), stated under every reading: where size(L) <=
+2^W - 1, size(L) at MInt{W} is the machine integer of W bits whose unsigned value is the number of
+elements of L (domains.md:1031-1036):
+- sz{Sort64}(L12): 2 <= 2^64 - 1, the machine integer of 64 bits whose unsigned value is 2, the
+  literal 2p64 (0 <= 2 < 2^63: kk:t427-mint-literal-width (2), under every reading of its point);
+- sz{Sort8}(L123): 3 <= 255, the machine integer of 8 bits whose unsigned value is 3, 3p8.
+Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and q at values is
+one element, a constructor term.
+The end. One final, q(2p64, 3p8); no rewrite axiom, so the run ends at the start's value. The end is
+settled with no default. Were the instances not read, kore.k would answer KK-WAVE0-S2-PARAM (before
+PARAM3).
+'''
+
+[[end]]
+finals = ['Lblq{}(\dv{SortM{Sort64{}}}("2p64"), \dv{SortM{Sort8{}}}("3p8"))']

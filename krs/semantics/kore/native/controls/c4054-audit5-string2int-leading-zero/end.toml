@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c4054-audit5-string2int-leading-zero (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4054-AUDIT5-STRING2INT-LEADING-ZERO"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2i
+declared with hook{}("STRING.string2int") at (T) : N, function{}() and no total{}(); constructors go
+and c of one argument at N, with their one-value and apart axioms written by hand; and the one
+rewrite axiom go => c(s2i("07")). The run starts at go. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort hooks, and s2i passes t405
+(2)'s test at the sort K's text states its hook at, String2Int (String) : Int (domains.md:1834).
+The value. "07" is a nonempty sequence of digits with no sign, a string of INT's syntax
+(domains.md:1820-1822), and String2Int of such a string is the integer it writes in base ten
+(kk:t466-string-int-conversions-off-syntax (2)). In base ten a leading zero adds nothing: "07" and
+"7" write one integer (kk:t405-hook-attribute reason (11) and [ruling.kore] (3), which give "02" and
+"2" one value), so s2i("07") = 7 under every reading. t466 (9)'s point is the zeros Int2String
+writes, not those String2Int reads, and no point of t466 (5) to (8) is met.
+So go steps to c(7), a c-term, which no rule rewrites: under the defaults below the end is that one
+final (kk:t06-final-configuration).
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}(). Under t400's one-value, the registry's decided default (constructor-term-value-count),
+c's written one-value axiom is stated (t400 [ruling.kore] (1), (4)); under
+kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(7): it may
+denote two elements v1 and v2, and go's step, which the rule writes into c(s2i("07")), reaches v1 alone
+in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting
+test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part the end
+only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where c(7) is
+final (C1); s2i's value is the hook's and needs none. No other unsettled entry bears.
+What this control kills (AUDIT5, k-rust-a8's rule of 2026-12-01: a ticket answer is never a kill).
+int-literal-leading-zero-unread (MUTATIONS.toml) reads an unsigned literal with a leading zero as no
+literal; String2Int reads its string by the same Int decoder, so "07" is then off INT's syntax and
+s2i("07") has no value (t466 (5)'s kind): the c-term denotes nothing, the rule applies at go and
+gives it no successor (kk:t03-applied-rule-blocks, decided applied-blocks), and the end is {} against
+{c(7)} (AUDIT5, measured). At native/controls/c39-h1-int-add-02 the mutant answers
+undetermined("kk:t423-unstated-fact-conditional-end (7)") against the finals {c(3)} (AUDIT5,
+measured): no ticket, but an end the text's models do not give; this control kills it by a plain
+value, through a hook that reads its string as an Int literal.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(\dv{SortN{}}("7"))']

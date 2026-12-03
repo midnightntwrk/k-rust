@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c4040-kdside3-t745-floor-iff-strict (README.md,
+# "Controls"; lane SIDE3, KK-WAVE0-S2-CONNECTIVE's slice 3): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file. It tells \iff from \implies
+# under \floor, which c1040-gram-iff-forall-floor (two operands of one value) does not.
+module = "C4040-KDSIDE3-T745-FLOOR-IFF-STRICT"
+argument = '''
+A hand-written text, not passed through tools/kshape.ts: c3068-kdside2-t745-lhs-or-not's signature
+with r1's conjunct the \floor of an \iff of two terms, one of which denotes nothing at the start; the
+derivation below uses only the sentences written here.
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int the hooked sort INT.Int, and tdiv the hook
+INT.tdiv at (Int, Int) : Int, declared function and not total. r1 =
+\and{S}(go(X), \floor{Int, S}(\iff{Int}(tdiv(1, X), 5))) => b (50), and r2 = go(X) => c
+[priority(60)]. The start is go(0).
+At X = 0, 1 /Int 0 has no value (kk:t31-int-division), so tdiv(1, 0) denotes the empty set, and 5
+denotes {5}. \iff{Int}(A, B) denotes the elements in both [A] and [B] or in neither
+(kk:t745-propositional-connectives-quantifiers [ruling] (2)): here every integer but 5, not the whole
+of Int's carrier. \floor{Int, S}(P) is the whole of S where [P] is the whole of Int's carrier and
+nothing otherwise (kk:t746-definedness-equality-membership [ruling] (1)), so the \floor is empty at
+X = 0, and go(X) with it denotes nothing there (kk:t234-lhs-and-pred [ruling] (1)): r1 does not apply
+(kk:t01-rule-applies [ruling]). r2, tried where no rule of a smaller number applies
+(kk:t08-priority-order), steps go(0) to c, a constructor no rule rewrites, final
+(kk:t06-final-configuration).
+The end: {c}. A reader that read \iff{Int}(A, B) as \implies{Int}(A, B), the complement of [A] joined
+with [B], would have the whole carrier at an empty [A], the \floor would hold, r1 would apply and the
+end would be {b}.
+'''
+
+[[end]]
+finals = ["Lblc{}()"]

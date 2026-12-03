@@ -16,6 +16,7 @@ use crate::{
     simplify::{SimplificationOptions, simplify_predicate_with_solver},
     smt::NoSolver,
     term::Term,
+    tests::kompiled::with_constructor_axioms,
 };
 
 /// The signature every definition of these tests shares: `K`, `KItem`, `Bool` below `KItem`,
@@ -238,6 +239,17 @@ fn load(body: &str) -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
 }
 
+/// [`load`] with the no-confusion and injectivity sentences kompile writes beside the free
+/// constructors ([`with_constructor_axioms`]): the model a ground evaluation reads, in which two
+/// constructors of one sort, such as a near miss's `c` + the sort's name and the sort's witness
+/// `w` + the sort's name, are apart by a written sentence.
+fn load_kompiled(body: &str) -> BackendDefinition {
+    let source = format!("[] module MAIN {PRELUDE} {body} endmodule []");
+    let syntax = parse_definition(&source).expect("the definition parses");
+    BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+        .expect("the definition internalizes")
+}
+
 fn term(definition: &BackendDefinition, source: &str) -> Term {
     definition
         .internalize_term(&parse_pattern(source).expect("the term parses"), &[])
@@ -443,12 +455,15 @@ fn a_not_literal_over_a_partial_item_is_read_only_where_it_is_defined() {
 struct Case {
     /// The definition the rule reads, some of whose sorts have no constructor.
     rule: BackendDefinition,
-    /// `rule` with one witness constructor `w` + the sort's name per sort.
+    /// `rule` with one witness constructor `w` + the sort's name per sort, and the sentences
+    /// kompile writes for its constructors ([`load_kompiled`]).
     truth: BackendDefinition,
     /// `below[i][j]`: sort `i` is below or equal to sort `j`.
     below: Vec<Vec<bool>>,
     /// The predicates: each sort's membership predicate, then the near misses.
     predicates: Vec<String>,
+    /// Each near miss's name, shape and sorts, for a failure's text.
+    near_misses: Vec<String>,
     /// The result sort of the partial function `pf : S0 -> S(partial)`.
     partial: usize,
 }
@@ -484,6 +499,7 @@ impl Case {
         let constructed = (0..count).map(|_| next(2) == 0).collect::<Vec<_>>();
         let mut body = String::new();
         let mut predicates = Vec::new();
+        let mut near_misses = Vec::new();
         for (index, &has_constructor) in constructed.iter().enumerate() {
             let name = sort_name(index);
             body.push_str(&format!(
@@ -522,6 +538,13 @@ impl Case {
             }
             let other = next(count);
             let name = format!("nm{index}");
+            near_misses.push(format!(
+                "{name}: {miss:?} at {} (other {}, constructed {:?}, below {:?})",
+                sort_name(target),
+                sort_name(other),
+                constructed,
+                below
+            ));
             body.push_str(&near_miss(
                 &name,
                 miss,
@@ -547,12 +570,13 @@ impl Case {
                 name = sort_name(index)
             ));
         }
-        let truth = load(&body);
+        let truth = load_kompiled(&body);
         Self {
             rule,
             truth,
             below,
             predicates,
+            near_misses,
             partial,
         }
     }
@@ -743,10 +767,15 @@ impl Rendering<'_> {
 }
 
 /// The value of a ground predicate by the simplifier, `None` when it is not decided. It is
-/// evaluated outside any run, taking no reading: the witnesses and the sorts' constructors state
-/// their one value (F1, [`one_value`]), so no binding of a witness rests on
-/// constructor-term-value-count (kk:t400-ctor-functional).
+/// evaluated in a default-mode scope, which takes kk:t400-ctor-functional's `one-value`: the
+/// witnesses and the sorts' constructors are selected, so their written F1 sentences
+/// ([`one_value`]) state their at-least part alone under `at-least-one` (ruling a8 (ii)), and a
+/// near miss whose `requires` reads its bound witness (`NearMiss::ConditionalTrue`) is an
+/// instance of its equation only under `one-value`. Outside a run that reading is withheld and
+/// such an atom is left undecided. So the oracle checks the reader's refutations against the
+/// models of `one-value` alone.
 fn evaluate(definition: &BackendDefinition, predicate: &Predicate) -> Option<bool> {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let simplified = simplify_predicate_with_solver(
         definition,
         predicate,
@@ -877,8 +906,26 @@ pub(crate) fn membership_oracle(cases: usize) -> (Vec<String>, usize) {
                         break;
                     }
                     None => {
+                        // Which literal leaves the conjunct open: each one's atom alone, required
+                        // `true`, by the simplifier.
+                        let atoms = conjunct
+                            .literals
+                            .iter()
+                            .map(|literal| {
+                                let atom = ground.atom(*literal);
+                                let alone = evaluate(
+                                    &case.truth,
+                                    &Predicate::Equals(
+                                        term(&case.truth, &atom),
+                                        term(&case.truth, &dv(true)),
+                                    ),
+                                );
+                                format!("form {} atom {atom}: {alone:?}", literal.form)
+                            })
+                            .collect::<Vec<_>>();
                         failures.push(format!(
-                            "undecided at {chosen:?}: {:?}",
+                            "undecided at {chosen:?} ({atoms:?}; near misses {:?}): {:?}",
+                            case.near_misses,
                             ground.predicate(&case.truth, conjunct)
                         ));
                         holds = false;
@@ -896,6 +943,28 @@ pub(crate) fn membership_oracle(cases: usize) -> (Vec<String>, usize) {
         }
     }
     (failures, refuted)
+}
+
+/// The K equality of literal forms 3 and 4, alone: two one-element sequences of Boolean values
+/// are equal exactly where the values are. `kseq`, `dotk` and the injection of `Bool` are
+/// constructors and an injection over domain values, so the hooks decide each pair.
+#[test]
+fn k_equality_of_two_boolean_sequences_is_decided() {
+    let definition = load("");
+    let sequence_of = |value: bool| sequence(&dv(value), "Bool");
+    for (left, right) in [(true, true), (true, false), (false, true), (false, false)] {
+        for (hook, expected) in [("eqK", left == right), ("neK", left != right)] {
+            let predicate = Predicate::Term(term(
+                &definition,
+                &format!("{hook}{{}}({}, {})", sequence_of(left), sequence_of(right)),
+            ));
+            assert_eq!(
+                evaluate(&definition, &predicate),
+                Some(expected),
+                "{hook}({left}, {right})"
+            );
+        }
+    }
 }
 
 #[test]

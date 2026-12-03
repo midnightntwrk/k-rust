@@ -223,6 +223,7 @@ fn confirm() {
 
     // The campaign runner over primes alone, under the manifest's budget.
     let tests = [TestCase {
+        start_readings: Vec::new(),
         id: "primes".into(),
         initial_state: primes.clone(),
         oracles: fixed_oracles(),
@@ -233,6 +234,7 @@ fn confirm() {
         module: &module,
         observation: &[],
         classify: &all_normal,
+        tickets: None,
         tests: &tests,
         budget,
     };

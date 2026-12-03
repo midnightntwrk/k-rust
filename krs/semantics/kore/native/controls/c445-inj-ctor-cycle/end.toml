@@ -14,11 +14,31 @@ The scope. kk:t401-inj-ctor-distinct (1) holds at a pair S' < S only where S is 
 to S' ([ruling] (1); [ruling.kore] (4)), so at A < B it adds no sentence: c is not selected there,
 and no other sentence states that c and inj{A,B}(a) share no element.
 The end. Whether r applies at c rests on whether c's element is inj{A,B}(a)'s, a fact the text
-does not state (kk:t423-unstated-fact-conditional-end's kind), and the answer is the missing fact's,
-unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer, not a ruled end. A reader that took the
-relation at its written pairs only would see no pair B < A and take c and inj{A,B}(a) apart, and
-end at {c}.
+does not state (kk:t423-unstated-fact-conditional-end's kind). Until L3-COND the end was the missing
+fact's interim answer, unsupported("KK-WAVE0-L3-UNSTATED"). A reader that took the relation at its
+written pairs only would see no pair B < A and take c and inj{A,B}(a) apart, and end at {c}.
+The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+What the cycle adds is settled: kk:t399-inj-coherence-convention [ruling.kore] (3)-(5) adds the
+triangle at each chain of the closed relation and each injection along it one-to-one, and
+kk:t401-inj-ctor-distinct adds nothing at A < B ((4): B is below A). Neither relates c to any
+injected element. kk:t711-ctor-cycle-through-inj does not reach the text: its readings speak of a
+cycle that holds a constructor of a family ((7)), and no symbol here carries constructor{}(). So the
+theory is fixed and does not decide the fact: with every carrier {0} and every injection the
+identity, a = c = {0}, every sentence and convention holds and c is inj{A,B}(a)'s; with every
+carrier {0, 1} and every injection the identity, a = {0} and c = {1}, they hold too and c is not.
+That is kk:t423-unstated-fact-conditional-end (6)(ii)'s kind, and t423 (5) gives the end as one
+conditioned list. Where c's element is not inj{A,B}(a)'s, no rule applies and c is final. Where it
+is, r steps it to c's element, the same element, and again: no state is final, and that branch adds
+no final (as c14-t14-silent's taken branch). So the end is c cut by r's left side, W1 of
+../SCHEMA.md 2.3, one final that denotes c's element in the second model and nothing in the first.
+kk:t400-ctor-functional does not part it: under at-least-one a and c may denote several elements,
+every element of c that is in inj{A,B}(a) steps only to elements of c and so is never final, and
+every other element of c is final at the start, so the finals are still exactly what the pattern
+denotes. The end is strict. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4, under a
+FLOW.toml expectation waiver; since then it answers this end (rule t423-condnf-inj-head).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+finals = [
+  '''\and{SortB{}}(Lblc{}(), \not{SortB{}}(inj{SortA{}, SortB{}}(Lbla{}())))''',
+]

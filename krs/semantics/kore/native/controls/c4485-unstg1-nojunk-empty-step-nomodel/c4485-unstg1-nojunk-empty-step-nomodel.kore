@@ -1,0 +1,17 @@
+[]
+module C4485-UNSTG1-NOJUNK-EMPTY-STEP-NOMODEL
+  sort SortS{} []
+  // a sort no symbol is declared at, apart from every other
+  sort SortE{} []
+  // two constants of S, none carrying an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // a and b denote exactly one element each, and are apart
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // the no-junk sentence of a sort with no generator: E's disjunction holds \bottom alone
+  axiom{} \or{SortE{}} (\bottom{SortE{}}()) [constructor{}()]
+  // a steps to b; the start is a
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
+endmodule []

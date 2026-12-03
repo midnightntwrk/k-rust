@@ -26,23 +26,26 @@ use crate::{
 };
 
 /// The hooks of the backend's own namespaces that the dispatch answers `NotImplemented` by name: no
-/// builtin step exists at them. Each is checked against the dispatch
+/// builtin step exists at them. (The four unary `FLOAT` hooks listed (log, tan, asin, acos)
+/// read a NaN operand, where no sentence states a value, and answer the declaration reading
+/// there, the application left unevaluated, which gives no value either;
+/// `float::undescribed_unary`, `builtin::declaration_reading`. At an irrational value they read
+/// row float-transcendental-rounding, whose `nearest-even` leaves the application unevaluated
+/// with a value krust does not compute (`ValueUncomputed`), and where the value is a zero whose
+/// sign the text does not state the application is left unevaluated too: no value either.
+/// `FLOAT.exponent` takes no step. Not listed: `FLOAT.pow`, which at one format takes the step
+/// kk:t535-float-pow-exact states (`float::power`); and `FLOAT.exp`, `FLOAT.sin`, `FLOAT.cos`,
+/// `FLOAT.atan` and `FLOAT.atan2`, whose rounding rows' `nearest-even` gives the correctly
+/// rounded datum (`float::nearest_datum`; a8's ruling 2026-12-02), and exp and cos 1.0 at a
+/// zero (kk:t725-float-exp-sin-cos-atan (3), (3a)): steps taken at Float domain values, so at
+/// any other operand they answer `NotApplicable`, as every hook with a step does.)
+/// Each is checked against the dispatch
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
-    "BYTES.bytes2hex",
-    "BYTES.memset",
     "FLOAT.acos",
     "FLOAT.asin",
-    "FLOAT.atan",
-    "FLOAT.atan2",
-    "FLOAT.cos",
-    "FLOAT.exp",
     "FLOAT.exponent",
     "FLOAT.log",
-    "FLOAT.pow",
-    "FLOAT.rat2float",
-    "FLOAT.rem",
-    "FLOAT.sin",
     "FLOAT.tan",
     "INT.rand",
     "INT.srand",
@@ -345,7 +348,7 @@ mod tests {
         for table in [toy_table(), new_table()] {
             assert!(evaluates_with(&table, "INT.add"));
             assert!(evaluates_with(&table, "KEQUAL.ite"));
-            assert!(!evaluates_with(&table, "BYTES.bytes2hex"));
+            assert!(!evaluates_with(&table, "FLOAT.acos"));
             for hook in NOT_EVALUATED {
                 assert!(!evaluates_with(&table, hook), "{hook}");
             }

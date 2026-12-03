@@ -60,13 +60,24 @@ fn domain_value(sort: Sort, value: &str) -> Term {
 fn constructor() -> Arc<Symbol> {
     let mut symbol = Symbol::constructor("con1", vec![sort()], sort());
     let one_way = symbol.attributes.stated_facts().one_way();
-    symbol.attributes = symbol
-        .attributes
-        .with_stated_facts(StatedSymbolFacts::new(
-            true,
-            one_way,
-            std::collections::BTreeSet::new(),
-        ));
+    symbol.attributes = symbol.attributes.with_stated_facts(StatedSymbolFacts::new(
+        true,
+        one_way,
+        std::collections::BTreeSet::new(),
+    ));
+    Arc::new(symbol)
+}
+
+/// A constructor whose injectivity is stated as a kompiled text states it (form F3), so a match
+/// decided below it, its arguments against each other's, rests on no reading of kk:t396.
+fn injective_constructor(name: &str, argument_sorts: Vec<Sort>, result_sort: Sort) -> Arc<Symbol> {
+    let mut symbol = Symbol::constructor(name, argument_sorts, result_sort);
+    let one_value = symbol.attributes.stated_facts().one_value();
+    symbol.attributes = symbol.attributes.with_stated_facts(StatedSymbolFacts::new(
+        one_value,
+        true,
+        std::collections::BTreeSet::new(),
+    ));
     Arc::new(symbol)
 }
 
@@ -505,38 +516,38 @@ fn overload_definition_with(greater: &str) -> BackendDefinition {
 }
 
 fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
-    use Outcome::{Failed as F, Indeterminate as I, Success as S};
+    use Outcome::{Failed as F, Indeterminate as I, Success as S, Undecided as U};
     match mode {
         MatchMode::Rewrite => [
             [S, S, S, F, F, F, S, S, S],
-            [F, S, F, F, F, F, F, I, I],
+            [U, S, F, F, F, F, U, I, I],
             [F, F, S, F, F, F, F, I, I],
             [F, F, F, S, F, F, F, I, I],
             [F, F, F, F, S, F, F, I, I],
             [F, F, F, F, F, S, F, I, I],
-            [S, F, F, F, F, F, S, I, I],
+            [S, U, F, F, F, F, S, I, I],
             [I, I, I, I, I, I, I, I, I],
             [S, S, S, F, F, F, S, S, S],
         ],
         MatchMode::Evaluate => [
             [I, S, S, F, F, F, S, S, I],
-            [I, S, F, F, F, F, F, I, I],
+            [I, S, F, F, F, F, U, I, I],
             [I, F, S, I, I, I, F, I, I],
             [I, F, I, S, F, F, F, I, I],
             [I, F, I, F, S, F, F, I, I],
             [I, F, I, F, F, S, F, I, I],
-            [I, F, F, F, F, F, S, I, I],
+            [I, U, F, F, F, F, S, I, I],
             [I, I, I, I, I, I, I, S, I],
             [I, S, S, F, F, F, S, S, S],
         ],
         MatchMode::Implies => [
             [S, S, S, F, F, F, S, S, S],
-            [F, S, F, F, F, F, F, I, I],
+            [U, S, F, F, F, F, U, I, I],
             [F, F, S, F, F, F, F, I, I],
             [F, F, F, S, F, F, F, I, I],
             [F, F, F, F, S, F, F, I, I],
             [F, F, F, F, F, S, F, I, I],
-            [S, F, F, F, F, F, S, I, I],
+            [S, U, F, F, F, F, S, I, I],
             [I, I, I, I, I, I, I, I, I],
             [S, S, S, F, F, F, S, S, S],
         ],
@@ -545,18 +556,71 @@ fn expected(mode: MatchMode) -> [[Outcome; 9]; 9] {
 
 #[test]
 fn matching_outcomes_follow_the_term_kind_grid_in_every_mode() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+    // The grid is the same in every scope, and no cell reads anything. The hand-built
+    // constructor against a domain value of its sort is apart under no reading of
+    // kk:t396-ctor-attribute-alone: nothing makes a constructor apart from a domain value
+    // (t396 (13)). Those cells are undecided for that cause
+    // (`UndecidedReason::UnstatedApartness`), asking nothing; where a mode leaves a cell
+    // indeterminate before that pair is met (an `And` subject under `Evaluate`), it stays so.
+    // The contrast is the cause: the collections are of sorts of their own, distinct from the
+    // constructor's, so no instance of one is the other and those cells fail by the sorts alone
+    // (`FailReason::DifferentSorts`), reading nothing.
     let kinds = kinds();
     let sorts = sort_graph();
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
+        let mut unstated_cells = Vec::new();
         for ((pattern_name, pattern, _), expected_row) in kinds.iter().zip(expected(mode)) {
             for ((subject_name, _, subject), expected) in kinds.iter().zip(expected_row) {
-                assert_eq!(
-                    outcome(match_terms(mode, &sorts, pattern, subject)),
-                    expected,
-                    "{mode:?}: {pattern_name} vs {subject_name}"
-                );
+                for reading_mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+                    let scope = reading_mode.map(ReadingScope::enter);
+                    let result = match_terms(mode, &sorts, pattern, subject);
+                    assert_eq!(
+                        outcome(result.clone()),
+                        expected,
+                        "{mode:?} in {reading_mode:?}: {pattern_name} vs {subject_name}"
+                    );
+                    if let Some(scope) = scope {
+                        assert!(
+                            scope.readings().is_empty() && scope.opened().is_none(),
+                            "{mode:?} in {reading_mode:?}: {pattern_name} vs {subject_name}"
+                        );
+                    }
+                    let collection = ["Map", "List", "Set"];
+                    if (collection.contains(pattern_name) && *subject_name == "Constructor")
+                        || (*pattern_name == "Constructor" && collection.contains(subject_name))
+                    {
+                        assert!(
+                            matches!(result, MatchResult::Failed(FailReason::DifferentSorts(..))),
+                            "{mode:?}: {pattern_name} vs {subject_name}: {result:?}"
+                        );
+                    }
+                    if expected == Outcome::Undecided {
+                        assert_eq!(
+                            result,
+                            MatchResult::Undecided(UndecidedReason::UnstatedApartness),
+                            "{mode:?}: {pattern_name} vs {subject_name}"
+                        );
+                        if reading_mode.is_none() {
+                            unstated_cells.push((*pattern_name, *subject_name));
+                        }
+                    }
+                }
             }
         }
+        let constructor = if mode == MatchMode::Evaluate {
+            &["Constructor"][..]
+        } else {
+            &["And", "Constructor"][..]
+        };
+        let mut by_meaning = constructor
+            .iter()
+            .map(|constructor| ("DomainValue", *constructor))
+            .chain([("Constructor", "DomainValue")])
+            .collect::<Vec<_>>();
+        by_meaning.sort_unstable();
+        unstated_cells.sort_unstable();
+        assert_eq!(unstated_cells, by_meaning, "{mode:?}");
     }
 }
 
@@ -696,8 +760,19 @@ fn anywhere_heads_are_rigid_only_for_rewrite_matching() {
                 same,
                 MatchResult::Success(Substitution::from([(variable.clone(), value.clone())]))
             );
+            // Ruling a8, case (d): `rigidAnywhereHead` is a hand-written `anywhere{}()` symbol
+            // at which no equation applies; no sentence states its value apart from
+            // `constructorHead`'s, so the clash is withheld naming the ticket, not refuted.
             assert!(
-                matches!(other, MatchResult::Failed(FailReason::DifferentSymbols(..))),
+                matches!(
+                    &other,
+                    MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedFact(
+                        k_rust_backend::matching::MissingFact::Apartness {
+                            ground: k_rust_backend::term::head::UnvaluedHead::UnstatedAnywhereApartness,
+                            ..
+                        }
+                    ))
+                ),
                 "{other:?}"
             );
         } else {
@@ -1753,11 +1828,7 @@ fn reads_ground_keys_of_a_large_map_and_leaves_the_rest_as_the_frame() {
             .collect(),
         None,
     );
-    let pair = Arc::new(Symbol::constructor(
-        "pair",
-        vec![key_sort, map_sort],
-        sort(),
-    ));
+    let pair = injective_constructor("pair", vec![key_sort, map_sort], sort());
     let read = |first: Term, read_keys: &[Term]| {
         let mut entries = vec![(var("K", key_sort), var("BY_VARIABLE", value_sort))];
         entries.extend(
@@ -2253,10 +2324,22 @@ fn a_set_holding_an_element_twice_matches_nothing() {
             ),
         ],
     );
+    // `pair` is a hand-built constructor with no written injectivity: `X` is bound to `element`
+    // by decomposing it (without it `X = b` gives an equal set). No sentence equates `pair`, so
+    // its injectivity holds in every reading of kk:t396-ctor-attribute-alone (t396 (4)), and a
+    // strict scope refutes the match reading nothing. Where a constructor's injectivity rests
+    // on a reading, the matcher asks it (`src/tests/matching.rs`,
+    // `a_declared_injective_function_is_not_matched_by_its_arguments`, at `u` carrying
+    // `unit{}()`).
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Strict,
+    );
     assert!(matches!(
         match_terms(MatchMode::Rewrite, &sort_graph(), &pattern, &subject),
         MatchResult::Failed(FailReason::DuplicateKeys(..))
     ));
+    assert!(scope.readings().is_empty());
+    assert_eq!(scope.opened(), None);
 }
 
 /// At a `SET.Set` sort that is not the library's (`SetSortKind::Other`), a set holding an
@@ -2273,11 +2356,11 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
         ..(*set_definition()).clone()
     });
     let element = domain_value(Sort::simple("SetElement"), "a");
-    let pair = Arc::new(Symbol::constructor(
+    let pair = injective_constructor(
         "pair",
         vec![Sort::simple("SetElement"), Sort::simple("SetSort")],
         sort(),
-    ));
+    );
     let x = var("X", Sort::simple("SetElement"));
     let pair_of = |definition: &Arc<k_rust_backend::term::SetDefinition>, first, elements| {
         Term::application(
@@ -2310,10 +2393,7 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
         matched(&other),
         MatchResult::Failed(FailReason::DuplicateKeys(found, _)) if found == element
     ));
-    assert_eq!(
-        scope.readings(),
-        [carries()]
-    );
+    assert_eq!(scope.readings(), [carries()]);
     drop(scope);
 
     // The contrast: at the library's Set the repeat refutes the match in strict mode too, and no
@@ -2386,7 +2466,10 @@ fn a_count_clash_at_another_set_sort_refutes_only_under_hook_carries() {
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(matches!(matched(&other), MatchResult::Indeterminate { .. }));
     assert_eq!(scope.readings(), []);
-    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
     drop(scope);
 
     let library = set_definition();
@@ -2443,7 +2526,10 @@ fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carrie
         matched(&other, true),
         MatchResult::Indeterminate { .. }
     ));
-    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -2494,7 +2580,10 @@ fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() 
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(matches!(matched(true), MatchResult::Indeterminate { .. }));
-    assert_eq!(scope.opened(), Some(OpenPoint::HOOK_AT_DECLARED_SORT));
+    assert_eq!(
+        scope.opened(),
+        Some(OpenPoint::HOOK_AT_DECLARED_SORT.into())
+    );
     drop(scope);
     let scope = ReadingScope::enter(ReadingMode::Default);
     let result = matched(true);
@@ -2544,12 +2633,12 @@ fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
     let result = matched("c");
     assert!(undecided(&result), "{result:?}");
     assert_eq!(scope.readings(), []);
-    assert_eq!(scope.opened(), Some(POINT));
+    assert_eq!(scope.opened(), Some(POINT.into()));
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
     assert!(undecided(&matched("a")));
-    assert_eq!(scope.opened(), Some(POINT));
+    assert_eq!(scope.opened(), Some(POINT.into()));
     drop(scope);
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
@@ -2751,7 +2840,9 @@ fn a_variable_is_no_cycle_of_itself() {
     );
 }
 
-/// A refutation by the roots holds the pattern and the subject the matcher compared.
+/// A refutation by the roots holds the pattern and the subject the matcher compared. The two
+/// hand-built constructors have no written no-confusion sentence, so the clash rests on
+/// `constructor{}()` alone and is taken in a default scope, which records the reading.
 #[test]
 fn a_head_clash_holds_the_compared_pattern_and_subject() {
     let other = Arc::new(Symbol::constructor("con2", vec![sort()], sort()));
@@ -2759,6 +2850,9 @@ fn a_head_clash_holds_the_compared_pattern_and_subject() {
     let pattern = application(constructor(), value.clone());
     let subject = application(other, value);
     for mode in [MatchMode::Rewrite, MatchMode::Evaluate, MatchMode::Implies] {
+        let _scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let MatchResult::Failed(FailReason::DifferentSymbols(clash)) =
             match_terms(mode, &sort_graph(), &pattern, &subject)
         else {
@@ -2885,6 +2979,11 @@ fn declared_algebraic_function_arguments_never_refute_owise() {
 /// discard those bindings and defer the original problem; a complete candidate still succeeds.
 #[test]
 fn algebraic_function_candidate_bindings_cannot_feed_a_later_refutation() {
+    // The complete candidate binds `X` to `a()`, a constructor written with its F1 sentence,
+    // whose one value is kk:t400's `one-value` (ruling a8 (1)) and is withheld outside every
+    // run. The candidate bindings, not that count, are this test's subject, so it runs in a
+    // default-mode scope.
+    let _run = crate::support::default_run();
     let definition = algebraic_argument_definition("function{}(), total{}()", COMMUTATIVITY);
     let pair = Arc::new(Symbol::constructor(
         "pair",
@@ -2944,11 +3043,7 @@ fn sort_variable_questions_leave_the_match_undecided() {
     let mut wrap = Symbol::constructor("wrap", vec![open], Sort::simple("SortWrap"));
     wrap.sort_variables = vec!["S".into()];
     let wrap = Arc::new(wrap);
-    let pair = Arc::new(Symbol::constructor(
-        "pair",
-        vec![item, int],
-        Sort::simple("SortWrap"),
-    ));
+    let pair = injective_constructor("pair", vec![item, int], Sort::simple("SortWrap"));
     let subsorting = MatchResult::Undecided(UndecidedReason::Subsorting(
         SortError::FoundSortVariable("S".into()),
     ));

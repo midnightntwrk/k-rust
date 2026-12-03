@@ -32,8 +32,9 @@
 #   in every model, t03's point is not met, and the finals are {d}, the same in every model.
 #   What this control tells. t741-closure-none-taken (no value at any term) gives {} under t03's decided
 #   applied-blocks. t741-rest-taken (a residual of unknown definedness) gives, by meaning, the finals d
-#   conjoined with \ceil(pk(a)), which kore.k does not write: it answers KK-EQ-SILENT, the step to d
-#   dropping a residual of unknown definedness, as c1282 answers under t792's rest. c994's residual-shaped
+#   conjoined with \ceil(pk(a)), the step to d dropping a residual of unknown definedness: the one
+#   conditioned final \and(d, \ceil(pk(a))), a value end other than {d}, so this control is its value
+#   killer (MUTATIONS.toml). c994's residual-shaped
 #   final cannot tell any-member from rest: the unnamed application and the residual are one term in a
 #   final.
 

@@ -162,6 +162,7 @@ fn duplicate_generation(
 
 fn counter_test() -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: "choose".into(),
         initial_state: support::initial_state(
             support::app(
@@ -207,6 +208,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -304,6 +306,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };

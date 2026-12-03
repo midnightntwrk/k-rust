@@ -29,6 +29,23 @@
 #   other is apart from check's terms (t396's default), so no left side holds it, and it is final
 #   (kk:t06-final-configuration). The end holds no variable, so it states one set of states in each model,
 #   whatever valuation the start's variable has: the [default_end] is {other}.
+#   kk:t400-ctor-functional parts it too (k-rust-a8's ruling of 2026-11-30, the single-point test,
+#   ../SCHEMA.md 2.3, "Where a point bears"), at t710's one-step reading. At one-step and one-value the
+#   start is one element at each valuation, and the end is the list conditioned on Y that
+#   native/controls/c2094-nonground-cycle-hooked-sort states for the same rules: found under W2's
+#   predicate that the start meets \exists X. check(X, X), other under the \not of that predicate, the
+#   same in every model. At one-step and at-least-one the at-most part of s's written one-value axiom is
+#   an erratum, and T's elements 0, 1, 2, ... and e_0, e_1, e_2, ..., with z = 0, s(n) = n + 1,
+#   s(e_0) = {e_0, e_1} and s(e_k) = e_(k+1) for k >= 1, is a model with t396's default: the images of s
+#   are apart, z is no s-value, and every element is z or in an s-value (one-step's no junk). At y = e_0
+#   the start is the two elements check(e_0, e_0) and check(e_0, e_1), the first stepping to found and
+#   the second to other, so the finals there are {found, other} while the list denotes {found}. The two
+#   assignments differ only at t400's point and give different sets of ends, so t400 is in the open set.
+#   At generated (the default) t400 does not part the end: were y in s(y), y would be the only s-preimage
+#   of itself (the images being apart) and not z (no s-value is z), so by induction on a term's height y
+#   would be in the denotation of no finite term of z and s; so s(y) never holds y, no element of the
+#   start meets r1 (check one way), and the end is {other} under both of t400's readings. The
+#   [default_end] names t400's decided default one-value with the others the open set names.
 #   What this control tells. A reader that refutes no cycle answers the ticket of the non-ground start, or a
 #   conditioned end; one that takes y and s(y) for one element (a cycle unrefuted and the two matched)
 #   gives {found}. Neither is {other}. Before NONGROUND kore.k answered KK-WAVE0-S2-NONGROUND at the gate.

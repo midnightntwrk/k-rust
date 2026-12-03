@@ -18,13 +18,14 @@ of a hook's values leaves the text no model (kk:t340-hook-eq-values, settled, fo
 kk:t237-hook-eq-owed (4)). That rests on the written sentence, the hook and sort-hook attributes and
 Bool's two elements alone, so it holds under every reading of every point the text reaches.
 The step. go's right side applies c to h(go) and or(false, false). h(go): no equation of h applies,
-and h carries total{}() with no one-value axiom, a point kore.k does not read:
-unsupported("KK-EQ-TOTAL-ATTR"). or(false, false): the run applies or, so kore.k answers its no model
-(rule [t340-hook-eq-false-no-model]).
+and h carries function{}() and total{}(): its one value, unnamed (kk:t465-total-with-function; kore.k
+answered unsupported("KK-EQ-TOTAL-ATTR") there until T465). or(false, false): the run applies or, so
+kore.k answers its no model (rule [t340-hook-eq-false-no-model]).
 The end. A text with no model under every reading has none whatever the construct the ticket leaves
 unread means, and a theory with no model has no final configuration in any model
 (kk:t340-hook-eq-values [ruling] (6)), so the no model dominates the ticket beside it (k-rust-a8's
-principle, WORSEEV): nomodel("kk:t340-hook-eq-values"), strict, no open point parting it.
+principle, WORSEEV): nomodel("kk:t340-hook-eq-values"), strict, no open point parting it. (Since
+T465 no ticket stands beside it in kore.k's run, so this control no longer exercises that rank.)
 What this control shows. Before WORSEEV worseEv ranked every unsupported answer above every no model,
 and the two arguments' answers combined to the ticket: unsupported("KK-EQ-TOTAL-ATTR") (krust krun of
 kdreadctor's kore.k at 986c6a16e7 and answer.ts, WORSEEV). The rules [worseev-text-nomodel-rank] and
@@ -33,4 +34,4 @@ KK-NOMODEL-BESIDE-TICKET (native/TICKETS.toml; control c2206-worseev-t12-default
 '''
 
 [[end]]
-nomodel = "kk:t340-hook-eq-values"
+nomodel = ["kk:t340-hook-eq-values"]

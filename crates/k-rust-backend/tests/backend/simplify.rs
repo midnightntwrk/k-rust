@@ -5828,20 +5828,32 @@ fn aligns_singleton_k_equality_operands_at_their_declared_supersort() {
             )"#,
     );
 
-    let result = simplify_predicate_with_solver(
-        &definition,
-        &Predicate::Equals(
-            condition,
-            Term::raw_domain_value(Sort::simple("SortBool"), "true"),
-        ),
-        &[],
-        SimplificationOptions::default(),
-        &NoSolver,
-    )
-    .unwrap();
+    let stated = Predicate::Equals(
+        condition,
+        Term::raw_domain_value(Sort::simple("SortBool"), "true"),
+    );
+    let simplified = || {
+        simplify_predicate_with_solver(
+            &definition,
+            &stated,
+            &[],
+            SimplificationOptions::default(),
+            &NoSolver,
+        )
+        .unwrap()
+    };
 
+    // `=/=K` is pointwise (kk:t32-keq-ite), so `=/=K` stated `true` is the disequation of its
+    // operands only where both denote one element; `sub{}()` does so only under
+    // kk:t400-ctor-functional's `one-value` (a8 2026-12-02 KEQUAL). Outside a scope nothing is
+    // read and the comparison stays as written.
+    assert_eq!(simplified(), stated, "outside a scope");
+    // A default scope takes the reading, records it, and the operands align at `SortElement`.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     assert_eq!(
-        result,
+        simplified(),
         Predicate::Not(Arc::new(Predicate::Equals(
             element,
             Term::injection(
@@ -5851,6 +5863,7 @@ fn aligns_singleton_k_equality_operands_at_their_declared_supersort() {
             ),
         )))
     );
+    assert_eq!(scope.readings(), [crate::support::ONE_VALUE]);
 }
 
 /// The comparisons of [`a_bool_fact_of_a_value_comparison_states_the_equality_it_decides`]:
@@ -8269,26 +8282,34 @@ fn reflexive_k_equality_keeps_the_operand_definedness() {
 fn k_equality_of_whole_sequences_keeps_the_operand_definedness() {
     let item = "inj{SortInt{}, SortKItem{}}($D)";
     let pair = format!("kseq{{}}({item}, kseq{{}}({item}, dotk{{}}()))");
-    // `true` on equal operands reads each as one element, which the prelude's `kseq` and `dotk`
-    // (no one-value sentence) are under kk:t400-ctor-functional's `one-value`: a default run
-    // takes it and records it. `false` rests on no-confusion and asks nothing.
+    let counted = |scope: &k_rust_backend::open_point::ReadingScope| {
+        scope
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "constructor-term-value-count")
+    };
+    // `eqK`'s `true` and `neK`'s `false` on an operand compared with itself identify the element
+    // each side denotes with the other's. The fixture's `kseq` and `dotk` have no one-value
+    // sentence and no `functional{}()`, so their terms denote one element only under
+    // kk:t400-ctor-functional's `one-value`; under `at-least-one` the application also compares
+    // two different elements of the operand. So the answer rests on the count even against
+    // itself (ruling a8, which sites ask t400 (3')), and a default run records `one-value`.
     {
         let scope = crate::support::default_run();
         assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
         assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
-        assert!(
-            scope
-                .readings()
-                .iter()
-                .any(|reading| reading.parameter == "constructor-term-value-count"),
-            "{:?}",
-            scope.readings()
-        );
+        assert!(counted(&scope), "{:?}", scope.readings());
     }
-    assert_hook_keeps_argument_definedness(
-        &format!("eqK{{}}(kseq{{}}({item}, dotk{{}}()), dotk{{}}())"),
-        FALSE,
-    );
+    // The contrast: `false` between operands apart by no-confusion holds of every element pair
+    // whatever the count, and asks nothing.
+    {
+        let scope = crate::support::default_run();
+        assert_hook_keeps_argument_definedness(
+            &format!("eqK{{}}(kseq{{}}({item}, dotk{{}}()), dotk{{}}())"),
+            FALSE,
+        );
+        assert!(!counted(&scope), "{:?}", scope.readings());
+    }
 }
 
 #[test]
@@ -9555,12 +9576,14 @@ fn a_sort_hooked_int_under_another_name_is_the_integers_and_its_hooks_compute_th
 /// sort named `SortBytes` one byte per code point, hooked `BYTES.Bytes` or not. At an unhooked
 /// `SortBytes` that is storage only: it is injective on code points up to U+00FF and decoded the
 /// same way, so `é` and `e` are two hookless literals there, as two texts of any hookless sort
-/// are, and `é` is the one byte `0xE9`, as at the hooked sort. A code point above U+00FF names
-/// no byte, so the parser refuses `\dv{SortBytes{}}("ā")` whatever the hook, a refusal of
-/// a text that at an unhooked sort is a value; the same text at a hookless sort of another name
-/// parses (the contrast: the cause is the name).
+/// are, and `é` is the one byte `0xE9`, as at the hooked sort. `\dv{SortBytes{}}("ā")` is
+/// well-formed KORE, so it parses whatever the hook; a code point above U+00FF names no byte, so
+/// the payload is stored wide. At the unhooked sort it is a token, a hookless literal as the
+/// same text is at a hookless sort of another name; at the sort hooked `BYTES.Bytes` no byte
+/// array is spelled so (kk:t405-hook-attribute (12)), and the load refuses it as an invalid
+/// domain value (the contrast: the cause is the hook).
 #[test]
-fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_larger_ones() {
+fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_larger_ones_wide() {
     for hooked in [true, false] {
         let declaration = if hooked {
             r#"hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]"#
@@ -9583,10 +9606,19 @@ fn an_unhooked_sort_bytes_stores_its_texts_one_byte_per_code_point_and_refuses_l
             panic!("a domain value: {accented:?}")
         };
         assert_eq!(value.as_bytes(), [0xe9], "hooked: {hooked}");
-        assert!(
-            parse_pattern(r#"\dv{SortBytes{}}("ā")"#).is_err(),
-            "hooked: {hooked}"
-        );
+        let wide = parse_pattern(r#"\dv{SortBytes{}}("ā")"#).expect("a \\dv of any string parses");
+        let loaded = definition.admit_unverified(&wide, &[]).internalize_term();
+        if hooked {
+            let error = loaded.expect_err("no byte array is spelled so").to_string();
+            assert!(error.starts_with("Invalid domain value"), "{error}");
+        } else {
+            let token = loaded.expect("a token of the unhooked sort");
+            assert!(token.holds_hookless_literal());
+            let TermKind::DomainValue { value, .. } = token.kind() else {
+                panic!("a domain value: {token:?}")
+            };
+            assert!(value.is_wide());
+        }
         let text = term(&definition, r#"\dv{SortText{}}("ā")"#);
         assert!(text.holds_hookless_literal());
     }

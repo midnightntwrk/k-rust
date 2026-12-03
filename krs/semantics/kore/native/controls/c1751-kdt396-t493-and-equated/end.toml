@@ -52,7 +52,7 @@ leaves k(b) standing (rule [t12-ctor-equation-undecided], READCTOR5), and the sp
 equation among the unread at the split k(b) reaches (rule [t423-condnf-ctor-combined], READCTOR3
 and READCTOR4), so the ticket stands by that rule.
 So t493's point bears, and the strict end is open on it. In default mode the end is the conditioned
-list, the [default_end] below. What this control kills: t493-criterion-and-unread
+list, the [default_end] below. What this control kills: t493-criterion-operand-and-unread
 (MUTATIONS.toml) does not read through a left-side conjunction, so k heads no equation, k is one way
 and the end is the finals k(b), not that list (by argument).
 t400's point (T400SEVEN, k-rust-a8's open-set test of 2026-11-30): as at c1660. a, b, c and k (whose

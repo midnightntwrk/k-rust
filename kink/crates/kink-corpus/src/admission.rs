@@ -220,7 +220,7 @@ fn admit(
     let mut assembler = None;
     let mut tests = Vec::new();
     for test in &d.tests {
-        let initial_state = match &test.input {
+        let (initial_state, start_readings) = match &test.input {
             CorpusInput::Program(spec) => {
                 let text = spec.program.as_ref().map(|program| match program {
                     ProgramSource::File(file) => input_texts[file].as_str(),
@@ -232,10 +232,11 @@ fn admit(
                     .map_err(|e| input_refusal(e.clone()))?;
                 assembler
                     .get_or_insert_with(|| InputAssembler::new(grammar))
-                    .assemble(
+                    .assemble_start(
                         text.map(|text| (text, spec.start_sort.as_deref())),
                         &spec.variables,
                     )
+                    .map(|start| (start.pattern, start.content_readings))
                     .map_err(input_refusal)?
             }
             CorpusInput::KoreState { file, .. } => {
@@ -248,11 +249,15 @@ fn admit(
                 // L1-3-fix-2-1 D1).
                 let value = kink_patch::parse_json(&input_texts[file])
                     .map_err(|e| AdmissionRefusal::new("inputs", kore_input_reason(&e), e))?;
-                from_value(&value).map_err(|e| AdmissionRefusal::new("inputs", "parse", e))?
+                (
+                    from_value(&value).map_err(|e| AdmissionRefusal::new("inputs", "parse", e))?,
+                    Vec::new(),
+                )
             }
         };
         check_initial_state(&mut backend, &initial_state)?;
         tests.push(TestCase {
+            start_readings,
             id: test.id.clone(),
             initial_state,
             oracles: test.oracles.clone(),
@@ -691,6 +696,7 @@ fn baseline_only(
         module: &module,
         observation: &d.observation,
         classify: &all_normal,
+        tickets: None,
         tests,
         budget,
     };

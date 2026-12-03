@@ -262,9 +262,11 @@ Usage:
                    [--locked]
   krs kink coverage --package P --definition D [--corpus DIR] [--tier 1|2] [--depth N]
                    [--verify] [--cache DIR] [--output json|text|verdicts] [--locked]
-  krs kink run     --package P --definition D [--corpus DIR] [--mutations PATH] [--only ID]...
-                   [--verify] [--full] [--lock FILE] [--compile-workers N] [--no-memo]
-                   [--progress] [--cache DIR] [--output json|verdicts] [--locked]
+  krs kink run     --package P --definition D [--corpus DIR] [--mutations PATH] [--baselines-only]
+                   [--only ID]... [--verify] [--full [--program ID]... [--programs-from SUMMARY]]
+                   [--from DOCUMENT]... [--lock FILE] [--compile-workers N]
+                   [--jobs N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR]
+                   [--output json|verdicts] [--locked]
   krs kink report  --package P --definition D [--corpus DIR] [--cache DIR]
                    [--output json|verdicts]
   krs kink query   --package P --definition D [--corpus DIR] [--patterns PATH] [--only ID]...
@@ -272,8 +274,9 @@ Usage:
   krs kink fuzz    --package P --definition D [--corpus DIR] [--templates PATH] --template ID
                    (--kill MUTATION | --matched RULE | --fired RULE | --refuted RULE
                    | --cover ITEM | --pattern ID) [kink-flow's fuzz options] [--locked]
-  krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--cache DIR]
-                   [--output json|text|verdicts] [--locked]
+  krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--lock FILE]
+                   [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations
+                   PATH]] [--summary DOCUMENT] [--fill] [--output json|text|verdicts] [--locked]
   krs kink prune   --package P --definition D [--corpus DIR] [--mutations PATH] [--patterns PATH]
                    [--full] [--lock FILE] [--compile-workers N] [--progress] [--cache DIR]
                    [--output json|text] [--locked]
@@ -475,9 +478,11 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     ),
     (
         "run",
-        "krs kink run --package P --definition D [--corpus DIR] [--mutations PATH] [--only ID]... \
-         [--verify] [--full] [--lock FILE] [--compile-workers N] [--no-memo] [--progress] \
-         [--cache DIR] [--output json|verdicts] [--locked]",
+        "krs kink run --package P --definition D [--corpus DIR] [--mutations PATH] \
+         [--baselines-only] [--only ID]... [--verify] [--full [--program ID]... [--programs-from \
+         SUMMARY]] [--from DOCUMENT]... [--lock FILE] [--compile-workers N] [--jobs N|auto \
+         [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] \
+         [--locked]",
     ),
     (
         "report",
@@ -497,8 +502,9 @@ const KINK_VERB_USAGE: [(&str, &str); 11] = [
     ),
     (
         "compare",
-        "krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--cache \
-         DIR] [--output json|text|verdicts] [--locked]",
+        "krs kink compare --package P --definition D [--corpus DIR] [--only NAME]... [--lock \
+         FILE] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations \
+         PATH]] [--summary DOCUMENT] [--fill] [--output json|text|verdicts] [--locked]",
     ),
     (
         "prune",

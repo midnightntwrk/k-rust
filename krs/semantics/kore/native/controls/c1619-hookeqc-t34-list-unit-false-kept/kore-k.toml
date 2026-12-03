@@ -23,12 +23,13 @@
 #   The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
 #   kore.k decides only the sentences of kk:t34-collection-values [ruling.kore] (2)(b)'s forms against the
 #   hook (ccKeep, section 9, HOOKEQC); this one is of none of them (its right side is not its variable), so
-#   it stays on concat's list, and the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (plainHook,
-#   section 12) under an expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
+#   it stays on concat's list; since HOOKEQ4 hlKeep (section 9) reads it at K the list of the item 0, a
+#   witness, and the run answers nomodel(kk:t340-hook-eq-values). Before, it answered the interim ticket
+#   KK-WAVE0-S2-HOOK-EQ under an expectation waiver in native/FLOW.toml.
 #   What this control kills. hook-eq-coll-unit-unchecked (MUTATIONS.toml) takes a sentence of the right unit
 #   sentence's form as true of the hook without testing that its right side is its variable (rule
-#   t34-hook-eq-unit-right), so it drops this false sentence, and the run goes on to b(1, elem(2)) where the
-#   text has no model.
+#   t34-hook-eq-unit-right), so ccKeep drops this false sentence before hlKeep reads it, and the run goes on
+#   to b(1, elem(2)) where the text has no model.
 
 [inputs]
 DEF = { "$file" = "c1619-hookeqc-t34-list-unit-false-kept.kore" }
@@ -37,4 +38,4 @@ MODULE = "C1619-HOOKEQC-T34-LIST-UNIT-FALSE-KEPT"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

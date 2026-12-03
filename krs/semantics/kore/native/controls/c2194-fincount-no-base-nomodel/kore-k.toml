@@ -26,10 +26,12 @@
 #     is go's finals.
 #   What kore.k reaches. Since FINFOLLOW its no-base check (section 3, finNoBase, rule
 #   t710-generated-no-base) reads only sorts with no hook and no domain values, so it no longer reads T.
-#   s is a constructor with an argument at a sort hooked BOOL.Bool that no check decides, so the run
-#   answers KK-NOMODEL-FINITE-CARRIER (finOpen) before any step, never a value; FLOW.toml's expectation
-#   waiver records it. Before FINFOLLOW (kore.k at b5afb1654a) the run answered
-#   nomodel("kk:t710-ctor-terms-finite"), an end of a theory that has models.
+#   Since FINCARRIER (rule t405-bool-self-permutation, finSelfPerm) s, the one constructor of T, taking
+#   exactly T, with no hook and applied by no stated sentence, is decided to meet the carrier (s the
+#   identity, as above), so finOpen's ticket does not stand at it and the run answers go's finals, the
+#   end. From FINFOLLOW to FINCARRIER the run answered KK-NOMODEL-FINITE-CARRIER (finOpen), never a
+#   value; before FINFOLLOW (kore.k at b5afb1654a) nomodel("kk:t710-ctor-terms-finite"), an end of a
+#   theory that has models.
 
 [inputs]
 DEF = { "$file" = "c2194-fincount-no-base-nomodel.kore" }

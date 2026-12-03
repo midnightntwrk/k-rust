@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3951-hookeq3-t340-int-witness-past-samples.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N declared with hook{}("INT.Int"); times, plus and minus at (N, N) : N declared with
+#   hook{}("INT.mul"), hook{}("INT.add") and hook{}("INT.sub"), each function, total and functional;
+#   constructors go and c of one argument at N, with their one-value and apart axioms written by hand;
+#   one sentence of the text's own, \implies(\top, times(times(X, minus(X, 1)), times(plus(X, 1),
+#   minus(X, 2))) = 0); and the rewrite axiom go => c(times(3, 4)), each literal a \dv of N. No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The values. K's text states INT.mul, INT.add and INT.sub at (Int, Int) : Int, and N is declared with
+#   Int's sort hook, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hooks give
+#   times the product, plus the sum and minus the difference at every pair (kk:t405-hook-attribute A);
+#   N's elements are the integers, each literal one of them, distinct literals distinct
+#   (kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+#   The sentence. Its premise holds everywhere, so it states x (x - 1) (x + 1) (x - 2) = 0 at every
+#   integer x. times is a hook, so the sentence defines no value of times: it is true or false of the
+#   hooks' values. It holds at x = 0, 1, -1 and 2, where a factor is 0; at x = 3 the hooks give
+#   3 * 2 * 4 * 1 = 24, which is not 0: the text states two values of one application there, and has
+#   no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2); kk:t237-hook-eq-owed (4);
+#   kk:t193-hook-eq-user (3)), whatever the run applies.
+#   The end: nomodel("kk:t340-hook-eq-values"). The run applies times at (3, 4), and the end does not
+#   turn on it. No unsettled entry bears.
+#   What kore.k answers, and what this control kills. kore.k reads the sentence's Int variable at 0, 1,
+#   -1 and 2 (kore.k section 9, rule t340-hook-eq-int-witnesses), finds no witness, and keeps the
+#   sentence (rule t340-hook-eq-witness-not-proof): a few integers prove nothing of the others, so
+#   times's application answers its interim ticket KK-WAVE0-S2-HOOK-EQ (FLOW.toml waives the
+#   expectation). t340-hook-eq-int-samples-proof-taken (MUTATIONS.toml) takes the integers read for a
+#   proof, drops the sentence as true, and the run computes times(3, 4) = 12: the finals c(12), a value
+#   where the text has no model.
+
+[inputs]
+DEF = { "$file" = "c3951-hookeq3-t340-int-witness-past-samples.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3951-HOOKEQ3-T340-INT-WITNESS-PAST-SAMPLES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\")))" } }]

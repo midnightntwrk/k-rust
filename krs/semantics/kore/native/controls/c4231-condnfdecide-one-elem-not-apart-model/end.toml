@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c4231-condnfdecide-one-elem-not-apart-model
+# (README.md, "Controls"; CONDNFDECIDE): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+# native/controls/c4230-condnfdecide-one-elem-collapse-nomodel's text without the apart axiom of e1 and
+# e2: the near miss of rule [t192-nojunk-one-collapse], whose (3) asks for a written apartness.
+module = "C4231-CONDNFDECIDE-ONE-ELEM-NOT-APART-MODEL"
+argument = '''
+The text. native/controls/c4230-condnfdecide-one-elem-collapse-nomodel's text without its apart axiom
+\not(\and(e1, e2)): no sentence names e1 against e2. The start is ys(w).
+The theory has a model under every reading of kk:t400-ctor-functional. D = {d}, E = {x}, a = {d}, e1 =
+e2 = {x}, inj{E, D}(x) = {d}, f(d) = {x}, and on the run's sorts c3570's model: the one-value axioms
+hold (one element each), the \equals sentence holds at the one valuation of X (f(inj{E, D}(x)) = {x}),
+the no-junk sentence holds (a is all of D), and no other sentence names D or E. Under t400's
+at-least-one the same model satisfies the at-least parts. So the sentences at D and E leave the run its
+models, and the run from ys(w) steps by the rewrite axiom ys(w) => q (no other rewrite axiom), and q
+steps by none: under the default the end is the finals q. Whether ys(w), under at-least-one, has more
+elements than one bears on the run's sorts as at c3570, whose strict end is open on t400; this
+control's is too.
+What kore.k answers. Rule [t192-nojunk-one-collapse] finds the no-junk sentence's one generator and the
+\equals sentence, and no written apart pair at E: it does not answer nomodel, and the run steps to q.
+What this control kills. The mutation t192-nojunk-one-collapse-apart-dropped (MUTATIONS.toml) takes
+any two valued symbols at E for two elements, as if two names were two elements without a sentence
+that keeps them apart: taken, e1 and e2 make E two elements and the answer is
+nomodel(kk:t836-written-facts-no-denotation), at a text with a model whose end is q.
+'''
+
+[[end]]
+open = ["kk:t400-ctor-functional"]
+
+[default_end]
+finals = ["Lblq{}()"]
+defaults = { constructor-term-value-count = "one-value" }

@@ -363,6 +363,7 @@ impl Search<'_, '_> {
             &mut first,
             &starts,
             &stops,
+            &self.waived_ids(),
         );
         self.runner.set_mutant_test_limit(None);
         // What the workers made serves this call only: a later call makes its own ahead.
@@ -936,6 +937,14 @@ impl Search<'_, '_> {
             None => Some("no-record"),
             Some(id) => Some(
                 match self.manifest.programs.iter().position(|p| &p.id == id) {
+                    // A program of the corpus a selection left out: no program ran it.
+                    None if self
+                        .selection
+                        .as_ref()
+                        .is_some_and(|selection| selection.outside.contains(id)) =>
+                    {
+                        "not-run"
+                    }
                     None => "not-in-corpus",
                     // A stated case of a grammar row is one of its cases ([`crate::reparse`]).
                     Some(index) if self.position(id).is_none() && !stated_case(row, id) => {
@@ -1169,6 +1178,8 @@ impl Search<'_, '_> {
                         },
                         open_application: outcome == CachedOutcome::Unknown
                             && opens.get(&test.test_id) == Some(&Undecided::Open),
+                        ticket: outcome == CachedOutcome::Unknown
+                            && opens.get(&test.test_id) == Some(&Undecided::Ticket),
                         cause,
                         smt_unknowns: notes.map_or(0, |notes| count(notes.smt_unknowns)),
                         decider_smt_unknowns: notes

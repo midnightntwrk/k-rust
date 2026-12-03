@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3950-hookeq2-t340-undecided-hook-equated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N declared with hook{}("INT.Int"); quot and minus at (N, N) : N declared with
+#   hook{}("INT.tdiv") and hook{}("INT.sub"), minus function, total and functional, quot function only;
+#   constructors go and c of one argument at N, with their one-value and apart axioms written by hand;
+#   one sentence of the text's own, \implies(\top, quot(X, Y) = minus(X, Y)); and the rewrite axiom
+#   go => c(minus(3, 1)), each literal a \dv of N. No name is read (kk:t405-hook-attribute [ruling.kore]
+#   (1) to (3)). It is c1289's text with plus at INT.add replaced by quot at INT.tdiv.
+#   The values. K's text states INT.tdiv and INT.sub at (Int, Int) : Int, and N is declared with Int's
+#   sort hook, so both pass kk:t405-hook-attribute [ruling.kore] (2)'s test: the hooks give quot the
+#   quotient rounded toward zero wherever the divisor is not 0, and minus the difference at every pair
+#   (kk:t405-hook-attribute A); N's elements are the integers, each literal one of them, distinct
+#   literals distinct (kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+#   The sentence. Its premise holds everywhere, so it states quot(x, y) = minus(x, y) at every pair of
+#   integers. quot is a hook, so the sentence defines no value of quot: it is true or false of the two
+#   hooks' values. At x = 0, y = 1 the hooks give 0 and -1, distinct: the text states two values of one
+#   application there, and has no model (kk:t340-hook-eq-values, settled, form no-model, (1) and (2);
+#   kk:t237-hook-eq-owed (4); kk:t193-hook-eq-user (3)), whatever the run applies.
+#   The zero divisor. The sentence is an axiom whose premise is \top, so it is stated at every
+#   valuation, y = 0 included. There quot(x, 0) has no value (kk:t31-int-division, settled, form
+#   hook-value: at B = 0 none of the four division hooks has a value), while minus(x, 0) has one, the
+#   integer x. An equality holds where its two sides denote one set of elements (\equals), and here one
+#   denotes none and the other one element, so the sentence is false at y = 0 and that valuation alone
+#   denies the text a model; the entry that states the absence is t31 (k-rust-a8's ruling for c3950,
+#   HOOKSUP). Two entries each state that the text has no model, so the id set is their union
+#   (k-rust-a8, NOMODELSET, 2026-12-02 06:50).
+#   The end: nomodel("kk:t31-int-division", "kk:t340-hook-eq-values"). The run applies minus and never
+#   quot, and the end does not turn on it. No unsettled entry bears.
+#   What kore.k answers, and what this control kills. Since HOOKSUP and HOOKSUP2 kore.k reads INT.tdiv
+#   inside a hook's own sentence (kore.k section 9, rules t31-hook-eq-int-division,
+#   t31-hook-eq-int-div-zero-none and t31-hook-eq-int-div-zero-fails): at X = 0, Y = 1 the sentence
+#   is false by two values, at Y = 0 by no value against a value, and the run answers the union before
+#   the start is read. t31-hook-eq-int-div-zero-unread (MUTATIONS.toml) leaves the zero divisor open
+#   and answers nomodel("kk:t340-hook-eq-values") alone, a different id set: a kill by value.
+#   equation-of-hook-read-as-definition, which HOOKEQ2 wrote this control for, is no longer killed here:
+#   quot's own equation axiom is decided false whichever symbols the sentence is an equality of.
+
+[inputs]
+DEF = { "$file" = "c3950-hookeq2-t340-undecided-hook-equated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3950-HOOKEQ2-T340-UNDECIDED-HOOK-EQUATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t31-int-division\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))))" } }]

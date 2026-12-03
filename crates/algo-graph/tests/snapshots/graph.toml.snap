@@ -2850,6 +2850,10 @@ bound = "O(B + O) text work plus bigint parsing/formatting D(w), estimate/range 
 mode = "refusal or remote/special literal"
 bound = "lexical and suffix/magnitude analysis and Other::plan before expensive exact conversion; zero format fields name no element, fields of one are uncomputed, and a plan beyond MAX_FLOAT_CANONICAL_BITS is refused. The estimator does not perform Plan::text's rounding or decimal expansion"
 
+[[node.cost]]
+mode = "kore_k_float_text of an above-range literal"
+bound = "the classification above, then O(O) text work writing the literal's exact rational D * 10^Q in full: O is about |D| + max(Q, 0) bytes, exponential in the exponent field's length, with no bound of its own; a huge exponent meets the run's memory or time bound"
+
 [[node]]
 kind = "algorithm"
 id = "backend.float.root"
@@ -3942,7 +3946,7 @@ bound = "one expansion per distinct (depth, RequestNames::state_key, effects, ob
 
 [[node.cost]]
 mode = "reached-state matching (match_states)"
-bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach. Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
+bound = "only for eligible reached states until a clean reach without a term conjunction: one isolated leaf-form normalization when constraints remain, one target-disjunction match in Execution mode and, when proof_agreement requires and the first answer decided, one in Proof mode, plus ground_defined for a proposed reach; a decided verdict, and a merged arrival reported as the first clean reach, also asks the count the state's path owes, once, in the match's scope (step::owed_count_answered: a lookup of each reading the count asks, no simplification or solver work). Each match pays backend.search.patterns, including simplification/solver work. Absorbed arrivals reuse the stored verdict. At most five state summaries are retained, with their configurations and prefix diagnostics; isolation stays on the step clock."
 
 [[node.cost]]
 mode = "condition recording (collect_conditions)"
@@ -5273,7 +5277,7 @@ symbol = "Term::node_address"
 [[node.sites]]
 crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/smt.rs"
-symbol = "SmtPrelude::query"
+symbol = "SmtPrelude::query_naming"
 
 [[node.cost]]
 mode = "script cache hit"

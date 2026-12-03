@@ -97,8 +97,9 @@ impl Search<'_, '_> {
         let identity = facts.identity;
         // An empty O, and a baseline whose findings leave no end data, are the search's to report
         // (`no-comparable-program`, `baseline-findings`), as for a rule mutation. A cell of a
-        // stated program has an empty O and is judged by its run alone, under the corpus's floor
-        // of polls ([`Search::floor`], which no cell changes). A cell names no recorded killer:
+        // stated program has an empty O and is judged by its run alone, bounded as if its
+        // baseline had counted the corpus's floor of polls ([`Search::floor`], which no cell
+        // changes; kink-campaign `WorkBudget::alone_limit`). A cell names no recorded killer:
         // its one case is the only one it judges.
         let open = (order.is_empty() && self.within_case.is_none()) || self.gated();
         let recorded = if self.within_case.is_some() {
@@ -819,6 +820,7 @@ impl Search<'_, '_> {
             .filter(|case| reparse::pending(case))
             .filter_map(|case| {
                 Some(TestCase {
+                    start_readings: Vec::new(),
                     id: case.program.clone(),
                     initial_state: case.start.clone()?,
                     oracles: oracles.clone(),

@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c3599-param3-t456-size-beyond-bound (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3599-PARAM3-T456-SIZE-BEYOND-BOUND"
+argument = '''
+PARAM3: LIST.sizeMInt at a list longer than the width's unsigned bound, kk:t456-list-mint-variants-
+off-range (8)'s point, at an instance of its {Width} declaration (domains.md:1040).
+The text: c3598's, with q of one place, M{Sort2}; Sort2 declared with nat{}("2"), the numeral its name
+ends with. sz{W} is hooked LIST.sizeMInt at (L) : M{W}, function{}() and not total. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1)).
+The instance. sz{Sort2} is (L) : M{Sort2}, which passes the test (kk:t454-sort-parametric-hook-
+signature (1), [ruling.kore] (2), (4)), as c3598's instances do. No MInt literal is written; Sort2's
+name and nat both write 2, so every reading of kk:t800-mint-kore-width's point gives 2 (its (4)).
+Let L1234 be cat(cat(el(k(1)), el(k(2))), cat(el(k(3)), el(k(4)))), the sequence k(1), k(2), k(3),
+k(4) (kk:t34-collection-values).
+The start is q(sz{Sort2}(L1234)).
+The point. size(L) at MInt{W} is stated where size(L) <= 2^W - 1 (t456 (4)); here size(L1234) = 4 >
+3 = 2^2 - 1, so no machine integer of 2 bits has the unsigned value 4, and the description names no
+element (t456 (8)). The point is open between no-value and rest (t456 (9)); no sentence states a
+residue modulo 2^W (t456 (8): truncation is roundMInt's sentence, of another operation).
+The strict end. Under rest the start denotes q at whatever element of M{Sort2} the interpretation
+gives, or nothing: the end is open on kk:t456-list-mint-variants-off-range.
+The end under the registry's decided policy unsigned-index-else-none (parameter
+list-mint-variants-off-range, kcore/open-points.toml), whose pick beyond the bound is no-value (its
+reason: a list longer than 2^W - 1 has no size of width W, and a wrapped one would be another list's
+size). sz{Sort2}'s application has no value, so q at an argument with no value has none
+(kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
+(kk:t07-undefined-initial-term). It kills t456-size-wraps-taken (0p2, the residue of 4 modulo 4).
+'''
+
+[[end]]
+open = "kk:t456-list-mint-variants-off-range"
+
+[default_end]
+finals = []
+defaults = { list-mint-variants-off-range = "no-value" }

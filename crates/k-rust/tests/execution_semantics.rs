@@ -18,7 +18,8 @@ use k_rust::k_rust_backend::definition::Admission;
 use k_rust::{
     backend::{
         Backend, BackendDiagnosticOutput, BackendOptions, ExecuteRequest, HaltReasonOutput,
-        KoreExecutionResult, SearchPatternRequest, SearchRequest, SearchTypeArg,
+        IncompleteSearchOutput, KoreExecutionResult, SearchFailureOutput, SearchPatternRequest,
+        SearchRequest, SearchTypeArg,
     },
     builtin::embedded,
     definition::ResolvedDefinition,
@@ -847,6 +848,7 @@ fn run_driver(
             start_readings: Vec::new(),
             reading_mode: Default::default(),
             named_readings: Default::default(),
+            text: Default::default(),
         },
     )
 }
@@ -2324,22 +2326,23 @@ module ORDREQ
 endmodule
 "#;
 
-/// The facade's `execute_kore` and `search_pattern_kore` are executions: they evaluate every
-/// listing in k-rust's documented order (decimal text order for Int keys, -1 10 2), also in the
-/// conditions they decide, so a rule `requires` (on 1) and a function equation's `requires` (on
-/// 2) that hold in that order are taken.
+/// kk:t451-collection-member-order through the facade's `execute_kore` and
+/// `search_pattern_kore`: `keys_list` of a map of three keys has one value that differs between
+/// models of the definition, so the application stays unevaluated and neither execution decides a
+/// condition on it. A rule `requires` (on 1) splits the run: the rule's result under the
+/// condition (`cond(true)`) and the start kept under its negation, the application in both. A
+/// function equation's `requires` (on 2), beside an `owise` equation, is undecided at a ground
+/// application, so the run stops there (`undecided-premise`), taking no reading, and no `fres` is
+/// reached. (Moved by T451RESID: both executions decided the conditions in k-rust's listing
+/// order, giving `cond(true)` and `fres(1)`; this test was
+/// `backend_execute_and_search_keep_the_order_in_conditions`, the facade twin of cli.rs's
+/// `krun_decides_no_condition_on_an_open_member_or_order`.)
 #[test]
-fn backend_execute_and_search_keep_the_order_in_conditions() {
-    for (program, expected) in [
-        (
-            "1",
-            r#"Lblcond'LParUndsRParUnds'ORDREQ'Unds'KItem'Unds'Bool{}(\dv{SortBool{}}("true"))"#,
-        ),
-        (
-            "2",
-            r#"Lblfres'LParUndsRParUnds'ORDREQ'Unds'KItem'Unds'Int{}(\dv{SortInt{}}("1"))"#,
-        ),
-    ] {
+fn backend_execute_and_search_decide_no_condition_on_an_open_order() {
+    fn undecided<K>(cause: &SearchFailureOutput<K>) -> bool {
+        matches!(cause, SearchFailureOutput::UndecidedPremise { .. })
+    }
+    for program in ["1", "2"] {
         let compiled = compile(
             KEYS_LIST_ORDER_IN_CONDITIONS,
             "ORDREQ",
@@ -2347,12 +2350,8 @@ fn backend_execute_and_search_keep_the_order_in_conditions() {
             "Int",
             program,
         );
-        let executed = text(&execute(&compiled, "ORDREQ", None));
-        assert!(
-            matches!(executed.as_slice(), [state]
-                if state.contains(expected) && !state.contains("Lblkeys")),
-            "execute {program}: {executed:?}"
-        );
+        let result = execute(&compiled, "ORDREQ", None);
+        let executed = text(&result);
         let mut backend = Backend::new(&compiled.kore, "ORDREQ", BackendOptions::DEFAULT).unwrap();
         let target = parse_pattern("VarResult:SortGeneratedTopCell{}").unwrap();
         let response = backend
@@ -2366,11 +2365,42 @@ fn backend_execute_and_search_keep_the_order_in_conditions() {
             .iter()
             .map(|found| Printer::compact().print_pattern(&found.state.state.clone()))
             .collect::<Vec<_>>();
-        assert!(
-            matches!(found.as_slice(), [state]
-                if state.contains(expected) && !state.contains("Lblkeys")),
-            "search_pattern_kore {program}: {found:?}"
-        );
+        if program == "1" {
+            for (route, states) in [("execute", &executed), ("search_pattern_kore", &found)] {
+                assert!(
+                    states.len() == 2
+                        && states
+                            .iter()
+                            .all(|state| state.contains("Lblkeys'Unds'list"))
+                        && states.iter().any(|state| state.contains("Lblcond"))
+                        && states
+                            .iter()
+                            .any(|state| !state.contains("Lblcond") && state.contains(r"\not{")),
+                    "{route}: {states:?}"
+                );
+            }
+        } else {
+            assert!(
+                !result.leaves.is_empty()
+                    && result
+                        .leaves
+                        .iter()
+                        .all(|leaf| leaf.cause.as_ref().is_some_and(undecided))
+                    && executed.iter().all(|state| !state.contains("Lblfres")),
+                "execute: {result:?}"
+            );
+            assert!(
+                response.matches.is_empty()
+                    && !response.incomplete.is_empty()
+                    && response.incomplete.iter().all(|stop| match stop {
+                        IncompleteSearchOutput::Indeterminate { reason, .. } => undecided(reason),
+                        IncompleteSearchOutput::Simplification { error, .. } => undecided(error),
+                        _ => false,
+                    }),
+                "search_pattern_kore: {found:?} {:?}",
+                response.incomplete
+            );
+        }
     }
 }
 
@@ -2380,62 +2410,91 @@ const MIXED_FLOAT_FORMATS: &str = r#"
 module MIXED
   imports DOMAINS
   imports FLOAT
-  syntax Pgm ::= div(Float, Float) | pick(Float, Float)
+  syntax Pgm ::= div(Float, Float) | pick(Float, Float) | root(Float, Int)
   configuration <k> $PGM:Pgm </k>
   rule div(X, Y) => X /Float Y
+  rule root(X, N) => rootFloat(X, N)
   rule pick(X, Y) => true requires X /Float Y >Float 0.0
   rule pick(X, Y) => false requires notBool (X /Float Y >Float 0.0)
 endmodule
 "#;
 
-/// The facade's `execute_kore`, the route KRS runs programs through, is an execution: a Float
-/// operation over a binary32 and a binary64 operand is the exact result rounded to binary64.
-#[test]
-fn backend_execute_rounds_float_arithmetic_over_two_formats() {
-    let compiled = compile(
-        MIXED_FLOAT_FORMATS,
-        "MIXED",
-        "MIXED",
-        "Pgm",
-        "div(0.1f, 2.0)",
-    );
-    let executed = text(&execute(&compiled, "MIXED", None));
-    assert!(
-        matches!(executed.as_slice(), [state]
-            if state.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#)),
-        "{executed:?}"
-    );
-}
+/// `/Float` as the printed KORE names it.
+const FLOAT_DIV_SYMBOL: &str = "Lbl'UndsSlsh'Float'UndsUnds'FLOAT'Unds'Float'Unds'Float'Unds'Float";
 
-/// The facade's `execute_kore` reports a Float operation of a format the backend does not compute
-/// (p113x15) as the capability gap it is, the unsupported-hook halt naming the hook and the
-/// format, not as a simplification error; so does an operation over binary64 and p113x15, whose
-/// destination format p113x15 contains binary64.
+/// The facade's `execute_kore`, the route KRS runs programs through, is an execution: `/Float`
+/// over operands of two formats is the open point float-arith-mixed-formats
+/// (kk:t145-float-arith-two-formats), whose decided reading some-value gives the application a
+/// value of a format no text names. The run takes that reading, records it, and leaves the
+/// quotient unevaluated: it computes no binary64 quotient of a binary32 and a binary64 operand,
+/// and it does not read whether the backend computes p113x15 either (no reading needs a value
+/// computed), so an operation over binary64 and p113x15 is no unsupported hook. Either run ends
+/// stuck at the quotient as written. (Moved: the execution rounded the first to binary64.)
 #[test]
-fn backend_execute_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
-    for program in ["div(1.0p113x15, 3.0p113x15)", "div(1.0, 3.0p113x15)"] {
+fn backend_execute_leaves_float_arithmetic_over_two_formats_unevaluated() {
+    for program in ["div(0.1f, 2.0)", "div(1.0, 3.0p113x15)"] {
         let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
-        let result = execute(&compiled, "MIXED", Some(10));
+        let result = execute(&compiled, "MIXED", None);
         let [leaf] = result.leaves.as_slice() else {
             panic!("{program}: {result:?}");
         };
+        let state = Printer::compact().print_pattern(&leaf.state.clone());
+        assert!(
+            state.contains(FLOAT_DIV_SYMBOL)
+                && !state.contains(r#"\dv{SortFloat{}}("5.0000000745058060e-02p53x11")"#),
+            "{program}: {state}"
+        );
         assert_eq!(
             leaf.reason,
-            HaltReasonOutput::UnsupportedHook,
+            HaltReasonOutput::Stuck,
             "{program}: {result:?}"
         );
-        let detail = leaf.detail.as_deref().unwrap_or_default();
         assert!(
-            detail.contains("unsupported hook 'FLOAT.div'") && detail.contains("p113x15"),
-            "{program}: {detail}"
+            leaf.readings.iter().any(|taken| {
+                taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
+            }),
+            "{program}: {:?}",
+            leaf.readings
         );
     }
 }
 
-/// The facade's `search_pattern_kore` is an execution too: the condition over the mixed quotient is
-/// decided, so the search reaches `true` and nothing else.
+/// The facade's `execute_kore` reports a Float operation of a format the backend does not compute
+/// (p113x15) as the capability gap it is, the unsupported-hook halt naming the hook and the
+/// format, not as a simplification error.
+///
+/// Re-pinned (cause: `+Float`, `-Float`, `*Float` and `/Float` are computed at every format whose
+/// fields are at least 2): the operation was `div(1.0p113x15, 3.0p113x15)`, whose quotient is now
+/// the exact one rounded to nearest under float-inexact-arithmetic-rounding's default; its place
+/// is taken by `rootFloat`, which is not computed at such a format.
 #[test]
-fn backend_search_rounds_float_arithmetic_over_two_formats() {
+fn backend_execute_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
+    let program = "root(2.0p113x15, 3)";
+    let compiled = compile(MIXED_FLOAT_FORMATS, "MIXED", "MIXED", "Pgm", program);
+    let result = execute(&compiled, "MIXED", Some(10));
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{program}: {result:?}");
+    };
+    assert_eq!(
+        leaf.reason,
+        HaltReasonOutput::UnsupportedHook,
+        "{program}: {result:?}"
+    );
+    let detail = leaf.detail.as_deref().unwrap_or_default();
+    assert!(
+        detail.contains("unsupported hook 'FLOAT.root'") && detail.contains("p113x15"),
+        "{program}: {detail}"
+    );
+}
+
+/// The facade's `search_pattern_kore` is an execution too: the quotient a rule condition reads,
+/// `/Float` over a binary32 and a binary64 operand, is float-arith-mixed-formats, whose reading
+/// some-value every path takes and records, so every final state keeps the quotient unevaluated
+/// and none holds a binary64 quotient. Which branches remain under conditions over that quotient
+/// is not pinned here. (Moved: the condition was decided over the quotient rounded to binary64,
+/// and the search reached `true` alone.)
+#[test]
+fn backend_search_leaves_float_arithmetic_over_two_formats_unevaluated() {
     let compiled = compile(
         MIXED_FLOAT_FORMATS,
         "MIXED",
@@ -2451,21 +2510,37 @@ fn backend_search_rounds_float_arithmetic_over_two_formats() {
             ..SearchPatternRequest::new(compiled.initial.clone(), target)
         })
         .unwrap();
-    let found = response
-        .matches
-        .iter()
-        .map(|found| Printer::compact().print_pattern(&found.state.state.clone()))
-        .collect::<Vec<_>>();
-    assert!(
-        matches!(found.as_slice(), [state]
-            if state.contains(r#"\dv{SortBool{}}("true")"#) && !state.contains("Lblpick")),
-        "{found:?}"
-    );
+    assert!(!response.matches.is_empty(), "no final state");
+    for found in &response.matches {
+        let state = Printer::compact().print_pattern(&found.state.state.clone());
+        assert!(
+            state.contains(FLOAT_DIV_SYMBOL)
+                && !state.contains(r#"\dv{SortFloat{}}("5.0000000000000000e-01p53x11")"#),
+            "{state}"
+        );
+        assert!(
+            found
+                .state
+                .readings
+                .iter()
+                .chain(&found.readings)
+                .any(|taken| {
+                    taken.parameter == "float-arith-mixed-formats" && taken.reading == "some-value"
+                }),
+            "{state}: state {:?}, match {:?}",
+            found.state.readings,
+            found.readings
+        );
+    }
 }
 
 /// The facade's proof routes evaluate only consequences of the definition, also when the caller
 /// runs them inside an `Execution` scope: `simplify_kore` leaves `keys_list` of a map of three
-/// keys unevaluated there, while `execute_kore` in the same definition lists them.
+/// keys unevaluated there. So does `execute_kore` in the same definition, the listing being
+/// `kk:t451-collection-member-order`'s open value that no evaluation takes (moved by T451RESID:
+/// the execution listed the keys in k-rust's order, the contrast this test drew; the execution
+/// side of an implementation choice is pinned by
+/// `backend_execute_rounds_float_arithmetic_over_two_formats`).
 #[test]
 fn backend_simplify_stays_a_proof_route_inside_an_execution_scope() {
     use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
@@ -2497,7 +2572,7 @@ fn backend_simplify_stays_a_proof_route_inside_an_execution_scope() {
     assert!(simplified.to_string().contains("Lblkeys"), "{simplified}");
     let executed = text(&execute(&compiled, "ORDREQ", None));
     assert!(
-        matches!(executed.as_slice(), [state] if !state.contains("Lblkeys")),
+        matches!(executed.as_slice(), [state] if state.contains("Lblkeys'Unds'list")),
         "{executed:?}"
     );
 }

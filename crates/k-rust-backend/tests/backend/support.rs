@@ -12,7 +12,129 @@ use k_rust_backend::{
     substitution::Substitution,
     term::Term,
 };
+use k_rust_kore::kore::ast::{
+    Attributes, Definition, Pattern, Sentence, Sort, Symbol, Variable, VariableKind,
+};
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+use k_rust_kore::kore::query::attribute;
+
+/// `definition` with, in each module, the sentences kompile writes for the free constructors
+/// the module declares (`constructor{}()`, no sort parameters, not hooked; `kseq` and `dotk`
+/// excepted, for which kompile writes none), each tagged `constructor{}()`: form F2,
+/// `\not(\and(c(X̄), d(Ȳ)))`, for every two constructors of one sort, and form F3,
+/// `\implies(\and(c(X̄), c(Ȳ)), c(\and(X1, Y1), ..))`, for every constructor that takes an
+/// argument. A hand-written fixture whose subject is not kk:t396-ctor-attribute-alone states
+/// with them what a kompiled text states, so its constructors are apart and injective by
+/// written sentences (`ConstructorGround::WrittenAxiom`) and no reading of kk:t396 is taken.
+pub fn with_constructor_axioms(definition: Definition) -> Definition {
+    with_constructor_axioms_of(definition, |_| true)
+}
+
+/// [`with_constructor_axioms`] for the constructors whose names `chosen` accepts only: F2 for
+/// every two chosen constructors of one sort, F3 for every chosen one.
+pub fn with_constructor_axioms_of(
+    mut definition: Definition,
+    chosen: impl Fn(&str) -> bool,
+) -> Definition {
+    let variable = |prefix: &str, index: usize, sort: &Sort| {
+        Pattern::Variable(Variable {
+            kind: VariableKind::Element,
+            name: format!("{prefix}{index}"),
+            sort: sort.clone(),
+        })
+    };
+    let symbol = |name: &str| Symbol {
+        name: name.to_owned(),
+        sort_parameters: Vec::new(),
+    };
+    let application = |name: &str, sorts: &[Sort], prefix: &str| Pattern::Application {
+        symbol: symbol(name),
+        arguments: sorts
+            .iter()
+            .enumerate()
+            .map(|(index, sort)| variable(prefix, index, sort))
+            .collect(),
+    };
+    let axiom = |pattern: Pattern| Sentence::Axiom {
+        parameters: Vec::new(),
+        pattern: Box::new(pattern),
+        attributes: Attributes(vec![Pattern::Application {
+            symbol: symbol("constructor"),
+            arguments: Vec::new(),
+        }]),
+    };
+    for module in &mut definition.modules {
+        let constructors: Vec<(String, Vec<Sort>, Sort)> = module
+            .sentences
+            .iter()
+            .filter_map(|sentence| match sentence {
+                Sentence::SymbolDeclaration {
+                    hooked: false,
+                    symbol,
+                    argument_sorts,
+                    result_sort,
+                    attributes,
+                } if symbol.sort_parameters.is_empty()
+                    && attribute(attributes, "constructor").is_some()
+                    && !matches!(symbol.name.as_str(), "kseq" | "dotk")
+                    && chosen(&symbol.name) =>
+                {
+                    Some((
+                        symbol.name.clone(),
+                        argument_sorts.clone(),
+                        result_sort.clone(),
+                    ))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut sentences = Vec::new();
+        for (index, (name, arguments, sort)) in constructors.iter().enumerate() {
+            for (other, other_arguments, other_sort) in &constructors[index + 1..] {
+                if other_sort == sort {
+                    sentences.push(axiom(Pattern::Not {
+                        sort: sort.clone(),
+                        argument: Box::new(Pattern::And {
+                            sort: sort.clone(),
+                            arguments: vec![
+                                application(name, arguments, "X"),
+                                application(other, other_arguments, "Y"),
+                            ],
+                        }),
+                    }));
+                }
+            }
+            if !arguments.is_empty() {
+                sentences.push(axiom(Pattern::Implies {
+                    sort: sort.clone(),
+                    left: Box::new(Pattern::And {
+                        sort: sort.clone(),
+                        arguments: vec![
+                            application(name, arguments, "X"),
+                            application(name, arguments, "Y"),
+                        ],
+                    }),
+                    right: Box::new(Pattern::Application {
+                        symbol: symbol(name),
+                        arguments: arguments
+                            .iter()
+                            .enumerate()
+                            .map(|(index, argument)| Pattern::And {
+                                sort: argument.clone(),
+                                arguments: vec![
+                                    variable("X", index, argument),
+                                    variable("Y", index, argument),
+                                ],
+                            })
+                            .collect(),
+                    }),
+                }));
+            }
+        }
+        module.sentences.extend(sentences);
+    }
+    definition
+}
 
 /// kk:t397-functional-attribute-alone's reading `functional-axiom`, as a scope records it.
 pub const FUNCTIONAL_AXIOM: k_rust_backend::open_point::ParameterReading =
@@ -20,6 +142,38 @@ pub const FUNCTIONAL_AXIOM: k_rust_backend::open_point::ParameterReading =
         parameter: "functional-attribute-meaning",
         reading: "functional-axiom",
     };
+
+/// kk:t400-ctor-functional's reading `one-value`, as a scope records it: the count of an
+/// application of a constructor the reader's test selects whose one-value sentence (form F1) is
+/// written, whatever `functional{}()` says (ruling a8 (1), `value_count_reading`).
+pub const ONE_VALUE: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-term-value-count",
+        reading: "one-value",
+    };
+
+/// kk:t818-kore-anywhere-apart's reading `congruence-apart`, as a scope records it: the
+/// default of row `kore-anywhere-apart`, under which a free constructor's application is apart
+/// from the normal form of a production with neither `function{}()` nor `constructor{}()` that
+/// heads equations carrying the axiom attribute `anywhere{}()` (kk:t816-anywhere-production-
+/// apart settles the K text's case).
+pub const CONGRUENCE_APART: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "kore-anywhere-apart",
+        reading: "congruence-apart",
+    };
+
+/// Whether `result` is a match left open on kk:t818-kore-anywhere-apart's row alone (a free
+/// constructor against an anywhere production's normal form, outside a run that takes the row's
+/// reading): under `written-only` the two may share an element.
+pub fn open_on_anywhere_row(result: &k_rust_backend::matching::MatchResult) -> bool {
+    matches!(
+        result,
+        k_rust_backend::matching::MatchResult::Undecided(
+            k_rust_backend::matching::UndecidedReason::ReadingPair(point),
+        ) if *point == k_rust_backend::open_point::OpenPoint::KORE_ANYWHERE_APART
+    )
+}
 
 /// A default-mode reading scope, for a test whose answer rests on the one value or the rigid
 /// normal forms of a head declared `functional{}()` alone: outside every run that answer

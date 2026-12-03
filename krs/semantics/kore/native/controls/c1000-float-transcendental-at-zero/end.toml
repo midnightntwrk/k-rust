@@ -19,10 +19,11 @@ The literals. 1.0 is the datum of binary64 of value 1 (kk:t90-float-literal-form
 are zeros of binary64, of value 0 under every reading of kk:t290-float-literal-neg-zero, and nothing
 below depends on which zero either names.
 The first two arguments. expFloat and cosFloat at either zero of binary64 are 1.0, the one datum of
-binary64 of value 1 (kk:t725-float-exp-sin-cos-atan, settled, point 1), so exp(0.0) and cos(-0.0)
-are 1.0, written 1.0p53x11.
+binary64 of value 1 (kk:t725-float-exp-sin-cos-atan (3), stated under both readings of its open
+point, which is the value at a finite nonzero operand and is not reached here), so exp(0.0) and
+cos(-0.0) are 1.0, written 1.0p53x11.
 The other six. sinFloat(0.0) and atanFloat(-0.0) are a zero of binary64, the sign unstated
-(kk:t725-float-exp-sin-cos-atan point 2); logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and
+(kk:t725-float-exp-sin-cos-atan (3)); logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and
 acosFloat(1.0) have the value 0, a zero of binary64, the sign unstated
 (kk:t531-float-log-tan-asin-acos, settled, point 1). Neither entry names the datum, so the bare
 applications have no datum to write; each is compared with 0.0 by eq. ==Float is the equality of
@@ -30,13 +31,35 @@ the two values (kk:t144-float-comparisons (1)) and 0.0 ==Float -0.0 is true (its
 under every reading of its open point, which is the value of the token Infinity and is not reached
 here; so eq of either zero
 with 0.0 is true, whichever zero each application is. Each eq-term is true.
-c is a constructor (one value at every argument), go's rule has no requires and its right side
-denotes the one element c(1.0, 1.0, true, true, true, true, true, true); c-terms are no left side,
-so that element is final (kk:t06-final-configuration). The end is
-{c(1.0p53x11, 1.0p53x11, true, true, true, true, true, true)}, settled.
+c is a constructor (one value at every argument under the count's default below), go's rule has no
+requires and its right side denotes the one element c(1.0, 1.0, true, true, true, true, true, true);
+c-terms are no left side, so that element is final (kk:t06-final-configuration). The end is
+{c(1.0p53x11, 1.0p53x11, true, true, true, true, true, true)} under that default.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written
+constructor that kk:t400-ctor-functional's test selects is open on its count). The test
+([ruling.kore] (3)) selects c, a symbol sentence at a sort other than SortK with none of the
+attributes it excludes, and c carries functional{}() (K-shaped). Under t400's one-value, the
+registry's decided default (constructor-term-value-count), c's written one-value axiom is stated
+(t400 [ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the
+registry's decided default (functional-attribute-meaning), the attribute states one value at every
+argument. Under either the argument above holds, and its end is the [default_end] below. Under
+at-least-one and stated-laws-only together, c's one-value axiom keeps its at-least part alone and no
+other sentence bounds the c-term: its arguments are each one datum, which bounds them, not c's value
+at them, so it may denote two elements v1 and v2, and go's step, which the rule writes into that
+c-term, reaches v1 alone in one model and both in another (as at
+native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a), 2026-11-30), so no pattern
+list gives the finals in every model. The two points part the end only together, so the strict end is
+open on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open
+set is {t397, t400}), as at native/controls/c3489-floatnan-exponent-nan. The count is asked at the
+end, where the c-term is final (C1). No other open point bears (kk:t725-float-exp-sin-cos-atan's,
+kk:t144-float-comparisons' and kk:t290-float-literal-neg-zero's, as above).
 What this control tells. Each of the eight hooks at the entries' own instances: a value other than
 1.0 at exp or cos, or a nonzero value or no value at any of the six, changes the end.
 '''
 
 [[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
 finals = ['Lblc{}(\dv{SortF{}}("1.0p53x11"), \dv{SortF{}}("1.0p53x11"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"))']

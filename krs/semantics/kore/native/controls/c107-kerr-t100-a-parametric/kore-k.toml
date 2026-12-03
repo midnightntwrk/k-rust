@@ -6,18 +6,27 @@
 #   The text: c98-kerr-t100-unit-step's, with kk:t100-ctor-unit's (4)(a) sentence (kore.txt:28) written
 #   axiom{R} in place of axiom{}, its pattern unchanged. The start is plus(x, .E). It is
 #   c103-kerr-t100-parametric's case at (a) in place of (b).
-#   The parametric variant. kk:t100-ctor-unit [ruling.kore] (4): "Each axiom carries no sort parameters
-#   (axiom{}, as written above) ... A parametric variant (an axiom with sort parameters, such as axiom{R},
-#   ...) is outside the form: it is not this erratum, the form is never extended to it by analogy, and
-#   where a text holds one, its entry names it as a point on which this entry is silent." So the sentence
-#   is not left out by t100's id, and t100 is silent on it. No other entry rules it: it is no sentence
-#   of t35's or t446's form.
-#   The end. a8's ruling of 2026-11-27 (KERR-3) names the silence: kore.k answers
-#   unsupported("KK-ERRATUM-PARAMETRIC") (TICKETS.toml), whatever the start. The other sentences are
-#   c98's: :18 and :26 are errata, left out; :20 a fact.
-#   What this control tells. Read as a fact (plus and x apart), the parametric sentence gives c98's end
-#   {.E}; left out as an erratum, the same; so either misreading of (a)'s variant is told from the named
-#   silence.
+#   The parametric variant. kk:t100-ctor-unit [ruling.kore] (4) puts it outside its erratum form and
+#   leaves it to an entry of its own; kk:t833-erratum-parametric-variant is that entry. R occurs nowhere
+#   in the pattern, so the sentence states its pattern, plus and x apart (t833 (2)); it is no erratum,
+#   and stays in the theory as that fact (t833 (3), (5)). The other sentences are c98's: :10 and :15
+#   are errata, left out; :12 (.E and x apart) a fact.
+#   The end. With t100 (2)'s unit law at plus, the fact leaves the text no model (t833 (5), at
+#   (4)(a)'s variant with d = x, whose steps need an element of an application of x; this text gives
+#   one: :18 (x's one value) makes x() have an element x1): for e an element of .E (:8), plus(x1, e) is
+#   {x1} by the right unit law, an element of x, so plus(x1,
+#   e) and x share x1, against the sentence; t100 (3) gives the same step at kore.txt:28. So the end is
+#   nomodel, by kk:t833-erratum-parametric-variant, whatever the start. An earlier argument here called
+#   the fact reading's end c98's {.E}; that was wrong: {.E} is the end of the text without this
+#   sentence, as when it is left out as an erratum.
+#   The Set names t833 alone: the theory without the variant meets the unit law nowhere (c98's end is
+#   {.E}), so the no model is the one t833 (5) states; t100 (4) names the variant a point on which it
+#   is silent, and the unit law it rests on is a dependence of t833's steps, not a statement of t100's.
+#   What this control tells. A reader that leaves (a)'s variant out as t100's erratum gives c98's end
+#   {.E} (mutation kerr-parametric-left-out), and one that names the no model by the unit law's entry
+#   gives nomodel({kk:t100-ctor-unit}) (kerr-parametric-read-as-fact); this end tells both from it.
+#   What kore.k computes. The end (KDKERRPARAM, 2026-12-01: rules t833-variant-a and
+#   t833-variant-states-no-model); before, the retired ticket KK-ERRATUM-PARAMETRIC.
 
 [inputs]
 DEF = { "$file" = "c107-kerr-t100-a-parametric.kore" }
@@ -26,4 +35,4 @@ MODULE = "C107-KERR-T100-A-PARAMETRIC"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-ERRATUM-PARAMETRIC\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\")))" } }]

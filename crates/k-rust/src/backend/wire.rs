@@ -14,8 +14,9 @@ use super::{
 use crate::kore::{ast::Pattern as KorePattern, json as kore_json};
 use k_rust_backend::{
     builtin::{BuiltinEffect, BuiltinError},
+    definition::{BackendDefinition, HookedSymbols},
     diagnostic::{self, BackendDiagnostic},
-    externalize,
+    externalize::{self, UnwritableValue},
     rewrite::{AppliedRule, HaltReason, IndeterminateReason, ProbeMark, RemainderBranch},
     rule::RuleOrigin,
     search::{
@@ -160,6 +161,30 @@ pub enum ContradictedClaimKind {
     /// ceil equation (`ruleId`, `ruleLabel`, `origin`), the application (`application`) and where
     /// its evaluation found `\bottom` (`undefined`), and has no `symbol`.
     CeilEquation,
+    /// Two function equations of one priority group, not all `owise`, that both apply at one
+    /// application with values that share no element, one of them non-empty
+    /// (`k_rust_backend::path_facts::ContradictedTie`): the record names the first equation
+    /// (`ruleId`, `ruleLabel`, `origin`), the application, which has no allowed denotation
+    /// (`application` and `undefined`), and the sibling and both values (`tie`).
+    EquationTie,
+    /// [`Self::EquationTie`] where every equation of the group is marked `owise{}()` and nothing
+    /// else.
+    OwiseTie,
+}
+
+/// The sibling and the two values of a tie record ([`ContradictedClaimKind::EquationTie`],
+/// [`ContradictedClaimKind::OwiseTie`]).
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct TieOutput<K = Value> {
+    pub other_rule_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_rule_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other_origin: Option<CompiledRuleOriginOutput>,
+    /// The first equation's value, then the sibling's.
+    pub values: Vec<K>,
 }
 
 /// Who observed a run-level record (`k_rust_backend::path_facts::ObservedIn`): the load of the
@@ -232,11 +257,28 @@ pub struct ContradictedClaimOutput<K = Value> {
     pub rewrite_rule_origin: Option<CompiledRuleOriginOutput>,
     pub ground: bool,
     pub observed_in: ObservedInOutput,
+    /// For a tie record ([`ContradictedClaimKind::EquationTie`],
+    /// [`ContradictedClaimKind::OwiseTie`]), the sibling and the two values; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tie: Option<Box<TieOutput<K>>>,
 }
 
 pub(super) fn contradicted_claim_output<K: WireKore>(
     claim: &k_rust_backend::path_facts::ContradictedClaim,
 ) -> Result<ContradictedClaimOutput<K>, BackendError> {
+    let tie = match claim.equation_tie() {
+        Some(tie) => Some(Box::new(TieOutput {
+            other_rule_id: tie.other_rule_id.clone(),
+            other_rule_label: tie.other_label.clone(),
+            other_origin: tie.other_origin.as_ref().map(Into::into),
+            values: tie
+                .values
+                .iter()
+                .map(encode_term)
+                .collect::<Result<Vec<_>, _>>()?,
+        })),
+        None => None,
+    };
     let (kind, symbol, k_label, rule_id, rule_label, origin, application, undefined) =
         match &claim.claim {
             k_rust_backend::path_facts::Claim::Total(total) => {
@@ -280,6 +322,22 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
                 encode_term(&ceil.application)?,
                 encode_term(&ceil.undefined_term)?,
             ),
+            // The application is where no allowed denotation is left: both `application` and
+            // `undefined` name it.
+            k_rust_backend::path_facts::Claim::EquationTie(tie) => (
+                if tie.owise {
+                    ContradictedClaimKind::OwiseTie
+                } else {
+                    ContradictedClaimKind::EquationTie
+                },
+                None,
+                None,
+                tie.rule_id.clone(),
+                tie.label.clone(),
+                tie.origin.as_ref().map(Into::into),
+                encode_term(&tie.application)?,
+                encode_term(&tie.application)?,
+            ),
             _ => unreachable!("every claim kind of this backend is written"),
         };
     Ok(ContradictedClaimOutput {
@@ -300,6 +358,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
             .map(Into::into),
         ground: claim.ground,
         observed_in: claim.observed_in.into(),
+        tie,
     })
 }
 
@@ -698,6 +757,11 @@ pub struct SearchStateOutput<K = Value> {
     pub branch: Vec<TransitionIdOutput>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub observations: Vec<ObservationEventOutput<K>>,
+    /// The first collection value the state holds that has no writing in the text's symbols
+    /// ([`UnwritableOutput`]); omitted when every value it holds has one. When present, `state`
+    /// is not the state's writing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -717,6 +781,107 @@ pub struct PathWitnessOutput<K = Value> {
     pub trace: Vec<TraceEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub observations: Vec<ObservationEventOutput<K>>,
+    /// As [`SearchStateOutput::unwritable`]; omitted when the witness's state holds no value
+    /// without a writing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unwritable: Option<UnwritableOutput>,
+}
+
+/// The catalogue entry that rules which symbols play a collection role:
+/// kk:t794-collection-sort-keys rules that a collection's unit, element and concatenation are
+/// the symbols at its sort hooked with the role's hook, so a sort with no such symbol has no
+/// writing for the values that need the role.
+pub const UNWRITABLE_ENTRY: &str = "kk:t794-collection-sort-keys";
+
+/// A collection role a value's writing needs.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CollectionRoleOutput {
+    Unit,
+    Element,
+    Concat,
+}
+
+impl From<k_rust_backend::builtin::CollectionRole> for CollectionRoleOutput {
+    fn from(role: k_rust_backend::builtin::CollectionRole) -> Self {
+        use k_rust_backend::builtin::CollectionRole;
+        match role {
+            CollectionRole::Unit => Self::Unit,
+            CollectionRole::Element => Self::Element,
+            CollectionRole::Concat => Self::Concat,
+        }
+    }
+}
+
+/// A reported state holds a collection value that has no writing in the text's symbols
+/// (`k_rust_backend::definition::BackendDefinition::unwritable_value`): writing it needs `role`
+/// of the collection sort `sort`, and no symbol of the signature plays that role, since a symbol
+/// plays a role only by the role's hook ([`UNWRITABLE_ENTRY`]). The value is settled; only its
+/// writing is missing, so the state's KORE, which writes the value with the plain symbol the
+/// sort's key names for the role, states another value. kore.k names such an end
+/// `unwritable(<sort>, <entry>)`.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct UnwritableOutput {
+    /// The collection sort, as KORE text.
+    pub sort: String,
+    /// The first role, in unit, element, concatenation order, that writing the value needs and
+    /// that no symbol plays.
+    pub role: CollectionRoleOutput,
+    /// [`UNWRITABLE_ENTRY`].
+    pub entry: String,
+}
+
+impl From<&UnwritableValue> for UnwritableOutput {
+    fn from(value: &UnwritableValue) -> Self {
+        Self {
+            sort: externalize::sort(&value.sort).to_string(),
+            role: value.role.into(),
+            entry: UNWRITABLE_ENTRY.to_owned(),
+        }
+    }
+}
+
+/// The mark of a reported state of `definition` ([`UnwritableOutput`]).
+fn unwritable_output(
+    definition: &BackendDefinition,
+    pattern: &k_rust_backend::rewrite::Pattern,
+) -> Option<UnwritableOutput> {
+    definition
+        .unwritable_value(pattern)
+        .as_ref()
+        .map(Into::into)
+}
+
+/// What marks the states a conversion reports ([`UnwritableOutput`]): the run's definition, or
+/// the symbols of it that carry a hook, which a probe's mark carries
+/// ([`ProbeMark::hooked_symbols`]) and which mark a state as the definition does.
+#[derive(Clone, Copy)]
+enum Marking<'a> {
+    Definition(&'a BackendDefinition),
+    Hooked(&'a HookedSymbols),
+}
+
+impl Marking<'_> {
+    /// The mark of the reported state `pattern`, or `None` where every value it holds has a
+    /// writing in the text's symbols.
+    fn of(self, pattern: &k_rust_backend::rewrite::Pattern) -> Option<UnwritableOutput> {
+        match self {
+            Self::Definition(definition) => unwritable_output(definition, pattern),
+            Self::Hooked(hooked) => hooked.unwritable_value(pattern).as_ref().map(Into::into),
+        }
+    }
+
+    /// The first value with no writing in the text's symbols that one of `values`, the values a
+    /// match bound, holds ([`UnwritableOutput`]), or `None` where each has a writing.
+    fn of_bound<'t>(self, values: impl IntoIterator<Item = &'t Term>) -> Option<UnwritableOutput> {
+        values.into_iter().find_map(|value| {
+            self.of(&k_rust_backend::rewrite::Pattern {
+                term: value.clone(),
+                constraints: Vec::new(),
+            })
+        })
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -916,12 +1081,29 @@ pub enum BackendDiagnosticOutput<K = Value> {
     UnsupportedHookUnevaluated {
         hook: String,
         reason: String,
+        /// Whether the application has a value beyond a resource bound of the build
+        /// (`UnsupportedHookReason::is_resource_bound`); omitted when false.
+        #[serde(
+            default,
+            rename = "resourceBound",
+            skip_serializing_if = "std::ops::Not::not"
+        )]
+        resource_bound: bool,
     },
     /// The initial configuration, which the request did not assume defined, is defined only
     /// where `definedness` holds (`BackendDiagnostic::UndefinedInitialInstances`): its other
     /// instances denote no configuration and have no result.
-    UndefinedInitialInstances {
-        definedness: Vec<K>,
+    UndefinedInitialInstances { definedness: Vec<K> },
+    /// The start stopped at `parameter`'s point while its own facts or definedness were
+    /// decided, and the stop was withdrawn: no claim rests on it (start-phase, not refuted, the
+    /// end keeps the definedness) (`BackendDiagnostic::WithdrawnStartStop`). It answers nothing.
+    /// A stop open at several parameters together names them in `parameters` instead, as an
+    /// `open-point` failure does ([`OpenPointNames`]): exactly one of the two is present.
+    WithdrawnStartStop {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameter: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameters: Option<Vec<String>>,
     },
     /// The path read a value of `hook` the definition leaves open, of class `class` (the names
     /// of [`ChosenValueOutput`](super::ChosenValueOutput)): in another model of the definition
@@ -1011,6 +1193,24 @@ pub enum SatisfiabilityOutput<K = Value> {
     Error { error: SmtFailureOutput<K> },
 }
 
+/// Where an `open-point` stop stands when it is not a step's (`SearchFailureOutput::OpenPoint`'s
+/// `at`): wire `"end"`. A step's stop carries no `at`.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenPointAtOutput {
+    End,
+}
+
+impl OpenPointAtOutput {
+    /// The wire marker of `at`: `Some(End)` at an end, `None` at a step.
+    pub fn of(at: k_rust_backend::rewrite::OpenPointAt) -> Option<Self> {
+        match at {
+            k_rust_backend::rewrite::OpenPointAt::End => Some(Self::End),
+            k_rust_backend::rewrite::OpenPointAt::Step => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(
     tag = "kind",
@@ -1019,6 +1219,9 @@ pub enum SatisfiabilityOutput<K = Value> {
     rename_all_fields = "camelCase"
 )]
 #[serde(bound(deserialize = "K: Deserialize<'de>"))]
+// The derived (de)serialiser is `Self::serialize` / `Self::deserialize`; the trait impls below
+// read through it and then refuse an `open-point` failure that names no set of points.
+#[serde(remote = "Self")]
 pub enum SearchFailureOutput<K = Value> {
     /// A definition condition has no solver-faithful definedness form.
     UnstatedDefinedness {
@@ -1074,6 +1277,9 @@ pub enum SearchFailureOutput<K = Value> {
     UnsupportedHook {
         hook: String,
         reason: String,
+        /// As in `BackendDiagnosticOutput::UnsupportedHookUnevaluated`; omitted when false.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        resource_bound: bool,
         term: K,
     },
     /// Matching a rule left-hand side left an unsupported unification remainder.
@@ -1082,6 +1288,17 @@ pub enum SearchFailureOutput<K = Value> {
         rule: String,
         bindings: Vec<BindingOutput<K>>,
         remainder: Vec<TermPairOutput<K>>,
+    },
+    /// Matching a rule's left-hand side met a free constructor `constructor` against an
+    /// application of `head`, a function or an `anywhere{}()` symbol at which no equation
+    /// applies, which no sentence states apart from it (ruling a8 on rigid heads,
+    /// `matching::MissingFact::Apartness`); `entry` names what governs the head's value there
+    /// (`term::head::UnvaluedHead::entry`).
+    UnstatedApartness {
+        rule: String,
+        head: String,
+        constructor: String,
+        entry: String,
     },
     /// A rule's right-hand side needs variables that matching did not bind.
     /// This does not report a missing solver.
@@ -1113,12 +1330,29 @@ pub enum SearchFailureOutput<K = Value> {
     /// successors, and what lies past it may or may not differ between the readings: `rule` is
     /// the rule whose attempt stopped there, if a rule's did, and `term` the term the step
     /// depends on, where the failure carries it. Not a solver query.
+    ///
+    /// A stop open at several parameters together (the step parts only where every one of them
+    /// takes another reading than the one that restores it) names them in `parameters`, in the
+    /// registry's row order, and has no `parameter`; a stop at one has `parameter` alone
+    /// ([`OpenPointNames`]). Exactly one of the two is present.
+    ///
+    /// `at` is `end` where the stop stands at an end rather than a step
+    /// (`k_rust_backend::rewrite::OpenPointAt::End`): the state was reached and is reported, a
+    /// final or bound leaf, a terminal, cut-point or branch leaf, or a search's result, bound
+    /// entry or witness, and only its claim to be reached rests on the parameters (the count its
+    /// path owes); nothing after it is withheld. Absent at a step, so a step's stop serializes as
+    /// it did before the field.
     OpenPoint {
-        parameter: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameter: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parameters: Option<Vec<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         term: Option<K>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<OpenPointAtOutput>,
     },
     /// The run stopped at `term`, a ground application whose `owise` equation's written premise
     /// is undecided there (an equation the premise waits on, or the premise itself, is neither
@@ -1126,6 +1360,130 @@ pub enum SearchFailureOutput<K = Value> {
     UndecidedPremise {
         term: K,
     },
+}
+
+/// The names of the points a stop is open at, as the wire writes them
+/// (`k_rust_backend::open_point::OpenPoints`). A stop at one point writes that parameter's name
+/// under the key a stop has always used, so every one-point output is as before; a stop open at
+/// several points together writes the list of their names, in the registry's row order, under
+/// the plural key instead, since such a stop is at no one of them and a reader of the one-point
+/// key must not take one of them for it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum OpenPointNames {
+    One(String),
+    Several(Vec<String>),
+}
+
+impl OpenPointNames {
+    /// The names of `points`.
+    pub fn of(points: k_rust_backend::open_point::OpenPoints) -> Self {
+        match points.single() {
+            Some(point) => Self::One(point.parameter_name().to_owned()),
+            None => Self::Several(
+                points
+                    .iter()
+                    .map(|point| point.parameter_name().to_owned())
+                    .collect(),
+            ),
+        }
+    }
+
+    /// The one-point field and the several-points field of an object that carries the names:
+    /// exactly one of them is present.
+    pub fn fields(self) -> (Option<String>, Option<Vec<String>>) {
+        match self {
+            Self::One(name) => (Some(name), None),
+            Self::Several(names) => (None, Some(names)),
+        }
+    }
+
+    /// The names an object read from the wire carries in its one-point field `one` and its
+    /// several-points field `several`, or none where it carries neither. A stop's set is written
+    /// one way only: one point under `one`, several (at least two) under `several`. So an object
+    /// with both fields, or with `several` naming fewer than two points (no set at all, or a set
+    /// of one written as if it were several), is no writing of a set and is refused, naming why.
+    ///
+    /// # Errors
+    /// The reason the two fields are no writing of a set.
+    pub fn from_fields(
+        one: Option<&String>,
+        several: Option<&Vec<String>>,
+        (one_key, several_key): (&str, &str),
+    ) -> Result<Option<Self>, String> {
+        match (one, several) {
+            (None, None) => Ok(None),
+            (Some(name), None) => Ok(Some(Self::One(name.clone()))),
+            (None, Some(names)) if names.len() >= 2 => Ok(Some(Self::Several(names.clone()))),
+            (None, Some(names)) => Err(format!(
+                "`{several_key}` names {} point(s): a stop at one point is written under \
+                 `{one_key}`, and `{several_key}` lists at least two",
+                names.len()
+            )),
+            (Some(_), Some(_)) => Err(format!(
+                "both `{one_key}` and `{several_key}` are present: a stop is at one point or at \
+                 several, and names them under exactly one of the two"
+            )),
+        }
+    }
+
+    /// The names an object's one-point field `one` and several-points field `several` carry, in
+    /// the registry's row order.
+    pub fn read<'a>(one: Option<&'a String>, several: Option<&'a Vec<String>>) -> Vec<&'a str> {
+        one.into_iter()
+            .chain(several.into_iter().flatten())
+            .map(String::as_str)
+            .collect()
+    }
+
+    /// The key and value of a JSON member that carries the names: `one` with the name as a
+    /// string for one point, `several` with the names as an array for several.
+    pub fn member<'k>(&self, one: &'k str, several: &'k str) -> (&'k str, Value) {
+        match self {
+            Self::One(name) => (one, Value::String(name.clone())),
+            Self::Several(names) => (
+                several,
+                Value::Array(names.iter().cloned().map(Value::String).collect()),
+            ),
+        }
+    }
+}
+
+impl<K: Serialize> Serialize for SearchFailureOutput<K> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        Self::serialize(self, serializer)
+    }
+}
+
+/// An `open-point` failure is read only with exactly one of `parameter` and `parameters`
+/// ([`OpenPointNames::from_fields`]): with neither it names no point it stopped at, with both it
+/// would be at one point and at several.
+impl<'de, K: Deserialize<'de>> Deserialize<'de> for SearchFailureOutput<K> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let failure = Self::deserialize(deserializer)?;
+        if let Self::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = &failure
+        {
+            const KEYS: (&str, &str) = ("parameter", "parameters");
+            match OpenPointNames::from_fields(parameter.as_ref(), parameters.as_ref(), KEYS) {
+                Ok(Some(_)) => {}
+                Ok(None) => {
+                    return Err(serde::de::Error::custom(
+                        "an open-point failure has neither `parameter` nor `parameters`: it \
+                         names no point it stopped at",
+                    ));
+                }
+                Err(reason) => {
+                    return Err(serde::de::Error::custom(format!(
+                        "an open-point failure is no writing of a set of points: {reason}"
+                    )));
+                }
+            }
+        }
+        Ok(failure)
+    }
 }
 
 impl<K> SearchFailureOutput<K> {
@@ -1161,11 +1519,21 @@ impl<K> SearchFailureOutput<K> {
 #[serde(bound(deserialize = "K: Deserialize<'de>"))]
 pub enum IncompleteSearchOutput<K = Value> {
     ResultBound,
+    /// A state the depth bound stopped, the user's limit. `open` is the open point a strict
+    /// search stopped the claim of the term the state reached at (the count of
+    /// kk:t400-ctor-functional its path owes), absent where it rests on none open; the entry
+    /// stays the user's limit either way (ruling a8, 2026-12-02).
     DepthBound {
         state: SearchStateOutput<K>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        open: Option<SearchFailureOutput<K>>,
     },
+    /// The frontier a breadth bound left unexplored; `open` lists, by index in `states`, the
+    /// states whose term's claim a strict search stopped at an open point, as for `DepthBound`.
     BreadthBound {
         states: Vec<SearchStateOutput<K>>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        open: Vec<(usize, SearchFailureOutput<K>)>,
     },
     Indeterminate {
         state: SearchStateOutput<K>,
@@ -1248,6 +1616,13 @@ pub enum ObservationEventOutput<K = Value> {
         after: K,
         /// Attributes the leaf's committed effects to this observed transition.
         effects: Vec<EffectOutput>,
+        /// The mark of `before` where it holds a value with no writing in the text's symbols
+        /// ([`UnwritableOutput`]): `before` is then not the state's writing. Omitted otherwise.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before_unwritable: Option<UnwritableOutput>,
+        /// As `before_unwritable`, of `after`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after_unwritable: Option<UnwritableOutput>,
     },
     Evaluation {
         rule: String,
@@ -1258,6 +1633,12 @@ pub enum ObservationEventOutput<K = Value> {
         before: K,
         after: K,
         effects: Vec<EffectOutput>,
+        /// As the transition's `before_unwritable`, of `before`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        before_unwritable: Option<UnwritableOutput>,
+        /// As the transition's `after_unwritable`, of `after`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after_unwritable: Option<UnwritableOutput>,
     },
     Uncommitted {
         id: TransitionIdOutput,
@@ -1673,6 +2054,7 @@ fn evaluation_class_output(class: EvaluationClass) -> EvaluationClassOutput {
 }
 
 fn transition_observation_output<K: WireKore>(
+    marking: Marking<'_>,
     observation: TransitionObservation,
 ) -> Result<ObservationEventOutput<K>, BackendError> {
     let result_sort = observation.after.term.sort();
@@ -1685,10 +2067,13 @@ fn transition_observation_output<K: WireKore>(
         before: encode_constrained(&observation.before)?,
         after: encode_constrained(&observation.after)?,
         effects: effects_output(observation.effects),
+        before_unwritable: marking.of(&observation.before),
+        after_unwritable: marking.of(&observation.after),
     })
 }
 
 fn evaluation_observation_output<K: WireKore>(
+    marking: Marking<'_>,
     observation: EvaluationObservation,
 ) -> Result<ObservationEventOutput<K>, BackendError> {
     Ok(ObservationEventOutput::Evaluation {
@@ -1699,6 +2084,8 @@ fn evaluation_observation_output<K: WireKore>(
         before: encode_constrained(&observation.before)?,
         after: encode_constrained(&observation.after)?,
         effects: effects_output(observation.effects),
+        before_unwritable: marking.of(&observation.before),
+        after_unwritable: marking.of(&observation.after),
     })
 }
 
@@ -1715,12 +2102,19 @@ fn uncommitted_observation_output<K: WireKore>(
     }
 }
 
+/// The wire form of an observation event, its `before` and `after` states marked by `marking`
+/// ([`UnwritableOutput`]).
 fn observation_event_output<K: WireKore>(
+    marking: Marking<'_>,
     event: ObservationEvent,
 ) -> Result<ObservationEventOutput<K>, BackendError> {
     match event {
-        ObservationEvent::Transition(observation) => transition_observation_output(observation),
-        ObservationEvent::Evaluation(observation) => evaluation_observation_output(observation),
+        ObservationEvent::Transition(observation) => {
+            transition_observation_output(marking, observation)
+        }
+        ObservationEvent::Evaluation(observation) => {
+            evaluation_observation_output(marking, observation)
+        }
         ObservationEvent::Uncommitted(observation) => {
             Ok(uncommitted_observation_output(observation))
         }
@@ -1728,17 +2122,22 @@ fn observation_event_output<K: WireKore>(
 }
 
 fn observations_output<K: WireKore>(
+    marking: Marking<'_>,
     observations: Vec<ObservationEvent>,
 ) -> Result<Vec<ObservationEventOutput<K>>, BackendError> {
     observations
         .into_iter()
-        .map(observation_event_output)
+        .map(|event| observation_event_output(marking, event))
         .collect()
 }
 
+/// The output of a state a search reports, as a final, a match's state or an incomplete entry's
+/// state, marked where it holds a value with no writing ([`UnwritableOutput`]).
 fn search_state_output<K: WireKore>(
+    definition: &BackendDefinition,
     state: SearchState,
 ) -> Result<SearchStateOutput<K>, BackendError> {
+    let unwritable = unwritable_output(definition, &state.pattern);
     let result_sort = state.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(state.diagnostics, &result_sort)?;
     // A reported state is an end: its conditions are spelled by the writing convention where its
@@ -1754,13 +2153,17 @@ fn search_state_output<K: WireKore>(
         depth: state.depth,
         trace: state.trace.into_iter().map(trace_entry).collect(),
         branch: state.branch.into_iter().map(transition_id_output).collect(),
-        observations: observations_output(state.observations)?,
+        observations: observations_output(Marking::Definition(definition), state.observations)?,
+        unwritable,
     })
 }
 
+/// The output of a path witness, marked as [`search_state_output`] marks a state.
 fn path_witness_output<K: WireKore>(
+    definition: &BackendDefinition,
     witness: PathWitness,
 ) -> Result<PathWitnessOutput<K>, BackendError> {
+    let unwritable = unwritable_output(definition, &witness.pattern);
     let result_sort = witness.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(witness.diagnostics, &result_sort)?;
     Ok(PathWitnessOutput {
@@ -1770,8 +2173,27 @@ fn path_witness_output<K: WireKore>(
         readings,
         depth: witness.depth,
         trace: witness.trace.into_iter().map(trace_entry).collect(),
-        observations: observations_output(witness.observations)?,
+        observations: observations_output(Marking::Definition(definition), witness.observations)?,
+        unwritable,
     })
+}
+
+/// The `open-point` failure of a stop open at `points`, in `rule`'s attempt where a rule's
+/// attempt stopped there, at `term` where the stop carries it ([`OpenPointNames`]).
+fn open_point_failure<K>(
+    points: k_rust_backend::open_point::OpenPoints,
+    rule: Option<String>,
+    term: Option<K>,
+    at: Option<OpenPointAtOutput>,
+) -> SearchFailureOutput<K> {
+    let (parameter, parameters) = OpenPointNames::of(points).fields();
+    SearchFailureOutput::OpenPoint {
+        parameter,
+        parameters,
+        rule,
+        term,
+        at,
+    }
 }
 
 /// Search publishes builtin failures only inside a simplification failure. A builtin failure is
@@ -1782,12 +2204,13 @@ fn builtin_search_failure_output<K: WireKore>(
     error: BuiltinError,
 ) -> Result<SearchFailureOutput<K>, BackendError> {
     let error = match error {
-        BuiltinError::OpenPoint { point, term } => {
-            return Ok(SearchFailureOutput::OpenPoint {
-                parameter: point.parameter_name().to_owned(),
-                rule: None,
-                term: Some(encode_term(&term)?),
-            });
+        BuiltinError::OpenPoint { points, term } => {
+            return Ok(open_point_failure(
+                points,
+                None,
+                Some(encode_term(&term)?),
+                None,
+            ));
         }
         BuiltinError::WrongArity { .. }
         | BuiltinError::UnexpectedSort { .. }
@@ -1989,6 +2412,7 @@ fn diagnostic_output<K: WireKore>(
         BackendDiagnostic::UnsupportedHookUnevaluated { hook, reason } => {
             BackendDiagnosticOutput::UnsupportedHookUnevaluated {
                 reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
+                resource_bound: reason.is_resource_bound(),
                 hook,
             }
         }
@@ -1998,6 +2422,13 @@ fn diagnostic_output<K: WireKore>(
                     .iter()
                     .map(|predicate| encode_predicate(predicate, result_sort))
                     .collect::<Result<_, _>>()?,
+            }
+        }
+        BackendDiagnostic::WithdrawnStartStop { points } => {
+            let (parameter, parameters) = OpenPointNames::of(points).fields();
+            BackendDiagnosticOutput::WithdrawnStartStop {
+                parameter,
+                parameters,
             }
         }
         BackendDiagnostic::ImplementationChosenValue { hook, class } => {
@@ -2118,8 +2549,10 @@ fn diagnostics_output<K: WireKore>(
 }
 
 fn candidate_output<K: WireKore>(
+    marking: Marking<'_>,
     candidate: AppliedRule,
 ) -> Result<ExecutionCandidateOutput<K>, BackendError> {
+    let unwritable = marking.of(&candidate.pattern);
     let result_sort = candidate.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(candidate.diagnostics, &result_sort)?;
     Ok(ExecutionCandidateOutput {
@@ -2128,12 +2561,15 @@ fn candidate_output<K: WireKore>(
         label: candidate.label,
         diagnostics,
         readings,
+        unwritable,
     })
 }
 
 fn remainder_output<K: WireKore>(
+    marking: Marking<'_>,
     remainder: RemainderBranch,
 ) -> Result<ExecutionRemainderOutput<K>, BackendError> {
+    let unwritable = marking.of(&remainder.pattern);
     let result_sort = remainder.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(remainder.diagnostics, &result_sort)?;
     Ok(ExecutionRemainderOutput {
@@ -2141,6 +2577,7 @@ fn remainder_output<K: WireKore>(
         rule_ids: remainder.rule_ids,
         diagnostics,
         readings,
+        unwritable,
     })
 }
 
@@ -2152,26 +2589,30 @@ type ExecutionCandidates<K> = (
 );
 
 fn execution_candidates_output<K: WireKore>(
+    marking: Marking<'_>,
     reason: HaltReason,
 ) -> Result<ExecutionCandidates<K>, BackendError> {
     match reason {
         HaltReason::Branch {
             branches,
             remainder,
+            ..
         } => Ok((
             Some(
                 branches
                     .into_iter()
-                    .map(candidate_output)
+                    .map(|candidate| candidate_output(marking, candidate))
                     .collect::<Result<_, _>>()?,
             ),
-            remainder.map(remainder_output).transpose()?,
+            remainder
+                .map(|remainder| remainder_output(marking, *remainder))
+                .transpose()?,
         )),
         HaltReason::CutPointRule { next_states, .. } => Ok((
             Some(
                 next_states
                     .into_iter()
-                    .map(candidate_output)
+                    .map(|candidate| candidate_output(marking, candidate))
                     .collect::<Result<_, _>>()?,
             ),
             None,
@@ -2185,7 +2626,7 @@ fn execution_candidates_output<K: WireKore>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
         | HaltReason::Indeterminate(_)
@@ -2289,15 +2730,14 @@ fn simplification_failure_output<K: WireKore>(
         SimplificationError::UnsupportedHook { hook, reason, term } => {
             SearchFailureOutput::UnsupportedHook {
                 reason: k_rust_backend::registry_rows::refusal_text(&hook, &reason),
+                resource_bound: reason.is_resource_bound(),
                 hook,
                 term: encode_term(&term)?,
             }
         }
-        SimplificationError::OpenPoint { point, term } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter_name().to_owned(),
-            rule: None,
-            term: Some(encode_term(&term)?),
-        },
+        SimplificationError::OpenPoint { points, term } => {
+            open_point_failure(points, None, Some(encode_term(&term)?), None)
+        }
         SimplificationError::UndecidedPremise { term } => SearchFailureOutput::UndecidedPremise {
             term: encode_term(&term)?,
         },
@@ -2353,10 +2793,26 @@ fn indeterminate_failure_output<K: WireKore>(
             predicates: predicates_output(predicates, result_sort)?,
             satisfiability: satisfiability_output(satisfiability, result_sort)?,
         },
-        IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter_name().to_owned(),
-            rule: Some(rule_id),
-            term: None,
+        IndeterminateReason::OpenPoint {
+            rule_id,
+            points,
+            at,
+        } => open_point_failure(points, Some(rule_id), None, OpenPointAtOutput::of(at)),
+        // A constructor against an unvalued head: the entry that governs the head's value names
+        // the answer (`direct_answer::failure_reason`).
+        IndeterminateReason::UnstatedFact {
+            rule_id,
+            fact:
+                k_rust_backend::matching::MissingFact::Apartness {
+                    head,
+                    ground,
+                    constructor,
+                },
+        } => SearchFailureOutput::UnstatedApartness {
+            rule: rule_id,
+            head: head.to_string(),
+            constructor: constructor.to_string(),
+            entry: ground.entry().to_owned(),
         },
         // The match of the rule's left side was left undecided, as `Match` reports: the
         // silence it names is the leaf's detail (`describe`), and the output adds no field.
@@ -2369,26 +2825,45 @@ fn indeterminate_failure_output<K: WireKore>(
 }
 
 fn incomplete_search_output<K: WireKore>(
+    definition: &BackendDefinition,
     incomplete: IncompleteSearch,
 ) -> Result<IncompleteSearchOutput<K>, BackendError> {
     Ok(match incomplete {
-        IncompleteSearch::DepthBound(state) => IncompleteSearchOutput::DepthBound {
-            state: search_state_output(state)?,
-        },
-        IncompleteSearch::BreadthBound(states) => IncompleteSearchOutput::BreadthBound {
-            states: states
+        IncompleteSearch::DepthBound { state, open } => {
+            let result_sort = state.pattern.term.sort();
+            IncompleteSearchOutput::DepthBound {
+                state: search_state_output(definition, state)?,
+                open: open
+                    .map(|reason| indeterminate_failure_output(reason, &result_sort))
+                    .transpose()?,
+            }
+        }
+        IncompleteSearch::BreadthBound { states, open } => {
+            let open = open
                 .into_iter()
-                .map(search_state_output)
-                .collect::<Result<_, _>>()?,
-        },
+                .map(|(index, reason)| {
+                    let result_sort = states[index].pattern.term.sort();
+                    Ok((index, indeterminate_failure_output(reason, &result_sort)?))
+                })
+                .collect::<Result<_, BackendError>>()?;
+            IncompleteSearchOutput::BreadthBound {
+                states: states
+                    .into_iter()
+                    .map(|state| search_state_output(definition, state))
+                    .collect::<Result<_, _>>()?,
+                open,
+            }
+        }
         IncompleteSearch::Indeterminate { state, reason } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Indeterminate {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 reason: indeterminate_failure_output(reason, &result_sort)?,
             }
         }
-        IncompleteSearch::Stopped { state, cause } => stopped_search_output(state, cause)?,
+        IncompleteSearch::Stopped { state, cause } => {
+            stopped_search_output(definition, state, cause)?
+        }
         // A stop at an open point met while simplifying a state is the open answer a stop in a
         // rule's attempt is, so the state is listed as `indeterminate`, its reason naming no
         // rule; the execution leaf of such a stop is `indeterminate` too (`halt_reason`).
@@ -2398,14 +2873,14 @@ fn incomplete_search_output<K: WireKore>(
         } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Indeterminate {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 reason: simplification_failure_output(error, &result_sort)?,
             }
         }
         IncompleteSearch::Simplification { state, error } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Simplification {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 error: simplification_failure_output(error, &result_sort)?,
             }
         }
@@ -2414,20 +2889,20 @@ fn incomplete_search_output<K: WireKore>(
             substitution,
             remainder,
         } => IncompleteSearchOutput::Match {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
             bindings: bindings_output(substitution)?,
             remainder: term_pairs_output(remainder)?,
         },
         IncompleteSearch::PlacementBound { state, bound } => {
             IncompleteSearchOutput::PlacementBound {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 bound,
             }
         }
         IncompleteSearch::Smt { state, error } => {
             let result_sort = state.pattern.term.sort();
             IncompleteSearchOutput::Smt {
-                state: search_state_output(state)?,
+                state: search_state_output(definition, state)?,
                 error: smt_failure_output(error, &result_sort)?,
             }
         }
@@ -2443,15 +2918,16 @@ fn incomplete_search_output<K: WireKore>(
 /// with it as the operation's error.
 #[deny(clippy::wildcard_enum_match_arm)]
 fn stopped_search_output<K: WireKore>(
+    definition: &BackendDefinition,
     state: SearchState,
     cause: StopCause,
 ) -> Result<IncompleteSearchOutput<K>, BackendError> {
     match cause {
         StopCause::Cancelled => Ok(IncompleteSearchOutput::Cancelled {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
         }),
         StopCause::StackExhausted(_) => Ok(IncompleteSearchOutput::Simplification {
-            state: search_state_output(state)?,
+            state: search_state_output(definition, state)?,
             error: SearchFailureOutput::StackExhausted,
         }),
         StopCause::Deadline(_) => Err(BackendError::new(
@@ -2470,12 +2946,13 @@ fn stopped_search_output<K: WireKore>(
 /// search stopped at its result bound: that entry concerns the whole search rather than a state,
 /// so it follows every per-state entry.
 fn incomplete_searches_output<K: WireKore, E>(
+    definition: &BackendDefinition,
     incomplete: Vec<IncompleteSearch>,
     end: &SearchEnd<E>,
 ) -> Result<Vec<IncompleteSearchOutput<K>>, BackendError> {
     let mut output = incomplete
         .into_iter()
-        .map(incomplete_search_output)
+        .map(|incomplete| incomplete_search_output(definition, incomplete))
         .collect::<Result<Vec<_>, _>>()?;
     match end {
         SearchEnd::ResultBound(_) => output.push(IncompleteSearchOutput::ResultBound),
@@ -2490,8 +2967,10 @@ fn incomplete_searches_output<K: WireKore, E>(
 /// leaf, and any other result is converted with a poll before each leaf, so a cancellation that
 /// arrives during the conversion answers its error too; under `partial` the result is converted
 /// whole, unpolled. With `counted` (the request set `stopCount`), each leaf reports its count of
-/// arrivals at a stop.
+/// arrivals at a stop. Each state the result reports is marked where it holds a value with no
+/// writing in `definition`'s symbols ([`UnwritableOutput`]).
 pub(super) fn execute_answer<K: WireKore, S: WireState<K>>(
+    definition: &BackendDefinition,
     shape: CancelledResultOutput,
     counted: bool,
     asked: bool,
@@ -2499,8 +2978,12 @@ pub(super) fn execute_answer<K: WireKore, S: WireState<K>>(
 ) -> Result<ExecutionResult<K, S>, BackendError> {
     match (shape, &result.stopped) {
         (CancelledResultOutput::Error, Some(cause)) => Err(BackendError::from(cause.clone())),
-        (CancelledResultOutput::Error, None) => execution_response(result, true, counted, asked),
-        (CancelledResultOutput::Partial, _) => execution_response(result, false, counted, asked),
+        (CancelledResultOutput::Error, None) => {
+            execution_response(definition, result, true, counted, asked)
+        }
+        (CancelledResultOutput::Partial, _) => {
+            execution_response(definition, result, false, counted, asked)
+        }
     }
 }
 
@@ -2510,13 +2993,17 @@ pub(super) fn execute_answer<K: WireKore, S: WireState<K>>(
 /// converted whole whenever a cancellation arrives. With `counted`, each leaf reports its count
 /// of arrivals at a stop (`stops`); with `asked` (a stop condition), also every arrival it
 /// passed (`arrivals`). A leaf's state is in the form `S` ([`WireState`]); everything else the
-/// result holds as KORE is a `K`.
+/// result holds as KORE is a `K`. A leaf's, a candidate's and a remainder's state, the marks'
+/// included, an observation event's `before` and `after`, and a state match's state and bindings
+/// carry the mark of a value with no writing in `definition`'s symbols ([`UnwritableOutput`]).
 pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
+    definition: &BackendDefinition,
     result: k_rust_backend::rewrite::ExecutionResult,
     polled: bool,
     counted: bool,
     asked: bool,
 ) -> Result<ExecutionResult<K, S>, BackendError> {
+    let marking = Marking::Definition(definition);
     let poll = || {
         if polled {
             k_rust_backend::stop::check().map_err(|stop| BackendError::from(stop.into_cause()))
@@ -2531,7 +3018,7 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
             .into_iter()
             .map(|leaf| {
                 poll()?;
-                execution_leaf(leaf, counted, asked)
+                execution_leaf(marking, leaf, counted, asked)
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
@@ -2571,7 +3058,10 @@ pub(super) fn execution_response<K: WireKore, S: WireState<K>>(
                 depth: passed.depth,
             })
             .collect(),
-        state_matches: result.state_matches.map(state_matches_output).transpose()?,
+        state_matches: result
+            .state_matches
+            .map(|found| state_matches_output(marking, found))
+            .transpose()?,
         marks: result
             .marks
             .into_iter()
@@ -2594,6 +3084,12 @@ impl ExecutionMark<KorePattern> {
     /// the probe kept. `counted` is whether the request set `stopCount` or has a stop condition,
     /// `asked` whether it has a stop condition.
     ///
+    /// Its leaves, their candidates and remainders, and their observation events' states are
+    /// marked as the result's are ([`ExecutionLeaf::unwritable`]): the mark carries the symbols
+    /// of the run's definition that carry a hook ([`ProbeMark::hooked_symbols`]), which decide
+    /// which values have a writing, so the conversion needs no definition and equals the
+    /// result's own entry of [`ExecutionResult::marks`].
+    ///
     /// # Errors
     ///
     /// As the conversion of the result's leaves: a halt or diagnostic with no wire form.
@@ -2604,7 +3100,7 @@ impl ExecutionMark<KorePattern> {
 
 impl ExecutionMark<KorePattern, super::LeafState> {
     /// [`ExecutionMark::<KorePattern>::of`] with the leaf's state held as the backend has it, as
-    /// in [`super::HeldExecutionResult::marks`].
+    /// in [`super::HeldExecutionResult::marks`], marked as it marks.
     ///
     /// # Errors
     ///
@@ -2614,19 +3110,23 @@ impl ExecutionMark<KorePattern, super::LeafState> {
     }
 }
 
+/// The wire form of a probe's mark, its leaves converted as [`execution_leaf`] converts them,
+/// marked by the hooked symbols the mark carries ([`ProbeMark::hooked_symbols`]), which mark a
+/// state as the run's definition does.
 fn mark_output<K: WireKore, S: WireState<K>>(
     mark: ProbeMark,
     counted: bool,
     asked: bool,
 ) -> Result<ExecutionMark<K, S>, BackendError> {
     let facts = mark.facts;
+    let marking = Marking::Hooked(&mark.hooked_symbols);
     Ok(ExecutionMark {
         index: mark.index,
-        leaf: execution_leaf(mark.leaf, counted, asked)?,
+        leaf: execution_leaf(marking, mark.leaf, counted, asked)?,
         leaves: mark
             .leaves
             .into_iter()
-            .map(|leaf| execution_leaf(leaf, counted, asked))
+            .map(|leaf| execution_leaf(marking, leaf, counted, asked))
             .collect::<Result<_, _>>()?,
         facts: MarkFactsOutput {
             stack_stops: facts.stack_stops,
@@ -2660,12 +3160,16 @@ fn mark_output<K: WireKore, S: WireState<K>>(
     })
 }
 
-/// The wire form of one leaf of a backend execution result ([`execution_response`]).
+/// The wire form of one leaf of a backend execution result ([`execution_response`]): its state,
+/// candidates, its remainder and its observation events' states marked by `marking` where they
+/// hold a value with no writing in the text's symbols ([`UnwritableOutput`]).
 fn execution_leaf<K: WireKore, S: WireState<K>>(
+    marking: Marking<'_>,
     leaf: k_rust_backend::rewrite::ExecutionLeaf,
     counted: bool,
     asked: bool,
 ) -> Result<ExecutionLeaf<K, S>, BackendError> {
+    let unwritable = marking.of(&leaf.pattern);
     #[cfg(test)]
     tests::CONVERTED_LEAVES.with(|converted| converted.set(converted.get() + 1));
     let (reason, detail) = halt_reason(&leaf.halt_reason, &leaf.pattern.term.sort())?;
@@ -2681,7 +3185,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
         | HaltReason::Indeterminate(_)
@@ -2707,7 +3211,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::ProbeDifference { .. }
         | HaltReason::ProbeDone { .. }
         | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::DepthBound { .. }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound
         | HaltReason::Indeterminate(_)
@@ -2715,9 +3219,30 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     };
     let result_sort = leaf.pattern.term.sort();
     let cause = match &leaf.halt_reason {
-        HaltReason::Indeterminate(reason) => {
-            Some(indeterminate_failure_output(reason.clone(), &result_sort)?)
+        // A depth-bound, terminal, cut-point, branch or probe-ended leaf whose state's claim a
+        // strict run stopped at an open point stays the user's stop; its cause names the point.
+        HaltReason::Indeterminate(reason)
+        | HaltReason::DepthBound { open: Some(reason) }
+        | HaltReason::TerminalRule {
+            open: Some(reason), ..
         }
+        | HaltReason::CutPointRule {
+            open: Some(reason), ..
+        }
+        | HaltReason::Branch {
+            open: Some(reason), ..
+        }
+        | HaltReason::ProbeDifference {
+            open: Some(reason), ..
+        }
+        | HaltReason::ProbeDone {
+            open: Some(reason), ..
+        }
+        // A mark's leaf is the probe-difference leaf of its point but for the halt, its cause
+        // included (ruling T400-END (C), a8 2026-12-03).
+        | HaltReason::ProbeMark {
+            open: Some(reason), ..
+        } => Some(indeterminate_failure_output(reason.clone(), &result_sort)?),
         HaltReason::Simplification(error) => {
             Some(simplification_failure_output(error.clone(), &result_sort)?)
         }
@@ -2728,18 +3253,18 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         | HaltReason::Stuck
         | HaltReason::Trivial { .. }
         | HaltReason::Vacuous { .. }
-        | HaltReason::Branch { .. }
-        | HaltReason::CutPointRule { .. }
-        | HaltReason::TerminalRule { .. }
+        | HaltReason::Branch { open: None, .. }
+        | HaltReason::CutPointRule { open: None, .. }
+        | HaltReason::TerminalRule { open: None, .. }
         | HaltReason::StopUndecided { .. }
-        | HaltReason::ProbeDifference { .. }
-        | HaltReason::ProbeDone { .. }
-        | HaltReason::ProbeMark { .. }
-        | HaltReason::DepthBound
+        | HaltReason::ProbeDifference { open: None, .. }
+        | HaltReason::ProbeDone { open: None, .. }
+        | HaltReason::ProbeMark { open: None, .. }
+        | HaltReason::DepthBound { open: None }
         | HaltReason::BreadthBound
         | HaltReason::WorkBound => None,
     };
-    let (candidates, remainder) = execution_candidates_output(leaf.halt_reason)?;
+    let (candidates, remainder) = execution_candidates_output(marking, leaf.halt_reason)?;
     let (diagnostics, readings) = diagnostics_output(leaf.diagnostics, &result_sort)?;
     Ok(ExecutionLeaf {
         state: S::of_leaf(leaf.pattern)?,
@@ -2758,24 +3283,27 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
         trace: leaf.trace.into_iter().map(trace_entry).collect(),
         branch: leaf.branch.into_iter().map(transition_id_output).collect(),
         effects: effects_output(leaf.effects),
-        observations: observations_output(leaf.observations)?,
+        observations: observations_output(marking, leaf.observations)?,
         stops: counted.then_some(leaf.stops),
         arrivals: asked.then_some(leaf.arrivals),
+        unwritable,
     })
 }
 
-/// The wire form of a run's state matches ([`super::StateMatchesOutput`]).
+/// The wire form of a run's state matches ([`super::StateMatchesOutput`]), each state and each
+/// chain step's bindings marked by `marking` ([`UnwritableOutput`]).
 fn state_matches_output<K: WireKore>(
+    marking: Marking<'_>,
     found: k_rust_backend::rewrite::StateMatches,
 ) -> Result<super::StateMatchesOutput<K>, BackendError> {
     Ok(super::StateMatchesOutput {
         first_clean_reach: found
             .first_clean_reach
-            .map(state_match_output)
+            .map(|reach| state_match_output(marking, reach))
             .transpose()?,
         first_dirty_reach: found
             .first_dirty_reach
-            .map(state_match_output)
+            .map(|reach| state_match_output(marking, reach))
             .transpose()?,
         dirty_reaches: found.dirty_reaches,
         undecided: found
@@ -2785,7 +3313,7 @@ fn state_matches_output<K: WireKore>(
                 Ok(super::UndecidedStateMatchesOutput {
                     reason: undecided_match_reason_output(entry.reason),
                     count: entry.count,
-                    first: state_match_output(entry.first)?,
+                    first: state_match_output(marking, entry.first)?,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
@@ -2798,7 +3326,10 @@ fn state_matches_output<K: WireKore>(
         },
         smt_unknowns: found.smt_unknowns,
         stack_stops: found.stack_stops,
-        chain: found.chain.map(chain_matches_output).transpose()?,
+        chain: found
+            .chain
+            .map(|chain| chain_matches_output(marking, chain))
+            .transpose()?,
     })
 }
 
@@ -2822,8 +3353,9 @@ fn undecided_match_reason_output(
 }
 
 /// The wire form of a run's chain matching ([`super::ChainMatchesOutput`]); steps are numbered
-/// from 1.
+/// from 1. Each state and each list of bindings is marked by `marking` ([`UnwritableOutput`]).
 fn chain_matches_output<K: WireKore>(
+    marking: Marking<'_>,
     found: k_rust_backend::rewrite::ChainMatches,
 ) -> Result<super::ChainMatchesOutput<K>, BackendError> {
     let key_bindings = |bindings: Vec<(k_rust_backend::term::Variable, Term)>| {
@@ -2832,11 +3364,11 @@ fn chain_matches_output<K: WireKore>(
     Ok(super::ChainMatchesOutput {
         first_clean_completion: found
             .first_clean_completion
-            .map(chain_completion_output)
+            .map(|completion| chain_completion_output(marking, completion))
             .transpose()?,
         first_dirty_completion: found
             .first_dirty_completion
-            .map(chain_completion_output)
+            .map(|completion| chain_completion_output(marking, completion))
             .transpose()?,
         dirty_completions: found.dirty_completions,
         undecided: found
@@ -2851,13 +3383,16 @@ fn chain_matches_output<K: WireKore>(
                         (super::ChainPartOutput::Unless, index)
                     }
                 };
+                let bindings_unwritable =
+                    marking.of_bound(entry.bindings.iter().map(|(_, value)| value));
                 Ok(super::ChainUndecidedOutput {
                     part,
                     step: index + 1,
                     reason: undecided_match_reason_output(entry.reason),
                     count: entry.count,
-                    first: state_match_output(entry.first)?,
+                    first: state_match_output(marking, entry.first)?,
                     bindings: key_bindings(entry.bindings)?,
+                    bindings_unwritable,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
@@ -2871,6 +3406,7 @@ fn chain_matches_output<K: WireKore>(
 }
 
 fn chain_completion_output<K: WireKore>(
+    marking: Marking<'_>,
     found: k_rust_backend::rewrite::ChainCompletion,
 ) -> Result<super::ChainCompletionOutput<K>, BackendError> {
     let result_sort = found
@@ -2880,18 +3416,27 @@ fn chain_completion_output<K: WireKore>(
         .pattern
         .term
         .sort();
-    let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    let (diagnostics, mut readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    // The completion holds under the readings its path's steps took and those counting its last
+    // step's state took (`ChainCompletion::readings`), listed together, sorted, each once.
+    readings.extend(readings_output(found.readings));
+    readings.sort();
+    readings.dedup();
     Ok(super::ChainCompletionOutput {
         steps: found
             .steps
             .into_iter()
             .enumerate()
             .map(|(index, hit)| {
+                let unwritable = marking.of(&hit.pattern);
+                let bindings_unwritable = marking.of_bound(hit.bindings.values());
                 Ok(super::ChainStepMatchOutput {
                     step: index + 1,
                     depth: hit.depth,
                     state: encode_constrained(&hit.pattern)?,
                     bindings: bindings_output(hit.bindings)?,
+                    unwritable,
+                    bindings_unwritable,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
@@ -2902,8 +3447,10 @@ fn chain_completion_output<K: WireKore>(
 }
 
 fn state_match_output<K: WireKore>(
+    marking: Marking<'_>,
     found: k_rust_backend::rewrite::StateMatch,
 ) -> Result<super::StateMatchOutput<K>, BackendError> {
+    let unwritable = marking.of(&found.pattern);
     let result_sort = found.pattern.term.sort();
     let (diagnostics, mut readings) = diagnostics_output(found.diagnostics, &result_sort)?;
     // The verdict holds under the readings its path's steps took and those its own match took
@@ -2917,6 +3464,7 @@ fn state_match_output<K: WireKore>(
         diagnostics,
         readings,
         term_conjunction: found.term_conjunction,
+        unwritable,
     })
 }
 
@@ -3157,7 +3705,11 @@ fn recorded_value_output<K: WireKore>(
     })
 }
 
+/// The response of a search of `definition`: each reported state is marked where it holds a value
+/// with no writing ([`UnwritableOutput`]), as in [`path_search_response`],
+/// [`pattern_search_response`] and [`path_pattern_search_response`].
 pub(super) fn search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendSearchResult,
     schema_version: u32,
 ) -> Result<SearchResponse<K>, BackendError> {
@@ -3167,10 +3719,10 @@ pub(super) fn search_response<K: WireKore>(
         states: result
             .states
             .into_iter()
-            .map(search_state_output)
+            .map(|state| search_state_output(definition, state))
             .collect::<Result<_, _>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3195,6 +3747,7 @@ pub(super) fn search_response<K: WireKore>(
 }
 
 pub(super) fn path_search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendPathSearchResult,
     schema_version: u32,
 ) -> Result<PathSearchResponse<K>, BackendError> {
@@ -3204,10 +3757,10 @@ pub(super) fn path_search_response<K: WireKore>(
         witnesses: result
             .witnesses
             .into_iter()
-            .map(path_witness_output)
+            .map(|witness| path_witness_output(definition, witness))
             .collect::<Result<_, _>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3232,6 +3785,7 @@ pub(super) fn path_search_response<K: WireKore>(
 }
 
 pub(super) fn pattern_search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendPatternSearchResult,
     schema_version: u32,
 ) -> Result<PatternSearchResponse<K>, BackendError> {
@@ -3247,14 +3801,14 @@ pub(super) fn pattern_search_response<K: WireKore>(
                 Ok(SearchMatchOutput {
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
-                    state: search_state_output(found.state)?,
+                    state: search_state_output(definition, found.state)?,
                     diagnostics,
                     readings,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3279,6 +3833,7 @@ pub(super) fn pattern_search_response<K: WireKore>(
 }
 
 pub(super) fn path_pattern_search_response<K: WireKore>(
+    definition: &BackendDefinition,
     result: BackendPatternPathSearchResult,
     schema_version: u32,
 ) -> Result<PathPatternSearchResponse<K>, BackendError> {
@@ -3294,14 +3849,14 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
                 Ok(PathSearchMatchOutput {
                     bindings: bindings_output(found.substitution)?,
                     constraints: predicates_output(found.constraints, &result_sort)?,
-                    witness: path_witness_output(found.witness)?,
+                    witness: path_witness_output(definition, found.witness)?,
                     diagnostics,
                     readings,
                 })
             })
             .collect::<Result<_, BackendError>>()?,
         effects: effects_output(result.effects),
-        incomplete: incomplete_searches_output(result.incomplete, &result.end)?,
+        incomplete: incomplete_searches_output(definition, result.incomplete, &result.end)?,
         initial_bottom: result.initial_bottom,
         implementation_chosen_values: result
             .implementation_chosen_values
@@ -3357,8 +3912,12 @@ mod tests {
         pub(super) static CONVERTED_LEAVES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     }
 
-    /// A backend result of three finished `Stuck` leaves, `a`, `b` and `c`.
-    fn three_finished_leaves() -> k_rust_backend::rewrite::ExecutionResult {
+    /// A backend result of three finished `Stuck` leaves, `a`, `b` and `c`, beside its
+    /// definition.
+    fn three_finished_leaves() -> (
+        k_rust_backend::definition::BackendDefinition,
+        k_rust_backend::rewrite::ExecutionResult,
+    ) {
         use k_rust_backend::{
             definition::BackendDefinition,
             rewrite::{ExecutionOptions, execute_disjunction_with_solver_and_observer},
@@ -3386,7 +3945,7 @@ mod tests {
                     .unwrap()
             })
             .to_vec();
-        execute_disjunction_with_solver_and_observer(
+        let result = execute_disjunction_with_solver_and_observer(
             &definition,
             initial,
             ExecutionOptions {
@@ -3395,7 +3954,8 @@ mod tests {
             },
             &NoSolver,
             |_| {},
-        )
+        );
+        (definition, result)
     }
 
     /// Under `cancelledResult: error` the conversion of a result polls before each leaf, so a
@@ -3403,7 +3963,7 @@ mod tests {
     /// a completed run's leaves are all converted whenever a cancellation arrives.
     #[test]
     fn a_cancellation_during_the_conversion_is_observed_under_error() {
-        let result = three_finished_leaves();
+        let (definition, result) = three_finished_leaves();
         assert_eq!(result.leaves.len(), 3);
         let token = k_rust_backend::stop::CancellationToken::new();
         token.cancel();
@@ -3411,7 +3971,13 @@ mod tests {
         CONVERTED_LEAVES.with(|converted| converted.set(0));
         let error = token
             .scope(|| {
-                execution_response::<KorePattern, KorePattern>(result.clone(), true, false, false)
+                execution_response::<KorePattern, KorePattern>(
+                    &definition,
+                    result.clone(),
+                    true,
+                    false,
+                    false,
+                )
             })
             .unwrap_err();
         assert_eq!(error.stop_cause(), Some(&StopCause::Cancelled), "{error}");
@@ -3419,7 +3985,15 @@ mod tests {
 
         CONVERTED_LEAVES.with(|converted| converted.set(0));
         let converted = token
-            .scope(|| execution_response::<KorePattern, KorePattern>(result, false, false, false))
+            .scope(|| {
+                execution_response::<KorePattern, KorePattern>(
+                    &definition,
+                    result,
+                    false,
+                    false,
+                    false,
+                )
+            })
             .unwrap();
         assert_eq!(converted.leaves.len(), 3);
         assert_eq!(CONVERTED_LEAVES.with(std::cell::Cell::get), 3);
@@ -3431,7 +4005,7 @@ mod tests {
     /// leaves are converted whole.
     #[test]
     fn an_error_shaped_request_answers_a_cancellation_its_conversion_observes() {
-        let result = three_finished_leaves();
+        let (definition, result) = three_finished_leaves();
         assert_eq!(result.stopped, None);
         let token = k_rust_backend::stop::CancellationToken::new();
         token.cancel();
@@ -3440,6 +4014,7 @@ mod tests {
         let error = token
             .scope(|| {
                 execute_answer::<KorePattern, KorePattern>(
+                    &definition,
                     CancelledResultOutput::Error,
                     false,
                     false,
@@ -3455,6 +4030,7 @@ mod tests {
             ..result.clone()
         };
         let error = execute_answer::<KorePattern, KorePattern>(
+            &definition,
             CancelledResultOutput::Error,
             false,
             false,
@@ -3467,6 +4043,7 @@ mod tests {
         let converted = token
             .scope(|| {
                 execute_answer::<KorePattern, KorePattern>(
+                    &definition,
                     CancelledResultOutput::Partial,
                     false,
                     false,
@@ -3627,6 +4204,7 @@ mod tests {
                 SearchFailureOutput::UnsupportedHook {
                     hook: "h".into(),
                     reason: "unsupported".into(),
+                    resource_bound: false,
                     term: Value::Null,
                 },
                 false,
@@ -3772,12 +4350,15 @@ mod tests {
             }],
             observations: Vec::new(),
         };
-        let (candidates, remainder) =
-            execution_candidates_output::<KorePattern>(HaltReason::Branch {
+        let (candidates, remainder) = execution_candidates_output::<KorePattern>(
+            Marking::Hooked(&HookedSymbols::default()),
+            HaltReason::Branch {
                 branches: Vec::new(),
-                remainder: Some(remainder),
-            })
-            .unwrap();
+                remainder: Some(Box::new(remainder)),
+                open: None,
+            },
+        )
+        .unwrap();
         assert!(candidates.unwrap().is_empty());
         let value = serde_json::to_value(remainder.unwrap()).unwrap();
         assert_eq!(value["ruleIds"], serde_json::json!(["r"]));
@@ -4229,6 +4810,7 @@ mod tests {
             rewrite_rule_origin: None,
             ground: true,
             observed_in: ObservedInOutput::Run,
+            tie: None,
         });
         let value = serde_json::to_value(&output).unwrap();
         assert_eq!(
@@ -4272,6 +4854,7 @@ mod tests {
                 rewrite_rule_origin: None,
                 ground: false,
                 observed_in: ObservedInOutput::Run,
+                tie: None,
             });
         let preservation_value = serde_json::to_value(&preservation).unwrap();
         assert_eq!(
@@ -4309,6 +4892,7 @@ mod tests {
             rewrite_rule_origin: None,
             ground: true,
             observed_in: ObservedInOutput::Run,
+            tie: None,
         });
         let ceil_value = serde_json::to_value(&ceil).unwrap();
         assert_eq!(
@@ -4342,7 +4926,13 @@ mod tests {
                 "exporttypeContradictedClaim=\
                  |({claim:'total';symbol:string;kLabel?:string}&ContradictedClaimFields)\
                  |({claim:'preserves-definedness'}&ContradictedClaimFields)\
-                 |({claim:'ceil-equation'}&ContradictedClaimFields)"
+                 |({claim:'ceil-equation'}&ContradictedClaimFields)\
+                 |({claim:'equation-tie';tie:ContradictedTie}&ContradictedClaimFields)\
+                 |({claim:'owise-tie';tie:ContradictedTie}&ContradictedClaimFields)"
+            ));
+            assert!(compact.contains(
+                "exportinterfaceContradictedTie{otherRuleId:stringotherRuleLabel?:string\
+                 otherOrigin?:RuleOriginvalues:Kore[]}"
             ));
             let shared = compact
                 .split_once("exportinterfaceContradictedClaimFields{")
@@ -4377,6 +4967,8 @@ mod tests {
                 "preserves-definedness",
             ),
             (ContradictedClaimKind::CeilEquation, "ceil-equation"),
+            (ContradictedClaimKind::EquationTie, "equation-tie"),
+            (ContradictedClaimKind::OwiseTie, "owise-tie"),
         ] {
             assert_eq!(serde_json::to_value(kind).unwrap(), word);
         }
@@ -4504,7 +5096,7 @@ mod tests {
             )
         });
         let response = serde_json::to_value(
-            search_response::<KorePattern>(result, BACKEND_SCHEMA_VERSION).unwrap(),
+            search_response::<KorePattern>(&definition, result, BACKEND_SCHEMA_VERSION).unwrap(),
         )
         .unwrap();
 
@@ -4583,7 +5175,7 @@ mod tests {
             )
         });
         let response = serde_json::to_value(
-            search_response::<KorePattern>(result, BACKEND_SCHEMA_VERSION).unwrap(),
+            search_response::<KorePattern>(&definition, result, BACKEND_SCHEMA_VERSION).unwrap(),
         )
         .unwrap();
 
@@ -4636,9 +5228,131 @@ endmodule []"#;
             diagnostics: Vec::new(),
             written: Vec::new(),
         };
+        let syntax = k_rust_kore::kore::parser::parse_definition(definition).unwrap();
+        let definition =
+            k_rust_backend::definition::BackendDefinition::internalize(&syntax, "TEST").unwrap();
         let cause = StopCause::SolverPrelude(k_rust_backend::stop::PreludeFailure::Inconsistent);
-        let error = stopped_search_output::<KorePattern>(state, cause.clone()).unwrap_err();
+        let error =
+            stopped_search_output::<KorePattern>(&definition, state, cause.clone()).unwrap_err();
         assert_eq!(error.stop_cause(), Some(&cause));
         assert_eq!(error.to_string(), cause.to_string());
+    }
+
+    /// A stop at one open point writes its parameter under `parameter`, as every stop has, and no
+    /// `parameters`; one open at several points together writes their names under `parameters`,
+    /// in the registry's row order, and no `parameter`, since it is at no one of them. The RPC
+    /// members (`open-point`, `open-points`) part the same way, and both TypeScript files declare
+    /// the two shapes.
+    #[test]
+    fn an_open_point_failure_names_one_point_or_lists_several() {
+        use k_rust_backend::open_point::{OpenPoint, OpenPoints, PARAMETERS};
+        use serde_json::json;
+        let (a, b) = (
+            OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+        );
+        let row = |point: &OpenPoint| {
+            PARAMETERS
+                .iter()
+                .position(|row| row.name == point.parameter_name())
+                .expect("a registry row")
+        };
+        let mut ordered = [a, b];
+        ordered.sort_by_key(row);
+        let names = ordered.map(OpenPoint::parameter_name);
+        let both = OpenPoints::of([b, a]).expect("two points");
+
+        let one = open_point_failure::<Value>(a.into(), Some("r".to_owned()), None, None);
+        let one_value = serde_json::to_value(&one).unwrap();
+        assert_eq!(
+            one_value,
+            json!({"kind": "open-point", "parameter": a.parameter_name(), "rule": "r"})
+        );
+        assert_eq!(
+            serde_json::from_value::<SearchFailureOutput>(one_value).unwrap(),
+            one
+        );
+        let several = open_point_failure::<Value>(both, None, None, None);
+        let several_value = serde_json::to_value(&several).unwrap();
+        assert_eq!(
+            several_value,
+            json!({"kind": "open-point", "parameters": names})
+        );
+        assert_eq!(
+            serde_json::from_value::<SearchFailureOutput>(several_value).unwrap(),
+            several
+        );
+
+        assert_eq!(
+            OpenPointNames::of(a.into()).member("open-point", "open-points"),
+            ("open-point", json!(a.parameter_name()))
+        );
+        assert_eq!(
+            OpenPointNames::of(both).member("open-point", "open-points"),
+            ("open-points", json!(names))
+        );
+        let SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        } = &several
+        else {
+            unreachable!("an open-point failure")
+        };
+        assert_eq!(
+            OpenPointNames::read(parameter.as_ref(), parameters.as_ref()),
+            names
+        );
+
+        for source in [
+            include_str!("../../../k-rust-napi/typescript/index.ts"),
+            include_str!("../../../k-rust-wasm/typescript/index.ts"),
+        ] {
+            let compact: String = source.split_whitespace().collect();
+            assert!(compact.contains(
+                "|({kind:'open-point';rule?:string;term?:Kore}\
+                 &({parameter:string}|{parameters:string[]}))"
+            ));
+            assert!(compact.contains("openPoint?:string"));
+            assert!(compact.contains("openPoints?:string[]"));
+        }
+    }
+
+    /// An `open-point` failure reads only with exactly one of `parameter` and `parameters`: with
+    /// both it would be at one point and at several, with neither it names no point, and a
+    /// `parameters` of fewer than two names is no writing of a set (a set of one is written under
+    /// `parameter`). Each refusal names its cause; the contrast, each key alone, reads.
+    #[test]
+    fn an_open_point_failure_reads_only_with_exactly_one_key() {
+        use serde_json::json;
+        let read = |value: Value| serde_json::from_value::<SearchFailureOutput>(value);
+        assert!(read(json!({"kind": "open-point", "parameter": "p"})).is_ok());
+        assert!(read(json!({"kind": "open-point", "parameters": ["p", "q"]})).is_ok());
+        for (value, because) in [
+            (
+                json!({"kind": "open-point", "parameter": "p", "parameters": ["p", "q"]}),
+                "both `parameter` and `parameters` are present",
+            ),
+            (
+                json!({"kind": "open-point", "rule": "r"}),
+                "has neither `parameter` nor `parameters`",
+            ),
+            (
+                json!({"kind": "open-point", "parameters": ["p"]}),
+                "`parameters` names 1 point(s)",
+            ),
+            (
+                json!({"kind": "open-point", "parameters": []}),
+                "`parameters` names 0 point(s)",
+            ),
+        ] {
+            let error = read(value.clone()).unwrap_err().to_string();
+            assert!(error.contains(because), "{value}: {error}");
+        }
+        // The other kinds read as before.
+        assert_eq!(
+            read(json!({"kind": "stack-exhausted"})).unwrap(),
+            SearchFailureOutput::StackExhausted
+        );
     }
 }

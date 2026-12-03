@@ -22,6 +22,7 @@ use k_rust_kore::kore::parser::parse_definition;
 use crate::support::{
     internal_term,
     unstopped::{simplify, simplify_predicate_with_solver},
+    with_constructor_axioms,
 };
 
 /// `z`, `s`, `addr`, `sub`, `cell`, `spare` and `item` are constructors; `wrap` and `tag` are
@@ -41,6 +42,15 @@ fn definition_with(guarded: bool, attribute: &str) -> BackendDefinition {
 
 fn internalized(source: &str) -> BackendDefinition {
     let syntax = parse_definition(source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// [`internalized`] with kompile's no-confusion and injectivity sentences for the constructors
+/// (`support::with_constructor_axioms`): two constructor roots are apart, and a constructor is
+/// decomposed, by a written sentence, for a test whose subject is not
+/// kk:t396-ctor-attribute-alone.
+fn kompiled(source: &str) -> BackendDefinition {
+    let syntax = with_constructor_axioms(parse_definition(source).expect("definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
@@ -211,9 +221,12 @@ fn has_disequality(predicates: &[Predicate]) -> bool {
 const REDEX: &str = "wrap{}(s{}(z{}()))";
 const NORMAL: &str = "wrap{}(z{}())";
 
+/// The roots compared are constructors whose distinctness and injectivity kompile writes: the
+/// subject is the set's separation by roots, not kk:t396-ctor-attribute-alone (whose
+/// attribute-only route `deferred_definedness` pins), so the fixture holds those sentences.
 #[test]
 fn set_definedness_separates_symbolic_elements_whose_roots_differ() {
-    let definition = definition(false);
+    let definition = kompiled(&definition_source(false, ""));
     for (left, right, needs_disequality) in [
         (
             "cell{}(addr{}(X:SortNat{}))",
@@ -508,26 +521,33 @@ fn an_equation_set_aside_by_concrete_or_symbolic_withholds_the_normal_form_certi
     }
 }
 
-/// Without the attribute the evaluator applies the equation, and the normal forms it reaches
-/// are certified as before.
+/// Without the attribute the evaluator applies the equation to both subjects. Its result
+/// `wrap(z)` is certified as a normal form: `z` against the equation's `s(X)` is refuted by the
+/// written F2 (kompile's sentences, kk:t396 not being this test's subject). Its result
+/// `wrap(pick(z))` is not: `pick(z)` against `s(X)` is a constructor against an `anywhere{}()`
+/// symbol no equation decides, ruling a8's case (d). `pick` heads no equation carrying the axiom
+/// attribute `anywhere{}()` (only `wrap` does), so it is outside kk:t818-kore-anywhere-apart's
+/// scope (its (7)) and the pair is withheld as KK-KRUST-L3-UNSTATED-APARTNESS: whether `unwrap`
+/// applies again is withheld and nothing certifies the term.
 #[test]
 fn the_same_equation_without_the_attribute_is_applied_and_certifies_its_result() {
     // As in `constructor_terms_and_certified_anywhere_normal_forms_stay_structurally_distinct`.
     let _run = crate::support::default_run_taking_functional_axiom();
-    let definition = definition_with(false, "");
-    let left = simplified(&definition, "wrap{}(s{}(pick{}(z{}())))");
-    let right = simplified(&definition, "wrap{}(pick{}(z{}()))");
-    assert_eq!(left, right);
-    assert!(left.attributes().evaluated);
-    assert_eq!(
-        simplify_equality(
-            &definition,
-            "wrap{}(s{}(pick{}(z{}())))",
-            "wrap{}(pick{}(z{}()))",
-            &NoSolver
-        ),
-        Predicate::True
-    );
+    let definition = kompiled(&definition_source(false, ""));
+    for (subject, result, certified) in [
+        (REDEX, NORMAL, true),
+        ("wrap{}(s{}(pick{}(z{}())))", "wrap{}(pick{}(z{}()))", false),
+    ] {
+        let left = simplified(&definition, subject);
+        let right = simplified(&definition, result);
+        assert_eq!(left, right, "{subject}");
+        assert_eq!(left.attributes().evaluated, certified, "{subject}");
+        assert_eq!(
+            simplify_equality(&definition, subject, result, &NoSolver),
+            Predicate::True,
+            "{subject}"
+        );
+    }
 }
 
 /// A simplification whose left-hand side is a conjunction of term patterns is filed in the
@@ -709,13 +729,13 @@ fn check_collision_implications(definition: &BackendDefinition, solver: &dyn Smt
 
 #[test]
 fn collision_implications_are_not_valid_without_a_solver() {
-    check_collision_implications(&internalized(DISJOINT_COLLECTIONS), &NoSolver);
+    check_collision_implications(&kompiled(DISJOINT_COLLECTIONS), &NoSolver);
 }
 
 #[cfg(feature = "z3")]
 #[test]
 fn collision_implications_are_not_valid_with_z3() {
-    let definition = internalized(DISJOINT_COLLECTIONS);
+    let definition = kompiled(DISJOINT_COLLECTIONS);
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
     check_collision_implications(&definition, &solver);
 }
@@ -861,7 +881,7 @@ fn a_functional_alone_side_under_a_collection_halts_in_strict_mode_and_withholds
             );
             assert_eq!(
                 strict.opened(),
-                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
                 "{collection}"
             );
             assert!(strict.readings().is_empty(), "{collection}");

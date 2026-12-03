@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c4092-floatfmtk-p11x5-least-subnormal (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C4092-FLOATFMTK-P11X5-LEAST-SUBNORMAL"
+argument = '''
+Text K-shaped as c760's (kompileShape's marks, no-confusion and no-junk axioms); the derivation
+below uses only the hand-written sentences, which the shaped text keeps.
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+L holds 6.0e-8p11x5, of both of kk:t90-float-literal-forms's readings' forms; its suffix names 11
+bits of precision and 5 of exponent (domains.md:1484-1490), IEEE 754's binary16 widths. Its rational
+is 6 / 10^8. On the binary representation at those widths (domains.md:1481-1483) emax = 2^4 - 1 =
+15, the least normal exponent 1 - emax = -14, and the subnormal data are k * 2^-24, k from 1 to
+2^10 - 1, below 2^-14. The rational lies between the data 2^-24 = 0.000000059604644775390625 and
+2 * 2^-24, nearer the first (6 * 10^-8 - 2^-24 is about 3.95 * 10^-10, 2^-23 - 6 * 10^-8 about
+5.9 * 10^-8): no tie and in range, so t90 (2) states the value, the nearest datum 2^-24, the least
+positive datum of the format. abs at a positive datum is that datum (domains.md:1608). Under the
+defaults below the end is {c(0.000000059604644775390625p11x5)}, the datum's exact decimal and the suffix.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes, and c carries
+functional{}() (the K-shape's marks). Under t400's one-value, the registry's decided default
+(constructor-term-value-count), c's written one-value axiom is stated (t400 [ruling.kore] (1), (4));
+under kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
+(functional-attribute-meaning), the attribute states one value at every argument. Under either the
+argument above holds, and its end is the [default_end] below. Under at-least-one and stated-laws-only
+together, c's one-value axiom keeps its at-least part alone and no other sentence bounds c(abs(L)): it
+may denote two elements v1 and v2, and go's step, which the rule writes into that c-term, reaches v1
+alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400
+parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two points part
+the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
+t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
+end, where the c-term is final (C1); abs's value is the hook's and needs none.
+What this control tells. p11x5's emax is 15: the datum 2^-24 lies 24 binary places below 1, past
+the format's largest power of two 2^15, so a reader or writer that scales by a fixed power such as
+2^64 (no datum of p11x5) does not build the datum or find its significand; scaling steps must be of
+the format's own size, 2^emax at most (FLOATFMT-K: fScale).
+kore.k's host computes no format but binary32 and binary64 yet, so the run answers the format's
+ticket KK-WAVE0-S2-FLOAT-FORMAT (waived in FLOW.toml until krust computes the format's arithmetic).
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(\dv{SortF{}}("0.000000059604644775390625p11x5"))']

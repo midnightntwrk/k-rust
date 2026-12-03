@@ -182,6 +182,7 @@ mod kink_tier {
                 k_rust::kompile::CompileOptions::default(),
             );
             let tests = ["true", "false"].map(|value| TestCase {
+                start_readings: Vec::new(),
                 id: format!("choose-{value}"),
                 initial_state: support::initial_state(
                     support::app(
@@ -206,6 +207,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &|_| kink_pattern::ExecutionTerminalKind::Normal,
+                tickets: None,
                 tests: &tests,
                 budget: kink_native::execution::ExecutionBudget {
                     time: std::time::Duration::from_secs(30),

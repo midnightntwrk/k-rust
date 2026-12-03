@@ -5,6 +5,8 @@ use std::{
     fmt::Write as _,
 };
 
+use k_rust_kore::kore::ast as kore;
+
 /// A pattern of the oracle's language. Sorts and symbols are named as in the KORE the definition
 /// is written to (without the `Sort` prefix for sorts).
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -825,12 +827,121 @@ impl Definition {
                 .unwrap();
             }
         }
+        // What a constructor is, written as kompile writes it for a constructor production
+        // (forms F2 and F3): two constructors of one sort have no element in common, and one with
+        // arguments is injective. With the attribute alone, telling two constructors apart or
+        // decomposing one would rest on kk:t396's reading `constructor-attribute-meaning`, which
+        // the oracle's model does not distinguish and these checks, outside every run, do not
+        // take.
+        for sentence in self.constructor_sentences() {
+            writeln!(source, "{sentence}").unwrap();
+        }
         for (index, equation) in self.equations.iter().enumerate() {
             source.push_str(&self.equation_kore(index, equation));
             source.push('\n');
         }
         source.push_str("endmodule []\n");
         source
+    }
+
+    /// The written no-confusion sentences of the constructors: form F2 for each pair of distinct
+    /// constructors of one sort, `\not(\and(c(X̄), d(Ȳ)))`, and form F3 for each constructor with
+    /// arguments, `\implies(\and(c(X̄), c(Ȳ)), c(\and(X1, Y1), ..., \and(Xn, Yn)))`.
+    fn constructor_sentences(&self) -> Vec<kore::Sentence> {
+        fn sort(name: &str) -> kore::Sort {
+            kore::Sort::Application {
+                name: format!("Sort{name}"),
+                arguments: Vec::new(),
+            }
+        }
+        fn symbol(name: &str) -> kore::Symbol {
+            kore::Symbol {
+                name: name.to_owned(),
+                sort_parameters: Vec::new(),
+            }
+        }
+        fn variable(prefix: &str, index: usize, name: &str) -> kore::Pattern {
+            kore::Pattern::Variable(kore::Variable {
+                kind: kore::VariableKind::Element,
+                name: format!("{prefix}{index}"),
+                sort: sort(name),
+            })
+        }
+        fn application(constructor: &Symbol, prefix: &str) -> kore::Pattern {
+            kore::Pattern::Application {
+                symbol: symbol(&constructor.name),
+                arguments: constructor
+                    .arguments
+                    .iter()
+                    .enumerate()
+                    .map(|(index, name)| variable(prefix, index, name))
+                    .collect(),
+            }
+        }
+        fn axiom(pattern: kore::Pattern) -> kore::Sentence {
+            kore::Sentence::Axiom {
+                parameters: Vec::new(),
+                pattern: Box::new(pattern),
+                attributes: kore::Attributes(vec![kore::Pattern::Application {
+                    symbol: symbol("constructor"),
+                    arguments: Vec::new(),
+                }]),
+            }
+        }
+        // Two constructors an overload equation relates are not apart: one is the other's greater,
+        // or both are lessers of one greater, whose applications at an argument of a common
+        // subsort are equal (`g2(inj(c1)) = l1(inj(c1)) = l2(inj(c1))`). F2 is written for neither.
+        let overloads = self.overloads();
+        let related = |left: &str, right: &str| {
+            overloads.iter().any(|(greater, lesser)| {
+                (greater == left && lesser == right)
+                    || (greater == right && lesser == left)
+                    || (lesser == left
+                        && overloads.contains(&(greater.clone(), right.to_owned())))
+            })
+        };
+        let constructors = self
+            .symbols
+            .iter()
+            .filter(|symbol| symbol.kind == Kind::Constructor)
+            .collect::<Vec<_>>();
+        let mut sentences = Vec::new();
+        for (position, constructor) in constructors.iter().enumerate() {
+            for other in constructors[position + 1..].iter().filter(|other| {
+                other.result == constructor.result && !related(&constructor.name, &other.name)
+            }) {
+                sentences.push(axiom(kore::Pattern::Not {
+                    sort: sort(&constructor.result),
+                    argument: Box::new(kore::Pattern::And {
+                        sort: sort(&constructor.result),
+                        arguments: vec![application(constructor, "X"), application(other, "Y")],
+                    }),
+                }));
+            }
+            if !constructor.arguments.is_empty() {
+                let merged = kore::Pattern::Application {
+                    symbol: symbol(&constructor.name),
+                    arguments: constructor
+                        .arguments
+                        .iter()
+                        .enumerate()
+                        .map(|(index, name)| kore::Pattern::And {
+                            sort: sort(name),
+                            arguments: vec![variable("X", index, name), variable("Y", index, name)],
+                        })
+                        .collect(),
+                };
+                sentences.push(axiom(kore::Pattern::Implies {
+                    sort: sort(&constructor.result),
+                    left: Box::new(kore::Pattern::And {
+                        sort: sort(&constructor.result),
+                        arguments: vec![application(constructor, "X"), application(constructor, "Y")],
+                    }),
+                    right: Box::new(merged),
+                }));
+            }
+        }
+        sentences
     }
 
     fn equation_kore(&self, index: usize, equation: &Equation) -> String {

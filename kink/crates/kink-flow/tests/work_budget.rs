@@ -99,6 +99,7 @@ fn search_with(manifest: &Path, schedule: kink_campaign::ScheduleMode) -> Value 
             schedule,
             lock: None,
             locked: false,
+            from: Vec::new(),
         },
     );
     assert!(ok, "{document:#}");

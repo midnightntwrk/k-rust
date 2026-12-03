@@ -579,6 +579,11 @@ mod kink_tier {
     /// Re-pin probe P-1 (k-rust 58720d2e5, KINK-17/1): the `1.0f` mutant's leaves carry a
     /// `float-destination` mark, so its paths are incomplete `BackendLimit` ones again, through the
     /// mark rather than a failed condition.
+    ///
+    /// Re-pin FLOATBATCH (k-rust krust-floatbatch-2): the mixed sum is the decided point
+    /// `float-arith-mixed-formats` (`some-value`), recorded and left unevaluated, so the mutant's
+    /// leaves carry no mark but the reading, and its paths are incomplete `SolverUnknown` ones,
+    /// through the undecided condition over an unevaluated function (`bridge` module doc).
     #[test]
     #[ignore = "kink"]
     fn audit_so_rule_condition_failed_leaf_is_never_complete() {
@@ -722,20 +727,39 @@ mod kink_tier {
                         )
                     })
                 };
+                // FLOATBATCH (k-rust krust-floatbatch-2 `7a41bc7b13`): two formats at `+Float` are
+                // no class any more but the decided point `float-arith-mixed-formats`
+                // (`kk:t145-float-arith-two-formats`, `some-value`), which a default-mode run, as
+                // kink's are, records and leaves unevaluated. So the mutant's condition compares an
+                // unevaluated sum with `0.0`, which nothing decides: no leaf carries a mark, every
+                // leaf records the reading, and every path of both bridges is incomplete, the
+                // collections stopping where the paths do (measured): `SolverUnknown` from
+                // `run(2.0)`, whose step branches on the undecided definedness of `f(2.0)`, and
+                // `BackendLimit` from `done(f(2.0))`, whose one leaf holds `f(2.0)` unevaluated.
+                // Still fail-closed: no mutant path is a complete terminal, so the mutant is
+                // unknown, never agreeing.
                 if label == "mutant" {
+                    let stop = if program == &programs[0] {
+                        (PathStop::SolverUnknown, CollectionStop::SolverUnknown)
+                    } else {
+                        (PathStop::BackendLimit, CollectionStop::BackendLimit)
+                    };
                     assert!(
-                        execution.leaves().iter().all(chosen),
+                        execution.leaves().iter().all(|leaf| !chosen(leaf)
+                            && leaf
+                                .readings
+                                .iter()
+                                .any(|id| id == "kk:t145-float-arith-two-formats#some-value")),
                         "{label} {program:?}: {:?}",
                         execution.leaves()
                     );
                     assert!(
-                        rows.iter()
-                            .all(|row| *row == (false, PathStop::BackendLimit)),
+                        rows.iter().all(|row| *row == (false, stop.0)),
                         "{label} {program:?}: {rows:?}"
                     );
-                    assert_eq!(event_free.collection.stop, CollectionStop::BackendLimit);
-                    assert_eq!(steps.collection.stop, CollectionStop::BackendLimit);
-                    // No mutant path carries a complete terminal any more, so the mutant's finals are
+                    assert_eq!(event_free.collection.stop, stop.1);
+                    assert_eq!(steps.collection.stop, stop.1);
+                    // No mutant path carries a complete terminal, so the mutant's finals are
                     // not compared with the baseline's (at 501f18b9 they were equal).
                     continue;
                 }

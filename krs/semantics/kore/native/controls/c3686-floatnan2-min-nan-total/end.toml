@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c3686-floatnan2-min-nan-total (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C3686-FLOATNAN2-MIN-NAN-TOTAL"
+argument = '''
+The text: c3489-floatnan-exponent-nan's shape: a sort F declared with hook{}("FLOAT.Float"); mn at
+(F, F) : F declared with hook{}("FLOAT.min"), function{}() and total{}(), with the functional axiom
+kompile writes for a symbol declared total (every mn-term denotes exactly one element). K's text
+declares minFloat a function and not total (domains.md:1623); this text declares more, and at a
+point no sentence of K's text states, its own declaration is what constrains the application
+(k-rust-a8's ruling of 2026-11-30, "existence before unnamed"). Constructors go and c of one argument, K-shaped; the one rewrite axiom
+go => c(mn(2.0, NaN)), 2.0 and NaN \dv's of F. No name is read (t405 [ruling.kore] (1) to (3)).
+The value of mn(2.0, NaN). No sentence of K's text states minFloat's value at a NaN operand
+(kk:t523-float-max-min (5) lists it as not ruled; kk:t814-float-max-min-zero and
+kk:t821-float-max-min-formats rule finite data alone). So only the declaration constrains the
+application (k-rust-a8's ruling of 2026-11-30), and this text writes mn's one-value fact: mn(2.0, NaN)
+is exactly one Float, which no sentence names (kk:t296-total-silent-hook, settled): the application
+standing for it (kore.k's rule t523-nan-declared, decided by section 9's declSilentEv at the written
+fact). kk:t468-rand-uuid-results's point is not met: it is of a symbol with no stated value. c is a
+constructor and nothing applies to c-terms, so the end is {c(mn(2.0, NaN))} under the defaults below.
+The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
+that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
+a symbol sentence at a sort other than SortK with none of the attributes it excludes (mn, hooked and a
+function, it does not select), and c, K-shaped, carries functional{}(). Under t400's one-value, the
+registry's decided default (constructor-term-value-count), c's written one-value axiom is stated (t400
+[ruling.kore] (1), (4)); under kk:t397-functional-attribute-alone's functional-axiom, the registry's
+decided default (functional-attribute-meaning), the attribute states one value at every argument. Under
+either the argument above holds, and its end is the [default_end] below. Under at-least-one and
+stated-laws-only together, c's one-value axiom keeps its at-least part alone and no other sentence
+bounds c(mn(2.0, NaN)) (mn's functional axiom bounds its argument, not c's value at it): it may denote two
+elements v1 and v2, and go's step, which the rule writes into that c-term, reaches v1 alone in one model
+and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a),
+2026-11-30), so no pattern list gives the finals in every model. The two points part the end only
+together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
+carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where the c-term
+is final (C1).
+What this control tells. Under t296-declared-none-unread (no value where no sentence states one) go
+has no successor, {}. c3685, whose text declares maxFloat as K does, ends at t468's rest.
+'''
+
+[[end]]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+finals =['Lblc{}(Lblmn{}(\dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("NaN")))']

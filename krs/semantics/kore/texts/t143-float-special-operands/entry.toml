@@ -1,7 +1,7 @@
 id = "t143-float-special-operands"
 kind = "text"
 family = "float"
-subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN; Float2Int at an infinity and a NaN; and the zero of Int2Float(0, p, e), of an exact zero product or quotient, and of roundFloat at a zero."
+subject = "The Float operations at a zero divisor, at an infinite or NaN operand, and the sign of a zero result: 1.0 /Float 0.0, floorFloat(Infinity), 1.0 -Float 1.0; and absFloat and --Float at a zero, an infinity and a NaN; Float2Int at an infinity and a NaN; and the zero of Int2Float(0, p, e), of an exact zero product or quotient, and of roundFloat at a zero. %Float at these operands, and the sign of its zero result, are kk:t809-float-rem-special-operands's."
 retro = ["FL4"]
 rests_on = ["kk:t140-float-ieee-references", "kk:t141-float-thin-formats", "kk:t144-float-comparisons", "kk:t296-total-silent-hook", "kk:t537-rat2float-nearest"]
 

@@ -5,15 +5,26 @@ module = "C702-INJ-INJ-COMMON-LOWER"
 argument = '''
 The text: c701-inj-inj-apart's text with a sort C and the subsort sentences of C < A and C < B. The
 rewrite axiom r at T is inj{A,T}(a) => c, the start inj{B,T}(b).
-C is below both A and B in the relation, so kk:t401-inj-ctor-distinct (2) does not hold at A < T
-and B < T ([ruling.kore] (6): no sort D that is S1 or below it and S2 or below it): by coherence
-the two injections share the elements injected from C (t401 [ruling] (3), which says nothing
-there). Whether inj{B,T}(b) is among r's left side's elements is that unruled relation of the two
-injections' images, beyond what coherence through C states, and kore.k section 16 does not read it:
-the match keeps the injection's ticket (matchOther, injInjBy). The end is
-unsupported("KK-WAVE0-S2-INJ"), the interim answer, not a ruled end. It is the near miss of
-c701-inj-inj-apart, and guards the common-lower-sort test of rule t401-inj-inj-apart.
+C is below both A and B in the relation, so kk:t401-inj-ctor-distinct [ruling.kore] (6) adds no
+sentence of its [ruling] (2) at A < T and B < T: by coherence the two injections share the elements
+injected from C (t401 [ruling] (3)). The question is narrower: whether inj{A,T}(a), a a constructor
+term of A, is among inj{B,T}(b)'s elements. kk:t831-inj-ctor-common-lower rules that it is not: A is
+not below or equal to B, and Lbla{}() : SortA{} carries no attribute, so t401 [ruling.kore] (4)'s
+test selects it, and t831 [ruling.kore] (1) adds axiom{} \not{T}(\and{T}(inj{A,T}(a),
+inj{B,T}(Y0:B))). So the start's element is not in r's left side, no rule applies, and the start is
+final (kk:t06-final-configuration). The end is {inj{SortB{}, SortT{}}(Lblb{}())}, c701's end. t831
+does not rule that the two images meet only at C, and this end does not use it.
+What kore.k computes. Section 16 decides two injections apart at pairs with no common lower sort
+(rule t401-inj-inj-apart) and, since SINGLESB3, at a pair with one where a side's argument is a term
+of a constructor t401's test selects, of a sort not below or equal to the other side's (rule
+t831-inj-ctor-common-lower, injCtorLower): here a at A, A not below or equal to B, so r's left side
+holds no element of the start's and the start is final, this end. The text declares one
+sortInjection{}() symbol, so kk:t841-several-sort-injections does not bear. (Before SINGLESB3 the
+match kept the injection's ticket here, unsupported("KK-WAVE0-S2-INJ"), held by an expectation waiver
+in native/FLOW.toml.) It stays the near miss of c701 at the common-lower-sort test of rule
+t401-inj-inj-apart, whose dropping (mutation t401-inj-inj-common-lower-ignored) now gives this end
+too.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-INJ"
+finals = ["inj{SortB{}, SortT{}}(Lblb{}())"]

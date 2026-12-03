@@ -1014,6 +1014,18 @@ impl HeadClash {
         Self { left, right }
     }
 
+    /// A free constructor's application against an anywhere production's whose root is not
+    /// fixed, in one bounded class of side roots, whose root forms are apart
+    /// ([`anywhere_forms_apart`]). The forms close over every step the class's anywhere
+    /// equations take, and no other equation heads a member of a bounded class, so no instance
+    /// of the production's term is another form: the refutation holds under kk:t818's
+    /// `congruence-apart` (with what [`anywhere_forms_apart`] says it rests on beside), asked
+    /// when the match concludes, and reads no rigidity of the production's normal forms.
+    #[must_use]
+    pub(crate) fn anywhere_forms(left: Term, right: Term) -> Self {
+        Self { left, right }
+    }
+
     /// A clash between an application of an overloaded production and another root, in either
     /// order, where the overloaded side is not fixed under its reading. It holds only because an
     /// overloaded production has no equations besides its overload equations, which the backend
@@ -1134,6 +1146,20 @@ pub(crate) fn unread_pair_mark() -> u64 {
 pub(crate) fn unread_pair_since(mark: u64) -> Option<crate::open_point::OpenPoint> {
     let (count, point) = UNREAD_PAIR.get();
     (count != mark).then_some(point).flatten()
+}
+
+/// The unread pair answers since `mark` ([`unread_pair_mark`]) and the last one's point, `None`
+/// where there were none: what [`note_unread_pairs`] counts again.
+pub(crate) fn unread_pairs_since(mark: u64) -> Option<(u64, Option<crate::open_point::OpenPoint>)> {
+    let (count, point) = UNREAD_PAIR.get();
+    let count = count.wrapping_sub(mark);
+    (count != 0).then_some((count, point))
+}
+
+/// Count unread pair answers again ([`unread_pairs_since`]), as work answering equally would (a
+/// memo serving work that left them, `simplify::scan`'s sibling memo).
+pub(crate) fn note_unread_pairs((count, point): (u64, Option<crate::open_point::OpenPoint>)) {
+    UNREAD_PAIR.set((UNREAD_PAIR.get().0.wrapping_add(count), point));
 }
 
 /// Evidence that the work took the reading separating a [`ReadingPair`]: minted only by
@@ -1257,45 +1283,174 @@ pub(crate) enum ConstructorGround {
     /// ([`super::StatedSymbolFacts::one_way`]). kompile writes both, tagged `constructor{}()`, for
     /// every constructor it declares. No reading is taken.
     WrittenAxiom,
-    /// No sentence states it, but every reading of kk:t396 gives it: `kseq` and `dotk` (ruling
-    /// a8), the only constructors of a kompiled text without written no-confusion sentences. No
-    /// reading is taken.
+    /// No sentence states it, but every reading of kk:t396 gives it. Where no sentence of the
+    /// theory equates a `c`-term with a `d`-term, `c` and `d` two symbols of one sort that carry
+    /// `constructor{}()`, the attribute states under every reading that no element is both, and
+    /// where none equates two `c`-terms, that `c` is injective
+    /// (krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml, reason (4), "Where no
+    /// sentence stands against it, it holds"; the readings part only where such a sentence
+    /// stands, and on no junk). A free constructor ([`HeadRole::FreeConstructor`]) heads the
+    /// left side of no equation of the theory that is no claim
+    /// (`SymbolAttributes::constructor_equated`); where, beyond that, it carries no `unit{}()`
+    /// (`SymbolAttributes::unit_law`) and no such sentence equates it with a variable of its
+    /// sort (`SymbolAttributes::equated_with_variable`), this is the ground of a clash of two such
+    /// constructors, or one's decomposition, with no written sentence:
+    /// `kseq` and `dotk` in a kompiled text, and every free constructor of a hand-written text
+    /// without the sentences, two applications of one parametric name at distinct sort
+    /// arguments included (two symbols that carry the attribute, reason (4)'s pairwise test;
+    /// the corrected ruling a8 of 2026-12-01 is that the readings agree wherever no sentence
+    /// equates). No reading is taken.
     ReadingFree,
-    /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it: a hand-written
-    /// text without the sentences, a constructor whose written no confusion is an erratum
-    /// (kk:t100-ctor-unit's `unit{}()` without `assoc{}()`), a constructor against a root no
-    /// sentence of the forms can name (a domain value or a collection), or two applications of
-    /// one parametric name with distinct sort arguments. A constructor against an injection is
-    /// none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled (ruling a8), so that
-    /// leaf reads nothing ([`ApartLeaf::Injection`]).
+    /// Only `constructor{}()`'s reading `constructors-unless-equated` gives it, where the
+    /// readings of kk:t396 part and the default states the separation: the clash or the
+    /// decomposition of a free constructor a written sentence equates with a variable of its
+    /// sort (`SymbolAttributes::equated_with_variable`; it heads no left side, so the default
+    /// keeps its no confusion). A constructor against a domain value or a collection is not
+    /// one: no reading of kk:t396 speaks of that pair ([`Self::Unstated`]). A constructor
+    /// against an injection is none of these: kk:t401-inj-ctor-distinct and kk:t399 are settled
+    /// (ruling a8), so that leaf reads nothing ([`ApartLeaf::Injection`]).
     AttributeOnly,
+    /// Not kk:t396's: a free constructor's application against a normal-form application of a
+    /// production kk:t818-kore-anywhere-apart speaks of ([`anywhere_production_clash`]). Its row
+    /// `kore-anywhere-apart` gives the separation under its decided default
+    /// `congruence-apart` (the congruence the anywhere equations generate relates the
+    /// production's normal form to no constructor's term), and `written-only` does not
+    /// ([`crate::open_point::rests_on_congruence_apart`]: recorded in default mode, a stop in
+    /// strict mode, withheld outside a run). A route that also rests on
+    /// [`Self::AttributeOnly`] would need both readings, which one ground cannot ask, so
+    /// [`Self::weakest`] reads it as [`Self::Unstated`]: undecided, which holds in
+    /// every reading.
+    ///
+    /// The scope this reads is [`super::SymbolAttributes::anywhere_production`]'s: a symbol
+    /// that writes neither `function{}()` (whatever `value-production{}()` masks of it) nor
+    /// `constructor{}()`, heading equations carrying the axiom attribute `anywhere{}()`, none
+    /// with a requires clause. kk:t818 (7)
+    /// also bounds the symbols of those equations' sides (no function symbol, no
+    /// assoc/comm/idem/unit or overload); that check is not made here yet.
+    AnywhereCongruence,
+    /// The readings of kk:t396 part, and the default `constructors-unless-equated` states
+    /// nothing: the clash or the decomposition of a constructor that heads the left side of a
+    /// sentence that is no claim, the unit law a convention adds at `unit{}()` included
+    /// (`SymbolAttributes::unit_law`, `SymbolAttributes::constructor_equated`). kk:t396 (11):
+    /// the default differs from `no-confusion` "only at a symbol that heads the left side of a
+    /// no-claim equation, as a symbol with unit{}() does under kk:t100-ctor-unit's unit law,
+    /// where the new default states no no confusion", and where `c` heads such an equation the
+    /// default "states neither" of `c` (ruling a8, 2026-12-01). `no-confusion` states the
+    /// separation anyway, so the default's withholding rests on the reading it took: a default
+    /// run records it and leaves the pair undecided, a strict run stops
+    /// ([`Self::separates`]). A route through it separates nothing under the default.
+    DefaultStatesNothing,
+    /// No sentence states the separation and no reading of kk:t396 reaches it, so it is made in
+    /// no scope and nothing is asked: a free constructor against a domain value or a collection
+    /// (t396 (13): "Nothing makes a constructor apart from a domain value"; a collection symbol
+    /// carries no `constructor{}()`), against an application of a symbol that does not carry
+    /// `constructor{}()` and is no production kk:t818-kore-anywhere-apart speaks of within its
+    /// scope (t396 (6): "under no reading does the attribute state anything … of a symbol that
+    /// does not carry it"), or two free constructors whose terms are of different sorts (t396
+    /// (6): nothing "across sorts"; injections are kk:t399's and kk:t401's). The weakest ground:
+    /// a route through it separates nothing, and the pair stays undecided unless another step
+    /// decides it.
+    Unstated,
 }
 
 impl ConstructorGround {
-    /// The ground of the distinctness of the free constructors `left` and `right`, of different
-    /// names or sort arguments.
+    /// Whether a route whose weakest ground is `ground` separates under every reading of
+    /// kk:t396, so that a reader takes it asking nothing: no constructor ground, a written
+    /// sentence ([`Self::WrittenAxiom`]) or every reading's no confusion
+    /// ([`Self::ReadingFree`]).
+    pub(crate) fn every_reading(ground: Option<Self>) -> bool {
+        matches!(ground, None | Some(Self::WrittenAxiom | Self::ReadingFree))
+    }
+
+    /// Whether a route whose weakest ground is `ground` separates in the work's scope, asking
+    /// kk:t396-ctor-attribute-alone where its readings part: at [`Self::AttributeOnly`] the
+    /// default `constructors-unless-equated` gives the separation
+    /// ([`crate::open_point::rests_on_constructors_unless_equated`]: recorded in default mode,
+    /// a stop in strict mode, withheld outside a run); at [`Self::DefaultStatesNothing`] the
+    /// default states nothing of it, so the answer is no in every scope, after the same ask
+    /// ([`crate::open_point::constructors_unless_equated_states_nothing`]). A reader that
+    /// answers no keeps the weaker statement, which holds in every reading.
+    pub(crate) fn separates(ground: Option<Self>) -> bool {
+        match ground {
+            None | Some(Self::WrittenAxiom | Self::ReadingFree) => true,
+            Some(Self::AttributeOnly) => crate::open_point::rests_on_constructors_unless_equated(),
+            Some(Self::AnywhereCongruence) => crate::open_point::rests_on_congruence_apart(),
+            Some(Self::DefaultStatesNothing) => {
+                crate::open_point::constructors_unless_equated_states_nothing();
+                false
+            }
+            Some(Self::Unstated) => false,
+        }
+    }
+
+    /// The ground of a decision that rests on both `left` and `right`: the weaker, except that
+    /// [`Self::AttributeOnly`] beside [`Self::AnywhereCongruence`] rests on two rows' readings,
+    /// which one ground cannot ask, so it is [`Self::Unstated`]: undecided, which holds in
+    /// every reading.
+    pub(crate) fn weakest(left: Option<Self>, right: Option<Self>) -> Option<Self> {
+        match (left, right) {
+            (Some(Self::AttributeOnly), Some(Self::AnywhereCongruence))
+            | (Some(Self::AnywhereCongruence), Some(Self::AttributeOnly)) => Some(Self::Unstated),
+            _ => left.max(right),
+        }
+    }
+
+    /// Whether `symbol`'s no confusion is one the default `constructors-unless-equated` does
+    /// not state ([`Self::DefaultStatesNothing`]): a constructor that carries `unit{}()`, or
+    /// heads the left side of an equation of the theory.
+    fn default_states_nothing(symbol: &super::Symbol) -> bool {
+        symbol.attributes.unit_law() || symbol.attributes.constructor_equated()
+    }
+
+    /// The ground of the distinctness of the roots `left` and `right`, of different names or
+    /// sort arguments, one of them a free constructor. A written sentence states what it
+    /// states. Otherwise, where one of them does not carry `constructor{}()`, no reading of
+    /// kk:t396 speaks of the pair (t396 (6), "under no reading does the attribute state
+    /// anything … of a symbol that does not carry it"): a production kk:t818's row speaks of
+    /// rests on that row ([`Self::AnywhereCongruence`]), any other symbol on nothing
+    /// ([`Self::Unstated`]).
     fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
+        let carries = |symbol: &super::Symbol| {
+            symbol.attributes.declares_constructor() || k_sequence_constructor(symbol)
+        };
         if left.name != right.name && left.attributes.stated_facts().apart_from(&right.name) {
             Self::WrittenAxiom
-        } else if k_sequence_constructor(left) && k_sequence_constructor(right) {
+        } else if !carries(left) || !carries(right) {
+            let free =
+                |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+            // kk:t818's row speaks of the pair only where the constructor is named by no
+            // overload attribute too ([`reads_anywhere_row`], the clash readers' one test).
+            let reads = |head: &super::Symbol, constructor: &super::Symbol| {
+                free(constructor) && reads_anywhere_row(&head.attributes, &constructor.attributes)
+            };
+            if reads(right, left) || reads(left, right) {
+                Self::AnywhereCongruence
+            } else {
+                Self::Unstated
+            }
+        } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
+            Self::DefaultStatesNothing
+        } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
+            || (free_constructor(left) && free_constructor(right))
+        {
             Self::ReadingFree
         } else {
             Self::AttributeOnly
         }
     }
 
-    /// The ground of the separation of two roots that differ, one of them a free constructor's
-    /// application and neither an injection: the clash of two constructors ([`Self::of_clash`]),
-    /// or a constructor against a domain value or a collection, which only the attribute
-    /// separates (ruling a8, call 3).
-    fn of_constructor_clash(left: &Term, right: &Term) -> Self {
-        match (left.kind(), right.kind()) {
-            (
-                TermKind::Application { symbol: left, .. },
-                TermKind::Application { symbol: right, .. },
-            ) => Self::of_clash(left, right),
-            _ => Self::AttributeOnly,
-        }
+    /// The ground of the separation of two fixed roots [`compare_roots`] found distinct, as
+    /// [`Apart::of_roots`] grounds it: `None` where neither is a free constructor's application
+    /// or one is an injection. A reader that keeps only whether the roots separate reads it
+    /// ([`Self::separates`], or [`Self::every_reading`] for a pre-filter that leaves the pair to
+    /// a reader that asks), so that a pair no reading of kk:t396 speaks of
+    /// ([`Self::Unstated`]) is never separated by its distinct roots alone.
+    pub(crate) fn of_distinct_roots(
+        witness: RootsDiffer<'_>,
+        left: Fixed<'_>,
+        right: Fixed<'_>,
+    ) -> Option<Self> {
+        Apart::of_roots(witness, left, right).constructor_ground()
     }
 
     /// The ground of two terms whose roots differ, for a reader that knows only the two terms
@@ -1303,13 +1458,61 @@ impl ConstructorGround {
     /// constructor's application, or one is an injection ([`ApartLeaf::Injection`]); otherwise
     /// as [`Apart::of_roots`] grounds the same pair.
     pub(crate) fn of_differing_roots(left: &Term, right: &Term) -> Option<Self> {
-        let free = |term: &Term| {
-            matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.head_role() == HeadRole::FreeConstructor)
-        };
         let injection = |term: &Term| matches!(term.kind(), TermKind::Injection { .. });
-        ((free(left) || free(right)) && !injection(left) && !injection(right))
-            .then(|| Self::of_constructor_clash(left, right))
+        fn symbol(term: &Term) -> Option<&super::Symbol> {
+            match term.kind() {
+                TermKind::Application { symbol, .. } => Some(symbol),
+                _ => None,
+            }
+        }
+        if injection(left) || injection(right) {
+            return None;
+        }
+        Self::of_differing_root_symbols(symbol(left), symbol(right))
+            .map(|_| Self::of_constructor_clash(left, right))
+    }
+
+    /// The ground of the separation of two roots that differ, one of them a free constructor's
+    /// application and neither an injection: the clash of two applications ([`Self::of_clash`])
+    /// where their terms are of one sort. Two terms of sorts that are not one on every instance
+    /// of their sort variables rest on nothing of kk:t396 (t396 (6): under no reading does the
+    /// attribute state anything across sorts), nor does a constructor against a domain value or
+    /// a collection (t396 (13), "Nothing makes a constructor apart from a domain value"; a
+    /// collection symbol carries no `constructor{}()`): both are [`Self::Unstated`].
+    fn of_constructor_clash(left: &Term, right: &Term) -> Self {
+        match (left.kind(), right.kind()) {
+            (
+                TermKind::Application {
+                    symbol: left_symbol,
+                    ..
+                },
+                TermKind::Application {
+                    symbol: right_symbol,
+                    ..
+                },
+            ) if sort_relation(&left.sort(), &right.sort()) == SortRelation::Equal => {
+                Self::of_clash(left_symbol, right_symbol)
+            }
+            _ => Self::Unstated,
+        }
+    }
+
+    /// [`Self::of_differing_roots`] for a reader that keeps of two roots that differ, neither an
+    /// injection, only the symbol of each that is an application (`None` for a domain value or
+    /// a collection): a pre-filter (`rule::RuleIndex`, `matching::LeftSideKey`) that separates
+    /// what the matcher would, and drops a candidate only where this is not
+    /// [`Self::AttributeOnly`], so that the matcher, which records the reading, decides that one.
+    pub(crate) fn of_differing_root_symbols(
+        left: Option<&super::Symbol>,
+        right: Option<&super::Symbol>,
+    ) -> Option<Self> {
+        let free = |symbol: Option<&super::Symbol>| {
+            symbol.is_some_and(|symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor)
+        };
+        (free(left) || free(right)).then(|| match (left, right) {
+            (Some(left), Some(right)) => Self::of_clash(left, right),
+            _ => Self::Unstated,
+        })
     }
 
     /// The weakest ground of the injectivity of every free constructor applied in `term` at
@@ -1333,16 +1536,694 @@ impl ConstructorGround {
         weakest
     }
 
+    /// A bound on the ground of any clash or decomposition of the free constructors applied in
+    /// `term`, for a reader that knows no route (a collection's contents that failed to match):
+    /// [`Self::DefaultStatesNothing`] where one of them is a constructor the default states
+    /// nothing of, otherwise [`Self::AttributeOnly`]; `None` where it holds no free
+    /// constructor's application. Over-asking, never a decision without the reading.
+    pub(crate) fn of_constructors_within(term: &Term) -> Option<Self> {
+        let mut weakest = None;
+        let mut pending = vec![term];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.head_role() == HeadRole::FreeConstructor
+            {
+                weakest = weakest.max(Some(if Self::default_states_nothing(symbol) {
+                    Self::DefaultStatesNothing
+                } else {
+                    Self::AttributeOnly
+                }));
+            }
+            pending.extend(super::immediate_children(term.kind()));
+        }
+        weakest
+    }
+
+    /// Whether decomposing an application of the free constructor `symbol` at one argument or
+    /// more rests on a reading of kk:t396 ([`Self::every_reading`] does not hold of its
+    /// ground): a shortcut that separates two keys by their shared skeleton
+    /// (`term::has_key_header`, `term::rigid_apart_skeleton_hash`) cannot ask that row, so it
+    /// does not take such a key, and the pair goes to a decision that asks it
+    /// (`definedness::elements_are_apart_read`).
+    pub(crate) fn decomposes_short_of_every_reading(
+        symbol: &super::Symbol,
+        arguments: &[Term],
+    ) -> bool {
+        !arguments.is_empty()
+            && symbol.attributes.head_role() == HeadRole::FreeConstructor
+            && !Self::every_reading(Some(Self::of_decomposition(symbol)))
+    }
+
+    /// Whether a step that decomposes an application of `symbol` at `arguments`, reading the
+    /// symbol's injectivity, is taken in the work's scope ([`Self::separates`] at its ground):
+    /// true at once where the decomposition rests on no reading of kk:t396.
+    pub(crate) fn decomposition_read(symbol: &super::Symbol, arguments: &[Term]) -> bool {
+        !Self::decomposes_short_of_every_reading(symbol, arguments)
+            || Self::separates(Some(Self::of_decomposition(symbol)))
+    }
+
     /// The ground of the injectivity of the free constructor `symbol`.
-    fn of_decomposition(symbol: &super::Symbol) -> Self {
+    pub(crate) fn of_decomposition(symbol: &super::Symbol) -> Self {
         if symbol.attributes.stated_facts().one_way() {
             Self::WrittenAxiom
-        } else if k_sequence_constructor(symbol) {
+        } else if Self::default_states_nothing(symbol) {
+            Self::DefaultStatesNothing
+        } else if k_sequence_constructor(symbol) || free_constructor(symbol) {
             Self::ReadingFree
         } else {
             Self::AttributeOnly
         }
     }
+}
+
+/// What governs the value of a non-constructor application at which no equation applies, held
+/// against a free constructor's application of another symbol (ruling a8 on rigid heads). That
+/// pair is never kk:t396's: `constructor{}()` speaks of constructors only, and the absence of an
+/// applicable equation states nothing of the application's value, so no reader may refute the
+/// pair by its roots on that absence. Each case names the entry that governs the value there, and
+/// in each the theory leaves the pair's apartness unstated, so a match withholds it
+/// ([`crate::matching::MissingFact::Apartness`]) and records no reading.
+///
+/// The cases that refute (an entry ruling that the application has no value: kk:t10-fn-innermost
+/// at an argument that denotes nothing, kk:t405-hook-attribute (B), kk:t07) are not yet decided
+/// here. An overload family's are decided by its rows before this type is asked: kk:t197 at
+/// covered arguments (the overload equation evaluates the term), and at uncovered ones
+/// kk:t407's `overload-uncovered-arguments` or kk:t330's `constructor-overloading-function`
+/// (the matcher's `separated_by_overload_row`). This type withholds where it is asked, which is
+/// never a refutation without warrant.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum UnvaluedHead {
+    /// kk:t14-total-no-equation (settled): a total function where no equation applies has one
+    /// value the text does not name.
+    TotalNoEquation,
+    /// kk:t296-total-silent-hook: a total hooked function the hook leaves silent there has one
+    /// unnamed value.
+    TotalSilentHook,
+    /// kk:t13-fn-no-equation, registry row `function-application-without-equation` (decided,
+    /// default `rest`: either no value or one value): a function not declared total where no
+    /// equation applies. Not kk:t10's no value, so never a refutation.
+    FunctionWithoutEquation,
+    /// An `anywhere{}()` symbol (kk:t490: the declaration's attribute adds nothing) where no
+    /// equation applies, outside kk:t818-kore-anywhere-apart's scope
+    /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
+    /// axiom attribute `anywhere{}()`, or one with a requires clause, or one whose sides apply a
+    /// function or a symbol with an algebraic or overload attribute, or it carries
+    /// `constructor{}()`, or it writes `function{}()` without `value-production{}()`) where the
+    /// class of roots its anywhere equations relate it to is without
+    /// bound or holds the constructor ([`super::SymbolAttributes::anywhere_roots_apart_from`],
+    /// k-rust-a8's ruling of 2026-12-02), or within that scope against a constructor named by
+    /// an overload
+    /// attribute, which the scope leaves out ([`reads_anywhere_row`]): no sentence states its
+    /// value apart from the constructor's. Ticket
+    /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
+    UnstatedAnywhereApartness,
+}
+
+impl UnvaluedHead {
+    /// The entry, registry row or ticket that governs the case, as a report names it.
+    #[must_use]
+    pub fn entry(self) -> &'static str {
+        match self {
+            Self::TotalNoEquation => "kk:t14-total-no-equation",
+            Self::TotalSilentHook => "kk:t296-total-silent-hook",
+            Self::FunctionWithoutEquation => {
+                "kk:t13-fn-no-equation (registry row function-application-without-equation)"
+            }
+            Self::UnstatedAnywhereApartness => "KK-KRUST-L3-UNSTATED-APARTNESS",
+        }
+    }
+
+    /// The case of two roots that differ where one is a free constructor's application and the
+    /// other an application of a function or an `anywhere{}()` symbol (neither a macro, an alias
+    /// nor an uninterpreted symbol): the latter's symbol, the case, and the constructor. `None`
+    /// for every other pair. Which side is which does not matter.
+    pub(crate) fn of_differing_roots(
+        left: &Term,
+        right: &Term,
+    ) -> Option<(super::Name, Self, super::Name)> {
+        fn symbol(term: &Term) -> Option<&super::Symbol> {
+            match term.kind() {
+                TermKind::Application { symbol, .. } => Some(symbol),
+                _ => None,
+            }
+        }
+        let (left, right) = (symbol(left)?, symbol(right)?);
+        let free =
+            |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+        let (constructor, head) = match (free(left), free(right)) {
+            (true, false) => (left, right),
+            (false, true) => (right, left),
+            _ => return None,
+        };
+        let case = Self::against(&head.attributes, &constructor.attributes)?;
+        Some((head.name.clone(), case, constructor.name.clone()))
+    }
+}
+
+/// Whether kk:t818-kore-anywhere-apart's row speaks of the non-constructor `head` against the
+/// free constructor `constructor`: `head` is a production its (7) states the readings speak of
+/// ([`super::SymbolAttributes::anywhere_production`]), or one whose class of anywhere side roots
+/// is bounded and disjoint from the constructor's (k-rust-a8's ruling of 2026-12-02,
+/// [`super::SymbolAttributes::anywhere_roots_apart_from`]), and `constructor` is named by no
+/// overload attribute. Its (7) leaves the symbols named by an overload attribute out of the scope, which
+/// covers every symbol the readings speak of, so an overloaded constructor on the other side of
+/// the clash is outside it too (k-rust-a8's ruling of 2026-12-01); and no reading of
+/// kk:t396-ctor-attribute-alone reaches the production, which carries no `constructor{}()`
+/// (kk:t818-kore-anywhere-apart (4)). There the pair's apartness is unstated
+/// ([`UnvaluedHead::UnstatedAnywhereApartness`]).
+pub(crate) fn reads_anywhere_row(
+    head: &super::SymbolAttributes,
+    constructor: &super::SymbolAttributes,
+) -> bool {
+    (head.anywhere_production() || head.anywhere_roots_apart_from(constructor))
+        && constructor.overload_family.is_none()
+}
+
+/// Whether two roots that differ are a free constructor's application and an application of a
+/// production kk:t818-kore-anywhere-apart's row `kore-anywhere-apart` speaks of
+/// ([`super::SymbolAttributes::anywhere_production`]), at which no equation applies, the
+/// constructor named by no overload attribute ([`reads_anywhere_row`]). Which side
+/// is which does not matter. Under the row's default `congruence-apart` the two share no
+/// element: the congruence the anywhere equations generate relates the production's normal
+/// form to no other normal form, and so to no constructor's term (kk:t816-anywhere-production-
+/// apart settles it for the K text, which is a constructor modulo its anywhere rules); under
+/// `written-only` nothing states it. So a refutation resting on the pair rests on that row, and
+/// on nothing of kk:t396 at its leaf (no reading of kk:t396 reaches a symbol without
+/// `constructor{}()`, kk:t818 (4)); the matcher reads the row there.
+pub(crate) fn anywhere_production_clash(left: &Term, right: &Term) -> bool {
+    fn symbol(term: &Term) -> Option<&super::Symbol> {
+        match term.kind() {
+            TermKind::Application { symbol, .. } => Some(symbol),
+            _ => None,
+        }
+    }
+    let (Some(left), Some(right)) = (symbol(left), symbol(right)) else {
+        return false;
+    };
+    let free = |symbol: &super::Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+    let reads = |head: &super::Symbol, constructor: &super::Symbol| {
+        free(constructor) && reads_anywhere_row(&head.attributes, &constructor.attributes)
+    };
+    reads(right, left) || reads(left, right)
+}
+
+/// What is known of the root heads the terms at one argument position can reach through the
+/// definition's anywhere equations: a key of the partition kk:t818-kore-anywhere-apart (7)'s
+/// root-head closure `R` draws (its classes are those of `definition::anywhere_root_classes`),
+/// for [`AnywhereSteps`] (k-rust-a8's ruling of 2026-12-03, congruence-apart-one-level). Two keys
+/// that are not [`Self::may_meet`] are the `R` of two terms no chain of the congruence the
+/// anywhere equations generate relates, whatever functions compute below the roots: a term's
+/// root head changes only by an equation applied at its root (t818 (7)).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum ArgumentRoots {
+    /// Nothing is known: a variable, a domain value, a function's, a hooked or an overloaded
+    /// symbol's application, a symbol in a class some side leaves without bound, a collection,
+    /// a conjunction. Its terms may be any term of the sort.
+    Any,
+    /// An application of a symbol in the class `class` of the anywhere equations' side roots,
+    /// which every side bounds ([`super::AnywhereRoots::Class`]): its `R` is the class. With it,
+    /// the sources of the injections apart from every term of the class under
+    /// `congruence-apart` (`SymbolAttributes::class_apart_from_injections`), the same for every
+    /// member of one class.
+    Class(u32, Arc<super::ClassApartness>),
+    /// An application of a free constructor named by no overload attribute and at the root of
+    /// no anywhere side ([`super::AnywhereRoots::Unrelated`]): no equation of the theory heads it
+    /// and no anywhere equation relates its root to another, so its `R` is its own root alone.
+    Own(super::Name),
+    /// An injection from the sort `source` of a term whose roots are the inner key's.
+    Injection(super::Sort, Box<ArgumentRoots>),
+}
+
+impl ArgumentRoots {
+    /// The key of an application of `symbol`.
+    pub(crate) fn of_symbol(symbol: &super::Symbol) -> Self {
+        let attributes = &symbol.attributes;
+        match attributes.anywhere_roots {
+            super::AnywhereRoots::Class { class, .. } => {
+                Self::Class(class, Arc::clone(&attributes.class_apart_from_injections))
+            }
+            super::AnywhereRoots::Unrelated
+                if attributes.head_role() == HeadRole::FreeConstructor
+                    && attributes.overload_family.is_none()
+                    && !attributes.cell_collection_instance =>
+            {
+                Self::Own(symbol.name.clone())
+            }
+            super::AnywhereRoots::Unrelated | super::AnywhereRoots::Unbounded => Self::Any,
+        }
+    }
+
+    /// The key of `term` ([`Self`]'s variants say which terms have which).
+    pub(crate) fn of_term(term: &Term) -> Self {
+        match term.kind() {
+            TermKind::Application { symbol, .. } => Self::of_symbol(symbol),
+            TermKind::Injection { source, term, .. } => match term.kind() {
+                TermKind::Application { symbol, .. } => {
+                    Self::Injection(*source, Box::new(Self::of_symbol(symbol)))
+                }
+                _ => Self::Injection(*source, Box::new(Self::Any)),
+            },
+            _ => Self::Any,
+        }
+    }
+
+    /// Whether a term of these roots and one of `other`'s may be one element. Two classes, two
+    /// own roots, or a class and an own root are disjoint `R`s unless they are the same key.
+    /// An injection's root is no anywhere side's root (where one is, nothing is decided:
+    /// [`AnywhereSteps`]), so its `R` holds injections alone; against a class it is apart only
+    /// where kk:t401-inj-ctor-distinct's argument also holds of every member of the class at the
+    /// injection's source, `anywhere{}()` set aside (kk:t818-kore-anywhere-apart (7), k-rust-a8's
+    /// ruling of 2026-12-03, Q3: the decision rests on `congruence-apart` and on t401 together;
+    /// `definition::anywhere_class_sources`). Elsewhere, a member overloaded or carrying
+    /// `idem{}()` or `unit{}()`, a source not strictly below the class's sort, it may meet; so
+    /// may a cell collection's instance sort's injection, which is a collection (registry row
+    /// `cell-below-its-collection`). Against an own root, a free constructor's, whose apartness from injections is
+    /// kk:t401-inj-ctor-distinct's per symbol and source, it may meet. Two injections from one
+    /// sort compare their terms (an injection is injective); from two sorts with no common
+    /// subsort in `sorts`, neither a cell collection the other's instance meets, they share no
+    /// value, as the matcher's injection comparison reads the order; any other pair of sources
+    /// may meet.
+    ///
+    /// `readings` says whether a class whose members' values rest on readings
+    /// ([`super::ClassApartness`]: kk:t491-anywhere-production-value's `is-value`,
+    /// kk:t397-functional-attribute-alone's `functional-axiom`) may be apart from an injection:
+    /// with `None` it may not; with `Some`, it may, and each such class taken apart adds its
+    /// readings to the cell, which the caller records where its decision needs them
+    /// ([`anywhere_forms_apart`]).
+    pub(crate) fn may_meet(
+        &self,
+        other: &Self,
+        sorts: &crate::matching::SortGraph,
+        readings: Option<&std::cell::Cell<super::ValueReadings>>,
+    ) -> bool {
+        match (self, other) {
+            (Self::Any, _) | (_, Self::Any) => true,
+            (Self::Injection(left, inner), Self::Injection(right, other_inner)) => {
+                if left == right {
+                    inner.may_meet(other_inner, sorts, readings)
+                } else {
+                    sorts.meets_cell_collection(left, right)
+                        || sorts.known_overlap(left, right) != Some(false)
+                }
+            }
+            (Self::Injection(source, _), Self::Class(_, apart))
+            | (Self::Class(_, apart), Self::Injection(source, _)) => {
+                if !apart.sources.contains(source) || sorts.is_cell_collection_instance(source) {
+                    return true;
+                }
+                if apart.readings.is_empty() {
+                    return false;
+                }
+                let Some(taken) = readings else {
+                    return true;
+                };
+                taken.set(taken.get().union(apart.readings));
+                false
+            }
+            (Self::Injection(..), Self::Own(_)) | (Self::Own(_), Self::Injection(..)) => true,
+            (left, right) => left == right,
+        }
+    }
+}
+
+/// One argument of a side of an anywhere equation, for [`AnywhereSteps`]: the roots of the
+/// pattern its membership binds or it writes there, or a variable the side binds as a whole.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum SideArgument {
+    Roots(ArgumentRoots),
+    Variable(super::Name),
+}
+
+impl SideArgument {
+    /// Whether the side's argument may match a term of `roots`: a variable always does, a pattern
+    /// where its roots may meet them ([`ArgumentRoots::may_meet`]).
+    fn admits(
+        &self,
+        roots: &ArgumentRoots,
+        sorts: &crate::matching::SortGraph,
+        readings: Option<&std::cell::Cell<super::ValueReadings>>,
+    ) -> bool {
+        match self {
+            Self::Variable(_) => true,
+            Self::Roots(own) => own.may_meet(roots, sorts, readings),
+        }
+    }
+}
+
+/// One side of an anywhere equation, for [`AnywhereSteps`]: its root symbol, which bounds its
+/// class (`definition::anywhere_side_root`), and its arguments.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AnywhereSide {
+    pub(crate) root: super::Name,
+    pub(crate) arguments: Vec<SideArgument>,
+}
+
+/// A root form of a term (k-rust-a8's ruling of 2026-12-03, congruence-apart-one-level, (1)):
+/// its root head and the roots of each of its arguments.
+type RootForm = (super::Name, Vec<ArgumentRoots>);
+
+/// The most root forms [`AnywhereSteps::forms`] closes a term under before it gives up, so a
+/// definition whose forms multiply decides nothing rather than search long.
+const MOST_ROOT_FORMS: usize = 1024;
+
+/// The sides of the definition's anywhere equations, read one level below their roots
+/// (k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7), cited
+/// congruence-apart-one-level): the steps by which a term's root form may change under the
+/// congruence those equations generate. `None` where some anywhere equation has a side whose
+/// root leaves its class without bound (a variable, a function, an overloaded symbol, a root
+/// carrying `unit{}()` or `idem{}()`, ...; `definition::anywhere_side_root`), applies a symbol the
+/// definition does not declare, or has no sides that can be read: such a side may step from
+/// any form to any, so no two forms are known apart and nothing is decided. Nor where a side's
+/// root carries `assoc{}()` or `comm{}()`: its laws keep the root but relate its terms at other
+/// arguments, which a comparison argument by argument does not see.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct AnywhereSteps(Option<Arc<[[AnywhereSide; 2]]>>);
+
+impl AnywhereSteps {
+    pub(crate) fn new(equations: Option<Vec<[AnywhereSide; 2]>>) -> Self {
+        Self(equations.map(Arc::from))
+    }
+
+    /// The closure of the form `(root, arguments)` under the steps (the ruling's (2) and (3)):
+    /// a form steps at its root through a side of an anywhere equation, in either direction,
+    /// whose root is the form's head and which is compatible with it, each of the side's
+    /// arguments admitting the form's roots there ([`SideArgument::admits`]); the form it steps
+    /// to is the other side's root with that side's arguments' roots, a variable the first side
+    /// binds as a whole argument taking the roots of the form's argument there, any other
+    /// variable any roots. `None` where nothing is known ([`Self`]) or the forms exceed
+    /// [`MOST_ROOT_FORMS`]. `readings` is [`ArgumentRoots::may_meet`]'s.
+    fn forms(
+        &self,
+        root: &super::Name,
+        arguments: Vec<ArgumentRoots>,
+        sorts: &crate::matching::SortGraph,
+        readings: Option<&std::cell::Cell<super::ValueReadings>>,
+    ) -> Option<Vec<RootForm>> {
+        let equations = self.0.as_deref()?;
+        let mut forms: Vec<RootForm> = vec![(root.clone(), arguments)];
+        let mut next = 0;
+        while let Some((head, roots)) = forms.get(next).cloned() {
+            next += 1;
+            for [left, right] in equations {
+                for (from, to) in [(left, right), (right, left)] {
+                    if from.root == head && from.arguments.len() != roots.len() {
+                        return None;
+                    }
+                    if from.root != head
+                        || !from
+                            .arguments
+                            .iter()
+                            .zip(&roots)
+                            .all(|(side, roots)| side.admits(roots, sorts, readings))
+                    {
+                        continue;
+                    }
+                    let bound = |name: &super::Name| {
+                        from.arguments
+                            .iter()
+                            .zip(&roots)
+                            .find_map(|(side, roots)| {
+                                matches!(side, SideArgument::Variable(other) if other == name)
+                                    .then(|| roots.clone())
+                            })
+                            .unwrap_or(ArgumentRoots::Any)
+                    };
+                    let reached = to
+                        .arguments
+                        .iter()
+                        .map(|argument| match argument {
+                            SideArgument::Roots(roots) => roots.clone(),
+                            SideArgument::Variable(name) => bound(name),
+                        })
+                        .collect();
+                    let form = (to.root.clone(), reached);
+                    if !forms.contains(&form) {
+                        if forms.len() >= MOST_ROOT_FORMS {
+                            return None;
+                        }
+                        forms.push(form);
+                    }
+                }
+            }
+        }
+        Some(forms)
+    }
+}
+
+/// Whether two roots that differ are a free constructor's application, the constructor named by
+/// no overload attribute, and an application of an `anywhere{}()` production (neither
+/// `function{}()` nor `constructor{}()`, an equation head heading an anywhere equation's left
+/// side) in the one class of anywhere side roots the constructor is in, every side bounding it,
+/// whose root forms are apart (k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart
+/// (7), congruence-apart-one-level, (4)): both terms closed under `steps`
+/// ([`AnywhereSteps::forms`]), each pair of their forms has different heads or an argument
+/// position whose roots do not meet ([`ArgumentRoots::may_meet`]). Then no chain of the
+/// congruence the anywhere equations generate leads from one term to the other: each term along
+/// a chain has a form in the closure (a step below the root keeps every argument's `R`, one at
+/// the root is a step of the closure), and the other term's own form is in no form of the
+/// first's closure. So under the row's default `congruence-apart` the two share no element, as
+/// where their root classes are disjoint ([`anywhere_production_clash`]). Which side is which does
+/// not matter.
+///
+/// SIMPLE's `_[_](a, i)`, `a` an `Id`, against `lookup(L)`: `_[_]`'s class is `{_[_], lookup}`,
+/// so the root classes meet; but the subject's one form is `(_[_], {Id}, R(i))`, which neither
+/// `array(L, _)[N]` (`array` is no `Id`) nor `V[N1, N2, Vs]` admits, and `lookup(L)`'s forms are
+/// `(lookup, ..)` and, through `lookup(L +Int N) = array(L, _)[N]`, `(_[_], {array}, ..)`, apart
+/// from the subject's at the first argument.
+///
+/// `None` where the forms are not known apart; `Some(readings)` where they are, `readings` being
+/// what the apartness rests on beside `congruence-apart`. They are compared first with no class
+/// whose members' values rest on readings apart from an injection ([`super::ClassApartness`]:
+/// kk:t491-anywhere-production-value's `is-value`, kk:t397-functional-attribute-alone's
+/// `functional-axiom`); only where that leaves them meeting are they compared again with such
+/// classes apart, and then the decision rests on the readings of every class that comparison
+/// took apart (their union), which the caller records beside `congruence-apart` (k-rust-a8's
+/// rulings of 2026-12-03, Q3 and Q2). A narrower [`ArgumentRoots::may_meet`] only removes
+/// forms, so the first comparison deciding means the second would too, and the readings are
+/// asked only where the decision needs them.
+pub(crate) fn anywhere_forms_apart(
+    left: &Term,
+    right: &Term,
+    steps: &AnywhereSteps,
+    sorts: &crate::matching::SortGraph,
+) -> Option<super::ValueReadings> {
+    let (left, right) = anywhere_pair_in_one_class(left, right)?;
+    let apart = |readings: Option<&std::cell::Cell<super::ValueReadings>>| {
+        let forms = |(symbol, arguments): (&super::Symbol, &[Term])| {
+            steps.forms(
+                &symbol.name,
+                arguments.iter().map(ArgumentRoots::of_term).collect(),
+                sorts,
+                readings,
+            )
+        };
+        let (Some(left), Some(right)) = (forms(left), forms(right)) else {
+            return false;
+        };
+        left.iter().all(|(left_head, left_roots)| {
+            right.iter().all(|(right_head, right_roots)| {
+                left_head != right_head
+                    || left_roots
+                        .iter()
+                        .zip(right_roots)
+                        .any(|(left, right)| !left.may_meet(right, sorts, readings))
+            })
+        })
+    };
+    let taken = std::cell::Cell::new(super::ValueReadings::default());
+    if apart(None) {
+        Some(super::ValueReadings::default())
+    } else if apart(Some(&taken)) {
+        Some(taken.get())
+    } else {
+        None
+    }
+}
+
+/// The argument roots of the root forms of `subject` ([`AnywhereSteps::forms`]) that an instance
+/// of `pattern` may have, where the two are the pair [`anywhere_forms_apart`] reads (a free
+/// constructor's application and an anywhere production's, in one bounded class): each form of
+/// the subject's closure whose head is the pattern's and whose arguments' roots meet the
+/// pattern's own ([`ArgumentRoots::may_meet`]). An instance of `pattern` the congruence relates
+/// to `subject` has its own form in the subject's closure (a chain from the subject keeps a form
+/// of each term it reaches there), so an argument the pattern writes as a variable is, at every
+/// such instance, a term of the roots one of these forms gives there. A rule whose `requires`
+/// excludes every such instance does not apply (k-rust-a8's ruling Q1, 2026-12-02, restated
+/// 2026-12-03). `None` where the pair is not one in a bounded class or the closure is unknown.
+///
+/// No class whose members' values rest on readings (kk:t491-anywhere-production-value's
+/// `is-value`, kk:t397-functional-attribute-alone's `functional-axiom`) is taken apart from an
+/// injection here ([`ArgumentRoots::may_meet`]'s `readings`): the forms are a superset of those
+/// the readings would leave, so a `requires` that excludes them all excludes those too, and the
+/// exclusion rests on neither reading. Where only the readings' narrower forms would be
+/// excluded, the rule is left undecided (a precision gap, not a silent pick).
+pub(crate) fn anywhere_related_forms(
+    pattern: &Term,
+    subject: &Term,
+    steps: &AnywhereSteps,
+    sorts: &crate::matching::SortGraph,
+) -> Option<Vec<Vec<ArgumentRoots>>> {
+    let ((pattern, written), (subject, arguments)) = anywhere_pair_in_one_class(pattern, subject)?;
+    let own: Vec<ArgumentRoots> = written.iter().map(ArgumentRoots::of_term).collect();
+    let forms = steps.forms(
+        &subject.name,
+        arguments.iter().map(ArgumentRoots::of_term).collect(),
+        sorts,
+        None,
+    )?;
+    Some(
+        forms
+            .into_iter()
+            .filter(|(head, roots)| {
+                *head == pattern.name
+                    && roots.len() == own.len()
+                    && roots
+                        .iter()
+                        .zip(&own)
+                        .all(|(roots, own)| roots.may_meet(own, sorts, None))
+            })
+            .map(|(_, roots)| roots)
+            .collect(),
+    )
+}
+
+/// One application of a pair, as its symbol and arguments.
+type PairApplication<'a> = (&'a super::Symbol, &'a [Term]);
+
+/// The two applications, in the order given, where one is a free constructor's, the constructor
+/// named by no overload attribute, and the other an `anywhere{}()` production's (neither
+/// `function{}()` nor `constructor{}()`, heading an anywhere equation's left side), both in one
+/// class of anywhere side roots every side bounds: the pairs [`anywhere_forms_apart`] decides
+/// by root forms.
+fn anywhere_pair_in_one_class<'a>(
+    left: &'a Term,
+    right: &'a Term,
+) -> Option<(PairApplication<'a>, PairApplication<'a>)> {
+    fn application(term: &Term) -> Option<PairApplication<'_>> {
+        match term.kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => Some((symbol, arguments)),
+            _ => None,
+        }
+    }
+    let (left, right) = (application(left)?, application(right)?);
+    let class = |symbol: &super::Symbol| match symbol.attributes.anywhere_roots {
+        super::AnywhereRoots::Class { class, .. } => Some(class),
+        _ => None,
+    };
+    let free = |symbol: &super::Symbol| {
+        symbol.attributes.head_role() == HeadRole::FreeConstructor
+            && symbol.attributes.overload_family.is_none()
+    };
+    let production = |symbol: &super::Symbol| {
+        let attributes = &symbol.attributes;
+        matches!(
+            attributes.anywhere_roots,
+            super::AnywhereRoots::Class { head: true, .. }
+        ) && !attributes.declared_function
+            && !attributes.declared_constructor
+            && attributes.head_role() == HeadRole::EquationHead
+    };
+    let pair = (free(left.0) && production(right.0)) || (free(right.0) && production(left.0));
+    (pair && class(left.0).is_some() && class(left.0) == class(right.0)).then_some((left, right))
+}
+
+/// Whether two roots that differ are an application of a free constructor named by an overload
+/// attribute and one of an `anywhere{}()` symbol named by none, at which no equation applies,
+/// whose apartness no sentence states ([`UnvaluedHead::UnstatedAnywhereApartness`]), within
+/// kk:t818-kore-anywhere-apart's scope or outside it ([`reads_anywhere_row`]). The overload
+/// family's rows are not asked of the pair: the readings of kk:t407-overload-uncovered separate
+/// a family's production at uncovered arguments from the other productions of its family and
+/// from the constructors of its sort that kk:t228-ctor-distinct's scope holds, and that scope
+/// leaves out a symbol with anywhere rules, a constructor only modulo their axioms (its (4));
+/// so where the `anywhere{}()` symbol is no member of the family no reading of the family's row
+/// decides the pair, and a refutation there would rest on no sentence. A member of an overload
+/// family (kompile's greater production, `anywhere{}()` without `constructor{}()`) is left to
+/// the families' rows, which speak of their productions: one of the constructor's own family
+/// is lifted with it before the roots are compared, and one of another family is that row's
+/// question, not this one's. Which side is which does not matter.
+pub(crate) fn overloaded_constructor_against_anywhere_symbol(left: &Term, right: &Term) -> bool {
+    fn symbol(term: &Term) -> Option<&super::Symbol> {
+        match term.kind() {
+            TermKind::Application { symbol, .. } => Some(symbol),
+            _ => None,
+        }
+    }
+    let (Some(left), Some(right)) = (symbol(left), symbol(right)) else {
+        return false;
+    };
+    let against = |head: &super::Symbol, constructor: &super::Symbol| {
+        constructor.attributes.head_role() == HeadRole::FreeConstructor
+            && constructor.attributes.overload_family.is_some()
+            && head.attributes.overload_family.is_none()
+            && UnvaluedHead::against(&head.attributes, &constructor.attributes)
+                == Some(UnvaluedHead::UnstatedAnywhereApartness)
+    };
+    against(right, left) || against(left, right)
+}
+
+impl UnvaluedHead {
+    /// The case of the non-constructor `head` against the free constructor `constructor`, for a
+    /// reader that keeps only the symbols (a pre-filter): `None` where `head` is neither a
+    /// function nor an `anywhere{}()` symbol, and where kk:t818-kore-anywhere-apart's row decides
+    /// the pair ([`reads_anywhere_row`]).
+    pub(crate) fn against(
+        head: &super::SymbolAttributes,
+        constructor: &super::SymbolAttributes,
+    ) -> Option<Self> {
+        match head.head_role() {
+            HeadRole::Function { .. } | HeadRole::EquationHead => {}
+            HeadRole::Plain if head.anywhere => {}
+            _ => return None,
+        }
+        if reads_anywhere_row(head, constructor) {
+            // kk:t818-kore-anywhere-apart's row decides the pair ([`anywhere_production_clash`]).
+            return None;
+        }
+        Some(if head.anywhere && !head.declared_function {
+            Self::UnstatedAnywhereApartness
+        } else if head.is_total_function() {
+            if head.hook.is_some() {
+                Self::TotalSilentHook
+            } else {
+                Self::TotalNoEquation
+            }
+        } else {
+            Self::FunctionWithoutEquation
+        })
+    }
+}
+
+/// Whether `symbol` is a free constructor ([`HeadRole::FreeConstructor`]) of whose terms no
+/// sentence of the theory that is no claim speaks: it heads no such equation's left side
+/// (`SymbolAttributes::constructor_equated`), carries no `unit{}()` whose unit law a convention
+/// adds (`SymbolAttributes::unit_law`), and none equates it with a variable of its sort
+/// (`SymbolAttributes::equated_with_variable`). So kk:t396's readings all state its
+/// injectivity and its distinctness from every other such constructor
+/// ([`ConstructorGround::ReadingFree`]).
+fn free_constructor(symbol: &super::Symbol) -> bool {
+    symbol.attributes.head_role() == HeadRole::FreeConstructor
+        && !symbol.attributes.equated_with_variable()
+        && !symbol.attributes.unit_law()
+}
+
+/// Whether every clash of an application of `symbol` with an application of another such symbol
+/// of its sort, and every decomposition of two of its applications, separates in every reading
+/// of kk:t396-ctor-attribute-alone and asks no other row: a free constructor ([`free_constructor`])
+/// that carries `constructor{}()`, of which the default states its no confusion (no
+/// [`ConstructorGround::DefaultStatesNothing`]), and that is no production of an overload
+/// family (whose distinctness and injectivity at uncovered arguments rest on
+/// kk:t407-overload-uncovered). Two such symbols clash on [`ConstructorGround::WrittenAxiom`] or
+/// [`ConstructorGround::ReadingFree`] ([`ConstructorGround::of_clash`]: both carry the
+/// attribute, neither is one the default states nothing of, both are free constructors), and
+/// one decomposes on one of the two ([`ConstructorGround::of_decomposition`]), reason (4) of
+/// krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml.
+pub(crate) fn separates_by_text_in_every_reading(symbol: &super::Symbol) -> bool {
+    free_constructor(symbol)
+        && (symbol.attributes.declares_constructor() || k_sequence_constructor(symbol))
+        && !ConstructorGround::default_states_nothing(symbol)
+        && symbol.attributes.overload_family.is_none()
 }
 
 /// `kseq` or `dotk`, the K sequence constructors ([`ConstructorGround::ReadingFree`]).
@@ -1410,7 +2291,7 @@ impl Apart {
             | ApartLeaf::StatedSymbols
             | ApartLeaf::Injection => None,
         };
-        leaf.max(self.lifted)
+        ConstructorGround::weakest(leaf, self.lifted)
     }
 
     /// Two fixed roots that differ have disjoint denotations. Where one is a free constructor's
@@ -1565,8 +2446,7 @@ impl Apart {
                 }
                 _ => false,
             };
-        (selected(left, right) || selected(right, left))
-            .then_some(Self::at(ApartLeaf::Injection))
+        (selected(left, right) || selected(right, left)).then_some(Self::at(ApartLeaf::Injection))
     }
 
     /// R-eq: disjoint denotations are equal exactly when both are empty.
@@ -2229,16 +3109,57 @@ mod tests {
         assert_eq!(pairs, [(&a, &b), (&var("X"), &c)]);
     }
 
-    /// The grounds of a constructor step (ruling a8): `kseq` against `dotk`, and either's
-    /// decomposition, rest on no reading (every reading of kk:t396 separates them alike); `kseq`
-    /// against another unstated constructor, and a constructor against a domain value, rest on
-    /// the attribute alone; a constructor against an injection reads nothing, kk:t401 and
-    /// kk:t399 being settled; two roots neither of which is a free constructor's ground nothing.
+    /// The grounds of a constructor step: two free constructors no sentence states apart
+    /// (`kseq` against `dotk`, `kseq` against `d`), and either's decomposition, rest on no
+    /// reading, since no sentence equates their terms and every reading of kk:t396 then
+    /// separates them alike (t396 reason (4), corrected ruling a8 2026-12-01); a constructor
+    /// that heads an equation (`e`, `constructor_equated`) or carries `unit{}()` (`u`,
+    /// `unit_law`), in a clash or a decomposition, rests on a pair the default
+    /// `constructors-unless-equated` states nothing of (t396 (11), ruling a8 2026-12-01), while
+    /// one a sentence equates with a variable (`v`) heads no left side, so the default keeps
+    /// its no confusion: it rests on the attribute alone, as a constructor against a domain
+    /// value does; a constructor against an injection reads nothing, kk:t401 and kk:t399
+    /// being settled; two roots neither of which is a free constructor's ground nothing.
     #[test]
     fn constructor_grounds_part_kseq_injections_and_domain_values() {
         let kseq = symbol("kseq", 2, |_| {});
         let dotk = symbol("dotk", 0, |_| {});
         let other = symbol("d", 1, |_| {});
+        let equated = symbol("e", 1, |symbol| {
+            symbol.attributes.constructor_equated = true
+        });
+        let unit = symbol("u", 2, |symbol| symbol.attributes.unit_law = true);
+        let variable_equated = symbol("v", 1, |symbol| {
+            symbol.attributes.equated_with_variable = true
+        });
+        for (left, right) in [
+            (&other, &equated),
+            (&unit, &other),
+            (&unit, &variable_equated),
+        ] {
+            assert_eq!(
+                ConstructorGround::of_clash(left, right),
+                ConstructorGround::DefaultStatesNothing
+            );
+        }
+        for symbol in [&equated, &unit] {
+            assert_eq!(
+                ConstructorGround::of_decomposition(symbol),
+                ConstructorGround::DefaultStatesNothing
+            );
+        }
+        assert_eq!(
+            ConstructorGround::of_clash(&other, &variable_equated),
+            ConstructorGround::AttributeOnly
+        );
+        assert_eq!(
+            ConstructorGround::of_decomposition(&variable_equated),
+            ConstructorGround::AttributeOnly
+        );
+        assert_eq!(
+            ConstructorGround::of_clash(&other, &other),
+            ConstructorGround::ReadingFree
+        );
         let one = Term::raw_domain_value(sort(), "1");
         let injection = Term::injection(Sort::simple("SortSub"), sort(), var("X"));
         let sequence = apply(&kseq, vec![var("X"), var("Y")]);
@@ -2254,18 +3175,58 @@ mod tests {
         );
         assert_eq!(
             ConstructorGround::of_clash(&kseq, &other),
-            ConstructorGround::AttributeOnly
+            ConstructorGround::ReadingFree
         );
         assert_eq!(
             ConstructorGround::of_differing_roots(&sequence, &empty),
             Some(ConstructorGround::ReadingFree)
         );
-        for (left, right) in [(&another, &one), (&one, &another)] {
-            assert_eq!(
-                ConstructorGround::of_differing_roots(left, right),
-                Some(ConstructorGround::AttributeOnly)
-            );
+        // No reading of kk:t396 reaches a constructor against a domain value (t396 (13)), a
+        // symbol without `constructor{}()` that is no production kk:t818 speaks of (`q`, an
+        // `anywhere{}()` symbol no anywhere equation heads; t396 (6)), or a constructor of
+        // another sort (t396 (6)); a production kk:t818 speaks of (`p`) rests on that row.
+        let production = |name: &str, equated: bool| {
+            symbol(name, 1, |symbol| {
+                symbol.attributes.declared_constructor = false;
+                symbol.attributes.anywhere = true;
+                symbol.attributes.anywhere_equated = equated;
+            })
+        };
+        let in_scope = apply(&production("p", true), vec![one.clone()]);
+        let out_of_scope = apply(&production("q", false), vec![one.clone()]);
+        let elsewhere = Term::application(
+            Arc::new(Symbol::constructor(
+                "e",
+                vec![sort()],
+                Sort::simple("SortOther"),
+            )),
+            Vec::new(),
+            vec![one.clone()],
+        );
+        for (other, ground) in [
+            (&one, ConstructorGround::Unstated),
+            (&out_of_scope, ConstructorGround::Unstated),
+            (&elsewhere, ConstructorGround::Unstated),
+            (&in_scope, ConstructorGround::AnywhereCongruence),
+        ] {
+            for (left, right) in [(&another, other), (other, &another)] {
+                assert_eq!(
+                    ConstructorGround::of_differing_roots(left, right),
+                    Some(ground),
+                    "{left:?} against {right:?}"
+                );
+            }
         }
+        assert!(!ConstructorGround::every_reading(Some(
+            ConstructorGround::Unstated
+        )));
+        assert_eq!(
+            ConstructorGround::weakest(
+                Some(ConstructorGround::AttributeOnly),
+                Some(ConstructorGround::AnywhereCongruence)
+            ),
+            Some(ConstructorGround::Unstated)
+        );
         for (left, right) in [(&another, &injection), (&injection, &another)] {
             assert_eq!(ConstructorGround::of_differing_roots(left, right), None);
             let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {
@@ -2276,9 +3237,12 @@ mod tests {
                 None
             );
         }
-        assert_eq!(ConstructorGround::of_differing_roots(&one, &injection), None);
-        // `kseq(X, Y)`'s decomposition reads nothing; `d(1)`'s rests on the attribute; a
-        // constant has no decomposition.
+        assert_eq!(
+            ConstructorGround::of_differing_roots(&one, &injection),
+            None
+        );
+        // `kseq(X, Y)`'s decomposition reads nothing, and so does `d(1)`'s; a constant has no
+        // decomposition.
         assert_eq!(
             ConstructorGround::of_decompositions_within(&sequence),
             Some(ConstructorGround::ReadingFree)
@@ -2286,8 +3250,85 @@ mod tests {
         assert_eq!(ConstructorGround::of_decompositions_within(&empty), None);
         assert_eq!(
             ConstructorGround::of_decompositions_within(&apply(&kseq, vec![another, empty])),
-            Some(ConstructorGround::AttributeOnly)
+            Some(ConstructorGround::ReadingFree)
         );
+    }
+
+    /// kk:t396-ctor-attribute-alone (13): at a sort that carries a sort hook the domain values
+    /// are generators too, each an element of the sort by kk:t405-hook-attribute (D), so
+    /// "nothing makes a constructor apart from a domain value": `a`, a constant constructor at a
+    /// sort hooked `BOOL.Bool`, may be the element `true` or the element `false`. The function
+    /// that grounds two differing roots gives that pair no ground of kk:t396
+    /// ([`ConstructorGround::Unstated`]), which separates in no mode and asks nothing, so the
+    /// pair stays undecided. A term carries no sort hook, so the symbol and the values are built
+    /// here directly, at the sort (13) speaks of.
+    ///
+    /// The arm is unreachable from verified KORE texts today: verification refuses a constructor
+    /// whose result sort is hooked or has domain values (`verify.rs`, "Constructor result sort
+    /// must not be hooked or have domain values."), so no corpus text covers it, and this pin is
+    /// no evidence of corpus coverage.
+    ///
+    /// The contrast: `inj{Int, Exp}(5)` against `x`, a constructor of `Exp`, is apart under
+    /// every reading (kk:t401-inj-ctor-distinct, settled), so no ground of kk:t396 bears on it
+    /// (`None`), and it separates in every mode, asking nothing.
+    #[test]
+    fn a_constructor_at_a_hooked_sort_is_apart_from_its_domain_values_under_no_reading() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let boolean = Sort::simple("SortBool");
+        let constant = Term::application(
+            Arc::new(Symbol::constructor("a", Vec::new(), boolean)),
+            Vec::new(),
+            Vec::new(),
+        );
+        let expression = Sort::simple("SortExp");
+        let other = Term::application(
+            Arc::new(Symbol::constructor("x", Vec::new(), expression)),
+            Vec::new(),
+            Vec::new(),
+        );
+        let injection = Term::injection(
+            Sort::simple("SortInt"),
+            expression,
+            Term::raw_domain_value(Sort::simple("SortInt"), "5"),
+        );
+        let ground = |left: &Term, right: &Term| {
+            let RootComparison::Distinct(witness) = compare_roots(value(left), value(right)) else {
+                panic!("{left:?} and {right:?} have distinct roots");
+            };
+            let ground = ConstructorGround::of_distinct_roots(witness, value(left), value(right));
+            assert_eq!(
+                ConstructorGround::of_differing_roots(left, right),
+                ground,
+                "{left:?} against {right:?}"
+            );
+            ground
+        };
+        let mut pairs = Vec::new();
+        for element in ["true", "false"] {
+            let element = Term::raw_domain_value(boolean, element);
+            pairs.push((constant.clone(), element.clone(), false));
+            pairs.push((element, constant.clone(), false));
+        }
+        pairs.push((injection.clone(), other.clone(), true));
+        pairs.push((other, injection, true));
+        for (left, right, apart) in pairs {
+            let expected = (!apart).then_some(ConstructorGround::Unstated);
+            assert_eq!(
+                ground(&left, &right),
+                expected,
+                "{left:?} against {right:?}"
+            );
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                assert_eq!(
+                    ConstructorGround::separates(expected),
+                    apart,
+                    "{left:?} against {right:?}, {mode:?}"
+                );
+                assert_eq!(scope.opened(), None, "{mode:?}");
+                assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
+            }
+        }
     }
 
     /// The remaining rows of `compare_roots`, and the witnesses built from them.
@@ -2312,11 +3353,11 @@ mod tests {
         assert_eq!(clash.left(), &application);
         assert_eq!(clash.right(), &another);
         let apart = Apart::of_roots(witness, value(&application), value(&another));
-        // `c` and `d` are free constructors no sentence states apart: their distinctness rests
-        // on kk:t396's reading alone.
+        // `c` and `d` are free constructors no sentence states apart, and none equates their
+        // terms: every reading of kk:t396 separates them (reason (4)), so no reading is asked.
         assert_eq!(
             apart.constructor_ground(),
-            Some(ConstructorGround::AttributeOnly)
+            Some(ConstructorGround::ReadingFree)
         );
         assert_eq!(
             clash.clone().into_terms(),
@@ -2490,7 +3531,11 @@ mod tests {
             "one side without the certificate decides nothing"
         );
         // Controls: two certified normal forms of `wrap`, and two free-constructor applications,
-        // are distinct through a witness.
+        // are distinct through a witness. The text writes no no-confusion sentence for `s` and
+        // `z`, so the witness rests on kk:t396-ctor-attribute-alone's reading, which a
+        // default-mode run takes.
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let deeper = internal(&definition, "wrap{}(s{}(s{}(z{}())))");
         assert!(
             deeper
@@ -2609,6 +3654,11 @@ mod tests {
     /// `structural_distinctness_leaves_algebraic_ill_formed_and_residual_pairs_undecided`).
     #[test]
     fn structural_distinctness_decides_the_pairs_it_decided_as_a_predicate() {
+        // The constructors carry no written no-confusion sentence: their clashes rest on
+        // kk:t396-ctor-attribute-alone's reading, which a default-mode run takes (the predicate
+        // compared reads the attribute as that reading does).
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let syntax = parse_definition(
             r#"[]
             module MAIN

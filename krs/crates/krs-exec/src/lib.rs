@@ -33,7 +33,7 @@
 //! A kind's version must change when a reader of its old version would read a document of the new shape falsely, a field that keeps its name and changes what it denotes included.
 //! Each document kind (run, search, proof) carries the version of its own last change, and the numbers are one sequence shared by every kind: a change to any kind's shape takes the number after the highest any kind uses, never a number another kind already uses.
 //! A version therefore names one shape of each kind, whatever kind a reader expects.
-//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), a document at whose end several refused ends hold is of a refusals version (`krs-exec/14` and `/15`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]), and every other document keeps the version and the bytes it had.
+//! A kind may choose its version per document, as a run of a definition that declares ends does (`krs-exec/8`): a document whose result rests on a reading of a parameter of `KCore`'s registry, or stopped at a step depending on one, taking no reading of it, is of a readings version (`krs-exec/10` to `/13`, [`RUN_REPORT_SCHEMA_READINGS`]), a document at whose end several refused ends hold is of a refusals version (`krs-exec/14` and `/15`, [`RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS`]), a document a run, a search state or a proof leaf of which stopped at a step open at several parameters together is of an open-together version (`krs-exec/16` to `/19`, [`RUN_REPORT_SCHEMA_OPEN_TOGETHER`]), and every other document keeps the version and the bytes it had.
 
 mod cell_types;
 mod claims;
@@ -74,7 +74,7 @@ use k_rust::{
         Backend, EffectOutput, ExecuteRequest, ExecutionCandidateOutput, ExecutionStrategy,
         HaltReasonOutput, HeldExecutionLeaf, HeldExecutionResult, KoreExecutionLeaf,
         KoreExecutionResult, KoreSearchResponse, LeafState, ProveRequest, RunCoverageOutput,
-        SearchRequest, SearchTypeArg, TraceEntry,
+        SearchRequest, SearchTypeArg, StartReadingArg, TraceEntry,
     },
     inner::{ParseError, ProgramError, ProgramParseError},
     k_rust_backend::definition::Admission,
@@ -139,13 +139,16 @@ pub use origin::{Origins, item_spelling};
 pub use read_back::{PrintedCell, ReadBack};
 pub use report::{
     Capabilities, ClaimInfo, ConfigVariable, Coverage, CoveredRule, Crash, Halt, Modality,
-    NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_READINGS, PassedStop,
-    ProofLeaf, ProofReport, ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
-    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS, RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS,
-    RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport,
-    RuleKind, RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_READINGS, SearchReport,
-    Solution, SolverBuild, SolverReport, SourceSpan, Step, StepOrigin, Stop, StopAt, Term,
-    Undecided, Verdict, prove_report_schema, run_report_schema,
+    NamedRule, PANIC_EXIT_STATUS, PROVE_REPORT_SCHEMA, PROVE_REPORT_SCHEMA_OPEN_TOGETHER,
+    PROVE_REPORT_SCHEMA_READINGS, PassedStop, ProofLeaf, ProofReport, ProofVersion,
+    ProvidedHookReport, RUN_REPORT_SCHEMA, RUN_REPORT_SCHEMA_DECLARED_ENDS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_OPEN_TOGETHER, RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS,
+    RUN_REPORT_SCHEMA_DECLARED_ENDS_READINGS_REFUSALS, RUN_REPORT_SCHEMA_DECLARED_ENDS_REFUSALS,
+    RUN_REPORT_SCHEMA_OPEN_TOGETHER, RUN_REPORT_SCHEMA_READINGS, ReadingModeReport, RuleKind,
+    RunReport, SEARCH_REPORT_SCHEMA, SEARCH_REPORT_SCHEMA_OPEN_TOGETHER,
+    SEARCH_REPORT_SCHEMA_READINGS, SearchReport, Solution, SolverBuild, SolverReport, SourceSpan,
+    Step, StepOrigin, Stop, StopAt, Term, Undecided, Verdict, prove_report_schema,
+    run_report_schema,
 };
 pub use values::{Ctor, Decl, Float, SortRef, Value, ValueError, ValueIndex};
 pub use view::{CellError, StateView, View};
@@ -611,14 +614,31 @@ pub struct State {
     /// The step a run that stopped before its rule did not take ([`StopRules::before`]), which
     /// a run from this state takes first; `pattern` is the step's successor.
     taken: Option<TakenStep>,
+    /// The readings of `KCore`'s registry the state's content rests on: an initial
+    /// configuration's, those of the macro rules the expansion of a value it holds instantiated
+    /// (k-rust's `KompiledStart::content_readings`); a state a run from it left off at, the same.
+    /// A run or search from the state takes each at its start (the backend request's
+    /// `start_readings`): a default-mode one records it on every path, so its report lists it
+    /// among its `readings`, and a strict one stops at the start, at its open point.
+    start_readings: Vec<StartReadingArg>,
 }
 
 impl State {
-    pub(crate) const fn new(pattern: Pattern) -> Self {
+    /// The state `pattern` whose content rests on `start_readings` (`State::start_readings`).
+    pub(crate) const fn resting_on(pattern: Pattern, start_readings: Vec<StartReadingArg>) -> Self {
         Self {
             pattern,
             taken: None,
+            start_readings,
         }
+    }
+
+    /// The readings of `KCore`'s registry the state's content rests on, each
+    /// `{parameter, reading}` as the registry names them: a route that hands [`Self::kore`] to
+    /// another backend request hands these as its `start_readings`.
+    #[must_use]
+    pub fn start_readings(&self) -> &[StartReadingArg] {
+        &self.start_readings
     }
 
     /// The KORE pattern a run or search from the state starts at: `initGeneratedTopCell`
@@ -2529,6 +2549,10 @@ impl Semantics {
     /// definition carries for it ([`CompiledStage`]), placed as a value bound by name is; a
     /// binding replaces the default whole.
     ///
+    /// The state rests on the readings of the macro rules the expansion of a value it holds
+    /// instantiated ([`State::start_readings`]), which every run or search from it takes at its
+    /// start.
+    ///
     /// # Errors
     ///
     /// Returns a typed error for a FILE without a main parameter, an unbound main parameter
@@ -2608,19 +2632,19 @@ impl Semantics {
             .as_deref()
             .filter(|_| self.console.stdin)
             .map(console::buffered_input);
-        let pattern =
+        let (pattern, start_readings) =
             match self
                 .configuration
                 .assemble_pattern(program.as_ref(), &bound, stdin.as_deref())
             {
-                Ok(pattern) => pattern,
+                Ok(assembled) => assembled,
                 Err(error) => {
                     return Err(self.assembly_error(error, program.as_ref(), &bound, &sources));
                 }
             };
         self.check_instance_functions(&pattern)?;
         self.check_cell_types(&pattern)?;
-        Ok(State::new(pattern))
+        Ok(State::resting_on(pattern, start_readings))
     }
 
     /// The initial configuration `state` ([`Self::configure`]) with the instances `case`'s
@@ -2669,7 +2693,9 @@ impl Semantics {
                     "the initial configuration cannot state the case's instances: {error}"
                 ))
             })?;
-        Ok(State::new(pattern))
+        // The configuration the instances are stated in rests on its readings as `state` does:
+        // they name no position, so no stated cell is known to be the one that rested on them.
+        Ok(State::resting_on(pattern, state.start_readings))
     }
 
     /// The content `document` states of the leaf cell `node` in a case's `instances` table
@@ -3074,6 +3100,7 @@ impl Semantics {
         let Some(taken) = &state.taken else {
             return self.run_from(
                 &state.pattern,
+                &state.start_readings,
                 &options,
                 &stops,
                 None,
@@ -3097,6 +3124,7 @@ impl Semantics {
             };
             let mut report = self.run_from(
                 &taken.before,
+                &state.start_readings,
                 &untaken,
                 &StopIds::default(),
                 None,
@@ -3129,6 +3157,7 @@ impl Semantics {
         let options = RunOptions { depth, ..options };
         self.run_from(
             &state.pattern,
+            &state.start_readings,
             &options,
             &stops,
             Some(taken),
@@ -3259,8 +3288,9 @@ impl Semantics {
                 None => return Ok(None),
             },
         };
-        let mut request = run_request(
+        let mut request = start_request(
             &state.pattern,
+            &state.start_readings,
             &RunOptions {
                 depth,
                 ..RunOptions::default()
@@ -3307,8 +3337,9 @@ impl Semantics {
         )))
     }
 
-    /// A run from `start` ([`Self::run`]); `taken` is the step that leads to `start`, which the
-    /// run counts as its first, after a stop before its rule.
+    /// A run from `start`, whose content rests on `start_readings` ([`State::start_readings`],
+    /// [`Self::run`]); `taken` is the step that leads to `start`, which the run counts as its
+    /// first, after a stop before its rule.
     #[expect(
         clippy::too_many_lines,
         reason = "One run: the request, the path read, the proposal, the checks and the report."
@@ -3316,6 +3347,7 @@ impl Semantics {
     fn run_from(
         &mut self,
         start: &Pattern,
+        start_readings: &[StartReadingArg],
         options: &RunOptions,
         stops: &StopIds,
         taken: Option<&TakenStep>,
@@ -3332,7 +3364,7 @@ impl Semantics {
             passed_stops,
             ..
         } = self.execute_held(
-            run_request(start, options, stops),
+            start_request(start, start_readings, options, stops),
             oracle.as_deref_mut(),
             probe.as_deref_mut(),
             offset,
@@ -3364,6 +3396,7 @@ impl Semantics {
         if held && leaf.depth > 0 {
             leaf = kept(self.before_valueless(
                 start,
+                start_readings,
                 built(leaf),
                 decides,
                 options.trace,
@@ -3501,15 +3534,9 @@ impl Semantics {
         } else {
             None
         };
-        let (state, resume) = self.reported(reached, proposal, options.end_kast)?;
-        let open_point = match &leaf.cause {
-            Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
-                Some(parameter.clone())
-            }
-            _ => None,
-        };
-        let reading_mode =
-            ReadingModeReport::of(options.reading_mode, &readings, open_point.is_some());
+        let (state, resume) = self.reported(reached, start_readings, proposal, options.end_kast)?;
+        let (open_point, open_together, reading_mode) =
+            run_stop(options.reading_mode, &readings, leaf.cause.as_ref());
         Ok(RunReport {
             halt,
             steps: taken_steps,
@@ -3521,6 +3548,7 @@ impl Semantics {
             implementation_chosen_values,
             readings,
             open_point,
+            open_together,
             reading_mode,
             valueless,
             coverage,
@@ -3535,6 +3563,7 @@ impl Semantics {
             refusals,
             end_undecided,
             resume,
+            start_readings: start_readings.to_vec(),
         })
     }
 
@@ -3872,9 +3901,12 @@ impl Semantics {
     /// state a later run goes on from where it is not the reported state's pattern
     /// ([`RunReport::resume`]): the backend's own state, not the one printed with krun's Floats,
     /// and after a stop before a rule, the rule's successor, the rule's step to be taken first.
+    /// The state reached from a start whose content rests on `start_readings` rests on them too
+    /// ([`State::start_readings`]), so the run that goes on from it takes them at its start.
     fn reported(
         &self,
         reached: Term,
+        start_readings: &[StartReadingArg],
         proposal: Option<Proposal>,
         end_kast: EndKast,
     ) -> Result<(Term, Option<State>), ExecError> {
@@ -3885,6 +3917,7 @@ impl Semantics {
                 rule_id: proposal.rule_id,
                 label: proposal.label,
             }),
+            start_readings: start_readings.to_vec(),
         });
         // An end with no Float is printed as it is: asked of the backend's state, the pattern
         // is not built to find none.
@@ -3896,7 +3929,12 @@ impl Semantics {
         Ok(match self.unparser.llvm_floats(reached.kore()) {
             Some(kore) => (
                 self.end_term(kore, end_kast)?,
-                resume.or_else(|| Some(State::new(reached.into_kore()))),
+                resume.or_else(|| {
+                    Some(State::resting_on(
+                        reached.into_kore(),
+                        start_readings.to_vec(),
+                    ))
+                }),
             ),
             None => (reached, resume),
         })
@@ -4117,6 +4155,7 @@ impl Semantics {
     fn before_valueless(
         &mut self,
         start: &Pattern,
+        start_readings: &[StartReadingArg],
         mut leaf: KoreExecutionLeaf,
         decides: bool,
         trace: bool,
@@ -4127,8 +4166,9 @@ impl Semantics {
         let mut depth = leaf.depth;
         while depth > 0 {
             depth -= 1;
-            let request = run_request(
+            let request = start_request(
                 start,
+                start_readings,
                 &RunOptions {
                     depth: Some(depth),
                     trace,
@@ -4240,7 +4280,12 @@ impl Semantics {
         if self.has_stream_cells() {
             return Err(ExecError::SearchWithStreams);
         }
-        let response = search_backend(&mut self.backend, state.pattern.clone(), options)?;
+        let response = search_resting_on(
+            &mut self.backend,
+            state.pattern.clone(),
+            &state.start_readings,
+            options,
+        )?;
         // A final state of `=>!` is one no rule applies to; one at the step bound may not be.
         if options.mode == SearchMode::Final && check_ends() {
             for solution in &response.states {
@@ -4266,9 +4311,8 @@ impl Semantics {
             incomplete,
             ..
         } = response;
-        let open_points = search_open_points(&incomplete);
-        let reading_mode =
-            ReadingModeReport::of(options.reading_mode, &readings, !open_points.is_empty());
+        let (open_points, open_together, reading_mode) =
+            search_stops(options.reading_mode, &readings, &incomplete);
         let solutions = states
             .into_iter()
             .map(|solution| {
@@ -4290,6 +4334,7 @@ impl Semantics {
             implementation_chosen_values,
             readings,
             open_points,
+            open_together,
             reading_mode,
         })
     }
@@ -4761,6 +4806,22 @@ fn run_request(start: &Pattern, options: &RunOptions, stops: &StopIds) -> Execut
     request
 }
 
+/// [`run_request`] from a `start` whose content rests on `start_readings`
+/// ([`State::start_readings`]): the run takes each at its start (k-rust's
+/// `ExecuteRequest::start_readings`), so a default-mode run records it on every path, among the
+/// leaves' readings a report lists ([`RunReport::readings`]), and a strict one stops at the
+/// start at the reading's open point ([`RunReport::open_point`]), taking none.
+fn start_request(
+    start: &Pattern,
+    start_readings: &[StartReadingArg],
+    options: &RunOptions,
+    stops: &StopIds,
+) -> ExecuteRequest {
+    let mut request = run_request(start, options, stops);
+    request.start_readings = start_readings.to_vec();
+    request
+}
+
 /// The successor a cut-point leaf proposes for the step by its stop rule
 /// ([`StopRules::before`]), read as the end of a run is ([`one_path`]): where it has no value,
 /// the step reaches no state, and the leaf, at the state the rule would rewrite, is then
@@ -5061,6 +5122,7 @@ fn prove_claim_within(
                 outcome: leaf.outcome.name().to_owned(),
                 detail: leaf.detail,
                 open_point: leaf.open_point,
+                open_together: leaf.open_points,
                 certified: leaf.certified,
                 vacuous: leaf.vacuous,
                 claim_steps: leaf.claim_steps,
@@ -5095,13 +5157,7 @@ fn prove_claim_within(
         .map(|evaluated| provided_hook_reports(provided, &evaluated))
         .transpose()?;
     let readings = readings.into_iter().collect::<Vec<_>>();
-    let open_points = leaves
-        .iter()
-        .filter_map(|leaf| leaf.open_point.clone())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
-    let reading_mode = ReadingModeReport::of(reading_mode, &readings, !open_points.is_empty());
+    let (open_points, open_together, reading_mode) = proof_stops(reading_mode, &readings, &leaves);
     Ok(ProofReport {
         claim: claim.label,
         modality: claim.modality,
@@ -5111,34 +5167,149 @@ fn prove_claim_within(
         provided_hooks,
         readings,
         open_points,
+        open_together,
         reading_mode,
         leaves,
         crash: None,
     })
 }
 
-/// The parameters at which states of a search stopped at a step depending on them, taking no
-/// reading of them (`incomplete`, the search's incomplete entries whose cause is
-/// `open-point`), sorted and each once ([`SearchReport::open_points`]).
+/// The reading mode a document of a result computed in `mode` names ([`ReadingModeReport::of`]):
+/// where it took `readings`, or where anything of it stopped at a step depending on parameters,
+/// taking no reading of them, at one parameter (`alone`) or at several together (`together`).
+/// A result whose only stops are at several parameters together stopped as much as one stopped
+/// at one, so its document names its reading mode too.
+fn stopped_reading_mode(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    alone: bool,
+    together: bool,
+) -> Option<ReadingModeReport> {
+    ReadingModeReport::of(mode, readings, alone || together)
+}
+
+/// Where a run's path stopped at a step depending on parameters, taking no reading of them
+/// (`cause`, its leaf's cause, an `open-point` one), and the reading mode its document names
+/// ([`stopped_reading_mode`]): the one parameter of a stop at one ([`RunReport::open_point`]),
+/// the parameters, in the registry's row order, of a stop at several together
+/// ([`RunReport::open_together`]).
+fn run_stop<K>(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    cause: Option<&k_rust::backend::SearchFailureOutput<K>>,
+) -> (
+    Option<String>,
+    Option<Vec<String>>,
+    Option<ReadingModeReport>,
+) {
+    let (open_point, open_together) = match cause {
+        Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+            parameter,
+            parameters,
+            ..
+        }) => (parameter.clone(), parameters.clone()),
+        _ => (None, None),
+    };
+    let reading_mode = stopped_reading_mode(
+        mode,
+        readings,
+        open_point.is_some(),
+        open_together.is_some(),
+    );
+    (open_point, open_together, reading_mode)
+}
+
+/// Where leaves of a proof stopped at a step depending on parameters, taking no reading of them,
+/// and the reading mode its claim's report names ([`stopped_reading_mode`]): the parameters a
+/// leaf stopped at alone, sorted and each once ([`ProofReport::open_points`]), and the sets of
+/// parameters a leaf stopped at together, the list sorted by name and each set once, each set's
+/// members in the registry's row order as the leaf names them ([`ProofReport::open_together`]).
+fn proof_stops(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    leaves: &[ProofLeaf],
+) -> (Vec<String>, Vec<Vec<String>>, Option<ReadingModeReport>) {
+    let (open_points, open_together) = proof_open_points(leaves);
+    let reading_mode = stopped_reading_mode(
+        mode,
+        readings,
+        !open_points.is_empty(),
+        !open_together.is_empty(),
+    );
+    (open_points, open_together, reading_mode)
+}
+
+/// Where leaves of a proof stopped at a step depending on parameters, taking no reading of them:
+/// the parameters a leaf stopped at alone ([`ProofLeaf::open_point`]), sorted and each once
+/// ([`ProofReport::open_points`]), and the sets a leaf stopped at together
+/// ([`ProofLeaf::open_together`]), the list sorted by name and each set once, each set's members
+/// in the registry's row order ([`ProofReport::open_together`]). A set is never spread into its
+/// parameters.
+fn proof_open_points(leaves: &[ProofLeaf]) -> (Vec<String>, Vec<Vec<String>>) {
+    let mut alone = BTreeSet::new();
+    let mut together = BTreeSet::new();
+    for leaf in leaves {
+        alone.extend(leaf.open_point.iter().cloned());
+        together.extend(leaf.open_together.iter().cloned());
+    }
+    (alone.into_iter().collect(), together.into_iter().collect())
+}
+
+/// Where states of a search stopped at a step depending on parameters, taking no reading of them
+/// (`incomplete`, the search's incomplete entries), and the reading mode its document names
+/// ([`stopped_reading_mode`]), as [`search_open_points`] gathers them.
+fn search_stops(
+    mode: ReadingModeArg,
+    readings: &[ReadingOutput],
+    incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
+) -> (Vec<String>, Vec<Vec<String>>, Option<ReadingModeReport>) {
+    let (open_points, open_together) = search_open_points(incomplete);
+    let reading_mode = stopped_reading_mode(
+        mode,
+        readings,
+        !open_points.is_empty(),
+        !open_together.is_empty(),
+    );
+    (open_points, open_together, reading_mode)
+}
+
+/// Where states of a search stopped at a step depending on parameters, taking no reading of them
+/// (`incomplete`, the search's incomplete entries whose cause is `open-point`): the parameters
+/// some state stopped at alone, sorted and each once ([`SearchReport::open_points`]), and the
+/// sets of parameters some state stopped at together, the list sorted by name and each set once,
+/// each set's members in the registry's row order as the stop names them
+/// ([`SearchReport::open_together`]). A set is never spread into its parameters: a stop at P and
+/// Q together is no stop at P and none at Q.
 fn search_open_points(
     incomplete: &[k_rust::backend::IncompleteSearchOutput<Pattern>],
-) -> Vec<String> {
-    incomplete
-        .iter()
-        .filter_map(|entry| match entry {
-            k_rust::backend::IncompleteSearchOutput::Indeterminate {
-                reason: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
-                ..
-            }
-            | k_rust::backend::IncompleteSearchOutput::Simplification {
-                error: k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. },
-                ..
-            } => Some(parameter.clone()),
-            _ => None,
-        })
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
+) -> (Vec<String>, Vec<Vec<String>>) {
+    let mut alone = BTreeSet::new();
+    let mut together = BTreeSet::new();
+    for entry in incomplete {
+        if let k_rust::backend::IncompleteSearchOutput::Indeterminate {
+            reason:
+                k_rust::backend::SearchFailureOutput::OpenPoint {
+                    parameter,
+                    parameters,
+                    ..
+                },
+            ..
+        }
+        | k_rust::backend::IncompleteSearchOutput::Simplification {
+            error:
+                k_rust::backend::SearchFailureOutput::OpenPoint {
+                    parameter,
+                    parameters,
+                    ..
+                },
+            ..
+        } = entry
+        {
+            alone.extend(parameter.iter().cloned());
+            together.extend(parameters.iter().cloned());
+        }
+    }
+    (alone.into_iter().collect(), together.into_iter().collect())
 }
 
 /// How one claim's proof is bounded and read ([`ProveOptions`]): its depth bound, and the
@@ -5452,9 +5623,23 @@ enum PathError {
     Unread(ExecError),
 }
 
+/// A search from `state`, a pattern whose content rests on no reading.
+#[cfg(test)]
 fn search_backend(
     backend: &mut Backend,
     state: Pattern,
+    options: SearchOptions,
+) -> Result<KoreSearchResponse, ExecError> {
+    search_resting_on(backend, state, &[], options)
+}
+
+/// [`search_backend`] from a state whose content rests on `start_readings`
+/// ([`State::start_readings`]): the search takes each at its start, as a run does
+/// ([`start_request`]).
+fn search_resting_on(
+    backend: &mut Backend,
+    state: Pattern,
+    start_readings: &[StartReadingArg],
     options: SearchOptions,
 ) -> Result<KoreSearchResponse, ExecError> {
     let mut request = SearchRequest::new(state);
@@ -5462,6 +5647,7 @@ fn search_backend(
     request.max_depth = options.depth;
     request.max_results = options.max_solutions;
     request.reading_mode = options.reading_mode;
+    request.start_readings = start_readings.to_vec();
     Ok(backend.search_kore(request)?)
 }
 

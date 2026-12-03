@@ -811,8 +811,75 @@ fn kore_k_spelling_rounds_a_midway_literal_as_the_canonical_text_reads_it() {
     assert_eq!(kore_k("9007199254740993.0"), "9007199254740992.0p53x11");
 }
 
+/// An above-range literal is written as its own rational's exact decimal, unrounded, and `pNxM`:
+/// KRS's measured strings (kore.k's writer, rule `t90-out-of-range-canonical-spelling`), the
+/// binary32 threshold T itself (above range, inclusive) however its zeros are written, a `+`
+/// dropped, a fractional rational, and a format other than binary32 and binary64. krust's own term
+/// of such a literal (`1.e39p24x8`) gives the same text, and every text written respells to
+/// itself.
 #[test]
-fn kore_k_spelling_refuses_nan_infinity_above_range_and_unreadable_literals() {
+fn kore_k_spelling_writes_an_above_range_literal_as_its_exact_rational() {
+    let zeros = |count: usize| "0".repeat(count);
+    let tie = "340282356779733661637539395458142568448";
+    let cases: Vec<(&str, String)> = vec![
+        ("1.0e39f", format!("1{}.0p24x8", zeros(39))),
+        ("10.0e38f", format!("1{}.0p24x8", zeros(39))),
+        ("1.e39p24x8", format!("1{}.0p24x8", zeros(39))),
+        ("+1.0e39f", format!("1{}.0p24x8", zeros(39))),
+        ("-1.0e309", format!("-1{}.0p53x11", zeros(309))),
+        ("-1.0e309d", format!("-1{}.0p53x11", zeros(309))),
+        ("1.0e400", format!("1{}.0p53x11", zeros(400))),
+        (
+            "340282356779733661637539395458142568448.0f",
+            format!("{tie}.0p24x8"),
+        ),
+        (
+            "340282356779733661637539395458142568448.00f",
+            format!("{tie}.0p24x8"),
+        ),
+        (
+            "3.40282356779733661637539395458142568448e38f",
+            format!("{tie}.0p24x8"),
+        ),
+        // D * 10^-2 with D's last digit nonzero: integer part, `.`, two fractional digits.
+        (
+            "340282356779733661637539395458142568448.25f",
+            format!("{tie}.25p24x8"),
+        ),
+        // KRS's measured strings at scratch copies of c836: a fraction, and a sign with
+        // cancellation and a fraction.
+        (
+            "340282356779733661637539395458142568448.5f",
+            "340282356779733661637539395458142568448.5p24x8".into(),
+        ),
+        (
+            "-3402823567797336616375393954581425684485.0e-1f",
+            "-340282356779733661637539395458142568448.5p24x8".into(),
+        ),
+        (
+            "-1000000000000000000000000000000000000000.5e0f",
+            format!("-1{}.5p24x8", zeros(39)),
+        ),
+        // binary16's T is 65520 = (2^11 - 1/2) * 2^5.
+        ("65520.0p11x5", "65520.0p11x5".into()),
+        ("+65520.000p11x5", "65520.0p11x5".into()),
+        ("-6552.05e1p11x5", "-65520.5p11x5".into()),
+        ("1.0e6p11x5", "1000000.0p11x5".into()),
+    ];
+    for (token, expected) in &cases {
+        assert_eq!(kore_k(token), *expected, "{token}");
+        assert_eq!(kore_k(expected), *expected, "{token}");
+    }
+    // Just below T at binary32 rounds to MAX, a value, spelled as one.
+    let max = ((BigUint::one() << 24_u32) - 1_u8) << 104_u32;
+    assert_eq!(
+        kore_k("340282356779733661637539395458142568447.0f"),
+        format!("{max}.0p24x8")
+    );
+}
+
+#[test]
+fn kore_k_spelling_refuses_nan_infinity_and_unreadable_literals() {
     use KoreKFloatRefusal as Refused;
     for (token, refused) in [
         ("NaN", Refused::NaN),
@@ -822,10 +889,6 @@ fn kore_k_spelling_refuses_nan_infinity_above_range_and_unreadable_literals() {
         ("-Infinity", Refused::Infinity),
         ("+Infinityf", Refused::Infinity),
         ("-Infinityp11x5", Refused::Infinity),
-        ("1.0e400", Refused::AboveRange),
-        ("-1.0e400", Refused::AboveRange),
-        ("1.0e39f", Refused::AboveRange),
-        ("65520.0p11x5", Refused::AboveRange),
         ("-NaN", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
         ("1.0p24", Refused::Unreadable(FloatTextRefusal::NotALiteral)),
         (
@@ -847,7 +910,6 @@ fn kore_k_spelling_refuses_nan_infinity_above_range_and_unreadable_literals() {
     }
     assert_eq!(Refused::NaN.kind(), "nan");
     assert_eq!(Refused::Infinity.kind(), "infinity");
-    assert_eq!(Refused::AboveRange.kind(), "above-range");
     assert_eq!(
         Refused::Unreadable(FloatTextRefusal::NotALiteral).kind(),
         "unreadable"

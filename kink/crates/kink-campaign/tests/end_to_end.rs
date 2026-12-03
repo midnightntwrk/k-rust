@@ -242,6 +242,7 @@ fn counter_campaign_kills_by_pattern_with_unchanged_final_result_over_a_proved_d
         )
         .expect("pattern declaration");
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "two".to_owned(),
             initial_state: support::initial_state(
                 kore_application("Lblcounter", Vec::new(), vec![z(), s(s(z()))]),
@@ -272,6 +273,7 @@ fn counter_campaign_kills_by_pattern_with_unchanged_final_result_over_a_proved_d
             module: "COUNTER",
             observation: &specs,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         };
@@ -323,6 +325,7 @@ fn symbolic_choose_baseline_requires_a_decided_branch() {
         let specs = step_support::counter(true);
         let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "choose-B".into(),
             initial_state: support::initial_state(
                 support::app("Lblchoose", vec![support::var("B", "SortBool")]),
@@ -365,6 +368,7 @@ fn symbolic_choose_baseline_requires_a_decided_branch() {
                 module: "COUNTER",
                 observation: &specs,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             },
@@ -412,6 +416,7 @@ fn baseline_admission_gates_crashes_and_invalid_declarations() {
         };
         let tests = |crash_policy| {
             [TestCase {
+                start_readings: Vec::new(),
                 id: "t2".to_owned(),
                 initial_state: choose_state(),
                 oracles: vec![whole_term(crash_policy)],
@@ -425,6 +430,7 @@ fn baseline_admission_gates_crashes_and_invalid_declarations() {
                     module: "COUNTER",
                     observation: specs,
                     classify: &selected_is_a_crash,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -468,6 +474,7 @@ fn function_symbol_declaration_is_refused() {
             payload: vec![],
         }];
         let tests = [TestCase {
+            start_readings: Vec::new(),
             id: "vacuous".into(),
             initial_state: support::initial_state(constant("Lblvacuous"), "SortS"),
             oracles: vec![whole_term(CrashPolicy::CompareIdentity)],
@@ -478,6 +485,7 @@ fn function_symbol_declaration_is_refused() {
                 module: "UNDECIDED",
                 observation: &specs,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             },
@@ -496,6 +504,7 @@ fn function_symbol_declaration_is_refused() {
 fn a_generation_of_another_baseline_is_refused() {
     let validator = NativeValidator::bind(support::load("counter.k"), CompileOptions::default());
     let tests = [TestCase {
+        start_readings: Vec::new(),
         id: "t2".to_owned(),
         initial_state: choose_state(),
         oracles: vec![whole_term(CrashPolicy::CompareIdentity)],
@@ -505,6 +514,7 @@ fn a_generation_of_another_baseline_is_refused() {
         module: "COUNTER",
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests: &tests,
         budget: BUDGET,
     };
@@ -625,6 +635,7 @@ impl ClaimCampaign {
             ],
         );
         TestCase {
+            start_readings: Vec::new(),
             id: id.to_owned(),
             initial_state: support::initial_state(program, "SortProg"),
             oracles: vec![self.oracle.clone()],
@@ -654,6 +665,7 @@ impl ClaimCampaign {
                 module: "SYMPARTIAL",
                 observation: &self.specs,
                 classify: &normal,
+                tickets: None,
                 tests,
                 budget: BUDGET,
             },
@@ -746,6 +758,7 @@ fn assert_invalid_claim_declaration(fixture: &ClaimCampaign) {
             module: "SYMPARTIAL",
             observation: &fixture.specs,
             classify: &normal,
+            tickets: None,
             tests: &tests,
             budget: BUDGET,
         },
@@ -792,6 +805,7 @@ mod kink_tier {
             let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
             let tests = [
                 TestCase {
+                    start_readings: Vec::new(),
                     id: "t1".to_owned(),
                     initial_state: counter_state(),
                     oracles: vec![
@@ -800,6 +814,7 @@ mod kink_tier {
                     ],
                 },
                 TestCase {
+                    start_readings: Vec::new(),
                     id: "t2".to_owned(),
                     initial_state: choose_state(),
                     oracles: vec![
@@ -837,6 +852,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &specs,
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };
@@ -975,6 +991,7 @@ mod kink_tier {
             let validator = NativeValidator::bind(support::load("nd.k"), CompileOptions::default());
             let baseline = validator.baseline();
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "mid1".to_owned(),
                 initial_state: support::initial_state(constant("Lblmid1"), "SortS"),
                 oracles: vec![whole_term(CrashPolicy::CompareIdentity)],
@@ -991,6 +1008,7 @@ mod kink_tier {
                 module: "ND",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: ExecutionBudget {
                     time: Duration::from_secs(2),
@@ -1047,6 +1065,7 @@ mod kink_tier {
                 }];
                 let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
                 let tests = [TestCase {
+                    start_readings: Vec::new(),
                     id: "t".into(),
                     initial_state,
                     oracles: vec![occurs(&vocabulary, "transition")],
@@ -1069,6 +1088,7 @@ mod kink_tier {
                         module: "UNDECIDED",
                         observation: &specs,
                         classify: &normal,
+                        tickets: None,
                         tests: &tests,
                         budget: ExecutionBudget {
                             max_simplification_iterations: iterations,
@@ -1115,6 +1135,7 @@ mod kink_tier {
                         module: "UNDECIDED",
                         observation: &specs,
                         classify: &normal,
+                        tickets: None,
                         tests: &tests,
                         budget: BUDGET,
                     },
@@ -1194,6 +1215,7 @@ mod kink_tier {
             )
             .expect("exit-stop declaration");
             let tests = ["0", "2"].map(|divisor| TestCase {
+                start_readings: Vec::new(),
                 id: format!("divide-by-{divisor}"),
                 initial_state: program(divisor),
                 oracles: vec![
@@ -1216,6 +1238,7 @@ mod kink_tier {
                     module: "GUARDEDDIV",
                     observation: &specs,
                     classify: &classify,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -1288,6 +1311,7 @@ mod kink_tier {
             let generation = generation(baseline, &[(TermRef::new(rule.clone(), [0]), patch)]);
             let specs = step_support::counter(true);
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "increment".into(),
                 initial_state: counter_state(),
                 oracles: vec![whole_term(CrashPolicy::CompareIdentity)],
@@ -1298,6 +1322,7 @@ mod kink_tier {
                     module: "COUNTER",
                     observation: &specs,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -1341,6 +1366,7 @@ mod kink_tier {
                 })
                 .expect("both deletion patches apply");
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "terminal y".into(),
                 initial_state: support::initial_state(constant("Lbly"), "SortS"),
                 oracles: vec![whole_term(CrashPolicy::CompareIdentity)],
@@ -1351,6 +1377,7 @@ mod kink_tier {
                     module: "DUPLICATE'Unds'UNLABELLED",
                     observation: &[],
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -1412,6 +1439,7 @@ mod kink_tier {
             }];
             let vocabulary = StepObservation::vocabulary_of(&specs).expect("vocabulary");
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "C fires".into(),
                 initial_state: support::initial_state(constant("Lblx"), "SortS"),
                 oracles: vec![occurs(&vocabulary, "aStep")],
@@ -1422,6 +1450,7 @@ mod kink_tier {
                     module: "UNLABELLED",
                     observation: &specs,
                     classify: &normal,
+                    tickets: None,
                     tests: &tests,
                     budget: BUDGET,
                 },
@@ -1453,6 +1482,7 @@ mod kink_tier {
                 NativeValidator::bind(support::load("counter.k"), CompileOptions::default());
             let baseline = validator.baseline();
             let tests = [TestCase {
+                start_readings: Vec::new(),
                 id: "t2".to_owned(),
                 initial_state: choose_state(),
                 oracles: vec![whole_term(CrashPolicy::CompareIdentity)],
@@ -1462,6 +1492,7 @@ mod kink_tier {
                 module: "COUNTER",
                 observation: &[],
                 classify: &normal,
+                tickets: None,
                 tests: &tests,
                 budget: BUDGET,
             };

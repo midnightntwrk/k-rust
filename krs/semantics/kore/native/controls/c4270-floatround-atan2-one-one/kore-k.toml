@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4270-floatround-atan2-one-one.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4265-floatround-log-two's shape, with at2 declared with hook{}("FLOAT.atan2") at (F, F) : F, a
+#   function and not total, as K's text declares atan2Float (domains.md:1621), with no one-value axiom, and the
+#   one rewrite axiom go => c(at2(1.0, 1.0)), both \dv's of F of binary64. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The value of at2(1.0, 1.0). kk:t532-float-atan2 (3): under either order of the arguments the angle is pi/4,
+#   irrational, the value of no datum of binary64, and the sentence names no rounding (1597); so the order
+#   (registry parameter atan2-argument-order, decided ordinate-first) does not part this end, and the strict end is not
+#   open on that point. k-rust-a8's ruling of 2026-12-02 (FLOATROUND), superseding its 01:40 ruling (hDeclSilent
+#   at (1.0, 1.0)): an irrational angle takes the nearest-even default, as logFloat(2.0) does (c4265; c4266's
+#   argument). e5's restated t532 makes this its point irrational-angle ((3a)), readings nearest-even and
+#   rest, the registry parameter float-atan2-irrational-rounding deciding nearest-even.
+#   The end under nearest-even: pi/4 rounded to binary64, c4269's datum, 884279719003555 * 2^-50 (pi/4 *
+#   2^53 = 7074237752028440.2757..., computed exactly by Machin's formula, c4269's argument), spelled
+#   0.78539816339744827899949086713604629039764404296875p53x11: the end is {c(that datum)}, the pinned
+#   [default_end].
+#   The end under rest (the superseded ruling's declaration reading, H2NONE2): at2 is a function and not
+#   total and the text writes no one-value fact of it, so whether at2(1.0, 1.0) has a value is
+#   kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided rest: the application stays a
+#   residual, c(at2(1.0, 1.0)) under its definedness; not the datum.
+#   The strict end: open on kk:t532-float-atan2 (its point irrational-angle).
+#   What kore.k answers: since FLOATSUP (2026-12-03, after e1's INTEG11) rule
+#   t532-irrational-angle-nearest-even, the host's atan2Float(1.0, 1.0) at binary64, the pinned [default_end]
+#   (no waiver). What this control tells: under t532-irrational-angle-rest-taken the
+#   residual above, a value of another kind than the datum, so the control kills it by value.
+
+[inputs]
+DEF = { "$file" = "c4270-floatround-atan2-one-one.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4270-FLOATROUND-ATAN2-ONE-ONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.78539816339744827899949086713604629039764404296875p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

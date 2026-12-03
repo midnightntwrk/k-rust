@@ -1601,14 +1601,12 @@ fn ask_facts(
         return (row, true);
     }
     let (outcome, wall_ms) = match (asked, context.route, work) {
-        (Asked::Pattern(lowered), Route::Search, _) => {
-            searcher.search(&test.initial_state, lowered)
-        }
+        (Asked::Pattern(lowered), Route::Search, _) => searcher.search(test.start(), lowered),
         (Asked::Pattern(lowered), _, _) => {
             let (outcome, state, wall_ms) = searcher.run_stopped(
                 context.manifest.campaign_stop(),
                 &test.id,
-                &test.initial_state,
+                test.start(),
                 lowered,
                 context.exclusions,
             );
@@ -1621,7 +1619,7 @@ fn ask_facts(
             let (outcome, state, wall_ms) = searcher.run_chain(
                 context.manifest.campaign_stop(),
                 &test.id,
-                &test.initial_state,
+                test.start(),
                 chain,
                 context.partial_cap,
                 work,

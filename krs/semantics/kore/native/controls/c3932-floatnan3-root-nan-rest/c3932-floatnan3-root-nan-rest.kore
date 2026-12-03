@@ -1,0 +1,24 @@
+[]
+module C3932-FLOATNAN3-ROOT-NAN-REST
+  sort SortS{} []
+  // F is Float's domain and I Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // rt is hooked FLOAT.root, a function and not total, as K's text declares rootFloat (domains.md:1607): no one-value axiom
+  hooked-symbol Lblrt{}(SortF{}, SortI{}) : SortF{} [function{}(), hook{}("FLOAT.root")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lbld{}())) []
+  // go steps to c of rt at the NaN literal and 2
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrt{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("2")))) []
+  // every c-term steps to d
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortF{}), Lbld{}()) []
+endmodule []

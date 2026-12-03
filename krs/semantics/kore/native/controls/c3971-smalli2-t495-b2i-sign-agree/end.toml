@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c3971-smalli2-t495-b2i-sign-agree (README.md,
+# "Controls"). Written by hand; native/tools/expect.ts writes kore-k.toml beside it from
+# [default_end]. It pins rule t495-bytes2int-described at a foreign signedness where the two
+# treatments agree (t495 (5)'s i2bNoLenBiased).
+module = "C3971-SMALLI2-T495-B2I-SIGN-AGREE"
+argument = '''
+The text: c3970-smalli2-t495-b2i-order-agree's signature and facts, and the rewrite axiom
+go => c(b2i(i2b(1, 97, BE), BE, sg)). The run starts at go.
+i2b(1, 97, BE) is the one byte 97 (kk:t180-int2bytes-length, settled). sg's two marks part:
+kk:t790-hook-constant-recognition's point, unsettled. Under by-kywd sg is Signed, and 97 < 128 reads
+97 as two's complement; under by-id (the registry's decided default) sg is a value outside BYTES'
+constants, kk:t495-bytes-foreign-enum-value's point, whose decided default described treats it as
+Signed or as Unsigned, the text not saying which: both read the byte 97 as 97 (domains.md:2059-2063),
+the value in every interpretation; under t790's rest the application has no stated value. Under
+by-id t495's readings part the end as well: closed-sort puts a definition that adds a value to
+Signedness outside the text, and rest leaves the application unnamed (module BYTES's equations do
+not reach it). The strict end is open on t790 and t495, and under the defaults go steps to the one element c(97)
+(kk:t02-step-successors [ruling.kore] (2), (3)), final by the apart axiom
+(kk:t06-final-configuration).
+What this control tells. t495-rest-taken leaves the application unnamed, holding the Bytes <61>,
+written as its \dv (kk:t835-bytes-end-written-form): {c(b2i(\dv{SortB{}}("a"), BE, sg))} against
+{c(97)}, a value kill.
+'''
+
+[[end]]
+open = ["kk:t790-hook-constant-recognition", "kk:t495-bytes-foreign-enum-value"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortN{}}("97"))']
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }

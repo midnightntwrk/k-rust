@@ -1,0 +1,18 @@
+[]
+module C4054-AUDIT5-STRING2INT-LEADING-ZERO
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // s2i is STRING.string2int by its hook: function, not total, as K's text declares it (domains.md:1834)
+  hooked-symbol Lbls2i{}(SortT{}) : SortN{} [function{}(), hook{}("STRING.string2int")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of String2Int at "07", unsigned digits with a leading zero
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2i{}(\dv{SortT{}}("07")))) []
+endmodule []

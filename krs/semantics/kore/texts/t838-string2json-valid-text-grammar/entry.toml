@@ -1,0 +1,201 @@
+id = "t838-string2json-valid-text-grammar"
+kind = "text"
+family = "strings"
+subject = '''Which Strings are "written in valid JSON" (json.md:34-35), String2JSON's domain, at the edges of the grammar of RFC 8259 and ECMA-404's 2nd edition that kk:t475-json-string-conversions and kk:t805-json-valid-text-edges leave unnamed: whitespace other than JSON's four code points and whitespace inside a token, a leading byte order mark (String2JSON("\uFEFFnull")), trailing and doubled commas (String2JSON("[1,]")), leading zeros and other number forms (String2JSON("01"), String2JSON("+1"), String2JSON(".5")), Infinity and NaN nested in an array or object (String2JSON("[NaN]")), numbers past binary64's range nested (String2JSON("[1e400]")), unescaped control characters and escapes outside the list, literal names in other cases, text after the value, and a surrogate code point a String holds unescaped.'''
+rests_on = ["kk:t475-json-string-conversions", "kk:t805-json-valid-text-edges", "kk:t405-hook-attribute"]
+holds_under = ["kk:t802-string-surrogate-characters"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/json.md:45 (K 7.1.337)", quote = "syntax JSON ::= String2JSON(String) [function, symbol(String2JSON), hook(JSON.string2json)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["JSON.string2json"]
+statement = '''For RFC 8259 and ECMA-404's 2nd edition, the versions kk:t475-json-string-conversions reads, a String is written in valid JSON exactly when its sequence of code points is a JSON text of their one grammar: whitespace, one value, whitespace, where whitespace is any number of U+0020, U+0009, U+000A and U+000D and stands only at the text's two ends and before or after a structural character; a value is an object, an array, a number, a string, or one of the lowercase literal names true, false and null; an object is braces around members, a member being a string, a colon and a value, and an array is square brackets around values, the members or values separated by single commas, none before the first or after the last; a number is an optional minus, then 0 or a digit 1-9 followed by digits, then an optional fraction of a point and one or more digits, then an optional exponent of e or E, an optional sign and one or more digits, with no bound on its digits; a string is quotation marks around code points other than U+0022, U+005C and U+0000 to U+001F, and escapes of a reverse solidus followed by one of " \ / b f n r t, or by u and four hexadecimal digits of either case. Nothing else is: no code point before the first or after the last whitespace, a byte order mark U+FEFF included, no other whitespace, and no limit on nesting, length or magnitude. So String2JSON has one value, a term no sentence names, at String2JSON(" [1, {\"a\": null}]\r\n"), String2JSON("-0"), String2JSON("[1e400]") and String2JSON("\"\u007f\\u00E9\\/\"") (t475 (2), (4)), and no value at String2JSON("[1,]"), String2JSON("{\"a\":1,}"), String2JSON("01"), String2JSON("+1"), String2JSON(".5"), String2JSON("[NaN]"), String2JSON("{\"a\":Infinity}"), String2JSON("\uFEFFnull"), String2JSON("\u00A0null"), String2JSON("\"a\tb\""), String2JSON("\"\\a\""), String2JSON("True") and String2JSON("1 2") (t475 (6)). Where a String holds a surrogate code point unescaped inside a string, it is written in valid JSON if the rest is; whether any String holds one is kk:t802-string-surrogate-characters's point, and this holds under each of its readings.'''
+points = [
+  { at = 'String2JSON(" [1, {\"a\": null}]\r\n"), String2JSON("-0"), String2JSON("[1e400]"), String2JSON("\"\u007f\\u00E9\\/\"")', value = "unstated" },
+  { at = 'String2JSON("[1,]"), String2JSON("{\"a\":1,}"), String2JSON("01"), String2JSON("+1"), String2JSON(".5"), String2JSON("[NaN]"), String2JSON("{\"a\":Infinity}"), String2JSON("\uFEFFnull"), String2JSON("\u00A0null"), String2JSON("\"a\tb\""), String2JSON("\"\\a\""), String2JSON("True"), String2JSON("1 2")', value = "no value" },
+]
+reason = '''
+A bare line number is a line of json.md. "RFC n-m" is lines of the pin rfc8259; "ECMA p clause c" is the pin ecma-404-2nd's printed page and clause, as SPECS.toml cites it. A string in the points is a K String literal, its escapes decoded by K's rules: "\u007f" is the one code point U+007F, "\\u00E9" the six characters of a JSON escape, "\t" a tab.
+What this entry takes from others, settled.
+(1) From kk:t475-json-string-conversions: at a string written in valid JSON String2JSON has one value, a term no sentence names, and at a string not written in valid JSON it has none, json.md's "written in valid JSON" (34-35) being a domain; "the actual syntax of JSON" (8-12) is read in RFC 8259 and ECMA-404's 2nd edition, and settled for those versions where both state it (t475 (2), (4), (6)). From kk:t805-json-valid-text-edges: an object whose names repeat, a number of any magnitude the number grammar writes, and a string escaping a lone surrogate are written in valid JSON (t805 (2), (3), (4)). From kk:t405-hook-attribute (D): a String is a finite sequence of code points. So "written in valid JSON" is a condition on a String's sequence of code points, that it is a JSON text, and on nothing else; ECMA-404 too calls a conforming JSON text "a sequence of Unicode code points" (t475's external_quote[2]). This entry reads the passages of the two pins that decide that condition at the points the two entries leave unnamed, and it rules only which Strings are in String2JSON's domain, not which term each converts to.
+What the two specifications state, point by point.
+(2) One value. RFC 8259 writes a JSON text as JSON-text = ws value ws (t475's external_quote[0]); ECMA-404's is a sequence of tokens conforming to its value grammar, strictly (t475's external_quote[1], [2]). So a value of any kind alone is a text (t475 (4) at "null"; RFC 8259 gives "Hello world!", 42 and true as three such texts, external_quote[20]), and a String holding no value ("" (t475), or whitespace alone) or more than one ("1 2", "{}{}"), or a value followed by any code point that is not whitespace ("null x", and "null" followed by U+0000 and "x": a String's U+0000 is one of its code points like any other, and ends nothing), is not a JSON text.
+(3) Whitespace. RFC 8259's ws is any number, none included, of U+0020, U+0009, U+000A and U+000D, and it stands at the text's two ends and on either side of each of the six structural characters [ { ] } : , (external_quote[0], [1]). ECMA-404 allows whitespace "before or after any token", the same four code points, and none "within any token, except that space is allowed in strings" (external_quote[2]). The two place it alike: two tokens that are next to each other in a value always have a structural character among them, a value inside an array or an object standing after a bracket, a comma or a colon and before a comma or a bracket. So " \t[ 1 ,\n2 ]\r\n" is a JSON text, and a String with any other code point where whitespace would stand is not: U+000B, U+000C, U+00A0, U+2028 and U+FEFF among them ("\u00A0null"). Whitespace inside a number or a literal name ("- 1", "1 .5", "1e 5", "tr ue") splits the token, and no grammar of either joins the pieces, so such a String is not a JSON text.
+(4) A byte order mark. U+FEFF is none of the four whitespace code points and begins no token, so a String whose first code point is U+FEFF, followed by a JSON text, is not a JSON text for either version ((3)). RFC 8259 says of it that implementations "MUST NOT add a byte order mark (U+FEFF) to the beginning of a networked-transmitted JSON text", and that "implementations that parse JSON texts MAY ignore the presence of a byte order mark rather than treating it as an error" (external_quote[14]). The second sentence is a permission given to a parser, of the kind of "A JSON parser MAY accept non-JSON forms or extensions" (t475's external_quote[9]); its "rather than treating it as an error" says that the mark is no part of the text the grammar writes, and the section it stands in is on how a text is encoded for exchange (external_quote[13]). A K String is a sequence of code points, not an encoded byte stream ((1)), and in it U+FEFF is one code point like any other. kk:t475-json-string-conversions (6) weighs what a parser may accept against json.md's "written in valid JSON" and finds that the domain is a matter of the syntax, not of one processor's acceptance; the same holds here. So String2JSON("\uFEFFnull") has no value. Inside a string, U+FEFF is a code point the string grammar admits unescaped ((7)), so "\"\uFEFF\"" is a JSON text.
+(5) Objects and arrays. RFC 8259 writes an object as a begin-object, then either nothing or one member followed by any number of a value-separator and a member, then an end-object, a member being a string, a name-separator and a value; and an array the same way with values in place of members (external_quote[3], [4]). ECMA-404 says that the brackets surround "zero or more" name/value pairs or values, a single comma separating a value from the following name, and the values "separated by commas" (external_quote[5], [6]); its Figures 2 and 3 draw the same (read from the figures: a bracket, then nothing or the items with a comma between two items, then the closing bracket). So "[]", "{}" and "[1,[2,{}]]" are JSON texts, and these are not: a comma after the last item ("[1,]", "{\"a\":1,}"), before the first ("[,1]") or two in a row ("[1,,2]"); two items with no comma between them ("[1 2]"); a member without its colon or its value ("{\"a\"}", "{\"a\":}"); a name that is not a string ("{a:1}", "{1:2}", "{'a':1}", a quotation mark being U+0022 only, (7)); a bracket left open or closed by the other kind ("[1", "[1}"). Repeated names are kk:t805-json-valid-text-edges (2)'s, written in valid JSON. The grammars nest objects and arrays in values with no bound, and bound no length of a text, an object, an array or a string. RFC 8259 lets an implementation set limits on the size of texts it accepts, the depth of nesting, the range and precision of numbers, and the length and contents of strings (external_quote[15]): limits on what an implementation accepts, the kind t805 (6) and t475 (6) weigh as a processor's and not as the syntax's. So a JSON text of any depth and length is written in valid JSON.
+(6) Numbers. RFC 8259 states that a number is in base 10, an integer component with an optional minus, then an optional fraction and an optional exponent, that "Leading zeros are not allowed", that a fraction is a decimal point and one or more digits, and that an exponent is E or e, an optional sign and one or more digits (external_quote[7]); its grammar writes int as zero or a digit 1-9 followed by digits, and gives a plus sign only in exp (external_quote[8]). ECMA-404's prose says the same, "a sequence of decimal digits with no superfluous leading zero", a minus sign only before it, a fraction prefixed by a decimal point, an exponent by e or E and optionally + or – (external_quote[9]); its Figure 4 draws a minus, then 0 or a digit 1-9 followed by digits, then a point and one or more digits, then e or E, a sign and one or more digits, each part after the integer optional (read from the figure). Both exclude Infinity and NaN as numbers (t475's external_quote[5], [6]). So "0", "-0", "10", "0.5", "-1.25e+3", "1E400" (t805 (3)), "1e-400" and "123456789012345678901234567890" are JSON texts, and these are not: a leading zero before another digit ("01", "-01", "00", "-00.5"); a plus before the number ("+1"); a fraction with no integer part (".5") or no digit after the point ("1.", "1.e5"); an exponent with no digit ("1e", "1e+"); a minus alone ("-"); any other notation ("0x10", "1_000", "Infinity", "-Infinity", "NaN").
+(7) Strings. RFC 8259 states that a string begins and ends with quotation marks, that "All Unicode characters may be placed within the quotation marks, except for the characters that MUST be escaped: quotation mark, reverse solidus, and the control characters (U+0000 through U+001F)", and that the hexadecimal letters of an escape "can be uppercase or lowercase" (external_quote[10]); its grammar writes a char as an unescaped code point in %x20-21, %x23-5B or %x5D-10FFFF, or a reverse solidus followed by one of " \ / b f n r t, or by u and four hexadecimal digits (external_quote[11]). ECMA-404 states that a string is a sequence of code points wrapped with quotation marks (U+0022), that all code points may be placed within them but quotation mark, reverse solidus and "the control characters U+0000 to U+001F" (external_quote[12]), lists the same two-character escapes, the hexadecimal escape, and hexadecimal digits of either case (external_quote[16]); its Figure 5 draws a char as "Any code point except " or \ or control character", or a reverse solidus followed by one of the same eight characters or by u and "4 hexadecimal digits" (read from the figure). The figure's "control character" is read with the range the prose names, U+0000 to U+001F. So in a string, each of these makes a String no JSON text: an unescaped code point U+0000 to U+001F ("\"a\tb\"", a raw tab; a raw line feed; a raw U+0000); a reverse solidus followed by anything else ("\"\\a\"", "\"\\x41\"", "\"\\'\"", "\"\\U0001F600\"", a \u with fewer than four hexadecimal digits); a string not closed; a string in apostrophes. And these are JSON texts: U+007F, U+0080 to U+009F, U+2028, U+2029 (which RFC 8259 calls "legal in JSON", external_quote[18]) and every code point above U+00FF, unescaped; "\\u00e9" and "\\u00E9" alike; "\\/"; an escaped surrogate, paired or lone (t805 (4)).
+(8) A surrogate code point unescaped. Whether a String holds one is kk:t802-string-surrogate-characters's open point. Where one does (that entry's reading surrogates-are-characters), the String "\"", U+D800, "\"" is a JSON text for both versions: RFC 8259's unescaped range %x5D-10FFFF holds U+D800 to U+DFFF (external_quote[11]); ECMA-404 admits all code points but the three kinds it lists (external_quote[12]), and says that "the JSON grammar permits code points for which Unicode does not currently provide character assignments" (external_quote[17]). RFC 8259's opening calls a string "a sequence of zero or more Unicode characters" (external_quote[19]), and section 7 says "All Unicode characters may be placed" (external_quote[10]): each says what may stand, and neither takes out of the grammar what its ABNF admits, as RFC 8259 says outright of string values that cannot encode Unicode characters, whose receivers' behaviour it calls unpredictable, not the text invalid (t805's external_quote[10]), and "A JSON parser MUST accept all texts that conform to the JSON grammar" (t475's external_quote[9]). RFC 8259's requirement of UTF-8 (external_quote[13]) is of a text "exchanged between systems", an encoding, which a K String is not ((4)). So such a String is written in valid JSON, and String2JSON has one value there, a term no sentence names. Under t802's reading scalar-values-only no String holds a surrogate code point and the point has no instance. Under each reading of t802 the statement holds as written, which is what holds_under records; the entry rests on no reading of it.
+(9) Nested values. Each item of an array, and the value of each member of an object, is a value of the same grammar, at any depth ((5)). So Infinity and NaN, which are no value ((6); t475 (4)), are none inside an array or an object either: "[NaN]", "[-Infinity]" and "{\"a\":Infinity}" are not JSON texts, and String2JSON has no value there. A number past binary64's range is a number of the grammar wherever it stands ((6), t805 (3)), so "[1e400]" and "{\"a\":-1e400}" are JSON texts, and String2JSON has one value at each, unnamed; whether that term holds an Int, a Float or an infinity is t805 (3)'s hypothesis, not a reading. JSON2String at a term that holds an infinite or NaN Float, [ Infinity ] among them, is kk:t795-json2string-non-json-term (6)'s class, not this entry's.
+(10) Literal names and other forms. The literal names are true, false and null, lowercase, and no other (t475's external_quote[3]; ECMA-404 lists the three literal name tokens by their code points, all lowercase letters, external_quote[21], and its clause 5 names no other value, t475's external_quote[4]). So "True", "NULL", "nil" and "undefined" are not JSON texts, nor is a String holding a comment ("// x", "/* x */ 1"), which is no token of either grammar.
+(11) One meaning. The two specifications say that they define one syntactic language (t805's external_quote[4]), and each point above is read in both and agrees, settled for the two versions recorded; ECMA-404's figures were read at (5), (6) and (7) where its prose leaves a step to them, and each step so read agrees with RFC 8259's ABNF. RFC 8259's grammatical rules "are to be interpreted as described in [RFC5234]" (RFC 189-190), which is not read here, and its DIGIT and HEXDIG are that document's rules; no step above rests on RFC 5234 alone: what the ABNF writes at each point, the digits, the hexadecimal digits of either case, the whitespace, the commas and the code points a string admits unescaped (U+D800 to U+DFFF among them at (8)), RFC 8259's prose or ECMA-404's prose states too (external_quote[2], [5] to [7], [9], [10], [12], [16]; t475's external_quote[0] to [6]). A K user who writes "valid JSON" means a string of that language: no sentence of K's text names an extension of it, a lenient reader, or a limit. The implementations' acceptance of forms outside it, a byte order mark, a trailing comma, a comment, a NaN, would be a processor's own choice, which RFC 8259 permits a parser (t475's external_quote[9]) and which t475 (6) weighs as no evidence on json.md's domain. Each point has one meaning: settled.
+(12) Not ruled. Which term String2JSON gives at any String in its domain (t475 (4)); JSON2String; a text whose JSON sort has constructors or subsort productions of its own (t475 (7); kk:t803-json-sort-subsort-only); the versions not read, RFC 4627, RFC 7159 and ECMA-404's 1st edition (t475 (4)). The KORE level: the entry has no [ruling.kore].
+Coverage: read with the Read tool, the pin rfc8259 (sha256 equal to SPECS.toml's, 2026-12-01) lines 150-712; lines 1-149 and 713-899 (front matter, table of contents, references, Appendix A) were read as plain text over a shell pager, not with the Read tool, and no quote is taken from them; and the pin ecma-404-2nd (sha256 equal) PDF pages 9-14, printed 1-6, its prose and Figures 1-5. ECMA-404's clause 4 paragraphs are counted without the displayed lines that list its tokens.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:34-37 (K 7.1.337)"
+quote = '''Given a string written in valid JSON, you can convert it to the `JSON`
+sort with the `String2JSON` function. Assuming the user has not extended
+the syntax of the `JSON` sort with their own constructors, any term of sort
+`JSON` can also be converted to a `String` using the `JSON2String` function.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:8-12 (K 7.1.337)"
+quote = '''K provides builtin support for reading/writing to JSON. While the `JSON-SYNTAX`
+module is not precisely the syntax of JSON (utilizing K's syntax for strings,
+integers, and floating point numbers rather than the syntax used by JSON),
+you can still convert directly to/from the actual syntax of JSON using
+the `JSON2String` and `String2JSON` hooks.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:43-45 (K 7.1.337)"
+quote = '''    syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)]
+
+    syntax JSON ::= String2JSON(String) [function, symbol(String2JSON), hook(JSON.string2json)]'''
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "259-271"
+text = '''These are the six structural characters: begin-array = ws %x5B ws ; [ left square bracket begin-object = ws %x7B ws ; { left curly bracket end-array = ws %x5D ws ; ] right square bracket end-object = ws %x7D ws ; } right curly bracket name-separator = ws %x3A ws ; : colon value-separator = ws %x2C ws ; , comma'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "287-294"
+text = '''Insignificant whitespace is allowed before or after any of the six structural characters. ws = *( %x20 / ; Space %x09 / ; Horizontal tab %x0A / ; Line feed or New line %x0D ) ; Carriage return'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "2 clause 4 par 4"
+text = '''Insignificant whitespace is allowed before or after any token. Whitespace is any sequence of one or more of the following code points: character tabulation (U+0009), line feed (U+000A), carriage return (U+000D), and space (U+0020). Whitespace is not allowed within any token, except that space is allowed in strings.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "324-327"
+text = '''object = begin-object [ member *( value-separator member ) ] end-object member = string name-separator value'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "354-357"
+text = '''An array structure is represented as square brackets surrounding zero or more values (or elements). Elements are separated by commas. array = begin-array [ value *( value-separator value ) ] end-array'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "3 clause 6"
+text = '''An object structure is represented as a pair of curly bracket tokens surrounding zero or more name/value pairs. A name is a string. A single colon token follows each name, separating the name from the value. A single comma token separates a value from a following name.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "3 clause 7"
+text = '''An array structure is a pair of square bracket tokens surrounding zero or more values. The values are separated by commas.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "364-375"
+text = '''The representation of numbers is similar to that used in most programming languages. A number is represented in base 10 using decimal digits. It contains an integer component that may be prefixed with an optional minus sign, which may be followed by a fraction part and/or an exponent part. Leading zeros are not allowed. A fraction part is a decimal point followed by one or more digits. An exponent part begins with the letter E in uppercase or lowercase, which may be followed by a plus or minus sign. The E and optional sign are followed by one or more digits.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "380-405"
+text = '''number = [ minus ] int [ frac ] [ exp ] decimal-point = %x2E ; . digit1-9 = %x31-39 ; 1-9 e = %x65 / %x45 ; e E exp = e [ minus / plus ] 1*DIGIT frac = decimal-point 1*DIGIT ... int = zero / ( digit1-9 *DIGIT ) minus = %x2D ; - plus = %x2B ; + zero = %x30 ; 0'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "3 clause 8"
+text = '''A number is a sequence of decimal digits with no superfluous leading zero. It may have a preceding minus sign (U+002D). It may have a fractional part prefixed by a decimal point (U+002E). It may have an exponent, prefixed by e (U+0065) or E (U+0045) and optionally + (U+002B) or – (U+002D). The digits are the code points U+0030 through U+0039.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "426-438"
+text = '''The representation of strings is similar to conventions used in the C family of programming languages. A string begins and ends with quotation marks. All Unicode characters may be placed within the quotation marks, except for the characters that MUST be escaped: quotation mark, reverse solidus, and the control characters (U+0000 through U+001F). Any character may be escaped. ... The hexadecimal letters A through F can be uppercase or lowercase.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "461-479"
+text = '''string = quotation-mark *char quotation-mark char = unescaped / escape ( %x22 / ; " quotation mark U+0022 %x5C / ; \ reverse solidus U+005C %x2F / ; / solidus U+002F %x62 / ; b backspace U+0008 %x66 / ; f form feed U+000C %x6E / ; n line feed U+000A %x72 / ; r carriage return U+000D %x74 / ; t tab U+0009 %x75 4HEXDIG ) ; uXXXX U+XXXX escape = %x5C ; \ quotation-mark = %x22 ; " unescaped = %x20-21 / %x23-5B / %x5D-10FFFF'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "4 clause 9 par 1"
+text = '''A string is a sequence of Unicode code points wrapped with quotation marks (U+0022). All code points may be placed within the quotation marks except for the code points that must be escaped: quotation mark (U+0022), reverse solidus (U+005C), and the control characters U+0000 to U+001F. There are two-character escape sequence representations of some characters.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "485-486"
+text = '''JSON text exchanged between systems that are not part of a closed ecosystem MUST be encoded using UTF-8 [RFC3629].'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "494-498"
+text = '''Implementations MUST NOT add a byte order mark (U+FEFF) to the beginning of a networked-transmitted JSON text. In the interests of interoperability, implementations that parse JSON texts MAY ignore the presence of a byte order mark rather than treating it as an error.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "547-551"
+text = '''An implementation may set limits on the size of texts that it accepts. An implementation may set limits on the maximum depth of nesting. An implementation may set limits on the range and precision of numbers. An implementation may set limits on the length and character contents of strings.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "4-5 clause 9"
+text = '''\" represents the quotation mark character (U+0022). \\ represents the reverse solidus character (U+005C). \/ represents the solidus character (U+002F). \b represents the backspace character (U+0008). \f represents the form feed character (U+000C). \n represents the line feed character (U+000A). \r represents the carriage return character (U+000D). \t represents the character tabulation character (U+0009). ... Any code point may be represented as a hexadecimal escape sequence. ... Hexadecimal digits can be digits (U+0030 through U+0039) or the hexadecimal letters A through F in uppercase (U+0041 through U+0046) or lowercase (U+0061 through U+0066).'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "5 clause 9"
+text = '''Note that the JSON grammar permits code points for which Unicode does not currently provide character assignments.'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "631-634"
+text = '''Since JSON's syntax is borrowed from JavaScript, it is possible to use that language's "eval()" function to parse most JSON texts (but not all; certain characters such as U+2028 LINE SEPARATOR and U+2029 PARAGRAPH SEPARATOR are legal in JSON but not JavaScript).'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "157"
+text = '''A string is a sequence of zero or more Unicode characters [UNICODE].'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "704-710"
+text = '''Here are three small JSON texts containing only values: "Hello world!" 42 true'''
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "2 clause 4 par 3"
+text = '''These are the three literal name tokens: true U+0074 U+0072 U+0075 U+0065 false U+0066 U+0061 U+006C U+0073 U+0065 null U+006E U+0075 U+006C U+006C'''
+verified = false
+
+[[note]]
+implementation = "llvm"
+text = '''Unmeasured at this entry's points. The tracked samples of String2JSON are those kk:t475-json-string-conversions's and kk:t805-json-valid-text-edges's notes cite (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out, samples 30-32, and evidence-t805-cases.llvm.out; that directory's README.md, "PROBE23" and the kkreg batch's "30-40"): "", "NaN", "null" followed by U+0000 and "x", repeated names, "1e400", "1e340", "1e308", lone and paired surrogate escapes, and numbers with a fraction or an exponent. No sample cited there covers a point first named here (whitespace other than the four code points, a leading U+FEFF, commas, leading zeros, a plus, a bare fraction, nested NaN or Infinity, unescaped control characters, escapes outside the list, literal names in other cases, a value followed by another). Reason (11) weighs no implementation.'''
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no JSON builtin (kk:t475-json-string-conversions's llvm note), so it gives no evidence at these points."

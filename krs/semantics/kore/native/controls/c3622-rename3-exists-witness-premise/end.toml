@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c3622-rename3-exists-witness-premise (README.md,
+# "Controls"; KDRENAME3): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C3622-RENAME3-EXISTS-WITNESS-PREMISE"
+argument = '''
+The text: sort S, constants a and c, f a function of one argument from S to S; written sentences state
+that a and c have one value each. The one equation is f(X) = c() under the premise \exists Y. Y = X,
+X and Y element variables of S; no \in conjunct binds Y. The start is f(a).
+{c()}. A free element variable of an axiom ranges over every element of its sort
+(kk:t750-element-variable (3)), so the equation is stated at every element x of S. At x, the premise
+\exists Y. \equals(Y, x) denotes the union over every element y of S of what \equals(y, x) denotes
+(introduction-to-matching-logic.tex:737-741, as kk:t308-rule-rhs-bottom-inside reason (2) reads an
+existential), and \equals(y, x) holds everywhere at y = x, x being an element of S
+(introduction-to-matching-logic.tex:882-883): the premise holds at every x, and the equation states
+f(x) = c() at every element x of S. a denotes one element (its one-value sentence), so f(a) denotes
+what c() does, one element (its one-value sentence). No rewrite axiom stands, so f(a)'s value is final
+(kk:t06-final-configuration). No open point is met: the end is {c()} whatever is started.
+What kore.k reaches. It evaluates f(a) by the equation and judges the premise: Y is bound by the
+\exists and no \in conjunct binds it by a match, so \equals(Y, X) needs a witness for Y, which kore.k
+does not range a carrier to find: KK-WAVE0-S2-EXISTS-WITNESS (rule exists-witness, KDRENAME3;
+KK-WAVE0-S2-UNBOUND-VAR at KDRENAME2, KK-EQ-S1 before), waived in FLOW.toml. A reader that took the
+premise for false would end at {f(a)} or an unstated end; one that bound Y to nothing would answer an
+unbound variable's ticket.
+'''
+
+[[end]]
+finals = ['''Lblc{}()''']

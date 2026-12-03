@@ -1,0 +1,60 @@
+id = "t832-alias-fixpoint-right-side"
+kind = "text"
+family = "validity"
+subject = "A hand-written KORE text whose alias sentence's right side is a fixpoint, alias fix{}(SortS{}) : SortS{} where fix{}(X:SortS{}) := \\mu{}(@Z:SortS{}, X:SortS{}), applied by no pattern of the text: whether definition condition 4c holds of it, so whether the text is valid, and what the alias adds to the theory."
+rests_on = ["kk:t690-mu-nu-meaning", "kk:t419-alias-sentence", "kk:t462-requested-module-absent"]
+
+[text]
+files = ["t832-alias-fixpoint-right-side.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''(1) The text is a valid KORE definition. Its alias sentence (t832-alias-fixpoint-right-side.kore:7) declares fix{}(SortS{}) : SortS{} and gives the right side \mu{}(@Z:SortS{}, X:SortS{}). Condition 4a holds (one left-side variable), 4b (one argument, of SortS{}), 4d (the right side's one free variable is X:SortS{}; @Z is bound by the \mu). 4c asks that the pattern be valid and that its sort agree with the declared result sort. The pattern is valid: it applies no symbol or alias (pattern conditions 1 and 3), its sorts are declared ones with no parameter (2), and binder condition 5 holds, @Z having no free occurrence in the body. Its sort is SortS{}: the signature \mu{}(@X:S, S) : S makes a \mu pattern, its variable and its body of one sort, the variable's (kk:t690-mu-nu-meaning (1)), and the body X:SortS{} is of that sort. SortS{} is the declared result sort, so 4c holds. The text's other sentences meet the definition conditions as written, so the text is valid.
+(2) What the alias adds: nothing here. An alias sentence declares a name and says what an application of it stands for (kk:t419-alias-sentence reason (2), the left side := the right side). No pattern of the text applies fix, so no axiom of the text stands for the right side, and the theory of the module (kk:t462-requested-module-absent (2)) is that of its other sentences: a and b one element each, apart, and the rewrite axiom a => b. Validity is a condition on the whole text, whether a pattern applies the alias or not, and (1) decides it.
+(3) The class. At an alias sentence whose right side is \mu{}(@Z:S, P) or \nu{}(@Z:S, P), P a valid pattern of the sort S, the right side is of the sort S by kk:t690-mu-nu-meaning (1), so 4c's sort comparison is decided by K's text: it holds where S is the declared result sort and fails where it is not, the latter kk:t419-alias-sentence's invalid text, refused naming that entry. This is not kk:t751-string-literal-pattern (5)'s case: a string literal standing alone has no sort by any sentence, so 4c's comparison is unstated there, while a fixpoint has one by the implicits' table. What a fixpoint right side denotes where an application does stand for it is kk:t690-mu-nu-meaning's, and is not reached here.
+(4) Not kk:t419-alias-sentence's own point: that entry rules 4c's comparison of a valid pattern's sort with the declared one, and takes the sort as given; this entry reads the sort of a fixpoint right side, from kk:t690-mu-nu-meaning (1), and then applies t419's comparison, which it does not change.'''
+reason = '''(1) The conditions. A valid definition conforms to the grammar and to the conditions kore-syntax.md:301-318 lists; condition 4 is of alias sentences, 4c reading "the pattern is valid and its sort agrees with the declared result sort" (kore-syntax.md:313). The alias sentence's form is kore-syntax.md:270-271's. The right side's validity is by the pattern conditions (kore-syntax.md:323-331), of which 5 is the one a binder meets.
+(2) The sort. The grammar gives \mu an empty sort-parameter list (kore-syntax.md:199-200), and kore-implicits.md:30-34 gives its signature, \mu{}(@X:S, S) : S, which kk:t690-mu-nu-meaning (1) reads: the pattern is of the sort of its variable. With @Z:SortS{} and the body of SortS{}, the right side is of SortS{}.
+(3) Applied by no pattern. kk:t419-alias-sentence reason (2) reads an alias sentence as saying what an application stands for; where none occurs, nothing stands for the right side, so no sentence of the theory holds it. That the alias is valid is (1)'s, and independent of whether it is applied.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:310-314 (K 7.1.337)"
+quote = '''4.  In any alias sentence,
+    a. the variables on the left-hand side are distinct, and
+    b. their number and sorts agrees with the declaration of the alias;
+    c. the pattern is valid and its sort agrees with the declared result sort;
+    d. the pattern contains no free variables other than the declared variables.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:270-271 (K 7.1.337)"
+quote = '''<sentence-alias>
+  ::= "alias" <alias> "(" <sorts> ")" ":" <sort> "where" <application-pattern> ":=" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:199-200 (K 7.1.337)"
+quote = '''    | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")"
+    | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:331 (K 7.1.337)"
+quote = "5.  In any binder (quantifier or fixpoint), the sort of the variable argument agrees with its free occurrences in the pattern argument."
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:30-34 (K 7.1.337)"
+quote = '''## Fixpoints
+
+```
+\mu{}(@X:S, S) : S
+\nu{}(@X:S, S) : S'''

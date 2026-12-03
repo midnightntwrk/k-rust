@@ -23,7 +23,20 @@ use crate::support::{internal_term, unstopped::simplify};
 /// - `pick-a1`, `pick-a2`: `pick(a1()) = b1()` and `pick(a2()) = b2()`, function equations with
 ///   a constructor argument;
 /// - `plus-zero`: `plus(zero(), X) = X` on the commutative `plus`, whose arguments no key reads.
+///
+/// As kompile writes it, with its F2/F3 sentences ([`bare_definition`] has none).
 fn definition() -> BackendDefinition {
+    BackendDefinition::internalize(&crate::support::with_constructor_axioms(syntax()), "MAIN")
+        .expect("the definition internalizes")
+}
+
+/// [`definition`] as written, without F2/F3: its constructors are apart and injective by
+/// `constructor{}()` alone.
+fn bare_definition() -> BackendDefinition {
+    BackendDefinition::internalize(&syntax(), "MAIN").expect("the definition internalizes")
+}
+
+fn syntax() -> k_rust_kore::kore::ast::Definition {
     let subsort = |sub: &str, sup: &str| {
         format!(
             r#"
@@ -119,8 +132,7 @@ fn definition() -> BackendDefinition {
         "\nendmodule []".to_owned(),
     ]
     .concat();
-    let syntax = parse_definition(&source).expect("the definition parses");
-    BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    parse_definition(&source).expect("the definition parses")
 }
 
 /// One item of sort `sort` on an empty rest.
@@ -206,22 +218,114 @@ fn attempts(definition: &BackendDefinition, subject: &Term) -> (u64, Term) {
 /// reads the key as the failed match of the left-hand side, so it may hold of no other pair.
 #[test]
 fn a_key_refutes_only_a_subject_the_left_hand_side_fails_to_match() {
-    let definition = definition();
+    assert!(key_refutations(&definition()) >= 10, "the subjects exercise the keys");
+    // Without F2/F3 the injection-sort refutations remain, which read nothing of kk:t396.
+    assert!(key_refutations(&bare_definition()) >= 1, "the subjects exercise the keys");
+}
+
+/// The recording path of the left-side key. `pick(a1()) = b1()` is apart from `pick(a2())`
+/// in every reading of kk:t396-ctor-attribute-alone with kompile's F2 for `a1`, `a2`, and
+/// without it in [`bare_definition`] too, where no sentence equates them (t396 (4)): the key
+/// refutes it in both. The contrast is the cause: `pick(cell(a2(), a2())) = b1()`, `cell`
+/// carrying `unit{}()`, is apart from `pick(a2())` only under `no-confusion`, which the default
+/// `constructors-unless-equated` does not state (t396 (11), ruling a8): the key does not refute
+/// it, and the matcher decides it, stopping at kk:t396 in a strict scope and leaving the match
+/// undecided with `constructors-unless-equated` recorded in a default scope.
+#[test]
+fn a_key_leaves_a_clash_on_the_constructor_attribute_alone_to_the_matcher() {
+    use k_rust_backend::{
+        matching::UndecidedReason,
+        open_point::{OpenPoint, ReadingMode, ReadingScope},
+    };
+    for written in [definition(), bare_definition()] {
+        assert!(refuted(
+            &written,
+            "pick-a1",
+            &internal_term(&written, "pick{}(a2{}())")
+        ));
+    }
+    let definition = BackendDefinition::internalize(
+        &parse_definition(
+            r#"[]
+            module MAIN
+                sort SortA{} []
+                sort SortB{} []
+                symbol a1{}() : SortA{} [constructor{}(), total{}()]
+                symbol a2{}() : SortA{} [constructor{}(), total{}()]
+                symbol cell{}(SortA{}, SortA{}) : SortA{} [constructor{}(), unit{}(a1{}())]
+                symbol b1{}() : SortB{} [constructor{}(), total{}()]
+                symbol pick{}(SortA{}) : SortB{} [function{}()]
+                axiom{R} \implies{R}(
+                  \and{R}(
+                    \top{R}(),
+                    \and{R}(\in{SortA{}, R}(X0:SortA{}, cell{}(a2{}(), a2{}())), \top{R}())
+                  ),
+                  \equals{SortB{}, R}(
+                    pick{}(X0:SortA{}),
+                    \and{SortB{}}(b1{}(), \top{SortB{}}())
+                  )
+                ) [label{}("pick-cell")]
+            endmodule []"#,
+        )
+        .expect("the definition parses"),
+        "MAIN",
+    )
+    .expect("the definition internalizes");
+    let subject = internal_term(&definition, "pick{}(a2{}())");
+    assert!(!refuted(&definition, "pick-cell", &subject));
+    let lhs = &equation(&definition, "pick-cell").lhs;
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = match_terms_in_definition(MatchMode::Evaluate, &definition, lhs, &subject);
+        assert!(
+            matches!(
+                result,
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+            ),
+            "{result:?}"
+        );
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
+    }
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let result = match_terms_in_definition(MatchMode::Evaluate, &definition, lhs, &subject);
+    assert!(
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+        ),
+        "{result:?}"
+    );
+    let readings = scope
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        readings,
+        [("constructor-attribute-meaning", "constructors-unless-equated")]
+    );
+}
+
+/// The pairs of an equation and a subject the key refutes, each asserted to fail to match.
+fn key_refutations(definition: &BackendDefinition) -> usize {
     let mut refutations = 0;
     for source in subjects() {
-        let subject = internal_term(&definition, &source);
-        for rule in equations(&definition) {
+        let subject = internal_term(definition, &source);
+        for rule in equations(definition) {
             if rule
                 .computed_attributes
                 .left_side_key
-                .refutes(&definition, &subject)
+                .refutes(definition, &subject)
                 .is_none()
             {
                 continue;
             }
             refutations += 1;
             let matched =
-                match_terms_in_definition(MatchMode::Evaluate, &definition, &rule.lhs, &subject);
+                match_terms_in_definition(MatchMode::Evaluate, definition, &rule.lhs, &subject);
             assert!(
                 matches!(matched, MatchResult::Failed(_)),
                 "the key of {:?} refutes {source}, which the matcher gives {matched:?}",
@@ -229,7 +333,7 @@ fn a_key_refutes_only_a_subject_the_left_hand_side_fails_to_match() {
             );
         }
     }
-    assert!(refutations >= 10, "the subjects exercise the keys");
+    refutations
 }
 
 /// The key of `kseq(inj{A, KItem}(projectA(I)), dotk())` refutes an item whose root fixes a

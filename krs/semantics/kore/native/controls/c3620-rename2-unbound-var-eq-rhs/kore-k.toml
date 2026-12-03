@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c3620-rename2-unbound-var-eq-rhs.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts S and T, constants a and b of S, c of one argument from S to T, f a function of no
+#   argument to T; written sentences state that a, b and c (at every argument) have one value each, that a
+#   and b are apart, and that c is one way (c(X0) and c(Y0) meet only in c(X0 and Y0)). The one equation is
+#   kk:t191-eq-rhs-unbound-var's kompiled form, f() = c(Y), Y an element variable of S that no argument
+#   binds. The start is f().
+#   No model. A free element variable of an axiom ranges over every element of its sort
+#   (kk:t750-element-variable (3)), so the equation states f() = c(y) at every element y of S
+#   (kk:t191-eq-rhs-unbound-var [ruling.kore]: it holds at every Y). a and b denote two elements (their
+#   one-value sentences and the apart sentence), so f() denotes both the set c(a) denotes and the set c(b)
+#   denotes: c(a) and c(b) denote the same set. Each holds one element (c's one-value
+#   sentence), and the two meet only in c(a and b), which is c applied to the empty set and so empty (a
+#   symbol applied to the empty set is empty; kk:t308-rule-rhs-bottom-inside [ruling] (1)). Two one-element
+#   sets that do not meet are not equal: no model satisfies the text, as t191 [ruling] (3) states of its
+#   form. No open point is met (t191, t750 and t308 are settled), so the end is no model whatever is
+#   started: nomodel("kk:t191-eq-rhs-unbound-var").
+#   What kore.k reaches. It evaluates f() by the equation and meets Y unbound in its right side: the form
+#   ticket of an unbound variable, KK-WAVE0-S2-UNBOUND-VAR (formTicket, KDRENAME2; KK-EQ-S1 before), waived in
+#   FLOW.toml. A reader that took Y for a constant of no sentence would end at {c(Y)}; one that read the
+#   equation at one element of S only would end at {c(a)} or {c(b)}.
+
+[inputs]
+DEF = { "$file" = "c3620-rename2-unbound-var-eq-rhs.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C3620-RENAME2-UNBOUND-VAR-EQ-RHS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t191-eq-rhs-unbound-var\\\"\",\"String\")))" } }]

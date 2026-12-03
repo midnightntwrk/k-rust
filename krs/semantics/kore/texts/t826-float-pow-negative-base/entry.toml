@@ -1,0 +1,51 @@
+id = "t826-float-pow-negative-base"
+kind = "text"
+family = "float"
+subject = '''^Float (FLOAT.pow, function and not total) at a negative base and an exponent whose value is a positive integer: what K's text states of the value where the real power of the operands is the value of a datum of their format, here -2.0 ^Float 3.0, -2.0 ^Float 2.0, -3.0 ^Float 3.0 and -0.5 ^Float 3.0. kk:t535-float-pow-exact rules positive operands only.'''
+rests_on = ["kk:t535-float-pow-exact", "kk:t140-float-ieee-references", "kk:t247-float-round-integral", "kk:t522-float-root"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1563 (K 7.1.337)", quote = 'Float "^Float" Float        [function, left, hook(FLOAT.pow)]' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["FLOAT.pow"]
+statement = '''For floats F and G of one format whose values are f < 0 and g, g a positive integer, F ^Float G is the exponentiation with the left operand as the base: where the real power f^g, the product of g factors f, is the value of a datum D of that format, F ^Float G = D. -2.0 ^Float 3.0 is -8.0, -2.0 ^Float 2.0 is 4.0, -3.0 ^Float 3.0 is -27.0 and -0.5 ^Float 3.0 is -0.125.'''
+points = [
+  { at = "-2.0 ^Float 3.0, -2.0 ^Float 2.0", value = "-8.0, 4.0" },
+  { at = "-3.0 ^Float 3.0, -0.5 ^Float 3.0", value = "-27.0, -0.125" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentence. "Compute the exponentation `^Float` of two floats." (1555). The declaration carries the hook FLOAT.pow, function and not total, two Float arguments and a Float result (1563): at most one value at each argument (user_manual.md:540-544). An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)), and kk:t535-float-pow-exact (2) reads this one, by its sign, as X ^Float Y the value of X to the power of the value of Y, the left operand the base. That reading is of the sentence and the sign, and names no sign of the operands; t535 rules the value only at positive operands ((5) there), because it reads the power of a positive real base, not because the sentence is restricted there.
+(2) The power at a negative base and a positive integer exponent. Exponentiation by a positive integer g is the product of g factors equal to the base: f^g = f * f * ... * f. That is the first and narrowest sense of the word, defined for every real base, and every wider sense of exponentiation (to a rational or a real exponent) agrees with it wherever the exponent is a positive integer. So at f < 0 and g a positive integer the sentence's exponentiation is one real number, f^g, negative where g is odd and positive where g is even. No sense of the word leaves (-2)^3 without a value or gives it another: the sense that defines a real power as e^(g ln f) (the natural exponential at 1589 is "e^x", e the base) is defined at a positive base only, and so is silent here rather than giving a second value; where it and the product sense both speak they agree.
+(3) The value. Where f^g is the value of a datum D of the operands' format, the sentence names D, and F ^Float G is D, by the same reading of the result as the datum of the operands' format as kk:t535-float-pow-exact (3) and kk:t522-float-root (3) (kk:t247-float-round-integral (4)): a nonzero real value is the value of at most one datum of a format, and the sentence names no rounding (kk:t140-float-ieee-references (3)). The points, each in binary64: -2.0 ^Float 3.0 is (-2)^3 = -8, the datum -8.0; -2.0 ^Float 2.0 is (-2)^2 = 4, 4.0; -3.0 ^Float 3.0 is (-3)^3 = -27, -27.0; -0.5 ^Float 3.0 is (-1/2)^3 = -1/8, -0.125. Each is the value of a datum of binary64.
+(4) The step most open to reversal is (2): that a negative base's power at a positive integer exponent is the sentence's exponentiation. If "exponentation of two floats" were held to name only the real power of a positive base, the text would state nothing here; the product sense is the one every sense of the word contains, and no sentence of the section restricts the base's sign. Next is (3)'s datum of the operands' format, as at t535 and t522.
+(5) Not ruled here, and no reading is named for them. A negative base at an exponent whose value is no integer: every finite float whose value is no integer is m / 2^k with m odd and k >= 1, so its power of a negative base would be an even root of a negative number, which no real number is; what the text states there (a value, none, or nothing) is a point for another entry. A zero exponent and a zero base, a negative exponent at any base, an infinite or NaN operand, operands of two formats, and a power that is the value of no datum of the format (whose rounding kk:t140-float-ieee-references (3) leaves unnamed). A KORE text: the entry has no [ruling.kore].
+(6) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1555 (K 7.1.337)"
+quote = "* Compute the exponentation `^Float` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1563 (K 7.1.337)"
+quote = '> Float "^Float" Float        [function, left, hook(FLOAT.pow)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1589 (K 7.1.337)"
+quote = "* Compute the natural exponential `expFloat` of a float (i.e. e^x)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured: hook_FLOAT_pow in llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp (K 7.1.337's checkout) is MPFR's power at the operands' format. MPFR's mpfr_pow at a negative base and an integer exponent gives the signed power, (-2)^3 = -8. Evidence only."

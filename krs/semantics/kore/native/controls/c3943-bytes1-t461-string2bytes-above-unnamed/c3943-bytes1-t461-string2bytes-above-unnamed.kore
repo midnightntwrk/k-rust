@@ -1,0 +1,23 @@
+[]
+module C3943-BYTES1-T461-STRING2BYTES-ABOVE-UNNAMED
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lbls2b{}(SortT{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.string2bytes")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  // s2b at every argument denotes exactly one element: its one-value fact, written
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbls2b{}(K0:SortT{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortB{}), Lbld{}())) [constructor{}()]
+  axiom{} \or{SortS{}} (Lblgo{}(), \exists{SortS{}} (X0:SortB{}, Lblc{}(X0:SortB{})), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+  // String2Bytes at the one code point U+0100, above 255, where no sentence names its value
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbls2b{}(\dv{SortT{}}("\U00000100")))) []
+  // any c-term steps to d: the step reads that c's argument has a value, not which
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortB{}), Lbld{}()) []
+endmodule []

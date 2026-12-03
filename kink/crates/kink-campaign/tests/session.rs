@@ -138,6 +138,7 @@ fn stuck(_: &Pattern) -> ExecutionTerminalKind {
 
 fn test(id: &str, initial_state: Pattern) -> TestCase {
     TestCase {
+        start_readings: Vec::new(),
         id: id.to_owned(),
         initial_state,
         oracles: flow_oracles(),
@@ -221,6 +222,7 @@ impl<'a> Inputs<'a> {
             module: self.module,
             observation: self.observation,
             classify: self.classify,
+            tickets: None,
             tests: self.tests,
             budget: self.budget,
         }

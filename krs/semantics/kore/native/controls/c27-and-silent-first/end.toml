@@ -5,8 +5,9 @@
 module = "C27-AND-SILENT-FIRST"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the shaped text adds h's
-one-value axiom (kompile's functional axiom of a total function), which removes KK-EQ-TOTAL-ATTR's
-conjunct, the point c27 and c28 order.
+one-value axiom (kompile's functional axiom of a total function), which writes what
+kk:t465-total-with-function reads from h's attributes in the conjunct c27 and c28 order
+(KK-EQ-TOTAL-ATTR's conjunct until T465).
 The text: at the one sort SortS{}, constants a, b, c, d, each one element and no two sharing one; f
 a function symbol with its one-value axiom and no equation axiom; h a function symbol carrying
 function{}() and total{}() with no one-value axiom and no equation axiom; k a function symbol whose
@@ -17,18 +18,49 @@ At k(a). e's argument pattern matches a, and its premise is the conjunction of t
   - f(c) = b. No equation of f applies at c, and f's one-value axiom states that f(c) denotes one
     element, which no sentence names: kk:t14-total-no-equation's shape. The equality holds iff that
     element is b's (introduction-to-matching-logic.tex:880-885), so the premise reads the unnamed
-    value: the end would be conditioned on it (kk:t423-unstated-fact-conditional-end's kind), and no
-    executor carries that until the normal form of a conditioned pattern is ruled (../SCHEMA.md 2.3,
-    "The patterns"): unsupported("KK-EQ-SILENT").
-  - h(c) = b. No equation of h applies at c; h carries total{}() and no one-value axiom is written,
-    which no entry rules: unsupported("KK-EQ-TOTAL-ATTR").
-Neither conjunct fails, so neither decides the conjunction, and whether e applies, so k(a)'s value
-and d's successor, is not known.
-The end, an interim. \and commutes (NORTH-STAR, canonical forms), so the end does not depend on the
-order of the conjuncts: this control and c28 have one end. Both verdicts are unsupported, each ticket
-true of the run, and kore.k names the lesser in String order (README.md, "Combining answers"):
-"KK-EQ-SILENT" before "KK-EQ-TOTAL-ATTR".
+    value.
+  - h(c) = b. No equation of h applies at c; h carries function{}() and total{}(), so h(c) is
+    exactly one element, which no sentence names (kk:t465-total-with-function, settled), and the
+    conjunct reads it likewise.
+The argument pattern's conjunct holds (X0 at a's element). The two equalities are facts the theory
+leaves undecided: in each model the premise P, their conjunction, holds or does not.
+The end, under the registry's decided defaults rest (function-application-without-equation),
+applied-blocks (rule-blocks-with-undefined-result) and one-value (constructor-term-value-count):
+  - Where P holds, e gives k(a) = b, d steps to b's element, and b, apart from d, is final.
+  - Where P does not hold, no equation of k applies at a: kk:t13-fn-no-equation's point, decided
+    rest, so k(a) is the residual, none or one element. Where none, d's right side has no value and,
+    under applied-blocks, d has no successor and is no final; where one element other than d's, d
+    steps to it and it is final; where d's, d steps to d endlessly. So the finals there are k(a) cut
+    by d (W1), its definedness absorbed.
+Written by ../SCHEMA.md 2.3's convention, which spells by what the theory leaves undecided, here the
+equation's premise (W3: the axiom's own predicate, instantiated at X0 = a, its two equalities, at
+the end's sort, and its \not; the argument pattern's \in is the match, decided, and not written): b
+under P, and k(a) cut by d under \not(P) (k-rust-a8's ruling of 2026-12-01, spelling (B)). In CONDNF's
+normal form P's \and is flattened into the first final, and each \equals's sides are in E1's order.
+One list in every model while the elements vary (kk:t423-unstated-fact-conditional-end (5)). \and
+commutes (NORTH-STAR, canonical forms; A4 orders the operands), so this control and c28 have one end.
+The strict end. t13's closure-none (no final where P fails) and t03's undefined-rhs-does-not-block (d
+final where k(a) has none) each move the end. a, b, c and d carry no attribute and are declared by
+symbol sentences, so kk:t400-ctor-functional's reader's test selects each (f, h and k carry
+function{}() and are left out): under at-least-one a may be two elements a1 and a2, and where P fails
+k(a1) and k(a2) two residual elements, to one of which d steps in one model and to the other in
+another, every pattern without \next or \rewrites denoting the same set in both (t423 (7)'s limit).
+So the strict end is open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation and
+kk:t400-ctor-functional, and the [default_end] below is under the three decided defaults.
+What kore.k reaches. The [default_end] (EQSILENT3, krust krun 48414cea98 and answer.ts --expect):
+the step's right side k(a) rests on e's premise, which the equation judge names (evCondOn), and the
+run splits on it (rule t423-eq-premise-split, kore.k section 5b), b under the premise and k(a) cut
+by d under its \not. Until EQSILENT3 it answered unsupported("KK-EQ-SILENT"), under a
+native/FLOW.toml expectation waiver. Until the end was stated by meaning (k-rust-a8's ruling of 2026-12-01: a ticket is never an
+end) this control and c28 tested which of two tickets kore.k names first; that purpose is gone.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = [
+  '\and{SortS{}}(Lblb{}(), \equals{SortS{}, SortS{}}(Lblb{}(), Lblf{}(Lblc{}())), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lblc{}())))',
+  '\and{SortS{}}(Lblk{}(Lbla{}()), \not{SortS{}}(Lbld{}()), \not{SortS{}}(\and{SortS{}}(\equals{SortS{}, SortS{}}(Lblb{}(), Lblf{}(Lblc{}())), \equals{SortS{}, SortS{}}(Lblb{}(), Lblh{}(Lblc{}())))))',
+]
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }

@@ -129,6 +129,8 @@ Backend methods accept typed KORE JSON from `parseKore` and include `execute`, `
 The method name declares state-set versus path-set modality; no request flag changes a result's meaning.
 Each search response carries `schemaVersion`, a literal `modality`, accumulated effects, and a closed `incomplete` union that reports every bound or backend uncertainty structurally.
 A response whose every initial state had no instance before any step (its constraints, or its term's definedness, refuted) also carries `initialBottom: true`, so a search from no configuration is told apart from one that reached no result.
+A reported state or path witness (a search's result, a match's state or witness, an `incomplete` entry's state; an `execute` or `executeObserved` leaf, a leaf's candidate or remainder) that holds a collection value with no writing in the definition's symbols carries `unwritable: {sort, role, entry}` (`UnwritableMark`; absent otherwise): writing the value needs the collection sort's `role`, which no symbol plays, since a symbol plays a role only by the role's hook (`entry`, `kk:t794-collection-sort-keys`); the state's `state` writes the value with the plain symbol the sort's key names, which states another value, so it is not the state's writing.
+The same mark sits on an observation event's states (`beforeUnwritable`, `afterUnwritable`), on a state match's state (`StateMatch.unwritable`) and a chain step's (`ChainStepMatch.unwritable`), and on a chain step's or undecided chain part's bindings (`bindingsUnwritable`, the first binding value with no writing).
 Set `maxResults` for definitions with many converging paths because path witnesses can grow exponentially and the synchronous response is fully materialized.
 Implication responses use schema version 2; their optional `condition` keeps `predicate`,
 term-match `substitution`, and existential `witnesses` as three separate KORE values.
@@ -305,8 +307,10 @@ states (`krs/semantics/kore/SCHEMA.md` 2.3): one record for the strict end,
 `[ruling.kore.end]`, with `assignment` `null`, and where `[ruling.kore.default_end]` stands
 beside an open end, a second record whose `assignment` is its `readings`. Each record gives the
 end's `kind` (`finals`, `nomodel`, `open`, `refused`, `unsupported`, `unwritable` or
-`undetermined`), its `ids` (an open end's ids in written order, the one id of `nomodel` or
-`refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
+`undetermined`), its `ids` (an open end's ids in written order; the ids of `nomodel`, a set of
+entry ids written `nomodel = ["kk:a", ..]`, a non-empty array of distinct ids, a singleton
+included, given sorted by code point, the old plain string read as the one-element set until
+KRS re-records those ends; the one id of `refused`, the ticket of `unsupported`, the `entry` of `unwritable` or of `undetermined`, none for
 `finals`), on an `unwritable` end only its `sort`, exactly as written (`unwritable = { sort,
 entry }`, a table of exactly those two strings; the sort is checked as a string only;
 `undetermined = { entry }`, for a text whose models disagree on the finals, is a table of exactly
@@ -353,8 +357,13 @@ registry departure decides a point the text settles; which row it names is check
 
 `krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
 readingMode?, readings?)` gives krust's own record of a native case as the JSON of
-`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, cause?, readings,
-parameter?, picks}`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, reasons?, cause?, readings,
+parameter?, sort?, picks}`). A `nomodel` answer names its entries in `reasons`, in place of
+`reason`: the set of their full ids, never empty, sorted by value in code-point order, each
+`{value, kast, text}` (the K `String` element of the `Set` that kore.k's `nomodel(_)` holds, a
+singleton included). An `undetermined` answer has no `finals`, and its `reason` is the entry with
+its part, `kk:t423-unstated-fact-conditional-end (7)` (`{value, kast, text}`, the K `String` of
+kore.k's `undetermined(String)`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
 `kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
 readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
 lists them whole beside the readings the run took. Where krust cannot apply one (its code has no
@@ -364,6 +373,13 @@ step at it computes by another reading), `answer` is `could-not-apply`, with `ca
 names no open point or no reading of it, an entry of several points named without its point, two
 readings of one point) throws. Every search's options take the same list as `readings`, a
 pattern search's included.
+
+`krustNomodelTermNative(entries)` (TypeScript: `nomodelTerm(entries)`) writes kore.k's answer
+`nomodel(S)` as KAST JSON v4 (a `Kast` in TypeScript), `S` the K `Set` of the entries' full ids
+`entries` (a nomodel record's `reasons`, by their `value`s), each the K `String` element the
+record's `reasons` give, built by k-rust's one builder `k_rust::direct_answer::nomodel_term`. The
+term is a function of the set: the ids' order and repetitions do not change it. `printKastNative`
+(`printKast`) prints it. An empty `entries` throws: a theory has no model by at least one ruling.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
@@ -409,9 +425,13 @@ all three state the one hypothesis. It returns `{ text, hypothesis, applied, lef
 lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
 order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
 `applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
-`text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
-the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
-`macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
+`text` is the input. `left` lists each unmarked declaration it left, with a `mark` and a `reason`
+naming the symbol. `mark` is `hooked-symbol`, or the attribute `hook`, `sortInjection`,
+`anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias` or `alias-rec`, each
+showing the symbol evaluated; or `result-sort-hook`, for a declaration it would otherwise mark
+(with no attribute, or only `functional`, `total`, `injective` and the like) whose result sort
+carries a `hook` attribute: the hook fixes that sort's elements, and the hypothesis would make
+the symbol one of the sort's generators. It throws, naming the sentence, at an unmarked declaration
 with an attribute it does not classify, and where a symbol it would mark heads an operand of an
 `\equals` on an axiom's spine, since the text then equates that symbol's applications; an
 equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
@@ -419,16 +439,26 @@ value and refuses nothing.
 
 `kompileShape(definitionText)` is a conversion, not a rewrite: it writes a new control, the one
 kompile writes for the same declarations as far as their constructors go, and returns
-`{ text, applied, skipped, contradictions }`. Each constructor (a symbol marked `constructor`, or one
-`markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
+`{ text, applied, skipped, left, contradictions, readings }`. Each constructor (a symbol marked `constructor`,
+or one `markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
 and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
 per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
 axiom with each later constructor of its sort; then per sort a no-junk axiom. The text written
-states these itself, so it takes no hypothesis; `applied` lists every mark and axiom added
+states these itself, so it takes no hypothesis beyond the t397 default reading below, which
+`readings` records wherever it is taken; `applied` lists every mark and axiom added
 (`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
 given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
 written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
-a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. Kompile's sort
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. A symbol marked
+neither way whose result sort carries a `hook` attribute is no constructor, as for
+`markFreeConstructors`: it is left unmarked and listed in `left` (`result-sort-hook`, with the
+reason), and so is an anywhere symbol at such a sort. No axiom is written for either but its
+functional axiom where its declaration carries `functional{}()`: the attribute read as that
+axiom, by kk:t397-functional-attribute-alone's default reading `functional-axiom`, which gives
+each application one element of the sort and adds no generator. `readings` lists that reading
+by its catalogue id, `kk:t397-functional-attribute-alone#functional-axiom` (functional{}() read
+as its functional axiom (t397 default)), exactly when `applied` names a symbol of `left`, and is
+`[]` otherwise. Kompile's sort
 injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
 the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
 written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct
@@ -475,10 +505,14 @@ once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its cano
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
 canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
 the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
-kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+kept as written. `koreKFloatText(literal)` gives kore.k's spelling of the value
 a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
 suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
-`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
+`refused` one of `nan`, `infinity` and `unreadable`; it never throws. An above-range literal is a
+`text` too: its own rational's exact decimal, unrounded, and `pNxM` (`1.0e39f` gives `1` and 39
+zeros, then `.0p24x8`); writing it adds no size bound, so a huge exponent meets the process's
+memory bound (the reading still declines a literal beyond `MAX_FLOAT_CANONICAL_BITS`, or with a
+decimal exponent of more than 20 digits, as `unreadable`).
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher
@@ -557,6 +591,8 @@ children are stepped (annotations are not nodes):
   of a K label and a token of a K sort, so a script builds K terms by binding calls and never as
   text. `printKast` prints one; its text reads back as the same term, and as the cell content of a
   pattern it reads as the term written by hand in the definition's syntax.
+- `nomodelTerm(entries)`: kore.k's answer `nomodel(S)`, `S` the K `Set` of the entries' ids, a
+  function of the set (`krustNomodelTermNative`, above); an empty list throws.
 - `kastStringValue(token)`: the value of a K `String` token, its quotes removed and each escape
   decoded by k-rust's decoder of K's `String` literals (the one by which a token of a sort hooked
   `STRING.String` denotes its value), so a script never unquotes a token itself. The token must be

@@ -289,11 +289,25 @@ impl PartialEq for Stop {
 
 impl Eq for Stop {}
 
+thread_local! {
+    /// How many stops were minted on this thread ([`stops_minted`]).
+    static STOPS_MINTED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// How many stops were minted on this thread so far, of any cause, whether they ended a
+/// computation or a site dismissed them ([`Stop::forgo_refinement`]): a caller that keeps work's
+/// outcome as a function of its inputs compares two readings to know that no stop, whose
+/// raising depends on budgets, deadlines and cancellation outside the work, met it.
+pub(crate) fn stops_minted() -> u64 {
+    STOPS_MINTED.get()
+}
+
 impl Stop {
     #[cold]
     #[inline(never)]
     #[cfg_attr(debug_assertions, track_caller)]
     fn mint(cause: StopCause) -> Self {
+        STOPS_MINTED.set(STOPS_MINTED.get().wrapping_add(1));
         Self {
             cause,
             armed: Armed::new(),
@@ -1296,6 +1310,21 @@ impl StackStopCount {
                 .map_or_else(OperationRecord::default, Cell::get)
         })
     }
+
+    /// Closes the count, adding to the enclosing record what it recorded but its stops for lack
+    /// of native stack (a hook module's host-dependent exhaustion among them): for work set aside whose stops the work that replaces it meets again and
+    /// counts there (`step::successor_introduced_count`, whose successor normalizes itself), so
+    /// that each is counted once.
+    pub(crate) fn withdraw(self) {
+        REGISTRY.with(|registry| {
+            if let Some(record) = &registry.borrow().record {
+                record.set(OperationRecord {
+                    stack_stops: 0,
+                    ..record.get()
+                });
+            }
+        });
+    }
 }
 
 impl Drop for StackStopCount {
@@ -1455,8 +1484,8 @@ impl From<crate::builtin::BuiltinError> for Unwind<crate::simplify::Simplificati
     #[cold]
     fn from(failure: crate::builtin::BuiltinError) -> Self {
         Self::Fail(Box::new(match failure {
-            crate::builtin::BuiltinError::OpenPoint { point, term } => {
-                crate::simplify::SimplificationError::OpenPoint { point, term }
+            crate::builtin::BuiltinError::OpenPoint { points, term } => {
+                crate::simplify::SimplificationError::OpenPoint { points, term }
             }
             failure => crate::simplify::SimplificationError::Builtin(failure),
         }))

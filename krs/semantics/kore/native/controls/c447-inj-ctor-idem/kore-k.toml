@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c447-inj-ctor-idem.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: sorts S and T, the injection inj with sortInjection{}(), a constant a of S and a
@@ -14,9 +15,33 @@
 #   The end. c has the one-value fact at every argument by kk:t400-ctor-functional's decided default
 #   one-value (its reader's test selects c, and reads no idem), so c(d, d) is one element. Whether r
 #   applies at c(d, d) rests on whether that element is inj{S,T}(a)'s, a fact the text does not state
-#   (kk:t423-unstated-fact-conditional-end's kind), and the answer is the missing fact's,
-#   unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer, not a ruled end. A reader that took
-#   t400's test for t401's would take c's terms and inj{S,T}(a) apart and end at {c(d, d)}.
+#   (kk:t423-unstated-fact-conditional-end's kind). Until L3-COND the end was the missing fact's
+#   interim answer, unsupported("KK-WAVE0-L3-UNSTATED"). A reader that took t400's test for t401's
+#   would take c's terms and inj{S,T}(a) apart and end at {c(d, d)}.
+#   The end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never an end).
+#   d, by contrast, is in t401's scope at S < T (a symbol sentence at T with no attribute, named by no
+#   overload), so the convention states that d and inj{S,T}(a) share no element (t401 [ruling.kore]
+#   (6)). Under t400's default one-value, c(d, d), d, a and inj{S,T}(a) are one element each, and the
+#   theory is fixed and does not decide whether c(d, d)'s element is inj{S,T}(a)'s:
+#   kk:t423-unstated-fact-conditional-end (6)(ii)'s kind, whose end (5) is one conditioned list. Write
+#   L for inj{S,T}(a). Where c(d, d)'s element is not L's, no rule applies and c(d, d) is final, W1 of
+#   ../SCHEMA.md 2.3, c(d, d) cut by L. Where it is (W2's predicate, \ceil of the meet of c(d, d) and
+#   L, its operands in A4's order), r steps it to d's element, which is apart from L, so no rule applies
+#   there and d is final, with no cut: the apart fact is written by the convention. So the end is these
+#   two finals, one list in every model.
+#   What idem{}() states. The text writes no idempotency axiom, and no entry rules what the attribute
+#   alone states (kk:t406-ctor-algebraic-attribute (3) finds the law carried by a written axiom). The
+#   end does not turn on it: were c(d, d) = d stated, c(d, d)'s element would be d's, apart from L, and
+#   the list above would denote it by its first final and nothing by its second, which is the end of
+#   those models too. So no reading of the attribute parts the end.
+#   t400's point bears (as at c14-t14-silent). Under at-least-one the at-most part of d's one-value
+#   axiom is set aside, so d may be two elements; take two models alike in every symbol's
+#   interpretation in which c(d, d) holds an element of L and d = {1, 2}, that element stepping to 1
+#   alone in one and to 2 alone in the other. Both satisfy every kept sentence, 1 and 2 are apart from L,
+#   so the finals differ while every pattern without \next, \rewrites or \mu denotes one set in both:
+#   t423 (7)'s pair, no end of (5)'s kind. So the strict end is open on kk:t400-ctor-functional, and its
+#   default gives the [default_end] below. kore.k answered KK-WAVE0-L3-UNSTATED there until UNSTG4,
+#   under a FLOW.toml expectation waiver; since then it answers this end (rule t423-condnf-inj-head).
 
 [inputs]
 DEF = { "$file" = "c447-inj-ctor-idem.kore" }
@@ -25,4 +50,4 @@ MODULE = "C447-INJ-CTOR-IDEM"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

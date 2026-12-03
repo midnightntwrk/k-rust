@@ -18,8 +18,16 @@
 #   condition carried by the pattern itself (as c182's e(f(c)) does): {q(f(c))}. get's value holds the
 #   residual its list holds, so it is no conditioned value.
 #   Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: where f(c) is none, go's rule fails
-#   and go is final; elsewhere the run ends in the q-term. The end is conditioned on f(c)'s
-#   definedness, KK-EQ-SILENT (residStepBy, at go's step).
+#   and go is final; elsewhere the run ends in the q-term. The end is two finals: q(f(c)), whose
+#   definedness is f(c)'s and is carried by the pattern (absorption, ../SCHEMA.md 2.3), and go under
+#   \not(\ceil(f(c))), the complementary condition, one list in every model
+#   (kk:t423-unstated-fact-conditional-end (5); the definedness condition kk:t13-fn-no-equation's rest
+#   leaves, k-rust-a8's ruling of 2026-12-01). It holds under each reading of t13 as well: closure-none
+#   makes the first final denote nothing and the second go, any-member the second nothing. kore.k writes
+#   it since EQSILENT3 (rule t03-rhs-undefined-split: q(f(c)) under f(c)'s \ceil, absorbed at the final,
+#   and go under its \not; krust krun 48414cea98 and answer.ts --expect). Until then it answered
+#   KK-EQ-SILENT (residStepBy, at go's step), under a native/FLOW.toml expectation waiver. Until the end was stated by meaning (a ticket is never an end) this block
+#   expected that ticket.
 #   What this control tells. Read get's value f(c) as a value that drops the list's residual (mutation
 #   step-kept-residual-unread, whose heldIn keptOf reads too), the strict end is KK-EQ-SILENT, though
 #   no state is reached where the residual has no value.

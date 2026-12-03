@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4390-injapart4-int-key.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4139-injapart-two-injections-range-key's, byte for byte but for its module
+#   name and comments: sorts KItem and Range, N, B, T and R by the sort hooks of INT.Int, BOOL.Bool,
+#   STRING.String and RANGEMAP.RangeMap, inj and inj2 each declared with sortInjection{}() (inj first),
+#   Range's constructor with both marks of K's RangeMap:Range, ink (RANGEMAP.in_keys, function{}() and
+#   total{}()), elem, rcat and runit, and the subsort sentences of N < KItem and T < KItem written with
+#   inj. No sentence names inj2, and the text has no rewrite axiom. Write n for inj{SortN{},
+#   SortKItem{}}(\dv{SortN{}}("n")); each is one element by its subsort sentence. The start is c4139's
+#   with the key 0 in place of "m": ink(0, M), M = elem(Range(0, 1), 1).
+#   The point it rests on. RANGEMAP's keys and bounds are Ints carried into KItem by the injection K's
+#   account of subsorts speaks of, the one kk:t399-inj-coherence-convention's coherence is about
+#   (kk:t806-rangemap-non-int-arguments speaks of a range [i, j) of Ints and of a key that is an Int or
+#   not). Which of the two sortInjection{}() symbols that account is about is unstated
+#   (kk:t841-several-sort-injections [ruling] (4), several injections), and no written sentence relates
+#   inj's terms to inj2's. So the text states neither that 0's element is the hook's Int 0 nor that it is
+#   not, and the same of 1: the unstated fact's, with no reading (t841 [ruling.kore] (2)), so nothing is
+#   open.
+#   The models. The run ends at the start's value (no \next, \rewrites or \mu, no rewrite axiom;
+#   kk:t06-final-configuration), so the finals are the elements ink(0, M) denotes. Two classes of model
+#   of the written sentences:
+#     - M1: the elements of 0 and 1 are the hook's Ints 0 and 1: M is [0, 1) r|-> 1, which holds the key
+#       0, and ink gives true; the finals are {true}.
+#     - M3: the element of 0 or of 1 is no Int: elem has no value at a bound that is no Int (t806,
+#       settled), so M and ink(0, M) denote nothing and there is no final (kk:t30-hooks-strict).
+#   (The key and the lower bound are one term, so one element: no model has 0 an Int bound and no Int
+#   key.) Each satisfies every written sentence, as at c4139.
+#   The end: a held residual (a8's ruling of 2026-12-02 on c4139, which this control's end follows). No
+#   condition is nameable (it would name the account's injection), the conditioned or undetermined forms
+#   of kk:t423-unstated-fact-conditional-end do not hold (the finals are what one pattern denotes in each
+#   model; (7)'s test is not met), and ../SCHEMA.md 2.3's unnamed value claims an existence that M3
+#   denies. The smallest undecided subterm is elem(Range(0, 1), 1), whose value turns on the point; ink
+#   reads the map, so it holds too, and the held pattern is the start itself, ink(0, M). It denotes
+#   {true} in M1 and nothing in M3, exactly the finals in each model, and claims no existence; it holds no
+#   \next, \rewrites or \mu (t423 (5)'s test). No reading parts it: the end is strict.
+#   What kore.k computes. The bound 0 is an Int literal under an injection and the text declares two
+#   sortInjection{}() symbols, so rule [t841-range-key-int-unstated] gives the marker evRangeRest, and the
+#   in_keys application is held as a residual of unknown definedness (rmByAt, rmRestBy, rmResidOf;
+#   residual, section 7): the final ink(0, M).
+#   What this control tells. t841-range-key-int-any-injection-taken reads every Int literal under any
+#   sortInjection{}() symbol as the hook's Int: the bounds are 0 and 1, the key is 0, and the end is
+#   {true}, the finals of M1 only, which differs from the held residual by value (it states a final in M3,
+#   where there is none). c4139 does not tell it (its key "m" meets t806's non-Int test, which holds the
+#   same residual).
+
+[inputs]
+DEF = { "$file" = "c4390-injapart4-int-key.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4390-INJAPART4-INT-KEY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblink\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

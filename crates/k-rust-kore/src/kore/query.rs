@@ -590,8 +590,10 @@ pub fn collections<'a>(definition: &'a Definition) -> Vec<Collection<'a>> {
 /// whose collection is a `List` (k-tutorial 17_cell_multiplicity/README.md:82-92: the cell is the
 /// only child of its parent, which holds the collection; each element is one instance).
 ///
-/// The test reads the sort's declaration and the declaration of the symbol its `element{}()`
-/// attribute names. In a valid KORE text each is the one declaration of its name: "No sort,
+/// The test reads the sort's declaration and the declaration of the collection's element. The
+/// `element{}()` key states no sentence of its own (kk:t794-collection-sort-keys): the element
+/// is the symbol it names where that carries a hook, else the one symbol at the sort hooked with
+/// the element's hook ([`CellCollectionParts::element`]). In a valid KORE text each is the one declaration of its name: "No sort,
 /// symbol, or alias may be declared more than once" (`kore-syntax.md`, "Validity", 3). A sort
 /// declared more than once makes the text invalid, and has no parts here (`None`), as an
 /// undeclared sort has none, so [`cell_collection_sort`] answers `false` for it; the query does
@@ -645,20 +647,53 @@ pub fn cell_collection_parts<'a>(
             })
         })
         .collect();
-    let element = match attribute(attributes, "element") {
+    // The collection's element is a symbol at the sort hooked with the element's hook: the
+    // `element{}()` key states no sentence of its own (kk:t794-collection-sort-keys). The symbol
+    // the key names is the element where it carries a hook (a hook other than the role's own
+    // makes the text no collection a backend loads); where it carries none, the one symbol whose
+    // result sort is the sort and whose hook is the element's is; where there is none or
+    // several, no symbol is, and no cell is an instance of the collection.
+    let symbol_declarations = sentences(
+        definition,
+        Filter {
+            kind: Some(SentenceKind::Symbol),
+            ..Filter::default()
+        },
+    );
+    let hook_of = |located: &Located<'a>| match located.sentence {
+        Sentence::SymbolDeclaration { attributes, .. } => attribute_string(attributes, "hook"),
+        _ => None,
+    };
+    let named = match attribute(attributes, "element") {
         Some(Pattern::Application { arguments, .. }) => match arguments.as_slice() {
-            [Pattern::Application { symbol, .. }] => sentences(
-                definition,
-                Filter {
-                    kind: Some(SentenceKind::Symbol),
-                    ..Filter::default()
-                },
-            )
-            .into_iter()
-            .find(|located| symbol_name(located.sentence) == Some(symbol.name.as_str())),
+            [Pattern::Application { symbol, .. }] => symbol_declarations
+                .iter()
+                .find(|located| symbol_name(located.sentence) == Some(symbol.name.as_str()))
+                .copied(),
             _ => None,
         },
         _ => None,
+    };
+    let element = match named {
+        Some(named) if hook_of(&named).is_some() => Some(named),
+        _ => {
+            let element_hook = match hook {
+                CellCollectionHook::Set => "SET.element",
+                CellCollectionHook::Map => "MAP.element",
+                CellCollectionHook::List => "LIST.element",
+            };
+            let mut hooked = symbol_declarations.iter().copied().filter(|located| {
+                hook_of(located) == Some(element_hook)
+                    && matches!(
+                        located.sentence,
+                        Sentence::SymbolDeclaration { result_sort, .. } if sort_is(result_sort, name)
+                    )
+            });
+            match (hooked.next(), hooked.next()) {
+                (Some(one), None) => Some(one),
+                _ => None,
+            }
+        }
     };
     let instances = element
         .and_then(signature)
@@ -707,7 +742,9 @@ pub struct CellCollectionParts<'a> {
     /// parent cell" (k-tutorial 17_cell_multiplicity/README.md:82-83), so the collection is its
     /// parent cell's one argument; a cell symbol with the sort among several arguments is none.
     pub collection_cells: Vec<Cell<'a>>,
-    /// The symbol the sort's `element{}()` attribute names, where it is declared.
+    /// The collection's element (kk:t794-collection-sort-keys): the symbol the sort's
+    /// `element{}()` attribute names where it is declared with a hook, else the one symbol at
+    /// the sort hooked with the element's hook; `None` where neither is.
     pub element: Option<Located<'a>>,
     /// (b) The symbols declared with `cell{}()` whose result sort `C` is where the element is
     /// declared: at `(C)` for `SET.Set` and `LIST.List`, at `(K, C)` for `MAP.Map`.

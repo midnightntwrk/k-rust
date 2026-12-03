@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c309-bytesslice-t477-bytes2hex-letter.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: as c308's, with LE for BE (the symbol attribute of K's LE, domains.md:2044; its KORE id LbllittleEndianBytes, the one
@@ -8,13 +9,56 @@
 #   rewrite axiom go => c(bh(i2b(1, 171, LE))). The run starts at go.
 #   The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
 #   letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives
-#   Bytes2Hex there one String no sentence names, "ab", "aB", "Ab" and "AB" being hypotheses, not
-#   readings. Those strings are apart as values of String (kk:t405-hook-attribute [ruling.kore] (3)), so
-#   c of it is one final whose String no sentence names. kore.k carries no such value: it answers
-#   KK-WAVE0-S2-STR-UNNAMED, decided before any host call, whatever the host computes.
+#   Bytes2Hex there no String any sentence names, "ab", "aB", "Ab" and "AB" being hypotheses, not
+#   readings; K's text declares Bytes2Hex total. Whether bh(0xab) has a value is the text's own
+#   declaration's: bh is declared with function{}() and total{}(), and kk:t465-total-with-function
+#   (settled) gives such a symbol exactly one value at every argument (function{}() the upper bound,
+#   total{}() the lower). The attributes are read through kk:t405-hook-attribute [ruling.kore] (1)'s
+#   bridge, keyed on the attribute strings and the signature, never on whether a hook is present
+#   (k-rust-a8's existence basis (e), 2026-12-02 05:00, which corrects the 23:50 wording BYTES1 read
+#   here). The hook gives the library operation where K's text states its value; at 0xab it states none,
+#   so bh(0xab) is one String that no sentence names, kk:t296-total-silent-hook's point at a total
+#   hooked symbol (as kk:t725-float-exp-sin-cos-atan (4) reads it), not kk:t468-rand-uuid-results's, which
+#   takes a hooked function that is not total (kk:t405-hook-attribute (14)).
+#   The steps. go's one successor is c(v), v the one String bh(0xab), and c(v) is final (no rule applies
+#   at a c-term). go's right side always has a value, so kk:t03-applied-rule-blocks does not part the
+#   end. The one final is c(bh(0xab)), the application written at its argument's value, as at
+#   c2309-libhook-t405-foreign-total-unnamed.
+#   The end. That final holds a Bytes value, the application's argument 0xab. The end is a
+#   statement of meaning, so it writes that value, never a ticket: kk:t405-hook-attribute (12) and
+#   [ruling.kore] (3) at BYTES.Bytes give a \dv of B the sequence of the code points of its decoded
+#   string, one byte per code point, so \dv{B}("\xab") denotes the one byte 0xab, and literals of one
+#   sequence denote one element. It is written in the one spelling per sequence lane G10 fixes (branch
+#   kdg10bytes, as native/controls/c301-bytesslice-g10-bytes-end's {k(\dv{B}("\x05"))}): a byte that is
+#   no printable ASCII character and has no named escape is \x and two lower-case hexadecimal digits. The
+#   end is {c(bh(\dv{B}("\xab")))}, c of the application at that value, under t400's decided default
+#   (below).
+#   The ends per reading (k-rust-a8's open-set ruling, 2026-12-01: an end is open on a point only where
+#   its finals differ between that point's readings, the other points held fixed; ../SCHEMA.md 2.3,
+#   "Where a point bears"). Write v for bh(\dv{B}("\xab")). bh is hooked, which
+#   kk:t400-ctor-functional's test does not select; c, declared with no attribute, is selected.
+#   - t400 one-value: [c(v)].
+#   - t400 at-least-one: the at-most part of c's written one-value axiom is set aside (t400
+#     [ruling.kore] (1), (4)). c(v) may then denote two elements; the rewrite axiom asks for a successor
+#     in c(v), not for every element of it, so the step reaches one of them in one model and both in
+#     another, and no pattern list gives the finals in every model (t423 (7)'s pair; a8's t400 parting
+#     test 3(a), 2026-11-30, as at native/controls/c992-kdundesc-t296-total-unnamed): no set of ends.
+#   So the strict end is open on kk:t400-ctor-functional alone. kk:t468-rand-uuid-results and
+#   kk:t03-applied-rule-blocks do not bear: bh(0xab)'s existence is t465's, settled, and go's right side
+#   always has a value. Under t400's one-value, the registry's decided default, the end is
+#   {c(bh(\dv{B}("\xab")))}, the [default_end] below.
+#   What kore.k answers. Since G10 (BYTESEND, kk:t835-bytes-end-written-form: a Bytes value in an end
+#   is written as the \dv of its sort) kore.k writes the end above; its KK-WAVE0-S2-BYTES-END waiver
+#   (KDHOURS2) and its KK-WAVE0-S2-STR-UNNAMED one (L3-COND) are gone (HOURSLAND).
+#   L3-COND (main, 2026-12-01) read bh's function{}() and total{}() as the one-value fact and wrote the
+#   end as the unnamed application open on t400 alone. BYTES1 and HOURSLAND read them, by a8's existence
+#   ruling as worded at 2026-12-01 23:50, as no basis, and left bh(0xab)'s existence to t468, open on
+#   t468, t03 and t400. a8's basis (e) (2026-12-02 05:00) settles it as L3-COND had it (HOURSLAND2): open
+#   on t400 alone; the end writes the argument's Bytes value in t835's form, as every Bytes end since G10.
 #   What this control tells. A Bytes2Hex applied as the host's at a letter digit would give one case,
-#   {c("ab")} or {c("AB")}, a value no sentence states; this control ends at the ticket instead, and
-#   c308 the stated side.
+#   {c("ab")} or {c("AB")}, a value no sentence states, and one read as having no value there no final
+#   (t477-letter-no-value-taken, {}); c3521-kdhours1-t477-bytes2hex-letter-read, bh's one-value axiom
+#   written, reads the unnamed value without writing it in the end, and c308 is the stated side.
 
 [inputs]
 DEF = { "$file" = "c309-bytesslice-t477-bytes2hex-letter.kore" }
@@ -23,4 +67,4 @@ MODULE = "C309-BYTESSLICE-T477-BYTES2HEX-LETTER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-STR-UNNAMED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbh\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\\xab\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

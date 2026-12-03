@@ -565,6 +565,13 @@ export interface ChainStepMatch {
   depth: number
   state: Kore
   bindings?: BackendBinding[]
+  /** As `StateMatch.unwritable`, of the step's state. */
+  unwritable?: UnwritableMark
+  /**
+   * The first collection value one of `bindings`' values holds that has no writing in the text's
+   * symbols; absent when each has one. When present, that binding's `value` is not its writing.
+   */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export interface ChainUndecided {
@@ -576,6 +583,8 @@ export interface ChainUndecided {
   first: StateMatch
   /** The values of the imported variables the part was matched with. */
   bindings?: BackendBinding[]
+  /** As `ChainStepMatch.bindingsUnwritable`, of `bindings`. */
+  bindingsUnwritable?: UnwritableMark
 }
 
 export type ChainPart = 'step' | 'unless'
@@ -593,6 +602,11 @@ export interface StateMatch {
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface UndecidedStateMatches {
@@ -714,6 +728,11 @@ export interface ExecutionLeaf {
   stops?: number
   /** Every arrival at a stop this leaf's path passed, present only for an in-process execution with a stop condition, which these bindings do not offer; 'stop-undecided' likewise. */
   arrivals?: number
+  /**
+   * The first collection value the leaf's state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionCandidate {
@@ -722,6 +741,8 @@ export interface ExecutionCandidate {
   label?: string
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the candidate's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionRemainder {
@@ -729,6 +750,8 @@ export interface ExecutionRemainder {
   ruleIds: string[]
   diagnostics?: BackendDiagnostic[]
   readings?: ParameterReading[]
+  /** As `ExecutionLeaf.unwritable`, of the remainder's state. */
+  unwritable?: UnwritableMark
 }
 
 export interface ExecutionResult {
@@ -874,7 +897,7 @@ export interface ShortCircuitReading {
 
 /**
  * A claim of the definition an evaluation found contradicted by the definition's own equations,
- * one of three kinds told apart by `claim`:
+ * one of five kinds told apart by `claim`:
  * - `claim: 'total'`: a symbol declared total (or functional) whose equation reduced an
  *   application to defined arguments to bottom, with the fields of `ContradictedTotal`;
  * - `claim: 'preserves-definedness'`: a rule declared so (`ruleId`, `ruleLabel`, `origin`) whose
@@ -885,12 +908,27 @@ export interface ShortCircuitReading {
  *   `ruleLabel`, `origin`) that states an application defined (`application`) which an equation
  *   of the definition, applied to it, reduced to bottom (`undefined`: where), with no `symbol` or
  *   `kLabel`.
+ * - `claim: 'equation-tie'`: two function equations of one priority group (`ruleId`,
+ *   `ruleLabel`, `origin`: the first; `tie`: the sibling and both values) that both apply at an
+ *   application (`application`, also `undefined`: it has no allowed denotation) with values that
+ *   share no element, one of them non-empty, with no `symbol` or `kLabel`;
+ * - `claim: 'owise-tie'`: the same, where every equation of the group is marked owise alone.
  * The other fields are `ContradictedClaimFields`.
  */
 export type ContradictedClaim =
   | ({ claim: 'total'; symbol: string; kLabel?: string } & ContradictedClaimFields)
   | ({ claim: 'preserves-definedness' } & ContradictedClaimFields)
   | ({ claim: 'ceil-equation' } & ContradictedClaimFields)
+  | ({ claim: 'equation-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+  | ({ claim: 'owise-tie'; tie: ContradictedTie } & ContradictedClaimFields)
+
+/** The sibling equation of a tie record and the two values: the first equation's, then its. */
+export interface ContradictedTie {
+  otherRuleId: string
+  otherRuleLabel?: string
+  otherOrigin?: RuleOrigin
+  values: Kore[]
+}
 
 /**
  * The fields of a `ContradictedClaim` of any kind. `rewriteRule*` name the rewrite rule whose
@@ -938,8 +976,6 @@ export interface ChosenValue {
 export type ChosenClass =
   | 'order'
   | 'item'
-  | 'float-destination'
-  | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
   | 'fresh-association'
@@ -1247,6 +1283,13 @@ export interface TransitionObservation {
   after: Kore
   /** Attributes committed branch effects to this observed transition. */
   effects: BackendEffect[]
+  /**
+   * The first collection value `before` holds that has no writing in the text's symbols; absent
+   * when every value it holds has one. When present, `before` is not the state's writing.
+   */
+  beforeUnwritable?: UnwritableMark
+  /** As `beforeUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 /**
@@ -1264,6 +1307,10 @@ export interface EvaluationObservation {
   before: Kore
   after: Kore
   effects: BackendEffect[]
+  /** As `TransitionObservation.beforeUnwritable`, of `before`. */
+  beforeUnwritable?: UnwritableMark
+  /** As `TransitionObservation.afterUnwritable`, of `after`. */
+  afterUnwritable?: UnwritableMark
 }
 
 export interface UncommittedObservation {
@@ -1333,6 +1380,24 @@ export interface SearchState {
   trace: BackendTraceEntry[]
   branch?: TransitionId[]
   observations?: ObservationEvent[]
+  /**
+   * The first collection value the state holds that has no writing in the text's symbols;
+   * absent when every value it holds has one. When present, `state` is not the state's writing.
+   */
+  unwritable?: UnwritableMark
+}
+
+/**
+ * A reported state holds a value of the collection sort `sort` whose writing needs `role`,
+ * which no symbol of the signature plays (a symbol plays a role only by the role's hook,
+ * `entry` = `kk:t794-collection-sort-keys`). The state's KORE writes the value with the plain
+ * symbol the sort's key names for the role, which states another value.
+ */
+export interface UnwritableMark {
+  /** The collection sort, as KORE text. */
+  sort: string
+  role: 'unit' | 'element' | 'concat'
+  entry: string
 }
 
 export interface PathWitness {
@@ -1345,6 +1410,8 @@ export interface PathWitness {
   depth: number
   trace: BackendTraceEntry[]
   observations?: ObservationEvent[]
+  /** As `SearchState.unwritable`. */
+  unwritable?: UnwritableMark
 }
 
 export type BuiltinFailure =
@@ -1478,9 +1545,14 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known.
+   * on, where known. A stop open at several parameters together (the step parts only where every
+   * one takes another reading than the one that restores it) names them in `parameters`, in the
+   * registry's row order, and has no `parameter`. `at` is 'end' where the stop stands at an end,
+   * not a step: the state is reached and reported (a final or bound leaf, a terminal, cut-point
+   * or branch leaf, a search's result, bound entry or witness), and only its claim to be reached
+   * rests on the parameters (the count its path owes); absent at a step.
    */
-  | { kind: 'open-point'; parameter: string; rule?: string; term?: Kore }
+  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[] }))
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -1722,8 +1794,10 @@ export interface ProofLeaf {
     | 'indeterminate'
   /** Why a 'timeout', 'stack-exhausted' or 'indeterminate' leaf ended there, for a reader only. */
   detail?: string
-  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise. */
+  /** The parameter P of an 'indeterminate' leaf that stopped at a step depending on P, taking no reading of it (strict mode, or an undecided parameter); what lies past the step may or may not differ between P's readings. Absent otherwise, and on a leaf open at several parameters together, which names them in `openPoints` instead. */
   openPoint?: string
+  /** The parameters of an 'indeterminate' leaf that stopped at a step open at all of them together (it parts only where every one takes another reading than the one that restores it), taking no reading of any, in the registry's row order. Absent otherwise. */
+  openPoints?: string[]
 }
 
 export interface ProofResult {

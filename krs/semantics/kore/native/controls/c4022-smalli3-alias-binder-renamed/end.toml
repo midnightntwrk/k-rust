@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c4022-smalli3-alias-binder-renamed (README.md,
+# "Controls"; SMALLI3): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C4022-SMALLI3-ALIAS-BINDER-RENAMED"
+argument = '''
+The text: sort S, constants a and b, f a function of two arguments from S to S; written sentences
+state that a and b have one value each and share no element. The alias eqv{R}(W1:S, W2:S) :=
+\exists{R}(Y:S, \and{R}(\in{S, R}(W1, Y), \equals{S, R}(Y, W2))). Two equations of f: f(X, Y) = a()
+under the premise eqv{R}(X, Y), and f(X, Y) = b() under its negation. The start is f(a, b).
+The alias. An application of eqv denotes its right side at the valuation where W1 and W2 are valued
+as the arguments (kk:t224-all-path-alias reason (2), kk:t480-alias-sort-instance). The second
+argument is the equation's own variable Y, free in the axiom, and denotes there what it denotes in
+f(X, Y); the right side's \exists binds another Y, which ranges over the elements of S whatever the
+argument's Y is. So eqv{R}(X, Y) denotes the union over the elements y0 of S of what X \in y0 and
+y0 = Y denote: X \in y0 holds exactly where X's element is y0 (\in of two element variables), so the
+premise holds exactly where X and Y are one element.
+The equations. A free element variable of an axiom ranges over every element of its sort
+(kk:t750-element-variable (3)): at x and y the first states f(x, y) = a() where x is y, the second
+f(x, y) = b() where x is not y. a and b are one element each and apart (their written sentences), so
+at the start's arguments the second states f(a, b) = b(), one element, and the first nothing. No
+rewrite axiom stands, so f(a, b)'s value is final (kk:t06-final-configuration). No open point is met:
+the end is {b()}. A replacement that captured the argument's Y under the binder (no renaming, mutation
+t480-alias-binder-captured-taken) reads the premise as \exists Y. (X \in Y and Y = Y), which holds at
+every X: f(a, b) would be a().
+'''
+
+[[end]]
+finals = ['''Lblb{}()''']

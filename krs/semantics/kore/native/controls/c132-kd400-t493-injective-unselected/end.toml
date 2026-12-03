@@ -32,9 +32,32 @@ reading of another entry the text reaches decides between them. That is the unst
 kk:t423-unstated-fact-conditional-end rules a conditioned finals list there, which no executor
 emits before its normal form is ruled (../SCHEMA.md 2.3), and the interim answer is
 unsupported("KK-WAVE0-L3-UNSTATED").
-So t493's point bears, and the strict end is open on it. In default mode the end is the interim
-ticket, the [default_end] below. The mutation t493-unique-output-taken gives k its one value and
-the finals k(b), which is not the ticket.
+So t493's point bears, and the strict end is open on it. Until L3-COND the default-mode end was
+that interim ticket. The mutation t493-unique-output-taken gives k its one value and the finals
+k(b), which is not the default end below.
+The default-mode end by meaning (L3-COND, owner rulings via k-rust-a8, 2026-12-01: a ticket is never
+an end). Under injectivity-unless-equated, the registry's default, the attribute states k's no
+confusion with itself (no sentence equates k's terms) and no value count, so k(b) may also be two
+elements: injectivity speaks of applications at different arguments and bounds no one application.
+The three cases:
+- k(b) empty: the rule's right side has no value, and kk:t03-applied-rule-blocks's point bears:
+  under applied-blocks a has no successor and is not final, the finals []; under
+  undefined-rhs-does-not-block a is final, [a] (the finals a above).
+- k(b) one element: a steps to it, final, [k(b)].
+- k(b) two elements: two models alike in every symbol's interpretation, carrier {0, 1, 2}, a = {0},
+  b = {1}, k(1) = {1, 2} and k(x) = {} elsewhere, in one 0 stepping to 1 alone and in the other to
+  2 alone, each satisfy every sentence under the default (the one-value axioms of a and b, the apart
+  axiom, k one way, the rewrite axiom and the closure), and their finals {1} and {2} differ while
+  every pattern without \next, \rewrites or \mu denotes one set in both:
+  kk:t423-unstated-fact-conditional-end (7)'s pair.
+So under each reading of t03 the two-element models give two finals no list tells apart, and no
+reading's models fix one list; kk:t400-ctor-functional's at-least-one (a and b are in its test,
+k is not) only widens the models, which keep the pair. By t423 (7) the text under t493's default
+determines no finals list: the default-mode end is undetermined (../SCHEMA.md 2.3), the shape of
+c44-h1-bool-not-literal. kore.k answers that end (rule t423-held-app-undetermined, section 5a': a
+held application no sentence bounds, t423 (7)'s pair built from a model with k(b) two new elements;
+UNSTATED2). (Before UNSTATED2 it answered the missing fact's ticket KK-WAVE0-L3-UNSTATED, under a
+FLOW.toml expectation waiver.)
 c114's k, which carries injective{}() alone, is a symbol t400's test selects: there t400's default
 gives k(b) its one value under every reading of t493, so this text, not c114's, tells unique-output
 from the others.
@@ -44,5 +67,5 @@ from the others.
 open = "kk:t493-injective-attribute-alone"
 
 [default_end]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
 defaults = { injective-attribute-meaning = "injectivity-unless-equated" }

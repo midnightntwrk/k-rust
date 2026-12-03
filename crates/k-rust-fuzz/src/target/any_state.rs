@@ -112,7 +112,9 @@ fn prefix_reasons<K>(reach: &StateMatchOutput<K>) -> Vec<UnjudgedReason> {
             }
             BackendDiagnosticOutput::UndecidedCondition { .. }
             | BackendDiagnosticOutput::UndecidedPredicate { .. }
-            | BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. } => None,
+            | BackendDiagnosticOutput::UnsupportedHookUnevaluated { .. }
+            // A withdrawn start stop answers nothing: no claim of the reach rests on it.
+            | BackendDiagnosticOutput::WithdrawnStartStop { .. } => None,
         })
         .collect()
 }

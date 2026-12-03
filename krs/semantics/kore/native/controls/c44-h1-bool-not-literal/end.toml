@@ -18,11 +18,26 @@ element is one element; at an argument that may denote none it states nothing, a
 says whether \dv{B}("True") denotes an element. So the one-value fact the step needs of the result is
 written nowhere, and no reading of an entry states it (native/HOOK-PLAN.md section 4 (a), "A \dv with
 no literal": the step's answers for a missing fact apply; README.md, "The step", Matching).
-The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer where a result's one value is left
-unstated: kk:t423-unstated-fact-conditional-end (7) rules that such a text has no end of the
-conditioned kind, and no entry rules what it has. No catalogue end is stated for this point, so the
-ticket stands until one is.
+Write D for \dv{B}("True"). No sentence but the rewrite axiom writes D, which constrains the
+transitions, not what D denotes, so across the text's models D denotes no element of B, one, or
+both (B's carrier is Bool's two elements, kk:t405-hook-attribute's D). The three cases:
+- D empty: c(D) denotes nothing (pointwise extension), the rule's right side has no value, and
+  kk:t03-applied-rule-blocks's point bears: under applied-blocks go has no successor and is not
+  final, the finals []; under undefined-rhs-does-not-block go is final, [go].
+- D one element: c(D) is one element, apart from go and final, the finals [c(\dv{B}("True"))].
+- D both elements: c(D) denotes {c(true), c(false)}; two models alike in every symbol's
+  interpretation, go stepping to c(true) alone in one and to c(false) alone in the other, both
+  satisfy every sentence (go's element has a successor in the result's set, and only go steps), and
+  their finals {c(true)} and {c(false)} differ while every pattern without \next, \rewrites or \mu
+  denotes one set in both (kk:t423-unstated-fact-conditional-end (7)'s pair).
+The single test (a8, 2026-11-30): t03 bears at the empty D, and still no reading of it fixes a list,
+since under each the one-element models give [c(..)], the empty-D models another list, and the
+two-element pair two finals no list tells apart. t423 (7) rules that no other form holds, so the
+text determines no finals list: the end is undetermined, naming
+kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3). t405 settles the \dv at Bool (its (13)),
+so the end is strict. kore.k answers that end (rule t423-held-dv-undetermined, section 5a,
+L3COND).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }

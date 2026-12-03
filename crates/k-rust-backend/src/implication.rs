@@ -982,6 +982,8 @@ impl ImplicationError {
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
+            | UndecidedReason::ConstructorAttribute
+            | UndecidedReason::UnstatedApartness
             | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
@@ -2926,6 +2928,7 @@ mod tests {
     use super::*;
     #[cfg(feature = "z3")]
     use crate::smt::Z3Solver;
+    use crate::tests::kompiled::with_constructor_axioms;
     use crate::{
         definition::BackendDefinition,
         smt::{NoSolver, SmtError},
@@ -3035,7 +3038,8 @@ mod tests {
             endmodule []"#,
         )
         .expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     fn conditional_ite_definition() -> BackendDefinition {
@@ -3167,6 +3171,75 @@ mod tests {
             &BTreeSet::new(),
             solver,
         )
+    }
+
+    /// `a => b` for two constructors with no written sentence. Where a written sentence
+    /// equates them with a variable of their sort (`equated_with_variable`, marked on the loaded
+    /// symbols: no text the backend loads writes it yet, ruling a8 2026-12-02 keeps the path),
+    /// the consequent's match fails only under kk:t396-ctor-attribute-alone's
+    /// `constructors-unless-equated` (`ConstructorGround::AttributeOnly`): a check no reading
+    /// scope encloses cannot record it and withholds the verdict
+    /// (`UndecidedMatch(ConstructorAttribute)`, which krust names under its ticket); a
+    /// default-mode scope takes and records the reading, answering `invalid`; a strict one stops
+    /// at the row. The contrast is the cause: as loaded, `a` and `b` are free constructors no
+    /// sentence equates, apart in every reading (t396 (4)), so every check answers `invalid`,
+    /// reading nothing.
+    #[test]
+    fn a_scopeless_check_withholds_a_clash_resting_on_the_attribute_alone() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortK{} []
+                symbol a{}() : SortK{} [constructor{}(), functional{}()]
+                symbol b{}() : SortK{} [constructor{}(), functional{}()]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let free =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let equated = free.with_constructors_equated_with_variable(&["a", "b"]);
+        let check = |definition: &BackendDefinition| {
+            unstopped(super::check_implication_with_existentials_complete(
+                definition,
+                &pattern(definition, "a{}()"),
+                &BTreeSet::new(),
+                &pattern(definition, "b{}()"),
+                &BTreeSet::new(),
+                &NoSolver,
+            ))
+            .map(|verdict| verdict.status())
+        };
+
+        assert_eq!(
+            check(&equated),
+            Err(ImplicationError::UndecidedMatch(
+                UndecidedReason::ConstructorAttribute
+            ))
+        );
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(check(&equated), Ok(ImplicationStatus::Invalid));
+            assert_eq!(scope.readings(), vec![CONSTRUCTORS_UNLESS_EQUATED]);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_ne!(check(&equated), Ok(ImplicationStatus::Invalid));
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+            );
+        }
+
+        assert_eq!(check(&free), Ok(ImplicationStatus::Invalid));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert_eq!(check(&free), Ok(ImplicationStatus::Invalid), "{mode:?}");
+            assert_eq!(scope.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
     }
 
     /// Whether the proof policy places every instance of the state in the destination: all of
@@ -3884,7 +3957,8 @@ mod tests {
             endmodule []"#,
         )
         .expect("definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
+            .expect("definition should internalize")
     }
 
     /// Reduced from regression-new set_unification: the state `SetItem(I) (G2 F)` reached
@@ -4927,7 +5001,7 @@ mod tests {
             endmodule []"#,
         )
         .expect("bitwise definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
             .expect("bitwise definition should internalize")
     }
 
@@ -5621,7 +5695,7 @@ mod tests {
             endmodule []"#,
         )
         .expect("map frame definition should parse");
-        BackendDefinition::internalize(&syntax, "MAIN")
+        BackendDefinition::internalize(&with_constructor_axioms(syntax), "MAIN")
             .expect("map frame definition should internalize")
     }
 

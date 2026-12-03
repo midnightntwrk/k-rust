@@ -1,0 +1,68 @@
+# The end the native kore.k must give the control c4082-param7-t468-bytes-getmint-no-width (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4082-PARAM7-T468-BYTES-GETMINT-NO-WIDTH"
+argument = '''
+PARAM7: BYTES.getMInt at an instance of no width, its totality not written.
+The text: SortN hooked INT.Int; SortB hooked BYTES.Bytes; SortM{W} hooked MINT.MInt; SortW and SortE
+declared with no attribute; bigEndianBytes a constructor of SortE carrying symbol'Kywd'{}("bigEndianBytes");
+Lbli2b(SortN, SortN, SortE) : SortB hooked BYTES.int2bytes, function and total, as c1641 declares it;
+Lblgb{W}(SortB, SortM{W}) : SortM{W} hooked BYTES.getMInt and LblInt2MInt{W}(SortN) : SortM{W} hooked
+MINT.integer, each function{}() only, as the library declares them (domains.md:2119, 2926); go and c
+(of SortM{SortW}) constructors, K-shaped; Int2MInt's one-value sentence written at the instance
+{SortW}, and none of gb at any instance; the rewrite go => c(gb{SortW}(i2b(3, 6382179, BE),
+Int2MInt{SortW}(1))). The start is go.
+The Bytes. i2b(3, 6382179, BE) is the three bytes 97, 98, 99: 6382179 is 0x616263, and its 3
+low-order bytes in two's complement, most significant first, are 0x61, 0x62, 0x63
+(kk:t180-int2bytes-length (2), settled, at a length of at least 0). i2b is declared at (SortN, SortN,
+SortE) : SortB, SortN and SortB with the sort hooks of int2bytes' Int and Bytes, and its endianness
+argument is the constant whose two marks, its id and its symbol'Kywd', both name BE: every reading of
+kk:t790-hook-constant-recognition agrees there, that symbol being BE ((4)). So the hook states the
+value at this argument, and the theory holds the application equal to it, one element
+(kk:t405-hook-attribute [ruling] A, [ruling.kore] (2)). That value is named by the hook, so its
+existence does not rest on i2b's totality: the text writes no one-value sentence of i2b, and neither
+kk:t397-functional-attribute-alone nor t405 (14)'s route to kk:t468-rand-uuid-results is reached at
+i2b (as at c1641-widthname-lengthmint-instance, the same declaration of i2b at the same argument, no
+sentence of it written). The Bytes is built by an operation rather than written as a \dv of SortB in
+the text; the end writes it as its \dv (below).
+The width. SortW writes no width: no numeral after Sort, no nat, no MInt literal at SortM{SortW}
+(kk:t823-mint-no-width (2)).
+Int2MInt{SortW}(1). Its result place is SortM{SortW}, of no width, so the instance fails the signature
+test and the hook states nothing there (t823 (3), (4)); the text writes its one value by its sentence,
+so it is one element no sentence names (t823 (5)).
+gb{SortW}. Its MInt places, index and result, are SortM{SortW}, of no width, so the signature test fails
+and the hook states nothing at the instance (kk:t405-hook-attribute [ruling.kore] (2);
+kk:t454-sort-parametric-hook-signature [ruling.kore] (2); k-rust-a8's ruling of 2026-12-01 for PARAM7
+(1), t823 (9) the pointer). The text's own declaration is then all that is stated: function{}() alone,
+no one-value sentence, so whether the application has a value is kk:t468-rand-uuid-results's point
+(kk:t405-hook-attribute (14)). Its readings differ: rest, one element or none per interpretation;
+closure-none, none, so go's rule applies with a right side that has no value
+(kk:t03-applied-rule-blocks). The strict end is therefore open("kk:t468-rand-uuid-results").
+The default-mode end. The registry decides random-and-uuid-results at rest and
+rule-blocks-with-undefined-result at applied-blocks: the application stays a residual of unknown
+definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go; where the
+residual is one element, c of it is go's one successor, which no axiom rewrites: final
+(kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has no
+final. So in every model the c-term denotes exactly the finals, its definedness condition absorbed, the
+residual under an application only (../SCHEMA.md 2.3, CONDNF): one final, c of the residual, written
+with its sort arguments and its arguments' values (the three bytes, the unnamed Int2MInt{SortW}(1)).
+The written form. The residual's first argument is a Bytes value, the bytes 97, 98, 99, at SortB,
+declared with hook BYTES.Bytes and no sort parameter. kk:t835-bytes-end-written-form (settled; gap G10)
+writes a Bytes value in an end as its \dv: \dv{SortB{}}("abc"), whose string decodes to the code points
+97, 98, 99, denotes exactly that value (kk:t405-hook-attribute [ruling.kore] (3)), so the final is
+written with it in i2b(3, 6382179, BE)'s place. This end first wrote i2b(3, 6382179, BE) there,
+pending G10 (as c1430-world-t788-ffi-bytes-rest first wrote emp()); that application denotes the same
+value ((The Bytes) above), so the earlier spelling was the same end (t835 (5)), and the \dv is the form
+every end writer uses. kore.k's carrier is that \dv, and since BYTESEND its end writer keeps it (rule
+t835-bytes-end-dv; it answered the retired KK-WAVE0-S2-BYTES-END before).
+What this control tells. A reader that gave gb{SortW} one unnamed value without a written sentence, or
+no value, would leave this end; before PARAM6 kore.k answered KK-WAVE0-S2-PARAM here.
+'''
+
+[[end]]
+open = "kk:t468-rand-uuid-results"
+
+[default_end]
+finals = ['Lblc{}(Lblgb{SortW{}}(\dv{SortB{}}("abc"), LblInt2MInt{SortW{}}(\dv{SortN{}}("1"))))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

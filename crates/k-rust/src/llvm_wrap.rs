@@ -249,7 +249,8 @@ pub enum FloatSpelling {
     /// kore.k's spelling of the value (`k_rust_domain::kore_k_float_text`): `1500.0p53x11`. A
     /// NaN or an infinity has none and is kept as written (one NaN text would erase a computed
     /// NaN's sign, the open point `float-nan-sign-after-negation`, decided `rest`); an above-range
-    /// or unreadable literal refuses the end.
+    /// literal is written as its own rational's exact decimal and `pNxM`; an unreadable literal
+    /// refuses the end.
     KoreK,
 }
 
@@ -854,7 +855,7 @@ mod tests {
     }
 
     #[test]
-    fn kore_k_spelling_writes_finite_values_and_keeps_nan_and_infinities_as_written() {
+    fn kore_k_spelling_writes_finite_and_above_range_literals_and_keeps_nan_and_infinities() {
         let spelled = |written: &str| {
             normalize_llvm_end_spelled(
                 CASE,
@@ -869,6 +870,15 @@ mod tests {
             ("0.15000000000000000e4", "1500.0p53x11"),
             ("-0.0f", "-0.0p24x8"),
             ("0.500000000e0f", "0.5p24x8"),
+            // Above range: the literal's own rational, unrounded, `1.0e39f` as `1.e39p24x8`.
+            (
+                "-1.0e39f",
+                "-1000000000000000000000000000000000000000.0p24x8",
+            ),
+            (
+                "1.e39p24x8",
+                "1000000000000000000000000000000000000000.0p24x8",
+            ),
             ("NaN", "NaN"),
             ("NaNf", "NaNf"),
             ("-Infinity", "-Infinity"),
@@ -888,12 +898,6 @@ mod tests {
             };
             assert_eq!(respelled, expected, "{written}");
         }
-        assert!(
-            spelled("1.0e400")
-                .unwrap_err()
-                .to_string()
-                .contains("no kore.k spelling: the literal is above range")
-        );
         assert!(
             spelled("1.0x")
                 .unwrap_err()

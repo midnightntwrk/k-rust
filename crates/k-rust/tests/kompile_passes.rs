@@ -4212,30 +4212,33 @@ fn leaves_a_power_at_a_negative_exponent_unfolded() {
     }
 }
 
-/// `memsetBytes` (`BYTES.memset`) has no evaluator, and its partial symbol no equation, so its
-/// application on literals is a term whose value and definedness the backend does not compute:
-/// the fold, which writes only a value the backend computes, leaves it as written, and the
-/// `total` `lengthBytes` over it too, without an error, whatever reading scope the compile runs
-/// in. Leaving it picks nothing; a run that depends on it is where it is refused.
+/// `categoryChar` (`STRING.category`) has no evaluator, and its partial symbol no equation, so
+/// its application on a literal is a term whose value and definedness the backend does not
+/// compute: the fold, which writes only a value the backend computes, leaves it as written, and
+/// the `total` `lengthString` over it too, without an error, whatever reading scope the compile
+/// runs in. Leaving it picks nothing; a run that depends on it is where it is refused. K's text
+/// states no value of `categoryChar` at any argument (domains.md:1882,
+/// kk:t530-string-category-directionality), so no evaluator could fold it.
+///
+/// (Moved: the hook was `BYTES.memset`, which now has a value where its run lies inside `dest`.)
 #[test]
 fn leaves_an_unimplemented_partial_hook_unfolded() {
     let source = indoc! {r##"
         module MAIN
           syntax Int [hook(INT.Int), token]
-          syntax Bytes [hook(BYTES.Bytes), token]
+          syntax String [hook(STRING.String), token]
           syntax Int ::= "result" [function, symbol(result)]
-          syntax Bytes ::= memsetBytes(Bytes, Int, Int, Int)
-            [function, hook(BYTES.memset), symbol(memsetBytes)]
-          syntax Int ::= lengthBytes(Bytes) [function, total, hook(BYTES.length), symbol(lengthBytes)]
-          rule result => lengthBytes(memsetBytes(#token("b\"abc\"", "Bytes"),
-            #token("0", "Int"), #token("2", "Int"), #token("120", "Int")))
+          syntax String ::= categoryChar(String)
+            [function, hook(STRING.category), symbol(categoryChar)]
+          syntax Int ::= lengthString(String) [function, total, hook(STRING.length), symbol(lengthString)]
+          rule result => lengthString(categoryChar(#token("\"A\"", "String")))
         endmodule
     "##};
     for scope in [None, Some(k_rust_backend::open_point::ReadingMode::Default)] {
         let _scope = scope.map(k_rust_backend::open_point::ReadingScope::enter);
         assert_eq!(
             Printer::new().print_term(&constant_folded_right_hand_side(source)),
-            r#"lengthBytes(memsetBytes(#token("b\"abc\"","Bytes"),#token("0","Int"),#token("2","Int"),#token("120","Int")))"#,
+            r#"lengthString(categoryChar(#token("\"A\"","String")))"#,
             "{scope:?}"
         );
     }
@@ -4492,22 +4495,26 @@ fn folds_binary64_float_constants_in_every_build() {
 
 /// The exact Float operations at a format other than binary32 and binary64 whose fields are at
 /// least 2 are determined, and the backend computes them outside an execution, so they fold, in
-/// every build: `roundFloat` to binary128 and to binary16 (rounded once, ties to even, an
-/// overflow to the infinity of the sign: AM-4), `Int2Float` there, `absFloat` and
-/// `minValueFloat`, each to the canonical text of its value; and `String2Float` of a string of
-/// Float's syntax, to the canonical text of the literal that string spells, whatever its format.
-/// `Float2String` does not fold: which string it is, the text does not name
-/// (kk:t471-float2string-spelling, the class `float-spelling`).
+/// every build: an exact `roundFloat` to binary128, an exact `Int2Float` to binary16,
+/// `absFloat` and `minValueFloat`, each to the canonical text of its value; and `String2Float`
+/// of a string of Float's syntax, to the canonical text of the literal that string spells,
+/// whatever its format. `Float2String` does not fold: which string it is, the text does not
+/// name (kk:t471-float2string-spelling, the class `float-spelling`). An inexact `roundFloat` or
+/// `Int2Float` does not fold either: its value is the open point float-inexact-conversion
+/// (kk:t142-float-inexact-rounding), whose reading only a run records.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2):
 /// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` were pinned unfolded in
-/// `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`.
+/// `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`. Moved: `roundFloat(0.1, 11, 5)`
+/// and `Int2Float(70000, 11, 5)` (an overflow) folded to their nearest-even values under AM-4
+/// (cause: an inexact conversion now asks float-inexact-conversion, which a fold withholds).
 #[test]
 fn folds_exact_float_operations_at_every_format() {
     let applications = [
         ("roundFloat(1.0, 113, 15)", Some("1e0p113x15")),
-        ("roundFloat(0.1, 11, 5)", Some("999755859375e-13p11x5")),
-        ("Int2Float(70000, 11, 5)", Some("Infinityp11x5")),
+        ("roundFloat(0.1, 11, 5)", None),
+        ("Int2Float(70000, 11, 5)", None),
+        ("Int2Float(1024, 11, 5)", Some("1024e0p11x5")),
         ("absFloat(-1.5p20x8)", Some("15e-1p20x8")),
         ("String2Float(\"0.1p11x5\")", Some("999755859375e-13p11x5")),
         (
@@ -4521,6 +4528,11 @@ fn folds_exact_float_operations_at_every_format() {
         ("String2Float(\"-0.0\")", Some("-0e+00p53x11")),
         ("String2Float(\"1.0e400\")", Some("1.e400p53x11")),
         ("Int2Float(0, 11, 5)", Some("0e0p11x5")),
+        // An exact sum at p113x15 folds; an inexact quotient there is the open point
+        // float-inexact-arithmetic-rounding, whose reading only a run records.
+        ("1.0p113x15 +Float 2.0p113x15", Some("3e0p113x15")),
+        ("1.0p113x15 /Float 3.0p113x15", None),
+        ("floorFloat(2.5p3x4)", Some("2e0p3x4")),
     ];
     let rules = applications
         .iter()
@@ -4573,17 +4585,40 @@ module MAIN
 }
 
 /// The fold leaves as written every `FLOAT` application the backend does not compute outside an
-/// execution, in every build: the 12 hooks it has no evaluator for, arithmetic in a format other
+/// execution, in every build: the 11 hooks it has no evaluator for, arithmetic in a format other
 /// than binary32 and binary64, `minValueFloat` and `roundFloat` in a format with a field of 1
 /// (`p1x1`, which has no positive finite value, included), an operation over a binary32 and a
-/// binary64 operand and the sign of a NaN (values only an execution chooses), and `Float2Int` of
-/// a NaN (a value the definition does not determine). Execution does not compute them either
-/// outside a run, so a fold evaluated in the execution mode, which would write k-rust's choices,
-/// fails here.
+/// binary64 operand and the sign of a NaN (values only an execution chooses), `Float2Int` of
+/// a NaN (a value the definition does not determine), and `%Float` at a zero remainder and at a
+/// zero divisor (the rows float-rem-zero-result-sign and float-rem-zero-divisor of
+/// kk:t809-float-rem-special-operands, which only a run reads), and `/Float` and `^Float` at a
+/// NaN operand (row float-arith-nan-operand, whose `nan-propagates` names no NaN datum; moved
+/// from cli.rs's `FOLD_LEAVES`, where a run's value had to be a domain value), as `-Float` there
+/// (`NaN -Float 1.0`, moved from cli.rs's `FOLDED_HOOK_CASES`). And `maxFloat` and `minFloat` at
+/// a NaN or an infinity, at one format and two: no catalogue entry states min or max there
+/// (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7), kk:t821-float-max-min-formats
+/// (7)), so the declaration reading, kk:t468-rand-uuid-results's point, which only a run reads
+/// (a8's ruling C, 2026-12-02; `maxFloat(-1.0, NaN)` moved from cli.rs's `FOLDED_HOOK_CASES`,
+/// where it was folded to `-1.0`).
+/// Execution does not compute them either outside a run, so a fold evaluated in the execution
+/// mode, which would write k-rust's choices, fails here.
 ///
 /// Re-pinned (cause: the exact operations at every format whose fields are at least 2):
 /// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` fold now
 /// (`folds_exact_float_operations_at_every_format`); their places are taken by p24x1.
+///
+/// Re-pinned (cause: `+Float`, `-Float`, `*Float` and `/Float` are computed at every format whose
+/// fields are at least 2): `1.0p113x15 +Float 2.0p113x15` is the exact 3 and folds now
+/// (`folds_exact_float_operations_at_every_format`); its place is taken by
+/// `rootFloat(2.0p113x15, 3)`, the one arithmetic hook not computed at such a format.
+///
+/// Re-pinned (cause: `%Float` has an evaluator): `5.0 %Float 3.0` is `-1.0` by
+/// kk:t536-float-rem-non-tie (settled), reading nothing, so it folds now; its place is taken by
+/// the tie `5.0 %Float 2.0` and the zero divisor `5.0 %Float 0.0`.
+///
+/// Re-pinned (cause: kk:t146-float-rem-tie settled the tie to the even quotient, read from no
+/// row): `5.0 %Float 2.0` is `1.0` and folds now; its place is taken by the zero remainder
+/// `6.0 %Float 3.0`, the point float-rem-zero-result-sign.
 #[test]
 fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
     let applications = [
@@ -4597,15 +4632,22 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "atanFloat(1.0)",
         "atan2Float(1.0, 2.0)",
         "2.0 ^Float 0.5",
-        "5.0 %Float 3.0",
+        "6.0 %Float 3.0",
+        "5.0 %Float 0.0",
         "exponentFloat(1.0)",
         "minValueFloat(24, 1)",
         "minValueFloat(1, 1)",
-        "1.0p113x15 +Float 2.0p113x15",
+        "rootFloat(2.0p113x15, 3)",
         "roundFloat(1.0, 24, 1)",
         "1.0f +Float 2.0",
         "signFloat(NaN)",
         "Float2Int(NaN)",
+        "NaN /Float 2.0",
+        "NaN ^Float 2.0",
+        "NaN -Float 1.0",
+        "maxFloat(-1.0, NaN)",
+        "maxFloat(Infinity, 1.0)",
+        "minFloat(1.0f, -Infinity)",
     ];
     let rules = applications
         .iter()
@@ -4658,6 +4700,16 @@ module MAIN
 /// `ceilFloat(-0.0)` and the odd root `rootFloat(-0.0, 3)`, stays; so does the even root
 /// `rootFloat(0.0, 2)`: +0 at the positive zero, and left open at the negative zero (an even root
 /// of -0.0), so it is no one datum at both.
+///
+/// kk:t142-float-inexact-rounding: an inexact `Int2Float` or `roundFloat` is the open point
+/// float-inexact-conversion, decided `nearest-even`, whose reading only a run records, so
+/// `Int2Float(16777217, 24, 8)` and `roundFloat(0.1, 24, 8)` stay. Moved: both folded, as
+/// determined by AM-4 (cause: the hooks now ask the registry row at an inexact conversion).
+///
+/// Moved: `rootFloat(NaN, 2)` folded, as determined by AM-11, and stays now (cause: AM-11
+/// narrowed 2026-12-01: no sentence states the root of a NaN, so `rootFloat`, a function not
+/// declared `total`, is kk:t468-rand-uuid-results's point there, row `random-and-uuid-results`,
+/// whose reading only a run records).
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4669,6 +4721,9 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "ceilFloat(-0.0)",
         "rootFloat(-0.0, 3)",
         "rootFloat(0.0, 2)",
+        "Int2Float(16777217, 24, 8)",
+        "roundFloat(0.1, 24, 8)",
+        "rootFloat(NaN, 2)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
@@ -4677,15 +4732,12 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "rootFloat(4.0, 2)",
         "floorFloat(-0.5)",
         "truncFloat(2.7)",
-        "Int2Float(16777217, 24, 8)",
         "Int2Float(0, 53, 11)",
-        "roundFloat(0.1, 24, 8)",
         "rootFloat(2.0, 2)",
         "floorFloat(0.5)",
         "ceilFloat(-0.5)",
         "truncFloat(Infinity)",
         "rootFloat(-8.0, 3)",
-        "rootFloat(NaN, 2)",
         "rootFloat(Infinity, 2)",
         "rootFloat(-Infinity, 3)",
     ];
@@ -4748,13 +4800,21 @@ module MAIN
 /// applications A2 folded, now replaced by determined neighbours reading the same literals. So
 /// too kk:t144-float-comparisons: a comparison at an infinity token reads which value the token
 /// names, and the two A2 folded are replaced by products of the same literals.
+///
+/// kk:t804-float-inexact-arithmetic: an inexact one-format `+Float`, `-Float`, `*Float` or
+/// `/Float` is the decided row float-inexact-arithmetic-rounding, which only a run reads, so the
+/// fold leaves it as written: the overflow `1.0e308 *Float 10.0`, the tie `0.1 +Float 0.2` and
+/// `1.0 /Float 3.0`. Moved: `1.0e308 *Float 10.0` and `signFloat` of it folded (to `Infinity`
+/// and `false`), and the infinities the t143 and t144 points below read were that overflow;
+/// they are now `Infinity *Float 2.0` and `Infinity *Float -2.0`, exact products, so each point
+/// is still the one its comment names (cause: the hooks rounded an inexact result silently).
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)"];
     let determined = [
         "m2s(255p8)",
-        "1.0e308 *Float 10.0",
-        "signFloat(1.0e308 *Float 10.0)",
+        "Infinity *Float 2.0",
+        "signFloat(Infinity *Float -2.0)",
         "Infinity *Float 0.5",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
@@ -4762,10 +4822,15 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     // Every row of kk:t143-float-special-operands is decided, and a run records its reading;
     // the fold takes no reading, so it leaves each point as written.
     let t143_points = [
+        // t804 float-inexact-arithmetic-rounding: an overflow, a tie, an inexact quotient.
+        "1.0e308 *Float 10.0",
+        "signFloat(1.0e308 *Float 10.0)",
+        "0.1 +Float 0.2",
+        "1.0 /Float 3.0",
         // t143 float-neg-infinity.
-        "--Float (1.0e308 *Float 10.0)",
+        "--Float (Infinity *Float 2.0)",
         // t143 float-abs-infinity.
-        "absFloat(-1.0e308 *Float 10.0)",
+        "absFloat(Infinity *Float -2.0)",
         // t143 float-abs-zero.
         "absFloat(-0.0)",
         // t290 float-zero-literal-sign: an expected loss. AM-8 determines -1.0e-400 as the
@@ -4788,7 +4853,7 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "floorFloat(Infinity)",
         // t144 float-infinity-token-order: decided, recorded only in a default-mode run, so the
         // fold leaves the comparisons at an infinity token as written.
-        "(-1.0e308 *Float 10.0) <Float 0.0",
+        "(Infinity *Float -2.0) <Float 0.0",
         "Infinity <Float 1.0",
         // float-literal-above-range: decided rest. Only a default-mode run takes krust's pick
         // there (the infinity of the sign); the fold takes no reading, so every hook withholds
@@ -4879,8 +4944,8 @@ fn right_hand_sides(source: &str, fold: bool) -> Vec<String> {
 
 /// A definition whose rules apply hooks to literals where the definition leaves the value open
 /// (`c0` to `c3`: `Base2String` with a letter digit, `minFloat` and `maxFloat` of the two zeros)
-/// and where it determines it (`d0`, `d1` and `d4`; `d2` and `d3` are the zero a zero token
-/// names, open under kk:t290-float-literal-neg-zero); `n0` and `n1` reach an open application only after
+/// and where it determines it (`d0` to `d4`; `d2` and `d3` are an operand itself, whichever zero
+/// its token names, kk:t814-float-max-min-zero (3), (4) and (5)); `n0` and `n1` reach an open application only after
 /// their arguments fold, and `n2` and `n3` apply a determined hook to an open argument.
 const OPEN_VALUES: &str = r#"
 module MAIN-SYNTAX
@@ -4915,7 +4980,8 @@ endmodule
 /// of the source definition. A value the definition leaves open (the letter case of
 /// `Base2String`, `minFloat` and `maxFloat` of `+0.0` and `-0.0`) is one of several, and a token
 /// for k-rust's would give the emitted definition fewer models than the source, so the fold
-/// leaves those applications as written, while the determined neighbours fold.
+/// leaves those applications as written, while the determined neighbours fold, among them
+/// `minFloat` and `maxFloat` at a zero beside a nonzero number and at one zero term twice.
 #[test]
 fn leaves_values_the_definition_leaves_open_unfolded() {
     let folded = right_hand_sides(OPEN_VALUES, true);
@@ -4934,10 +5000,20 @@ fn leaves_values_the_definition_leaves_open_unfolded() {
             r#"res(#token("\"255\"","String"))"#,
         ]
     );
-    // `minFloat(1.0, -0.0)` and `maxFloat(0.0, 0.0)` are the zero a zero token names, which
-    // kk:t290-float-literal-neg-zero leaves open (float-zero-literal-sign): they are emitted as
-    // written too.
-    assert_eq!(folded[6..8], written[6..8]);
+    // `minFloat(1.0, -0.0)` is the operand `-0.0` (1 is above 0, kk:t814-float-max-min-zero
+    // (3)) and `maxFloat(0.0, 0.0)` the operand `0.0` (one term twice, t814 (4)'s first case),
+    // whichever zero each token names (t814 (5)): the fold writes the operand itself, in the
+    // canonical text the term layer gives its literal, reading no zero's sign. Moved: both were emitted as written, as the zero a zero token
+    // names under kk:t290-float-literal-neg-zero (cause: the one-format minimum and maximum
+    // return the operand itself, reading nothing, at a zero beside a nonzero number and at one
+    // term twice).
+    assert_eq!(
+        [&folded[6], &folded[7]],
+        [
+            r#"res(#token("-0e+00p53x11","Float"))"#,
+            r#"res(#token("0e+00p53x11","Float"))"#,
+        ]
+    );
     // After their arguments fold, `n0` and `n1` are the open applications over the folded
     // tokens, and are not folded themselves.
     assert_eq!(folded[9], folded[0], "{folded:?}");

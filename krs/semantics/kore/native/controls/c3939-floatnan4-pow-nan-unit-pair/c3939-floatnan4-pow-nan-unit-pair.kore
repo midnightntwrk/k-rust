@@ -1,0 +1,23 @@
+[]
+module C3939-FLOATNAN4-POW-NAN-UNIT-PAIR
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}) : SortS{} []
+  symbol Lble{}() : SortS{} []
+  // pw is hooked FLOAT.pow, a function and not total, as K's text declares ^Float (domains.md:1563): no one-value axiom
+  hooked-symbol Lblpw{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.pow")]
+  // go, every c-term and e denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // go, c-terms and e are pairwise apart; c is one-way
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lble{}())) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}} (X0:SortF{}, Y0:SortF{}))) []
+  // go steps to c of pw at the NaN literal and 0.0, both of binary64: a unit pair of ^Float; c of 1.0 steps to e
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpw{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("0.0")))) []
+  axiom{} \rewrites{SortS{}} (Lblc{}(\dv{SortF{}}("1.0")), Lble{}()) []
+endmodule []

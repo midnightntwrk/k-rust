@@ -1,7 +1,7 @@
 id = "t523-float-max-min"
 kind = "text"
 family = "float"
-subject = "maxFloat(Float, Float) and minFloat(Float, Float) (FLOAT.max, FLOAT.min, function and not total): what K's text states of their values at two finite floats of one format whose values differ, or that are one datum. Here maxFloat(1.0, 2.0), minFloat(1.0, 2.0), maxFloat(-3.0, 2.5), minFloat(-3.0, 2.5), maxFloat(1.5f, 0.5f) and maxFloat(1.0, 1.0)."
+subject = "maxFloat(Float, Float) and minFloat(Float, Float) (FLOAT.max, FLOAT.min, function and not total): what K's text states of their values at two finite floats, of one format or of two, whose values differ, or that are one datum. Here maxFloat(1.0, 2.0), minFloat(1.0, 2.0), maxFloat(-3.0, 2.5), minFloat(-3.0, 2.5), maxFloat(1.5f, 0.5f), maxFloat(1.5f, 1.0), minFloat(1.5f, 1.0) and maxFloat(1.0, 1.0)."
 rests_on = ["kk:t140-float-ieee-references"]
 
 [text]
@@ -12,20 +12,21 @@ kompile = "not-run"
 status = "settled"
 form = "hook-value"
 hook = ["FLOAT.max", "FLOAT.min"]
-statement = "At two finite floats X and Y of one format, neither a zero, whose values differ, maxFloat(X, Y) is the one of larger value and minFloat(X, Y) the one of smaller value: maxFloat(1.0, 2.0) is 2.0, minFloat(1.0, 2.0) is 1.0, maxFloat(-3.0, 2.5) is 2.5, minFloat(-3.0, 2.5) is -3.0, and maxFloat(1.5f, 0.5f) is 1.5f. At one finite datum twice, both are that datum: maxFloat(1.0, 1.0) and minFloat(1.0, 1.0) are 1.0. The other arguments are not ruled here."
+statement = "At two finite floats X and Y, of one format or of two, neither a zero, whose values differ, maxFloat(X, Y) is the one of larger value and minFloat(X, Y) the one of smaller value: maxFloat(1.0, 2.0) is 2.0, minFloat(1.0, 2.0) is 1.0, maxFloat(-3.0, 2.5) is 2.5, minFloat(-3.0, 2.5) is -3.0, maxFloat(1.5f, 0.5f) is 1.5f, and at two formats maxFloat(1.5f, 1.0) is 1.5f and minFloat(1.5f, 1.0) is 1.0. At one finite datum twice, both are that datum: maxFloat(1.0, 1.0) and minFloat(1.0, 1.0) are 1.0. The other arguments are not ruled here."
 points = [
   { at = "maxFloat(1.0, 2.0), minFloat(1.0, 2.0)", value = "2.0, 1.0" },
   { at = "maxFloat(-3.0, 2.5), minFloat(-3.0, 2.5)", value = "2.5, -3.0" },
   { at = "maxFloat(1.5f, 0.5f)", value = "1.5f" },
+  { at = "maxFloat(1.5f, 1.0), minFloat(1.5f, 1.0)", value = "1.5f, 1.0" },
   { at = "maxFloat(1.0, 1.0), minFloat(1.0, 1.0)", value = "1.0, 1.0" },
 ]
 reason = '''
 A bare line number is a line of domains.md.
 (1) The sentences. "Compute the maximum `maxFloat` of two floats." and "Compute the minimum `minFloat` of two floats." (1598-1599). The declarations carry the hooks FLOAT.max and FLOAT.min, function and not total (1622-1623): at most one value at each pair of arguments (user_manual.md:540-544). An operation's value is stated by its own sentence (kk:t140-float-ieee-references (7)).
-(2) What a maximum of two is. The maximum of two numbers is the larger of them, and the minimum the smaller: each is one of the two, and where they differ it is the one whose value is the larger (the smaller). A finite float names a real value by its format's representation (1478-1490): 1.0 and 2.0 are 1 and 2 in binary64, -3.0 and 2.5 are -3 and 2.5, 1.5f and 0.5f are 1.5 and 0.5 in binary32. So where two finite floats have different values, the sentences name one of them, the operand itself, and no rounding or choice of format arises: the result is that datum. Where the two arguments are one datum, as 1.0 and 1.0, that datum is both the maximum and the minimum.
+(2) What a maximum of two is. The maximum of two numbers is the larger of them, and the minimum the smaller: each is one of the two, and where they differ it is the one whose value is the larger (the smaller). A finite float names a real value by its format's representation (1478-1490): 1.0 and 2.0 are 1 and 2 in binary64, -3.0 and 2.5 are -3 and 2.5, 1.5f and 0.5f are 1.5 and 0.5 in binary32. So where two finite floats have different values, the sentences name one of them, the operand itself, and no rounding or choice of format arises: the result is that datum. That holds at two formats as at one: the sentences speak of "two floats", Float is one sort and the declaration takes every pair, and the value named is an operand with its own format, so maxFloat(1.5f, 1.0) is 1.5f, the binary32 datum, and minFloat(1.5f, 1.0) is 1.0, the binary64 one (widened 2026-11-30, a8's ruling on FLOATREM; kk:t145-float-arith-two-formats leaves maxFloat and minFloat to this entry). Where the two arguments are one datum, as 1.0 and 1.0, that datum is both the maximum and the minimum.
 (3) The step most open to reversal. (2) reads "the maximum of two floats" by the floats' values, the order of the reals. The section's comparisons (1631-1638) are said of floats too, and at the finite floats of these points they order them as their values do; but the entry rests on no reading of them. If "maximum" were held to rest on an order of floats the text does not state at these points, the values would be unstated there; no sentence gives the word another order.
 (4) Sentences checked against the ruling, none of which states another value: the smt-hook attributes fp.max and fp.min (1622-1623), which give the term a query encodes the production by and state nothing of its value (user_manual.md:2387-2389; kk:t140-float-ieee-references (6)).
-(5) Not ruled here: two floats of one value that are two data, 0.0 and -0.0 (0.0 ==Float -0.0 is true, 1638), where the sentences name no one of the two; a NaN operand, which "compares unequal to all values" (1636-1638); an infinite operand and the tokens Infinity and -Infinity; and two operands of different formats. A KORE text: the entry has no [ruling.kore].
+(5) Not ruled here: two floats of one value that are two data, 0.0 and -0.0 (0.0 ==Float -0.0 is true, 1638), where the sentences name no one of the two; a NaN operand, which "compares unequal to all values" (1636-1638); an infinite operand and the tokens Infinity and -Infinity; and two operands of different formats whose values are equal, as 1.0f and 1.0, two data of one value, the same case as the zeros. A KORE text: the entry has no [ruling.kore].
 (6) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
 
 [[ruling.basis]]

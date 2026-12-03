@@ -41,6 +41,7 @@ fn validator() -> NativeValidator {
 
 fn tests() -> Vec<TestCase> {
     vec![TestCase {
+        start_readings: Vec::new(),
         id: "three".into(),
         initial_state: support::initial_state(
             support::app("Lblcount", vec![support::int(3)]),
@@ -78,6 +79,7 @@ fn campaign<'a>(
         module: "WORKLOOP",
         observation: &[],
         classify: &normal,
+        tickets: None,
         tests,
         budget: ExecutionBudget {
             time,
@@ -209,6 +211,12 @@ fn the_limit_is_the_larger_of_factor_times_baseline_polls_and_the_floor() {
     assert_eq!(budget(4, 1_000).limit(5), Some(1_000));
     assert_eq!(budget(5, 0).limit(0), Some(0));
     assert_eq!(budget(5, 1_234).limit(0), Some(1_234));
+    // A run alone has no baseline: it is bounded as if its baseline had counted the floor (a8,
+    // 2026-12-03), `factor` times the floor, never less than the floor.
+    assert_eq!(WorkBudget::Unbounded.alone_limit(), None);
+    assert_eq!(budget(5, 36).alone_limit(), Some(180));
+    assert_eq!(budget(5, 0).alone_limit(), Some(0));
+    assert_eq!(budget(0, 7).alone_limit(), Some(7));
     assert_eq!(
         WorkBudget::Calibrated {
             factor: u64::MAX,

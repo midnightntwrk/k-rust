@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c3972-smalli2-t495-i2b-order-agree (README.md,
+# "Controls"). Written by hand; native/tools/expect.ts writes kore-k.toml beside it from
+# [default_end]. It pins rule t495-int2bytes-described where the two treatments agree.
+module = "C3972-SMALLI2-T495-I2B-ORDER-AGREE"
+argument = '''
+The text: c3970-smalli2-t495-b2i-order-agree's signature and facts, and the rewrite axiom
+go => c(b2i(i2b(1, 5, le), BE, Unsigned)). The run starts at go.
+le's two marks part: kk:t790-hook-constant-recognition's point, unsettled. Under by-kywd le is LE,
+and i2b(1, 5, LE) is the one byte 5 (kk:t180-int2bytes-length, settled); under by-id (the registry's
+decided default) le is a value outside BYTES' constants, kk:t495-bytes-foreign-enum-value's point,
+whose decided default described treats it as LE or as BE, and a Bytes of one byte has one order:
+i2b(1, 5, le) is the byte 5 in every interpretation, and b2i reads it unsigned big-endian as 5
+(domains.md:2059-2063); under t790's rest i2b(1, 5, le) has no stated value. Under by-id t495's
+readings part the end as well: closed-sort puts a definition that adds a value to Endianness outside
+the text, and rest leaves i2b(1, 5, le) unnamed (module BYTES's equations do not reach it). The
+strict end is open on t790 and t495, and under the defaults go steps to the one element c(5) (kk:t02-step-successors
+[ruling.kore] (2), (3)), final by the apart axiom (kk:t06-final-configuration).
+What this control tells. t495-rest-taken leaves i2b(1, 5, le) the unnamed application, which b2i
+then reads as no value of its place (KK-WAVE0-S2-BYTES-ENUM): a ticket, no kill.
+'''
+
+[[end]]
+open = ["kk:t790-hook-constant-recognition", "kk:t495-bytes-foreign-enum-value"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortN{}}("5"))']
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }

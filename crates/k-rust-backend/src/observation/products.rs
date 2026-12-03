@@ -429,6 +429,7 @@ pub(crate) fn field_domain(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::kompiled::with_constructor_axioms;
     use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
     const NO_JUNK: &str = r#"axiom{} \or{SortPair{}}(
@@ -451,8 +452,14 @@ mod tests {
         BASE.replace("endmodule", &format!("{NO_JUNK} endmodule"))
     }
 
+    /// `source` with kompile's no-confusion and injectivity sentences for its constructors
+    /// ([`with_constructor_axioms`]).
     fn load(source: &str) -> BackendDefinition {
-        BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN").unwrap()
+        BackendDefinition::internalize(
+            &with_constructor_axioms(parse_definition(source).unwrap()),
+            "MAIN",
+        )
+        .unwrap()
     }
 
     fn term(definition: &BackendDefinition, text: &str) -> Term {
@@ -477,10 +484,21 @@ mod tests {
             field_domain(&definition, &term(&definition, "first{}(P:SortPair{})")),
             Some(vec![])
         );
+        // Reading `pair(first(P), second(P))` as one value rests on `pair`'s count, which
+        // kk:t400-ctor-functional's reader's test selects: a run's default-mode scope takes
+        // `one-value` and records it; work outside a run withholds it, and no reading is built.
+        assert_eq!(
+            crate::observation::reading::Builder::new(&definition)
+                .of(&rebuilt)
+                .unwrap(),
+            None
+        );
+        let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let plan = crate::observation::reading::Builder::new(&definition)
             .of(&rebuilt)
             .unwrap()
             .unwrap();
+        assert_eq!(run.readings(), [crate::open_point::ONE_VALUE]);
         assert_eq!(
             plan.as_ref(),
             &crate::observation::reading::Reading::Leaf(original.clone())
@@ -580,6 +598,9 @@ mod tests {
             smt::{SmtSolver, Validity, Z3Solver},
             substitution::Substitution,
         };
+        // The reconstruction through `pair` rests on its count, kk:t400-ctor-functional's
+        // `one-value`, which a run's default-mode scope takes.
+        let _run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let definition = load(&source());
         let known = [
             Predicate::Equals(
@@ -652,6 +673,10 @@ mod tests {
             substitution::Substitution,
             term::Variable,
         };
+        // The exact queries read `tag0()` as one SMT value, which rests on its count,
+        // kk:t400-ctor-functional's `one-value`: asked by an exact translation alone, and taken
+        // by a run's default-mode scope (ruling a8, which sites ask t400 (5)).
+        let _run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let text = source().replace("endmodule",r#"
           sort SortTag{} []
           symbol tag0{}() : SortTag{} [constructor{}()]

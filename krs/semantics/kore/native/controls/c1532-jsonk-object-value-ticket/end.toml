@@ -1,26 +1,49 @@
 # The end the native kore.k must give the control c1532-jsonk-object-value-ticket (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
-# it from this file.
+# it from this file, from [default_end].
 module = "C1532-JSONK-OBJECT-VALUE-TICKET"
 argument = '''
+Text K-shaped (kompileShape's marks, no-confusion and no-junk axioms): go and c carry constructor{}()
+and their one-value axioms, so kk:t400-ctor-functional's test leaves them out and its point does not
+bear.
 The text: c1321-json-string-conversions's declarations without s2j, with c at (String). One rewrite
 axiom: go => c(j2s({ 1 })), an object (JSONObject over JSONs's cons and nil) whose one member is the
 Int 1 injected into JSON, a value that is no entry.
 The sorts and symbols read, as at c1530-jsonk-t475-json2string-unnamed: SortJSON{} by its whole name
 (kk:t798-hookless-library-sort-recognition [ruling.kore] (2)), each JSON-SYNTAX symbol that production
 under every reading of kk:t790-hook-constant-recognition, the text's JSON the unextended sort.
-What the entries state of j2s({ 1 }). { 1 } is a term of the unextended sort. Whether JSON's syntax has
-a string for it turns on the grammar of JSON's objects, which neither entry reads:
-kk:t795-json2string-non-json-term (6) names { 1 } as not ruled there, and
-kk:t475-json-string-conversions's statement speaks only of the terms for which JSON's syntax has a
-string, the quoted passages of its (4) holding no grammar of objects. So no entry states j2s({ 1 })'s
-value, and the end is no settled one: kore.k answers the construct's own ticket,
-KK-WAVE0-S2-JSON-ARG (native/TICKETS.toml), and no value it does not read.
-What this control tells. A reader that takes { 1 } for a term JSON's syntax has a string for (an
-object read without its members) gives {c(j2s({ 1 }))}; one that reads it as t795's class gives that
-end too under converted.
+What j2s({ 1 }) is. { 1 } is a term of the unextended sort, an object whose one item is no entry,
+and whether JSON2String has a value there is kk:t834-json2string-object-non-entry's open point
+(kk:t795-json2string-non-json-term (6) names the term as not ruled there; kk:t475's statement speaks
+only of the terms JSON's syntax has a string for). Its readings part the end:
+- converted: json.md:35-37 holds at { 1 }, and j2s({ 1 }) is one string no sentence names. c of it
+  is one element (c's one-value axiom), go steps to it and to no other (kk:t02-step-successors
+  [ruling.kore] (2), (3)), and it is apart from go, so final (kk:t06-final-configuration). Nothing
+  inspects the string, so the final holds the application itself (../SCHEMA.md 2.3, "A value the
+  text names none of"): {c(j2s({ 1 }))}, t834's own consequence.
+- syntax: json.md:8-12 holds at { 1 }, and j2s({ 1 }) denotes nothing. go's rule then applies with a
+  right side that has no value, kk:t03-applied-rule-blocks's point, whose readings part here: under
+  applied-blocks go has no successor and is not final, the end {}; under
+  undefined-rhs-does-not-block go is final, {go}.
+So t834 parts the end, and t03 parts it under syntax: the strict end is open on both. The registry
+decides t834 at converted (row json2string-object-non-entry) and t03 at applied-blocks (row
+rule-blocks-with-undefined-result); under them the end is {c(j2s({ 1 }))}, the [default_end] below,
+which no reading of t03 changes, since under converted the right side has a value.
+kore.k answered KK-WAVE0-S2-JSON-ARG there before HOOKSUP3, the construct's own ticket, under a
+FLOW.toml expectation waiver. Since HOOKSUP3 it reads an object's item that is no entry as t834's
+class under its decided converted (rule t834-json2string-object-non-entry-converted) and reaches the
+[default_end]. Before t834 was decided this control's end was that ticket; a ticket is never an end.
+What this control tells. A reader that reads { 1 } as having no JSON2String value (t834's syntax,
+the mutation t834-syntax-taken) gives {} under applied-blocks; one that names a string for it (the object without its item, or the
+array [ 1 ]) names a String no sentence names.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-JSON-ARG"
+open = ["kk:t03-applied-rule-blocks", "kk:t834-json2string-object-non-entry"]
+
+[default_end]
+finals = [
+  '''Lblc{}(Lblj2s{}(LblJSONObject{}(LblJSONs{}(inj{SortInt{}, SortJSON{}}(\dv{SortInt{}}("1")), Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'{}()))))''',
+]
+defaults = { json2string-object-non-entry = "converted", rule-blocks-with-undefined-result = "applied-blocks" }
