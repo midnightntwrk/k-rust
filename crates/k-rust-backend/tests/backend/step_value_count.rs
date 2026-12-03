@@ -2299,6 +2299,180 @@ fn a_functions_value_sharing_a_symbol_with_a_written_argument_is_an_over_ask() {
     );
 }
 
+/// A probe's mark is an end site of the count (ruling T400-END (C): a probe's Latch is an end
+/// site, a8 2026-12-03). A `Latch` answer makes a mark whose leaf is the leaf a `Differs` answer
+/// makes at the same point, halt aside: that leaf reports the point's state as reached, each
+/// element of its pattern claimed a reached state, which rests on the count its path owes, and
+/// so does the mark. The run goes on as under `Continue`.
+///
+/// At the after point of [`FUNCTIONAL_TEXT`]'s `q => g`, `g` written `functional{}()` beside
+/// `constructor{}()`: a default-mode mark records the pair [`FUNCTIONAL_AXIOM`] and [`ONE_VALUE`],
+/// as the `Differs` leaf does; a strict mark keeps its halt and carries the stop at the end, open
+/// at {t397, t400} together, naming `functional`, taking no reading. The contrast differs only in
+/// the cause: at the after point of [`EQUATION_VALUE_TEXT`]'s `d => f(a)`, the state `b` is
+/// `f`'s value, which the rule did not write and `function{}()` bounds to one element
+/// (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so nothing is owed and the mark, like
+/// the `Differs` leaf, records neither reading and carries no point in either mode.
+#[test]
+fn a_probes_latch_mark_asks_the_count_its_path_owes_as_the_difference_leaf_does() {
+    use k_rust_backend::open_point::{OpenPoint, OpenPoints};
+    use k_rust_backend::rewrite::{
+        ExecutionResult, OpenPointAt, Probe, ProbeArrival, ProbeDecision, ProbeLeaf, ProbeRules,
+        StopSide,
+    };
+
+    /// Answers `decision` at every after point, else continues.
+    struct Answering(ProbeDecision);
+
+    impl Probe for Answering {
+        fn observe(&mut self, point: &ProbeArrival<'_>) -> ProbeDecision {
+            if point.side() == StopSide::After {
+                self.0.clone()
+            } else {
+                ProbeDecision::Continue
+            }
+        }
+
+        fn ended(&mut self, _leaf: &ProbeLeaf<'_>) {}
+    }
+
+    let run = |definition: &BackendDefinition,
+               start: &str,
+               rule: &str,
+               mode: ReadingMode,
+               decision: ProbeDecision|
+     -> ExecutionResult {
+        let rules = || std::collections::BTreeSet::from([rule.to_owned()]);
+        k_rust_backend::rewrite::execute_with_probe(
+            definition,
+            Pattern {
+                term: internal_term(definition, start),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                reading_mode: mode,
+                probe_rules: ProbeRules {
+                    before: rules(),
+                    after: rules(),
+                },
+                ..ExecutionOptions::default()
+            },
+            &k_rust_backend::smt::NoSolver,
+            None,
+            None,
+            &mut Answering(decision),
+        )
+        .expect("no stop condition")
+    };
+    let readings = |leaf: &ExecutionLeaf| -> Vec<(String, String)> {
+        leaf.readings()
+            .iter()
+            .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+            .collect()
+    };
+    let pair = OpenPoints::of([
+        OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+        OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+    ])
+    .expect("two points");
+    let functional = definition_of(FUNCTIONAL_TEXT);
+    let equation = definition_of(EQUATION_VALUE_TEXT);
+    for (definition, start, rule, end, owed) in [
+        (&functional, "q{}()", "functional", "g{}()", true),
+        (&equation, "d{}()", "constant-value", "b{}()", false),
+    ] {
+        let end = internal_term(definition, end);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let case = format!("{rule} {mode:?}");
+            let latched = run(
+                definition,
+                start,
+                rule,
+                mode,
+                ProbeDecision::Latch("seen".into()),
+            );
+            let differed = run(
+                definition,
+                start,
+                rule,
+                mode,
+                ProbeDecision::Differs("seen".into()),
+            );
+            let continued = run(definition, start, rule, mode, ProbeDecision::Continue);
+            // The run goes on as under `Continue`: its leaves and facts are the same, the final
+            // leaf's own claim included.
+            assert_eq!(
+                ExecutionResult {
+                    marks: Vec::new(),
+                    ..latched.clone()
+                },
+                continued,
+                "{case}"
+            );
+            let [mark] = latched.marks.as_slice() else {
+                panic!("{case}: one mark, found {:#?}", latched.marks);
+            };
+            let HaltReason::ProbeMark {
+                rule: marked,
+                side: StopSide::After,
+                reason,
+                open,
+            } = &mark.leaf.halt_reason
+            else {
+                panic!("{case}: {:?}", mark.leaf.halt_reason);
+            };
+            assert_eq!((marked.as_str(), reason.as_str()), (rule, "seen"), "{case}");
+            assert_eq!(mark.leaf.pattern.term, end, "{case}");
+            // The mark's leaf is the `Differs` leaf of its point, halt aside, its readings and
+            // its open point included; so is its own leaf among the leaves it lists.
+            let [difference] = differed.leaves.as_slice() else {
+                panic!("{case}: one leaf, found {:#?}", differed.leaves);
+            };
+            assert_eq!(
+                ExecutionLeaf {
+                    halt_reason: HaltReason::ProbeDifference {
+                        rule: rule.to_owned(),
+                        side: StopSide::After,
+                        reason: "seen".into(),
+                        open: open.clone(),
+                    },
+                    ..mark.leaf.clone()
+                },
+                *difference,
+                "{case}"
+            );
+            assert_eq!(mark.leaves.last(), Some(&mark.leaf), "{case}");
+            let read = readings(&mark.leaf);
+            match (owed, mode) {
+                (true, ReadingMode::Default) => {
+                    assert!(
+                        has(&read, FUNCTIONAL_AXIOM) && one_value(&read) && open.is_none(),
+                        "{case}: {read:?} {open:?}"
+                    );
+                }
+                (true, ReadingMode::Strict) => {
+                    assert!(read.is_empty(), "{case}: {read:?}");
+                    assert!(
+                        matches!(
+                            open,
+                            Some(IndeterminateReason::OpenPoint {
+                                rule_id,
+                                points,
+                                at: OpenPointAt::End,
+                            }) if rule_id == "functional" && *points == pair
+                        ),
+                        "{case}: {open:?}"
+                    );
+                }
+                (false, _) => assert!(
+                    !has(&read, FUNCTIONAL_AXIOM) && !one_value(&read) && open.is_none(),
+                    "{case}: {read:?} {open:?}"
+                ),
+            }
+        }
+    }
+}
+
 /// `k` is a constructor selected by t400's test with its one-value sentence written, so its at
 /// most one value rests on t400's `one-value` alone. `a`, `c`, `o`, `t` and `pr` are written
 /// `functional{}()` and no one-value sentence: an application the right side writes of one of

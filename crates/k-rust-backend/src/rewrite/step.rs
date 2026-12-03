@@ -1713,7 +1713,7 @@ pub(crate) fn ask_owed_count(
     (
         // Every caller asks where a claim about a reached state rests on the count (an end: a
         // search's result, bound entry and witness; `execute`'s `end_halt` asks through
-        // [`ask_owed_count_at_end`]), so the stop stands at an end.
+        // [`ask_owed_count_at_end`], for a probe's mark too), so the stop stands at an end.
         stopped.map(|points| IndeterminateReason::OpenPoint {
             rule_id: owed.rule_id.clone(),
             points,
