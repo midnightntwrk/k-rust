@@ -1421,7 +1421,8 @@ reason = "t537 (4) (a8 2026-11-30, stated under both readings of its open point)
 # \top axiom, so c446's \top{R}() [symbol-overload{}(c, e)] held the split (below). The cause is
 # main's own (main before kdbatch4, f306d16dce among it, waived c446 at that same ticket), and
 # lane C446's rule c446-top-axiom-read, which reached main with kdbatch4, removes it; UNSTG7C's merge
-# brings that rule here (re-measured at UNSTG7C).
+# brings that rule here: c446 equals its end again (krust 48414cea98 krun on mac-worker of kdunstg4
+# 8cb982e7c2's kore.k plus answer.ts --expect, UNSTG7C).
 
 # The mutations whose only named killer is one of the controls just waived (MUTATIONS.toml): each
 # mutant decides the unstated fact and answers a plain final, against the end by meaning; not
