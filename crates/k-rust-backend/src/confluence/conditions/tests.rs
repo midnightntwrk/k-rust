@@ -734,6 +734,50 @@ fn a_lone_positive_equals_counts_atoms_not_shared_subterms() {
     }
 }
 
+/// The lone `\not` counts atoms by the same rule as the lone positive `\equals` (a8 2026-12-04,
+/// Q21): its comparison's two sides together name each atom of several elements once, two
+/// distinct atoms ranging independently whatever subterms they share. `\not(h(f(c)) <Int
+/// h(f(c) +Int 1) +Int 1)` beside `h(f(c)) <Int h(f(c) +Int 1)` required true, `f(c)` inside
+/// both atoms, is refuted by the check asking nothing, and records nothing in a default scope.
+/// The contrast, which the check does not refute and a default scope refutes recording
+/// `one-value`: an atom related by a range fact, `\not(maxInt(f(c), g(t)) >=Int f(c))`, holds at
+/// `f(c)` = `g(t)` = all of Int (`max(0, 0) >= 5` is false), though `maxInt(x, y) >= x` of one
+/// valuation refutes it: the range fact relates the two atoms, so `f(c)` counts twice.
+#[test]
+fn a_lone_negative_counts_atoms_not_shared_subterms() {
+    use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let a = "f{}(c{}())";
+    let b = r#"g{}(\dv{SortTok{}}("t"))"#;
+    let plus = |left: &str, right: &str| format!("addInt{{}}({left}, {right})");
+    let ha = format!("h{{}}({a})");
+    let hb = format!("h{{}}({})", plus(a, &int("1")));
+    let shared = vec![
+        not_required(d, "ltInt", &ha, &plus(&hb, &int("1"))),
+        required(d, "ltInt", &ha, &hb, true),
+    ];
+    let related = vec![not_required(
+        d,
+        "geInt",
+        &format!("maxInt{{}}({a}, {b})"),
+        a,
+    )];
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &shared), "a shared subterm");
+    assert!(!contradictory(d, &related), "a related atom");
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &shared), "a shared subterm");
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &related), "a related atom");
+    assert!(scope.readings().contains(&ONE_VALUE));
+}
+
 /// Asserts that `conjuncts(key)` is refuted only where `key` denotes at most one element: not in
 /// the critical-pair check (`ReadingScope::withholding_outside_runs`) at `f(c)`, resting on
 /// kk:t400-ctor-functional's `one-value`, or at `g(t)`, resting on kk:t440-hookless-token-dv's
