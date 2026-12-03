@@ -729,6 +729,15 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
 
+# The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
+# t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
+# (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there
+# as it replaces kore.k's, so by argument (unmeasured, WHOLEINJ2) the twin no longer tells the two
+# apart. Their recorded kills stand (the owner's MUTANTS rule) until kink.lock's re-record; no mutation
+# waiver is written here, since check.py's end-defaults check reads a mutant at kk:t197-overload-ctor
+# for c4532's and c4533's defaults. t407-distinct-taken keeps c4532-t197written-twin-covered-down,
+# which still answers its value {c} (WHOLEINJ2's desk-kc).
+
 [[waiver]]
 check = "mutation"
 mutation = "injguard-written-no-confusion-ignored"
