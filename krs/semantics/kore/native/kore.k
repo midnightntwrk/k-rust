@@ -24812,8 +24812,8 @@ module KORE-NATIVE
   // and exponentFloat is total, so its value is one integer the text does not name (t728 (3), (4)(b);
   // kk:t296-total-silent-hook): the unnamed application, rule t728-exponent-zero-unnamed. Alternative:
   // the reading field, e + 2^(M-1) - 1 at a normal datum and 0 at a zero (t728-field-taken, both
-  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a token keeps its own
-  // ticket (a NaN literal: FLOATNAN, below), a subnormal datum ticketFloatPointUnread, a past-range literal its
+  // rules). A subnormal datum, a NaN and the infinities are not ruled by t728 (its (6)): a token keeps its own
+  // ticket (a NaN literal: FLOATNAN, below), a subnormal datum t825's emin (below), a past-range literal its
   // ticket as at every hook but the four t296 rules name.
   //   FLOATNAN (k-rust-a8's ruling of 2026-11-30): at a NaN literal no sentence states the value: t728
   // (6) lists a NaN as not ruled under either reading (as kk:t825-float-exponent-subnormal (6) does),
@@ -24841,7 +24841,15 @@ module KORE-NATIVE
                fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
                exponentBitsFloat(F))
   rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
-  rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  // A subnormal datum (FLOATSUP, 2026-12-03): nonzero, its leading bit below the normal range. Under
+  // t728's decided exponent the value is the exponent the representation records, and the
+  // representation K describes writes a subnormal datum 0.f x 2^emin, with no leading 1 (1487-1488;
+  // kk:t825-float-exponent-subnormal (2)): t825's point, readings field, exponent-emin and
+  // exponent-leading-bit, decided exponent-emin (registry parameter float-exponent-subnormal). So the
+  // value is emin = 2 - 2^(M-1), the least normal exponent, -1022 at binary64 and -126 at binary32
+  // (rule t825-exponent-subnormal-emin), at every format. Alternatives: field, 0
+  // (t825-field-taken), and exponent-leading-bit, floor(log2 |F|) (t825-exponent-leading-bit-taken).
+  rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))
   // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
   // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
   // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
@@ -25514,7 +25522,18 @@ module KORE-NATIVE
   // total (1607): at such a text t468's point (kk:t405-hook-attribute reason (14)), decided rest, the
   // residual. Alternative: t468's any-member there, the unnamed application (t468-any-member-taken-root).
   rule [t522-root-nan-declared]: fRoot(fNaN(_, _), _) => hDeclSilent
-  rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  // A zero operand and N >= 1 (FLOATSUP, 2026-12-03): the root of 0 is 0, the value both zeros have
+  // (1638), so the one question is which zero, kk:t819-float-root-off-domain's point (readings
+  // operand-sign and exact-value-sign, registry parameter float-root-zero-sign, decided
+  // operand-sign): the root of a zero is the operand itself, the datum of its format with its sign
+  // (rule t819-root-zero-operand-sign; rootFloat(-0.0, 3) is -0.0, rootFloat(0.0f, 2) is 0.0f), at
+  // every format, since the operand is already a datum of it. Alternative: exact-value-sign, the
+  // positive zero of the format whatever the operand's sign (t819-exact-value-sign-taken). A negative
+  // operand and N <= 0 stay ticketFloatPointUnread (t522 (6)).
+  syntax HVal ::= fRootZero(Bool, Float) [function, total, symbol(fRootZero)]   // a zero and N >= 1, F
+  rule fRootBy(false, F, N) => fRootZero(F ==Float 0.0 andBool N >=Int 1, F)
+  rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hFloat(F)
+  rule fRootZero(false, _) => hTicket(ticketFloatPointUnread())
   rule fRootBy(true, F, N) => fRootFar(fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), F, N)
   rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)
   rule fRootFarBy(false, _, F, N) => fRootHost(fBinFmt(F), F, N)

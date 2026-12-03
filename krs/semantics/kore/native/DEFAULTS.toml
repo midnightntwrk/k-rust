@@ -751,10 +751,11 @@ labels = ["KORE-NATIVE.t532-ordinate-first"]
 # FLOATROUND (kore.k, fAtan2By; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): atan2Float at
 # an irrational angle of t532 (3a) (a positive ordinate beside a positive abscissa or the positive
 # zero, one format: the quarter turn and (1.0, 1.0)'s pi/4 among them) is the datum nearest the
-# angle, ties to even. kore.k computes no transcendental value (krust evaluates FLOAT.atan2 nowhere,
-# NOT_EVALUATED, and K has no arctangent), so rule t532-irrational-angle-rounding-unread answers
-# KK-WAVE0-S2-FLOAT-POINT-UNREAD there, as fPart does at logFloat(2.0); the controls' ends are the
-# rounded data under FLOW.toml expectation waivers. Alternative: rest, t532-irrational-angle-rest-taken
+# angle, ties to even. FLOATSUP (2026-12-03, after e1's INTEG11): at binary64 kore.k takes that datum
+# from the host's atan2Float, ordinate first (rule t532-irrational-angle-nearest-even, kept where it is
+# a normal number, fNear); at another format, where the host computes no datum, rule
+# t532-irrational-angle-rounding-unread answers KK-WAVE0-S2-FLOAT-POINT-UNREAD as fPart does at
+# logFloat(2.0). Alternative: rest, t532-irrational-angle-rest-taken
 # (the text's declaration, hDeclSilent), killed by value by native/controls/c4270-floatround-atan2-one-one
 # and c3937-floatnan3-atan2-quarter-turn-total.
 [[default]]
@@ -762,20 +763,21 @@ entry = "kk:t532-float-atan2"
 parameter = "float-atan2-irrational-rounding"
 point = "irrational-angle"
 reading = "kk:t532-float-atan2/irrational-angle#nearest-even"
-labels = ["KORE-NATIVE.t532-irrational-angle-rounding-unread"]
+labels = ["KORE-NATIVE.t532-irrational-angle-nearest-even"]
 
 # FLOATROUND (kore.k, fTotAt; k-rust-a8's FLOAT-rounding ruling of 2026-12-02 02:00): expFloat,
 # sinFloat, cosFloat and atanFloat at a finite nonzero datum (kk:t725-float-exp-sin-cos-atan (4))
-# are the datum nearest the real value, ties to even. kore.k computes no transcendental value, so
-# rule t725-nonzero-rounding-unread answers KK-WAVE0-S2-FLOAT-POINT-UNREAD there, as at
-# logFloat(2.0), under FLOW.toml expectation waivers. Alternative: unnamed, t725-unnamed-taken (the
+# are the datum nearest the real value, ties to even. FLOATSUP (2026-12-03, after e1's INTEG11): at
+# binary64 (t725 (8)) kore.k takes that datum from the host's hook (rule t725-nonzero-nearest-even,
+# kept where it is a normal number, fNear); at another format rule t725-nonzero-rounding-unread
+# answers KK-WAVE0-S2-FLOAT-POINT-UNREAD, as at logFloat(2.0). Alternative: unnamed, t725-unnamed-taken (the
 # text's declaration, hDeclSilent), killed by value by native/controls/c4266-floatround-exp-one
 # (c4267-c4269 likewise) and c3938-floatnan4-exp-number-not-total.
 [[default]]
 entry = "kk:t725-float-exp-sin-cos-atan"
 parameter = "float-exp-sin-cos-atan-rounding"
 reading = "kk:t725-float-exp-sin-cos-atan#nearest-even"
-labels = ["KORE-NATIVE.t725-nonzero-rounding-unread"]
+labels = ["KORE-NATIVE.t725-nonzero-nearest-even"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,

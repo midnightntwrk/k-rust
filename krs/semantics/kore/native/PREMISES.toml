@@ -1172,3 +1172,6 @@ t837-nan-no-value-taken-pow = ["defaults"]
 t824-unnamed-or-none-taken = ["defaults"]
 t825-field-taken = ["defaults"]
 t825-exponent-leading-bit-taken = ["defaults"]
+# FLOATSUP (kore.k section 15, fRootZero): t819's exact-value-sign at rootFloat of a zero, against
+# the decided operand-sign.
+t819-exact-value-sign-taken = ["defaults"]

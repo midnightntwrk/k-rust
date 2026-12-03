@@ -7672,13 +7672,23 @@ id = "t825-field-taken"
 misunderstanding = "kk:t825-float-exponent-subnormal's reading field is taken: exponentFloat at a subnormal datum is the integer its exponent bits spell, the all-zeros code, 0 (exponentFloat(4.9406564584124654e-324) = exponentFloat(1.0e-45f) = 0), against the entry's decided default exponent-emin (parameter float-exponent-subnormal, decided by KCore; no DEFAULTS.toml row cites it yet): the exponent the representation records, emin, -1022 at binary64 and -126 at binary32. The edit is at fExpoAt's ticket rule (kore.k, FLOATREST), reached exactly at a nonzero finite datum whose leading bit lies below emin, a subnormal datum. No killer yet: kore.k answers ticketFloatPointUnread at every subnormal datum (the reading is behind that ticket), and no control states exponentFloat at one; a control at exponentFloat(4.9406564584124654e-324), end {c(-1022)} under the default, would kill it once kore.k writes emin there (no killer named, not run; MUTFLOAT, 2026-12-03)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())'''
-  replace = '''rule fExpoAt(false, _, _) => hInt(0)'''
+  find = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))'''
+  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, _) => hInt(0)'''
 
 [[mutation]]
 id = "t825-exponent-leading-bit-taken"
 misunderstanding = "kk:t825-float-exponent-subnormal's reading exponent-leading-bit is taken: exponentFloat at a subnormal datum of value v is floor(log2 |v|), the position of its leading 1 bit (-1074 at 2^-1074, -1023 at 2^-1023, -149 at binary32's 2^-149), against the entry's decided default exponent-emin (parameter float-exponent-subnormal, decided by KCore; no DEFAULTS.toml row cites it yet): emin, -1022 at binary64 and -126 at binary32, the exponent the representation 0.f x 2^emin records. The edit is at fExpoAt's ticket rule (kore.k, FLOATREST), whose second argument is fE2's greatest K with 2^K <= |F| from the format's least bit up, that leading-bit position. No killer yet: kore.k answers ticketFloatPointUnread at every subnormal datum (the reading is behind that ticket), and no control states exponentFloat at one; a control at exponentFloat(4.9406564584124654e-324), end {c(-1022)} under the default, would kill it once kore.k writes emin there (no killer named, not run; MUTFLOAT, 2026-12-03)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())'''
-  replace = '''rule fExpoAt(false, E, _) => hInt(E)'''
+  find = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, _, M) => hInt(2 -Int 2 ^Int (M -Int 1))'''
+  replace = '''rule [t825-exponent-subnormal-emin]: fExpoAt(false, E, _) => hInt(E)'''
+
+# FLOATSUP (2026-12-03): t819's exact-value-sign at rootFloat of a zero, against the decided
+# operand-sign (rule t819-root-zero-operand-sign, kore.k fRootZero).
+[[mutation]]
+id = "t819-exact-value-sign-taken"
+misunderstanding = "kk:t819-float-root-off-domain's reading exact-value-sign is taken: rootFloat at a zero operand and N >= 1 is the exact real 0 brought into the operand's format, the positive zero whatever the operand's sign, against the registry's decided default operand-sign (parameter float-root-zero-sign, decided by KCore): the root of a zero is the operand itself, so rootFloat(-0.0, 3) is -0.0. The edit is at rule t819-root-zero-operand-sign (kore.k, fRootZero), which then writes the positive zero of the operand's format. native/controls/c4431-floatsup-t819-root-negative-zero kills it by value: the end {c(-0.0p53x11)}; taken, {c(0.0p53x11)} (measurement pending: FLOATSUP)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hFloat(F)'''
+  replace = '''rule [t819-root-zero-operand-sign]: fRootZero(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''

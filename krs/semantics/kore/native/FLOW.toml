@@ -346,23 +346,11 @@ reason = "cap(Y) denotes \\exists Y'. Y, Y's element, so the axiom is c => Y wit
 # declaration readings t725-total-declared and t532-quarter-turn-declared), whose datum it cannot
 # compute (krust evaluates none of these hooks, NOT_EVALUATED, and K has no transcendental
 # function), so it answers the ticket of the FLOAT points it does not read, as at logFloat(2.0).
-# `reaches` is that ticket, by krust 48414cea98 krun of kore.k at kdfloatround (FLOATROUND2) and
-# answer.ts. The waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3938-floatnan4-exp-number-not-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t725 (4), (6) under the decided nearest-even, carried to a text that does not declare ex total by k-rust-a8's FLOAT-rounding ruling: ex(1.0) is e rounded to binary64, so c(ex(1.0)) => d gives {d}; kore.k routes the point to nearest-even (rule t725-nonzero-rounding-unread) and cannot compute the datum, so it answers the ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3937-floatnan3-atan2-quarter-turn-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t532-float-atan2"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "t532 (3a) under the decided ordinate-first and nearest-even: at2(1.0, 0.0) is pi/2 rounded to binary64, so the end is {c(1.5707963267948965579989817342720925807952880859375p53x11)}; kore.k routes the quarter turn to nearest-even (rule t532-irrational-angle-rounding-unread) and cannot compute the datum, so it answers the ticket"
+# FLOATSUP (2026-12-03, after e1's INTEG11): krust evaluates exp, sin, cos, atan and atan2 at the
+# nearest datum, and kore.k takes the host's datum at binary64 (rules t725-nonzero-nearest-even and
+# t532-irrational-angle-nearest-even), so c3938 and c3937 equal their default ends (krust at main
+# f9e2574b24 krun of kore.k at kdfloatsup 76d7e3f097, desktop, answer.ts --expect): their waivers
+# are gone.
 
 # KDRENAME3: c3624 pinned an equation's priority string with an escape at the rule attribute's
 # ticket, KK-WAVE0-S2-ATTR. Since lane SINGLESA kore.k decodes the literal once and reads its string
@@ -1218,53 +1206,19 @@ reason = "t537 makes Rat2Float the one float of the format nearest the rational,
 # waivers go when krust evaluates the hooks correctly rounded and kore.k applies them.
 # (c4271's waiver is gone since FLOATROUND2: isNaN reads an unnamed-datum NaN result back as the NaN of
 # its format, rule t141-isnan-unnamed-nan-true, and c4271 reaches its end.)
+# FLOATSUP (2026-12-03, after e1's INTEG11): krust evaluates exp, sin, cos, atan and atan2 at the
+# nearest datum, and kore.k takes it at binary64 (rules t725-nonzero-nearest-even,
+# t532-irrational-angle-nearest-even): c4266-c4270 equal their default ends (krust at main f9e2574b24
+# krun of kore.k at kdfloatsup 76d7e3f097, desktop, answer.ts --expect), and their waivers are gone.
+# c4265's stays: krust still evaluates no FLOAT.log (crates/k-rust-backend/src/builtin/evaluated.rs,
+# NOT_EVALUATED), so kore.k still answers the point ticket there (same run).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4265-floatround-log-two/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t824-float-log-tan-asin-acos-operands"
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "ln 2 is irrational and t824's decided nearest-even gives the datum nearest it: the default end is c(0.69314718055994528622676398299518041312694549560546875p53x11); kore.k computes no logarithm and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4266-floatround-exp-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "e is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(2.718281828459045090795598298427648842334747314453125p53x11); kore.k computes no exponential and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4267-floatround-sin-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "sin 1 is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(0.8414709848078965048756572286947630345821380615234375p53x11); kore.k computes no sine and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4268-floatround-cos-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "cos 1 is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(0.540302305868139765010482733487151563167572021484375p53x11); kore.k computes no cosine and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4269-floatround-atan-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t725-float-exp-sin-cos-atan"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "arctan 1 = pi/4 is irrational and t725's decided nearest-even gives the datum nearest it: the default end is c(0.78539816339744827899949086713604629039764404296875p53x11); kore.k computes no arctangent and answers the point ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4270-floatround-atan2-one-one/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-POINT-UNREAD\\\"\",\"String\"))" } }] }
-cites = "kk:t532-float-atan2"
-ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
-reason = "atan2Float(1.0, 1.0) is pi/4 under either order, irrational, and t532's decided nearest-even at irrational-angle gives the datum nearest it: the default end is c(0.78539816339744827899949086713604629039764404296875p53x11); kore.k computes no arctangent and answers the point ticket"
+reason = "ln 2 is irrational and t824's decided nearest-even gives the datum nearest it: the default end is c(0.69314718055994528622676398299518041312694549560546875p53x11); kore.k computes no logarithm (krust evaluates no FLOAT.log) and answers the point ticket"
 
 # e5-entries3 (2026-12-01): t839's end by meaning, {b} (its [ruling.kore].end); kore.k answers the
 # unbound-variable ticket at the right-only variable (kink's probe at ce0083548d). The waiver goes when
