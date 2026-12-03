@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4536-t197written-twin-ovldown-inj2 (README.md,
+# "Controls"; T197WRITTEN2: c4136-keysorder6-ovldown-inj2's twin without kore.txt:78's no-confusion):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings. Written
+# by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4536-T197WRITTEN-TWIN-OVLDOWN-INJ2"
+argument = '''
+The text (a bare :N is a line of c4536-t197written-twin-ovldown-inj2.kore): c4136's, less the
+no-confusion of sumEE and sumEI (c4136's :27, kore.txt:78's form). inj2 (:6) before inj (:7), both
+with sortInjection{}(); sumEE at (SortE, SortE) and sumEI at (SortE, SortV); inj2's one-value sentence
+at (SortV, SortE) (:17); sumEI's one-value sentence (:23); sumEE and c apart (:26); the overload axiom
+sumEE(K0, inj(K1)) = sumEI(K0, K1) written with inj (:29); r = sumEI(X, Y) => c (:31). The start is
+sumEE(a, inj2(v)): the general production with inj2's term at its covered position.
+No written sentence states sumEE and sumEI apart, so kk:t197-overload-ctor's and
+kk:t407-overload-uncovered's readings bear (e5's scope rule, a8 2026-12-03); kore.k's whole-text check
+of a written no-confusion is not met.
+The default end. As at c4136: under the decided readings :29 makes sumEE(K0, inj(K1)) the element
+sumEI(K0, K1), and sumEE's terms at uncovered arguments apart from sumEI's. :29 states that of inj's
+terms only (t841 [ruling] (2), (6)), so the start is some sumEI term exactly where inj2(v) shares an
+element with some inj(y), unstated (t841 point (3)): the end is kk:t423-unstated-fact-conditional-end's,
+the start final where it is no instance of \exists X Y. sumEI(X, Y), and c final where it is one (c and
+sumEI apart under kk:t396-ctor-attribute-alone's default constructors-unless-equated: sumEI heads no
+equation's left side).
+The strict end. Under distinct the start is apart from every sumEI term; under distinct or as-written
+the members share no element at covered arguments, and :29, written, with :23 makes sumEE(e, inj(i))
+the non-empty set sumEI(e, i): no model. So the strict end is open on both points, as c4136's was
+before T197WRITTEN. This twin carries c4136's reach of ovlDown and rule
+[t841-other-injection-unstated] (ovlOtherInj) under rule [t197-overload-equal-down].
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = [
+  '''\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \not{SortE{}}(\exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEI{}(X:SortE{}, Y:SortV{})))))''',
+  '''\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEI{}(X:SortE{}, Y:SortV{}))))))''',
+]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

@@ -3290,7 +3290,10 @@ module KORE-NATIVE
   rule ovlConfAt(facts(Fu, Di, In, At, Sy), \equals { S:KoreSort , R:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) ,
                   `kore'App`(P:KoreSymbolId, .KoreSorts, Ks:KorePatterns) ), L, B:Bool)
     => ovlAxiom(facts(Fu, Di, In, At, Sy), \equals { S , R } ( `kore'App`(Q, .KoreSorts, As) , `kore'App`(P, .KoreSorts, Ks) ), L)
-       andBool dpair(Q, P) in Di andBool (P in Fu) ==Bool B
+       andBool dpair(Q, P) in Di andBool ((P in Fu) ==Bool B)
+  // ==Bool binds looser than andBool (domains.md's BOOL priorities): unbracketed, the conjunction
+  // above would be compared with B, and at B = false every \equals of two applications that is no
+  // written overload pair would count (c113 and c640 answered KK-WHOLETEXT-OVL-NOCONF so).
   rule ovlConfAt(_, _, _, _) => false [owise]
 
   // A constructor overloading a function (kk:t330-ovl-fun-ctor, KCore's registry row

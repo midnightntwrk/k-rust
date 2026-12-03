@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c4533-t197written-twin-uncovered (README.md,
+# "Controls"; T197WRITTEN2: c381-ovl-uncovered-ticket's twin without kore.txt:78's no-confusion): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4533-T197WRITTEN-TWIN-UNCOVERED"
+argument = '''
+The text (a bare :N is a line of c4533-t197written-twin-uncovered.kore): c381-ovl-uncovered-ticket's,
+less the no-confusion of sumEE and sumEI (c381's :21, kore.txt:78's form). sumEE at (SortE, SortE)
+(:10) and sumEI at (SortE, SortV) (:12); sumEI's one-value sentence (:18); a and c apart (:19); the
+overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) with symbol-overload{}(sumEE(), sumEI()) (:22);
+r = sumEI(E, I) => c (:24). The start is sumEE(a, a).
+No written sentence states sumEE and sumEI apart, so kk:t197-overload-ctor's and
+kk:t407-overload-uncovered's readings bear (e5's scope rule, a8 2026-12-03); kore.k's whole-text check
+of a written no-confusion is not met.
+The default end. The start is at an argument the overload does not cover: a carries constructor{}(),
+no overload attribute names it, and SortE is not below SortV, so a shares no element with any
+inj{SortV{}, SortE{}}(i) (kk:t401-inj-ctor-distinct (1)). The registry's policy meet-closed-family
+(row overload-uncovered-arguments) picks overload-equal at this meet-closed family (the meet of
+(SortE, SortV) and (SortE, SortE) is sumEI's own), under which sumEE(a, a) shares no element with any
+sumEI term: r does not apply, and the start is final: the finals {sumEE(a, a)}. :22 equates only at
+covered arguments and says nothing at a.
+The strict end. Under t407's overload-equal-covered-only nothing is stated of sumEE(a, a) against
+sumEI's terms, so whether r applies is not determined. Under distinct or as-written (readings of both
+entries) the members share no element at covered arguments too, and :22, written, with :18 makes
+sumEE(e, inj(i)) the non-empty set sumEI(e, i): no model. So the strict end is open on both points
+(c381's was open on t407 alone; with no written no-confusion, t197's alternatives give no model here
+as well), and the default end is {sumEE(a, a)} under their decided readings. This twin carries c381's
+killing of the t407 mutants at uncovered arguments (rule [t407-overload-equal-uncovered]).
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ["LblsumEE{}(Lbla{}(), Lbla{}())"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
