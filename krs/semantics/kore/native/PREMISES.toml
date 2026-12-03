@@ -889,6 +889,10 @@ t35-set-void-named-t340-taken = ["hooks"]
 t35-set-overlap-defined-taken = ["hooks"]
 t35-set-void-void-fails-taken = ["hooks"]
 t34-set-values-order-taken = ["hooks"]
+# ITEINST2: KEQUAL.ite's sentences decided against the conditional (kk:t336-ite-own-hook (4),
+# kk:t30-hooks-strict, kk:t340-hook-eq-values).
+t336-ite-sentence-unchecked-taken = ["hooks"]
+t336-ite-untaken-branch-unguarded = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
@@ -1052,6 +1056,13 @@ t841-inj-ctor-apart-any-injection-taken = ["conventions"]
 t841-inj-inj-apart-any-injection-taken = ["conventions"]
 t841-range-key-non-int-any-injection-taken = ["conventions"]
 t841-range-key-int-any-injection-taken = ["conventions"]
+forcedeq-meet-dropped = ["ml-meaning"]
+forcedeq-written-dropped = ["ml-meaning"]
+forcedeq-pigeonhole-dropped = ["ml-meaning"]
+forcedeq-nojunk-one-dropped = ["ml-meaning"]
+forcedeq-congruence-dropped = ["ml-meaning"]
+forcedeq-meet-definedness-dropped = ["ml-meaning"]
+forcedeq-consistency-dropped = ["ml-meaning"]
 # HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (json2string-object-non-entry); killed by c1532.
 t834-syntax-taken = ["defaults"]

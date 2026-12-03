@@ -992,6 +992,7 @@ impl AdaptedLeaf {
                         parameters,
                         rule: None,
                         term: None,
+                        at: None,
                     }),
                 )
             }
@@ -4743,6 +4744,7 @@ mod tests {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             })
         );
         assert_eq!(
@@ -4819,6 +4821,7 @@ mod tests {
                 ]),
                 rule: None,
                 term: None,
+                at: None,
             })
         );
         // The contrast: the same leaf with one of the two readings decided names the other alone.
@@ -4834,6 +4837,7 @@ mod tests {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             })
         );
     }

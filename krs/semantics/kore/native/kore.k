@@ -5045,6 +5045,18 @@ module KORE-NATIVE
   // with an operand headed by a symbol hooked RANGEMAP.choice (rmChHead), and one symbol has one hook.
   // The second guard's notBool rmElemPair states that, so the pair is refuted as written; it removes
   // no pair rmChPair admits.
+  // A forced equality (FORCEDEQ, section 5, "forced equalities", after the carrier bound's check): L and T, two ground terms of plain
+  // symbols, are one set in every model of the text (forcedRecord's sources, each argued at its
+  // rule). Every element of T is then L's, the empty valuation (L is ground). The guard keeps the
+  // step's definedness: T has exactly one value (valuesIn, each symbol's one-value fact), so T is not
+  // the empty set and the step's fact "T is L's element" is not vacuous (k-rust-a8's ruling G1b of
+  // 2026-12-02: a true \equals(T, L) makes T meet L only with the set non-empty). The pair is
+  // recorded only where the matcher without it finds the two not apart (fcConsistent), and it is
+  // apart from the collection, buffer and range-map rules above, which read hooked symbols, which no
+  // recorded term holds; it is tried before them (priority 28) and decides only where the pair is
+  // recorded.
+  rule [forcedeq-meet]: match(facts(Fu, Di, In, At, Sy), L:KorePattern, T:KorePattern) => matched(.Map)
+    requires forcedEq(L, T) in Di:Set andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy [priority(28)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
@@ -6032,6 +6044,7 @@ module KORE-NATIVE
        wholeJoin(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy),
        wholeJoin(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()),
        wholeJoin(wholeIf(hbFalseText(Cx), hookEqValues()),
+       wholeJoin(wholeIf(iteFalseText(St, At, Sy), hookEqValues()),
        wholeJoin(wholeIf(hbVoidText(Cx), setOverlapEntry()),
        wholeJoin(wholeIf(hbDivText(Cx), intDivEntry()),
        wholeJoin(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()),
@@ -6041,7 +6054,7 @@ module KORE-NATIVE
        wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
        wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
-                 wholeIf(cbNoModel(Sy, St), cbBoundEntry()))))))))))))))
+                 wholeIf(cbNoModel(Sy, St), cbBoundEntry())))))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
@@ -6393,6 +6406,201 @@ module KORE-NATIVE
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List) => ListItem(E) cbPick(Ap, C, L)
     requires cbAp(C, E) in Ap:Set
   rule cbPick(Ap:Set, C:KoreSymbolId, ListItem(_) L:List) => cbPick(Ap, C, L) [owise]
+
+  // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
+  // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,
+  // a no-junk sentence taken as the carrier). Two ground terms the text makes one set in every model,
+  // though no sentence writes them equal by name, are recorded in the facts (forcedEq, both ways, in
+  // the apart Set, as ovlPair is) once, when the context is built (ctxRead, section 6), and the
+  // matcher reads them by membership (rule forcedeq-meet, section 4). Each source below holds in
+  // every model of the text; the argument is at its rule. They are read from written sentences
+  // (<stated>, the theory after the errata filter; a sentence with simplification{}() is a claim and
+  // states nothing, kk:t217-simp-ens), never from <rules>.
+  //   (a) A written ground equality \equals{S, R}(A, B), A and B applications all the way down of
+  //       symbols that carry no hook, at sort arguments with no sort variable (fcPlain): \equals
+  //       denotes the whole carrier where its operands denote one set and nothing elsewhere
+  //       (introduction-to-matching-logic.tex:880-885), and an axiom holds where it denotes the whole
+  //       carrier, so A and B are one set in every model (rule forcedeq-written). The bare form only;
+  //       \implies(\top, ..) and \and(\equals, \top) are not read here.
+  //   (b) A written carrier bound (rule forcedeq-pigeonhole): the bound sentence t842's check reads
+  //       (cbBound's form, read by the same cbBodyOk) makes the carrier of D at most n elements
+  //       (kk:t842-carrier-bound-nomodel reason (4)(i)). Let C and E be two of cbHeads' nullary
+  //       symbols at D, each with a written one-value sentence, whose at-least part gives it an
+  //       element (tex:960-964), not written apart, and let X be n - 1 of cbHeads' symbols each
+  //       written apart from C and from E and pairwise apart (cbAparts; the largest such set is
+  //       cbBest's exact maximum over the symbols apart from both, fcCommon). Then X with C is n
+  //       non-empty pairwise disjoint subsets of a carrier of at most n elements: each is one
+  //       element and together they are all of D. E is non-empty and shares no element with any of
+  //       X, so E lies within C, one element: E and C are one set. Only the at-least parts and
+  //       written apartness are read, so this holds under each reading of kk:t400-ctor-functional,
+  //       as t842's check does; no default is read. The test is symmetric in C and E and a maximum,
+  //       so it reads no visit order. Where C and E are written apart, X with both is n + 1 apart
+  //       symbols and t842's check has answered nomodel before this is read. At n = 1, X is empty:
+  //       any two such symbols at D are one.
+  //   (c) A one-element no-junk sentence (rule forcedeq-nojunk-one): \or{D}(c{}(), \bottom{D}()), the
+  //       form rule t192-nojunk-one-collapse reads, denotes c's set at every valuation, and holds
+  //       only where c's set is all of D (kk:t192-sort-no-constructor (3)); where c has exactly one
+  //       value (oneValueWhy: its at-most part, which at a symbol kk:t400-ctor-functional's test
+  //       selects is its default one-value only, as at t192-nojunk-one-collapse), D has exactly one
+  //       element. A nullary symbol e at D with a value (valuedAt: the at-least part) is a non-empty
+  //       subset of D, so e and c are one set.
+  //   Congruence (rule forcedeq-congruence): one set is an equivalence, and a symbol's application
+  //   to a set is the union of its applications at the set's elements (tex:704-715, the pointwise
+  //   extension), so f(s1, .., sn) and f(t1, .., tn) at one sort arguments are one set wherever each
+  //   si and ti are. The closure is taken over the terms the seeds hold and their subterms (fcTerms),
+  //   round by round, each round reading only the previous round's Set, until a round adds nothing:
+  //   the least congruence holding the seeds on those terms, the same Set whatever order the terms
+  //   are listed in.
+  //   Consistency (fcConsistent): where the closure makes two terms one that the matcher, without
+  //   it, finds apart, the text has no model under the facts kore.k reads; nothing is recorded then,
+  //   and the run goes on as before (the split gate's ticket), never to a value.
+  // Not read: equalities under a premise or with variables, terms holding a hooked symbol or a \dv,
+  // a no-junk sentence of two generators or more, t842's class (ii), an apartness not written.
+  syntax DPair ::= forcedEq(KorePattern, KorePattern) [symbol(forcedEq)]
+  syntax FcPair ::= fcPair(KorePattern, KorePattern)  [symbol(fcPair)]
+  syntax Facts ::= forcedRecord(Facts, List)                    [function, total, symbol(forcedRecord)]   // the facts, the stated sentences
+                 | forcedWith(Facts, List)                      [function, total, symbol(forcedWith)]     // .., the seeds
+                 | forcedTerms(Facts, List, Set)                [function, total, symbol(forcedTerms)]    // .., the terms, the seeds as pairs
+                 | forcedPut(Bool, Facts, Set)                  [function, total, symbol(forcedPut)]
+  syntax List ::= fcSeeds(Facts, List)                          [function, total, symbol(fcSeeds)]
+                | fcWritten(Facts, List)                        [function, total, symbol(fcWritten)]
+                | fcBounds(Map, List, List)                     [function, total, symbol(fcBounds)]       // the symbols, all stated, those to scan
+                | fcPeel(Map, List, KorePattern, List, KoreSort, Int, Bool) [function, total, symbol(fcPeel)]   // as cbBound
+                | fcPigeon(Bool, Set, List, Int)                [function, total, symbol(fcPigeon)]       // .., the apart pairs, the heads, n
+                | fcPigeonOf(Set, List, List, Int)              [function, total, symbol(fcPigeonOf)]
+                | fcPigeonWith(Set, List, KoreSymbolId, List, Int) [function, total, symbol(fcPigeonWith)]
+                | fcCommon(Set, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(fcCommon)]
+                | fcNj(Facts, List)                             [function, total, symbol(fcNj)]
+                | fcNjSort(Facts, KoreSort, List)               [function, total, symbol(fcNjSort)]       // .., D, the generators
+                | fcNjWith(Facts, KoreSort, KoreSymbolId, List) [function, total, symbol(fcNjWith)]
+                | fcNullPair(Bool, KoreSymbolId, KoreSymbolId)  [function, total, symbol(fcNullPair)]
+                | fcPairIf(Bool, KorePattern, KorePattern)      [function, total, symbol(fcPairIf)]
+                | fcTerms(List, List)                           [function, total, symbol(fcTerms)]        // the seeds, the terms so far
+                | fcAddSub(KorePattern, List)                   [function, total, symbol(fcAddSub)]
+                | fcAddSubs(KorePatterns, List)                 [function, total, symbol(fcAddSubs)]
+  syntax Set ::= fcSeedSet(List)                                [function, total, symbol(fcSeedSet)]
+               | fcClose(List, Set)                             [function, total, symbol(fcClose)]        // the terms, the pairs
+               | fcCloseAt(List, Set, Set)                      [function, total, symbol(fcCloseAt)]
+               | fcRound(List, List, Set, Set)                  [function, total, symbol(fcRound)]        // the terms, those left, the round's pairs, the pairs so far
+               | fcRoundA(List, KorePattern, List, Set, Set)    [function, total, symbol(fcRoundA)]
+  syntax Bool ::= fcPlain(Facts, KorePattern)                   [function, total, symbol(fcPlain)]
+                | fcPlainAll(Facts, KorePatterns)               [function, total, symbol(fcPlainAll)]
+                | fcOne(List, KorePattern, KorePattern, Set)    [function, total, symbol(fcOne)]          // the terms, A, B, the round's pairs
+                | fcTrans(KorePattern, KorePattern, List, Set)  [function, total, symbol(fcTrans)]
+                | fcCong(KorePattern, KorePattern, Set)         [function, total, symbol(fcCong)]
+                | fcArgs(KorePatterns, KorePatterns, Set)       [function, total, symbol(fcArgs)]
+                | fcConsistent(Facts, List, List, Set)          [function, total, symbol(fcConsistent)]   // .., the terms, those left, the pairs
+                | fcConsistentA(Facts, KorePattern, List, Set)  [function, total, symbol(fcConsistentA)]
+  rule forcedRecord(Fa, St) => forcedWith(Fa, fcSeeds(Fa, St))
+  rule forcedWith(Fa, .List) => Fa
+  rule forcedWith(Fa, Seeds:List) => forcedTerms(Fa, fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
+  rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(fcConsistent(Fa, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))
+  rule forcedPut(true, facts(Fu, Di, In, At, Sy), R:Set) => facts(Fu, Di |Set R, In, At, Sy)
+  rule forcedPut(_, Fa, _) => Fa [owise]
+  rule fcSeeds(Fa, St) => fcWritten(Fa, St) fcBounds(cxSyOf(Fa), St, St) fcNj(Fa, St)
+  // (a): a written ground equality of plain terms
+  rule fcWritten(_, .List) => .List
+  rule [forcedeq-written]: fcWritten(Fa, ListItem(stated(_, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ), As:List)) L)
+    => fcPairIf(A =/=K B andBool fcPlain(Fa, A) andBool fcPlain(Fa, B), A, B) fcWritten(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule fcWritten(Fa, ListItem(_) L) => fcWritten(Fa, L) [owise]
+  rule fcPlain(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => hookOf(cxAtOf(Fa), F) ==String "" andBool sortVarsIn(sortList(Ss)) ==K .Set andBool fcPlainAll(Fa, Ps)
+    requires F in_keys(cxSyOf(Fa))
+  rule fcPlain(_, _) => false [owise]
+  rule fcPlainAll(_, .KorePatterns) => true
+  rule fcPlainAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => fcPlain(Fa, P) andBool fcPlainAll(Fa, Ps)
+  rule fcPairIf(true, A:KorePattern, B:KorePattern) => ListItem(fcPair(A, B))
+  rule fcPairIf(false, _, _) => .List
+  rule fcNullPair(B:Bool, C:KoreSymbolId, E:KoreSymbolId)
+    => fcPairIf(B, `kore'App`(C, .KoreSorts, .KorePatterns), `kore'App`(E, .KoreSorts, .KorePatterns))
+  // (b): the bound sentence, read as cbBound reads it, then the pigeonhole at each pair of heads
+  rule fcBounds(_, _, .List) => .List
+  rule fcBounds(Sy, St, ListItem(stated(_, \forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, D:KoreSort) , B:KorePattern ), As:List)) L)
+    => fcPeel(Sy, St, B, ListItem(X), D, 1, true) fcBounds(Sy, St, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule fcBounds(Sy, St, ListItem(_) L) => fcBounds(Sy, St, L) [owise]
+  rule fcPeel(Sy, St, \forall { _:KoreSort } ( `kore'ElemVar`(X:KoreId, E:KoreSort) , B:KorePattern ), Ns:List, D:KoreSort, M:Int, Ok:Bool)
+    => fcPeel(Sy, St, B, Ns ListItem(X), D, M +Int 1, Ok andBool E ==K D andBool notBool (X in Ns:List))
+  rule fcPeel(Sy, St, B:KorePattern, Ns:List, D:KoreSort, M:Int, Ok:Bool)
+    => fcPigeon(Ok andBool M >=Int 2 andBool cbBodyOk(cbDisj(B), Ns, D, M), cbAparts(D, St), cbHeads(Sy, D, St), M -Int 1)
+    [owise]
+  rule fcPigeon(true, Ap:Set, Hs:List, N:Int) => fcPigeonOf(Ap, Hs, Hs, N)
+  rule fcPigeon(false, _, _, _) => .List
+  rule fcPigeonOf(_, _, .List, _) => .List
+  rule fcPigeonOf(Ap:Set, Hs:List, ListItem(C:KoreSymbolId) L:List, N:Int) => fcPigeonWith(Ap, Hs, C, Hs, N) fcPigeonOf(Ap, Hs, L, N)
+  rule fcPigeonOf(Ap:Set, Hs:List, ListItem(_) L:List, N:Int) => fcPigeonOf(Ap, Hs, L, N) [owise]
+  rule fcPigeonWith(_, _, _, .List, _) => .List
+  rule [forcedeq-pigeonhole]: fcPigeonWith(Ap:Set, Hs:List, C:KoreSymbolId, ListItem(E:KoreSymbolId) L:List, N:Int)
+    => fcNullPair(C =/=K E andBool notBool (cbAp(C, E) in Ap:Set) andBool cbBest(Ap, fcCommon(Ap, C, E, Hs), 0, 0, N -Int 1) >=Int N -Int 1, C, E)
+       fcPigeonWith(Ap, Hs, C, L, N)
+  rule fcPigeonWith(Ap:Set, Hs:List, C:KoreSymbolId, ListItem(_) L:List, N:Int) => fcPigeonWith(Ap, Hs, C, L, N) [owise]
+  // the heads written apart from both C and E, in cbHeads' order
+  rule fcCommon(_, _, _, .List) => .List
+  rule fcCommon(Ap:Set, C:KoreSymbolId, E:KoreSymbolId, ListItem(H:KoreSymbolId) L:List)
+    => #if cbAp(C, H) in Ap:Set andBool cbAp(E, H) in Ap:Set #then ListItem(H) #else .List #fi fcCommon(Ap, C, E, L)
+  rule fcCommon(Ap:Set, C:KoreSymbolId, E:KoreSymbolId, ListItem(_) L:List) => fcCommon(Ap, C, E, L) [owise]
+  // (c): a no-junk sentence of one generator c with exactly one value, then each valued nullary
+  // symbol at D, in the text's order (symIds; the pairs are a Set, so the order is not read)
+  rule fcNj(_, .List) => .List
+  rule fcNj(Fa, ListItem(stated(_, \or { D:KoreSort } ( Ds:KorePatterns ), As:List)) L)
+    => fcNjSort(Fa, D, njOneGens(Ds)) fcNj(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool sortVarsOf(D) ==K .Set
+  rule fcNj(Fa, ListItem(_) L) => fcNj(Fa, L) [owise]
+  rule [forcedeq-nojunk-one]: fcNjSort(Fa, D:KoreSort, ListItem(`kore'App`(C:KoreSymbolId, .KoreSorts, .KorePatterns)))
+    => fcNjWith(Fa, D, C, symIds(cxAtOf(Fa)))
+    requires oneValueWhy(Fa, C) ==K noWhy
+  rule fcNjSort(_, _, _) => .List [owise]
+  rule fcNjWith(_, _, _, .List) => .List
+  rule fcNjWith(Fa, D:KoreSort, C:KoreSymbolId, ListItem(E:KoreSymbolId) L)
+    => fcNullPair(E =/=K C andBool cbNullaryAt(cxSyOf(Fa), E, D) andBool valuedAt(Fa, E), C, E) fcNjWith(Fa, D, C, L)
+  rule fcNjWith(Fa, D:KoreSort, C:KoreSymbolId, ListItem(_) L) => fcNjWith(Fa, D, C, L) [owise]
+  // the terms: each seed's two sides and their subterms, once each, in the seeds' order
+  rule fcTerms(.List, U:List) => U
+  rule fcTerms(ListItem(fcPair(A:KorePattern, B:KorePattern)) L, U:List) => fcTerms(L, fcAddSub(B, fcAddSub(A, U)))
+  rule fcTerms(ListItem(_) L, U:List) => fcTerms(L, U) [owise]
+  rule fcAddSub(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), U:List)
+    => fcAddSubs(Ps, #if `kore'App`(F, Ss, Ps) in U:List #then U #else U ListItem(`kore'App`(F, Ss, Ps)) #fi)
+  rule fcAddSub(_, U:List) => U [owise]
+  rule fcAddSubs(.KorePatterns, U:List) => U
+  rule fcAddSubs(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), U:List) => fcAddSubs(Ps, fcAddSub(P, U))
+  rule fcSeedSet(.List) => .Set
+  rule fcSeedSet(ListItem(fcPair(A:KorePattern, B:KorePattern)) L) => SetItem(forcedEq(A, B)) |Set SetItem(forcedEq(B, A)) |Set fcSeedSet(L)
+  rule fcSeedSet(ListItem(_) L) => fcSeedSet(L) [owise]
+  // the closure: a round adds every pair of the terms that transitivity or congruence gives from
+  // the previous round's pairs; it stops at the round that adds none (a round only adds, so equal
+  // sizes are equal Sets)
+  rule fcClose(U:List, R:Set) => fcCloseAt(U, R, fcRound(U, U, R, R))
+  rule fcCloseAt(_, R:Set, R2:Set) => R requires size(R2) ==Int size(R)
+  rule fcCloseAt(U:List, _, R2:Set) => fcClose(U, R2) [owise]
+  rule fcRound(_, .List, _, Acc:Set) => Acc
+  rule fcRound(U:List, ListItem(A:KorePattern) As:List, R:Set, Acc:Set) => fcRound(U, As, R, fcRoundA(U, A, U, R, Acc))
+  rule fcRound(U:List, ListItem(_) As:List, R:Set, Acc:Set) => fcRound(U, As, R, Acc) [owise]
+  rule fcRoundA(_, _, .List, _, Acc:Set) => Acc
+  rule fcRoundA(U:List, A:KorePattern, ListItem(B:KorePattern) Bs:List, R:Set, Acc:Set)
+    => fcRoundA(U, A, Bs, R, #if fcOne(U, A, B, R) #then Acc |Set SetItem(forcedEq(A, B)) |Set SetItem(forcedEq(B, A)) #else Acc #fi)
+  rule fcRoundA(U:List, A:KorePattern, ListItem(_) Bs:List, R:Set, Acc:Set) => fcRoundA(U, A, Bs, R, Acc) [owise]
+  rule fcOne(U:List, A:KorePattern, B:KorePattern, R:Set)
+    => A =/=K B andBool notBool (forcedEq(A, B) in R) andBool (fcTrans(A, B, U, R) orBool fcCong(A, B, R))
+  rule fcTrans(_, _, .List, _) => false
+  rule fcTrans(A:KorePattern, B:KorePattern, ListItem(C:KorePattern) Cs:List, R:Set)
+    => (forcedEq(A, C) in R andBool forcedEq(C, B) in R) orBool fcTrans(A, B, Cs, R)
+  rule fcTrans(A:KorePattern, B:KorePattern, ListItem(_) Cs:List, R:Set) => fcTrans(A, B, Cs, R) [owise]
+  rule [forcedeq-congruence]: fcCong(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, As:KorePatterns), `kore'App`(F, Ss, Bs:KorePatterns), R:Set)
+    => fcArgs(As, Bs, R)
+  rule fcCong(_, _, _) => false [owise]
+  rule fcArgs(.KorePatterns, .KorePatterns, _) => true
+  rule fcArgs(`kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns), R:Set)
+    => (A ==K B orBool forcedEq(A, B) in R) andBool fcArgs(As, Bs, R)
+  rule fcArgs(_, _, _) => false [owise]
+  // consistency: no pair of the closure is apart by the matcher without it
+  rule fcConsistent(_, _, .List, _) => true
+  rule fcConsistent(Fa, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, A, U, R) andBool fcConsistent(Fa, U, As, R)
+  rule fcConsistent(Fa, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, U, As, R) [owise]
+  rule fcConsistentA(_, _, .List, _) => true
+  rule fcConsistentA(Fa, A:KorePattern, ListItem(B:KorePattern) Bs:List, R:Set)
+    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, A, Bs, R)
+  rule fcConsistentA(Fa, A:KorePattern, ListItem(_) Bs:List, R:Set) => fcConsistentA(Fa, A, Bs, R) [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>
@@ -8549,6 +8757,10 @@ module KORE-NATIVE
   // t's side through impEquality, rule [unreadeq2-left-and-top-equality]).
   rule readAxiom(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
     => fnApp(A, At) orBool (leftAndTop(A) andBool fnApp(andTop(A), At)) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, P, A, B)
+       orBool iteTrue(At, Sy, P, A, B)
+  // ITEINST2: a sentence of KEQUAL.ite at a ground instance, in this form alone, decided true of the
+  // conditional (iteTrue, section 9) adds no value and is read: no reader holds it, and none needs to.
+  // One not decided true stays unread, so the symbols it applies stay in U as before.
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
     => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), exactly where
@@ -8697,7 +8909,9 @@ module KORE-NATIVE
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
-  rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, Fa, ovlInvSens(St, St, Fa, Ex, Eq))
+  // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
+  // the facts are complete; ovlInvSens reads the facts as before.
+  rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
     => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
@@ -11459,6 +11673,171 @@ module KORE-NATIVE
   rule ccSameResult(_, _, _) => false [owise]
   rule ccVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule ccVar(_) => false [owise]
+
+  // ---------------------------------------------------------------- KEQUAL.ite's own sentences, per sentence (ITEINST2)
+  //
+  // A sentence in the form of an equation axiom, \implies(P, \equals(F{Ss}(C, X, Y), Q)), whose first
+  // operand applies a symbol F declared function{}() and hooked KEQUAL.ite at ground sort arguments Ss
+  // passing the hook's signature at that instance (iteApp: Bool, S, S to S; KEQSLICE), is a sentence of
+  // the text beside the value the hook gives F{Ss} (kk:t193-hook-eq-user; kk:t336-ite-own-hook [ruling]
+  // and reason (4)). A declaration with sort parameters is one symbol per instance, and the hook gives
+  // each instance the operation at that instance's sorts (kk:t454-sort-parametric-hook-signature
+  // [ruling] and reason (1)): F{Ss}(c, x, y) is x where c is true and y where c is false, at every x and
+  // y of S (kk:t32-keq-ite), and has no value where an argument has none (kk:t30-hooks-strict). What
+  // such a sentence states of that value is decided here, sentence by sentence, from the sentence, the
+  // attributes and the symbols alone: no map of sentences is built and no fold reads one, so no
+  // decision depends on the order of anything (KEYSORDER).
+  //   - True (iteTrue, rule t336-ite-sentence-true-adds-nothing): at each valuation of its variables
+  //     of a sort hooked BOOL.Bool, each at true and at false (hbRhos), every other variable left as
+  //     written, either the premise fails, or it holds and the sentence is true of the conditional.
+  //     The premise is read conjunct by conjunct: \top holds; \in(X, V), X and V element variables of
+  //     one sort not hooked BOOL.Bool, holds where X and V are one element, so X is read as V where it
+  //     holds (iteRen; kompile writes each argument's variable so); every other conjunct is read by the
+  //     BOOL hooks (hbPred). A conjunct false there makes the \and empty, and the sentence states
+  //     nothing there. Where the premise holds, the condition read by the hooks (hbTerm) chooses a
+  //     branch, and the sentence is true there where the branch not taken is an element variable (one
+  //     element at every valuation, so the conditional's value is the chosen branch's, t30) and the
+  //     chosen branch and the right side, \and(T, \top) read as T (andTop), are one term once each X
+  //     is read as its V, or are one Bool value. Such a sentence is true of the hook's value at every
+  //     valuation and adds no value (t336 reason (4)); readAxiom reads it as read (section 6), so it
+  //     puts neither F nor a symbol of its premise into unreadSyms's U, and F{Ss}'s applications take
+  //     the hook's value (iteAt, plainHook). K-EQUAL's two equations, ite(C, B1, _) = B1 under
+  //     C = true and ite(C, _, B2) = B2 under notBool(C) = true, as kompile writes them at
+  //     ite{SortK{}} in every text, are true so: K's library states its own conditional, and they no
+  //     longer stop ite or BOOL.not.
+  //   - False (iteFalse, rule t340-ite-sentence-false): every variable is of a sort hooked BOOL.Bool
+  //     or INT.Int (at most four of Int's, as hbEqnBy's witnesses are), and at one valuation of them
+  //     (hbRhos: Bool's at true and false, Int's at the integers 0, 1, -1 and 2, each an element the
+  //     variable ranges over, kk:t405-hook-attribute (D)) the premise holds, the condition is a Bool
+  //     value, both branches have values, and the chosen branch's value differs from the right side's.
+  //     There the conditional's value is the chosen branch's (t32, t30) and the sentence states
+  //     another value of the same application: the text has no model
+  //     (kk:t340-hook-eq-values, settled, form no-model), whatever the run applies (iteFalseText, one
+  //     of the whole-text checks, wholeNoModel, section 5).
+  // Anything else is not decided: the sentence stays unread, F and every symbol it applies stay in U,
+  // and each such application answers its ticket as before ITEINST2 (iteStrict's eqTicket). A
+  // binder or a set variable, a conjunct the hooks do not read, a condition no Bool value, a branch
+  // not taken that may have no value (1 /Int 0 there, kk:t31-int-division: the sentence may be false
+  // by no value, which this check does not read), and a right side that is not the chosen branch at
+  // a variable of another sort are such. A head with a sort variable among its sort arguments (an
+  // axiom{R, S} at ite{S}) speaks of every instance and is not decided here.
+  // The alternative (mutation t336-ite-sentence-true-taken, an edit of rule
+  // t336-ite-sentence-true-adds-nothing to false) is kore.k before ITEINST2: no such sentence read.
+  syntax Bool ::= iteHead(Map, Map, KorePattern)                         [function, total, symbol(iteHead)]   // attributes, symbols, the left operand
+                | iteTrue(Map, Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteTrue)]   // .., the premise, the left operand, the right side
+                | iteFalse(Map, Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteFalse)]
+                | iteFalseText(List, Map, Map)                         [function, total, symbol(iteFalseText)]   // stated, attributes, symbols
+                | iteFalseSen(KorePattern, Map, Map)                   [function, total, symbol(iteFalseSen)]
+                | iteVarsOk(List)                                      [function, total, symbol(iteVarsOk)]
+                | iteAll(Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteAll)]   // the valuations left
+                | iteAtRho(Map, Map, Map, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteAtRho)]
+                | iteAtBy(Map, Map, Map, IteP, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteAtBy)]   // .., the premise read, C, X, Y, the right side
+                | iteBranch(Map, Map, Map, Map, HVal, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteBranch)]
+                | iteSame(Map, Map, Map, Map, KorePattern, KorePattern) [function, total, symbol(iteSame)]
+                | iteSameVal(HVal, HVal)                               [function, total, symbol(iteSameVal)]
+                | iteWitAny(Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteWitAny)]   // the valuations left
+                | iteWitAt(Map, Map, Map, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteWitAt)]
+                | iteWitBy(HVal, HVal, HVal, HVal, HVal)               [function, total, symbol(iteWitBy)]   // the premise, C, X, Y, the right side
+                | iteHasVal(HVal)                                      [function, total, symbol(iteHasVal)]
+                | iteDiffer(HVal, HVal)                                [function, total, symbol(iteDiffer)]
+  syntax List ::= iteBoolVars(Map, List)                               [function, total, symbol(iteBoolVars)]
+  syntax IteP ::= ipOk(Bool, Map) [symbol(ipOk)]   // the premise holds or fails there, the variables read as others
+                | "ipOpen"        [symbol(ipOpen)]
+                | itePrem(Map, Map, Map, KorePattern, Map)    [function, total, symbol(itePrem)]   // attributes, symbols, the valuation, a conjunct, X |-> V
+                | iteConj(Map, Map, Map, KorePatterns, Map)   [function, total, symbol(iteConj)]
+                | ipAnd(IteP, Map, Map, Map, KorePatterns)    [function, total, symbol(ipAnd)]
+                | ipAfterOpen(IteP)                           [function, total, symbol(ipAfterOpen)]
+                | ipBind(Map, KorePattern, KorePattern)       [function, total, symbol(ipBind)]
+                | ipHb(HVal, Map)                             [function, total, symbol(ipHb)]
+  syntax KorePattern ::= iteRen(Map, KorePattern)             [function, total, symbol(iteRen)]
+  rule iteHead(At, Sy, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S0:KoreSort, Ss:KoreSorts), Ts:KorePatterns))
+    => sortVarsIn(sortList(`kore'Sorts`(S0, Ss))) ==K .Set andBool fnAttr(At, F)
+       andBool iteApp(Sy, At, `kore'App`(F, `kore'Sorts`(S0, Ss), Ts))
+  rule iteHead(_, _, _) => false [owise]
+  rule [t336-ite-sentence-true-adds-nothing]: iteTrue(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
+    => iteHead(At, Sy, A) andBool iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andBool iteAll(At, Sy, hbRhos(At, iteBoolVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))), iteArgs(A), P, Q)
+  rule iteVarsOk(.List) => true
+  rule iteVarsOk(ListItem(`kore'ElemVar`(_:KoreId, _:KoreSort)) L) => iteVarsOk(L)
+  rule iteVarsOk(ListItem(_) _) => false [owise]
+  rule iteBoolVars(_, .List) => .List
+  rule iteBoolVars(At, ListItem(`kore'ElemVar`(X:KoreId, S:KoreSort)) L)
+    => #if domainSort(At, S, "BOOL.Bool") #then ListItem(`kore'ElemVar`(X, S)) #else .List #fi iteBoolVars(At, L)
+  rule iteBoolVars(At, ListItem(_) L) => iteBoolVars(At, L) [owise]
+  rule iteAll(_, _, .List, _, _, _) => true
+  rule iteAll(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAtRho(At, Sy, Rho, Ts, P, Q) andBool iteAll(At, Sy, L, Ts, P, Q)
+  rule iteAll(_, _, ListItem(_) _, _, _, _) => false [owise]
+  rule iteAtRho(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
+    => iteAtBy(At, Sy, Rho, itePrem(At, Sy, Rho, P, .Map), C, X, Y, Q)
+  rule iteAtRho(_, _, _, _, _, _) => false [owise]   // not reached: iteApp holds of three arguments only
+  rule iteAtBy(_, _, _, ipOk(false, _), _, _, _, _) => true   // the premise fails there: the sentence states nothing
+  rule iteAtBy(At, Sy, Rho, ipOk(true, M), C:KorePattern, X:KorePattern, Y:KorePattern, Q:KorePattern) => iteBranch(At, Sy, Rho, M, hbTerm(At, Sy, Rho, C), X, Y, andTop(Q))
+  rule iteAtBy(_, _, _, _, _, _, _, _) => false [owise]
+  // The branch not taken is an element variable, one element at every valuation: the conditional
+  // has no value where an argument has none (kk:t30-hooks-strict), so a branch not taken that may
+  // have none is not decided.
+  rule [t30-ite-untaken-guard-true]: iteBranch(At, Sy, Rho, M, hBool(true), X:KorePattern, Y:KorePattern, Q:KorePattern) => ccVar(Y) andBool iteSame(At, Sy, Rho, M, andTop(X), Q)
+  rule [t30-ite-untaken-guard-false]: iteBranch(At, Sy, Rho, M, hBool(false), X:KorePattern, Y:KorePattern, Q:KorePattern) => ccVar(X) andBool iteSame(At, Sy, Rho, M, andTop(Y), Q)
+  rule iteBranch(_, _, _, _, _, _, _, _) => false [owise]
+  rule iteSame(At, Sy, Rho, M, X:KorePattern, Q:KorePattern) => iteRen(M, X) ==K iteRen(M, Q) orBool iteSameVal(hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, Q))
+  rule iteSameVal(hBool(A), hBool(B)) => A ==Bool B
+  rule iteSameVal(_, _) => false [owise]
+  rule iteRen(M, P:KorePattern) => {M:Map [ P ]}:>KorePattern requires P in_keys(M)
+  rule iteRen(M, P:KorePattern) => P requires notBool P in_keys(M)
+  rule itePrem(_, _, _, \top { _:KoreSort } ( ), M) => ipOk(true, M)
+  rule itePrem(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns ), M) => iteConj(At, Sy, Rho, Ps, M)
+  rule itePrem(At, _, _, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S2:KoreSort) ), M)
+    => ipBind(M, `kore'ElemVar`(X, S), `kore'ElemVar`(V, S2))
+    requires S ==K S2 andBool notBool domainSort(At, S, "BOOL.Bool")
+  rule itePrem(At, Sy, Rho, P:KorePattern, M) => ipHb(hbPred(At, Sy, Rho, P), M) [owise]
+  rule ipBind(M, X:KorePattern, V:KorePattern) => ipOk(true, M [ X <- V ]) requires notBool X in_keys(M)
+  rule ipBind(M, X:KorePattern, _) => ipOpen requires X in_keys(M)
+  rule ipHb(hBool(B), M) => ipOk(B, M)
+  rule ipHb(_, _) => ipOpen [owise]
+  rule iteConj(_, _, _, .KorePatterns, M) => ipOk(true, M)
+  rule iteConj(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), M) => ipAnd(itePrem(At, Sy, Rho, P, M), At, Sy, Rho, Ps)
+  rule ipAnd(ipOk(false, M), _, _, _, _) => ipOk(false, M)   // one conjunct fails: the \and is empty whatever the others are
+  rule ipAnd(ipOk(true, M), At, Sy, Rho, Ps:KorePatterns) => iteConj(At, Sy, Rho, Ps, M)
+  rule ipAnd(ipOpen, At, Sy, Rho, Ps:KorePatterns) => ipAfterOpen(iteConj(At, Sy, Rho, Ps, .Map))
+  rule ipAnd(_, _, _, _, _) => ipOpen [owise]   // not reached: itePrem gives ipOk or ipOpen
+  rule ipAfterOpen(ipOk(false, M)) => ipOk(false, M)
+  rule ipAfterOpen(_) => ipOpen [owise]
+  // False of the conditional at one valuation (a witness; holding at the few valuations read proves
+  // nothing, so it never makes a sentence true: iteTrue above reads no Int variable's values).
+  rule [t340-ite-sentence-false]: iteFalse(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
+    => iteHead(At, Sy, A) andBool hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andBool hbIntVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)) <=Int 4
+       andBool iteWitAny(At, Sy, hbRhos(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), iteArgs(A), P, Q)
+  rule iteWitAny(_, _, .List, _, _, _) => false
+  rule iteWitAny(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitAt(At, Sy, Rho, Ts, P, Q) orBool iteWitAny(At, Sy, L, Ts, P, Q)
+  rule iteWitAny(_, _, ListItem(_) _, _, _, _) => false [owise]
+  rule iteWitAt(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
+    => iteWitBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, C), hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, Y), hbTerm(At, Sy, Rho, Q))
+  rule iteWitAt(_, _, _, _, _, _) => false [owise]   // not reached: iteApp holds of three arguments only
+  rule iteWitBy(hBool(true), hBool(true), VX, VY, VQ) => iteHasVal(VY) andBool iteHasVal(VX) andBool iteDiffer(VX, VQ)
+  rule iteWitBy(hBool(true), hBool(false), VX, VY, VQ) => iteHasVal(VX) andBool iteHasVal(VY) andBool iteDiffer(VY, VQ)
+  rule iteWitBy(_, _, _, _, _) => false [owise]
+  rule iteHasVal(hBool(_)) => true
+  rule iteHasVal(hInt(_)) => true
+  rule iteHasVal(_) => false [owise]
+  // Two Bool values or two integers, distinct (kk:t405-hook-attribute (D), [ruling.kore] (3)).
+  rule iteDiffer(hBool(A), hBool(B)) => A =/=Bool B
+  rule iteDiffer(hInt(A), hInt(B)) => A =/=Int B
+  rule iteDiffer(_, _) => false [owise]
+  // The whole-text check: some stated sentence, no simplification axiom (a claim), decided false.
+  // The sentence is read at every valuation, with no rank: t12 [ruling.kore] makes no equation axiom
+  // of a head with sort arguments. A sentence marked owise{}() or priority{}(..) is not decided false
+  // here all the same (a reading of such a mark as a restriction would make one valuation's failure
+  // no witness), and stays unread. One decided true (iteTrue, at most four valuations) has no
+  // witness, so the search over Int's witnesses is not made for it.
+  rule iteFalseText(.List, _, _) => false
+  rule iteFalseText(ListItem(stated(_, P:KorePattern, As)) L, At, Sy)
+    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
+        andBool notBool hasNamed(As, #token("priority", "KoreId")) andBool iteFalseSen(P, At, Sy)) orBool iteFalseText(L, At, Sy)
+  rule iteFalseText(ListItem(_) L, At, Sy) => iteFalseText(L, At, Sy) [owise]
+  rule iteFalseSen(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , Q:KorePattern ) ), At, Sy)
+    => notBool iteTrue(At, Sy, P, A, Q) andBool iteFalse(At, Sy, P, A, Q)
+  rule iteFalseSen(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
   //

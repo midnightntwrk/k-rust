@@ -3404,6 +3404,7 @@ mod tests {
                 parameters: None,
                 rule: None,
                 term: None,
+                at: None,
             });
             leaf
         };
