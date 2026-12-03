@@ -3123,21 +3123,86 @@ pub(crate) fn ask_element_value_at_step(
 /// names by `UndefinedInitialInstances` and a later state holds among its constraints. A step
 /// that only moves such a set through a variable states its definedness of a subterm of the
 /// subject, so its right-hand side is defined exactly where its subject is, and the atom is
-/// that carried condition again: in every reading it adds nothing.
+/// that carried condition again: in every reading it adds nothing. The walk is [`ceil_implied`]'s,
+/// which holds of every term, not only of one resting on that reading.
 pub(crate) fn element_value_implied(term: &Term, subject: &Term, carried: &[Predicate]) -> bool {
+    ceil_implied(term, subject, carried)
+}
+
+/// Whether the definedness of `term` is implied by what a step from `subject` with constraints
+/// `carried` already carries, for any `term`: `term` is `subject`, or a term whose `\ceil` (or
+/// definedness) a conjunct of `carried` states, or reached from one of them along argument
+/// positions of symbol applications only (a8 Q69, 2026-12-04, part 2). KORE's `\ceil` of a symbol
+/// application is `\bottom` where an argument is `\bottom` (a symbol applied to `\bottom` is
+/// `\bottom`), so `\ceil(f(.., t, ..))` implies `\ceil(t)`; an injection and a collection (its
+/// items, units and concatenations) are such applications. Nothing else propagates: not a term
+/// `\and` (`\ceil(\and(t, u))` is the existence of a common value, not of each side's), and not a
+/// `\ceil` under a predicate `\or`, `\not`, `\implies`, `\iff`, `\exists` or `\forall`, which is
+/// no carried condition (`\or(\ceil(t), P)` holds where `P` does and `t` has no value; under
+/// `\exists x` the carried condition is about some value of `x`, so no subterm holding `x` is
+/// implied for the free `x` of `term`). A conjunct `\and` of `carried` is read conjunct by
+/// conjunct. `Term` has no binder (`\exists`, `\mu`, `\nu`), so no subterm sits under one and no
+/// variable of it is captured on the path. A ceil-free subterm holds no term whose definedness is
+/// open, so the walk skips it, except one holding a set whose value rests on the reading
+/// `hook-carries` (`TermAttributes::rests_on_element_value_reading`), whose definedness is that
+/// reading's.
+pub(crate) fn ceil_implied(term: &Term, subject: &Term, carried: &[Predicate]) -> bool {
     fn holds(within: &Term, term: &Term) -> bool {
         within == term
-            || (within.attributes().rests_on_element_value_reading()
-                && !matches!(within.kind(), TermKind::And(..))
+            || (!matches!(within.kind(), TermKind::And(..))
+                && (!within.attributes().ceil_free()
+                    || within.attributes().rests_on_element_value_reading())
                 && crate::term::immediate_children(within.kind())
                     .into_iter()
                     .any(|child| holds(child, term)))
     }
-    holds(subject, term)
-        || carried.iter().any(|predicate| match predicate {
+    fn stated(predicate: &Predicate, term: &Term) -> bool {
+        match predicate {
             Predicate::Ceil(defined) | Predicate::Defined(defined) => holds(defined, term),
+            Predicate::And(conjuncts) => conjuncts.iter().any(|conjunct| stated(conjunct, term)),
             _ => false,
+        }
+    }
+    holds(subject, term) || carried.iter().any(|predicate| stated(predicate, term))
+}
+
+/// `conditions` without the `\ceil` (or definedness) atoms a step from `subject` with constraints
+/// `carried` already carries ([`ceil_implied`]): each such atom holds on every instance the step
+/// rewrites, so stating it again adds no condition and would leave an undecided atom to the
+/// solver, which cannot read an opaque `\ceil`.
+pub(crate) fn without_implied_ceils(
+    conditions: Vec<Predicate>,
+    subjects: &[&Term],
+    carried: &[Predicate],
+) -> Vec<Predicate> {
+    // A subject's own open definedness is known to be carried by the step only where it is a
+    // set resting on a withheld `hook-carries` (a8 Q62: assumed, or named by the start's
+    // restriction and held by a later state's constraints). A step taken with nothing decided of
+    // its subject (`rewrite::SubjectDefinedness::NOTHING_DECIDED`) carries no other open `\ceil`
+    // of it, so any other atom is dropped only where `carried` implies it.
+    conditions
+        .into_iter()
+        .filter(|condition| match condition {
+            Predicate::Ceil(term) | Predicate::Defined(term) => {
+                let by_subject = term.attributes().rests_on_element_value_reading()
+                    && subjects
+                        .iter()
+                        .any(|subject| ceil_implied(term, subject, &[]));
+                !(by_subject || ceil_implied_by_carried(term, carried))
+            }
+            _ => true,
         })
+        .collect()
+}
+
+/// Whether a conjunct of `carried` states the definedness of `term` ([`ceil_implied`] without a
+/// subject).
+pub(crate) fn ceil_implied_by_carried(term: &Term, carried: &[Predicate]) -> bool {
+    carried.iter().any(|predicate| match predicate {
+        Predicate::Ceil(defined) | Predicate::Defined(defined) => ceil_implied(term, defined, &[]),
+        Predicate::And(conjuncts) => ceil_implied_by_carried(term, conjuncts),
+        _ => false,
+    })
 }
 
 /// A collection's own canonical obligations, without walking its strict operands again.
