@@ -31,9 +31,10 @@
 #   the application stays a residual of unknown definedness, c(lg(2.0)); not the datum.
 #   The strict end. The two readings give different ends, so the strict block is open on
 #   kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3, the open set).
-#   What kore.k answers. krust evaluates no FLOAT.log (NOT_EVALUATED) and kore.k computes no logarithm in
-#   K, so fPart answers ticketFloatPointUnread here, KK-WAVE0-S2-FLOAT-POINT-UNREAD, under the FLOW.toml
-#   expectation waiver (no ticket is an end).
+#   What kore.k answers. Since FLOATSUP7 the datum, from the host's logFloat (rule
+#   t824-irrational-nearest-even): krust computes it since FLOATEVAL (820506ca93). Before, krust evaluated
+#   no FLOAT.log and kore.k answered KK-WAVE0-S2-FLOAT-POINT-UNREAD here under a FLOW.toml waiver, now
+#   gone.
 
 [inputs]
 DEF = { "$file" = "c4265-floatround-log-two.kore" }
