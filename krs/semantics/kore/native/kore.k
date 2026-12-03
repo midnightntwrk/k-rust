@@ -386,11 +386,13 @@ module KORE-NATIVE
   rule rawIn(nonAsciiChar, T:String) => rawFrom(T, 0)
   rule rawIn(controlChar, T:String) => controlFrom(T, 0)
   rule rawFrom(T, I) => false requires I >=Int lengthString(T)
+  // ordChar has a value only at one character (kk:t174-chr-off-range), so these total heads read the
+  // character at an index of T (from 0, as rawIn passes); at I < 0 their value is asserted, not stated.
   rule [t492-raw-character-invalid]: rawFrom(T, I) => ordChar(substrString(T, I, I +Int 1)) >=Int 128 orBool rawFrom(T, I +Int 1)
-    requires I <Int lengthString(T)
+    requires I >=Int 0 andBool I <Int lengthString(T)
   rule controlFrom(T, I) => false requires I >=Int lengthString(T)
   rule [t807-control-character-invalid]: controlFrom(T, I) => isControlCode(ordChar(substrString(T, I, I +Int 1))) orBool controlFrom(T, I +Int 1)
-    requires I <Int lengthString(T)
+    requires I >=Int 0 andBool I <Int lengthString(T)
   syntax Bool ::= isControlCode(Int) [function, total, symbol(isControlCode)]   // a C0 control or DEL
   rule isControlCode(C:Int) => C <Int 32 orBool C ==Int 127
 
@@ -14870,8 +14872,10 @@ module KORE-NATIVE
   rule asIntOf(.List) => .List
   rule signedInt(S) => signedIntOf(substrString(S, 0, 1), substrString(S, 1, lengthString(S))) requires lengthString(S) >=Int 2 andBool digitsOnly(substrString(S, 1, lengthString(S)))
   rule signedInt(_) => .List [owise]   // H0b: one #if over the same tests before, dispatched by rule so no String2Int stands in an operand a backend may skip
-  rule signedIntOf(C, D) => ListItem(0 -Int String2Int(D)) requires C ==String "-"   // reached only from signedInt's guard, D digits only
-  rule signedIntOf(C, D) => ListItem(String2Int(D)) requires C ==String "+"
+  // signedInt passes D digits only; the head is total, so its equations state String2Int only there
+  // (no value off INT's syntax, kk:t466-string-int-conversions-off-syntax), and elsewhere no integer is read.
+  rule signedIntOf(C, D) => ListItem(0 -Int String2Int(D)) requires C ==String "-" andBool digitsOnly(D)
+  rule signedIntOf(C, D) => ListItem(String2Int(D)) requires C ==String "+" andBool digitsOnly(D)
   rule signedIntOf(_, _) => .List [owise]
 
   // The end of a fork (section 5, fork, branch): the end of the run under the parameter's one
@@ -18024,6 +18028,10 @@ module KORE-NATIVE
   rule mint2(H, 256, X, Y) => mintAt256(H, mi256(X), mi256(Y)) requires MInt2Unsigned(mi256(X)) ==Int X andBool MInt2Unsigned(mi256(Y)) ==Int Y
   rule mint2(_, _, _, _) => hTicket(ticketMIntHostWidth()) [owise]
   // A unary hook reads its first operand (mint1 passes the one value twice).
+  // The four divisions take the host's operation only at a nonzero divisor: at 0 the host's operation
+  // has no value (kk:t441-mint-division-by-zero, the reading none), and these heads are total. At a zero
+  // divisor each width answers what mintOp does (mintDivZero), whatever the dividend's sign; mintOp
+  // itself diverts a zero divisor before mint2, so no host call reaches one.
   syntax HVal ::= mintAt8(String, MInt{8}, MInt{8})       [function, total, symbol(mintAt8)]
                 | mintAt64(String, MInt{64}, MInt{64})    [function, total, symbol(mintAt64)]
                 | mintAt256(String, MInt{256}, MInt{256}) [function, total, symbol(mintAt256)]
@@ -18043,8 +18051,8 @@ module KORE-NATIVE
   rule mintAt8("MINT.sle", A, B)  => hBool(A <=sMInt B)
   rule mintAt8("MINT.sgt", A, B)  => hBool(A >sMInt B)
   rule mintAt8("MINT.sge", A, B)  => hBool(A >=sMInt B)
-  rule mintAt8("MINT.udiv", A, B) => hMInt(8, MInt2Unsigned(A /uMInt B))
-  rule mintAt8("MINT.urem", A, B) => hMInt(8, MInt2Unsigned(A %uMInt B))
+  rule mintAt8("MINT.udiv", A, B) => hMInt(8, MInt2Unsigned(A /uMInt B)) requires MInt2Unsigned(B) =/=Int 0
+  rule mintAt8("MINT.urem", A, B) => hMInt(8, MInt2Unsigned(A %uMInt B)) requires MInt2Unsigned(B) =/=Int 0
   rule mintAt8("MINT.pow", A, B)  => hMInt(8, MInt2Unsigned(A ^MInt B))
   rule mintAt8("MINT.smax", A, B) => hMInt(8, MInt2Unsigned(sMaxMInt(A, B)))
   rule mintAt8("MINT.smin", A, B) => hMInt(8, MInt2Unsigned(sMinMInt(A, B)))
@@ -18058,9 +18066,10 @@ module KORE-NATIVE
   rule mintAt8("MINT.shl", A, B)  => hMInt(8, MInt2Unsigned(A <<MInt B))
   rule mintAt8("MINT.ashr", A, B) => hMInt(8, MInt2Unsigned(A >>aMInt B))
   rule mintAt8("MINT.lshr", A, B) => hMInt(8, MInt2Unsigned(A >>lMInt B))
-  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt8("MINT.sdiv", A, B) => hMInt(8, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt8("MINT.srem", A, B) => hMInt(8, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt8(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt8(H, A, B) => mintDivZero(H, 8, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt8(_, _, _) => hNone [owise]
   rule mintAt64("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
   rule mintAt64("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
@@ -18078,8 +18087,8 @@ module KORE-NATIVE
   rule mintAt64("MINT.sle", A, B)  => hBool(A <=sMInt B)
   rule mintAt64("MINT.sgt", A, B)  => hBool(A >sMInt B)
   rule mintAt64("MINT.sge", A, B)  => hBool(A >=sMInt B)
-  rule mintAt64("MINT.udiv", A, B) => hMInt(64, MInt2Unsigned(A /uMInt B))
-  rule mintAt64("MINT.urem", A, B) => hMInt(64, MInt2Unsigned(A %uMInt B))
+  rule mintAt64("MINT.udiv", A, B) => hMInt(64, MInt2Unsigned(A /uMInt B)) requires MInt2Unsigned(B) =/=Int 0
+  rule mintAt64("MINT.urem", A, B) => hMInt(64, MInt2Unsigned(A %uMInt B)) requires MInt2Unsigned(B) =/=Int 0
   rule mintAt64("MINT.pow", A, B)  => hMInt(64, MInt2Unsigned(A ^MInt B))
   rule mintAt64("MINT.smax", A, B) => hMInt(64, MInt2Unsigned(sMaxMInt(A, B)))
   rule mintAt64("MINT.smin", A, B) => hMInt(64, MInt2Unsigned(sMinMInt(A, B)))
@@ -18093,9 +18102,10 @@ module KORE-NATIVE
   rule mintAt64("MINT.shl", A, B)  => hMInt(64, MInt2Unsigned(A <<MInt B))
   rule mintAt64("MINT.ashr", A, B) => hMInt(64, MInt2Unsigned(A >>aMInt B))
   rule mintAt64("MINT.lshr", A, B) => hMInt(64, MInt2Unsigned(A >>lMInt B))
-  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt64("MINT.sdiv", A, B) => hMInt(64, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt64("MINT.srem", A, B) => hMInt(64, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt64(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt64(H, A, B) => mintDivZero(H, 64, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt64(_, _, _) => hNone [owise]
   rule mintAt256("MINT.bitwidth", A, _) => hInt(bitwidthMInt(A))
   rule mintAt256("MINT.uvalue", A, _)   => hInt(MInt2Unsigned(A))
@@ -18113,8 +18123,8 @@ module KORE-NATIVE
   rule mintAt256("MINT.sle", A, B)  => hBool(A <=sMInt B)
   rule mintAt256("MINT.sgt", A, B)  => hBool(A >sMInt B)
   rule mintAt256("MINT.sge", A, B)  => hBool(A >=sMInt B)
-  rule mintAt256("MINT.udiv", A, B) => hMInt(256, MInt2Unsigned(A /uMInt B))
-  rule mintAt256("MINT.urem", A, B) => hMInt(256, MInt2Unsigned(A %uMInt B))
+  rule mintAt256("MINT.udiv", A, B) => hMInt(256, MInt2Unsigned(A /uMInt B)) requires MInt2Unsigned(B) =/=Int 0
+  rule mintAt256("MINT.urem", A, B) => hMInt(256, MInt2Unsigned(A %uMInt B)) requires MInt2Unsigned(B) =/=Int 0
   rule mintAt256("MINT.pow", A, B)  => hMInt(256, MInt2Unsigned(A ^MInt B))
   rule mintAt256("MINT.smax", A, B) => hMInt(256, MInt2Unsigned(sMaxMInt(A, B)))
   rule mintAt256("MINT.smin", A, B) => hMInt(256, MInt2Unsigned(sMinMInt(A, B)))
@@ -18128,9 +18138,10 @@ module KORE-NATIVE
   rule mintAt256("MINT.shl", A, B)  => hMInt(256, MInt2Unsigned(A <<MInt B))
   rule mintAt256("MINT.ashr", A, B) => hMInt(256, MInt2Unsigned(A >>aMInt B))
   rule mintAt256("MINT.lshr", A, B) => hMInt(256, MInt2Unsigned(A >>lMInt B))
-  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt256("MINT.sdiv", A, B) => hMInt(256, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt256("MINT.srem", A, B) => hMInt(256, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt256(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt256(H, A, B) => mintDivZero(H, 256, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt256(_, _, _) => hNone [owise]
   // Width 13 (SMALLI3; a8, 2026-11-28: every width the corpus applies MInt at gets an instance, width
   // by width): c345 applies MINT.uvalue at MInt{13}. The same rows as at 8, 64 and 256, the host's
@@ -18157,16 +18168,17 @@ module KORE-NATIVE
   rule mintAt13("MINT.sle", A, B)  => hBool(A <=sMInt B)
   rule mintAt13("MINT.sgt", A, B)  => hBool(A >sMInt B)
   rule mintAt13("MINT.sge", A, B)  => hBool(A >=sMInt B)
-  rule mintAt13("MINT.udiv", A, B) => hMInt(13, MInt2Unsigned(A /uMInt B))
-  rule mintAt13("MINT.urem", A, B) => hMInt(13, MInt2Unsigned(A %uMInt B))
+  rule mintAt13("MINT.udiv", A, B) => hMInt(13, MInt2Unsigned(A /uMInt B)) requires MInt2Unsigned(B) =/=Int 0
+  rule mintAt13("MINT.urem", A, B) => hMInt(13, MInt2Unsigned(A %uMInt B)) requires MInt2Unsigned(B) =/=Int 0
   rule mintAt13("MINT.pow", A, B)  => hMInt(13, MInt2Unsigned(A ^MInt B))
   rule mintAt13("MINT.smax", A, B) => hMInt(13, MInt2Unsigned(sMaxMInt(A, B)))
   rule mintAt13("MINT.smin", A, B) => hMInt(13, MInt2Unsigned(sMinMInt(A, B)))
   rule mintAt13("MINT.umax", A, B) => hMInt(13, MInt2Unsigned(uMaxMInt(A, B)))
   rule mintAt13("MINT.umin", A, B) => hMInt(13, MInt2Unsigned(uMinMInt(A, B)))
-  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0
-  rule mintAt13(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt13("MINT.sdiv", A, B) => hMInt(13, MInt2Unsigned(A /sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt13("MINT.srem", A, B) => hMInt(13, MInt2Unsigned(A %sMInt B)) requires MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >Int 0
+  rule mintAt13(H, A, B) => hTicket(ticketMIntSignedNeg()) requires (H ==String "MINT.sdiv" orBool H ==String "MINT.srem") andBool MInt2Unsigned(B) =/=Int 0 andBool notBool (MInt2Signed(A) >=Int 0 andBool MInt2Signed(B) >=Int 0)
+  rule mintAt13(H, A, B) => mintDivZero(H, 13, MInt2Unsigned(A)) requires isMintDiv(H) andBool MInt2Unsigned(B) ==Int 0
   rule mintAt13(_, _, _) => hNone [owise]
 
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
@@ -20176,7 +20188,7 @@ module KORE-NATIVE
                   | escLetter(Int)              [function, total, symbol(escLetter)]   // escCode's inverse; "" at another code point
   rule encStr(T, I, Acc) => Acc requires I >=Int lengthString(T)
   rule encStr(T, I, Acc) => encStr(T, I +Int 1, Acc +String encChar(ordChar(substrString(T, I, I +Int 1))))
-    requires I <Int lengthString(T)
+    requires I >=Int 0 andBool I <Int lengthString(T)   // ordChar at one character (kk:t174-chr-off-range); strDv passes 0
   rule encChar(V) => "\\" +String escLetter(V) requires escLetter(V) =/=String ""
   rule encChar(V) => chrChar(V) requires escLetter(V) ==String "" andBool V >=Int 32 andBool V <=Int 126
   rule encChar(V) => "\\x" +String hexN(V, 2)
@@ -20870,7 +20882,7 @@ module KORE-NATIVE
   syntax String ::= bytesText(Bytes, Int) [function, total, symbol(bytesText)]   // the Bytes, the index
   rule textBytes(T, I) => .Bytes requires I >=Int lengthString(T)
   rule textBytes(T, I) => Int2Bytes(1, ordChar(substrString(T, I, I +Int 1)), LE) +Bytes textBytes(T, I +Int 1)
-    requires I <Int lengthString(T)
+    requires I >=Int 0 andBool I <Int lengthString(T)   // ordChar at one character (kk:t174-chr-off-range); litArg passes 0
   rule bytesText(B, I) => "" requires I >=Int lengthBytes(B)
   rule bytesText(B:Bytes, I) => chrChar(B[I]) +String bytesText(B, I +Int 1) requires 0 <=Int I andBool I <Int lengthBytes(B)
   rule bytesText(_, I) => "" requires I <Int 0
@@ -20889,7 +20901,7 @@ module KORE-NATIVE
   syntax Bool ::= allBytes(String, Int) [function, total, symbol(allBytes)]
   rule allBytes(T, I) => true requires I >=Int lengthString(T)
   rule allBytes(T, I) => ordChar(substrString(T, I, I +Int 1)) <=Int 255 andBool allBytes(T, I +Int 1)
-    requires I <Int lengthString(T)
+    requires I >=Int 0 andBool I <Int lengthString(T)   // ordChar at one character (kk:t174-chr-off-range); callers pass 0
 
   // A Bytes value in an end (G10), kk:t835-bytes-end-written-form (settled): at a sort S declared
   // with hook BYTES.Bytes, \dv{S}(L), L a literal whose decoded code points are the bytes in order,
