@@ -4927,9 +4927,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
             );
         }
     }
-    for (hook, application) in [
-        ("FLOAT.log", format!("partialLog{{}}({})", float("2.0f"))),
-    ] {
+    for (hook, application) in [("FLOAT.log", format!("partialLog{{}}({})", float("2.0f")))] {
         let definition = definition_of(&application);
         for mode in MODES {
             let result = run(&definition, "go{}()", mode);
@@ -4959,62 +4957,98 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
 /// (kk:t824-float-log-tan-asin-acos-operands (4); moved, cause lane FLOAT-STATED: the
 /// unsupported hook, reading nothing), and
 /// `atan2Float` at two positive operands row float-atan2-irrational-rounding
-/// (kk:t532-float-atan2 (3a)), with atan2-argument-order where the operands differ. Both rows
-/// decide `nearest-even`, the datum nearest the value, which krust has no evaluator for: a
-/// default-mode run records the readings, takes the step (the row gives the application a value,
-/// so its `\ceil` holds at either declaration), and refuses the final that holds the value it
-/// does not compute, the unsupported hook naming it (`ValueUncomputed`); a strict run stops at
-/// the rounding row. Moved (cause: a8's ruling, 2026-12-02): both modes refused the hook with no
-/// reading (`NotImplemented`).
+/// (kk:t532-float-atan2 (3a)), with atan2-argument-order where the operands differ and, at the
+/// quarter turn `(1.0, 0.0)` (the positive zero token the abscissa under `ordinate-first`, the
+/// angle pi/2), float-zero-literal-sign. Both rows decide `nearest-even`, the datum nearest the
+/// value: a default-mode run records the readings, takes the step and ends at the final holding
+/// that datum (e rounded, 2.718281828459045, in binary64; pi/4, arctan(1/2) and pi/2 in
+/// binary64; e and pi/2 at p20x4 as the domain's correctly rounded evaluator gives them); a
+/// strict run stops at the rounding row. Moved (cause: lane FLOATEVAL's evaluator, which computes
+/// the datum the reading states): the default final was refused, `ValueUncomputed`, and the
+/// quarter turn was `NotImplemented` reading nothing. `logFloat(2.0)`'s datum the evaluator does
+/// not compute: its default run takes the step and refuses the final, `ValueUncomputed`.
 #[test]
 fn an_irrational_float_value_reads_its_rounding_row() {
+    use k_rust_domain::float::{
+        read_float_value,
+        transcendental::{Transcendental, nearest_datum},
+    };
     let definition_of = |application: &str| {
         definition(&format!(
             "{SCALARS}\n{DECLARATION_READINGS}\n{}",
             go("go{}()", "doneF", application)
         ))
     };
+    let at_p20x4 = |function, operands: &[&str]| {
+        let operands: Vec<_> = operands
+            .iter()
+            .map(|text| read_float_value(text).unwrap().unwrap())
+            .collect();
+        nearest_datum(function, &operands).unwrap().text()
+    };
     let exp = OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING;
     let angle = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
-    for (hook, application, point, expected) in [
+    for (application, point, expected, datum) in [
         (
-            "FLOAT.exp",
             format!("partialExp{{}}({})", float("1.0")),
             exp,
             vec![("float-exp-sin-cos-atan-rounding", "nearest-even")],
+            "2.718281828459045".to_owned(),
         ),
         (
-            "FLOAT.exp",
             format!("totalExp{{}}({})", float("1.0p20x4")),
             exp,
             vec![("float-exp-sin-cos-atan-rounding", "nearest-even")],
+            at_p20x4(Transcendental::Exp, &["1.0p20x4"]),
         ),
         (
-            "FLOAT.log",
-            format!("partialLog{{}}({})", float("2.0")),
-            OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
-            vec![("float-transcendental-rounding", "nearest-even")],
-        ),
-        (
-            "FLOAT.atan2",
             format!("partialAtan2{{}}({}, {})", float("1.0"), float("1.0")),
             angle,
             vec![("float-atan2-irrational-rounding", "nearest-even")],
+            "0.7853981633974483".to_owned(),
         ),
         (
-            "FLOAT.atan2",
             format!("partialAtan2{{}}({}, {})", float("1.0"), float("2.0")),
             angle,
             vec![
                 ("atan2-argument-order", "ordinate-first"),
                 ("float-atan2-irrational-rounding", "nearest-even"),
             ],
+            "0.4636476090008061".to_owned(),
+        ),
+        (
+            format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
+            angle,
+            vec![
+                ("atan2-argument-order", "ordinate-first"),
+                ("float-zero-literal-sign", "written-sign"),
+                ("float-atan2-irrational-rounding", "nearest-even"),
+            ],
+            "1.5707963267948966".to_owned(),
+        ),
+        (
+            format!(
+                "totalAtan2{{}}({}, {})",
+                float("1.0p20x4"),
+                float("0.0p20x4")
+            ),
+            angle,
+            vec![
+                ("atan2-argument-order", "ordinate-first"),
+                ("float-zero-literal-sign", "written-sign"),
+                ("float-atan2-irrational-rounding", "nearest-even"),
+            ],
+            at_p20x4(Transcendental::Angle, &["1.0p20x4", "0.0p20x4"]),
         ),
     ] {
         let definition = definition_of(&application);
+        let final_term = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({})", float(&datum)))
+        );
         let default = run(&definition, "go{}()", ReadingMode::Default);
         assert!(!default.leaves.is_empty(), "{application}");
-        for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
+        for (term, readings, stop) in leaves(&default) {
             assert_eq!(stop, None, "{application} default");
             for reading in &expected {
                 assert!(
@@ -5022,18 +5056,7 @@ fn an_irrational_float_value_reads_its_rounding_row() {
                     "{application} default: {readings:?}"
                 );
             }
-            assert!(
-                matches!(
-                    &leaf.halt_reason,
-                    HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                        hook: refused,
-                        reason: UnsupportedHookReason::ValueUncomputed { .. },
-                        ..
-                    }) if refused == hook
-                ),
-                "{application} default: {:#?}",
-                leaf.halt_reason
-            );
+            assert_eq!(term, final_term, "{application} default");
         }
         let strict = strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict));
         assert!(!strict.is_empty(), "{application}");
@@ -5041,6 +5064,36 @@ fn an_irrational_float_value_reads_its_rounding_row() {
             assert_eq!(readings, [], "{application} strict");
             assert_eq!(stop, Some(point.into()), "{application} strict");
         }
+    }
+    // `logFloat(2.0)`: its row decides the datum too, which the evaluator does not compute
+    // (`ValueUncomputed`): the step is taken, the final that holds it refused.
+    let application = format!("partialLog{{}}({})", float("2.0"));
+    let point = OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING;
+    let definition = definition_of(&application);
+    let default = run(&definition, "go{}()", ReadingMode::Default);
+    assert!(!default.leaves.is_empty(), "{application}");
+    for (leaf, (_, readings, stop)) in default.leaves.iter().zip(leaves(&default)) {
+        assert_eq!(stop, None, "{application} default");
+        assert!(
+            readings.contains(&("float-transcendental-rounding", "nearest-even")),
+            "{application} default: {readings:?}"
+        );
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::UnsupportedHook {
+                    hook: refused,
+                    reason: UnsupportedHookReason::ValueUncomputed { .. },
+                    ..
+                }) if refused == "FLOAT.log"
+            ),
+            "{application} default: {:#?}",
+            leaf.halt_reason
+        );
+    }
+    for (_, readings, stop) in strict_leaves(&run(&definition, "go{}()", ReadingMode::Strict)) {
+        assert_eq!(readings, [], "{application} strict");
+        assert_eq!(stop, Some(point.into()), "{application} strict");
     }
 }
 

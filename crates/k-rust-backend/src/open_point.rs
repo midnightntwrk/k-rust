@@ -1563,15 +1563,13 @@ pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 /// kk:t525-float-bounds-no-positive-datum's reading `ieee-encoding`, the registry's default at
 /// float-thin-format-finite-data: a thin format's finite data are those of IEEE 754's binary
 /// encoding at its widths (p1x1's its zeros, p2x1's its zeros and ±1).
-#[cfg(test)]
 pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
 /// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
-/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
-/// computes no angle; the order tells it which operand is the ordinate where one is a zero beside
-/// a positive one, the angle then 0 or pi/2 (`builtin::float`, `beside_a_zero`).
+/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`, the first
+/// operand the ordinate (`builtin::float`, `beside_a_zero` and the evaluator's coordinates).
 pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
-/// kk:t532-float-atan2's reading `abscissa-first` at atan2-argument-order: `atan2Float(X, Y)` is
-/// the angle of the point `(X, Y)`.
+/// kk:t532-float-atan2's reading `abscissa-first`, of atan2-argument-order: `atan2Float(X, Y)`
+/// is the angle of the point `(X, Y)`, the first operand the abscissa.
 pub(crate) const ABSCISSA_FIRST: &str = "abscissa-first";
 /// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
 /// four has the one value its total declaration gives, which no sentence names.
@@ -4059,7 +4057,11 @@ enum EitherStand {
     Open(OpenPoints),
 }
 
-fn either_in(mode: ReadingMode, named: &NamedReadings, alternatives: &[Alternative]) -> EitherStand {
+fn either_in(
+    mode: ReadingMode,
+    named: &NamedReadings,
+    alternatives: &[Alternative],
+) -> EitherStand {
     let stands: Vec<NamedStand> = alternatives
         .iter()
         .map(|(_, _, readings)| named_stand(named, mode, readings))
