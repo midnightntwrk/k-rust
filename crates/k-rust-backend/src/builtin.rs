@@ -1289,6 +1289,12 @@ pub enum HostSort {
     /// collection names it ([`crate::term::SetSortKind::Library`]); a sort of sets has no domain
     /// values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
     Set,
+    /// The library's Map sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its
+    /// element declared at `KItem, KItem`), as the symbol's collection names it: the sort
+    /// kk:t36-map-concat speaks of. A cell Map collection's sort, or a Map sort whose element
+    /// takes other sorts, is not it (kk:t207-hook-result-sort (5), (7)), and a row of this sort is
+    /// not read there.
+    Map,
 }
 
 impl HostSort {
@@ -1331,6 +1337,16 @@ impl HostSort {
                     if set.set_kind == crate::term::SetSortKind::Library
                         && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
             ),
+            Self::Map => {
+                let k_item = Sort::simple("SortKItem");
+                matches!(
+                    &symbol.attributes.collection,
+                    Some(crate::term::CollectionMetadata::Map(map))
+                        if map.key_sort == k_item
+                            && map.value_sort == k_item
+                            && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
+                )
+            }
             _ => self.declares(definition, sort),
         }
     }
@@ -1356,14 +1372,25 @@ pub enum DomainEvaluator {
     /// The two operands of a concatenation of the library's Set share no item, shown where one
     /// is a difference whose subtrahend is the other (`definedness::disjoint_set_concatenation`:
     /// `Y -Set X` shares no item with `X`, kk:t503-set-difference-intersection).
+    /// Also shown where both operands list their items and every item of one is apart from every
+    /// item of the other (`definedness::keys_disjoint`).
     DisjointSetOperands,
+    /// The two operands of a concatenation of the library's Map have no key in common, shown
+    /// where both list their keys and every key of one is apart from every key of the other
+    /// (`definedness::disjoint_map_concatenation`, `definedness::keys_disjoint`).
+    DisjointMapKeys,
 }
 
 impl DomainEvaluator {
-    /// Whether the evaluator shows its condition of `term`.
-    fn shows(self, term: &Term) -> bool {
+    /// Whether the evaluator shows its condition of `term` in `definition`.
+    fn shows(self, definition: &BackendDefinition, term: &Term) -> bool {
         match self {
-            Self::DisjointSetOperands => crate::definedness::disjoint_set_concatenation(term),
+            Self::DisjointSetOperands => {
+                crate::definedness::disjoint_set_concatenation(definition, term)
+            }
+            Self::DisjointMapKeys => {
+                crate::definedness::disjoint_map_concatenation(definition, term)
+            }
         }
     }
 }
@@ -1417,11 +1444,15 @@ pub struct HookDomainRow {
 ///
 /// `SET.concat`'s row states disjointness of its operands, a condition no integer comparison
 /// states: its named evaluator shows it of a set and a difference by that set
-/// ([`DomainEvaluator::DisjointSetOperands`]), and elsewhere the row gives no domain. `MAP.concat`
-/// has no row: kk:t36-map-concat states its domain (keys disjoint), but no evaluator of that
-/// condition exists, and a row whose condition is never shown would state nothing.
+/// ([`DomainEvaluator::DisjointSetOperands`]), and elsewhere the row gives no domain. `MAP.concat`'s
+/// row states kk:t36-map-concat's domain, keys disjoint, shown of two operands that list their
+/// keys pairwise apart ([`DomainEvaluator::DisjointMapKeys`]). The term builder merges every
+/// concatenation with a map of listed keys into one map (`Term::collection_application`), whose
+/// own definedness the walk states (the disequalities of its keys and their absence from its
+/// rest), so an application the row meets holds two operands of unlisted keys, and the row gives
+/// it no domain: such a concatenation's definedness stays open, never assumed.
 pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
-    use HostSort::{Bool, Bytes, Float, Int, MInt, Set, String};
+    use HostSort::{Bool, Bytes, Float, Int, MInt, Map, Set, String};
     const FLOAT_COMPARISON: &[HostSort] = &[Float, Float];
     const FLOAT_COMPARISONS: &str = "kk:t144-float-comparisons (1)-(4), under both readings: \
         each comparison of two floats is a Bool, whichever value an Infinity token names";
@@ -1567,6 +1598,14 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
             entry: "kk:t35-set-concat-overlap (1), (2): a value where the two sets share no \
                 item, none where they share one",
         },
+        HookDomainRow {
+            hook: "MAP.concat",
+            parameters: &[Map, Map],
+            result: Map,
+            domain: HookDomain::Exactly(&[DomainAtom::Evaluated(DomainEvaluator::DisjointMapKeys)]),
+            entry: "kk:t36-map-concat [ruling] and [ruling.kore] (2), (3): a value where the two \
+                maps have no key in common, none where they have one",
+        },
     ]
 };
 
@@ -1636,7 +1675,7 @@ pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<T
         atoms
             .iter()
             .filter(
-                |atom| !matches!(atom, DomainAtom::Evaluated(evaluator) if evaluator.shows(term)),
+                |atom| !matches!(atom, DomainAtom::Evaluated(evaluator) if evaluator.shows(definition, term)),
             )
             .map(|atom| match *atom {
                 // Not shown: the condition is not stated, and the domain is not given.

@@ -1212,6 +1212,11 @@ fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_e
 /// - `both() = SetItem(k1()) SetItem(k2())` and `same() = SetItem(k1()) SetItem(k3())`, where the
 ///   total constants `k1`, `k2`, `k3` have the one equations `k1() = 1`, `k2() = 2`, `k3() = 1`.
 fn existence_definition() -> BackendDefinition {
+    existence_definition_with("")
+}
+
+/// [`existence_definition`] with the sentences `extra` written too.
+fn existence_definition_with(extra: &str) -> BackendDefinition {
     let equation = |label: &str, head: &str, sort: &str, arguments: &[(&str, &str)], rhs: &str| {
         let mut antecedent = r"\top{R}()".to_owned();
         for (index, (argument_sort, variable)) in arguments.iter().enumerate().rev() {
@@ -1320,6 +1325,7 @@ fn existence_definition() -> BackendDefinition {
             &[],
             &concat(&int_item("k1{}()"), &int_item("k3{}()")),
         ),
+        extra.to_owned(),
     ]
     .join("\n");
     set_definition_with(&sentences)
@@ -1398,6 +1404,30 @@ fn a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point() 
     assert_eq!(value_not_shown(&definition, "pick"), None);
 }
 
+/// Where the text writes the F1 sentence `∃V. V = sItem(K)` for `SortSSet`'s element symbol
+/// (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2); the sentence a kompiled
+/// text writes for a `functional` or `total` declaration), `sItem` has a value at every element
+/// whether or not the hook carries, so `pickOneOther`'s one element owes only its own
+/// definedness and the equation is shown, with no reading. The contrast without the sentence
+/// ([`a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point`]) is
+/// AnsweredOpenPoint. Two elements still reach the repeat, the same point, with the sentence.
+#[test]
+fn a_singleton_at_another_set_sort_is_shown_on_its_element_symbols_written_value() {
+    use k_rust_backend::definedness::ValueNotShown;
+    let definition = existence_definition_with(
+        r"axiom{R} \exists{R}(Val:SortSSet{}, \equals{SortSSet{}, R}(Val:SortSSet{}, sItem{}(K:SortS{}))) []",
+    );
+    assert_eq!(value_not_shown(&definition, "pickOneOther"), None);
+    let two = value_not_shown(&definition, "pickTwoOther");
+    assert!(
+        matches!(&two, Some(ValueNotShown::AnsweredOpenPoint(readings))
+        if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
+            [("hook-at-declared-sort", "hook-carries")]
+        )),
+        "{two:?}"
+    );
+}
+
 /// Two set elements that are applications of equation heads are not apart by their shape, so the
 /// walk owes their disequality. The text's own equations give `k1()` the value 1 and `k2()` the
 /// value 2 in every model, so the disequality holds and `both` gives a value. Its contrast `same`
@@ -1410,5 +1440,115 @@ fn set_elements_whose_values_are_different_literals_owe_no_disequality() {
     assert!(
         matches!(left.as_slice(), [(Predicate::Not(_), None)]),
         "{left:?}"
+    );
+}
+
+/// A record, not an acceptance test: for each text in `KRUST_SET_SORT_KINDS` (separated by `:`),
+/// loads it and prints every `SET.Set` sort with its kind (the library's, a cell collection's or
+/// another), its element symbol and, away from the library's sort, whether the text writes that
+/// symbol's one-value sentence (F1).
+/// Where it is not written, a set holding an element at that sort is defined only under the
+/// reading hook-carries (`SetSortKind::element_open_point`).
+///
+/// A text is a kompiled directory, loaded at the main module its `runtime.json` names, or a
+/// `.kore` file, loaded at its last module (where a kompiled text writes its main one). With
+/// `KRUST_SET_SORT_KINDS_FILE` set, the texts are that file's lines instead. A text that does not
+/// read, parse or load is printed as `skipped` with its cause and the record goes on; each loaded
+/// text prints one line `summary TEXT CELL-SET-SORTS CELL-SET-SORTS-WITHOUT-F1`.
+#[test]
+#[ignore = "a record over kompiled texts named by KRUST_SET_SORT_KINDS"]
+fn kompiled_set_sorts_and_their_element_symbols_written_value() {
+    use k_rust_backend::term::{CollectionMetadata, SetSortKind};
+    let texts = match std::env::var("KRUST_SET_SORT_KINDS_FILE") {
+        Ok(file) => std::fs::read_to_string(file).expect("KRUST_SET_SORT_KINDS_FILE reads"),
+        Err(_) => std::env::var("KRUST_SET_SORT_KINDS")
+            .expect("KRUST_SET_SORT_KINDS names kompiled texts separated by `:`")
+            .replace(':', "\n"),
+    };
+    let load = |text: &std::path::Path| -> Result<BackendDefinition, String> {
+        let (file, main_module) = if text.is_dir() {
+            let runtime: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(text.join("runtime.json"))
+                    .map_err(|error| format!("runtime.json: {error}"))?,
+            )
+            .map_err(|error| format!("runtime.json: {error}"))?;
+            let main_module = runtime["main_module"]
+                .as_str()
+                .ok_or("runtime.json names no main module")?
+                .to_owned();
+            (text.join("definition.kore"), Some(main_module))
+        } else {
+            (text.to_path_buf(), None)
+        };
+        let source = std::fs::read_to_string(&file).map_err(|error| format!("read: {error}"))?;
+        let syntax = parse_definition(&source).map_err(|error| format!("parse: {error}"))?;
+        let main_module = match main_module {
+            Some(name) => name,
+            None => syntax
+                .modules
+                .last()
+                .map(|module| module.name.clone())
+                .ok_or("no module")?,
+        };
+        BackendDefinition::internalize(&syntax, &main_module)
+            .map_err(|error| format!("load {main_module}: {error}"))
+    };
+    let mut unpaired = Vec::new();
+    for text in texts.lines().map(str::trim).filter(|path| !path.is_empty()) {
+        let directory = std::path::Path::new(text);
+        let definition = match load(directory) {
+            Ok(definition) => definition,
+            Err(cause) => {
+                println!("skipped {text}: {}", cause.lines().next().unwrap_or(""));
+                continue;
+            }
+        };
+        let main_module = definition.main_module().to_string();
+        let mut sorts = std::collections::BTreeMap::new();
+        for symbol in definition.symbols().values() {
+            if let Some(CollectionMetadata::Set(set)) = &symbol.attributes.collection {
+                sorts.insert(set.list_sort.to_string(), set.clone());
+            }
+        }
+        let hooked = definition
+            .sorts()
+            .iter()
+            .filter(|(_, info)| info.hook.as_deref() == Some("SET.Set"))
+            .map(|(name, _)| name.to_string())
+            .collect::<Vec<_>>();
+        if hooked != sorts.keys().cloned().collect::<Vec<_>>() {
+            unpaired.push(text.to_owned());
+        }
+        println!("{} ({main_module}):", directory.display());
+        let cell_sets = sorts
+            .values()
+            .filter(|set| matches!(set.set_kind, SetSortKind::CellCollection { .. }))
+            .collect::<Vec<_>>();
+        let unwritten = cell_sets
+            .iter()
+            .filter(|set| set.set_kind.element_open_point().is_some())
+            .count();
+        println!("summary {text} {} {unwritten}", cell_sets.len());
+        for (sort, set) in &sorts {
+            let written = match set.set_kind {
+                SetSortKind::Library => "unread at the library's sort".to_owned(),
+                SetSortKind::CellCollection {
+                    element_value_written,
+                }
+                | SetSortKind::Other {
+                    element_value_written,
+                } => element_value_written.to_string(),
+            };
+            println!(
+                "  {sort}: {:?}, element {}, element_value_written {written}, element_open_point {:?}",
+                set.set_kind,
+                set.symbols.element,
+                set.set_kind.element_open_point(),
+            );
+        }
+    }
+    assert!(
+        unpaired.is_empty(),
+        "every sort hooked SET.Set is some symbol's set collection: {unpaired:?}"
     );
 }

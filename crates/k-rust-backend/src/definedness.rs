@@ -55,6 +55,7 @@ use crate::{
     },
     smt::{NoSolver, SmtSolver},
     stop::Stoppable,
+    substitution::substitute,
     term::{
         InjectionComparison, Term, TermKind, Variable, VariableKind,
         head::{Apart, ConstructorGround, certified_ground_normal_form},
@@ -179,10 +180,11 @@ fn right_side_left_owing(
 /// existence check is a reading of the text, not an execution: it performs nothing, and an atom
 /// is never over an impure application (`deferred_obligations` gives its outcome instead). So
 /// the walk's obligations, which together imply `\ceil(t)` as they do for any term, stand in for
-/// the atom: a set of one element with no rest at the library's sort owes only its element's
-/// definedness (one element has no other to share a value with), and a set with an element at a
-/// cell-collection or other `SET.Set` sort is not walked where no reading is taken
-/// ([`set_value_owed_to_point`]). The walk's own deferred atoms (of the conditionals' operands inside `t`)
+/// the atom: a set of one element with no rest owes only its element's definedness (one element
+/// has no other to share a value with) at the library's sort, and at a cell-collection or other
+/// `SET.Set` sort where the text writes its element symbol's F1 sentence; elsewhere at such a
+/// sort a set with an element, and anywhere there a set of two, keeps the set's one opaque
+/// `\ceil` in this walk, which takes no reading (`SetSortKind`). The walk's own deferred atoms (of the conditionals' operands inside `t`)
 /// are walked in turn, each subject at most once. An atom whose walk gives its outcome stays
 /// owed as it is.
 fn deferred_atoms_walked(
@@ -198,9 +200,7 @@ fn deferred_atoms_walked(
             if walked.contains(subject) {
                 continue;
             }
-            if !set_value_owed_to_point(subject)
-                && let Ok(walk) = ceil_term(definition, subject)
-            {
+            if let Ok(walk) = ceil_term(definition, subject) {
                 walked.push(subject.clone());
                 pending.extend(walk.into_iter().filter(|p| !discharged(p)).rev());
                 continue;
@@ -211,30 +211,6 @@ fn deferred_atoms_walked(
         }
     }
     left
-}
-
-/// Whether the existence check leaves the deferred atom of `subject` owed as it is, without
-/// walking it: `subject` is a set with an element at a `SET.Set` sort other than the library's
-/// (`SetSortKind`), and the reading `hook-carries` of hook-at-declared-sort is not taken
-/// (`repeat_reading_stated`). At such a sort the element symbol (the sort's `SET.element`
-/// counterpart) has a value at an element only where the hook carries to that sort; otherwise
-/// it is a declared symbol, and even a set of one element may have no value. So its definedness
-/// is that reading's, as a set of two elements' is, and the atom is reported as the point.
-/// Under the reading (a default-mode walk) the set is walked as at the library's sort.
-fn set_value_owed_to_point(subject: &Term) -> bool {
-    let TermKind::Set {
-        definition: set,
-        elements,
-        ..
-    } = subject.kind()
-    else {
-        return false;
-    };
-    !elements.is_empty()
-        && set
-            .set_kind
-            .repeat_open_point()
-            .is_some_and(|point| !repeat_reading_stated(point))
 }
 
 /// Whether `predicate` is a disequality `\not(l = r)` of two ground terms whose values every
@@ -322,7 +298,10 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// (`builtin::DomainEvaluator::DisjointSetOperands`), so every reader of the table takes the shape
 /// as defined at defined operands: the existence walk under every `Requires`, the simplifier and
 /// the solver's domain plan ([`apply_ceil_equation`]).
-pub(crate) fn disjoint_set_concatenation(term: &Term) -> bool {
+///
+/// The concatenation of two sets that list their elements, every element of one apart from every
+/// element of the other, is shown too ([`keys_disjoint`]): the sets share no item.
+pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
     let hooked =
         |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
     let TermKind::Application {
@@ -349,7 +328,73 @@ pub(crate) fn disjoint_set_concatenation(term: &Term) -> bool {
                     && arguments[1] == *subtrahend
         )
     };
-    subtracts(&arguments[1], &arguments[0]) || subtracts(&arguments[0], &arguments[1])
+    subtracts(&arguments[1], &arguments[0])
+        || subtracts(&arguments[0], &arguments[1])
+        || keys_disjoint(definition, &arguments[0], &arguments[1])
+}
+
+/// Whether `term` is a concatenation of maps (`MAP.concat`) of two operands with no key in
+/// common, shown by [`keys_disjoint`]: such a concatenation has a value at defined operands
+/// (kk:t36-map-concat [ruling.kore] (3), settled). It is the evaluator of `MAP.concat`'s row of
+/// `builtin::HOST_HOOK_DOMAINS` (`builtin::DomainEvaluator::DisjointMapKeys`), which reads it only
+/// at the library's Map sort (`builtin::HostSort::Map`). The operands' own obligations stay
+/// owed, as at [`disjoint_set_concatenation`].
+pub(crate) fn disjoint_map_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return false;
+    };
+    let Some(crate::term::CollectionMetadata::Map(map)) = &symbol.attributes.collection else {
+        return false;
+    };
+    symbol.attributes.hook.as_deref() == Some("MAP.concat")
+        && symbol.name == map.symbols.concat
+        && matches!(arguments.as_slice(), [left, right] if keys_disjoint(definition, left, right))
+}
+
+/// The keys of `operand` where it lists them all: a map's keys or a set's elements, where it has
+/// no rest. `None` for every other term, whose keys are unknown (a variable, an application, a
+/// collection with a rest).
+fn listed_keys(operand: &Term) -> Option<Vec<&Term>> {
+    match operand.kind() {
+        TermKind::Map {
+            entries,
+            rest: None,
+            ..
+        } => Some(entries.iter().map(|(key, _)| key).collect()),
+        TermKind::Set {
+            elements,
+            rest: None,
+            ..
+        } => Some(elements.iter().collect()),
+        _ => None,
+    }
+}
+
+/// Whether two operands of a concatenation of maps or of sets share no key (element): both list
+/// their keys ([`listed_keys`]), and every key of one is apart from every key of the other, each
+/// pair decided by the apartness the definedness walk reads of a collection's own keys
+/// ([`elements_are_apart_read`]: a separation that rests on a reading is taken only where the
+/// work takes that reading). Where a pair is not shown apart, or an operand's keys are unknown,
+/// the answer is no: disjointness is never assumed, and the caller leaves the concatenation's
+/// definedness open (never false). One function for both rows, `SET.concat`'s and `MAP.concat`'s
+/// (kk:t35-set-concat-overlap, kk:t36-map-concat), whose conditions are one: no key in common.
+///
+/// The term builder merges a concatenation with an operand of listed keys into one collection
+/// (`Term::collection_application`), so an application built by it never holds such an operand;
+/// this decides the applications built otherwise, and an operand of unlisted keys stays
+/// undecided.
+pub(crate) fn keys_disjoint(definition: &BackendDefinition, left: &Term, right: &Term) -> bool {
+    let (Some(left), Some(right)) = (listed_keys(left), listed_keys(right)) else {
+        return false;
+    };
+    left.iter().all(|one| {
+        right
+            .iter()
+            .all(|other| elements_are_apart_read(definition, one, other))
+    })
 }
 
 /// The conjuncts of `predicate`, flattened through `\and`, pushed onto `output`.
@@ -662,7 +707,15 @@ impl BackendDefinition {
                     crate::open_point::reading_free(|| {
                         crate::evaluation::with_evaluation(
                             crate::evaluation::EvaluationMode::Proof,
-                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
+                            || {
+                                right_side_left_owing(self, rule, rhs, Requires::Holds).map(
+                                    |left| {
+                                        left.into_iter()
+                                            .filter(|owed| !self.split_discharges(rule, owed))
+                                            .collect::<Vec<_>>()
+                                    },
+                                )
+                            },
                         )
                     })
                 })
@@ -850,6 +903,312 @@ impl BackendDefinition {
         found
     }
 
+    /// Whether the obligation `owed`, left by the existence walk of `rule`, is shown by a case
+    /// split over the function equations of the application it is the definedness of.
+    ///
+    /// `owed` is `\ceil(f(..))` at a function `f` the text defines by equations. Where an argument
+    /// of `f` holds an application `g(..)` of another such function (innermost first), the split
+    /// is over `g`'s equations ([`Self::equation_cases`]): in each case `g`'s left side is unified
+    /// with the application, its `requires` holds, and `g(..)` is replaced by its right side.
+    /// Once no argument holds one, the split is over `f`'s own equations, and in each case the
+    /// obligation is the definedness of `f`'s right side, which the walk decides under the
+    /// instance's facts (the rule's `requires` and each case's), a further split included. The
+    /// obligation holds where every case does.
+    ///
+    /// Each case is an instance of an equation of the text, an axiom: where its left side matches
+    /// and its `requires` holds, its two sides are equal. The cases cover every instance: the
+    /// split is taken only over a function with an equation that applies wherever every
+    /// equation of a higher priority group does not (no `requires`, distinct variables as its
+    /// arguments: a written `owise` equation, as the load keeps it), and an instance where
+    /// several equations apply lies in each of their cases, so the equation that gives the
+    /// application's value at it has its case. That catch-all equation's case has, besides, the
+    /// facts that no equation of a higher group applies, read once the instance is fixed: the
+    /// negation of the `requires` of each one whose left side matches the instance by one
+    /// matching (an equation whose matching is not decided gives no fact, which states less).
+    /// The cases cover every instance too where one equation's left side matches the
+    /// application (its unifier binds none of the case's variables) and the case's facts imply
+    /// its `requires`: that equation applies at each instance (the outer function's unfolding at
+    /// a value an inner case gave). A function with neither is not split (guards that cover only
+    /// together are not read), nor
+    /// one whose equations' order rests on a reading, whose equation has an `ensures`, a result
+    /// variable its left side does not bind, an open literal or a withheld reading, or whose
+    /// unification with the application is not decided: the obligation stays owed. A case whose
+    /// right side has no value is not discharged: its obligation stays, and with it `owed`.
+    ///
+    /// The equations the split used are noted applied (`crate::coverage::note_applied`), so the
+    /// decision rests on them as on any equation the walk applied (`applied_beyond_axioms`:
+    /// function equations without `ensures`, unfolded in a well-founded way).
+    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> bool {
+        let Predicate::Ceil(subject) = owed else {
+            return false;
+        };
+        let start = SplitCase {
+            lhs: rule.lhs.clone(),
+            subject: subject.clone(),
+            facts: rule.requires.iter().cloned().collect(),
+            passed_over: Vec::new(),
+        };
+        let mut used = std::collections::BTreeSet::new();
+        if !self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used) {
+            return false;
+        }
+        for id in &used {
+            crate::coverage::note_applied(id);
+        }
+        true
+    }
+
+    /// [`Self::split_discharges`] at one case: whether `case.subject` is defined at every instance
+    /// of the case, collecting the ids of the equations the split used in `used`.
+    fn split_case_defined(
+        &self,
+        rule: &RewriteRule,
+        case: SplitCase,
+        depth: usize,
+        used: &mut std::collections::BTreeSet<String>,
+    ) -> bool {
+        if depth == 0 {
+            return false;
+        }
+        let TermKind::Application { arguments, .. } = case.subject.kind() else {
+            return false;
+        };
+        let inner = arguments.iter().find_map(innermost_equation_application);
+        let split = inner.as_ref().unwrap_or(&case.subject);
+        let Some(cases) = self.equation_cases(split, &case.scope(), &case.facts) else {
+            return false;
+        };
+        cases.into_iter().all(|equation| {
+            used.insert(equation.id.clone());
+            let subject = match &inner {
+                Some(inner) => substitute(
+                    &replace_subterm(&case.subject, inner, &equation.value),
+                    &equation.substitution,
+                ),
+                None => equation.value.clone(),
+            };
+            let next = case.refined(split, subject, &equation);
+            if inner.is_some() {
+                self.split_case_defined(rule, next, depth - 1, used)
+            } else {
+                self.split_leaf_defined(rule, &next, depth - 1, used)
+            }
+        })
+    }
+
+    /// Whether the right side `case.subject` of an equation of the outer function denotes at
+    /// every instance of `case`: the existence walk of a rule standing for the case (its left
+    /// side `rule`'s at the instance, its `requires` the case's facts and the catch-all
+    /// equations' passed-over facts, its right side the subject) leaves nothing, or leaves only
+    /// obligations a further split shows.
+    fn split_leaf_defined(
+        &self,
+        rule: &RewriteRule,
+        case: &SplitCase,
+        depth: usize,
+        used: &mut std::collections::BTreeSet<String>,
+    ) -> bool {
+        let mut facts = case.facts.clone();
+        for (application, higher) in &case.passed_over {
+            facts.extend(self.passed_over_facts(application, higher));
+        }
+        let leaf = RewriteRule {
+            lhs: case.lhs.clone(),
+            rhs: RuleRhs::Term(case.subject.clone()),
+            requires: crate::condition::Condition::new(facts.clone()),
+            ensures: crate::condition::Condition::default(),
+            ..rule.clone()
+        };
+        let Ok(left) = right_side_left_owing(self, &leaf, &case.subject, Requires::Holds) else {
+            return false;
+        };
+        left.into_iter().all(|owed| {
+            let Predicate::Ceil(subject) = owed else {
+                return false;
+            };
+            let nested = SplitCase {
+                lhs: case.lhs.clone(),
+                subject,
+                facts: facts.clone(),
+                passed_over: Vec::new(),
+            };
+            self.split_case_defined(rule, nested, depth, used)
+        })
+    }
+
+    /// The facts that no equation of `higher` (the equations of the groups above a catch-all
+    /// equation of `application`'s function) applies at `application`: for each one whose left
+    /// side matches `application` by one usable matching, its instantiated `requires` does not
+    /// hold. A `requires` of one Boolean conjunct `c = true` whose `c` owes nothing is stated as
+    /// `c = false` (the form the integer readers read); any other as its negation. An equation
+    /// whose matching is not decided gives no fact.
+    fn passed_over_facts(&self, application: &Term, higher: &[Arc<RewriteRule>]) -> Vec<Predicate> {
+        let mut facts = Vec::new();
+        for equation in higher {
+            let (renamed, instances) = equation_instances(self, equation, application, &[]);
+            let EquationInstances::Matched(mut instances) = instances else {
+                continue;
+            };
+            if instances.len() != 1 {
+                continue;
+            }
+            let Some(Instance::Usable(substitution)) = instances.pop() else {
+                continue;
+            };
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "a passed-over equation's requires, negated as a fact of the catch-all case; the definedness of its terms is checked before it is stated as a literal"
+            )]
+            let requires = substitute_predicates(
+                &renamed.requires.iter().cloned().collect::<Vec<_>>(),
+                &substitution,
+            );
+            let negated = match requires.as_slice() {
+                [] => Predicate::False,
+                [Predicate::Equals(condition, truth)]
+                    if condition.attributes().ceil_free()
+                        && self.domain_value(condition.sort(), "true").ok().as_ref()
+                            == Some(truth) =>
+                {
+                    match self.domain_value(condition.sort(), "false") {
+                        Ok(falsity) => Predicate::Equals(condition.clone(), falsity),
+                        Err(_) => continue,
+                    }
+                }
+                [single] => Predicate::Not(Arc::new(single.clone())),
+                _ => Predicate::Not(Arc::new(Predicate::And(requires.clone().into()))),
+            };
+            facts.push(negated);
+        }
+        facts
+    }
+
+    /// The cases of the function equations of `application`'s head ([`Self::split_discharges`]),
+    /// each its left side unified with `application` (the equation renamed apart from `scope`),
+    /// or `None` where the split is not taken: the head is no function of the text defined by
+    /// equations, its order rests on a reading, an equation is one the split does not take, a
+    /// unification is not decided, or the cases are not shown to cover every instance (no
+    /// catch-all equation, and no equation that matches `application` with a `requires` that
+    /// `facts` imply).
+    fn equation_cases(
+        &self,
+        application: &Term,
+        scope: &crate::term::Variables,
+        facts: &[Predicate],
+    ) -> Option<Vec<EquationCase>> {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = application.kind()
+        else {
+            return None;
+        };
+        if !symbol.attributes.is_computed()
+            || symbol.attributes.hook.is_some()
+            || self.has_equation_order_point(&symbol.name)
+        {
+            return None;
+        }
+        let groups = applicable_groups(self.function_theory(), &term_index(application));
+        // Every equation at the head is a case of the split, whether or not the split is taken:
+        // each is offered (`crate::coverage::offer_all`); those a taken split uses are noted
+        // applied by `split_discharges`.
+        crate::coverage::offer_all(
+            crate::coverage::by_priority(&groups),
+            crate::coverage::every,
+            crate::simplify::scan::equation_probe(self, application),
+        );
+        let mut cases = Vec::new();
+        let mut higher: Vec<Arc<RewriteRule>> = Vec::new();
+        let mut covered = false;
+        for rules in groups.values() {
+            let rules: Vec<Arc<RewriteRule>> = rules
+                .iter()
+                .filter(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol: head, .. } if head.name == symbol.name)
+                })
+                .cloned()
+                .collect();
+            for rule in &rules {
+                if rule
+                    .ensures
+                    .iter()
+                    .any(|ensured| *ensured != Predicate::True)
+                    || !rule.computed_attributes.unbound_result_variables.is_empty()
+                    || !rule.computed_attributes.open_literals.is_empty()
+                    || rule.attributes.readings_withheld()
+                {
+                    return None;
+                }
+                let renamed = crate::rule::rename_apart(rule, scope, &[])
+                    .map_or_else(|| rule.as_ref().clone(), |(renamed, _)| renamed);
+                let TermKind::Application {
+                    arguments: patterns,
+                    ..
+                } = renamed.lhs.kind()
+                else {
+                    return None;
+                };
+                let RuleRhs::Term(rhs) = &renamed.rhs else {
+                    return None;
+                };
+                let catch_all = renamed.requires.is_empty() && distinct_element_variables(patterns);
+                // A catch-all `owise` equation beside a non-executable sibling its premise does
+                // not exclude: whether it states its value here rests on
+                // equation-nonexecutable-beside-owise (kk:t214-eq-nonexec-owise).
+                if catch_all
+                    && rule
+                        .computed_attributes
+                        .nonexecutable_siblings
+                        .as_ref()
+                        .is_some_and(|siblings| siblings.may_match(self, application))
+                {
+                    return None;
+                }
+                let pairs = arguments.iter().cloned().zip(patterns.iter().cloned());
+                match crate::unification::unify_term_pairs(self, Default::default(), pairs) {
+                    crate::unification::UnificationResult::Unified(unified)
+                        if unified.constraints.is_empty() =>
+                    {
+                        #[expect(
+                            clippy::disallowed_methods,
+                            reason = "an equation's requires at the case's unifier, a fact of the case: where it holds the equation applies"
+                        )]
+                        let requires = substitute_predicates(
+                            &renamed.requires.iter().cloned().collect::<Vec<_>>(),
+                            &unified.substitution,
+                        );
+                        // An equation whose left side matches the application (its unifier binds
+                        // none of the case's variables) and whose `requires` the case's facts
+                        // imply applies at every instance of the case: its case is every one.
+                        let matches = unified
+                            .substitution
+                            .keys()
+                            .all(|variable| !scope.contains(variable));
+                        let implied = requires.iter().all(|required| {
+                            *required == Predicate::True
+                                || facts.contains(required)
+                                || crate::confluence::conditions::implied_by_integers(
+                                    self, facts, required,
+                                )
+                        });
+                        covered |= catch_all || (matches && implied);
+                        cases.push(EquationCase {
+                            value: substitute(rhs, &unified.substitution),
+                            requires,
+                            passed_over: catch_all.then(|| higher.clone()),
+                            id: rule.attributes.unique_id.clone(),
+                            substitution: unified.substitution,
+                        });
+                    }
+                    crate::unification::UnificationResult::Bottom(_) => {}
+                    _ => return None,
+                }
+            }
+            higher.extend(rules);
+        }
+        covered.then_some(cases)
+    }
+
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
     /// hooks alone, with the ids of the equations it applied, in order: `None` where `term` is
     /// not ground, where the evaluation stops, ends at its budget, conjoins a condition or finds
@@ -1021,6 +1380,127 @@ impl ValueNotShown {
             _ => None,
         }
     }
+}
+
+/// The bound on the nested splits of [`BackendDefinition::split_discharges`]: each replaces one
+/// application by an equation's right side, so the bound keeps a recursive function's split from
+/// going on.
+const SPLIT_DEPTH: usize = 6;
+
+/// One case of [`BackendDefinition::split_discharges`]: the instance of the rule's left side,
+/// the application whose definedness is owed there, the facts the case has (the rule's
+/// `requires` and each equation case's, instantiated), and for each catch-all equation taken,
+/// its application and the equations of the groups above it, whose not applying is read once
+/// the instance is fixed.
+struct SplitCase {
+    lhs: Term,
+    subject: Term,
+    facts: Vec<Predicate>,
+    passed_over: Vec<(Term, Vec<Arc<RewriteRule>>)>,
+}
+
+impl SplitCase {
+    /// The variables of the case: an equation is renamed apart from them.
+    fn scope(&self) -> crate::term::Variables {
+        let mut variables: std::collections::BTreeSet<Variable> = std::collections::BTreeSet::new();
+        let mut terms = vec![&self.lhs, &self.subject];
+        terms.extend(self.passed_over.iter().map(|(application, _)| application));
+        for term in terms {
+            variables.extend(term.attributes().variables.iter().cloned());
+        }
+        for fact in &self.facts {
+            variables.extend(fact.free_variables());
+        }
+        variables.into_iter().collect()
+    }
+
+    /// The case refined by `equation`, a case of the equations of `split` (an application of
+    /// the case), with `subject` the owed application there.
+    fn refined(&self, split: &Term, subject: Term, equation: &EquationCase) -> Self {
+        let at = |term: &Term| substitute(term, &equation.substitution);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the case's facts at a narrower instance, where they hold as they did"
+        )]
+        let mut facts = substitute_predicates(&self.facts, &equation.substitution);
+        facts.extend(equation.requires.iter().cloned());
+        let mut passed_over: Vec<(Term, Vec<Arc<RewriteRule>>)> = self
+            .passed_over
+            .iter()
+            .map(|(application, higher)| (at(application), higher.clone()))
+            .collect();
+        if let Some(higher) = &equation.passed_over {
+            passed_over.push((at(split), higher.clone()));
+        }
+        Self {
+            lhs: at(&self.lhs),
+            subject,
+            facts,
+            passed_over,
+        }
+    }
+}
+
+/// One equation's case ([`BackendDefinition::equation_cases`]): its unifier with the
+/// application, its right side and `requires` under it, and, for a catch-all equation, the
+/// equations of the groups above it.
+struct EquationCase {
+    substitution: crate::substitution::Substitution,
+    value: Term,
+    requires: Vec<Predicate>,
+    passed_over: Option<Vec<Arc<RewriteRule>>>,
+    id: String,
+}
+
+/// `term[from := to]` at every occurrence of `from` reached through application arguments.
+fn replace_subterm(term: &Term, from: &Term, to: &Term) -> Term {
+    if term == from {
+        return to.clone();
+    }
+    match term.kind() {
+        TermKind::Application {
+            symbol,
+            sort_arguments,
+            arguments,
+        } => Term::application(
+            symbol.clone(),
+            *sort_arguments,
+            arguments
+                .iter()
+                .map(|argument| replace_subterm(argument, from, to))
+                .collect(),
+        ),
+        _ => term.clone(),
+    }
+}
+
+/// The innermost application of a function the text defines by equations (computed, not hooked)
+/// in `term`, reached through application arguments, leftmost first; `term` itself where it is
+/// one and none of its arguments holds one.
+fn innermost_equation_application(term: &Term) -> Option<Term> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return None;
+    };
+    arguments
+        .iter()
+        .find_map(innermost_equation_application)
+        .or_else(|| {
+            (symbol.attributes.is_computed() && symbol.attributes.hook.is_none())
+                .then(|| term.clone())
+        })
+}
+
+/// Whether `patterns` are distinct element variables: a left side of them matches every
+/// application of its head.
+fn distinct_element_variables(patterns: &[Term]) -> bool {
+    let mut seen = std::collections::BTreeSet::new();
+    patterns.iter().all(|pattern| {
+        matches!(pattern.kind(), TermKind::Variable(variable)
+            if variable.kind == VariableKind::Element && seen.insert(variable.clone()))
+    })
 }
 
 /// The id of a function equation among `unfolded` (the function equations the walk of `rule`
@@ -1775,6 +2255,24 @@ fn ceil_term_node<'a>(
                 children.extend(elements);
             }
             children.extend(rest);
+            // At a `SET.Set` sort other than the library's, the element symbol (the sort's
+            // `SET.element` counterpart) has a value at an element only where the hook carries
+            // to that sort, or where the text writes its F1 sentence `∃V. V = elem(K)`
+            // (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)): otherwise it is
+            // a declared symbol, and a set holding even one element may have no value. Where no
+            // such sentence is written (`SetSortKind::element_open_point`), a set with an
+            // element is defined there under the reading `hook-carries` of hook-at-declared-sort,
+            // stated only where a symbolic decider takes it (`repeat_reading_stated`); otherwise
+            // its definedness stays one opaque `\ceil`, which holds in every reading. At the
+            // library's sort K's own `SET.element` has a value at every element
+            // (kk:t35-set-concat-overlap).
+            if !elements.is_empty()
+                && let Some(point) = set.set_kind.element_open_point()
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             if skip && rest.is_none() && keys_apart(&elements.summary()) {
                 return Ok(Vec::new());
             }
@@ -1801,7 +2299,8 @@ fn ceil_term_node<'a>(
             // which such a set is defined at those instances too; it is stated only where a
             // symbolic decider takes that reading (`repeat_reading_stated`), and otherwise the
             // set's own definedness stays one opaque `\ceil`, which holds in every reading, as
-            // a partial application's does. Elements shown apart owe nothing in any reading.
+            // a partial application's does. Elements shown apart owe nothing more in any reading
+            // than the element symbol's value above.
             if !after.is_empty()
                 && let Some(point) = set.set_kind.repeat_open_point()
                 && !repeat_reading_stated(point)
@@ -2903,6 +3402,46 @@ pub(crate) fn int_at_least(
             definition.domain_value(operand.sort(), bound).ok()?,
         ],
     );
+    required_true(definition, comparison)
+}
+
+/// `left R right` as a predicate of `definition`, `R` the integer comparison `hook` names
+/// (`INT.lt`, `INT.le`, `INT.gt`, `INT.ge`): the application of a symbol the definition declares
+/// with that hook, without sort parameters, at the operands' sort twice, to the two operands,
+/// required true. The hook gives the symbol its value, the comparison of two integers
+/// (kk:t405-hook-attribute A), where the operands' sort is hooked `INT.Int` and its result sort
+/// is the Booleans. `None` where the definition declares no such symbol, or the operands are of
+/// two sorts or of a sort that is not the integers.
+#[must_use]
+pub fn int_comparison(
+    definition: &BackendDefinition,
+    hook: &str,
+    left: &Term,
+    right: &Term,
+) -> Option<Predicate> {
+    let sort = left.sort();
+    if right.sort() != sort
+        || definition.domain_kind(&sort) != Some(crate::term::DomainKind::Int)
+        || !matches!(hook, "INT.lt" | "INT.le" | "INT.gt" | "INT.ge")
+    {
+        return None;
+    }
+    let symbol = definition.symbols().values().find(|candidate| {
+        candidate.sort_variables.is_empty()
+            && candidate.attributes.hook.as_deref() == Some(hook)
+            && candidate.argument_sorts == [sort, sort]
+            && definition.has_domain(&candidate.result_sort, crate::term::DomainKind::Bool)
+    })?;
+    let comparison = Term::application(
+        symbol.clone(),
+        Vec::new(),
+        vec![left.clone(), right.clone()],
+    );
+    required_true(definition, comparison)
+}
+
+/// `comparison`, a term of a sort of the Booleans, required true.
+fn required_true(definition: &BackendDefinition, comparison: Term) -> Option<Predicate> {
     // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
     // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
     // another name states its truth by that sort's own `true`.
@@ -4975,7 +5514,10 @@ mod tests {
     }
 
     /// A map and a set over an opaque rest, with a partial function on keys; `membership`
-    /// declares further symbols. Keys and values carry a hook the backend does not know, so
+    /// declares further symbols. The set's sort is no library Set (its element is at `SortKey`),
+    /// and the total element symbol `setItem` has its F1 sentence written, as a kompiled text
+    /// writes it, so a set's element owes only its own definedness
+    /// (`SetSortKind::element_open_point`). Keys and values carry a hook the backend does not know, so
     /// their literals of different texts are distinct values, as the tests read them.
     fn collection_definition(membership: &str) -> BackendDefinition {
         let source = r#"[]
@@ -4998,6 +5540,7 @@ mod tests {
                     [function{}(), total{}(), hook{}("SET.unit")]
                 hooked-symbol setItem{}(SortKey{}) : SortSet{}
                     [function{}(), total{}(), hook{}("SET.element")]
+                axiom{R} \exists{R}(Val:SortSet{}, \equals{SortSet{}, R}(Val:SortSet{}, setItem{}(K:SortKey{}))) []
                 hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
                     [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
                 symbol pick{}(SortKey{}) : SortKey{} [function{}()]
@@ -6264,6 +6807,131 @@ mod tests {
         assert_eq!(loop_at(&["h-eq", "p-eq"]), None);
     }
 
+    /// An equation `head(X0) = rhs` over `SortInt` whose argument is `pattern`, under
+    /// `requires`, with the id `id` and `attributes` beside it (`, owise{}()`, or nothing).
+    fn int_case(
+        head: &str,
+        pattern: &str,
+        requires: &str,
+        rhs: &str,
+        id: &str,
+        attributes: &str,
+    ) -> String {
+        format!(
+            r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, {pattern}), \top{{R}}())),
+                    \equals{{SortInt{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}"){attributes}]"#
+        )
+    }
+
+    /// An obligation over a function application splits over the equations of the function its
+    /// argument applies (a8's ruling, 2026-12-04). `f(D, X)`, partial, is `0` at `D = 1` and at
+    /// `D = 2` and `10 /Int X` at `D = 3`. `g1(X)` is `1` below 0, `2` at 0 and `3` otherwise
+    /// (`owise`): in each case `f` gives a value, the division's in the `owise` case, where `X`
+    /// is neither below nor at 0 (no equation above it applies), so `h1(X) = f(g1(X), X)` gives
+    /// a value. `g2` lacks the `owise` equation: its guards do not cover `X > 0`, the split is not
+    /// taken, and `h2`'s obligation stays owed. `g3` lacks the case at 0: its `owise` case has
+    /// `X >= 0` only, the division may have no value, and `h3`'s obligation stays owed. `g4`'s
+    /// `owise` case is `4`, where no equation of `f` gives a value: `h4`'s stays owed.
+    #[test]
+    fn an_obligation_splits_over_the_equations_of_its_argument_function() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let x = "X:SortInt{}";
+        let below = holds(&format!("ltInt{{}}(X0:SortInt{{}}, {})", int("0")));
+        let at = holds(&format!("eqInt{{}}(X0:SortInt{{}}, {})", int("0")));
+        let mut extra = vec![
+            r#"hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                symbol f{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]"#
+                .to_owned(),
+        ];
+        for (d, rhs) in [
+            ("1", int("0")),
+            ("2", int("0")),
+            ("3", format!("divInt{{}}({}, X1:SortInt{{}})", int("10"))),
+        ] {
+            extra.push(format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(
+                        \in{{SortInt{{}}, R}}(D0:SortInt{{}}, {}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(X1:SortInt{{}}, X:SortInt{{}}), \top{{R}}()))),
+                    \equals{{SortInt{{}}, R}}(
+                        f{{}}(D0:SortInt{{}}, X1:SortInt{{}}),
+                        \and{{SortInt{{}}}}({rhs}, \top{{SortInt{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("f-{d}")]"#,
+                int(d)
+            ));
+        }
+        let variants: [(&str, &[(&str, &str)]); 4] = [
+            ("1", &[("below", "1"), ("at", "2"), ("owise", "3")]),
+            ("2", &[("below", "1"), ("at", "2")]),
+            ("3", &[("below", "1"), ("owise", "3")]),
+            ("4", &[("below", "1"), ("at", "2"), ("owise", "4")]),
+        ];
+        for (n, cases) in variants {
+            extra.push(format!(
+                "symbol g{n}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+                symbol h{n}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]"
+            ));
+            for (case, value) in cases {
+                let (requires, attributes) = match *case {
+                    "below" => (below.clone(), ""),
+                    "at" => (at.clone(), ""),
+                    _ => (r"\top{R}()".to_owned(), ", owise{}()"),
+                };
+                extra.push(int_case(
+                    &format!("g{n}"),
+                    x,
+                    &requires,
+                    &int(value),
+                    &format!("g{n}-{case}"),
+                    attributes,
+                ));
+            }
+            extra.push(int_case(
+                &format!("h{n}"),
+                x,
+                r"\top{R}()",
+                &format!("f{{}}(g{n}{{}}(X0:SortInt{{}}), X0:SortInt{{}})"),
+                &format!("h{n}-eq"),
+                "",
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let h1 = row("h1-eq");
+        assert_eq!(definition.equation_value_not_shown(&h1), None);
+        assert!(definition.equation_gives_a_value(&h1));
+        for id in ["h2-eq", "h3-eq", "h4-eq"] {
+            let owed = definition.equation_value_not_shown(&row(id));
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{id}: {owed:?}"
+            );
+        }
+    }
+
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
     /// `requires` or `ensures`.
     fn set_equation(head: &str, rhs: &str) -> String {
@@ -6365,6 +7033,131 @@ mod tests {
             set_equation("un", &cases[0].1)
         ));
         assert!(!head_gives_a_value(&other, "un"), "un at another Set sort");
+    }
+
+    /// A text with the library's Map and Set (elements at `SortKItem`), Int keys injected.
+    fn library_collections_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-sort SortSet{}
+                    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+                hooked-symbol setUnit{}() : SortSet{}
+                    [function{}(), total{}(), hook{}("SET.unit")]
+                hooked-symbol setItem{}(SortKItem{}) : SortSet{}
+                    [function{}(), total{}(), hook{}("SET.element")]
+                hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the library collections' text parses");
+        BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the library collections' text loads")
+    }
+
+    /// `MAP.concat`'s row of `builtin::HOST_HOOK_DOMAINS` (kk:t36-map-concat: a value exactly
+    /// where the two maps have no key in common). The shared key test, [`keys_disjoint`], shows
+    /// two maps that list their keys pairwise apart disjoint (`1 |-> 2` and `3 |-> 4`), not two
+    /// with a key in common (`1 |-> 2` and `1 |-> 3`), and never an operand of unknown keys (a
+    /// map variable); sets alike. The term builder merges the first two concatenations into one
+    /// map each, so their definedness is the map's own, which the walk states: nothing at apart
+    /// keys, and no value at the repeated key `1`. The row meets only `M N`, two operands of
+    /// unknown keys, where it gives no domain and the walk leaves the opaque `\ceil`. At a Map sort
+    /// whose element is not at `KItem` (`collection_definition`'s) the row is not read: the
+    /// contrast differs only in the sort.
+    #[test]
+    fn map_concatenation_is_defined_where_its_listed_keys_are_apart() {
+        let definition = library_collections_definition();
+        let term = |source: &str| {
+            definition
+                .internalize_term(&parse_pattern(source).unwrap(), &[])
+                .unwrap()
+        };
+        let key =
+            |n: u8| format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{n}"))"#);
+        let binding = |k: u8, v: u8| format!("mapItem{{}}({}, {})", key(k), key(v));
+        let concat = |left: &str, right: &str| format!("mapConcat{{}}({left}, {right})");
+        let map_variable = term("M:SortMap{}");
+        assert!(keys_disjoint(
+            &definition,
+            &term(&binding(1, 2)),
+            &term(&binding(3, 4))
+        ));
+        assert!(!keys_disjoint(
+            &definition,
+            &term(&binding(1, 2)),
+            &term(&binding(1, 3))
+        ));
+        assert!(!keys_disjoint(
+            &definition,
+            &term(&binding(1, 2)),
+            &map_variable
+        ));
+        let item = |n: u8| term(&format!("setItem{{}}({})", key(n)));
+        assert!(keys_disjoint(&definition, &item(1), &item(2)));
+        assert!(!keys_disjoint(&definition, &item(1), &item(1)));
+        assert!(!keys_disjoint(&definition, &item(1), &term("S:SortSet{}")));
+
+        let apart = term(&concat(&binding(1, 2), &binding(3, 4)));
+        assert!(
+            matches!(apart.kind(), TermKind::Map { rest: None, .. }),
+            "{apart:?}"
+        );
+        assert_eq!(ceil_term(&definition, &apart).unwrap(), Vec::new());
+        let shared = term(&concat(&binding(1, 2), &binding(1, 3)));
+        assert!(
+            matches!(shared.kind(), TermKind::Map { rest: None, .. }),
+            "{shared:?}"
+        );
+        // The repeated key's disequality with itself, `\not(1 = 1)`: false at every valuation.
+        let one = term(&key(1));
+        let walked = ceil_term(&definition, &shared).unwrap();
+        assert!(
+            walked.contains(&Predicate::Not(Arc::new(Predicate::Equals(
+                one.clone(),
+                one
+            )))),
+            "{walked:?}"
+        );
+
+        let opaque = term(&concat("M:SortMap{}", "N:SortMap{}"));
+        let TermKind::Application { symbol, .. } = opaque.kind() else {
+            panic!("two map variables stay one application: {opaque:?}");
+        };
+        assert_eq!(
+            crate::builtin::host_hook_row(&definition, symbol).map(|row| row.hook),
+            Some("MAP.concat")
+        );
+        assert!(crate::builtin::host_hook_domain(&definition, &opaque).is_none());
+        assert!(!disjoint_map_concatenation(&definition, &opaque));
+        let walked = ceil_term(&definition, &opaque).unwrap();
+        assert!(
+            walked.contains(&Predicate::Ceil(opaque.clone())),
+            "{walked:?}"
+        );
+
+        let other = collection_definition("");
+        let other_opaque = other
+            .internalize_term(
+                &parse_pattern("mapConcat{}(M:SortMap{}, N:SortMap{})").unwrap(),
+                &[],
+            )
+            .unwrap();
+        let TermKind::Application { symbol, .. } = other_opaque.kind() else {
+            panic!("two map variables stay one application: {other_opaque:?}");
+        };
+        assert!(crate::builtin::host_hook_row(&other, symbol).is_none());
     }
 
     /// A total head `{head}(X) = rhs` over `SortInt`, of result sort `result`, for
