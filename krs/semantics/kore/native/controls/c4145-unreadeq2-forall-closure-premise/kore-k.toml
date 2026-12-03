@@ -1,0 +1,65 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4145-unreadeq2-forall-closure-premise.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c2069-kreadctor7-t12-premise-no-model's, its sentence q written behind a
+#   top-level \forall prefix with f on the left, and its constructor equation under an \implies premise
+#   with no prefix. One sort S; constants a, b and c carrying constructor{}(), functional{}() and
+#   injective{}(), each stated to denote exactly one element and no two stated to share one (c22's
+#   facts); k from S to S, which carries no attribute; f from S to S, which carries function{}(); e, the
+#   equation axiom f(X0) = b where X0 is a; q, \forall X. \implies(\equals(X, a), \equals(f(X), c)),
+#   which carries no attribute; and the axiom \implies(\equals(X0, f(a)), \equals(k(X0), k(a))), which
+#   carries no attribute. No rewrite axiom is written. The start is k(b).
+#   What q states. An axiom holds in a model exactly where its pattern denotes the whole carrier at every
+#   valuation (introduction-to-matching-logic.tex:767-786), and \forall X. P denotes the whole carrier
+#   exactly where P does at every value of X (\forall is the meet over X's values): the prefix writes out
+#   the universal closure every axiom carries, so q states what \implies(\equals(X, a), \equals(f(X), c))
+#   states. At X = a's element the premise holds, so q states f(a) = c.
+#   q is no equation axiom. kk:t12-eq-priority-owise [ruling.kore] keys an equation axiom on its written
+#   form, \implies{R}(P, \equals{S,R}(f(T1, ..., Tn), Q)): "No other axiom is one, whatever it states"
+#   (2nd bullet). q is written as a \forall, so it is neither restricted nor a competitor, and it is "a
+#   sentence of the theory as written" (3rd bullet).
+#   The text has no model. e has no sibling and its premise holds at a: f(a) = b. q states f(a) = c. b
+#   and c are two elements, so no model makes the two values equal: "where it and an equation axiom of
+#   f, restricted, state values of one application that no model makes equal, the text has no model
+#   there" (t12's 3rd bullet), as at c22. The clash is between e and q alone; the equation on k neither
+#   adds to it nor removes it, so it holds whether or not that equation applies at k(b), and every model
+#   of the text would have to satisfy e and q. The facts used are written sentences (each constant's
+#   one value, its at-least part, and the apartness of b and c), so no reading of an entry bears.
+#   The end. A theory with no model has no final configuration in any model, whatever route reached it
+#   (kk:t340-hook-eq-values [ruling] (6)), so the end is no model, stated by
+#   kk:t836-written-facts-no-denotation: written value facts at one application, an applying equation
+#   against an applying written sentence that is no equation axiom, that no set satisfies (its clause
+#   (e), whose written sentence may be "a bare \equals of the application and a pattern, its mirror
+#   ..., or either under a premise that holds there", reason (6e); the \forall prefix is the closure of
+#   the axiom's own variable, so q is the equality under the premise \equals(X, a), which holds at a):
+#   nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3, `nomodel`). No open point the text
+#   reaches parts it, so the end is strict.
+#   How kore.k reads it (UNREADEQ2): q's top-level \forall prefix is read as the closure (closedSen, rule
+#   [unreadeq2-forall-closure]), and q, no equation axiom, is held as AUDIT4's form, an equality of f
+#   under its premise (closedEquality, impEquality). At the start the match of k(X0) against k(b) binds
+#   X0 to b, and the constructor equation's premise asks for f(a)'s value: e states b, q's equality
+#   states c, and the evaluation finds no model (rule [t836-equality-against-equations]); the premise's
+#   verdict is that no model, which kore.k answers (rule [t12-ctor-equation-no-model]).
+#   What this control kills: unreadeq2-forall-closure-unread (MUTATIONS.toml) reads no \forall prefix, so
+#   q is a sentence no reader takes; at f(a), which e covers, the premise's evaluation answers the ticket
+#   KK-EQ-OFF-FORM (rule [unreadeq-covered-ticket]), a verdict that is neither a value nor a no model, so
+#   k(b) stands (rule [t12-ctor-equation-undecided]), no rewrite axiom applies, and the answer is the
+#   value {k(b)} where the text has none. kore.k before UNREADEQ2 answers the same.
+#   That stand is kore.k's present behaviour, not the meaning, and the end above does not rest on it: the
+#   no model comes from e and q alone. k-rust-a8 ruled (2026-12-02, lane CTORPREM) that an undecided
+#   premise is never "the equation does not apply"; on CTORPREM's kore.k ([t12-ctor-premise-undecided])
+#   the mutant is expected to answer KK-EQ-OFF-FORM here, a ticket, not {k(b)}. The kill is on kdunreadeq
+#   0477e9015a, pre-CTORPREM. Measured on CTORPREM2's merged head (krust 48414cea98, the mutant's own
+#   kcompile, answer.ts --expect): KK-EQ-OFF-FORM here, no kill; the mutant is killed by value at
+#   native/controls/c2069-kreadctor7-t12-premise-no-model ({k(b)} against nomodel).
+
+[inputs]
+DEF = { "$file" = "c4145-unreadeq2-forall-closure-premise.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4145-UNREADEQ2-FORALL-CLOSURE-PREMISE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

@@ -224,9 +224,10 @@ fn the_frontend_rows_are_listed_readings_no_step_resolves() {
             .filter(|row| row.name == name)
             .collect::<Vec<_>>();
         match listed.as_slice() {
-            [row] if row.entry == entry
-                && matches!(row.choice, Choice::Default(chosen) if Some(chosen) == default)
-                && Parameter::listed(name) == Some(*row) => {}
+            [row]
+                if row.entry == entry
+                    && matches!(row.choice, Choice::Default(chosen) if Some(chosen) == default)
+                    && Parameter::listed(name) == Some(*row) => {}
             rows => problems.push(format!("{name}: {} listed rows, not this one", rows.len())),
         }
         problems
@@ -299,9 +300,9 @@ fn listing_run(
     };
     // A step stops at the point as indeterminate, a start before any step as a simplification.
     let at_point = match &leaf.halt_reason {
-        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-        | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            point.parameter_name() == stopped
+        HaltReason::Indeterminate(IndeterminateReason::OpenPoint { points, .. })
+        | HaltReason::Simplification(SimplificationError::OpenPoint { points, .. }) => {
+            points.to_string() == stopped
         }
         _ => false,
     };
@@ -318,9 +319,19 @@ fn listing_run(
 /// path parses by it. The axiom without the list steps to the same `b()` in either mode and
 /// records nothing, so no behaviour rests on which reading is listed. A start resting on the
 /// reading (`ExecutionOptions::start_readings`) is recorded by a default-mode run and stops a
-/// strict one at the start, as the listing axiom does.
+/// strict one at the start, as the listing axiom does. The end `b()`, a `functional{}()`
+/// constructor the rule wrote, rests on its count (T400-END): a default-mode run records the
+/// pair `one-value` and `functional-axiom` there beside the row's reading ([`ended`]), and a
+/// strict run that reaches it stops there, at the end, at no frontend row's point.
 #[test]
 fn a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_nothing() {
+    // `readings` beside the end's pair, in the order a leaf lists them (by parameter).
+    let ended = |readings: &[ParameterReading]| {
+        let mut all = readings.to_vec();
+        all.extend([crate::support::ONE_VALUE, crate::support::FUNCTIONAL_AXIOM]);
+        all.sort_by_key(|reading| (reading.parameter, reading.reading));
+        all
+    };
     let none = NamedReadings::default();
     let plain = listing_definition(None);
     let a = internal_term(&plain, "a{}()");
@@ -340,7 +351,7 @@ fn a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_noth
         };
         assert_eq!(
             run(&listing, ReadingMode::Default, &none, &[]),
-            (b.clone(), false, vec![reading]),
+            (b.clone(), false, ended(&[reading])),
             "{}: default",
             row.name
         );
@@ -356,17 +367,20 @@ fn a_frontend_rows_listed_reading_is_asked_recorded_and_granted_and_decides_noth
             "{}: granted",
             row.name
         );
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for (mode, readings) in [
+            (ReadingMode::Default, ended(&[])),
+            (ReadingMode::Strict, Vec::new()),
+        ] {
             assert_eq!(
                 run(&plain, mode, &none, &[]),
-                (b.clone(), false, Vec::new()),
+                (b.clone(), false, readings),
                 "{}: {mode:?} without the list",
                 row.name
             );
         }
         assert_eq!(
             run(&plain, ReadingMode::Default, &none, &[reading]),
-            (b.clone(), false, vec![reading]),
+            (b.clone(), false, ended(&[reading])),
             "{}: a start resting on it, default",
             row.name
         );

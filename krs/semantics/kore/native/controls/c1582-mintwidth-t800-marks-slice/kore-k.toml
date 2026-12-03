@@ -49,10 +49,11 @@
 #   The strict end. t829 parts it (literal-width {c(5)} under one-value, marks-width no list), t815
 #   parts it under marks-width (not-valid refuses, no-sentence gives no list), and t400 parts it under
 #   literal-width: open on the three. The registry decides each, and under its defaults the end is
-#   undetermined, the [default_end] below. kore.k answers KK-WAVE0-S2-MINT-WIDTH there today (rule
-#   t800-mint-marks-part), under a FLOW.toml expectation waiver. Before t829 was decided this control's
-#   end was that ticket; a ticket is never an end.
-#   What this control tells. The mutant t800-marks-part-unchecked, which reads the literal at its
+#   undetermined, the [default_end] below. kore.k answers it since kdmintwidth2 (rule
+#   t829-marks-width-no-literal, the \dv held; MInt's witnesses, rule t423-held-dv-mint-wits; uv's one
+#   value by function{}() with total{}(), existence basis (e)). Before t829 was decided this control's
+#   end was the ticket KK-WAVE0-S2-MINT-WIDTH; a ticket is never an end.
+#   What this control tells. The mutant t829-literal-width-taken, which reads the literal at its
 #   suffix's width whatever the marks write, takes literal-width and gives {c(5)}.
 
 [inputs]

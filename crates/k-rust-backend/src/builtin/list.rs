@@ -706,11 +706,15 @@ fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Built
         // K declares `size(L)` at `MInt{Width}` function and not total (`domains.md`:1040), which
         // kk:t405-hook-attribute (14) routes to kk:t468-rand-uuid-results' point at a sort that
         // names no width (kk:t823-mint-no-width (9)); a text that declares it `total` is
-        // outside both, and withheld.
-        Some(MIntWidth::NoWidth) if !super::declared_total() => {
-            return super::mint::undescribed_rest(&arguments[0]);
+        // outside both, and withheld. Whether it declares one value is the declaration's
+        // existence bases (`super::declared_existence`), a strict run stopping at t397's point
+        // where it rests on `functional{}()` alone.
+        Some(MIntWidth::NoWidth) => {
+            if !super::declared_existence(&arguments[0])? {
+                return super::mint::undescribed_rest(&arguments[0]);
+            }
+            return Ok(no_width("size(L)"));
         }
-        Some(MIntWidth::NoWidth) => return Ok(no_width("size(L)")),
         Some(MIntWidth::Bits(0)) => {
             return Ok(width_zero("size(L) at width 0", super::declared_total()));
         }
@@ -742,9 +746,9 @@ fn size_mint(arguments: &[Term], result_sort: Option<&Sort>) -> HookResult<Built
                     return None;
                 }
                 match reading? {
-                    open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(
-                        Undefinedness::Stated,
-                    ))),
+                    open_point::NO_VALUE => {
+                        Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+                    }
                     // `unsigned-index` states nothing at a size.
                     open_point::UNSIGNED_INDEX => Some(Stated::Nothing),
                     _ => None,
@@ -869,9 +873,14 @@ mod tests {
         // reading two of their terms as one element rests on no reading of kk:t400.
         let application = |name, variable| {
             let mut symbol = crate::term::Symbol::constructor(name, vec![int], element_sort);
-            symbol.attributes = symbol.attributes.with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            symbol.attributes =
+                symbol
+                    .attributes
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
             Term::application(
                 Arc::new(symbol),
                 Vec::new(),
@@ -1321,7 +1330,10 @@ mod tests {
         let (result, readings) = in_mode(ReadingMode::Default, size).expect("a default-mode run");
         assert_eq!(result, none);
         assert_eq!(readings.len(), 2, "{readings:?}");
-        assert!(readings.contains(&ParameterReading::of(point, NO_VALUE)), "{readings:?}");
+        assert!(
+            readings.contains(&ParameterReading::of(point, NO_VALUE)),
+            "{readings:?}"
+        );
         assert!(readings.contains(&super::BY_NAME), "{readings:?}");
     }
 
@@ -1403,12 +1415,16 @@ mod tests {
                 matches!(
                     evaluation(),
                     Err(crate::stop::Unwind::Fail(failure))
-                        if matches!(*failure, super::super::BuiltinError::OpenPoint { point, .. }
-                            if point == OpenPoint::LIST_OFF_RANGE)
+                        if matches!(*failure, super::super::BuiltinError::OpenPoint { points, .. }
+                            if points == OpenPoint::LIST_OFF_RANGE)
                 ),
                 "{index}"
             );
-            assert_eq!(scope.opened(), Some(OpenPoint::LIST_OFF_RANGE), "{index}");
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::LIST_OFF_RANGE.into()),
+                "{index}"
+            );
             assert_eq!(scope.readings(), [], "{index}");
         }
         assert!(

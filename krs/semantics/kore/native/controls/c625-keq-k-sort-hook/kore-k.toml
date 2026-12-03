@@ -6,8 +6,12 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   Absence read (KSHAPE3): "the two hooks add no sentence" is a claim about the sort hooks, which the
-#   shaping leaves so; the added facts (go apart from c, kseq apart from dotk, c, kseq and k one-to-one,
-#   eqk's one value, SortS{}'s no-junk) are the text's own, and the derivation below, c56's, uses none.
+#   shaping leaves so; the added facts (go apart from c, c one-to-one, eqk's one value, SortS{}'s
+#   no-junk) are the text's own, and the derivation below, c56's, uses none. kseq, dotk and k, whose
+#   result sorts SortK{} and SortKItem{} carry sort hooks, are left unmarked and given no axiom
+#   (kompileShape's left, result-sort-hook, FORMRW-3: the hook fixes the sort's elements,
+#   kk:t405-hook-attribute D, and none of the three carries functional{}(), so none is given its
+#   functional axiom); their hand-written one-value axioms stay, and the derivation needs no more of them.
 #   The text: c56-h3-keq-true's, but for K's sorts: SortK{} declared with hook{}("K.K") and SortKItem{}
 #   with hook{}("K.KItem"), the sort hooks K's text writes on its sorts K and KItem (kast.md:27, 38). The
 #   rest is c56's: N and B by INT.Int's and BOOL.Bool's sort hooks, eqk declared with hook{}("KEQUAL.eq")

@@ -1,0 +1,84 @@
+# The end the native kore.k must give the control c4319-jsonk-t790-rest-dropped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. It kills t790-by-kywd-taken-json and t790-rest-taken-json (MUTATIONS.toml).
+module = "C4319-JSONK-T790-REST-DROPPED"
+argument = '''
+The text: c1781-jsonk-t790-kywd-renamed's, with one more constant d at SortS{} (constructor{}(),
+functional{}(), injective{}(), its one-value axiom, apart from go and from every c-term, and a member
+of SortS's no-junk axiom) and one more rewrite axiom, c(X0, X1, X2) => d, whose right side holds none of
+its variables. LblJSONnull, at SortJSON{} with no argument, has the id kompile writes for JSON-SYNTAX's
+null and the symbol'Kywd' "JSONvoid", which names no production of JSON-SYNTAX; every other JSON-SYNTAX
+symbol carries both its marks. go => c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true })), null
+written with LblJSONnull. The start is go.
+The symbol LblJSONnull. Its two marks part: that is kk:t790-hook-constant-recognition's point (5) at
+JSON.json2string (t790 (9)), unsettled, its readings by-kywd, by-id and rest, as at c1781.
+The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
+parameter hook-constant-recognition). LblJSONnull is null, the text's JSON is the unextended sort, and
+each of the three applications is one string no sentence names (kk:t475-json-string-conversions,
+point 1, settled; its existence is t475 (3)'s), one element in every model, as at c1530 and c1781. So
+go has the one successor c(v1, v2, v3), one element by c's one-value axiom; c(X0, X1, X2) => d matches
+it at Xi := vi, with no requires, and gives d; no left side holds d (d is apart from go and from every
+c-term), so d is final (kk:t06-final-configuration). d is one element by its written one-value axiom
+(kk:t400-ctor-functional [ruling.kore] (1), under its one-value), so in every model the finals are {d}:
+under the registry's decided defaults of kk:t397-functional-attribute-alone and kk:t400-ctor-functional
+too (next paragraph) the end is the one final d, unconditioned, the [default_end] below.
+The count of the final (T397ENDS, 2026-12-02; a8's ruling that where an end claims a term of a symbol
+writing constructor{}() and functional{}() as a reached final, the strict end is open on t397 and t400).
+The reached final d is a constant that kk:t400-ctor-functional's reader's test selects ([ruling.kore]
+(3): a symbol sentence at SortS{}, not SortK{}, none of the attributes it excludes; constructor{}(),
+functional{}() and injective{}() are none of them), written on the right side of c(X0, X1, X2) => d.
+It holds no undecided residual, so the end rests on how many elements d denotes. The one sentence that
+bounds that count from above is d's written one-value axiom, \exists Val. Val = d (t400 [ruling.kore]
+(1), (4)), but for d's functional{}() (below); no other sentence bounds it (the apart axioms and
+SortS's no-junk axiom, which lists d, say nothing of how many elements d denotes). Under t400's
+at-least-one the axiom keeps its at-least part alone (t400 [ruling.kore] (4)), and where the attribute
+states nothing either, d may denote two elements e1 and e2. Take two models that agree on every symbol,
+with d = {e1, e2}: in one the step from c(v1, v2, v3) reaches e1 alone, in the other e2 alone. Each
+satisfies every sentence that stands there (the at-least parts, the apart, no-confusion and no-junk
+axioms, the rewrite axioms, the second of which asks for a successor in d, and the closure, which steps
+only into d), their finals differ, and every pattern without \next or \rewrites denotes the same set in
+both (kk:t423-unstated-fact-conditional-end (7)'s pair). So no pattern list gives the finals in every
+such model. (How many elements go or c(v1, v2, v3) denotes parts nothing: each of them steps, and every
+step from a c-term reaches d.) Under t400's at-least-one the at-most part of d's written one-value axiom
+is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the one sentence left that can bound d's
+count from above is its functional{}() attribute, kk:t397-functional-attribute-alone's point; every
+symbol of this text that t400's test selects (go, c, d, and JSON-SYNTAX's six constructors, the renamed
+null among them) carries functional{}(). Under t397's decided reading functional-axiom (parameter
+functional-attribute-meaning) the attribute states d's one value, so with t400 at at-least-one d is one
+element and the end is the [default_end]'s; under stated-laws-only the attribute states nothing, and at
+at-least-one the pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone
+moves the end the same way. So each point moves the end at some assignment of the other (the open-set
+test of native/controls/c126-kdefaults-t397-functional-value), and the end parts only where both take
+their non-default readings. Here the end is already open on kk:t790-hook-constant-recognition, so t397
+and t400 join the open set by the same test: at that point's decided reading by-id the step reaches d,
+and the pair parts the finals there under stated-laws-only and at-least-one.
+The strict end. The text does not choose, and the readings give different ends (below): the end is open
+on kk:t790-hook-constant-recognition, and by the paragraph above on kk:t397-functional-attribute-alone
+and kk:t400-ctor-functional. Under the registry's decided defaults, by-id, functional-axiom and
+one-value (parameter constructor-term-value-count), the end is the [default_end] below.
+What this control tells, and why c1781 does not. Under by-kywd and rest no sentence states j2s's value
+at a term written with LblJSONnull (the extended sort kk:t475-json-string-conversions (7) sets aside;
+kk:t761-library-constructor-sorts (5); kk:t405-hook-attribute A), and j2s, declared function{}() alone
+with no one-value fact written and no total{}() (t475 (1)), has no existence basis there: whether such
+an application has a value is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute (14)), decided
+rest, no value or one. At c1781 the final c(..) holds the applications, and a symbol applied to the
+empty set denotes the empty set (introduction-to-matching-logic.tex:704-715), so c(..) denotes nothing
+exactly where some application has none: the same final is right under every reading there, by
+denotation, and c1781 tells none of them apart. Here the step c(X0, X1, X2) => d drops them. Where an
+application R that rests on t468's rest has no value, c(..) denotes nothing, no state c(..) is reached,
+and under kk:t03-applied-rule-blocks's decided applied-blocks go's rule applies and gives no successor,
+so no state is final; where every such R has a value the finals are {d}. d does not hold R, so in every
+model the finals are what d conjoined with \ceil(R), for each such R, denotes
+(kk:t423-unstated-fact-conditional-end (5); introduction-to-matching-logic.tex:836-845; the conditioned
+final of c2080 and c4001), not the unconditioned d: the end is d only in the models where every such
+application has a value, and by-id's d claims a final in every model. Each mutant's final differs from
+this one by value.
+'''
+
+[[end]]
+open = ["kk:t790-hook-constant-recognition", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { hook-constant-recognition = "by-id", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }

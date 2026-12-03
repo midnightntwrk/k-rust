@@ -1,0 +1,305 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lblr",
+      "sorts": [],
+      "args": [
+       {
+        "tag": "App",
+        "name": "Lblnil",
+        "sorts": [],
+        "args": []
+       },
+       {
+        "tag": "App",
+        "name": "Lblget",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "App",
+          "name": "Lblcat",
+          "sorts": [],
+          "args": [
+           {
+            "tag": "App",
+            "name": "Lblel",
+            "sorts": [],
+            "args": [
+             {
+              "tag": "App",
+              "name": "Lblk",
+              "sorts": [],
+              "args": [
+               {
+                "tag": "DV",
+                "sort": {
+                 "tag": "SortApp",
+                 "name": "SortN",
+                 "args": []
+                },
+                "value": "1"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "App",
+            "name": "Lblel",
+            "sorts": [],
+            "args": [
+             {
+              "tag": "App",
+              "name": "Lblk",
+              "sorts": [],
+              "args": [
+               {
+                "tag": "DV",
+                "sort": {
+                 "tag": "SortApp",
+                 "name": "SortN",
+                 "args": []
+                },
+                "value": "2"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "App",
+          "name": "Lblz",
+          "sorts": [],
+          "args": []
+         }
+        ]
+       },
+       {
+        "tag": "DV",
+        "sort": {
+         "tag": "SortApp",
+         "name": "SortN",
+         "args": []
+        },
+        "value": "0"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 0,
+   "output": "\\and{SortS{}}(\n    \\ceil{SortKItem{}, SortS{}}(\n        Lblget{}(\n            /* InternalList: */ Lblcat{}(\n                Lblel{}(Lblk{}(\\dv{SortN{}}(\"1\"))),\n                Lblel{}(Lblk{}(\\dv{SortN{}}(\"2\")))\n            ),\n            Lblz{}()\n        )\n    ),\n    \\equals{SortS{}, SortS{}}(\n        X:SortS{},\n        Lblr{}(\n            /* InternalList: */ Lblnil{}(),\n            Lblget{}(\n                /* InternalList: */ Lblcat{}(\n                    Lblel{}(Lblk{}(\\dv{SortN{}}(\"1\"))),\n                    Lblel{}(Lblk{}(\\dv{SortN{}}(\"2\")))\n                ),\n                Lblz{}()\n            ),\n            \\dv{SortN{}}(\"0\")\n        )\n    )\n)",
+   "stderr": "",
+   "bugReport": false
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lblr",
+       "sorts": [],
+       "args": [
+        {
+         "tag": "App",
+         "name": "Lblnil",
+         "sorts": [],
+         "args": []
+        },
+        {
+         "tag": "App",
+         "name": "Lblget",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "App",
+           "name": "Lblcat",
+           "sorts": [],
+           "args": [
+            {
+             "tag": "App",
+             "name": "Lblel",
+             "sorts": [],
+             "args": [
+              {
+               "tag": "App",
+               "name": "Lblk",
+               "sorts": [],
+               "args": [
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortN",
+                  "args": []
+                 },
+                 "value": "1"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "App",
+             "name": "Lblel",
+             "sorts": [],
+             "args": [
+              {
+               "tag": "App",
+               "name": "Lblk",
+               "sorts": [],
+               "args": [
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortN",
+                  "args": []
+                 },
+                 "value": "2"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "App",
+           "name": "Lblz",
+           "sorts": [],
+           "args": []
+          }
+         ]
+        },
+        {
+         "tag": "DV",
+         "sort": {
+          "tag": "SortApp",
+          "name": "SortN",
+          "args": []
+         },
+         "value": "0"
+        }
+       ]
+      }
+     },
+     "predicate": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "Ceil",
+       "argSort": {
+        "tag": "SortApp",
+        "name": "SortKItem",
+        "args": []
+       },
+       "sort": {
+        "tag": "SortApp",
+        "name": "SortS",
+        "args": []
+       },
+       "arg": {
+        "tag": "App",
+        "name": "Lblget",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "App",
+          "name": "Lblcat",
+          "sorts": [],
+          "args": [
+           {
+            "tag": "App",
+            "name": "Lblel",
+            "sorts": [],
+            "args": [
+             {
+              "tag": "App",
+              "name": "Lblk",
+              "sorts": [],
+              "args": [
+               {
+                "tag": "DV",
+                "sort": {
+                 "tag": "SortApp",
+                 "name": "SortN",
+                 "args": []
+                },
+                "value": "1"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "App",
+            "name": "Lblel",
+            "sorts": [],
+            "args": [
+             {
+              "tag": "App",
+              "name": "Lblk",
+              "sorts": [],
+              "args": [
+               {
+                "tag": "DV",
+                "sort": {
+                 "tag": "SortApp",
+                 "name": "SortN",
+                 "args": []
+                },
+                "value": "2"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "App",
+          "name": "Lblz",
+          "sorts": [],
+          "args": []
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+]

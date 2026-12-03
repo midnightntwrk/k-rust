@@ -1,0 +1,22 @@
+[]
+module C3955-HOOKSUP3-HOOK-EQ-UNREAD-HOOK-EQUATED
+  sort SortS{} []
+  // N is Int's domain and T String's by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // len is STRING.length and plus INT.add by their hooks, at the library's signatures (String) : Int and (Int, Int) : Int
+  hooked-symbol Lbllen{}(SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.length"), functional{}()]
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // a sentence of the text's own equating two hooks: len(S) = plus(len(S), 1), false of the hooks
+  // at every string (at "" 0 against 1)
+  axiom{R} \implies{R} (\top{R}(), \equals{SortN{}, R} (Lbllen{}(S:SortT{}), Lblplus{}(Lbllen{}(S:SortT{}), \dv{SortN{}}("1")))) []
+  // go steps to c(plus(1, 2)): the run applies plus and never len
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblplus{}(\dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+endmodule []

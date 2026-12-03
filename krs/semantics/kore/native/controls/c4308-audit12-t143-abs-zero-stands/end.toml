@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4308-audit12-t143-abs-zero-stands
+# (README.md, "Controls"): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand (AUDIT12, 2026-12-02); native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4308-AUDIT12-T143-ABS-ZERO-STANDS"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs"),
+function{}() and total{}(), at the sort K's text declares it at (domains.md:1608); constants go and c
+of one Float argument; the one-value axioms of go, every c-term and abs; go and c apart; c one-to-one;
+the no-junk axiom of S; and the one rewrite axiom go => c(abs(0.0)), the literal a \dv of F. The run
+starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)). It is
+c321-floatslice-t143-abs-zero's abs(0.0), held by c as it is, read by no other hook.
+The value. 0.0 is binary64's positive zero (kk:t90-float-literal-forms (2), both readings). abs at a
+zero is kk:t143-float-special-operands's point abs-zero. The registry decides it (parameter
+float-abs-zero, default abs-positive-zero: the positive zero of the operand's format,
+kcore/open-points.toml), so abs(0.0) is binary64's positive zero, and go steps to c of it, which no
+rule rewrites (kk:t06-final-configuration). The end writes the Float value in its one spelling, the
+exact decimal expansion and pNxM: 0.0p53x11.
+What this control tells. Under abs-zero's rest (t143's reading (d): the value an interpretation
+gives, at least one by totality) abs(0.0) is one datum of binary64 no sentence names, the unnamed
+application; c holds it and nothing reads it, so the final is c of the application itself,
+{c(abs(0.0))}, a value by meaning that differs from the default's. c321 also reads abs's result
+through sign, which at the unnamed value is itself one unnamed Bool; here abs's result stands alone,
+read by no hook. keeps-zero agrees with the default
+here: it parts from it at a negative zero only (c512-floatslice-t143-neg-zero).
+The strict end. Since rest moves the end at abs-zero, the strict end is open on
+kk:t143-float-special-operands, and the default end follows from the registry's decided reading (row
+float-abs-zero, abs-positive-zero, kcore/open-points.toml).
+'''
+
+[[end]]
+open = "kk:t143-float-special-operands"
+
+[default_end]
+defaults = { float-abs-zero = "abs-positive-zero" }
+finals = ['Lblc{}(\dv{SortF{}}("0.0p53x11"))']

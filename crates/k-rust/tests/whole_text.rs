@@ -1,0 +1,438 @@
+//! The whole-text refusal (`k_rust::whole_text`, k-rust-a8's rule of 2026-12-02): a sentence of
+//! the text's own that could leave it no model and that krust does not decide makes the answer a
+//! refusal naming it, in both modes, never the run's finals. Each form is pinned on the native
+//! controls whose end is that no model, beside a contrast that differs only in the sentence being
+//! one krust decides, whose finals stand.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use k_rust::backend::ReadingModeArg;
+use k_rust::direct_answer::{
+    Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
+};
+use k_rust::k_rust_backend::definition::BackendDefinition;
+use k_rust::kore::ast::{Definition, Pattern, Sentence, Sort};
+use k_rust::kore::parser::parse_definition;
+use k_rust::kore::query::{attribute_string, cell_collection_sort};
+use k_rust::whole_text::{UndecidedForm, UndecidedSentence, undecided_sentences};
+
+const BUDGET: Budget = Budget {
+    max_depth: 100_000,
+    max_breadth: 1_000,
+};
+
+#[path = "support/kore_root.rs"]
+mod kore_root;
+
+/// The three inputs of a case document `kore-k.toml`: DEF, PGM and MODULE.
+fn case_inputs(document: &Path) -> (String, String, String) {
+    let directory = document.parent().unwrap();
+    let case: toml::Table = fs::read_to_string(document).unwrap().parse().unwrap();
+    let inputs = case["inputs"].as_table().unwrap();
+    let text = |name: &str| match &inputs[name] {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Table(file) => {
+            fs::read_to_string(directory.join(file["$file"].as_str().unwrap())).unwrap()
+        }
+        other => panic!("{}: input {name} is {other}", document.display()),
+    };
+    (text("DEF"), text("PGM"), text("MODULE"))
+}
+
+fn control(name: &str) -> (String, String, String) {
+    case_inputs(
+        &kore_root::kore_root()
+            .join("native/controls")
+            .join(name)
+            .join("kore-k.toml"),
+    )
+}
+
+fn found(definition: &str, module: &str) -> Vec<UndecidedSentence> {
+    let parsed = parse_definition(definition).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    undecided_sentences(&parsed, module, &loaded)
+}
+
+fn record(inputs: &(String, String, String), mode: ReadingModeArg) -> DirectRecord {
+    let (definition, start, module) = inputs;
+    direct_record(definition, module, start, BUDGET, mode).unwrap()
+}
+
+/// The control refuses with `ticket` in both modes, finding a sentence of `form`; the cause: the
+/// same run without the refusal gives its finals in the default mode.
+fn refuses(name: &str, form: UndecidedForm, ticket: &str) {
+    let inputs = control(name);
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert!(forms.contains(&form), "{name}: found {forms:?}");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&inputs, mode).answer {
+            DirectAnswer::Unsupported { ticket: given, .. } => {
+                assert_eq!(given, ticket, "{name} in {mode:?}");
+            }
+            other => panic!("{name} in {mode:?}: {other:?}"),
+        }
+    }
+    let (definition, start, module) = &inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "{name} without the refusal: {:?}",
+        unrefused.answer
+    );
+}
+
+/// The control's text holds no sentence of a refused form, and its default run gives finals.
+fn finals_stand(name: &str) {
+    let inputs = control(name);
+    let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{name}: {refused:?}");
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name}: {answer:?}"
+    );
+}
+
+/// A BOOL hook's own sentence false of the hook (or(b, true) = b), whether the run applies or
+/// (c1840, c2205) or not (c4053): the critical-pair check does not join it with BOOL.or's written
+/// meaning, so krust does not decide it.
+#[test]
+fn a_hook_sentence_false_of_the_hook_is_refused_in_both_modes() {
+    for name in [
+        "c1840-hookeqb-t340-bool-eq-false",
+        "c2205-worseev-t340-nomodel-beside-ticket",
+        "c4053-audit4-t340-bool-eq-false-unapplied",
+    ] {
+        refuses(name, UndecidedForm::HookNotJoined, tickets::HOOK_SENTENCE);
+    }
+}
+
+/// The contrast: the sentence true of the hook (or(b, true) = true) joins with the hook's
+/// written meaning, so it is decided and the finals stand.
+#[test]
+fn a_hook_sentence_true_of_the_hook_leaves_the_finals() {
+    finals_stand("c1841-hookeqb-t193-bool-eq-true");
+}
+
+/// A hook pair not joined at an equation ranked below another of its symbol (c1994: and(_, _) =
+/// false at priority 50 beside and(true, Y) = Y at 40) is measured, not refused: the pair reads
+/// the written form, which the priority restricts, so the end's finals c(true) stand. The cause:
+/// the form found is the ranked one, not the refused one.
+#[test]
+fn an_unjoined_hook_equation_ranked_below_another_leaves_the_finals() {
+    let name = "c1994-kdrankbool-hook-eq-ranked";
+    let inputs = control(name);
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert!(
+        forms.contains(&UndecidedForm::HookNotJoinedRanked),
+        "{forms:?}"
+    );
+    assert!(!forms.contains(&UndecidedForm::HookNotJoined), "{forms:?}");
+    finals_stand(name);
+}
+
+/// LIST sentences of the text's own carrying `unit{}()` or `assoc{}()` that are none of the laws
+/// the hook gives (right side the unit, or the variables permuted): the load does not read them.
+#[test]
+fn a_collection_sentence_of_no_laws_form_is_refused_in_both_modes() {
+    for name in [
+        "c1619-hookeqc-t34-list-unit-false-kept",
+        "c1621-hookeqc2-t34-list-unit-left-false-kept",
+        "c1622-hookeqc2-t34-list-assoc-permuted-kept",
+    ] {
+        refuses(
+            name,
+            UndecidedForm::CollectionLaw,
+            tickets::COLLECTION_SENTENCE,
+        );
+    }
+}
+
+/// The contrast: the laws themselves (unit, associativity) written by the text are the hook's,
+/// decided by their form, and the finals stand.
+#[test]
+fn a_collection_law_of_the_hooks_form_leaves_the_finals() {
+    finals_stand("c1617-hookeqc-t34-list-order-eqs");
+}
+
+/// The collection forms found in `definition`'s theory of `module`, with `loaded` a load of
+/// `module`: these forms are read from the written sentences and declarations of `definition`.
+fn collection_forms(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+) -> Vec<UndecidedForm> {
+    undecided_sentences(definition, module, loaded)
+        .into_iter()
+        .map(|found| found.form)
+        .filter(|form| {
+            matches!(
+                form,
+                UndecidedForm::CollectionLaw
+                    | UndecidedForm::CollectionIdempotence
+                    | UndecidedForm::HookAlgebraic
+            )
+        })
+        .collect()
+}
+
+/// c131's text: kompile writes the idempotency sentence `K K = K` [idem] at the concatenation of
+/// a cell Set collection (`<x multiplicity="*" type="Set">`), hooked `SET.concat`. It is SET's
+/// own law, keyed on the hook whoever wrote it (k-rust-a8's ruling (2) of 2026-12-02, widening
+/// kk:t35-set-concat-overlap's erratum past the library's Set sort), so it is decided: no
+/// collection sentence is found and no run refuses for one. The default run gives its finals;
+/// the strict one stops at kk:t207-hook-result-sort (5)'s open point, not at this sentence.
+#[test]
+fn a_cell_set_idempotency_sentence_is_decided_by_its_hook() {
+    let inputs = case_inputs(
+        &kore_root::kore_root()
+            .join("cases/c131-set-overlap-library-and-cell")
+            .join("kore-k.toml"),
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let forms = collection_forms(&parsed, &inputs.2, &loaded);
+    assert!(forms.is_empty(), "{forms:?}");
+    let default = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(matches!(default, DirectAnswer::Finals(_)), "{default:?}");
+    if let DirectAnswer::Unsupported { ticket, .. } = record(&inputs, ReadingModeArg::Strict).answer
+    {
+        assert_ne!(ticket, tickets::COLLECTION_SENTENCE);
+    }
+}
+
+/// The contrast: the same text with only the cell collection's concatenation hooked otherwise
+/// (`MAP.concat`): its idempotency sentence is no longer SET's law, and it is found again, at a
+/// hooked symbol the collection laws name no concatenation of.
+#[test]
+fn an_idempotency_sentence_at_a_concatenation_not_hooked_set_is_still_found() {
+    let inputs = case_inputs(
+        &kore_root::kore_root()
+            .join("cases/c131-set-overlap-library-and-cell")
+            .join("kore-k.toml"),
+    );
+    let mut parsed = parse_definition(&inputs.0).unwrap();
+    // The load refuses a Set sort's concatenation hooked otherwise (a collection role misfit), so
+    // the changed text's forms are read beside the load of the unchanged one.
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let cell_concatenations: Vec<(usize, usize, String)> = parsed
+        .modules
+        .iter()
+        .enumerate()
+        .flat_map(|(module_index, module)| {
+            module
+                .sentences
+                .iter()
+                .enumerate()
+                .filter_map(move |(sentence_index, sentence)| match sentence {
+                    Sentence::SymbolDeclaration {
+                        symbol,
+                        result_sort: Sort::Application { name, .. },
+                        attributes,
+                        ..
+                    } if attribute_string(attributes, "hook") == Some("SET.concat") => {
+                        Some((module_index, sentence_index, symbol.name.clone(), name))
+                    }
+                    _ => None,
+                })
+        })
+        .filter(|(_, _, _, sort)| cell_collection_sort(&parsed, sort))
+        .map(|(module_index, sentence_index, symbol, _)| (module_index, sentence_index, symbol))
+        .collect();
+    let [(module_index, sentence_index, concatenation)] = cell_concatenations.as_slice() else {
+        panic!("c131 declares one cell Set concatenation: {cell_concatenations:?}");
+    };
+    // The algebraic sentences the text writes at that concatenation, by their attribute keys: the
+    // idempotency sentence is one of them.
+    let algebraic: Vec<Vec<&str>> = parsed
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } => match pattern.as_ref() {
+                Pattern::Equals { left, .. } => match left.as_ref() {
+                    Pattern::Application { symbol, .. } if symbol.name == *concatenation => {
+                        let keys: Vec<&str> = ["assoc", "comm", "idem", "unit"]
+                            .into_iter()
+                            .filter(|key| {
+                                attributes.0.iter().any(|attribute| {
+                                    matches!(attribute, Pattern::Application { symbol, .. }
+                                        if symbol.name == *key)
+                                })
+                            })
+                            .collect();
+                        (!keys.is_empty()).then_some(keys)
+                    }
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        algebraic.iter().filter(|keys| keys == &&["idem"]).count(),
+        1,
+        "{algebraic:?}"
+    );
+    let algebraic_count = algebraic.len();
+    let Sentence::SymbolDeclaration { attributes, .. } =
+        &mut parsed.modules[*module_index].sentences[*sentence_index]
+    else {
+        unreachable!();
+    };
+    for attribute in &mut attributes.0 {
+        if let Pattern::Application { symbol, arguments } = attribute
+            && symbol.name == "hook"
+        {
+            *arguments = vec![Pattern::String("MAP.concat".into())];
+        }
+    }
+    // Hooked otherwise, the symbol is no concatenation the collection laws recognise, so each of
+    // its algebraic sentences is found, the idempotency sentence among them.
+    let forms = collection_forms(&parsed, &inputs.2, &loaded);
+    assert_eq!(
+        forms,
+        vec![UndecidedForm::HookAlgebraic; algebraic_count],
+        "{algebraic:?}"
+    );
+}
+
+/// A no-junk sentence of two generators beside a third constant written apart from both: whether
+/// the generators supply the elements is a count krust does not make.
+#[test]
+fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_is_refused() {
+    for name in [
+        "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+        "c3982-condnfgaps-ng-nojunk-three-apart-nomodel",
+    ] {
+        refuses(name, UndecidedForm::NoJunkApart, tickets::NOJUNK_COUNT);
+    }
+}
+
+/// The contrast: c3570, the text c3573 is built from (c3573 drops its two no-junk sentences and
+/// adds the sort D), whose no-junk sentences leave no symbol written apart from their generators;
+/// its finals stand. It differs from c3573 in more than the cause, so it shows only that the
+/// detector is silent on a no-junk text of that family.
+#[test]
+fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
+    finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
+}
+
+/// The measurement a8 decides the forms' application from: every case of the catalogue whose text
+/// holds a sentence the detector finds, with the forms found, the answers of both modes without
+/// the refusal, and the end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
+#[test]
+#[ignore = "a measurement over the whole catalogue, run by hand"]
+fn measure_the_undecided_sentences_over_the_catalogue() {
+    let root = kore_root::kore_root();
+    let mut documents: Vec<PathBuf> = Vec::new();
+    for family in ["native/controls", "cases", "texts"] {
+        let Ok(entries) = fs::read_dir(root.join(family)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let document = entry.path().join("kore-k.toml");
+            if document.exists() {
+                documents.push(document);
+            }
+        }
+    }
+    documents.sort();
+    let mut rows = vec![
+        "| case | forms found | default (unrefused) | strict (unrefused) | end.toml end |"
+            .to_owned(),
+        "|---|---|---|---|---|".to_owned(),
+    ];
+    let mut scanned = 0;
+    for document in &documents {
+        let (definition, start, module) = case_inputs(document);
+        let Ok(parsed) = parse_definition(&definition) else {
+            continue;
+        };
+        let Ok(loaded) = BackendDefinition::internalize(&parsed, &module) else {
+            continue;
+        };
+        scanned += 1;
+        let hits = undecided_sentences(&parsed, &module, &loaded);
+        if hits.is_empty() {
+            continue;
+        }
+        let mut forms: Vec<&str> = hits.iter().map(|hit| hit.form.name()).collect();
+        forms.dedup();
+        let answer = |mode| match direct_record_unrefused(
+            &definition,
+            &module,
+            &start,
+            BUDGET,
+            mode,
+            &[] as &[&str],
+        ) {
+            Ok(record) => summary(&record.answer),
+            Err(failure) => format!("failure: {failure:?}"),
+        };
+        let end = fs::read_to_string(document.parent().unwrap().join("end.toml"))
+            .ok()
+            .and_then(|text| text.parse::<toml::Table>().ok())
+            .and_then(|table| table.get("end").cloned())
+            .map(|end| end.to_string().replace('\n', " "))
+            .unwrap_or_else(|| "-".to_owned());
+        let case = document
+            .parent()
+            .unwrap()
+            .strip_prefix(&root)
+            .unwrap()
+            .display()
+            .to_string();
+        rows.push(format!(
+            "| {case} | {} | {} | {} | {end} |",
+            forms.join(", "),
+            answer(ReadingModeArg::Default),
+            answer(ReadingModeArg::Strict),
+        ));
+    }
+    rows.push(String::new());
+    rows.push(format!(
+        "{} case documents, {scanned} loaded, {} with a sentence found.",
+        documents.len(),
+        rows.len() - 3
+    ));
+    let path = std::env::var("NMREFUSE_TABLE").expect("NMREFUSE_TABLE names the output file");
+    fs::write(path, rows.join("\n") + "\n").unwrap();
+}
+
+fn summary(answer: &DirectAnswer) -> String {
+    match answer {
+        DirectAnswer::Finals(finals) => format!("finals ({})", finals.len()),
+        DirectAnswer::Refused { entry, .. } => format!("refused({entry})"),
+        DirectAnswer::Unsupported { ticket, .. } => format!("unsupported({ticket})"),
+        DirectAnswer::Exhausted { .. } => "exhausted".to_owned(),
+        DirectAnswer::NoModel { entries, .. } => format!("nomodel({entries:?})"),
+        DirectAnswer::CouldNotApply { points, .. } => format!("could-not-apply({points:?})"),
+        DirectAnswer::Unwritable { .. } => "unwritable".to_owned(),
+        DirectAnswer::Undetermined { entry, .. } => format!("undetermined({entry})"),
+    }
+}

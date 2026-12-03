@@ -444,7 +444,7 @@ impl SimplificationError {
     /// reads as merely undecided; every other failure is [`Self::Builtin`].
     pub(crate) fn of_builtin(failure: BuiltinError) -> Self {
         match failure {
-            BuiltinError::OpenPoint { point, term } => Self::OpenPoint { point, term },
+            BuiltinError::OpenPoint { points, term } => Self::OpenPoint { points, term },
             failure => Self::Builtin(failure),
         }
     }
@@ -503,9 +503,10 @@ pub enum SimplificationError {
     /// application an equation holding an out-of-range machine-integer literal may rewrite
     /// (mint-literal-out-of-range), or an application an `owise` equation applies to where a
     /// non-executable equation of its function may match (equation-nonexecutable-beside-owise,
-    /// `scan`). It names the parameter instead of answering `\bottom` or a value.
+    /// `scan`). It names the parameter instead of answering `\bottom` or a value. `points` is the
+    /// set the stop is open at (`open_point::OpenPoints`), one point at each of these.
     OpenPoint {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
     /// The evaluation stopped at `term`, a ground application whose `owise` equation's written
@@ -3954,24 +3955,33 @@ fn simplify_predicate_on_stack(
     // ceil's operand.
     match predicate {
         Predicate::Equals(left, right) => {
-            let simplified_left = predicate_operand(
-                definition,
-                left,
-                assumptions,
-                limit,
-                *remaining,
-                active_conditions,
-                solver,
-            )?;
-            let simplified_right = predicate_operand(
-                definition,
-                right,
-                assumptions,
-                limit,
-                *remaining,
-                active_conditions,
-                solver,
-            )?;
+            // `C = true` is a Boolean term read as a predicate, as `Predicate::Term(C)` is: `C` is
+            // the first link of its conjunct chain ([`ConjunctLink`]).
+            let truth = |side: &Term| crate::deferred::bool_literal(definition, side) == Some(true);
+            let simplified_left = {
+                let _link = ConjunctLink::next(left, truth(right));
+                predicate_operand(
+                    definition,
+                    left,
+                    assumptions,
+                    limit,
+                    *remaining,
+                    active_conditions,
+                    solver,
+                )?
+            };
+            let simplified_right = {
+                let _link = ConjunctLink::next(right, truth(left));
+                predicate_operand(
+                    definition,
+                    right,
+                    assumptions,
+                    limit,
+                    *remaining,
+                    active_conditions,
+                    solver,
+                )?
+            };
             equality_of_sides(
                 definition,
                 predicate,
@@ -4190,7 +4200,10 @@ fn other_predicate(
             unreachable!("the caller simplifies an equality, a ceil, a negation and a disjunction")
         }
         Predicate::Term(term) => {
-            let simplified = simplify_term(term)?.into_parts();
+            let simplified = {
+                let _link = ConjunctLink::next(term, true);
+                simplify_term(term)?.into_parts()
+            };
             with_simplification_constraints(
                 simplified.conditions.into_predicates(),
                 Predicate::Term(simplified.term),
@@ -5142,6 +5155,7 @@ fn defers_uncomputed(
             reason,
             UnsupportedHookReason::NotImplemented
                 | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+                | UnsupportedHookReason::ValueUncomputed { .. }
         ) || (symbol.attributes.is_computed()
             && symbol
                 .attributes
@@ -5164,7 +5178,8 @@ fn uncomputed_reason(
     match outcome {
         Some(
             UnsupportedHookReason::NotImplemented
-            | UnsupportedHookReason::ArgumentSortUnhooked { .. },
+            | UnsupportedHookReason::ArgumentSortUnhooked { .. }
+            | UnsupportedHookReason::ValueUncomputed { .. },
         ) if has_equations => None,
         Some(UnsupportedHookReason::Unspecified { .. }) => None,
         Some(reason) => Some(reason),
@@ -5289,11 +5304,16 @@ fn uncomputed_refusal(
 
 /// Whether the `\ceil` of `term`, an application [`uncomputed_refusal`] refuses for `reason`,
 /// holds although the backend did not compute it: the application is one of a `total` symbol, or
-/// its evaluator reported a result above a size bound, which it does only where the hook is
+/// its evaluator reported a result above a size bound, or a value the reading taken at a
+/// registry row states (`ValueUncomputed`), each of which it does only where the hook is
 /// defined (`builtin::evaluated_definedness`). The `\ceil` of a partial application with no
 /// evaluator and no equation (`NotImplemented`) is unknown.
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
-    matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
+    matches!(
+        reason,
+        UnsupportedHookReason::ResultTooLarge { .. }
+            | UnsupportedHookReason::ValueUncomputed { .. }
+    )
         || matches!(term.kind(), TermKind::Application { symbol, sort_arguments, .. }
             if symbol.attributes.is_computed()
                 && symbol
@@ -6972,7 +6992,10 @@ fn first_predicate_term(predicate: &Predicate) -> Option<&Term> {
 ///   equations conjoined with `\ceil(a) /\ \ceil(b)`: one disjunct holding says nothing of the
 ///   other operand, which the strict connective requires defined.
 /// - A K or integer equality becomes the equation or disequation of its operands conjoined with
-///   both operands' obligations, since `\equals(\bottom, \bottom)` is `\top`.
+///   both operands' obligations, since `\equals(\bottom, \bottom)` is `\top`. A `KEQUAL`
+///   comparison is pointwise, so this holds only where its operands denote one element each
+///   enough ([`kequal_reads_one_element`]); where that rests on a reading not taken, the
+///   equation is returned as it is.
 ///
 /// Each obligation is the operand's `ceil_term`, which is empty for a `ceil_free` operand, so a
 /// predicate over defined-by-construction terms keeps its plain form. Where `ceil_term` cannot
@@ -7144,9 +7167,43 @@ fn normalize_hooked_boolean_predicate(
     ) else {
         return Predicate::Equals(left, right);
     };
+    // Asked last, where the rewrite is otherwise made: a rewrite left undone for another cause
+    // rests on no reading.
+    if matches!(hook, "KEQUAL.eq" | "KEQUAL.ne")
+        && !kequal_reads_one_element(&left_operand, &right_operand, negate)
+    {
+        return Predicate::Equals(left, right);
+    }
     predicates.extend(right_obligations);
     predicates.push(condition);
     normalize_predicate(Predicate::And(predicates.into()))
+}
+
+/// Whether a `KEQUAL` comparison of `left` and `right` stated `true` (`negate` false) or `false`
+/// (`negate` true) is the equation (the disequation) of its operands, asking the reading that
+/// rests on where it does.
+///
+/// `==K` applies pointwise (kk:t32-keq-ite: element equality), so on operands denoting the
+/// sets `A` and `B`, `A ==K B = true` holds exactly where both are nonempty and every element
+/// of `A` equals every element of `B`, that is `A = B = {v}`; and `A ==K B = false` exactly
+/// where both are nonempty and disjoint. The equation `\equals(A, B)` with both obligations is
+/// the first wherever one operand denotes at most one element; the disequation
+/// `\not(\equals(A, B))` with both obligations is the second only where both do (`{x}` and
+/// `{x, y}` differ, and are not disjoint). An operand denotes at most one element where it holds
+/// no constructor whose at most one value rests on kk:t400-ctor-functional's reading
+/// (`Term::constructor_resting_on_one_value`), and elsewhere only under that reading, asked
+/// here (`Term::constructor_one_value_read`): a default-mode scope takes it and records it, a
+/// strict one stops at its point, and work in no scope leaves the comparison as it is, as the
+/// hook leaves the application (`builtin::evaluate_equality`; a8 2026-12-02 KEQUAL). The
+/// equation asks `left`'s alone where both operands hold one: one operand of one element is
+/// enough there.
+fn kequal_reads_one_element(left: &Term, right: &Term, negate: bool) -> bool {
+    let rests = |term: &Term| term.constructor_resting_on_one_value().is_some();
+    if negate {
+        left.constructor_one_value_read() && right.constructor_one_value_read()
+    } else {
+        !rests(left) || !rests(right) || left.constructor_one_value_read()
+    }
 }
 
 /// Whether the Boolean `hook` denotes the equality (`Some(true)`) or the disequality
@@ -7855,9 +7912,12 @@ fn simplify_on_stack(
     // replacement are each routed at their own level. The rule conditions active against
     // re-entry are part of the key: a simplification reads them only by membership tests (a
     // condition met again is kept as it is written, `simplify_rule_predicates`).
+    // A link of a predicate's conjunct chain notes no reading there, so it is neither served
+    // nor recorded ([`ConjunctLink`]).
     if normal_forms::open()
         && !term.attributes().variables.is_empty()
         && !matches!(term.kind(), TermKind::Variable(_))
+        && !CONJUNCT_LINK.get()
     {
         return simplify_through_record(
             definition,
@@ -9103,6 +9163,8 @@ fn simplify_children(
         _ => false,
     };
     if plain {
+        // No link: only a conjunction is one ([`ConjunctLink`]).
+        take_conjunct_link();
         simplify_plain_children(
             definition,
             term,
@@ -9294,6 +9356,8 @@ fn simplify_other_children(
     solver: &dyn SmtSolver,
     mut execution: Option<&mut ExecutionEvaluationContext>,
 ) -> SimplifyResult<Simplification> {
+    // Whether this step is a link of a predicate's conjunct chain ([`ConjunctLink`]).
+    let link = take_conjunct_link();
     let mut accumulated = Accumulated::default();
     let children_unchanged = Cell::new(true);
     // The refutation of a discarded short-circuit operand that builtin hooks show undefined,
@@ -9374,9 +9438,12 @@ fn simplify_other_children(
             sort_arguments,
             arguments,
         } if let Some((kind, _)) = ShortCircuit::of(term) => {
-            let deciding = child(&arguments[0])?;
+            let deciding = operand_of(&arguments[0], link, || child(&arguments[0]))?;
             let deciding_bottom = child_definedness.get() == ChildDefinedness::Bottom;
             let operator = symbol.attributes.hook.as_deref();
+            // A link of a predicate's positive conjunct chain notes nothing
+            // ([`ConjunctLink`]).
+            let chained = link;
             let mut operands = Vec::with_capacity(arguments.len());
             operands.push(deciding.clone());
             match bool_literal(definition, &deciding) {
@@ -9384,7 +9451,7 @@ fn simplify_other_children(
                     let (selected, discarded) = kind.select(value);
                     for (position, operand) in arguments.iter().enumerate().skip(1) {
                         if Some(position) == selected {
-                            operands.push(child(operand)?);
+                            operands.push(operand_of(operand, link, || child(operand))?);
                         } else if Some(position) == discarded {
                             // A decided `#if` does not perform the console effects of the operand
                             // it discards, which the contract leaves to the backend in a run with
@@ -9409,11 +9476,13 @@ fn simplify_other_children(
                                 Folded::Bottom(undefined) => {
                                     // The strict application is `\bottom` by this operand alone,
                                     // which a short-circuiting reading skips.
-                                    crate::path_facts::note_short_circuit_reading(
-                                        operator,
-                                        ReadingOutcome::Undefined,
-                                        operand,
-                                    );
+                                    if !chained {
+                                        crate::path_facts::note_short_circuit_reading(
+                                            operator,
+                                            ReadingOutcome::Undefined,
+                                            operand,
+                                        );
+                                    }
                                     discarded_bottom = Some(undefined);
                                     operands.push(operand.clone());
                                 }
@@ -9435,7 +9504,10 @@ fn simplify_other_children(
                     for operand in &arguments[1..] {
                         let atoms = deferred_obligations(definition, operand)
                             .map_err(SimplificationError::from)?;
-                        if !deciding_bottom && !atoms_known(&atoms, assumptions.predicates) {
+                        if !deciding_bottom
+                            && !chained
+                            && !atoms_known(&atoms, assumptions.predicates)
+                        {
                             crate::path_facts::note_short_circuit_reading(
                                 operator,
                                 ReadingOutcome::Undecided,
@@ -9464,9 +9536,9 @@ fn simplify_other_children(
             && let Some(hook @ ("BOOL.and" | "BOOL.or" | "BOOL.implies")) =
                 symbol.attributes.hook.as_deref() =>
         {
-            let left = child(&arguments[0])?;
+            let left = operand_of(&arguments[0], link, || child(&arguments[0]))?;
             let left_definedness = child_definedness.get();
-            let right = child(&arguments[1]);
+            let right = operand_of(&arguments[1], link, || child(&arguments[1]));
             let right_definedness = child_definedness.get();
             // A right operand whose simplification failed, as a console hook does where this
             // simplification has no console, performed nothing; the solver may still decide the
@@ -9482,13 +9554,15 @@ fn simplify_other_children(
                 note_effect_order(hook);
             }
             let right = right?;
-            note_strict_connective_reading(
-                definition,
-                hook,
-                (&left, left_definedness),
-                (&right, right_definedness),
-                assumptions.predicates,
-            );
+            if !link {
+                note_strict_connective_reading(
+                    definition,
+                    hook,
+                    (&left, left_definedness),
+                    (&right, right_definedness),
+                    assumptions.predicates,
+                );
+            }
             Term::application(symbol.clone(), *sort_arguments, vec![left, right])
         }
         TermKind::Application { .. } | TermKind::Injection { .. } => {
@@ -9668,6 +9742,88 @@ fn simplify_other_children(
         rebuilt
     };
     Ok(accumulated.finish(term))
+}
+
+thread_local! {
+    /// Whether the next children step on this thread is a link's ([`ConjunctLink`]).
+    static CONJUNCT_LINK: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The positive conjunct chain of a Boolean term `C` read as a predicate (`Predicate::Term`,
+/// which states `C = true`, or that equality written, `Predicate::Equals(C, true)`, the form of
+/// a frontend's `requires`): `C` itself when it is an `andBool` or `andThenBool` application,
+/// and, recursively, each operand of a link that is one too. While `C` is simplified, a link
+/// notes no short-circuit reading (`crate::path_facts::ShortCircuitReading`), as the
+/// predicate's truth does not rest on any.
+///
+/// The predicate holds in either reading exactly where every leaf of the chain (an operand of a
+/// link that is no link itself) is `true`. Strictly, an `andBool` is `true` exactly where both
+/// operands are, and is otherwise `false` or `\bottom`, neither of which is `true` (a condition
+/// holds where it evaluates to `true`, kk:t01-rule-applies; one that denotes nothing is not
+/// `{true}` and does not hold, kk:t236-cond-and-under-app reason (3)). The
+/// short-circuiting reading skips the right operand only where the left one is `false`, which
+/// makes the link `false`, so it too is `true` exactly where both operands are, the right one
+/// evaluated. So the predicate has the same truth value in both readings, at any polarity it
+/// stands at (under `\not`, in an `owise` equation's guard, as a rule's or an equation's
+/// `requires`), whatever the definedness of a skipped operand: the reading skips nothing the
+/// predicate's truth rests on, and the strict definedness k-rust reads there is no place where
+/// the readings part.
+///
+/// This holds only along the chain, where a link's value is read by `= true` alone. A link
+/// under `notBool`, an `orBool` or any other operator, or inside a leaf's own evaluation (a
+/// function's equation, its right-hand side), is read for its value, where `false` and
+/// `\bottom` differ; and `orBool`, `impliesBool` and `#if` are no links: `true orBool B` is
+/// `true` where `B` is skipped and `\bottom` where it is undefined.
+///
+/// So a link is known by the descent alone, not by the term: the predicate's simplification
+/// marks its term as the next link ([`ConjunctLink::next`]), the next children step on the
+/// thread (`simplify_children`) takes the mark, whatever term it is on, and a link marks each of
+/// its operands that is itself a conjunction as it simplifies it, and no other. Every other
+/// children step, the leaves' and all the work under them, finds no mark and notes as it does
+/// anywhere; a term rewritten at the root (a later round of its lineage) is no link either. A
+/// marked term is not served from or kept in the record of normal forms, whose entries a
+/// simplification outside the chain would be served. The mark is one flag on the thread, so a
+/// level of a recursion through a predicate's term takes no stack for it
+/// (`tests::recursion_stack`).
+struct ConjunctLink(bool);
+
+impl ConjunctLink {
+    /// Mark `term`, whose simplification follows in the scope of the guard, as a link where
+    /// `link` holds and `term` is an `andBool` or `andThenBool` application; the mark before is
+    /// the mark again on drop, so an operand whose simplification takes no children step leaves
+    /// none behind.
+    fn next(term: &Term, link: bool) -> Self {
+        let link = link
+            && matches!(
+                term.kind(),
+                TermKind::Application { symbol, arguments, .. }
+                    if arguments.len() == 2
+                        && matches!(
+                            symbol.attributes.hook.as_deref(),
+                            Some("BOOL.and" | "BOOL.andThen")
+                        )
+            );
+        Self(CONJUNCT_LINK.replace(link))
+    }
+}
+
+impl Drop for ConjunctLink {
+    fn drop(&mut self) {
+        CONJUNCT_LINK.set(self.0);
+    }
+}
+
+/// Whether the children step about to run is a link's ([`ConjunctLink`]), the mark taken.
+fn take_conjunct_link() -> bool {
+    CONJUNCT_LINK.replace(false)
+}
+
+/// `simplify`, the simplification of `operand`, an operand of a connective whose step is a link
+/// where `link` holds: the operand is marked as the next link where it is a conjunction there
+/// ([`ConjunctLink::next`]), and nothing is marked otherwise.
+fn operand_of<T>(operand: &Term, link: bool, simplify: impl FnOnce() -> T) -> T {
+    let _link = ConjunctLink::next(operand, link);
+    simplify()
 }
 
 /// Note the short-circuit reading of a simplified `andBool`, `orBool` or `impliesBool`
@@ -9956,7 +10112,7 @@ fn root_builtin(
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
             if !(read && carries) {
                 return Err(SimplificationError::OpenPoint {
-                    point,
+                    points: point.into(),
                     term: term.clone(),
                 }
                 .into());
@@ -9970,7 +10126,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                        points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
                         term: term.clone(),
                     }
                     .into());
@@ -9987,7 +10143,7 @@ fn root_builtin(
                 crate::open_point::Answer::Read => {}
                 crate::open_point::Answer::Open => {
                     return Err(SimplificationError::OpenPoint {
-                        point: symbol.attributes.constructor_count_point(),
+                        points: symbol.attributes.constructor_count_point(),
                         term: term.clone(),
                     }
                     .into());
@@ -10413,12 +10569,15 @@ fn root_unrewritten(
                 // nothing the user can act on. The outcome says so whatever the arguments
                 // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
                 // the application's definedness unknown (`defined: false`), which is that
-                // argument's and no gap of the hook. An outcome whose definedness is unknown even
-                // at defined arguments is still warned.
+                // argument's and no gap of the hook. Nor is an outcome at a parameter the run
+                // answered by a reading ([`read_at_a_point`]), whatever its definedness. An
+                // outcome whose definedness is unknown even at defined arguments, at no parameter
+                // or at one left undecided, is still warned.
                 Some(UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
                     ..
                 }) => None,
+                Some(reason) if read_at_a_point(&reason) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
                     Some(reason @ UnsupportedHookReason::ResultTooLarge { .. }) => {
@@ -10451,6 +10610,7 @@ fn root_unrewritten(
                     ..
                 }
             )
+            && !read_at_a_point(&reason)
         {
             diagnostic::emit(BackendDiagnostic::UnsupportedHookUnevaluated {
                 hook: hook.to_owned(),
@@ -10489,6 +10649,23 @@ fn root_unrewritten(
         None,
         None,
     ))
+}
+
+/// Whether `reason`, an outcome that leaves a hooked application unevaluated, is the answer of a
+/// reading the work took at a parameter of the registry: an `Unspecified` at a `point`, met where
+/// every point is answered by a reading or a stop ([`crate::open_point::answers_every_point`]).
+/// The definition leaves the value open there, and the reading taken says what the application
+/// is; under `rest` (kk:t468-rand-uuid-results's default among others) it is the application
+/// itself, one value or none per interpretation, whose `\ceil` a step that rests on it carries
+/// as its condition. The run records that reading, so leaving the application unevaluated is no
+/// gap of the hook, whatever its definedness, and the run record lists no unsupported hook for it
+/// (`path_facts::note_unevaluated_hook`). With no scope, or in a withholding one, the point is
+/// left undecided and the application's definedness unknown, which is still warned.
+fn read_at_a_point(reason: &UnsupportedHookReason) -> bool {
+    matches!(
+        reason,
+        UnsupportedHookReason::Unspecified { point: Some(_), .. }
+    ) && crate::open_point::answers_every_point()
 }
 
 /// A function equation applied to an `Unspecified` application by `simplify_root`, with what the
@@ -12435,7 +12612,7 @@ pub(crate) enum Instance {
     /// reads [`Self::NonFunctionalBinding`] instead. The function scan asks a constructor's count
     /// not here but where the instance's outcome rests on it ([`owed_counts_verdict`]).
     Open {
-        point: crate::open_point::OpenPoint,
+        points: crate::open_point::OpenPoints,
         term: Term,
     },
     /// The matchings that matching modulo the map and set axioms could not decide, beside the
@@ -12460,8 +12637,8 @@ impl Instance {
             Instance::NonFunctionalBinding => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::NonFunctionalBinding,
             )),
-            Instance::Open { point, term } => {
-                Err(SimplificationError::OpenPoint { point, term }.into())
+            Instance::Open { points, term } => {
+                Err(SimplificationError::OpenPoint { points, term }.into())
             }
             Instance::Undecided => Ok(EquationAttempt::Indeterminate(
                 ConditionIndeterminacy::ImplicationIndeterminate,
@@ -12645,9 +12822,9 @@ fn classify_equation_instance(
         };
         if missing.is_none() {
             Instance::Usable(substitution)
-        } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+        } else if let Some(points) = crate::open_point::stopped_since(&stops) {
             Instance::Open {
-                point,
+                points,
                 term: term.clone(),
             }
         } else {
@@ -12720,9 +12897,9 @@ fn owed_counts_verdict(
     let stops = crate::open_point::stops();
     if crate::matching::missing_constructor_one_value(&owed.resting).is_none() {
         Ok(verdict)
-    } else if let Some(point) = crate::open_point::stopped_since(&stops) {
+    } else if let Some(points) = crate::open_point::stopped_since(&stops) {
         Err(SimplificationError::OpenPoint {
-            point,
+            points,
             term: term.clone(),
         }
         .into())
@@ -12750,7 +12927,7 @@ fn hookless_equation_attempt(
     match crate::hookless::answer() {
         crate::open_point::Answer::Read => None,
         crate::open_point::Answer::Open => Some(Err(SimplificationError::OpenPoint {
-            point: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            points: crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL.into(),
             term: term.clone(),
         }
         .into())),
@@ -12809,7 +12986,7 @@ fn axiom_readings_verdict(
         (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
         (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
             Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }
             .into())
@@ -12841,7 +13018,7 @@ fn reads_verdict(
         (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
         (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
             Err(SimplificationError::OpenPoint {
-                point,
+                points: point.into(),
                 term: term.clone(),
             }
             .into())
@@ -16499,9 +16676,112 @@ mod short_circuit_reading_tests {
                     [function{}(), total{}(), hook{}("BOOL.andThen")]
                 hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
                     [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
             endmodule []"#;
         let syntax = parse_definition(source).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// The readings noted while `predicate` is simplified.
+    fn predicate_readings(definition: &BackendDefinition, predicate: &Predicate) -> Vec<Reading> {
+        readings(|| {
+            simplify_predicate_with_solver(
+                definition,
+                predicate,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+            )
+            .map_err(stop::Stop::into_cause)
+            .expect("no stop is armed")
+            .expect("the simplification succeeds")
+        })
+    }
+
+    /// A Boolean term read as a predicate (`Predicate::Term`, `C = true`) has the same truth
+    /// value in both readings along its positive conjunct chain (`ConjunctLink`): a link
+    /// `false andBool B` is `false` there and `\bottom` strictly where `B` is undefined, and
+    /// neither is `true`. So no link notes a reading, at any polarity of the predicate, with a
+    /// decided or a symbolic left operand, through a nested link and through `andThenBool`.
+    /// Contrast, differing only in where the link stands: the same term simplified as a term,
+    /// where its value is read, notes the reading; under `notBool` (`false` and `\bottom` part
+    /// there), as an operand of `orBool`, and inside a leaf, it is noted too; and `true orBool B`
+    /// is no link: it is `true` where `B` is skipped and `\bottom` where it is undefined.
+    #[test]
+    fn a_predicates_conjunct_chain_notes_no_reading() {
+        let definition = definition();
+        let undefined = format!("gtInt{{}}(divInt{{}}({}, {}), {})", int(1), int(0), int(0));
+        let partial = format!("p{{}}({X})");
+        let symbolic = format!("gtInt{{}}({X}, {})", int(0));
+        let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+        let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
+        let not = |operand: &str| format!("notBool{{}}({operand})");
+        let held = |source: &str| Predicate::Term(term(&definition, source));
+        let decided = and(&boolean(false), &undefined);
+        let undefined_and = [reading(
+            Some("BOOL.and"),
+            ReadingOutcome::Undefined,
+            "gtInt",
+        )];
+        for chain in [
+            decided.clone(),
+            and(&symbolic, &partial),
+            and(&decided, &symbolic),
+            and(&symbolic, &decided),
+            format!("andThenBool{{}}({}, {undefined})", boolean(false)),
+        ] {
+            assert_eq!(
+                predicate_readings(&definition, &held(&chain)),
+                [],
+                "{chain}"
+            );
+            assert_eq!(
+                predicate_readings(&definition, &Predicate::Not(Arc::new(held(&chain)))),
+                [],
+                "{chain}"
+            );
+            // The equality written, as a frontend writes a `requires`.
+            let equality =
+                Predicate::Equals(term(&definition, &chain), term(&definition, &boolean(true)));
+            assert_eq!(predicate_readings(&definition, &equality), [], "{chain}");
+        }
+        // Equal to `false`, the conjunction is read for its value: `false andBool B` is `false`
+        // there where `B` is skipped and `\bottom` strictly.
+        assert_eq!(
+            predicate_readings(
+                &definition,
+                &Predicate::Equals(
+                    term(&definition, &decided),
+                    term(&definition, &boolean(false))
+                )
+            ),
+            undefined_and
+        );
+        // The same link read for its value.
+        assert_eq!(simplified(&definition, &decided, &[]), undefined_and);
+        assert_eq!(
+            simplified(&definition, &and(&symbolic, &partial), &[]),
+            [reading(Some("BOOL.and"), ReadingOutcome::Undecided, "p")]
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&not(&decided))),
+            undefined_and
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&and(&symbolic, &not(&decided)))),
+            undefined_and
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&or(&decided, &symbolic))),
+            undefined_and
+        );
+        assert_eq!(
+            predicate_readings(&definition, &held(&or(&boolean(true), &undefined))),
+            [reading(Some("BOOL.or"), ReadingOutcome::Undefined, "gtInt")]
+        );
     }
 
     fn term(definition: &BackendDefinition, source: &str) -> Term {

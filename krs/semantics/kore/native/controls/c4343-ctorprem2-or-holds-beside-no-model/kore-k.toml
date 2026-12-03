@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4343-ctorprem2-or-holds-beside-no-model.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4342-ctorprem2-and-fails-beside-no-model's, with p's premise a disjunction
+#   one of whose disjuncts holds. One sort S; constants a, b and c carrying constructor{}(), functional{}()
+#   and injective{}(), each stated to denote exactly one element and no two stated to share one (c22's
+#   facts); h from S to S and f, a constant, each carrying function{}(); e, the equation axiom h(X0) = b
+#   where X0 is a; q, the bare equality \equals(h(a), c); p, the equation axiom f() = a under the premise
+#   \or(\top, \or(\equals(h(a), b), \top)), the one sentence that applies f. No other sentence is written,
+#   no rewrite axiom among them. The start is f().
+#   The text has no model: e and q state two values of h(a), b and c, which no model makes one
+#   (kk:t12-eq-priority-owise [ruling.kore], 2nd and 3rd bullets, as at c22, c2069 and c4342). p neither
+#   adds to the clash nor removes it, whatever its premise's value.
+#   The end. A theory with no model has no final configuration in any model (kk:t340-hook-eq-values
+#   [ruling] (6)), so the end is no model, stated by the settled entry kk:t836-written-facts-no-denotation
+#   (its clause (e); NOMODELSET): nomodel("kk:t836-written-facts-no-denotation") (../SCHEMA.md 2.3,
+#   `nomodel`). No open point the text reaches parts it, and the end is strict.
+#   What this control kills (k-rust-a8's ruling (3)(b) of 2026-12-02, CTORPREM2: a no model met in one
+#   disjunct dominates a sibling that holds). kore.k evaluates the start f() by p: the premise's
+#   disjuncts are judged, \top holds, and the evaluation of h(a) for \equals(h(a), b) finds no model,
+#   nomodel(kk:t836-written-facts-no-denotation) (agreed, section 6). The disjunction of a holding disjunct
+#   and a no model is that no model (rules [ctorprem2-or-holds-no-model-l] and
+#   [ctorprem2-or-holds-no-model-r]; both are met, the inner \or meeting the no model first and \top
+#   after it, the outer \top first), so the answer is that no model. The mutation
+#   ctorprem2-or-nomodel-dropped (MUTATIONS.toml; kore.k before CTORPREM2) takes the holding disjunct
+#   alone: p applies, f() is a, and the answer is the value {a} where the text has none.
+
+[inputs]
+DEF = { "$file" = "c4343-ctorprem2-or-holds-beside-no-model.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4343-CTORPREM2-OR-HOLDS-BESIDE-NO-MODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

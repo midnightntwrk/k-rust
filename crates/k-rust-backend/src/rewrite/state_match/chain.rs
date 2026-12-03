@@ -1662,7 +1662,8 @@ mod tests {
             for (depth, (state, diagnostics)) in states.iter().enumerate() {
                 let state = pattern(&definition, state);
                 let depth = depth as u64;
-                let mark = single.observe(&definition, depth, &state, diagnostics);
+                // A state no step wrote owes no count.
+                let mark = single.observe(&definition, depth, &state, diagnostics, None);
                 let (progress, chain_mark) =
                     chain.observe(&definition, parent.as_ref(), depth, &state, diagnostics);
                 assert_eq!(mark, chain_mark, "depth {depth}");

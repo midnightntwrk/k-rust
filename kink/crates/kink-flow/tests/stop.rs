@@ -554,8 +554,16 @@ fn a_run_of_the_clock_ends_at_its_stop() {
             "halt": "stop",
             // The run starts at the start the definition admits (kink-native
             // `admitted_start`), which writes `<generatedCounter>`'s content, so its end rests
-            // on kk:t439-kompiled-start's `initializer-value`.
-            "readings": ["kk:t439-kompiled-start#initializer-value"],
+            // on kk:t439-kompiled-start's `initializer-value`. Re-pin INTEG9 (T400-END (C), main
+            // 3cd3079e18): a stop is an end, and `clock(3, 3)` is a rule-written selected
+            // constructor declared `functional{}()`, so its claim to be reached rests on the
+            // count its path owes: default mode records t400's `one-value` beside t397's
+            // `functional-axiom`. Both decided, so the program stays comparable.
+            "readings": [
+                "kk:t397-functional-attribute-alone#functional-axiom",
+                "kk:t400-ctor-functional#one-value",
+                "kk:t439-kompiled-start#initializer-value"
+            ],
         }]),
         "{program:#}"
     );

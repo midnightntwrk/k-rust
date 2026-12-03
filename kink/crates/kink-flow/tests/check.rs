@@ -3318,8 +3318,11 @@ variables = { ENTRY = "go", N = "2 ^Int -1", ROM = 'b""' }
         assert!(
             matches!(
                 &leaf.cause,
-                Some(SearchFailureOutput::OpenPoint { parameter, .. })
-                    if parameter == START_POINT
+                Some(SearchFailureOutput::OpenPoint { parameter, parameters, .. })
+                    if k_rust::backend::OpenPointNames::read(
+                        parameter.as_ref(),
+                        parameters.as_ref(),
+                    ) == [START_POINT]
             ),
             "{:?}",
             leaf.cause
@@ -3409,8 +3412,11 @@ variables = { ENTRY = "go", N = 'lengthBytes(replaceAtBytes(b"abc", -1, b"xy"))'
         assert!(
             matches!(
                 &leaf.cause,
-                Some(SearchFailureOutput::OpenPoint { parameter, .. })
-                    if parameter == START_POINT
+                Some(SearchFailureOutput::OpenPoint { parameter, parameters, .. })
+                    if k_rust::backend::OpenPointNames::read(
+                        parameter.as_ref(),
+                        parameters.as_ref(),
+                    ) == [START_POINT]
             ),
             "{:?}",
             leaf.cause

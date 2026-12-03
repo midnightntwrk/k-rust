@@ -839,32 +839,18 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
     for (const p of programs) for (const id of p.cites) if (!entryById.has(id)) p.cites.delete(id)
 
-    // kore.k's answer on a program. native/kink.lock's [compare] rows of view `answer` are the
-    // recorded runs of kore.k (its answer by the reference leg against krust's kcompile of kore.k);
-    // a program with none has no recorded answer. By the key of the program's expected end:
-    // `unsupported` is a ticket, and so is a program FLOW.toml's [[waiver]] check = "expectation"
-    // excuses, or one whose answer verdict is `agree-incomplete` (both legs end at the declared
-    // incomplete end, a ticket); `open` with no decided default in it (a control's `defaults`, an
-    // entry's `default_end`) is undecided; `decided` needs the verdict `equal`. Whether kore.k's end
-    // meets the expectation is kink's `expectation` member of its run documents, which the lock does
-    // not keep: `decided` says the expectation is a decision and kore.k's answer is recorded.
+    // native/kink.lock's [compare] rows: the verdicts of comparing an implementation's run with
+    // kore.k's (kink-flow compare, written at a record). They are agreement between two runs, not
+    // kore.k's answer against the decision, so they feed the reference and implementation columns
+    // below and not `koreK` (a8 from kink's finding, 2026-12-02); `koreK` reads the run document
+    // N1_RUN_DOC names (answerOf, below). A legacy case's rows are in LEGACY-FLOW.toml's record,
+    // native/kink-legacy.lock, once recorded.
     type Verdict = { implementation?: string; program?: string; view?: string; verdict?: string; outcome?: string; class?: string }
-    // A legacy case's rows are in LEGACY-FLOW.toml's record, native/kink-legacy.lock, once recorded.
-    // kore.k's answer is the verdict of the implementation reference-k-kore-k alone: the lock also
-    // holds the reference legs' verdicts, read below.
-    const KORE_K_LEG = 'reference-k-kore-k'
     const lockRows: [string, Verdict][] = []
     for (const name of ['kink.lock', 'kink-legacy.lock']) {
       if (name !== 'kink.lock' && !existsSync(join(PACKAGE, 'native', name))) continue
       const lock = readToml<{ compare?: { verdict?: Verdict[] } }>(join(PACKAGE, 'native', name))
       for (const v of lock.compare?.verdict ?? []) lockRows.push([name, v])
-    }
-    const verdictOf = new Map<string, string>()
-    for (const [name, v] of lockRows) {
-      if (v.view !== 'answer' || typeof v.program !== 'string' || typeof v.verdict !== 'string') continue
-      if (v.implementation !== undefined && v.implementation !== KORE_K_LEG) continue
-      if (verdictOf.has(v.program) && verdictOf.get(v.program) !== v.verdict) throw new Error(`native/${name}: two answer verdicts for ${v.program}`)
-      verdictOf.set(v.program, v.verdict)
     }
 
     // The reference legs' answers on each program (README.md, "The corpus columns", reference):
@@ -989,13 +975,16 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const runDocument = process.env.N1_RUN_DOC
     if (runDocument !== undefined && runDocument !== '') {
       const text = readFileSync(runDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
+      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
       if (doc.schema !== 'kink-flow-run') throw new Error(`N1_RUN_DOC: ${runDocument} is no kink-flow run document (schema ${doc.schema})`)
       for (const p of doc.programs ?? []) {
         const v = p.expectation?.verdict
         if (typeof p.id === 'string' && v !== undefined && (EXPECTATIONS as string[]).includes(v)) expectationOf.set(p.id, v as Expectation)
       }
-      runSource = { sha256: sha256(text), programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
+      // The profile kink-flow was built in (the document's `profile`: z3 or no-z3), which its verdicts
+      // were measured in; documents of two profiles are not one measurement (a8, 2026-12-03). null
+      // where the document states none.
+      runSource = { sha256: sha256(text), profile: typeof doc.profile === 'string' ? doc.profile : null, programs: (doc.programs ?? []).length, verdicts: expectationOf.size }
     }
     // N1_RUN_REV: the commit the run document's corpus was read at. A program whose expected end
     // changed since (its kore-k.toml, or the end.toml beside it, differs between that commit and this
@@ -1019,10 +1008,21 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const movedOf = (path: string): boolean => runSource?.rev !== undefined
       && (movedFiles.has(path) || movedFiles.has(join(dirname(path), 'end.toml')))
     const waived = new Set(flows.flatMap(([, f]) => f.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
-    const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' =>
-      p.end.key === 'unsupported' || waived.has(p.path) || verdictOf.get(p.path) === 'agree-incomplete' ? 'ticket'
-        : p.end.key === 'open' && !p.end.decided ? 'open'
-          : !verdictOf.has(p.path) ? 'no-record' : verdictOf.get(p.path) === 'equal' ? 'decided' : 'differs'
+    // kore.k's answer on a program against the decision, from the run document's expectation verdict
+    // (expectationOf). By the key of the program's expected end first: `unsupported` is a ticket, and
+    // so is a program FLOW.toml's [[waiver]] check = "expectation" excuses; `open` with no decided
+    // default in it (a control's `defaults`, an entry's `default_end`) is undecided. Then by the
+    // verdict: `holds` is `decided` (kore.k's end meets the decided end), `does-not-hold` is `differs`,
+    // `waived` is a ticket; `inconclusive` (no baseline the run could judge), a program the document
+    // does not hold, and, with N1_RUN_REV, a program whose end moved since the run (its verdict judged
+    // an end the corpus no longer states) have no record. With no run document every program but the
+    // tickets and the undecided has no record.
+    const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' => {
+      if (p.end.key === 'unsupported' || waived.has(p.path)) return 'ticket'
+      if (p.end.key === 'open' && !p.end.decided) return 'open'
+      const v = movedOf(p.path) ? undefined : expectationOf.get(p.path)
+      return v === 'holds' ? 'decided' : v === 'does-not-hold' ? 'differs' : v === 'waived' ? 'ticket' : 'no-record'
+    }
 
     // Mutants: an entry's reading ids and their status in native/READINGS-BASELINE.toml (written by
     // tools/check.py --readings-baseline); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names

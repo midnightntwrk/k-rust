@@ -180,7 +180,12 @@ open_points! {
     /// hooks the entry names, kk:t405-hook-attribute (14) routes here a hook K's text describes
     /// nowhere at the instance's signature: krust reads it at `Int2MInt`, `roundMInt`,
     /// `bitwidthMInt`, `lengthMInt` and `size(L)` at a sort that names no width
-    /// (`builtin::mint::undescribed_rest`, kk:t823-mint-no-width (9)).
+    /// (`builtin::mint::undescribed_rest`, kk:t823-mint-no-width (9)), and where a `FLOAT` hook's
+    /// sentence has no referent at the operands (a NaN is no number, `domains.md`:1541), so that
+    /// only the declaration constrains the application (`builtin::declaration_reading`): a
+    /// default-mode run records `rest` and leaves the application unevaluated, its definedness
+    /// unknown; a strict run stops. At a symbol declared `total` the point is not met: the
+    /// application has exactly one value no sentence names (kk:t296-total-silent-hook).
     pub const RANDOM_AND_UUID_RESULTS: Self = Self::at("random-and-uuid-results");
 
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: the case of the
@@ -249,6 +254,14 @@ open_points! {
     /// the smallest positive finite value of `p1x1`, whose finite data are its two zeros
     /// (`builtin::float`).
     pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self::at("float-min-value-off-domain");
+
+    /// kk:t525-float-bounds-no-positive-datum, point thin-format-finite-data: which finite data
+    /// a format with a field of 1 has, the encoding premise of (3). Read by a two-format
+    /// arithmetic hook wherever a least format with a field of 1 holding both operands takes part
+    /// in finding the one-format result a datum of every format holding both
+    /// (`builtin::float`'s `EveryHoldingFormat::through_a_thin_format`; a8's rulings (1) and (2),
+    /// 2026-12-02).
+    pub const FLOAT_THIN_FORMAT_FINITE_DATA: Self = Self::at("float-thin-format-finite-data");
 
     /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
     /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
@@ -491,9 +504,12 @@ open_points! {
     /// NaN is, of either format krust computes (`builtin::float`), read with neg-nan, which
     /// decides only that it is a NaN of the operand's format. Its sign, and whether it is the
     /// element the format's NaN literal names (kk:t90-float-literal-forms (3)), are the
-    /// interpretation's (`rest`). krust's own value there is that
-    /// element ([`SIGN_KEPT`], a krust pick): a default-mode run takes it and records it, a
-    /// strict run stops, and work in no scope withholds.
+    /// interpretation's (`rest`, the entry's one reading). A default-mode run takes `rest` and
+    /// records it, the application left unevaluated, a NaN no sentence names
+    /// (`builtin::Stated::Unnamed`); a strict run stops, and work in no scope withholds. Moved:
+    /// krust's own pick `sign-kept`, the element the format's NaN literal names, was taken here
+    /// until a8's ruling of 2026-12-01 (a NaN whose datum the row leaves unnamed is given
+    /// unnamed), and nothing takes it now: it is no pick of krust's.
     pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self::at("float-nan-sign-after-negation");
 
     /// kk:t90-float-literal-forms, point nan-literal-sign: the sign of the NaN a NaN literal
@@ -524,6 +540,31 @@ open_points! {
     pub const FLOAT_INEXACT_ARITHMETIC_ROUNDING: Self =
         Self::at("float-inexact-arithmetic-rounding");
 
+    /// kk:t725-float-exp-sin-cos-atan, (4)'s point: `expFloat`, `sinFloat`, `cosFloat` and
+    /// `atanFloat` at a finite nonzero operand of a format krust reads, whose real value is
+    /// irrational and so the value of no datum (`builtin::float`). The registry decides the row's
+    /// default [`NEAREST_EVEN`], the datum nearest that value, which krust has no evaluator for:
+    /// a default-mode run records it and leaves the application unevaluated, defined, as the
+    /// unsupported hook (`builtin::UnsupportedHookReason::ValueUncomputed`); `unnamed` gives the
+    /// one value a `total` declaration gives, which no text names, and states none at a symbol
+    /// declared a function alone.
+    pub const FLOAT_EXP_SIN_COS_ATAN_ROUNDING: Self = Self::at("float-exp-sin-cos-atan-rounding");
+
+    /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
+    /// asked at two finite operands of one format, not negative and not both zero, whose angle
+    /// differs between the two orders (`builtin::float`). The registry decides the row's default
+    /// [`ORDINATE_FIRST`].
+    pub const ATAN2_ARGUMENT_ORDER: Self = Self::at("atan2-argument-order");
+
+    /// kk:t532-float-atan2, point irrational-angle: `atan2Float` where the angle the order names
+    /// at two finite operands of one format, not negative and not both zero, is irrational, so
+    /// the value of no datum (`builtin::float`). The registry decides the row's default
+    /// [`NEAREST_EVEN`], the datum nearest the angle, which krust has no evaluator for: a
+    /// default-mode run records it and leaves the application unevaluated, defined, as the
+    /// unsupported hook (`builtin::UnsupportedHookReason::ValueUncomputed`); `rest` gives some
+    /// value or none.
+    pub const FLOAT_ATAN2_IRRATIONAL_ROUNDING: Self = Self::at("float-atan2-irrational-rounding");
+
     /// kk:t809-float-rem-special-operands, point zero-result-sign: `%Float` over a finite
     /// dividend and a finite nonzero divisor of one format krust reads exactly whose remainder
     /// `f - n*g` is 0 (`6.0 %Float 3.0`, `0.0 %Float 3.0`), which both zeros have
@@ -550,6 +591,16 @@ open_points! {
     /// (`builtin::float`): [`NAN_OPERAND_NO_VALUE`] gives no value, [`NAN_OPERAND_NAN`] the
     /// format's NaN.
     pub const FLOAT_REM_NAN_OPERAND: Self = Self::at("float-rem-nan-operand");
+
+    /// kk:t837-float-arith-nan-operand: `+Float`, `-Float`, `*Float`, `/Float` and `^Float` with
+    /// a NaN operand, two operands of one format, but `NaN /Float 0.0` and `NaN /Float -0.0`,
+    /// which stay [`Self::FLOAT_ZERO_DIVISOR`]'s (the entry's (5)) (`builtin::float`). No
+    /// sentence names a value there or writes its absence: [`NAN_PROPAGATES`], the registry's
+    /// default, gives a NaN of the operands' format, [`NAN_NO_VALUE`] no value, and
+    /// [`UNIT_POWER_ONE`] 1.0 of the format at `^Float`'s unit pairs. At two formats the
+    /// application reads this point and [`Self::FLOAT_ARITH_MIXED_FORMATS`] for the result's
+    /// format (a8's ruling, 2026-12-01).
+    pub const FLOAT_ARITH_NAN_OPERAND: Self = Self::at("float-arith-nan-operand");
 
     /// kk:t145-float-arith-two-formats: a hook its ruling names (`builtin::MIXED_FORMAT_HOOKS`,
     /// `+Float`, `-Float`, `*Float`, `/Float`, `%Float`, `^Float`, `atan2Float`) at two operands of different formats, which no sentence gives a result
@@ -709,7 +760,8 @@ impl OpenPoint {
     /// The `expect` is unreachable by construction: the name is private, and every point is made
     /// by [`OpenPoint::at`] (no literal is written, in this module either), which returns a point
     /// only for a row of [`PARAMETERS`] (in a constant a missing row fails the build, and called at
-    /// run time it panics itself), or by [`OpenPoint::listed`], for a row of either table.
+    /// run time it panics itself), or by [`OpenPoint::listed`] or [`OpenPoint::of_listed`], for a
+    /// row of either table.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::listed(self.parameter).expect("an open point names a registry parameter")
     }
@@ -717,17 +769,26 @@ impl OpenPoint {
     /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
     /// start's readings), asked where the listing axiom applies, the listing claim's proof
     /// starts or the listing start is taken: a row of [`PARAMETERS`] or of
-    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It is the one constructor of a frontend
-    /// row's point, and such a point is only answered ([`answer`]): no step compares it with a
-    /// point constant, since none names a frontend row. Panics where `reading` names no row,
-    /// which the lists' readers refuse before (`rule::axiom_readings`,
-    /// `claim::frontend_readings`, k-rust's `request_start_readings`).
+    /// [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]). It and [`Self::of_listed`] are the
+    /// constructors of a frontend row's point, and such a point is only answered ([`answer`]) or
+    /// named: no step compares it with a point constant, since none names a frontend row. Panics
+    /// where `reading` names no row, which the lists' readers refuse before
+    /// (`rule::axiom_readings`, `claim::frontend_readings`, k-rust's `request_start_readings`).
     pub(crate) fn listed(reading: &ParameterReading) -> Self {
-        let parameter = Parameter::listed(reading.parameter)
-            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter));
-        Self {
+        Self::of_listed(reading.parameter)
+            .unwrap_or_else(|| panic!("{} is no registry row", reading.parameter))
+    }
+
+    /// The point of the row named `name` that a list of readings may carry, a row of
+    /// [`PARAMETERS`] or of [`FRONTEND_PARAMETERS`] ([`Parameter::listed`]), or `None` where
+    /// neither table has a row of that name. For a reader of a result's readings that names the
+    /// points of the readings no row's choice takes, as a set ([`OpenPoints::of`]), in the
+    /// registry's row order.
+    #[must_use]
+    pub fn of_listed(name: &str) -> Option<Self> {
+        Parameter::listed(name).map(|parameter| Self {
             parameter: parameter.name,
-        }
+        })
     }
 
     /// The registry name of the parameter this point names ([`Parameter::name`]).
@@ -743,14 +804,138 @@ impl std::fmt::Display for OpenPoint {
     }
 }
 
+/// The rows a set of points ranges over: those of [`PARAMETERS`], then those of
+/// [`FRONTEND_PARAMETERS`] ([`OpenPoint::listed`]).
+const POINT_ROWS: usize = PARAMETERS.len() + FRONTEND_PARAMETERS.len();
+
+/// The words of [`OpenPoints`]' bits, one bit per row of [`POINT_ROWS`].
+const POINT_WORDS: usize = POINT_ROWS.div_ceil(64);
+
+/// The points at which work stopped, taking no reading of any: a nonempty set. An end's open
+/// set is a set of points (an end's `open` list), and the answer at a stop may rest on several
+/// at once: where it parts only if every one of them takes another reading than the one that
+/// restores it ([`answer_either`]), no single point is what the answer is open at. A stop at
+/// one point is a set of one ([`From<OpenPoint>`]), whose writing is the point's.
+///
+/// A set of rows of the registry's tables, one bit each, in row order, so that it is `Copy`
+/// and holds every point exactly, whatever its size. Its order ([`Ord`]) is a total order on
+/// the sets, which no meaning rests on.
+#[derive(Clone, Copy, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct OpenPoints {
+    rows: [u64; POINT_WORDS],
+}
+
+impl OpenPoints {
+    /// The row of `point` in [`POINT_ROWS`]: its row of [`PARAMETERS`] ([`Parameter::named`]),
+    /// or past them, its row of [`FRONTEND_PARAMETERS`].
+    fn row(point: OpenPoint) -> usize {
+        named_row(point.parameter)
+            .or_else(|| {
+                FRONTEND_PARAMETERS
+                    .iter()
+                    .position(|row| row.name == point.parameter)
+                    .map(|row| PARAMETERS.len() + row)
+            })
+            .expect("an open point names a registry parameter")
+    }
+
+    /// The point of row `row` of [`POINT_ROWS`].
+    fn point(row: usize) -> OpenPoint {
+        let parameter = PARAMETERS
+            .get(row)
+            .unwrap_or_else(|| &FRONTEND_PARAMETERS[row - PARAMETERS.len()]);
+        OpenPoint {
+            parameter: parameter.name,
+        }
+    }
+
+    /// The set of `points`; `None` where there are none, since a stop is at some point.
+    pub fn of(points: impl IntoIterator<Item = OpenPoint>) -> Option<Self> {
+        let mut rows = [0; POINT_WORDS];
+        for point in points {
+            let row = Self::row(point);
+            rows[row / 64] |= 1 << (row % 64);
+        }
+        (rows != [0; POINT_WORDS]).then_some(Self { rows })
+    }
+
+    /// Whether `point` is one of the set.
+    #[must_use]
+    pub fn contains(self, point: OpenPoint) -> bool {
+        let row = Self::row(point);
+        self.rows[row / 64] & (1 << (row % 64)) != 0
+    }
+
+    /// The points of the set, in the registry's row order.
+    pub fn iter(self) -> impl Iterator<Item = OpenPoint> {
+        (0..POINT_ROWS)
+            .filter(move |row| self.rows[row / 64] & (1 << (row % 64)) != 0)
+            .map(Self::point)
+    }
+
+    /// The point, where the set is of one point; `None` where it holds several.
+    #[must_use]
+    pub fn single(self) -> Option<OpenPoint> {
+        let mut points = self.iter();
+        match (points.next(), points.next()) {
+            (Some(point), None) => Some(point),
+            _ => None,
+        }
+    }
+
+    /// The first point of the set in the registry's row order: one point a message that names
+    /// one may name, the others beside it ([`Self::iter`]).
+    #[must_use]
+    pub fn first(self) -> OpenPoint {
+        self.iter()
+            .next()
+            .expect("a set of open points is nonempty")
+    }
+}
+
+impl From<OpenPoint> for OpenPoints {
+    fn from(point: OpenPoint) -> Self {
+        Self::of([point]).expect("a point makes a nonempty set")
+    }
+}
+
+/// A set equals a point where it is the set of that point alone: a stop open at several points
+/// is at no one of them.
+impl PartialEq<OpenPoint> for OpenPoints {
+    fn eq(&self, point: &OpenPoint) -> bool {
+        self.single() == Some(*point)
+    }
+}
+
+impl std::fmt::Debug for OpenPoints {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_set().entries(self.iter()).finish()
+    }
+}
+
+/// The points' names in the registry's row order, separated by `", "`: a set of one is written
+/// as its point is.
+impl std::fmt::Display for OpenPoints {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (index, point) in self.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(", ")?;
+            }
+            formatter.write_str(point.parameter)?;
+        }
+        Ok(())
+    }
+}
+
 impl OpenPoint {
     /// The point of the registry row named `parameter`, checked when the constant it defines is
     /// evaluated, at compile time: the row is one of [`PARAMETERS`] (so a registry release that
     /// drops or renames a row krust's code names fails the build there), and its choice is no
     /// policy this build does not know ([`KNOWN_POLICIES`]), since a step at the point reads the
     /// choice. A failure is one line naming the row, its entry file and the policy ([`Check`]).
-    /// It is the one constructor of a point; called at run time (the point of a
-    /// [`ParameterReading`]'s name) it checks the same and panics with that line.
+    /// It is the one constructor of a point of [`PARAMETERS`] a step names ([`Self::listed`] and
+    /// [`Self::of_listed`] make the point of a row a reading list carries); called at run time
+    /// (the point of a [`ParameterReading`]'s name) it checks the same and panics with that line.
     pub const fn at(parameter: &'static str) -> Self {
         let row = row(parameter);
         if let Choice::Policy { name, .. } = &row.choice
@@ -1106,21 +1291,27 @@ const fn parameters_by_name() -> [usize; NAME_SLOTS] {
     slots
 }
 
+/// The index in [`PARAMETERS`] of the first row named `name`, looked up in
+/// [`PARAMETERS_BY_NAME`].
+fn named_row(name: &str) -> Option<usize> {
+    let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+    loop {
+        let row = PARAMETERS_BY_NAME[slot];
+        if row == NO_ROW {
+            return None;
+        }
+        if PARAMETERS[row].name == name {
+            return Some(row);
+        }
+        slot = (slot + 1) & (NAME_SLOTS - 1);
+    }
+}
+
 impl Parameter {
     /// The parameter of the registry named `name`: the first row of [`PARAMETERS`] of that name,
     /// the row a scan in row order finds, looked up in [`PARAMETERS_BY_NAME`].
     pub fn named(name: &str) -> Option<&'static Self> {
-        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
-        loop {
-            let row = PARAMETERS_BY_NAME[slot];
-            if row == NO_ROW {
-                return None;
-            }
-            if PARAMETERS[row].name == name {
-                return Some(&PARAMETERS[row]);
-            }
-            slot = (slot + 1) & (NAME_SLOTS - 1);
-        }
+        named_row(name).map(|row| &PARAMETERS[row])
     }
 
     /// The row named `name` that a KORE list of readings may carry: a parameter of
@@ -1177,8 +1368,8 @@ impl Parameter {
     /// Whether `reading` names a value krust picks for itself where this row's choice gives
     /// `rest` (owner ruling, relayed by a8, 2026-11-28): a name the row records
     /// ([`Self::records`]) that its choice does not admit, or a name of krust's own at the row
-    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row, [`SIGN_KEPT`] at
-    /// float-nan-sign-after-negation), at a row whose choice gives `rest`. A default-mode run
+    /// ([`KRUST_OWN_PICKS`]: [`UNSPECIFIED`] at every such row), at a row whose choice gives
+    /// `rest`. A default-mode run
     /// takes such a pick and records it ([`answer`]); being no registry decision, it is not
     /// decided (`k_rust::backend::proving::is_decided`). A strict run stops there, and work that
     /// must hold in every reading withholds, as at any `rest`.
@@ -1300,14 +1491,6 @@ pub(crate) const REST: &str = "rest";
 /// symbol (`builtin::at_open_points`) were such rows; neither gives `rest` now (cause: KCore's
 /// rel44a and rel51; the latter is no row since CHRROWS, t712 reading as t802).
 pub(crate) const UNSPECIFIED: &str = "unspecified";
-/// krust's own pick at float-nan-sign-after-negation (kk:t143-float-special-operands, point
-/// nan-sign-after-negation), whose choice is `rest`: krust computes one NaN per format, so
-/// `--Float` of a NaN gives that format's one NaN, the element its NaN literal names, with that
-/// element's sign. The name says what krust computes and is recorded so that an explanation
-/// names the row; it claims no agreement with an alternative the catalogue or the registry
-/// names, which only a measurement of krust's behaviour shows. No reading of the entry
-/// ([`KRUST_OWN_PICKS`], [`Parameter::krust_pick`]).
-pub(crate) const SIGN_KEPT: &str = "sign-kept";
 /// kk:t90-float-literal-forms' reading `one-positive-nan` (point nan-literal-sign): the one NaN
 /// of a format, which every NaN literal of it names whatever its spelling (settled by the entry,
 /// (3)), has a positive sign.
@@ -1334,11 +1517,8 @@ const KRUST_OWN_PICKS: &[OwnPick] = &[
         row: None,
         name: UNSPECIFIED,
     },
-    // `--Float` of a NaN, the format's one NaN.
-    OwnPick {
-        row: Some(OpenPoint::FLOAT_NAN_SIGN_AFTER_NEGATION.parameter),
-        name: SIGN_KEPT,
-    },
+    // Moved: `sign-kept` at float-nan-sign-after-negation, `--Float` of a NaN as the format's
+    // NaN literal's element, was one; nothing takes it since a8's ruling of 2026-12-01.
 ];
 /// The registry's decided default at float-literal-above-range (kk:t90-float-literal-forms,
 /// `out-of-range-literal`), the entry's reading `overflow-to-infinity`: a Float literal above
@@ -1360,8 +1540,26 @@ pub(crate) const NEAREST_FINITE: &str = "nearest-finite";
 ///   input's sign;
 /// - float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic): an inexact `+Float`,
 ///   `-Float`, `*Float` or `/Float` of two operands of one format is the exact result rounded the
-///   same way in that format, the overflow and underflow taking the exact result's sign.
+///   same way in that format, the overflow and underflow taking the exact result's sign;
+/// - float-exp-sin-cos-atan-rounding (kk:t725-float-exp-sin-cos-atan): `expFloat`, `sinFloat`,
+///   `cosFloat` and `atanFloat` at a finite nonzero operand are the datum of its format nearest
+///   the irrational real value;
+/// - float-atan2-irrational-rounding (kk:t532-float-atan2, point irrational-angle): `atan2Float`
+///   at an irrational angle is the datum of the operands' format nearest it.
 pub(crate) const NEAREST_EVEN: &str = "nearest-even";
+/// kk:t525-float-bounds-no-positive-datum's reading `ieee-encoding`, the registry's default at
+/// float-thin-format-finite-data: a thin format's finite data are those of IEEE 754's binary
+/// encoding at its widths (p1x1's its zeros, p2x1's its zeros and ±1).
+#[cfg(test)]
+pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
+/// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
+/// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
+/// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
+#[cfg(test)]
+pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
+/// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
+/// four has the one value its total declaration gives, which no sentence names.
+pub(crate) const UNNAMED: &str = "unnamed";
 /// kk:t809-float-rem-special-operands' reading `positive-zero`, of zero-result-sign: "Every zero
 /// remainder is the positive zero of the operands' format".
 pub(crate) const POSITIVE_ZERO: &str = "positive-zero";
@@ -1392,6 +1590,16 @@ pub(crate) const NAN_OPERAND_NO_VALUE: &str = "nan-operand-no-value";
 /// kk:t809-float-rem-special-operands' reading `nan-operand-nan`: "the remainder with a NaN
 /// operand is a NaN of the operands' format".
 pub(crate) const NAN_OPERAND_NAN: &str = "nan-operand-nan";
+/// kk:t837-float-arith-nan-operand's reading `nan-propagates`, the registry's default at
+/// float-arith-nan-operand: at a NaN operand, two operands of one format, `+Float`, `-Float`,
+/// `*Float`, `/Float` and `^Float` give "a NaN of the operands' format", which NaN datum not said.
+pub(crate) const NAN_PROPAGATES: &str = "nan-propagates";
+/// kk:t837-float-arith-nan-operand's reading `nan-no-value`: at a NaN operand the five
+/// "denote nothing".
+pub(crate) const NAN_NO_VALUE: &str = "nan-no-value";
+/// kk:t837-float-arith-nan-operand's reading `unit-power-one`: as [`NAN_PROPAGATES`] but at the
+/// unit pairs of `^Float`, so a NaN at `+Float`, `-Float`, `*Float` and `/Float`.
+pub(crate) const UNIT_POWER_ONE: &str = "unit-power-one";
 /// kk:t145-float-arith-two-formats' reading `some-value`, the registry's default at
 /// float-arith-mixed-formats: a hook of `builtin::MIXED_FORMAT_HOOKS` (`+Float` and the six
 /// other operations kk:t145-float-arith-two-formats names) over two
@@ -2149,8 +2357,8 @@ struct Record {
     /// no run encloses (the load). Read only by [`rests_on_load_reading`].
     run: Option<ReadingMode>,
     used: BTreeSet<ParameterReading>,
-    /// The first point at which the work inside stopped, taking no reading ([`Answer::Open`]).
-    opened: Option<OpenPoint>,
+    /// The points of the first stop of the work inside, taking no reading ([`Answer::Open`]).
+    opened: Option<OpenPoints>,
     /// Whether the scope is a request's ([`read_request`]) whose own out-of-range literals it
     /// has read (default mode): its admissions take them as written.
     request_literals_read: bool,
@@ -2179,6 +2387,8 @@ enum Ask {
         decided: bool,
         readings: Vec<ParameterReading>,
     },
+    /// Alternatives, as [`answer_either`] put them to the scope.
+    Either(Vec<Alternative>),
     /// The one reading of the definition's load the work answered by
     /// ([`rests_on_load_reading`]).
     Load(ParameterReading),
@@ -2314,10 +2524,10 @@ impl ReadingScope {
         })
     }
 
-    /// The first point at which the work inside this scope stopped, taking no reading, so far;
-    /// `None` when it stopped at
-    /// none.
-    pub fn opened(&self) -> Option<OpenPoint> {
+    /// The points of the first stop of the work inside this scope, taking no reading, so far
+    /// (a set of one where the work stopped at a point, [`OpenPoints`]); `None` when it stopped
+    /// at none.
+    pub fn opened(&self) -> Option<OpenPoints> {
         SCOPE.with_borrow(|scope| scope.as_ref().and_then(|record| record.opened))
     }
 }
@@ -2343,9 +2553,10 @@ pub enum RequestAnswer<T> {
         value: T,
         readings: Vec<ParameterReading>,
     },
-    /// The work met `point` and takes no reading of it (strict mode, or an undecided
-    /// parameter): the request's answer is `open(<parameter>)`, whatever the work produced.
-    Open(OpenPoint),
+    /// The work stopped at these points and takes no reading of them (strict mode, or an
+    /// undecided parameter): the request's answer is `open(<parameter>)` at them, whatever the
+    /// work produced.
+    Open(OpenPoints),
 }
 
 impl<T> RequestAnswer<T> {
@@ -2391,10 +2602,10 @@ pub fn read_request<T>(
     let scope = ReadingScope::enter(mode);
     take_load_readings(definition.load_readings());
     if let Some(point) = unread_load_verdict_reading(definition.load_readings()) {
-        return RequestAnswer::Open(point);
+        return RequestAnswer::Open(point.into());
     }
     if !crate::literal::note_request_literals(request_literals) {
-        return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
+        return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE.into());
     }
     SCOPE.with_borrow_mut(|scope| {
         if let Some(record) = scope {
@@ -2403,7 +2614,7 @@ pub fn read_request<T>(
     });
     let value = action();
     match scope.opened() {
-        Some(point) => RequestAnswer::Open(point),
+        Some(points) => RequestAnswer::Open(points),
         None => RequestAnswer::Answered {
             value,
             readings: scope.readings(),
@@ -2444,7 +2655,7 @@ pub(crate) fn read_apart<T>(
     /// Restores the enclosing scope and the stop count, even when `action` unwinds.
     struct Apart {
         previous: Option<Option<Record>>,
-        stopped: (u64, Option<OpenPoint>),
+        stopped: (u64, Option<OpenPoints>),
     }
     impl Drop for Apart {
         fn drop(&mut self) {
@@ -2516,6 +2727,10 @@ impl PendingReads {
                     },
                     Some(record),
                 ) => takes_in(record.mode, *decided, readings, &record.named),
+                (Ask::Either(alternatives), Some(record)) => matches!(
+                    either_in(record.mode, &record.named, alternatives),
+                    EitherStand::Takes(_)
+                ),
                 // Where `rests_on_load_reading` answers by the reading without a stop:
                 // a default-mode run (or work inside one), or work no run encloses.
                 (Ask::Load(_), Some(record)) => matches!(
@@ -2525,7 +2740,7 @@ impl PendingReads {
                 (Ask::Load(_), None) => true,
                 (Ask::DefaultMode, Some(record)) => record.mode == ReadingMode::Default,
                 // No scope takes a reading or reads in default mode.
-                (Ask::Point { .. } | Ask::DefaultMode, None) => false,
+                (Ask::Point { .. } | Ask::Either(_) | Ask::DefaultMode, None) => false,
             })
         });
         if !takes {
@@ -2538,6 +2753,7 @@ impl PendingReads {
                     decided,
                     readings,
                 } => answer_decided(*point, *decided, readings) == Answer::Read,
+                Ask::Either(alternatives) => answer_either_decided(alternatives) == Answer::Read,
                 Ask::Load(reading) => rests_on_load_reading(*reading),
                 // Asked again, so that provisional work enclosing this scope notes it in turn.
                 Ask::DefaultMode => reads_in_default_mode(),
@@ -2642,7 +2858,7 @@ pub(crate) fn read_for_prelude<T>(
     /// Restores the enclosing scope and the stop count, even when `action` unwinds.
     struct Apart {
         previous: Option<Option<Record>>,
-        stopped: (u64, Option<OpenPoint>),
+        stopped: (u64, Option<OpenPoints>),
     }
     impl Drop for Apart {
         fn drop(&mut self) {
@@ -2761,7 +2977,7 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
             let point = OpenPoint::at(reading.parameter);
             if let Some(named) = record.named.reading_of(reading.parameter) {
                 if named != reading.reading && record.answers_open {
-                    stop(record, point);
+                    stop(record, point.into());
                 }
                 continue;
             }
@@ -3121,18 +3337,23 @@ pub(crate) struct WrittenCountFacts {
 
 /// Which reading a decision that uses an application's at most one value records, read from the
 /// symbol's written facts alone (ruling a8, which entry governs): the one choice every site
-/// that concludes from such a count makes, the rewrite step's successor count
-/// (`rewrite::step::with_successor_count`), the collection hooks, unification and matching
+/// that concludes from such a count makes, the count a rewrite step's successor owes
+/// (`rewrite::step::introduced_count`), the collection hooks, unification and matching
 /// (`term::SymbolAttributes::constructor_one_value_answer`), so that a strict run that names
 /// one reading passes or stops at each of them alike.
 ///
 /// - A symbol the reader's test selects with a written F1 sentence: [`ONE_VALUE`]. Under
 ///   `at-least-one` that sentence states its at-least part alone ([ruling.kore] (1), (4)), so
-///   the at most one value is t400's point, whatever `functional{}()` says: kk:t397 covers the
-///   attribute only on a symbol of which no sentence speaks.
+///   the at most one value is t400's point.
 /// - A symbol in t400's reach (selected, or a declared constructor) written `functional{}()`
-///   with no F1 sentence: [`FUNCTIONAL_AXIOM`] alone. No sentence speaks of it, so the attribute
-///   is kk:t397's, which reads it as the sentence `∀x̄ ∃y. f(x̄) = y`, exactly one value.
+///   with no F1 sentence: [`FUNCTIONAL_AXIOM`]. No sentence speaks of it, so the attribute is
+///   kk:t397's, which reads it as the sentence `∀x̄ ∃y. f(x̄) = y`, exactly one value.
+///
+/// Where the symbol is in t400's reach and written `functional{}()` (either of the first two),
+/// the reading chosen here is not asked alone: t400's `one-value` and t397's `functional-axiom`
+/// each give the at most one value, so the decision rests on the pair, either sufficing
+/// ([`value_count_pair`]; ruling a8, 2026-12-02, at every site that asks t400's at-most part).
+/// The reading chosen here is then the point a strict stop names.
 /// - A symbol in t400's reach written neither: [`ONE_VALUE`]. Nothing written states its count
 ///   but t400's reading.
 /// - Otherwise `None` (reading-free): a written F1 sentence states the count of a constructor
@@ -3271,21 +3492,93 @@ pub(crate) fn rests_on_congruence_apart() -> bool {
 /// collection hook, unification, matching, simplification), counting an answer that took no
 /// reading with its point, which a hook's evaluation reads as a withheld decision of its own
 /// ([`constructor_unread_since`]).
-pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer {
-    let read = value_count_answer(reading);
+///
+/// `pair` holds where the symbol rests on the pair ([`value_count_pair`]): the answer is then
+/// [`either_count_answer`]'s, and the point counted is the one that answer stops at
+/// ([`value_count_stop_point`]).
+pub(crate) fn constructor_one_value_answer(reading: ValueCountReading, pair: bool) -> Answer {
+    let read = value_count_answer_at(reading, pair);
     if read != Answer::Read {
         CONSTRUCTOR_UNREAD.set((
             CONSTRUCTOR_UNREAD.get().0.wrapping_add(1),
-            Some(reading.point()),
+            Some(value_count_stop_point(reading, pair)),
         ));
     }
     read
 }
 
-/// How a rewrite step whose right side as written applies symbols kk:t400-ctor-functional's
-/// reader's test selects answers the count of its successor, asked once the step's answer is
-/// settled (`rewrite::step::with_successor_count`): `None` where it takes the successor as
-/// built, the point it stops at where it does not. `count` holds the readings
+/// Whether an application of a symbol with these written facts denotes at most one element by
+/// either of two readings, t400's `one-value` and t397's `functional-axiom`: the symbol is in
+/// t400's reach ([`value_count_reading`] chooses a reading) and written `functional{}()`. Under
+/// t400's `at-least-one` an F1 sentence, if written, states its at-least part alone, and the
+/// attribute, of which no sentence states anything more, is t397's, which under
+/// `functional-axiom` reads it as `∀x̄ ∃y. f(x̄) = y`, exactly one value. So the application
+/// denotes more than one element only where both readings fail, and a decision that uses its at
+/// most one value rests on the pair, either sufficing (ruling a8, 2026-12-02: the pair comes from
+/// the symbol, at every site that asks t400's at-most part). An unselected declared constructor
+/// written `functional{}()` is in t400's reach through kk:t396-ctor-attribute-alone (5), so it
+/// rests on the pair too.
+#[must_use]
+pub(crate) fn value_count_pair(facts: WrittenCountFacts) -> bool {
+    facts.functional_written && value_count_reading(facts).is_some()
+}
+
+/// [`value_count_answer`] of `reading`, or, where the symbol rests on the pair (`pair`,
+/// [`value_count_pair`]), [`either_count_answer`] with `reading` the point it names.
+#[must_use]
+pub(crate) fn value_count_answer_at(reading: ValueCountReading, pair: bool) -> Answer {
+    if pair {
+        either_count_answer()
+    } else {
+        value_count_answer(reading)
+    }
+}
+
+/// The points a strict stop at [`value_count_answer_at`] names: `reading`'s alone, or, at a
+/// pair, the set [`answer_either`] stops at over [`EITHER_COUNT`] ([`either_stop_points`]): both
+/// points where the run names neither, the answer open at the two together; the one left where
+/// the run's named readings contradict the other.
+#[must_use]
+pub(crate) fn value_count_stop_point(reading: ValueCountReading, pair: bool) -> OpenPoints {
+    if pair {
+        either_stop_points(&EITHER_COUNT)
+    } else {
+        reading.point().into()
+    }
+}
+
+/// [`value_count_decides_symbolically`] of `reading`, or, where the symbol rests on the pair
+/// (`pair`), its pair's: the one reading the run's named readings leave to decide it
+/// ([`either_count_reading`]) decides as alone; elsewhere a default-mode scope takes and records
+/// both, and anywhere else the answer is no without stopping, the site keeping its weaker
+/// statement.
+#[must_use]
+pub(crate) fn value_count_decides_symbolically_at(reading: ValueCountReading, pair: bool) -> bool {
+    if !pair {
+        return value_count_decides_symbolically(reading);
+    }
+    if let Some(alone) = either_count_reading() {
+        return value_count_decides_symbolically(alone);
+    }
+    if reads_in_default_mode() {
+        answer(
+            reading.point(),
+            &[
+                ValueCountReading::FunctionalAxiom.reading(),
+                ValueCountReading::ConstructorOneValue.reading(),
+            ],
+        ) == Answer::Read
+    } else {
+        holds_in_every_reading();
+        false
+    }
+}
+
+/// How a run answers the count a rewrite step's successor owes, where the step's right side as
+/// written applies symbols kk:t400-ctor-functional's reader's test selects, asked where a
+/// decision rests on it: an end leaf that holds the applications, or the successor taken as its
+/// state's one successor (`rewrite::execute`'s owed count, `rewrite::step::introduced_count`).
+/// `None` where it takes the successor as built, the point it stops at where it does not. `count` holds the readings
 /// [`value_count_reading`] chooses at those applications' symbols
 /// (`term::WrittenSelectedCount`).
 ///
@@ -3300,19 +3593,77 @@ pub(crate) fn constructor_one_value_answer(reading: ValueCountReading) -> Answer
 /// not name. Work no run answers with (no scope, or a withholding one) takes the step as built,
 /// the weaker statement holding in every reading. `injective{}()` states no value count
 /// (kk:t493's `injectivity-unless-equated`), so it fixes nothing here.
+///
+/// An application of a selected symbol written `functional{}()` denotes exactly one element
+/// under t400's `one-value` or t397's `functional-axiom`, either sufficing
+/// (`term::WrittenSelectedCount::either_at_functional_axiom`; ruling a8, 2026-12-02): its pair
+/// is asked after the single readings, by [`either_count_answer`].
 pub(crate) fn written_successor_count_stop(
     count: crate::term::WrittenSelectedCount,
-) -> Option<OpenPoint> {
-    count.readings().find_map(|reading| {
-        (value_count_answer(reading) == Answer::Open).then(|| reading.point())
+) -> Option<OpenPoints> {
+    count.asks().find_map(|(reading, pair)| {
+        (value_count_answer_at(reading, pair) == Answer::Open)
+            .then(|| value_count_stop_point(reading, pair))
     })
+}
+
+/// Whether work reads `count` where an answer of its own rests on it, each chosen reading asked
+/// as [`written_successor_count_stop`] asks it: every one taken. Work that answers apart from a
+/// run in its mode (a state match, [`read_apart`]) withholds where a run would stop, and its
+/// answer is then left undecided, not taken as built: the claim it would make (a state counted
+/// as one reached state) is the one that rests on the count.
+pub(crate) fn written_successor_count_read(count: crate::term::WrittenSelectedCount) -> bool {
+    count
+        .asks()
+        .all(|(reading, pair)| value_count_answer_at(reading, pair) == Answer::Read)
+}
+
+/// The two alternatives of an application's exactly one element where t400's `one-value` and
+/// t397's `functional-axiom` each suffice (ruling a8, 2026-12-02), as [`answer_either`] takes
+/// them: kk:t397's [`FUNCTIONAL_AXIOM`] first, then kk:t400's [`ONE_VALUE`], the order a
+/// default-mode run records them in.
+const EITHER_COUNT: [(OpenPoint, &[ParameterReading]); 2] = [
+    (OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, &[FUNCTIONAL_AXIOM]),
+    (OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, &[ONE_VALUE]),
+];
+
+/// How a run answers an application's exactly one element where t400's `one-value` and t397's
+/// `functional-axiom` each suffice ([`written_successor_count_stop`]): [`answer_either`] over
+/// [`EITHER_COUNT`]. The answer parts from the one the pair gives only where both points take
+/// another reading, so it rests on their set: where the run names one of the two, that one is
+/// taken, and the pair rests on it alone; where it names the other parameter at another reading
+/// (t400's `at-least-one`), the remaining one is left, as at any site; elsewhere a default-mode
+/// run records both, and a strict one stops at both points together (kk:t397 and kk:t400's
+/// ends: open on both), not at one of them.
+fn either_count_answer() -> Answer {
+    answer_either(&EITHER_COUNT)
+}
+
+/// The one reading of the pair a run's named readings leave to decide it
+/// ([`either_count_answer`]): a named one of the two (or `rest` at its point), else the
+/// remaining one where the other parameter is named at another reading; `None` where neither is
+/// named, both being asked together.
+fn either_count_reading() -> Option<ValueCountReading> {
+    use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+    let named = |reading: ValueCountReading| named_reading(reading.point());
+    for reading in [ConstructorOneValue, FunctionalAxiom] {
+        if named(reading).is_some_and(|named| named == reading.reading().reading || named == REST) {
+            return Some(reading);
+        }
+    }
+    [
+        (ConstructorOneValue, FunctionalAxiom),
+        (FunctionalAxiom, ConstructorOneValue),
+    ]
+    .into_iter()
+    .find_map(|(reading, other)| named(reading).is_some().then_some(other))
 }
 
 thread_local! {
     /// How many times work on this thread took no reading where it asked
     /// [`constructor_one_value_answer`] (it stopped there or withheld the decision), and the
-    /// point of the latest such answer.
-    static CONSTRUCTOR_UNREAD: std::cell::Cell<(u64, Option<OpenPoint>)> =
+    /// points of the latest such answer.
+    static CONSTRUCTOR_UNREAD: std::cell::Cell<(u64, Option<OpenPoints>)> =
         const { std::cell::Cell::new((0, None)) };
 }
 
@@ -3322,10 +3673,11 @@ pub(crate) fn constructor_unread_mark() -> u64 {
     CONSTRUCTOR_UNREAD.get().0
 }
 
-/// The point of the latest answer of [`constructor_one_value_answer`] on this thread that took
+/// The points of the latest answer of [`constructor_one_value_answer`] on this thread that took
 /// no reading since `mark` ([`constructor_unread_mark`]), `None` where every one since took its
-/// reading: what the work left undecided may be decided by that reading.
-pub(crate) fn constructor_unread_since(mark: u64) -> Option<OpenPoint> {
+/// reading: what the work left undecided may be decided by a reading there (at a pair, by one
+/// of the two).
+pub(crate) fn constructor_unread_since(mark: u64) -> Option<OpenPoints> {
     let (count, point) = CONSTRUCTOR_UNREAD.get();
     if count == mark { None } else { point }
 }
@@ -3434,6 +3786,21 @@ pub(crate) fn scope_key() -> Option<(ReadingMode, bool, u64)> {
     })
 }
 
+/// Whether the innermost scope answers each point its work meets by a reading or a stop, and
+/// withholds none ([`Answer::Withhold`]): a run's scope (`answers_open`), or provisional work
+/// ([`provisionally`]), whose asks the enclosing run answers so or runs again where it does not.
+/// An outcome at a point that such work kept, its application left unevaluated, is the answer
+/// of the reading taken there, which the run records. `false` with no scope open, and in a
+/// withholding scope ([`ReadingScope::withholding`]), where such an outcome is a point left
+/// undecided.
+pub(crate) fn answers_every_point() -> bool {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .is_some_and(|record| record.answers_open || record.provisional.is_some())
+    })
+}
+
 /// Whether the named readings of the innermost run's scope take a reading of `reading`'s
 /// parameter other than `reading`: work that would rest on `reading` there does not, and is
 /// answered as at any point the run's named readings contradict ([`answer`]).
@@ -3520,13 +3887,233 @@ pub(crate) enum Answer {
 /// the run was not asked for, so the point is never read there: a run stops at it, and work that
 /// takes no reading withholds ([`answer_in`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
+    let decided = decided_at(point, readings, |parameter| {
+        SCOPE.with_borrow(|scope| {
+            scope
+                .as_ref()
+                .and_then(|record| record.named.reading_of(parameter))
+        })
+    });
+    answer_decided(point, decided, readings)
+}
+
+/// Whether `readings`, passed at `point`, are decided there ([`answer`]), where `named` gives a
+/// parameter's named reading, if any: `point`'s parameter is decided or named, and each reading
+/// is one its row's choice admits, krust's own pick, or the named one.
+fn decided_at(
+    point: OpenPoint,
+    readings: &[ParameterReading],
+    named: impl Fn(&str) -> Option<&'static str>,
+) -> bool {
+    (point.parameter().choice != Choice::Undecided || named(point.parameter).is_some())
         && readings.iter().all(|reading| {
             Parameter::listed(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            }) || named_reading(OpenPoint::listed(reading)) == Some(reading.reading)
+            }) || named(reading.parameter) == Some(reading.reading)
+        })
+}
+
+/// The point a stop at `point` names, where what `point` decides rests on `readings` and a
+/// scope of `mode` answering by `named` takes them not all ([`answer_in`]): the point whose
+/// reading the scope lacks. Where it takes `point`'s own reading, that is the first of
+/// `readings`, in the order the site passes them, that it does not take alone: a strict run
+/// granted kk:t145-float-arith-two-formats's `some-value` stops at `NaNf +Float 1.0` at
+/// float-arith-nan-operand, the row it was not granted, and granting that row is what lets it
+/// go on. Elsewhere, and where it takes each reading alone, it is `point`.
+fn halt_point(
+    mode: ReadingMode,
+    point: OpenPoint,
+    readings: &[ParameterReading],
+    named: &NamedReadings,
+) -> OpenPoint {
+    let taken = |reading: &ParameterReading| {
+        let alone = std::slice::from_ref(reading);
+        let decided = decided_at(OpenPoint::listed(reading), alone, |parameter| {
+            named.reading_of(parameter)
         });
-    answer_decided(point, decided, readings)
+        takes_in(mode, decided, alone, named)
+    };
+    let own_taken = readings
+        .iter()
+        .filter(|reading| reading.parameter == point.parameter)
+        .all(&taken);
+    if !own_taken {
+        return point;
+    }
+    readings
+        .iter()
+        .find(|reading| !taken(reading))
+        .map_or(point, OpenPoint::listed)
+}
+
+/// [`halt_point`] in the innermost scope, at `readings` as [`answer_readings_of`] takes them:
+/// the point a stop there names. `point` outside a scope, and where a reading is `None` (the
+/// point undecided, which no step reads).
+pub(crate) fn halt_point_of(
+    point: OpenPoint,
+    readings: &[(OpenPoint, Option<&'static str>)],
+) -> OpenPoint {
+    let Some(readings) = readings
+        .iter()
+        .map(|(of, reading)| reading.map(|reading| ParameterReading::of(*of, reading)))
+        .collect::<Option<Vec<_>>>()
+    else {
+        return point;
+    };
+    SCOPE.with_borrow(|scope| {
+        scope.as_ref().map_or(point, |record| {
+            halt_point(record.mode, point, &readings, &record.named)
+        })
+    })
+}
+
+/// One alternative of [`answer_either`], as it was put to the scope: its point, whether its
+/// readings are decided there ([`decided_at`]), and the readings.
+type Alternative = (OpenPoint, bool, Vec<ParameterReading>);
+
+/// How work answers where what it decides holds under any one of several alternatives, each a
+/// point with the readings `readings` passed there ([`answer`]'s), and parts from it only where
+/// every point takes another reading than the alternative's: the answer rests on no one of the
+/// points alone, but on their set. An end whose open set holds several points is such an
+/// answer (an end's `open` list is a set).
+///
+/// - Under named readings that take an alternative's readings ([`NamedStand::Taken`], every
+///   one named), in either mode, the point is read: those alternatives' readings are recorded,
+///   and only they, since the answer rests on nothing else.
+/// - An alternative whose readings the named readings contradict cannot restore the answer;
+///   the others are the alternatives left. Where none is left, the work computed by readings the
+///   run was not asked for at every point, and a run stops at the whole set, as [`answer`] does
+///   at a contradicted point.
+/// - Elsewhere a default-mode scope takes every alternative left whose readings are decided and
+///   records them all, as it records every reading it takes.
+/// - A strict run stops at the set of the points of the alternatives left, taking no reading of
+///   any ([`OpenPoints`]): its answer is open at all of them together. Work that takes no
+///   reading withholds.
+///
+/// `alternatives` is nonempty. The pair of t400's `one-value` and t397's `functional-axiom` at
+/// a selected constructor written `functional{}()` asks it ([`either_count_answer`]); t145 with
+/// t837 at a two-format NaN takes it up when it lands.
+pub(crate) fn answer_either(alternatives: &[(OpenPoint, &[ParameterReading])]) -> Answer {
+    answer_either_decided(&either_alternatives(alternatives))
+}
+
+/// `alternatives` as [`answer_either`] puts them to the innermost scope: each with whether its
+/// readings are decided there ([`decided_at`]).
+fn either_alternatives(alternatives: &[(OpenPoint, &[ParameterReading])]) -> Vec<Alternative> {
+    alternatives
+        .iter()
+        .map(|(point, readings)| {
+            let decided = decided_at(*point, readings, |parameter| {
+                SCOPE.with_borrow(|scope| {
+                    scope
+                        .as_ref()
+                        .and_then(|record| record.named.reading_of(parameter))
+                })
+            });
+            (*point, decided, readings.to_vec())
+        })
+        .collect()
+}
+
+/// The points a stop at [`answer_either`] over `alternatives` names in the innermost scope,
+/// asking and recording nothing: the set it is open at there. Where the scope takes an
+/// alternative, and outside a scope, no stop is made there, and this is every alternative's
+/// point, the set the answer rests on.
+pub(crate) fn either_stop_points(alternatives: &[(OpenPoint, &[ParameterReading])]) -> OpenPoints {
+    let alternatives = either_alternatives(alternatives);
+    let open = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| either_in(record.mode, &record.named, &alternatives))
+    });
+    match open {
+        Some(EitherStand::Open(points)) => points,
+        _ => OpenPoints::of(alternatives.iter().map(|(point, _, _)| *point))
+            .expect("answer_either is given an alternative"),
+    }
+}
+
+/// What a scope of `mode` answering by the named readings `named` does with the alternatives of
+/// [`answer_either`], asking nothing.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum EitherStand {
+    /// It takes the alternatives of these indices, recording their readings.
+    Takes(Vec<usize>),
+    /// It takes none: a run stops at these points, and other work withholds them.
+    Open(OpenPoints),
+}
+
+fn either_in(mode: ReadingMode, named: &NamedReadings, alternatives: &[Alternative]) -> EitherStand {
+    let stands: Vec<NamedStand> = alternatives
+        .iter()
+        .map(|(_, _, readings)| named_stand(named, mode, readings))
+        .collect();
+    let by_name: Vec<usize> = (0..alternatives.len())
+        .filter(|&index| alternatives[index].1 && stands[index] == NamedStand::Taken { all: true })
+        .collect();
+    if !by_name.is_empty() {
+        return EitherStand::Takes(by_name);
+    }
+    let left: Vec<usize> = (0..alternatives.len())
+        .filter(|&index| stands[index] != NamedStand::Contradicted)
+        .collect();
+    if mode == ReadingMode::Default {
+        let taken: Vec<usize> = left
+            .iter()
+            .copied()
+            .filter(|&index| alternatives[index].1)
+            .collect();
+        if !taken.is_empty() {
+            return EitherStand::Takes(taken);
+        }
+    }
+    let open = if left.is_empty() {
+        (0..alternatives.len()).collect()
+    } else {
+        left
+    };
+    EitherStand::Open(
+        OpenPoints::of(open.into_iter().map(|index| alternatives[index].0))
+            .expect("answer_either is given an alternative"),
+    )
+}
+
+fn answer_either_decided(alternatives: &[Alternative]) -> Answer {
+    ANSWERED.set(ANSWERED.get().wrapping_add(1));
+    let (answer, taken, provisional) = SCOPE.with_borrow_mut(|scope| match scope {
+        Some(record) => {
+            let named = record.named.clone();
+            let (answer, taken) = match either_in(record.mode, &named, alternatives) {
+                EitherStand::Takes(indices) => {
+                    let taken: Vec<ParameterReading> = indices
+                        .iter()
+                        .flat_map(|&index| alternatives[index].2.iter().copied())
+                        .collect();
+                    record.used.extend(taken.iter().copied());
+                    (Answer::Read, taken)
+                }
+                EitherStand::Open(points) if record.answers_open => {
+                    (stop(record, points), Vec::new())
+                }
+                EitherStand::Open(_) => (Answer::Withhold, Vec::new()),
+            };
+            // Provisional work notes the ask, taken or not (`PendingReads::record`).
+            let provisional = record.provisional.as_mut().map(|asks| {
+                let ask = Ask::Either(alternatives.to_vec());
+                if !asks.contains(&ask) {
+                    asks.push(ask);
+                }
+            });
+            (answer, taken, provisional.is_some())
+        }
+        None => (Answer::Withhold, Vec::new(), false),
+    });
+    if answer == Answer::Read && !provisional {
+        for reading in taken {
+            crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(reading));
+        }
+    }
+    answer
 }
 
 /// How the named readings `named` stand to `readings`, the readings a site passes at a point in
@@ -3603,17 +4190,18 @@ thread_local! {
 }
 
 thread_local! {
-    /// How many points a run's scope on this thread stopped at ([`Answer::Open`]), and the last.
-    static STOPPED: std::cell::Cell<(u64, Option<OpenPoint>)> =
+    /// How many times a run's scope on this thread stopped ([`Answer::Open`]), and the points of
+    /// the last stop.
+    static STOPPED: std::cell::Cell<(u64, Option<OpenPoints>)> =
         const { std::cell::Cell::new((0, None)) };
 }
 
 /// A mark of the stops at open points on this thread so far, and of what the innermost scope
-/// had recorded of the stops of its work ([`stops`]): the point it first stopped at.
+/// had recorded of the stops of its work ([`stops`]): the points of its first stop.
 #[must_use = "a mark is read by `stopped_since` or given back by `withdraw_stops`"]
 pub(crate) struct StopMark {
-    stopped: (u64, Option<OpenPoint>),
-    recorded: Option<Option<OpenPoint>>,
+    stopped: (u64, Option<OpenPoints>),
+    recorded: Option<Option<OpenPoints>>,
 }
 
 /// A mark of the stops at open points on this thread so far ([`stopped_since`],
@@ -3625,12 +4213,12 @@ pub(crate) fn stops() -> StopMark {
     }
 }
 
-/// The last point a run's scope stopped at since `mark` ([`stops`]), `None` where it stopped at
-/// none: a rewrite attempt whose work stopped at one stops there too, even where the route that
+/// The points of the last stop of a run's scope since `mark` ([`stops`]), `None` where it
+/// stopped at none: a rewrite attempt whose work stopped at one stops there too, even where the route that
 /// met it read the stop as an undecided outcome (a definedness fold, a solver's domain), since
 /// what the attempt decided may differ between the parameter's readings, unless its outcome
 /// holds in every reading (a refutation, [`withdraw_stops`]).
-pub(crate) fn stopped_since(mark: &StopMark) -> Option<OpenPoint> {
+pub(crate) fn stopped_since(mark: &StopMark) -> Option<OpenPoints> {
     let (count, point) = STOPPED.get();
     (count != mark.stopped.0).then_some(point).flatten()
 }
@@ -3667,7 +4255,7 @@ pub(crate) fn withdraw_stops(mark: StopMark) {
 pub(crate) fn polled<T>(
     work: impl FnOnce() -> T,
     refutes: impl FnOnce(&T) -> bool,
-) -> (T, Option<OpenPoint>) {
+) -> (T, Option<OpenPoints>) {
     let mark = stops();
     let value = work();
     if refutes(&value) {
@@ -3676,6 +4264,25 @@ pub(crate) fn polled<T>(
     }
     let point = stopped_since(&mark);
     (value, point)
+}
+
+/// Run `work`, which only describes a path other work has already refuted (the obligation a
+/// `Trivial` leaf names, the conditions of its instances), and withdraw the stops it recorded.
+///
+/// The refutation was decided before `work` began, by a phase that polled its own stops (each
+/// raised there, or withdrawn because the refutation holds in every reading), so it rests on
+/// nothing `work` meets: only stops recorded since this mark are withdrawn, and one the deciding
+/// phase left stands. Inside `work` a stop takes no reading and is read as no information about
+/// the point (a fold left as written, a condition left undecided), so what it describes still
+/// holds in every reading, only less precisely: no step and no end depends on the point there.
+/// A caller must therefore run here only work whose value decides nothing the run goes on from
+/// (a8's ruling of 2026-12-01: a stop met only while describing an obligation on a refuted path
+/// is withdrawn, unless the refutation rests on the point).
+pub(crate) fn describing<T>(work: impl FnOnce() -> T) -> T {
+    let mark = stops();
+    let value = work();
+    withdraw_stops(mark);
+    value
 }
 
 /// The number of points work on this thread answered so far: a cache of evaluations compares
@@ -3796,6 +4403,10 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // (:65-71) and `dividend-sign` (:73-79), the point's only readings, each name a zero, and
     // each one's `value` is `{ zero-result-sign = "some" }`.
     OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
+    // Not float-exp-sin-cos-atan-rounding: its `unnamed` takes its one value from a declaration
+    // that is `total` (t725-float-exp-sin-cos-atan/entry.toml, (6)), so at a symbol declared a
+    // function alone that reading names none; a `total` declaration is read where it is met
+    // (`builtin::definedness_holds_in_every_reading`).
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
@@ -3865,7 +4476,7 @@ fn answer_in(
         record.used.extend(readings.iter().copied());
         Answer::Read
     } else if answers_open {
-        stop(record, point)
+        stop(record, halt_point(mode, point, readings, named).into())
     } else {
         Answer::Withhold
     }
@@ -3891,10 +4502,10 @@ fn takes_in(
     }
 }
 
-/// A stop of the work in `record` at `point`, taking no reading ([`Answer::Open`]).
-fn stop(record: &mut Record, point: OpenPoint) -> Answer {
-    record.opened = record.opened.or(Some(point));
-    STOPPED.set((STOPPED.get().0.wrapping_add(1), Some(point)));
+/// A stop of the work in `record` at `points`, taking no reading of any ([`Answer::Open`]).
+fn stop(record: &mut Record, points: OpenPoints) -> Answer {
+    record.opened = record.opened.or(Some(points));
+    STOPPED.set((STOPPED.get().0.wrapping_add(1), Some(points)));
     Answer::Open
 }
 
@@ -4156,7 +4767,10 @@ mod tests {
                 assert_eq!(facts(false, true, true, functional), None);
             }
             assert_eq!(facts(true, constructor, false, true), Some(FunctionalAxiom));
-            assert_eq!(facts(true, constructor, false, false), Some(ConstructorOneValue));
+            assert_eq!(
+                facts(true, constructor, false, false),
+                Some(ConstructorOneValue)
+            );
         }
         assert_eq!(facts(false, true, false, true), Some(FunctionalAxiom));
         assert_eq!(facts(false, true, false, false), Some(ConstructorOneValue));
@@ -4272,7 +4886,6 @@ mod tests {
             IN_ORDER,
             REST,
             UNSPECIFIED,
-            SIGN_KEPT,
             ONE_POSITIVE_NAN,
             OVERFLOW_TO_INFINITY,
             NEAREST_FINITE,
@@ -4287,6 +4900,9 @@ mod tests {
             INFINITE_DIVISOR_DIVIDEND,
             NAN_OPERAND_NO_VALUE,
             NAN_OPERAND_NAN,
+            NAN_PROPAGATES,
+            NAN_NO_VALUE,
+            UNIT_POWER_ONE,
             SOME_VALUE,
             ENDS,
             WRITTEN_SIGN,
@@ -4506,9 +5122,40 @@ mod tests {
         withdraw_stops(later);
         assert_eq!(
             stopped_since(&earlier),
-            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES)
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
         );
-        assert_eq!(strict.opened(), Some(OpenPoint::RULE_WITH_TWO_PRIORITIES));
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
+        );
+    }
+
+    /// Work that only describes a refuted path withdraws the stops it met ([`describing`]):
+    /// none is left for the poll of a mark taken before it, nor in the scope, and its value is
+    /// given. A stop the deciding work met before it stays: the contrast is that stop, which the
+    /// same poll and the scope keep beside the withdrawn one.
+    #[test]
+    fn a_stop_met_only_while_describing_is_withdrawn_but_the_deciding_works_stays() {
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        let before = stops();
+        let described = describing(|| answer(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, &[]));
+        assert_eq!(described, Answer::Open);
+        assert_eq!(stopped_since(&before), None);
+        assert_eq!(strict.opened(), None);
+
+        assert_eq!(
+            answer(OpenPoint::RULE_WITH_TWO_PRIORITIES, &[]),
+            Answer::Open
+        );
+        let _ = describing(|| answer(OpenPoint::RULE_OWISE_BESIDE_PRIORITY, &[]));
+        assert_eq!(
+            stopped_since(&before),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
+        );
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::RULE_WITH_TWO_PRIORITIES.into())
+        );
     }
 
     /// Work resting on a reading of a definition's load answers by it outside a run (the load),
@@ -4549,8 +5196,8 @@ mod tests {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             let before = stops();
             assert!(!rests_on_load_reading(reading));
-            assert_eq!(scope.opened(), Some(point));
-            assert_eq!(stopped_since(&before), Some(point));
+            assert_eq!(scope.opened(), Some(point.into()));
+            assert_eq!(stopped_since(&before), Some(point.into()));
         }
     }
 
@@ -4584,7 +5231,7 @@ mod tests {
         {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             assert!(!takes_overload_equations(&[point], &listed));
-            assert_eq!(scope.opened(), Some(point));
+            assert_eq!(scope.opened(), Some(point.into()));
         }
         {
             let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -4592,7 +5239,7 @@ mod tests {
                 let _withholding = ReadingScope::withholding();
                 assert!(!takes_overload_equations(&[point], &listed));
             }
-            assert_eq!(scope.opened(), Some(point));
+            assert_eq!(scope.opened(), Some(point.into()));
         }
     }
 
@@ -4615,8 +5262,11 @@ mod tests {
                 assert!(!rests_on_load_reading(reading));
             }
             assert_ne!(answered(), answered_before);
-            assert_eq!(stopped_since(&before), Some(point));
-            assert_eq!((scope.opened(), scope.readings()), (Some(point), vec![]));
+            assert_eq!(stopped_since(&before), Some(point.into()));
+            assert_eq!(
+                (scope.opened(), scope.readings()),
+                (Some(point.into()), vec![])
+            );
         }
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
@@ -4703,8 +5353,8 @@ mod tests {
             assert!(rests && runs == 1, "no answer: computed once, never asked");
             assert_eq!((scope.opened(), stopped_since(&before)), (None, None));
             assert_eq!(settled(|| rests_on_load_reading(reading)), (false, 2));
-            assert_eq!(scope.opened(), Some(point));
-            assert_eq!(stopped_since(&before), Some(point));
+            assert_eq!(scope.opened(), Some(point.into()));
+            assert_eq!(stopped_since(&before), Some(point.into()));
         }
         {
             let mark = rested_mark();
@@ -4727,7 +5377,10 @@ mod tests {
                 let _withholding = ReadingScope::withholding();
                 assert_eq!(settled(|| rests_on_load_reading(reading)), (false, 2));
             }
-            assert_eq!((scope.opened(), scope.readings()), (Some(point), vec![]));
+            assert_eq!(
+                (scope.opened(), scope.readings()),
+                (Some(point.into()), vec![])
+            );
         }
     }
 
@@ -4750,7 +5403,7 @@ mod tests {
         assert_eq!(settled(rests_on_functional_axiom), (false, 2));
         assert_eq!(
             scope.opened(),
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
         );
     }
 
@@ -4900,7 +5553,7 @@ mod tests {
             Some((true, vec![TOTAL_ALONE_STATES_NOTHING]))
         );
         assert_eq!(
-            RequestAnswer::<bool>::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING).decided(),
+            RequestAnswer::<bool>::Open(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()).decided(),
             None
         );
     }
@@ -4947,18 +5600,16 @@ mod tests {
         let total = Parameter::named("float-to-int-non-finite").expect("a registry row");
         assert!(total.krust_pick(UNSPECIFIED));
         assert!(!total.records(UNSPECIFIED));
-        // krust's own pick at float-nan-sign-after-negation, sign-kept (KRUST_OWN_PICKS): a
-        // pick, but no reading of the entry; and no pick of another row.
+        // float-nan-sign-after-negation gives `rest`, so krust's pick at every such row is one
+        // there; `sign-kept` is none (moved: it was krust's own pick there, KRUST_OWN_PICKS,
+        // which nothing takes since a8's ruling of 2026-12-01), being neither on that list nor
+        // a name the row records.
         let negation = Parameter::named("float-nan-sign-after-negation").expect("a registry row");
-        assert!(negation.krust_pick(SIGN_KEPT));
-        assert!(!negation.records(SIGN_KEPT));
+        assert!(negation.krust_pick(UNSPECIFIED));
+        assert!(!negation.krust_pick("sign-kept"));
+        assert!(!negation.records("sign-kept"));
         assert!(!negation.krust_pick(REST));
         assert!(!negation.krust_pick("sign-flips"));
-        assert!(
-            !Parameter::named("float-neg-nan")
-                .expect("a registry row")
-                .krust_pick(SIGN_KEPT)
-        );
         let decided = Parameter::named("rfind-direction").expect("a registry row");
         assert!(!decided.krust_pick(UNSPECIFIED));
         assert!(!decided.krust_pick(AT_OR_BEFORE));
@@ -5151,6 +5802,52 @@ mod tests {
         assert!(NamedReadings::from_ids::<&str>(&[]).unwrap().is_empty());
     }
 
+    /// A stop at a point whose answer rests on the readings of two rows names the row the run
+    /// lacks ([`halt_point`]): a strict run granted float-arith-mixed-formats's `some-value`
+    /// stops at float-arith-nan-operand, in its scope's record and in [`halt_point_of`], which
+    /// the halt's error reads. Contrasts differing in the grant alone: granted nothing, or the
+    /// second row alone, it stops at the first; granted both, it reads both and stops nowhere.
+    #[test]
+    fn a_stop_names_the_row_whose_reading_the_run_lacks() {
+        let format_point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let nan_point = OpenPoint::FLOAT_ARITH_NAN_OPERAND;
+        let some_value = parameter_reading!(OpenPoint::FLOAT_ARITH_MIXED_FORMATS, SOME_VALUE);
+        let propagates = parameter_reading!(OpenPoint::FLOAT_ARITH_NAN_OPERAND, NAN_PROPAGATES);
+        let readings = [
+            (format_point, Some(SOME_VALUE)),
+            (nan_point, Some(NAN_PROPAGATES)),
+        ];
+        let format_id = format_point.parameter().reading_id(SOME_VALUE);
+        let nan_id = nan_point.parameter().reading_id(NAN_PROPAGATES);
+        for (granted, stop) in [
+            (vec![], Some(format_point)),
+            (vec![format_id.as_str()], Some(nan_point)),
+            (vec![nan_id.as_str()], Some(format_point)),
+            (vec![format_id.as_str(), nan_id.as_str()], None),
+        ] {
+            let named = NamedReadings::from_ids(granted.as_slice()).unwrap();
+            let run = ReadingScope::enter_named(ReadingMode::Strict, named);
+            let halt = halt_point_of(format_point, &readings);
+            let answered = answer_readings_of(format_point, &readings);
+            match stop {
+                Some(stop) => {
+                    assert_eq!(answered, Answer::Open, "{granted:?}");
+                    assert_eq!(halt, stop, "{granted:?}");
+                    assert_eq!(run.opened(), Some(stop.into()), "{granted:?}");
+                }
+                None => {
+                    assert_eq!(answered, Answer::Read, "{granted:?}");
+                    assert_eq!(run.opened(), None, "{granted:?}");
+                    let mut read = run.readings();
+                    read.sort();
+                    let mut both = vec![some_value, propagates];
+                    both.sort();
+                    assert_eq!(read, both, "{granted:?}");
+                }
+            }
+        }
+    }
+
     /// A run under named readings takes their reading at a point they name in either mode, even
     /// where it is not the registry's default, and every path records them before its first
     /// step; a site that passes another reading of a named parameter is never read there.
@@ -5171,7 +5868,7 @@ mod tests {
             assert_eq!(answer(point, &[signed]), Answer::Read, "{mode:?}");
             assert_eq!(run.opened(), None, "{mode:?}");
             assert_eq!(answer(point, &[unsigned]), Answer::Open, "{mode:?}");
-            assert_eq!(run.opened(), Some(point), "{mode:?}");
+            assert_eq!(run.opened(), Some(point.into()), "{mode:?}");
             assert_eq!(run.readings(), [signed], "{mode:?}");
             {
                 // Work that must hold in every reading takes none, the named ones included.
@@ -5218,7 +5915,10 @@ mod tests {
             take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]),
             [at_least_one]
         );
-        assert_eq!(run.opened(), Some(OpenPoint::at(at_least_one.parameter)));
+        assert_eq!(
+            run.opened(),
+            Some(OpenPoint::at(at_least_one.parameter).into())
+        );
         let agreeing =
             NamedReadings::from_ids(&["kk:t464-total-attribute-alone#states-nothing"]).unwrap();
         assert_eq!(agreeing.load_conflict(&[TOTAL_ALONE_STATES_NOTHING]), None);
@@ -5228,5 +5928,199 @@ mod tests {
             [TOTAL_ALONE_STATES_NOTHING]
         );
         assert_eq!(run.opened(), None);
+    }
+
+    /// A symbol in t400's reach written `functional{}()` has at most one value under t400's
+    /// `one-value` or t397's `functional-axiom`, either sufficing, so every site asking t400's
+    /// at-most part asks the pair (ruling a8, 2026-12-02): the collection hooks, unification and
+    /// matching through [`constructor_one_value_answer`], the symbolic deciders through
+    /// [`value_count_decides_symbolically_at`]. Default records both; strict stops at both points
+    /// together ([`answer_either`]); a strict run naming either alone reads that one alone;
+    /// a symbolic decider in strict mode answers no without stopping (t400's `at-least-one` has
+    /// no code path, so no run names it and that case is not reached here). The contrast, a reading asked
+    /// alone (no `functional{}()`), stays open where the other reading of the pair is named.
+    #[test]
+    fn a_functional_symbol_in_t400s_reach_rests_on_either_reading_of_the_pair() {
+        use ValueCountReading::{ConstructorOneValue, FunctionalAxiom};
+        let named = |id: &str| NamedReadings::from_ids(&[id]).unwrap();
+        for stop in [FunctionalAxiom, ConstructorOneValue] {
+            {
+                let run = ReadingScope::enter(ReadingMode::Default);
+                assert_eq!(constructor_one_value_answer(stop, true), Answer::Read);
+                let readings = run.readings();
+                assert!(
+                    readings.contains(&FUNCTIONAL_AXIOM) && readings.contains(&ONE_VALUE),
+                    "{stop:?}: {readings:?}"
+                );
+            }
+            {
+                // Open at both points together, whichever the symbol's chosen reading names.
+                let both = OpenPoints::of([FunctionalAxiom.point(), ConstructorOneValue.point()]);
+                let run = ReadingScope::enter(ReadingMode::Strict);
+                assert_eq!(constructor_one_value_answer(stop, true), Answer::Open);
+                assert_eq!(run.opened(), both, "{stop:?}");
+                assert_eq!(Some(value_count_stop_point(stop, true)), both);
+                // Asked alone (no `functional{}()`), the stop is at the reading's point only.
+                assert_eq!(value_count_stop_point(stop, false), stop.point());
+            }
+            for (id, reading) in [
+                ("kk:t400-ctor-functional#one-value", ONE_VALUE),
+                (
+                    "kk:t397-functional-attribute-alone#functional-axiom",
+                    FUNCTIONAL_AXIOM,
+                ),
+            ] {
+                let run = ReadingScope::enter_named(ReadingMode::Strict, named(id));
+                assert_eq!(constructor_one_value_answer(stop, true), Answer::Read);
+                assert!(value_count_decides_symbolically_at(stop, true));
+                assert_eq!(run.readings(), [reading], "{stop:?} {id}");
+                assert_eq!(run.opened(), None);
+            }
+            {
+                let run = ReadingScope::enter(ReadingMode::Strict);
+                assert!(!value_count_decides_symbolically_at(stop, true));
+                assert_eq!(run.opened(), None);
+            }
+        }
+        let run = ReadingScope::enter_named(
+            ReadingMode::Strict,
+            named("kk:t397-functional-attribute-alone#functional-axiom"),
+        );
+        assert_eq!(
+            constructor_one_value_answer(ConstructorOneValue, false),
+            Answer::Open
+        );
+        assert_eq!(
+            run.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into())
+        );
+    }
+
+    /// A set of open points holds each point once, whatever the order it was given in; a set
+    /// of one is written as its point is, and equals that point alone.
+    #[test]
+    fn a_set_of_open_points_is_a_set() {
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let one = OpenPoints::from(signedness);
+        assert_eq!(one.to_string(), signedness.to_string());
+        assert_eq!(one.single(), Some(signedness));
+        assert_eq!(one, signedness);
+        assert!(one != blocks);
+        let both = OpenPoints::of([blocks, signedness, blocks]).unwrap();
+        assert_eq!(both, OpenPoints::of([signedness, blocks]).unwrap());
+        assert_eq!(both.iter().count(), 2);
+        assert!(both.contains(signedness) && both.contains(blocks));
+        assert!(!one.contains(blocks));
+        assert_eq!(both.single(), None);
+        // A set of two is at neither point alone.
+        assert!(both != signedness && both != blocks);
+        let names: Vec<String> = both.iter().map(|point| point.to_string()).collect();
+        assert_eq!(both.to_string(), names.join(", "));
+        assert_eq!(OpenPoints::of([]), None);
+        // The frontend rows are points of a set too (`OpenPoint::listed`).
+        if let Some(frontend) = FRONTEND_PARAMETERS.first() {
+            let point = OpenPoint::listed(&ParameterReading {
+                parameter: frontend.name,
+                reading: frontend.readings.first().copied().unwrap_or_default(),
+            });
+            let set = OpenPoints::of([point, signedness]).unwrap();
+            assert!(set.contains(point) && set.contains(signedness));
+            assert_eq!(OpenPoints::from(point), point);
+        }
+    }
+
+    /// [`answer_either`]: an answer that holds under either of two alternatives (the registry's
+    /// default of bytes-mint-signedness, `unsigned`, or that of rule-blocks-with-undefined-result,
+    /// `applied-blocks`) is read in default mode with both recorded; a strict run stops at the
+    /// set of both points. A run that names one alternative's reading passes in either mode and
+    /// records that one alone; one that names the other reading of a point stops (strict) at the
+    /// other point alone, or (default) records the other alternative alone. Work that takes no
+    /// reading withholds.
+    #[test]
+    fn an_answer_open_at_a_set_stops_at_the_set_and_passes_on_either_reading() {
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let unsigned = parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, UNSIGNED);
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let either = || answer_either(&[(signedness, &[unsigned]), (blocks, &[applied])]);
+        let both = OpenPoints::of([signedness, blocks]).unwrap();
+        let named = |id: &str| NamedReadings::from_ids(&[id]).unwrap();
+        let unsigned_named = named("kk:t538-bytes-mint-signedness#unsigned");
+        let signed_named = named("kk:t538-bytes-mint-signedness#signed");
+
+        // Unnamed: default reads both, strict stops at the set.
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(either(), Answer::Read);
+            assert_eq!(run.readings(), [unsigned, applied]);
+            assert_eq!(run.opened(), None);
+        }
+        {
+            let before = stops();
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(either(), Answer::Open);
+            assert_eq!(run.opened(), Some(both));
+            assert_eq!(stopped_since(&before), Some(both));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        // Naming the reading that restores the answer at one point passes, recording only it.
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let run = ReadingScope::enter_named(mode, unsigned_named.clone());
+            assert_eq!(either(), Answer::Read, "{mode:?}");
+            assert_eq!(run.readings(), [unsigned], "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        // Naming the other reading of one point leaves the other point alone open.
+        {
+            let run = ReadingScope::enter_named(ReadingMode::Strict, signed_named.clone());
+            assert_eq!(either(), Answer::Open);
+            assert_eq!(run.opened(), Some(blocks.into()));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        {
+            let run = ReadingScope::enter_named(ReadingMode::Default, signed_named.clone());
+            assert_eq!(either(), Answer::Read);
+            assert_eq!(run.readings(), [applied]);
+        }
+        // Where the run names another reading at every alternative's point, no alternative
+        // restores the answer: the run stops, in either mode, at the whole set.
+        {
+            let run = ReadingScope::enter_named(ReadingMode::Default, signed_named);
+            assert_eq!(answer_either(&[(signedness, &[unsigned])]), Answer::Open);
+            assert_eq!(run.opened(), Some(signedness.into()));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        // Work that must hold in every reading takes none.
+        {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            let withholding = ReadingScope::withholding();
+            assert_eq!(either(), Answer::Withhold);
+            assert_eq!(withholding.opened(), None);
+        }
+        // Provisional work notes the alternatives and its caller asks them where it answers:
+        // a default run records both, a strict run asks nothing and recomputes.
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            let (answered, pending) = provisionally(either);
+            assert_eq!(answered, Answer::Read);
+            assert_eq!(run.readings(), Vec::new());
+            assert!(pending.record());
+            assert_eq!(run.readings(), [unsigned, applied]);
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            let (answered, pending) = provisionally(either);
+            assert_eq!(answered, Answer::Read);
+            assert!(!pending.record());
+            assert_eq!((run.opened(), run.readings()), (None, Vec::new()));
+        }
+        {
+            let run = ReadingScope::enter_named(ReadingMode::Strict, unsigned_named);
+            let (_, pending) = provisionally(either);
+            assert!(pending.record());
+            assert_eq!(run.readings(), [unsigned]);
+        }
     }
 }

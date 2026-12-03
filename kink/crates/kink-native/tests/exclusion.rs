@@ -1828,7 +1828,19 @@ fn builtin_files_leave_these_hook_values_open() {
 /// denominator read as its quotient (kk:t827). Above the range it is the open point
 /// rat2float-above-range, whose reading the run records (an open point, not a chosen value), so
 /// it joins neither `UNDOCUMENTED_EVALUATED_HOOKS`, the census, nor the implementation-chosen list.
-const K_RUST_EVALUATED_HOOKS: [&str; 243] = [
+///
+/// k-rust's FLOATNAN (`6d53ddb2b6`, landed with FLOATMERGE, main 5d3dc0ab8f) added nine,
+/// scraped from the dispatch's `float::undescribed_unary` arm: `FLOAT.exp`, `sin`, `cos`,
+/// `atan`, `log`, `tan`, `asin`, `acos` and `exponent`. All nine stay on k-rust's own
+/// NOT_EVALUATED list (`builtin/evaluated.rs`): the arm gives no value on any route. A NaN
+/// operand takes the declaration reading, the application left unevaluated (a NaN is no number,
+/// so no sentence names a value there); a finite nonzero operand of exp, sin, cos or atan reads
+/// row float-exp-sin-cos-atan-rounding, whose `nearest-even` leaves the application unevaluated
+/// with a value krust does not compute (`ValueUncomputed`), and a strict run stops at the row;
+/// every other operand answers `NotImplemented`. A reading the run records is an open point, not
+/// a chosen value, so none is a class; each is declared in `domains.md`, so none joins
+/// `UNDOCUMENTED_EVALUATED_HOOKS` or the census.
+const K_RUST_EVALUATED_HOOKS: [&str; 252] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1865,11 +1877,17 @@ const K_RUST_EVALUATED_HOOKS: [&str; 243] = [
     "BYTES.updateMInt",
     "FFI.free",
     "FLOAT.abs",
+    "FLOAT.acos",
     "FLOAT.add",
+    "FLOAT.asin",
+    "FLOAT.atan",
     "FLOAT.atan2",
     "FLOAT.ceil",
+    "FLOAT.cos",
     "FLOAT.div",
     "FLOAT.eq",
+    "FLOAT.exp",
+    "FLOAT.exponent",
     "FLOAT.exponentBits",
     "FLOAT.float2int",
     "FLOAT.floor",
@@ -1878,6 +1896,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 243] = [
     "FLOAT.int2float",
     "FLOAT.isNaN",
     "FLOAT.le",
+    "FLOAT.log",
     "FLOAT.lt",
     "FLOAT.max",
     "FLOAT.maxValue",
@@ -1892,7 +1911,9 @@ const K_RUST_EVALUATED_HOOKS: [&str; 243] = [
     "FLOAT.root",
     "FLOAT.round",
     "FLOAT.sign",
+    "FLOAT.sin",
     "FLOAT.sub",
+    "FLOAT.tan",
     "FLOAT.trunc",
     "HASH.keccak256",
     "HASH.ripemd160",
@@ -3295,11 +3316,18 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 1,
                 "22ca3619cae4425ade6858e691ecc522a5b030a2c870e82463e8ff3e9f62b3a2",
             ),
+            // Re-derived after FLOATNAN-K-2 (`b40c15573a`, main 5d3dc0ab8f): the sentence no longer
+            // counts `minFloat`/`maxFloat` at one NaN operand or `rootFloat` at a NaN among the
+            // values a text fixes (each now takes the declaration reading there and gives no value),
+            // and names `floorFloat`, `ceilFloat` and `truncFloat` at a NaN. Its crypto, digest,
+            // BN128 and console clauses, the ones this test reads, are word for word as before, and
+            // a value leaving the list leaves no value for k-rust to pick, so no hook becomes a
+            // class or a census hook (`implementation_chosen_hooks_are_k_rusts` is unmoved).
             passage(
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "bc56f1e2be657bf21c0f89549715c8cf00d087cfe6fb20269f207ec85b65c44d",
+                "5f97340375b7ae50ce7e7e446e7fb2eec9bdeed579f7b24573040835f1edba58",
             ),
         ],
     );
@@ -3671,10 +3699,12 @@ fn a_short_circuit_step_over_an_undefined_operand_is_excluded() {
 /// `false`, `true` or `#if true`; k-rust lists it `undefined` under that rule, and the run is
 /// `short-circuit-reading` with the step named. On 1 the operand is defined, the list is empty, and
 /// the run is judged: the short-circuiting reading gives the same run. `rqa`'s condition `false
-/// andBool 10 /Int I >Int 0` is a positive conjunct, unflagged: on 0 its attempt lists the reading
-/// under `rqa`, which on a ground run counts not (the analysis shows `rqa` applies in the same
-/// cases in both readings); from a symbolic `I` it counts, since a symbolic run can evaluate a term
-/// a flagged rule built under a later rule's path condition. An initial state that applies `f` is
+/// andBool 10 /Int I >Int 0` is a predicate's positive conjunct chain, on which k-rust notes no
+/// reading (it holds in either reading exactly where every link is true). `gd`'s condition calls
+/// `guard`, whose own work reads `10 /Int I >Int 0` beside `I =/=Int 0`: on 0 the attempt lists
+/// the reading under the unflagged `gd`, which on a ground run counts not (the analysis shows `gd`
+/// applies in the same cases in both readings); from a symbolic `I` it counts, since a symbolic run
+/// can evaluate a term a flagged rule built under a later rule's path condition. An initial state that applies `f` is
 /// normalized by no rule's work, whose entry counts; the state check of a run reads the same
 /// entries (on 1 the list is empty and the state is judged; with no list it is excluded), and the
 /// static state check is left to routes without a run. On `scmlat.k`, which the analysis clears,
@@ -3722,17 +3752,32 @@ fn a_flagged_definition_judges_each_run_by_its_short_circuit_readings() {
             );
             assert_eq!(exclusions.run_exclusion(&defined), None, "{label}(1)");
         }
-        let conjunct = run(
-            &side,
-            &module,
-            support::app("Lblrqa", vec![support::int(0)]),
-        );
+        // Re-pin SHORTCIRC-A (main d8549e6cbb): `rqa`'s requires `false andBool 10 /Int I >Int 0`
+        // is a predicate's positive conjunct chain, which holds in either reading exactly where
+        // every link is true, so k-rust notes no reading there, ground or symbolic. Before: the
+        // attempt listed the strict reading under `rqa`, which counted on a symbolic `I` only.
+        for argument in [support::int(0), support::var("VarI", "SortInt")] {
+            let conjunct = run(&side, &module, support::app("Lblrqa", vec![argument]));
+            assert_eq!(
+                conjunct.facts().short_circuit_readings.as_deref(),
+                Some(&[][..]),
+                "{:?}",
+                conjunct.facts()
+            );
+            assert_eq!(exclusions.run_exclusion(&conjunct), None);
+        }
+        // `gd`'s requires calls `guard`, whose own work evaluates `10 /Int I >Int 0` beside
+        // `I =/=Int 0`: the reading is noted inside the function's work, under the unflagged
+        // `gd`. On 0 the run is ground and the entry counts not (gd applies in neither reading);
+        // from a symbolic `I` it counts, since a symbolic run can evaluate a term a flagged rule
+        // built under a later rule's path condition.
+        let conjunct = run(&side, &module, support::app("Lblgd", vec![support::int(0)]));
         let listed = conjunct.facts().short_circuit_readings.clone().unwrap();
         assert!(
             !listed.is_empty()
                 && listed
                     .iter()
-                    .all(|entry| entry.rewrite_rule_label.as_deref() == Some("SCRHS.rqa")),
+                    .all(|entry| entry.rewrite_rule_label.as_deref() == Some("SCRHS.gd")),
             "{listed:?}"
         );
         assert!(
@@ -3744,7 +3789,7 @@ fn a_flagged_definition_judges_each_run_by_its_short_circuit_readings() {
         let symbolic = run(
             &side,
             &module,
-            support::app("Lblrqa", vec![support::var("VarI", "SortInt")]),
+            support::app("Lblgd", vec![support::var("VarI", "SortInt")]),
         );
         assert!(!symbolic.facts().ground);
         assert!(
@@ -4878,23 +4923,30 @@ fn a_base2string_rule_records_the_decided_letter_case() {
             );
             assert_eq!(
                 open_points(&execution),
+                // Re-pin INTEG9 (T400-END (C), main 3cd3079e18): `start(9)`'s strict run reaches
+                // `str("9")`, a rule-written selected constructor declared `functional{}()`, whose
+                // claim to be a reached end rests on the count its path owes, so it stops there,
+                // open at t397 and t400 together (registry order). Before: `(false, None)`, an end.
+                // `start(255)` stops earlier, at the letter case, as before.
                 if reads {
-                    vec![(true, Some("base2string-letter-case"))]
+                    vec![(true, Some(vec!["base2string-letter-case"]))]
                 } else {
-                    vec![(false, None)]
+                    vec![(
+                        true,
+                        Some(vec![
+                            "functional-attribute-meaning",
+                            "constructor-term-value-count",
+                        ]),
+                    )]
                 },
                 "start({argument}): {execution:?}"
             );
-            // The strict run's open-point leaf at the letter case is its only obstacle, so its
-            // determinacy is open; the run that reads a determined value is decided (kink
-            // `trust.md`, "What a determinacy kill trusts").
+            // The strict run's open-point leaf is its only obstacle, so its determinacy is open
+            // (kink `trust.md`, "What a determinacy kill trusts"). Re-pin INTEG9: `start(9)`'s
+            // strict run now stops at its end's count too, so it is open as well. Before: decided.
             assert_eq!(
                 exclusions.determinacy(&execution, None),
-                if reads {
-                    Determinacy::Open
-                } else {
-                    Determinacy::Decided
-                },
+                Determinacy::Open,
                 "start({argument})"
             );
         }
@@ -5036,9 +5088,9 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
             let program = support::app(symbol, vec![support::int(argument)]);
             let initial = support::initial_state(program.clone(), "SortProg");
             let mut ends = Vec::new();
-            for execution in [
-                run(&side, &module, program.clone()),
-                strict_run(&side, &module, program.clone()),
+            for (strict, execution) in [
+                (false, run(&side, &module, program.clone())),
+                (true, strict_run(&side, &module, program.clone())),
             ] {
                 assert!(chosen(&execution).is_empty(), "{symbol}({argument})");
                 assert_eq!(
@@ -5047,17 +5099,30 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
                     "{symbol}({argument})"
                 );
                 let read = listing_ends(&side, &module, &exclusions, &initial, &execution);
-                assert_eq!(
-                    read,
-                    [ListingEnd {
-                        halt: HaltClass::Stuck,
-                        open_point: false,
+                // Re-pin INTEG9 (T400-END (C), main 3cd3079e18): the stuck end `keys(..)` is a
+                // rule-written selected constructor, so a default-mode run records the end-count
+                // pair on it and a strict run stops at that end, one open-point leaf at the same
+                // state (`at: end`, open at t397 and t400 together); whether that state's term has
+                // a value is the state's, the same in both modes. Neither reads
+                // collection-member-order. Before: one stuck leaf recording nothing in both.
+                let expected = if strict {
+                    ListingEnd {
+                        halt: HaltClass::Indeterminate,
+                        open_point: true,
                         readings: Vec::new(),
                         unevaluated_listing: listed,
                         value: !listed,
-                    }],
-                    "{symbol}({argument}): {execution:?}"
-                );
+                    }
+                } else {
+                    ListingEnd {
+                        halt: HaltClass::Stuck,
+                        open_point: false,
+                        readings: END_COUNT.map(str::to_owned).to_vec(),
+                        unevaluated_listing: listed,
+                        value: !listed,
+                    }
+                };
+                assert_eq!(read, [expected], "{symbol}({argument}): {execution:?}");
                 ends.push(
                     execution
                         .leaves()
@@ -5066,7 +5131,8 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
                         .collect::<Vec<_>>(),
                 );
             }
-            // The default-mode and the strict run end alike: neither takes a reading.
+            // The default-mode and the strict run reach the same state: the strict one stops at
+            // the end the default-mode one records.
             assert_eq!(ends[0], ends[1], "{symbol}({argument})");
         }
 
@@ -5129,9 +5195,17 @@ fn a_listing_of_two_keys_ends_unevaluated_and_is_no_value() {
     });
 }
 
+/// The readings a default-mode end at a rule-written selected constructor declared
+/// `functional{}()` records since INTEG9 (T400-END (C), main 3cd3079e18), in k-rust's order:
+/// the end's claim to be reached rests on the count its path owes. Both decided.
+const END_COUNT: [&str; 2] = [
+    "kk:t400-ctor-functional#one-value",
+    "kk:t397-functional-attribute-alone#functional-axiom",
+];
+
 /// Of each leaf of `execution`, whether it stopped at an open point
 /// (`kink_native::bridge::open_point_leaf`) and the parameter its `open(<parameter>)` cause names.
-fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
+fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<Vec<&str>>)> {
     execution
         .leaves()
         .iter()
@@ -5139,9 +5213,14 @@ fn open_points(execution: &AdaptedExecution) -> Vec<(bool, Option<&str>)> {
             (
                 kink_native::bridge::open_point_leaf(leaf),
                 match &leaf.cause {
-                    Some(k_rust::backend::SearchFailureOutput::OpenPoint { parameter, .. }) => {
-                        Some(parameter.as_str())
-                    }
+                    Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                        parameter,
+                        parameters,
+                        ..
+                    }) => Some(k_rust::backend::OpenPointNames::read(
+                        parameter.as_ref(),
+                        parameters.as_ref(),
+                    )),
                     _ => None,
                 },
             )
