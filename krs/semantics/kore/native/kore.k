@@ -12241,6 +12241,17 @@ module KORE-NATIVE
                 | iteWitBy(HVal, HVal, HVal, HVal, HVal)               [function, total, symbol(iteWitBy)]   // the premise, C, X, Y, the right side
                 | iteHasVal(HVal)                                      [function, total, symbol(iteHasVal)]
                 | iteDiffer(HVal, HVal)                                [function, total, symbol(iteDiffer)]
+  // BOOLHELP: the dispatched steps (below). Each takes the verdict of the test before it as its first
+  // argument and reads the later, costlier test only on the rule of the constructor that needs it.
+                | iteTrueBy(Bool, Map, Map, KorePattern, KorePattern, KorePattern)       [function, total, symbol(iteTrueBy)]    // iteHead's verdict, attributes, symbols, the premise, the left operand, the right side
+                | iteTrueVs(Bool, Map, Map, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteTrueVs)]    // iteVarsOk's verdict, .., the variables, the left operand, the premise, the right side
+                | iteAllBy(Bool, Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteAllBy)]     // one valuation's verdict, .., the valuations left
+                | iteFalseBy(Bool, Map, Map, KorePattern, KorePattern, KorePattern)      [function, total, symbol(iteFalseBy)]   // iteHead's verdict, ..
+                | iteFalseVs(Bool, Map, Map, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteFalseVs)]  // the variables' test, .., the variables, the left operand, the premise, the right side
+                | iteWitOr(Bool, Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteWitOr)]     // one valuation's verdict, .., the valuations left
+                | iteFalseIf(Bool, Map, Map, KorePattern, KorePattern, KorePattern)      [function, total, symbol(iteFalseIf)]   // iteTrue's verdict, ..
+                | iteFalseIn(Bool, KorePattern, Map, Map)                                [function, total, symbol(iteFalseIn)]   // the marks' test, the sentence, attributes, symbols
+                | iteFalseNext(Bool, List, Map, Map)                                     [function, total, symbol(iteFalseNext)] // this sentence's verdict, the stated left, ..
   syntax List ::= iteBoolVars(Map, List)                               [function, total, symbol(iteBoolVars)]
   syntax IteP ::= ipOk(Bool, Map) [symbol(ipOk)]   // the premise holds or fails there, the variables read as others
                 | "ipOpen"        [symbol(ipOpen)]
@@ -12255,9 +12266,26 @@ module KORE-NATIVE
     => sortVarsIn(sortList(`kore'Sorts`(S0, Ss))) ==K .Set andBool fnAttr(At, F)
        andBool iteApp(Sy, At, `kore'App`(F, `kore'Sorts`(S0, Ss), Ts))
   rule iteHead(_, _, _) => false [owise]
-  rule [t336-ite-sentence-true-adds-nothing]: iteTrue(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
-    => iteHead(At, Sy, A) andBool iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
-       andBool iteAll(At, Sy, hbRhos(At, iteBoolVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))), iteArgs(A), P, Q)
+  // BOOLHELP: the conjunctions and disjunctions of this section are written as dispatched steps, the
+  // verdict of a test as the first argument of the next step, one rule at true and one at false.
+  // krust's andBool and orBool read both operands, so in the form B1 andBool B2 the second test (a
+  // walk over up to 2^b * 4^4 valuations, hbRhos) was made at every sentence of the text, ite's or
+  // not, and at a sentence already decided true (iteFalseSen). Each such Bool is of a function
+  // declared total, each with an owise rule, so both operands always have a value, true or false, and
+  // B1 andBool B2 is B2 where B1 is true and false where it is false; B1 orBool B2 is true where B1 is
+  // true and B2 where it is false; notBool B1 andBool B2 is false where B1 is true and B2 where it is
+  // false. Each step's two rules are those cases, so every verdict below is the verdict of the
+  // conjunction or disjunction it replaces, by construction: no answer changes. A walk over a List
+  // stopped at its first false (iteAll) or first true (iteWitAny, iteFalseText) gives the value of
+  // the whole conjunction or disjunction, which is the same in every order of its items.
+  rule iteTrue(At:Map, Sy:Map, P:KorePattern, A:KorePattern, Q:KorePattern) => iteTrueBy(iteHead(At, Sy, A), At, Sy, P, A, Q)
+  rule iteTrueBy(false, _, _, _, _, _) => false
+  rule [t336-ite-sentence-true-adds-nothing]: iteTrueBy(true, At:Map, Sy:Map, P:KorePattern, A:KorePattern, Q:KorePattern)
+    => iteTrueVs(iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), At, Sy,
+                 hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List), A, P, Q)
+  rule iteTrueVs(false, _, _, _, _, _, _) => false
+  rule iteTrueVs(true, At:Map, Sy:Map, Vs:List, A:KorePattern, P:KorePattern, Q:KorePattern)
+    => iteAll(At, Sy, hbRhos(At, iteBoolVars(At, Vs)), iteArgs(A), P, Q)
   rule iteVarsOk(.List) => true
   rule iteVarsOk(ListItem(`kore'ElemVar`(_:KoreId, _:KoreSort)) L) => iteVarsOk(L)
   rule iteVarsOk(ListItem(_) _) => false [owise]
@@ -12266,8 +12294,10 @@ module KORE-NATIVE
     => #if domainSort(At, S, "BOOL.Bool") #then ListItem(`kore'ElemVar`(X, S)) #else .List #fi iteBoolVars(At, L)
   rule iteBoolVars(At, ListItem(_) L) => iteBoolVars(At, L) [owise]
   rule iteAll(_, _, .List, _, _, _) => true
-  rule iteAll(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAtRho(At, Sy, Rho, Ts, P, Q) andBool iteAll(At, Sy, L, Ts, P, Q)
+  rule iteAll(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAllBy(iteAtRho(At, Sy, Rho, Ts, P, Q), At, Sy, L, Ts, P, Q)
   rule iteAll(_, _, ListItem(_) _, _, _, _) => false [owise]
+  rule iteAllBy(false, _, _, _, _, _, _) => false
+  rule iteAllBy(true, At:Map, Sy:Map, L:List, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAll(At, Sy, L, Ts, P, Q)
   rule iteAtRho(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
     => iteAtBy(At, Sy, Rho, itePrem(At, Sy, Rho, P, .Map), C, X, Y, Q)
   rule iteAtRho(_, _, _, _, _, _) => false [owise]   // not reached: iteApp holds of three arguments only
@@ -12305,13 +12335,22 @@ module KORE-NATIVE
   rule ipAfterOpen(_) => ipOpen [owise]
   // False of the conditional at one valuation (a witness; holding at the few valuations read proves
   // nothing, so it never makes a sentence true: iteTrue above reads no Int variable's values).
-  rule [t340-ite-sentence-false]: iteFalse(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
-    => iteHead(At, Sy, A) andBool hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
-       andBool hbIntVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)) <=Int 4
-       andBool iteWitAny(At, Sy, hbRhos(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), iteArgs(A), P, Q)
+  // Dispatched (BOOLHELP, above): the head first, then the variables' sorts and Int count, and only
+  // where both hold the search over the valuations (hbRhos).
+  rule iteFalse(At:Map, Sy:Map, P:KorePattern, A:KorePattern, Q:KorePattern) => iteFalseBy(iteHead(At, Sy, A), At, Sy, P, A, Q)
+  rule iteFalseBy(false, _, _, _, _, _) => false
+  rule iteFalseBy(true, At:Map, Sy:Map, P:KorePattern, A:KorePattern, Q:KorePattern)
+    => iteFalseVs(hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+                  andBool hbIntVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)) <=Int 4,
+                  At, Sy, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List), A, P, Q)
+  rule iteFalseVs(false, _, _, _, _, _, _) => false
+  rule [t340-ite-sentence-false]: iteFalseVs(true, At:Map, Sy:Map, Vs:List, A:KorePattern, P:KorePattern, Q:KorePattern)
+    => iteWitAny(At, Sy, hbRhos(At, Vs), iteArgs(A), P, Q)
   rule iteWitAny(_, _, .List, _, _, _) => false
-  rule iteWitAny(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitAt(At, Sy, Rho, Ts, P, Q) orBool iteWitAny(At, Sy, L, Ts, P, Q)
+  rule iteWitAny(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitOr(iteWitAt(At, Sy, Rho, Ts, P, Q), At, Sy, L, Ts, P, Q)
   rule iteWitAny(_, _, ListItem(_) _, _, _, _) => false [owise]
+  rule iteWitOr(true, _, _, _, _, _, _) => true
+  rule iteWitOr(false, At:Map, Sy:Map, L:List, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitAny(At, Sy, L, Ts, P, Q)
   rule iteWitAt(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
     => iteWitBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, C), hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, Y), hbTerm(At, Sy, Rho, Q))
   rule iteWitAt(_, _, _, _, _, _) => false [owise]   // not reached: iteApp holds of three arguments only
@@ -12330,15 +12369,25 @@ module KORE-NATIVE
   // of a head with sort arguments. A sentence marked owise{}() or priority{}(..) is not decided false
   // here all the same (a reading of such a mark as a restriction would make one valuation's failure
   // no witness), and stays unread. One decided true (iteTrue, at most four valuations) has no
-  // witness, so the search over Int's witnesses is not made for it.
+  // witness, so the search over Int's witnesses is not made for it: iteFalseIf reads iteFalse at
+  // iteTrue's false alone (BOOLHELP; the andBool form read both, krust's connectives reading both
+  // operands). The marks are read before the sentence (iteFalseIn), and the walk stops at the first
+  // sentence decided false (iteFalseNext): the disjunction over the stated sentences, whose value no
+  // order changes.
   rule iteFalseText(.List, _, _) => false
   rule iteFalseText(ListItem(stated(_, P:KorePattern, As)) L, At, Sy)
-    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
-        andBool notBool hasNamed(As, #token("priority", "KoreId")) andBool iteFalseSen(P, At, Sy)) orBool iteFalseText(L, At, Sy)
+    => iteFalseNext(iteFalseIn(notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
+                                 andBool notBool hasNamed(As, #token("priority", "KoreId")), P, At, Sy), L, At, Sy)
   rule iteFalseText(ListItem(_) L, At, Sy) => iteFalseText(L, At, Sy) [owise]
+  rule iteFalseIn(false, _, _, _) => false
+  rule iteFalseIn(true, P:KorePattern, At:Map, Sy:Map) => iteFalseSen(P, At, Sy)
+  rule iteFalseNext(true, _, _, _) => true
+  rule iteFalseNext(false, L:List, At:Map, Sy:Map) => iteFalseText(L, At, Sy)
   rule iteFalseSen(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , Q:KorePattern ) ), At, Sy)
-    => notBool iteTrue(At, Sy, P, A, Q) andBool iteFalse(At, Sy, P, A, Q)
+    => iteFalseIf(iteTrue(At, Sy, P, A, Q), At, Sy, P, A, Q)
   rule iteFalseSen(_, _, _) => false [owise]
+  rule iteFalseIf(true, _, _, _, _, _) => false
+  rule iteFalseIf(false, At:Map, Sy:Map, P:KorePattern, A:KorePattern, Q:KorePattern) => iteFalse(At, Sy, P, A, Q)
 
   // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
   //
