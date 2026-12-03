@@ -16180,9 +16180,15 @@ module KORE-NATIVE
   //     an application at such an argument), and the right side has a value. The conditional is an
   //     application, so it denotes the empty set there whatever its other arguments are
   //     (kk:t30-hooks-strict (1); (2) names #if's arguments), and the sentence, stating it equal to one
-  //     element, is false there: the text has no model, and the entries stating it are the absence's
-  //     own and t30 (k-rust-a8's ruling of 2026-12-03 15:00, item 1: c1285, nomodel {t30, t31}). Read
-  //     only where iteTrue does not hold, as iteFalse is.
+  //     element, is false there: the text has no model. The sentence, written, gives the application
+  //     an element where the absence's own entry and t30 state it has none: written facts that leave
+  //     an application no allowed denotation, kk:t836-written-facts-no-denotation's construct (its
+  //     clause (c) with the empty value carried through an application, its reason (4a'): the clauses
+  //     are instances, not its boundary), and t836 names that no model; the absence's entry and t30
+  //     state the empty value only, and are its premise (t836 reason (8); k-rust-a8's ruling of
+  //     2026-12-05, HOOKT836, in place of the ruling of 2026-12-03 15:00, item 1, which named them:
+  //     c1285, nomodel {t836}; rule t836-ite-absent-no-model). Read only where iteTrue does not hold,
+  //     as iteFalse is.
   // Anything else is not decided: the sentence stays unread, F and every symbol it applies stay in U,
   // and each such application answers its ticket as before ITEINST2 (iteStrict's eqTicket). A
   // binder or a set variable, a conjunct the hooks do not read, a condition no Bool value with no
@@ -16363,10 +16369,16 @@ module KORE-NATIVE
   rule iteAbsAt(At, Sy, Rho, Ts:KorePatterns, P:KorePattern, Q:KorePattern)
     => iteAbsBy(hbPred(At, Sy, Rho, P), iteValOf(hbTerms(At, Sy, Rho, Ts)), hbTerm(At, Sy, Rho, Q))
   // The conditional at an argument with no value: hStrict, the one site that adds t30's id (rule
-  // t30-hook-eq-strict-carry); at arguments with values it is not read here (iteFalse reads it).
+  // t30-hook-eq-strict-carry), which the hook path answers (hbStrictText) and this path does not
+  // (rule t836-ite-absent-no-model); at arguments with values it is not read here (iteFalse reads it).
   rule iteValOf(hbAbsArgs(S:Set)) => hStrict(S)
   rule iteValOf(_) => hNone [owise]
-  rule iteAbsBy(hBool(true), hAbs(S:Set), V:HVal) => S requires hbHasVal(V)
+  // Where the premise holds, the conditional has no value and the right side one: the sentence
+  // states an element of an application with none, t836's no model (the comment above; HOOKT836).
+  // The absence's ids (S: its own entry's and t30's) are its premise and are not answered. The
+  // alternative (mutation t836-ite-absent-premise-named): S answered, as the ruling of 2026-12-03
+  // 15:00 read it.
+  rule [t836-ite-absent-no-model]: iteAbsBy(hBool(true), hAbs(_:Set), V:HVal) => SetItem(writtenFactsNoDen()) requires hbHasVal(V)
   rule iteAbsBy(_, _, _) => .Set [owise]
 
   // ---------------------------------------------------------------- KEQUAL's own ground sentences (KEQREAD)

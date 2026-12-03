@@ -1021,8 +1021,10 @@ reason = "t340 (settled, no-model): at x = 3 the hooks give max(24, 0) = 24, an 
 # had an expectation waiver here (ticket KK-WAVE0-S2-HOOK-EQ): T30 carries the zero divisor's absence
 # through the application of ite with t30's id (kore.k section 9, rule t30-hook-eq-strict-carry) and
 # decides the sentence false where the right side has a value (rule t30-ite-sentence-absent-false), so
-# c1285 reaches its ruled end nomodel {t30, t31} (k-rust-a8's ruling of 2026-12-03 15:00, item 1) and
-# the waiver is gone.
+# c1285 reaches its ruled end and the waiver is gone. The end is nomodel {t836} since HOOKT836
+# (k-rust-a8's ruling of 2026-12-05: a value written against a stated no value is t836 (c), t30 and t31
+# its premise; rule t836-ite-absent-no-model); nomodel {t30, t31} before (the ruling of 2026-12-03
+# 15:00, item 1).
 
 # c652-setvar-lhs-negative (\and(a, \not(@X)) => b; e5, lane B2) had an expectation waiver here
 # (ticket KK-SETVAR-LHS). Since SINGLESA4 kore.k section 2a reads a left side whose every free set
