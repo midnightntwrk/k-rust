@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c4523-floatsup4-t809-rem-infinite-divisor (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C4523-FLOATSUP4-T809-REM-INFINITE-DIVISOR"
+argument = '''
+The text: c3934-floatnan3-rem-nan-operand's, with the one rewrite axiom go => c(rm(-5.0, Infinity)),
+each literal a \dv of F of binary64. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value. Under kk:t144-float-comparisons's decided ends (registry parameter
+float-infinity-token-order) the token Infinity is the end beyond every finite value:
+kk:t809-float-rem-special-operands's point infinite-divisor (its (6)), readings
+infinite-divisor-no-value and infinite-divisor-dividend, decided infinite-divisor-dividend (registry
+parameter float-rem-infinite-divisor): the dividend itself, -5.0, the remainder every finite divisor
+of magnitude past 10 gives. Under infinite-divisor-no-value go's step has no successor under t03's
+decided applied-blocks, {}. Under t144's rest the point does not arise as stated. The strict end is
+open on t809, t144 and t03.
+What kore.k answers: rule t809-infinite-divisor-dividend (FLOATSUP4), {c(-5.0p53x11)}.
+What this control tells. Under t809-infinite-divisor-infinite-divisor-no-value-taken kore.k gives {}, a no-model
+against a value, so the control kills it by value; a reader that loses the dividend's sign gives 5.0.
+'''
+
+[[end]]
+open = ["kk:t809-float-rem-special-operands", "kk:t144-float-comparisons", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("-5.0p53x11"))']
+defaults = { float-rem-infinite-divisor = "infinite-divisor-dividend", float-infinity-token-order = "ends", rule-blocks-with-undefined-result = "applied-blocks" }

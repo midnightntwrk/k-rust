@@ -1668,10 +1668,14 @@ fn symbol_attributes(
             Value::String(String::new()),
         );
     }
-    // An irreducible application of a value production is a value even when some equations
-    // can make other applications undefined. LLVM preserves that reading without `function`;
-    // the Rust target pairs `function` for equation verification with `value-production`,
-    // which restores the value reading in its backend. Neither spelling asserts totality.
+    // A value production whose `functional` no claim states (a macro-like head, an
+    // overload-greater, or a token or algebraic head of an equation, whose equations are not
+    // shown to preserve definedness): an irreducible application is still a value. LLVM
+    // preserves that reading without `function`; the Rust target pairs `function` for equation
+    // verification with `value-production`, which restores the value reading in its backend.
+    // Neither spelling asserts totality. A base head of an `anywhere` rule is not among them:
+    // its declaration states its value, so it carries `functional` and its functional axiom
+    // (`SymbolRole::value_stated_by_declaration`).
     let partial_value_production = !claims.functional()
         && matches!(
             kind.declared_totality(),
@@ -2334,6 +2338,87 @@ mod tests {
                 }
             }
             assert_eq!(modules.macros.len(), 1);
+        }
+    }
+
+    /// Whether `module` states the functional axiom `\exists V . V = name(...)` of `name`.
+    fn mn1_has_functional_axiom(module: &Module, name: &str) -> bool {
+        module.sentences.iter().any(|sentence| {
+            let KoreSentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return false;
+            };
+            let Pattern::Exists { variable, body, .. } = pattern.as_ref() else {
+                return false;
+            };
+            let Pattern::Equals { left, right, .. } = body.as_ref() else {
+                return false;
+            };
+            mn1_has_attribute(attributes, "functional")
+                && matches!(left.as_ref(), Pattern::Variable(value) if value == variable.as_ref())
+                && matches!(right.as_ref(), Pattern::Application { symbol, .. } if symbol.name == name)
+        })
+    }
+
+    /// A production with no `function` attribute that heads `anywhere` rules is still a
+    /// constructor production whose application at value arguments has exactly one value
+    /// (`kk:t491-anywhere-production-value#is-value`, `kk:t400-ctor-functional#one-value`), also
+    /// where the equation judgement cannot show its equations defined: `idx`'s rule reapplies
+    /// `idx` (circular evidence), and `cut`'s right side calls a partial function. On both
+    /// targets each carries `functional` and its functional axiom, and neither `function` nor
+    /// `value-production`. The contrast is `plain`, which heads a macro-like rule with the same
+    /// partial right side: no entry states its value, so it keeps `value-production`.
+    #[test]
+    fn mn1_anywhere_head_states_its_value_by_the_functional_axiom_on_both_targets() {
+        let source = indoc! {r#"
+            module MAIN
+              syntax Exp ::= "a" [symbol(a)]
+                           | Exp "[" Exps "]" [symbol(idx)]
+                           | "cut(" Exp ")" [symbol(cut)]
+                           | "plain(" Exp ")" [symbol(plain)]
+                           | "partial(" Exp ")" [function, symbol(partial)]
+              syntax Exps ::= ".Exps" [symbol(nil)]
+                            | Exp "," Exps [symbol(cons)]
+              rule E:Exp [ .Exps ] => E:Exp [anywhere]
+              rule E:Exp [ E1:Exp , E2:Exp , Es:Exps ] => E:Exp [ E1:Exp , .Exps ] [ E2:Exp , Es:Exps ] [anywhere]
+              rule cut(X:Exp) => partial(X:Exp) [anywhere]
+              rule plain(X:Exp) => partial(X:Exp) [macro]
+            endmodule
+        "#};
+        for backend in [CompilationBackend::Rust, CompilationBackend::Llvm] {
+            let modules = mn1_modules(source, backend);
+            for name in ["Lblidx", "Lblcut"] {
+                for module in [&modules.semantics, &modules.syntax] {
+                    let attributes = mn1_symbol_attributes(module, name);
+                    for present in ["functional", "anywhere"] {
+                        assert!(
+                            mn1_has_attribute(attributes, present),
+                            "{backend:?} {name}: {present}"
+                        );
+                    }
+                    for absent in ["function", "value-production", "constructor", "macro"] {
+                        assert!(
+                            !mn1_has_attribute(attributes, absent),
+                            "{backend:?} {name}: {absent}"
+                        );
+                    }
+                }
+                assert!(
+                    mn1_has_functional_axiom(&modules.semantics, name),
+                    "{backend:?} {name}: functional axiom"
+                );
+            }
+            let plain = mn1_symbol_attributes(&modules.semantics, "Lblplain");
+            assert!(mn1_has_attribute(plain, "value-production"), "{backend:?}");
+            assert!(!mn1_has_attribute(plain, "functional"), "{backend:?}");
+            assert!(
+                !mn1_has_functional_axiom(&modules.semantics, "Lblplain"),
+                "{backend:?}"
+            );
         }
     }
 

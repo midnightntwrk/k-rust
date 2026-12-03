@@ -20903,33 +20903,33 @@ fn unconstrained_final(item: &str) -> String {
     )
 }
 
-/// The one reading a default run over an `anywhere` production from source takes: the frontend
-/// writes no functional axiom for the production, so the definedness of its irreducible
-/// applications rests on the reading `is-value` of `anywhere-production-value`, which the run
-/// takes and reports. It is the parameter's default, a decided reading, so nothing warns of it.
-const ANYWHERE_VALUE_READING: &str = "anywhere-production-value=is-value";
-
 /// Whether `stderr` holds no warning and `readings`, the run's report, is
-/// [`ANYWHERE_VALUE_READING`] beside [`START_COUNTER_READING`], which every default krun of a
-/// kompiled definition takes at its admitted start. Moved: the report held the anywhere reading
-/// alone, before the run recorded its start's reading (ticket krust-start-counter-reading).
-fn takes_only_the_anywhere_value_reading(stderr: &str, readings: &[String]) -> bool {
-    !stderr.lines().any(|line| line.starts_with("warning:"))
-        && readings == [ANYWHERE_VALUE_READING, START_COUNTER_READING]
+/// [`START_COUNTER_READING`] alone, which every default krun of a kompiled definition takes at
+/// its admitted start. A run over an `anywhere` production from source takes no reading of
+/// `anywhere-production-value`: the frontend writes the production's `functional{}()` and its
+/// functional axiom (`kk:t491-anywhere-production-value#is-value`), so the definedness of its
+/// irreducible applications is a written sentence. Moved twice: the report held the anywhere
+/// reading alone, then beside the start's reading (ticket krust-start-counter-reading), until
+/// the frontend wrote the functional sentence (ticket
+/// krust-frontend-value-production-follows-t491).
+fn takes_only_the_start_reading(stderr: &str, readings: &[String]) -> bool {
+    !stderr.lines().any(|line| line.starts_with("warning:")) && readings == [START_COUNTER_READING]
 }
 
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
-/// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined rests on
-/// the reading `is-value` of `anywhere-production-value`; that no step applies at it, its first
-/// argument `b` a constructor where the rule's left side has a `seq` term, rests on the reading
-/// `congruence-apart` of kk:t818-kore-anywhere-apart (its scope (7): the anywhere symbol `seq`
-/// and the sort's constructors, under an anywhere equation with no requires built from them and
-/// variables). Both are their parameters' defaults, decided readings, which warn nothing. Moved:
-/// the run took `is-value` alone, while the frontend's `function{}()` beside
-/// `value-production{}()` put `seq` out of t818's scope as a function (cause: T396FIX, a8
-/// decision A, 2026-12-03: such a symbol is no function in t818's scope).
+/// also under `wrap`, with no definedness condition left. That `seq(b, d)` is defined is
+/// `seq`'s written functional axiom, so the run takes no reading of `anywhere-production-value`;
+/// that no step applies at it, its first argument `b` a constructor where the rule's left side
+/// has a `seq` term, rests on the reading `congruence-apart` of kk:t818-kore-anywhere-apart (its
+/// scope (7): the anywhere symbol `seq` and the sort's constructors, under an anywhere equation
+/// with no requires built from them and variables), its parameter's default, a decided reading,
+/// which warns nothing. Moved twice: the run took `is-value` alone while the frontend's
+/// `function{}()` beside `value-production{}()` put `seq` out of t818's scope as a function;
+/// then `is-value` and `congruence-apart` (T396FIX, a8 decision A); now `congruence-apart` alone,
+/// since the frontend writes `seq`'s functional sentence (ticket
+/// krust-frontend-value-production-follows-t491).
 #[test]
 fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
     for (expression, item) in [
@@ -20953,7 +20953,6 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
         assert_eq!(
             readings,
             [
-                ANYWHERE_VALUE_READING,
                 "kore-anywhere-apart=congruence-apart",
                 START_COUNTER_READING
             ],
@@ -20965,8 +20964,8 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
 /// `(A:Atom ; S2) ; S3 => A ; S2 ; S3` has no overlap with itself (an `Atom` is never a
 /// sequence) and joins with `a ; S => S`, so `seq` keeps its claims. Innermost evaluation
 /// right-nests an inner sequence before the outer one is tried, so every nesting of `Atom`
-/// leaves reaches the right-nested sequence, with no definedness condition left, resting on the
-/// reading `is-value` of `anywhere-production-value`, the one reading, which warns nothing.
+/// leaves reaches the right-nested sequence, with no definedness condition left, by `seq`'s
+/// written functional axiom and no reading of `anywhere-production-value`.
 #[test]
 fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_sequence() {
     let atom = |name: &str| format!("inj{{SortAtom{{}},SortStmt{{}}}}(Lbl{name}{{}}())");
@@ -20988,7 +20987,7 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
             "{expression}: {stderr}"
         );
         assert!(
-            takes_only_the_anywhere_value_reading(&stderr, &readings),
+            takes_only_the_start_reading(&stderr, &readings),
             "{expression}: {stderr} {readings:?}"
         );
     }
@@ -21022,16 +21021,28 @@ fn a_rewrite_rule_is_not_applied_under_an_equality_with_a_scanned_normal_form() 
 /// `b ; a` written in `f(b ; a) => 1` is a normal form of `ABSORB`'s rule, so it denotes one
 /// value, distinct from `c` (another root) and from the normal form `b ; c`: `f` of those takes
 /// the `owise` equation, and `f(b ; a)` the first, each with no definedness condition left.
+/// `b ; a` is a normal form, and apart from `c`, under kk:t818-kore-anywhere-apart's
+/// `congruence-apart` (its (7): the rule misses `b ; a` only by the constructor `b` against
+/// `seq`), which the run records (a strict run stops on that row:
+/// `a_ground_nested_anywhere_pattern_is_apart_from_a_constructor_under_congruence_apart` in the
+/// backend's tests).
 #[test]
 fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
     for (expression, value) in [("run(c)", "2"), ("run(b ; c)", "2"), ("run(b ; a)", "1")] {
-        let (stdout, stderr) = krun_compact(ABSORB_OWISE, "ABSORB-OWISE", "Exp", expression, &[]);
+        let (stdout, stderr, readings) =
+            krun_compact_readings(ABSORB_OWISE, "ABSORB-OWISE", "Exp", expression, &[]);
         assert_eq!(
             stdout,
             unconstrained_final(&format!(
                 r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
             )),
             "{expression}: {stderr}"
+        );
+        assert!(
+            readings
+                .iter()
+                .any(|reading| reading == "kore-anywhere-apart=congruence-apart"),
+            "{expression}: {readings:?}"
         );
     }
 }

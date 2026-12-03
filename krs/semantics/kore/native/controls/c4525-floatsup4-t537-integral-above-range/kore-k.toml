@@ -1,0 +1,35 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4525-floatsup4-t537-integral-above-range.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); ceil and floor declared with
+#   hook{}("FLOAT.ceil") and hook{}("FLOAT.floor"), function and total, as K's text declares ceilFloat and
+#   floorFloat (domains.md:1610-1611), with the functional axioms kompile writes for a symbol declared
+#   total; constructors go and c of two arguments, K-shaped; and the one rewrite axiom
+#   go => c(ceil(3.5p11x2), floor(-3.5p11x2)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The format. p11x2 has 11 bits of precision and 2 of exponent (domains.md:1484-1490), so under IEEE
+#   754's bias the largest exponent is 1 and MAX is (2 - 2^-10) * 2 = 3.998046875, not an integer; 3.5 is a
+#   datum of it (7 * 2^-1).
+#   The values. ceilFloat(3.5p11x2) names 4 and floorFloat(-3.5p11x2) names -4 (domains.md:1583-1586;
+#   kk:t247-float-round-integral), integers past MAX, at or above the threshold MAX plus half a unit in its
+#   last place (3.9990234375): kk:t537-rat2float-nearest's point above-range (its (4), the double rounding
+#   of domains.md:1655-1658), readings overflow-to-infinity and nearest-finite, decided
+#   overflow-to-infinity (registry parameter rat2float-above-range): the infinity of the operand's sign.
+#   The one successor of go is final (kk:t06-final-configuration).
+#   The end per reading: under overflow-to-infinity {c(Infinityp11x2, -Infinityp11x2)}; under
+#   nearest-finite {c(3.998046875p11x2, -3.998046875p11x2)}. The strict end is open on t537.
+#   What kore.k answers: rule t537-above-range-overflow-to-infinity (FLOATSUP4), with no host call.
+#   What this control tells. Under t537-above-range-nearest-finite-taken kore.k gives MAX and -MAX,
+#   other values, so the control kills it by value.
+
+[inputs]
+DEF = { "$file" = "c4525-floatsup4-t537-integral-above-range.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4525-FLOATSUP4-T537-INTEGRAL-ABOVE-RANGE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp11x2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp11x2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
