@@ -868,8 +868,8 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
 /// ([`super::existence_basis`]), as at every declaration reading: where the one value rests on
 /// `functional{}()` alone, a strict run not granted kk:t397-functional-attribute-alone's
 /// `functional-axiom` stops at t397's point and asks nothing of t468. The totality `total` is
-/// read only at those two steps, where the answer depends on it (kk:t400's rule), never where
-/// the length is a value. The width is the result sort's, which no literal reaches, so a
+/// read here only at those two steps, where the answer depends on it (kk:t400's rule), not at
+/// the dispatch. The width is the result sort's, which no literal reaches, so a
 /// value rests on the reading `by-name` of kk:t800-mint-kore-width ([`super::mint::by_name`]).
 fn length_mint(
     arguments: &[Term],
