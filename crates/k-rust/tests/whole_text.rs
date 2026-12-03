@@ -1788,10 +1788,10 @@ fn measure_the_undecided_existence_equations() {
             let mut by_cause = std::collections::BTreeMap::<&str, usize>::new();
             for (sentence, cause) in &causes {
                 *by_cause.entry(cause.name()).or_default() += 1;
-                for line in cause_lines(cause) {
+                for line in cause_lines(&loaded, cause) {
                     obligations.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
-                for line in obligation_lines(cause) {
+                for line in obligation_lines(&loaded, cause) {
                     obligation_texts.push(format!("{name}\t{}\t{line}", sentence.sentence));
                 }
             }
@@ -1835,17 +1835,255 @@ fn measure_the_undecided_existence_equations() {
     }
 }
 
+#[test]
+#[ignore = "a diagnostic over one definition, run by hand"]
+fn trace_what_existence_decisions_rest_on() {
+    // A report of what the existence decision of each equation at the named heads rests on, on
+    // the loaded definition: its cause where not shown, the decision walk's applied ids and the
+    // theory each one is held in. It decides nothing.
+    //
+    // TRACE_DEFINITION=PATH:MODULE, TRACE_HEADS=symbol,..., TRACE_AXIOMS=id,... (described too,
+    // and marked among the applied ids), TRACE_OUT=file (else stdout only), TRACE_SENTENCES=1 to
+    // also list the existence sentences `read_sentences` finds at the heads.
+    let list = |name: &str| -> Vec<String> {
+        std::env::var(name)
+            .unwrap_or_default()
+            .split(',')
+            .filter(|item| !item.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    let definition = std::env::var("TRACE_DEFINITION").expect("TRACE_DEFINITION is PATH:MODULE");
+    let (path, module) = definition
+        .rsplit_once(':')
+        .expect("TRACE_DEFINITION is PATH:MODULE");
+    let heads = list("TRACE_HEADS");
+    let axioms = list("TRACE_AXIOMS");
+    let parsed = parse_definition(&fs::read_to_string(path).unwrap()).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, module).unwrap();
+    let mut out = Vec::new();
+    for head in &heads {
+        let rules: Vec<_> = loaded
+            .function_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| term_head(&rule.lhs) == *head)
+            .collect();
+        out.push(format!("head {head}: {} function equations", rules.len()));
+        for rule in rules {
+            let gives = loaded.equation_gives_a_value(rule);
+            let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+            out.push(format!(
+                "  equation {} priority {} gives_a_value {gives} not_shown {} applied {}",
+                rule.attributes.unique_id,
+                rule.attributes.priority,
+                cause.as_ref().map_or("-", ValueNotShown::name),
+                applied.len()
+            ));
+            if let Some(
+                ValueNotShown::UnhookedCeilEquation(id)
+                | ValueNotShown::SimplificationClaim(id)
+                | ValueNotShown::FunctionEquationEnsures(id)
+                | ValueNotShown::UnfoldingLoop(id)
+                | ValueNotShown::UnclassifiedAxiom(id),
+            ) = &cause
+            {
+                out.push(format!("    cause names {id}"));
+            }
+            for id in &applied {
+                out.push(format!(
+                    "    applied {id} theory [{}]{}",
+                    held_in(&loaded, id).join(", "),
+                    if axioms.contains(id) {
+                        " TRACE_AXIOM"
+                    } else {
+                        ""
+                    }
+                ));
+            }
+        }
+    }
+    let described = axioms.iter().cloned().chain(
+        [
+            "d74a5051d6c5db6f1cd82d246016e530a2c889e65ad1871d4ef3c794a0ebbfdb",
+            "4f1df0fcbe5672da3e37bad79f0a8a2e8ac5474f49364d679a98e61b384a27ab",
+        ]
+        .map(str::to_owned),
+    );
+    for id in described {
+        let theories = held_in(&loaded, &id);
+        out.push(format!(
+            "axiom {id}: {}",
+            if theories.is_empty() {
+                "absent from every theory".to_owned()
+            } else {
+                format!("theory [{}]", theories.join(", "))
+            }
+        ));
+        // The written axioms by this id, by declaring module, whether or not a theory holds them.
+        let wanted = id.as_str();
+        let written: Vec<&str> = parsed
+            .modules
+            .iter()
+            .flat_map(|module| {
+                module
+                    .sentences
+                    .iter()
+                    .filter_map(move |sentence| match sentence {
+                        Sentence::Axiom { attributes, .. }
+                            if attribute_string(attributes, "UNIQUE'Unds'ID") == Some(wanted) =>
+                        {
+                            Some(module.name.as_str())
+                        }
+                        _ => None,
+                    })
+            })
+            .collect();
+        out.push(format!("    written in [{}]", written.join(", ")));
+        for (head, origin) in axiom_heads_and_origins(&loaded, &id) {
+            out.push(format!(
+                "    head {head} source {} location {}",
+                origin.source.as_deref().unwrap_or("-"),
+                origin.location.as_deref().unwrap_or("-")
+            ));
+        }
+    }
+    if std::env::var_os("TRACE_SENTENCES").is_some() {
+        let sentences = read_sentences(&parsed, module, &loaded);
+        for (verdict, form, sentence) in sentences
+            .decided_false
+            .iter()
+            .map(|found| ("false", found.form, found.sentence.as_str()))
+            .chain(
+                sentences
+                    .undecided
+                    .iter()
+                    .map(|found| ("undecided", found.form, found.sentence.as_str())),
+            )
+        {
+            if form == UndecidedForm::ExistenceNoValue
+                && heads
+                    .iter()
+                    .any(|head| sentence.ends_with(&format!(" at {head}")))
+            {
+                out.push(format!("sentence {verdict}: {sentence}"));
+            }
+        }
+    }
+    out.push(String::new());
+    let text = out.join("\n");
+    print!("{text}");
+    if let Ok(path) = std::env::var("TRACE_OUT") {
+        fs::write(path, text).unwrap();
+    }
+}
+
+/// The theories of `loaded` that hold an equation by the id `id`, named as
+/// `applied_beyond_axioms` tells them apart: a ceil equation at a hooked or an unhooked symbol,
+/// a function equation with or without an `ensures`, a simplification of terms or of predicates.
+fn held_in(loaded: &BackendDefinition, id: &str) -> Vec<String> {
+    use k_rust::k_rust_backend::rule::Predicate;
+    use k_rust::k_rust_backend::term::TermKind;
+    let in_theory = |theory: &k_rust::k_rust_backend::rule::Theory| {
+        theory
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let mut held = Vec::new();
+    for rule in in_theory(loaded.ceil_theory()) {
+        let hooked = matches!(
+            rule.lhs.kind(),
+            TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
+        );
+        held.push(
+            if hooked {
+                "hooked ceil"
+            } else {
+                "unhooked ceil"
+            }
+            .to_owned(),
+        );
+    }
+    for rule in in_theory(loaded.function_theory()) {
+        let ensures = rule
+            .ensures
+            .iter()
+            .any(|ensured| *ensured != Predicate::True);
+        held.push(
+            if ensures {
+                "function eq with ensures"
+            } else {
+                "function eq"
+            }
+            .to_owned(),
+        );
+    }
+    for _ in in_theory(loaded.simplification_theory()) {
+        held.push("simplification".to_owned());
+    }
+    for _ in loaded
+        .predicate_simplification_theory()
+        .values()
+        .flatten()
+        .filter(|rule| rule.attributes.unique_id == id)
+    {
+        held.push("predicate simplification".to_owned());
+    }
+    held
+}
+
+/// Each equation of `loaded`'s theories by the id `id`: its left side's head and each axiom
+/// sentence it was internalized from.
+fn axiom_heads_and_origins(
+    loaded: &BackendDefinition,
+    id: &str,
+) -> Vec<(String, k_rust::k_rust_backend::rule::RuleOrigin)> {
+    let mut found = Vec::new();
+    for theory in [
+        loaded.ceil_theory(),
+        loaded.function_theory(),
+        loaded.simplification_theory(),
+    ] {
+        for rule in theory
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+        {
+            for origin in &rule.attributes.origins {
+                found.push((term_head(&rule.lhs), origin.clone()));
+            }
+        }
+    }
+    for rule in loaded
+        .predicate_simplification_theory()
+        .values()
+        .flatten()
+        .filter(|rule| rule.attributes.unique_id == id)
+    {
+        for origin in &rule.attributes.origins {
+            found.push(("predicate".to_owned(), origin.clone()));
+        }
+    }
+    found
+}
+
 /// The lines `EXISTENCE_OBLIGATIONS` writes of one cause: one per obligation left, as
 /// [`cause_lines`] writes it followed by its outermost shape ([`obligation_shape`]) and the
 /// obligation itself, printed as a KORE pattern by
 /// k-rust's printer (at the sort `SortKItem{}`, a predicate holding at every sort alike). Kept
 /// apart from `EXISTENCE_CAUSES`, whose rows are counted by `sort | uniq`.
-fn obligation_lines(cause: &ValueNotShown) -> Vec<String> {
+fn obligation_lines(loaded: &BackendDefinition, cause: &ValueNotShown) -> Vec<String> {
     let ValueNotShown::Owed(owed) = cause else {
         return Vec::new();
     };
     let sort = k_rust::k_rust_backend::term::Sort::simple("SortKItem");
-    cause_lines(cause)
+    cause_lines(loaded, cause)
         .into_iter()
         .zip(owed.iter())
         .map(|(line, owed)| {
@@ -1895,8 +2133,16 @@ fn term_head(term: &k_rust::k_rust_backend::term::Term) -> String {
 
 /// The lines `EXISTENCE_CAUSES` writes of one cause (tab-separated: cause, owing symbol, its
 /// hook, what the `requires` states): one per obligation left where obligations are left, else
-/// one naming the cause.
-fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
+/// one naming the cause; a cause naming an equation names its id, the theories of `loaded`
+/// holding it and its head ([`equation_place`]) in the last column.
+fn cause_lines(loaded: &BackendDefinition, cause: &ValueNotShown) -> Vec<String> {
+    if let Some(id) = cause.equation_id() {
+        return vec![format!(
+            "{}\t-\t-\t{id} {}",
+            cause.name(),
+            equation_place(loaded, id)
+        )];
+    }
     match cause {
         ValueNotShown::Owed(owed) => owed
             .iter()
@@ -1908,9 +2154,6 @@ fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
                 format!("owed\t{symbol}\t{hook}\t{}", owed.requires.name())
             })
             .collect(),
-        ValueNotShown::UnhookedCeilEquation(id) => {
-            vec![format!("{}\t-\t-\t{id}", cause.name())]
-        }
         ValueNotShown::AnsweredOpenPoint(readings) | ValueNotShown::RestedOnReading(readings) => {
             let readings: Vec<String> = readings
                 .iter()
@@ -1924,6 +2167,45 @@ fn cause_lines(cause: &ValueNotShown) -> Vec<String> {
             vec![format!("{}\t-\t-\t{readings}", cause.name())]
         }
         other => vec![format!("{}\t-\t-\t-", other.name())],
+    }
+}
+
+/// The theories of `loaded` holding an equation by the id `id`, each with the head of its left
+/// side, comma-separated (`function:firstAt`), or `none`.
+fn equation_place(loaded: &BackendDefinition, id: &str) -> String {
+    use k_rust::k_rust_backend::term::TermKind;
+    let mut places = Vec::new();
+    for (theory, rules) in [
+        ("function", loaded.function_theory()),
+        ("simplification", loaded.simplification_theory()),
+        ("ceil", loaded.ceil_theory()),
+    ] {
+        for rule in rules
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .filter(|rule| rule.attributes.unique_id == id)
+        {
+            let head = match rule.lhs.kind() {
+                TermKind::Application { symbol, .. } => symbol.name.to_string(),
+                _ => "-".to_owned(),
+            };
+            places.push(format!("{theory}:{head}"));
+        }
+    }
+    if loaded
+        .predicate_simplification_theory()
+        .values()
+        .flatten()
+        .any(|rule| rule.attributes.unique_id == id)
+    {
+        places.push("predicate-simplification".to_owned());
+    }
+    places.dedup();
+    if places.is_empty() {
+        "none".to_owned()
+    } else {
+        places.join(",")
     }
 }
 

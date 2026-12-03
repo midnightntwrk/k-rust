@@ -1860,6 +1860,11 @@ pub(crate) struct AnywhereRelated {
         Vec<Vec<crate::term::head::ArgumentRoots>>,
         crate::term::ValueReadings,
     )>,
+    /// The constructors whose at most one value the other pairs' bindings rest on, a variable
+    /// written twice being bound twice to one term holding them (`Matcher::bind`): a decision
+    /// built from `substitution` asks their reading ([`missing_constructor_one_value`]), as a
+    /// success does.
+    pub(crate) shared: Vec<std::sync::Arc<crate::term::Symbol>>,
 }
 
 /// A concluded match ([`Matcher::conclude`]) with the overloaded decomposition a success rests
@@ -2391,6 +2396,13 @@ impl<'a> Matcher<'a> {
     /// free-constructor decomposition above the pair on a written or reading-free ground. `None`
     /// anywhere else, and where the pair is not an anywhere pair in one bounded class whose
     /// closure is known (`head::anywhere_related_forms`).
+    ///
+    /// A variable the pattern writes twice, bound twice to one term whose constructors' at most
+    /// one value rests on kk:t400-ctor-functional's `one-value` (`constructor_shared`), does not
+    /// keep the related instances from being read: the instances are built from those bindings,
+    /// so a decision that rests on them rests on that one value too, and the constructors are
+    /// carried along for the decision to ask (`AnywhereRelated::shared`), as a success asks them
+    /// once the match is otherwise settled (ruling a8, which sites ask t400 (3)).
     fn anywhere_related(&self, result: &Result<(), FailReason>) -> Option<AnywhereRelated> {
         let [(pattern, subject)] = self.unvalued_pairs.as_slice() else {
             return None;
@@ -2411,8 +2423,7 @@ impl<'a> Matcher<'a> {
             && !self.unstated_clash
             && self.anywhere_clash.is_none()
             && self.split_writings.is_none()
-            && !self.hookless_shared
-            && self.constructor_shared.is_empty();
+            && !self.hookless_shared;
         if !settled {
             return None;
         }
@@ -2439,6 +2450,7 @@ impl<'a> Matcher<'a> {
             pattern: pattern.clone(),
             forms,
             narrowed,
+            shared: self.constructor_shared.clone(),
         })
     }
 
@@ -3142,6 +3154,17 @@ impl<'a> Matcher<'a> {
         if let Some((lifted_pattern, lifted_subject, covered)) =
             self.resolve_overloads(&pattern, &subject)
         {
+            // Two injections into one sort from sources with no common lower sort are apart by
+            // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
+            // element is in both, whatever their operands, so the pair is refuted by its sorts
+            // alone, as [`Self::match_differing_injections`] refutes it, before the lift is
+            // matched: neither the lift's match nor its refutation, nor any reading either would
+            // ask, bears on it ([`Self::injections_apart_by_sorts`]). Past a tentative
+            // decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]), and
+            // the pair is left to the lift as before.
+            if !self.tentative_arguments && self.injections_apart_by_sorts(&pattern, &subject) {
+                return Err(FailReason::DifferentSorts(pattern, subject));
+            }
             // The lift is the overload equations' own statement, so a match of the lifted pair is
             // one in every reading of kk:t407-overload-uncovered. Its refutation separates two
             // productions of the family at the arguments the subject reduces to, which the more
@@ -3150,17 +3173,11 @@ impl<'a> Matcher<'a> {
             // a tentative decomposition a refutation refutes nothing
             // ([`Matcher::tentative_arguments`]), so no answer rests on the separation and the
             // reading is not consulted.
-            //
-            // Two injections into one sort from sources with no common lower sort are apart by
-            // kk:t401-inj-ctor-distinct (settled), its (2) as [ruling.kore] (6) reads it: no
-            // element is in both, whatever their operands, so the refutation rests on no reading
-            // of the family's and asks none ([`Self::injections_apart_by_sorts`]).
             if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
                 return if !self.tentative_arguments
-                    && (self.injections_apart_by_sorts(&pattern, &subject)
-                        || crate::open_point::separates_overload_family(meet_closed))
+                    && crate::open_point::separates_overload_family(meet_closed)
                 {
                     Err(reason)
                 } else {

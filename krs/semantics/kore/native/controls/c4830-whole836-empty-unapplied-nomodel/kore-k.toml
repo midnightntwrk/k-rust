@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4830-whole836-empty-unapplied-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4830-whole836-empty-unapplied-nomodel.kore): one sort S; constants
+#   a, d and s and the unary function symbol f (:5-8), no other attribute. One-value sentences of a, d and
+#   s (:9-11); s and d written apart (:12); f's one-value sentence at every argument (:14); f's one
+#   equation axiom (:16), f(X0) = \and(\bottom, \top) where X0 is in a, unmarked, so of number 50 and with
+#   no sibling (kk:t12-eq-priority-owise [ruling.kore]); one rewrite axiom r, s => d (:18). The start is
+#   s. No run applies f: d is named by no rule's left side, and no sentence but :16 applies f.
+#   Every written axiom is a sentence of the theory and holds at every valuation, reached or not
+#   (k-rust-a8's ruling 1 of 2026-12-04: the whole-text rule holds of each text and every run, not of
+#   the path a run takes). The theory has no model:
+#   - a has exactly one element u (:9). :16's premise holds at X0 = u, and no equation of a smaller
+#     number restricts it, so :16 states f at u to be the set its right side denotes; \bottom's \and with
+#     \top denotes the empty set by its own form (kk:t128-eq-rhs-bottom), so f(u) is empty.
+#   - :14 gives f at every argument exactly one element, so f(u) has one.
+#   No set is both empty and one element: kk:t836-written-facts-no-denotation's clause (c), reason (6)
+#   (an equation that applies stating the application to denote nothing, beside a written one-value
+#   sentence). No reading adds a model to written sentences that have none, so the end is no model
+#   whatever the start and the route, the rewrite axiom r included (kk:t02-step-successors
+#   [ruling.kore] (3): a rewrite axiom never gives a model): nomodel(kk:t836-written-facts-no-denotation).
+#   No open point bears: the one value is written (:14), not read of functional{}() (kk:t397 is not
+#   reached), and :16's number is unmarked.
+#   What this control kills. kore.k before WHOLE836 read the (c) form only where the run applies f
+#   (emptyAt, rule t836-empty-beside-written-one-value); here no run applies f, and kore.k answered the
+#   value d (WORSEUNION3's c9-bare answered done({a}) on the same form). The whole-text check (kore.k
+#   section 5, w836Ids in wholeNoModel) evaluates f at :16's point a before the start; dropped (mutation
+#   whole836-check-dropped), the run answers the value d against this no model.
+
+[inputs]
+DEF = { "$file" = "c4830-whole836-empty-unapplied-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4830-WHOLE836-EMPTY-UNAPPLIED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

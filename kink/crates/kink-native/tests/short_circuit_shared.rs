@@ -419,9 +419,13 @@ fn an_inherited_witness_does_not_originate() {
 /// B4: a definition importing the builtin modules (`DOMAINS`, `BYTES`, `FLOAT`, `ARRAY`,
 /// `RANGEMAP`, `K-REFLECTION`, `STRING-BUFFER`) with one constructor and no rule of its own has
 /// no rewrite rule that depends on the reading, so a lint that reports a rule whose chain no
-/// author outside the prelude wrote reports nothing on the pinned prelude; the one equation that
-/// does is `isInfinite`'s, whose `orBool` skips a comparison with `maxValueFloat`, a partial
-/// function, so a sentence that applies `isInfinite` depends on the reading through it.
+/// author outside the prelude wrote reports nothing on the pinned prelude; nor does any equation.
+/// `isInfinite`'s did until HOOKDOMAIN (k-rust 1a8f6ce43c): its `orBool` skips
+/// `F <Float --Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))`, whose comparison's
+/// definedness was open. The host hook-domain table now states each float comparison a Bool at
+/// every pair of floats (kk:t144-float-comparisons), and the same `maxValueFloat` application is
+/// in the operand `orBool` always evaluates, so what the skipped operand owes is owed anyway: the
+/// short circuit skips nothing a reading could decide.
 #[test]
 fn the_prelude_has_no_reading_dependent_rule() {
     on_a_big_stack(|| {
@@ -433,7 +437,7 @@ fn the_prelude_has_no_reading_dependent_rule() {
                     .iter()
                     .map(|reading| reading.head.as_str())
                     .collect::<Vec<_>>(),
-                ["LblisInfinite'LParUndsRParUnds'FLOAT'Unds'Bool'Unds'Float"]
+                Vec::<&str>::new()
             );
         });
     });
