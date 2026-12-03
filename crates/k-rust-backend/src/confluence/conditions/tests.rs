@@ -661,6 +661,12 @@ const INTEGER_ELEMENT_DEFINITION: &str = r#"
   axiom{R} \exists{R}(Result:SortInt{}, \equals{SortInt{}, R}(q{}(A:SortP{}), Result:SortInt{}))
       [functional{}()]
   symbol fa{}(SortP{}) : SortInt{} [function{}(), functional{}()]
+  symbol h{}(SortInt{}) : SortInt{} [function{}(), total{}()]
+  axiom{R} \exists{R}(Result:SortInt{}, \equals{SortInt{}, R}(h{}(A:SortInt{}), Result:SortInt{}))
+      [functional{}()]
+  hooked-symbol mulInt{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.mul")]
+  axiom{R} \exists{R}(Result:SortInt{},
+      \equals{SortInt{}, R}(mulInt{}(A:SortInt{}, B:SortInt{}), Result:SortInt{})) [functional{}()]
   hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.lt")]
   axiom{R} \exists{R}(Result:SortBool{},
       \equals{SortBool{}, R}(ltInt{}(A:SortInt{}, B:SortInt{}), Result:SortBool{})) [functional{}()]
@@ -898,8 +904,10 @@ fn functional_axiom_definedness_is_asked_only_where_a_refutation_rests_on_it() {
 /// `f(c)` and `q(c)`, both defined (`ceil_free`) and at most one element only under
 /// kk:t400-ctor-functional's `one-value`, the check withholding it does not refute and a
 /// default scope refutes recording it; over `p(X)` and `p(Z)`, possibly empty, no mode refutes.
-/// The bounds read `\equals(K, 5)` the same way: beside `K <Int 3` required true (which holds of
-/// every element, so it is read as it is) the check refutes at `X` and not at `f(c)`.
+/// `\equals(K, 5)` beside `K <Int 3` required true (which holds of every element, so it is read
+/// as it is) is refuted at `X` and at `f(c)` alike, asking nothing: `\equals(K, 5)` holds only
+/// where `K` is `{5}`, so `K` is one element wherever the conjunction holds (a8 2026-12-03,
+/// singleton-forcing equalities; before, `f(c)` was asked kk:t400's `one-value`).
 #[test]
 fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
     use crate::open_point::{ReadingMode, ReadingScope};
@@ -932,7 +940,7 @@ fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
         &shifted("q{}(X:SortP{})", "q{}(Z:SortP{})")
     ));
     assert!(contradictory(d, &pinned("X:SortInt{}")));
-    assert!(!contradictory(d, &pinned("f{}(c{}())")));
+    assert!(contradictory(d, &pinned("f{}(c{}())")));
     assert!(check.readings().is_empty());
     assert_eq!(check.opened(), None);
     drop(check);
@@ -942,12 +950,65 @@ fn a_positive_equals_is_read_as_one_valuation_only_over_exactly_one_element() {
         &shifted("p{}(X:SortP{})", "p{}(Z:SortP{})")
     ));
     assert!(contradictory(d, &shifted("X:SortInt{}", "Y:SortInt{}")));
+    assert!(contradictory(d, &pinned("f{}(c{}())")));
     assert!(scope.readings().is_empty());
     drop(scope);
-    for conjuncts in [shifted("f{}(c{}())", "q{}(c{}())"), pinned("f{}(c{}())")] {
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &shifted("f{}(c{}())", "q{}(c{}())")));
+    assert_eq!(scope.readings(), [crate::open_point::ONE_VALUE]);
+}
+
+/// A positive `\equals(t, c)`, `c` an integer literal, holds only where `t` is `{c}`; an atom
+/// entering `t` with a nonzero coefficient through `+Int` is then one element too (a sum of
+/// nonempty sets is a singleton only if each summand is), in every conjunct (a8 2026-12-03,
+/// singleton-forcing equalities). `\equals(f(c) +Int 1, 5)` beside `f(c) <Int 3` is refuted
+/// asking nothing, though `f(c)`'s at most one element otherwise rests on kk:t400's
+/// `one-value`. Beside `\not(f(c) <Int 5)` and `f(c) <Int 3`, which refute only where `f(c)` is
+/// one element, `\equals(f(c) +Int 1, 2)` (consistent with `f(c) <Int 3`) makes the check refute
+/// asking nothing; the causes, each a contrast differing in the equality alone: through
+/// `*Int 0` (`\equals(f(c) *Int 0, 0)` holds of any nonempty `f(c)`) or under a function symbol
+/// (`\equals(h(f(c)), 2)` makes `h(f(c))` one element, not `f(c)`) the check does not refute
+/// and a default scope refutes recording `one-value`.
+#[test]
+fn a_positive_equals_with_a_literal_forces_its_summands_to_one_element() {
+    use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+    let syntax = parse_definition(INTEGER_ELEMENT_DEFINITION).expect("the definition parses");
+    let d = &BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let key = "f{}(c{}())";
+    let equals =
+        |left: String, right: &str| Predicate::Equals(term(d, &left), term(d, &int(right)));
+    let shifted = || equals(format!("addInt{{}}({key}, {})", int("1")), "5");
+    let bounded = vec![shifted(), required(d, "ltInt", key, &int("3"), true)];
+    let beside = |equality: Predicate| {
+        vec![
+            equality,
+            not_required(d, "ltInt", key, &int("5")),
+            required(d, "ltInt", key, &int("3"), true),
+        ]
+    };
+    let forcing = || equals(format!("addInt{{}}({key}, {})", int("1")), "2");
+    let unforced = [
+        equals(format!("mulInt{{}}({key}, {})", int("0")), "0"),
+        equals(format!("h{{}}({key})"), "2"),
+    ];
+    let check = ReadingScope::withholding_outside_runs();
+    assert!(contradictory(d, &bounded));
+    assert!(contradictory(d, &beside(forcing())));
+    for equality in &unforced {
+        assert!(!contradictory(d, &beside(equality.clone())), "{equality:?}");
+    }
+    assert!(check.readings().is_empty());
+    assert_eq!(check.opened(), None);
+    drop(check);
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(contradictory(d, &bounded));
+    assert!(contradictory(d, &beside(forcing())));
+    assert!(scope.readings().is_empty());
+    drop(scope);
+    for equality in unforced {
         let scope = ReadingScope::enter(ReadingMode::Default);
-        assert!(contradictory(d, &conjuncts));
-        assert_eq!(scope.readings(), [crate::open_point::ONE_VALUE]);
+        assert!(contradictory(d, &beside(equality.clone())), "{equality:?}");
+        assert_eq!(scope.readings(), [ONE_VALUE], "{equality:?}");
     }
 }
 

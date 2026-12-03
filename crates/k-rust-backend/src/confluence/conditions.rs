@@ -78,7 +78,11 @@
 //!   pointwise, so `\equals(A +Int 1, B)` beside `\equals(B, A)` holds where `A` and `B` are all
 //!   of Int, or both empty. Its form is read, as a `\not` is, only where every atom on both
 //!   sides has exactly one element (at most one asked last, below, and defined as above), in the
-//!   bounds too. The equality classes below and the substitution of an element variable
+//!   bounds too. An atom a positive `\equals(t, c)` forces to one element, `c` an integer literal
+//!   or an element variable and the atom entering `t` with a nonzero coefficient through `+Int`,
+//!   `-Int` and `*Int` by a literal, needs no such test in any conjunct ([`one_element_atoms`]):
+//!   `t` is then `{c}`, and a sum of nonempty sets is a singleton only if each summand is. The
+//!   equality classes below and the substitution of an element variable
 //!   (`\equals(X, t)`, `X` one element, so `t` is that element) read it as set equality and need
 //!   no element. Two variables the closure forces equal are an equality the join may apply. The
 //!   bounds above are the special case of one atom; they are kept for their excluded points;
@@ -1784,6 +1788,8 @@ fn integer_bounds_empty(
     conjuncts: &[Predicate],
     admit: Admit<'_>,
 ) -> bool {
+    let forced = one_element_atoms(definition, conjuncts);
+    let admit = |key: &Term| forced.contains(key) || admit(key);
     let mut constraints = FxHashMap::<Term, (bool, Vec<(Relation, BigInt)>)>::default();
     for conjunct in conjuncts {
         let Some((key, relation, value, shows_defined)) = integer_constraint(definition, conjunct)
@@ -1829,6 +1835,50 @@ fn reads_one_valuation(definition: &BackendDefinition, conjunct: &Predicate) -> 
         }
         _ => false,
     }
+}
+
+/// The integer atoms that denote exactly one element on every valuation where the conjuncts
+/// hold, so that the integer readers read a statement about them as one valuation asking
+/// nothing (a8 2026-12-03, singleton-forcing equalities). A positive ML `\equals(t, c)`, `c` an
+/// integer literal or an element variable (one element in every valuation), holds exactly where
+/// `t` denotes the one element `c` does: `\equals` is equality of the sets its sides denote, and
+/// it is two-valued, true or false of a valuation as a whole. `t` a singleton does not make each
+/// atom of `t` one: application is pointwise, so `A *Int 0` is `{0}` for any nonempty `A`. It
+/// carries over to an atom only through `+Int`, `-Int` and `*Int` by a nonzero literal: a sum
+/// of nonempty sets of integers is a singleton only if each summand is (two elements of one
+/// summand give two sums), and multiplication by a nonzero integer is injective. These are the
+/// atoms of `t`'s linear form ([`linear`]) with a nonzero coefficient, for a net nonzero
+/// coefficient comes from some occurrence entering `t` through those operations alone; an atom
+/// whose coefficients cancel (`A -Int A`) is left out, which only asks more. An atom under any
+/// other operation (`*Int` of two atoms, `/Int`, `%Int`, a function symbol) is not reached: the
+/// atom read is the whole application, and its operands are asked as before. Never a `\not`:
+/// `\not(\equals(t, c))` holds of every `t` other than `{c}`, a set of several elements
+/// included. Not a Boolean literal (`\equals(b, true)`): the integer readers read its term as
+/// it is ([`reads_one_valuation`]).
+fn one_element_atoms(definition: &BackendDefinition, conjuncts: &[Predicate]) -> BTreeSet<Term> {
+    let is_int = |term: &Term| definition.domain_kind(&term.sort()) == Some(DomainKind::Int);
+    let one_element = |term: &Term| {
+        integer(definition, term).is_some()
+            || matches!(
+                term.kind(),
+                TermKind::Variable(variable) if variable.kind == crate::term::VariableKind::Element
+            )
+    };
+    let mut atoms = BTreeSet::new();
+    for conjunct in conjuncts {
+        let Predicate::Equals(left, right) = conjunct else {
+            continue;
+        };
+        if !reads_one_valuation(definition, conjunct) || !is_int(left) || !is_int(right) {
+            continue;
+        }
+        for (side, other) in [(left, right), (right, left)] {
+            if one_element(other) {
+                atoms.extend(linear(definition, side).atoms.into_keys());
+            }
+        }
+    }
+    atoms
 }
 
 /// A linear integer form `constant + Σ coefficient · atom` over atoms, the maximal subterms of
@@ -2032,12 +2082,17 @@ impl Differences {
         conjuncts: &[Predicate],
         admit: Admit<'_>,
     ) -> Option<Self> {
+        let forced = one_element_atoms(definition, conjuncts);
         let constraints = conjuncts
             .iter()
             .filter_map(|conjunct| {
                 let constraint = linear_constraint(definition, conjunct)?;
                 let read = !reads_one_valuation(definition, conjunct)
-                    || constraint.0.mentioned.iter().all(admit);
+                    || constraint
+                        .0
+                        .mentioned
+                        .iter()
+                        .all(|atom| forced.contains(atom) || admit(atom));
                 read.then_some(constraint)
             })
             .collect::<Vec<_>>();
