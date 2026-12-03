@@ -237,7 +237,7 @@ fn written(definition: &BackendDefinition, hook: &str) -> Vec<std::sync::Arc<Rew
         .map(|(index, sort)| format!("Z{index}:{sort}{{}}"))
         .collect::<Vec<_>>();
     let lhs = term(definition, &application(definition, hook, &variables));
-    match hooks::meaning(&HookSymbols::of(definition), hook, &lhs, None) {
+    match hooks::meaning(&HookSymbols::of(definition), hook, &lhs, None, &[]) {
         Meaning::Built(rules) => rules,
         Meaning::Unwritten => panic!("{hook} has no written meaning"),
         Meaning::Unbuildable => panic!("{hook}'s written meaning cannot be built in the prelude"),
