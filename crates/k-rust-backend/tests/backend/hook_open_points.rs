@@ -8291,6 +8291,56 @@ mod set_overlap_readings {
     /// other field of the result is the field of the run without `matchStates`.
     #[test]
     fn a_chain_completes_at_a_written_state_under_its_count_and_at_a_started_one_under_none() {
+        chain_through_a_written_end(
+            "I",
+            &[super::END_COUNT],
+            OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.into(),
+        );
+    }
+
+    /// A path to a functional end: `holdF(S, L)` steps through `hold-f` to `dropF(S)`, a constructor
+    /// written `functional{}()`.
+    const FUNCTIONAL_END: &str = r#"
+  symbol holdF{}(SortISet{}, SortList{}) : SortC{} [constructor{}()]
+  symbol dropF{}(SortISet{}) : SortC{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(holdF{}(S:SortISet{}, L:SortList{}), \top{SortC{}}()),
+    dropF{}(S:SortISet{})) [label{}("hold-f")]
+"#;
+
+    /// [`a_chain_completes_at_a_written_state_under_its_count_and_at_a_started_one_under_none`]
+    /// at [`FUNCTIONAL_END`]'s path from `holdF({1, 2, 3}, .List)` to `dropF({1, 2, 3})`, with
+    /// the chain `holdF(S, L)` then `dropF(S)`. `dropF` is written `functional{}()`, so how many
+    /// elements `dropF({1, 2, 3})` denotes rests on the pair, kk:t400-ctor-functional's
+    /// `one-value` or kk:t397's `functional-axiom`, either sufficing (ruling a8, 2026-12-02: the
+    /// pair comes from the symbol): a default run's completion lists both readings, as the end
+    /// records them; a strict run's takes neither, its end carrying both points together on its
+    /// bound, and the completion is undecided at the last step. The contrast at the unwritten
+    /// start `dropF({1, 2, 3})` completes under no reading in both modes (T400-BOUND).
+    #[test]
+    fn a_chain_completing_at_a_written_functional_constructor_rests_on_the_pair() {
+        chain_through_a_written_end(
+            "F",
+            &[
+                super::END_COUNT,
+                ("functional-attribute-meaning", "functional-axiom"),
+            ],
+            k_rust_backend::open_point::OpenPoints::of([
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            ])
+            .expect("two points"),
+        );
+    }
+
+    /// The chain pins above, at the path from `hold<suffix>({1, 2, 3}, .List)` to
+    /// `drop<suffix>({1, 2, 3})`, whose end's count a default run records as `counted` and a
+    /// strict run's bound leaves open at `open`.
+    fn chain_through_a_written_end(
+        suffix: &str,
+        counted: &[(&'static str, &'static str)],
+        open: k_rust_backend::open_point::OpenPoints,
+    ) {
         use k_rust_backend::rewrite::{
             ChainMatches, ChainOptions, ChainPart, ChainStep, HaltReason, IndeterminateReason,
             StateMatchOptions, UndecidedMatchReason,
@@ -8298,7 +8348,8 @@ mod set_overlap_readings {
         use k_rust_backend::term::{Sort, Variable};
 
         let definition = {
-            let source = format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\nendmodule []\n");
+            let source =
+                format!("[]\nmodule MAIN\n{SETS}\n{FROM_END}\n{FUNCTIONAL_END}\nendmodule []\n");
             let syntax =
                 with_constructor_axioms(parse_definition(&source).expect("the definition parses"));
             BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
@@ -8313,8 +8364,8 @@ mod set_overlap_readings {
             int(2),
             int(3)
         );
-        let held = format!("holdI{{}}({set}, listUnit{{}}())");
-        let dropped = format!("dropI{{}}({set})");
+        let held = format!("hold{suffix}{{}}({set}, listUnit{{}}())");
+        let dropped = format!("drop{suffix}{{}}({set})");
         let shared = Variable::new("S", Sort::simple("SortISet"));
         let step = |target: &str, imports: bool| ChainStep {
             target: pattern(target),
@@ -8330,7 +8381,7 @@ mod set_overlap_readings {
             },
             unless: None,
         };
-        let dropping = "dropI{}(S:SortISet{})";
+        let dropping = &format!("drop{suffix}{{}}(S:SortISet{{}})");
         // The run from `start` to `depth` in `mode`, and its chain matches against `first` then
         // `dropI(S)`, after checking that the rest of its result is the result without
         // `matchStates`.
@@ -8394,7 +8445,7 @@ mod set_overlap_readings {
                 listed(&completion.readings),
             )
         };
-        let holding = "holdI{}(S:SortISet{}, L:SortList{})";
+        let holding = &format!("hold{suffix}{{}}(S:SortISet{{}}, L:SortList{{}})");
 
         // Default: the end records the count, and the completion lists it.
         let (result, found) = run(&held, holding, 1, ReadingMode::Default);
@@ -8403,11 +8454,11 @@ mod set_overlap_readings {
             [(
                 printed(&definition, &dropped),
                 vec![],
-                vec![super::END_COUNT],
+                counted.to_vec(),
                 None
             )]
         );
-        assert_eq!(witness(&found), (vec![0, 1], vec![super::END_COUNT]));
+        assert_eq!(witness(&found), (vec![0, 1], counted.to_vec()));
 
         // Strict: the bound carries the open point, and the completion is undecided at the last
         // step, with the shared value.
@@ -8419,7 +8470,7 @@ mod set_overlap_readings {
             leaf.halt_reason,
             HaltReason::DepthBound {
                 open: Some(IndeterminateReason::OpenPoint { points, .. })
-            } if points == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            } if points == open
         ));
         assert!(found.first_clean_completion.is_none() && found.first_dirty_completion.is_none());
         let [entry] = found.undecided.as_slice() else {

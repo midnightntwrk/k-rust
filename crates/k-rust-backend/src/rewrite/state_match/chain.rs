@@ -1842,14 +1842,15 @@ mod tests {
                 ..Default::default()
             })
         };
-        let (one_value, either) = (owed(false), owed(true));
+        // Two counts asking equal readings, from distinct steps.
+        let (one_value, again, either) = (owed(false), owed(false), owed(true));
         let key = |progress, diagnostics, owed| chain.merge_key(Some(progress), diagnostics, owed);
         assert_eq!(key(&started, &clean, None), key(&started, &clean, None));
         assert_ne!(key(&started, &clean, None), key(&empty, &clean, None));
         assert_ne!(key(&started, &clean, None), key(&started, &dirty, None));
         assert_eq!(
             key(&started, &clean, Some(&one_value)),
-            key(&started, &clean, Some(&owed(false)))
+            key(&started, &clean, Some(&again))
         );
         assert_ne!(
             key(&started, &clean, None),
