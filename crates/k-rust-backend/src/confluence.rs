@@ -3086,7 +3086,13 @@ fn check_pass(
             RuleRhs::Term(term) => Some(term),
             _ => None,
         };
-        match hooks::meaning(&hook_symbols, &hook, &equation.rule.lhs, rhs) {
+        match hooks::meaning(
+            &hook_symbols,
+            &hook,
+            &equation.rule.lhs,
+            rhs,
+            equation.rule.requires.iter(),
+        ) {
             hooks::Meaning::Built(rules) => meanings.push((position, hook, rules)),
             hooks::Meaning::Unwritten | hooks::Meaning::Unbuildable => {
                 hook_census.unmodelled += 1;

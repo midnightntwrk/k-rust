@@ -6756,10 +6756,13 @@ module KORE-NATIVE
   rule wtSenNot(false, false) => SetItem(wtOtherUnread)
   rule [a8-wholetext-nojunk-base]: wtNjA(false, _, _, _, _) => SetItem(ticketWtNjBase())
   rule wtNjA(true, Fa, All, Pf, P) => wtNjB(wtCountOk(Fa, Pf, All), Fa, All, Pf, P)
-  rule [a8-wholetext-nojunk-count]: wtNjB(false, _, _, _, _) => SetItem(ticketWtNjCount())
+  // A failed COUNT, READS or ALONE is tried once more over several sorts at once (wtMulti, MULTISORT,
+  // below): where that passes, the sentence is consistent by form; elsewhere the single-sort ticket stands.
+  rule [a8-wholetext-nojunk-count]: wtNjB(false, Fa:Facts, All:List, Pf:KorePattern, _) => wtMultiOr(wtMulti(Fa, All, Pf), SetItem(ticketWtNjCount()))
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, Pf, P)
-    => wtNjC(njReadsAtA(Fu, At, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All),
-             wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, wtNjSort(Pf), All)
+    => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, Pf, wtAdm(facts(Fu, Di, In, At, Sy), Pf), All),
+                          wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, wtNjSort(Pf), P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, wtNjSort(Pf), All),
+                    facts(Fu, Di, In, At, Sy), All, Pf)
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
@@ -7411,6 +7414,320 @@ module KORE-NATIVE
   rule wtFlatL(S:KoreSort, ListItem(\or { S2:KoreSort } ( Es:KorePatterns )) L) => wtFlatL(S, patList(Es)) wtFlatL(S, L)
     requires S2 ==K S
   rule wtFlatL(S:KoreSort, ListItem(D) L) => ListItem(D) wtFlatL(S, L) [owise]
+  // MULTISORT: the no-junk sentences restricted over several sorts at once (k-rust-a8's rulings of
+  // 2026-12-04 00:xx, "a8 MULTISORT", H2 accepted with its condition; C6 withdrawn, "a8 WITHDRAWS C6":
+  // a rule enters as \rewrites(\and(L, \ceil(R)), R), kk:t02-step-successors [ruling.kore] (3), so
+  // where R has no value it does not apply, which is no no-model, kk:t308 (3); rewrite axioms are no
+  // items of the gate's List here). The single-sort set-aside above restricts one sort S and keeps
+  // every other carrier. It fails where the sentences are mutually dependent: JSON's Object takes
+  // JSONs and JSONs' cons takes JSON (each sentence's ALONE meets the other); a LIST over KItem whose
+  // carrier follows KItem's (kk:t34-collection-values [ruling.kore] (3)); LIST.get into KItem.
+  //   The construction. U: the unread no-junk sentences of the List (njAt's form, flattened). R
+  // (msR): the least set of sorts holding S, the sort of each sentence of U one of whose generators
+  // takes an argument at a sort of R, and each collection sort (hooked LIST.List, SET.Set or MAP.Map,
+  // its element{}() symbol declared) whose element symbol takes a sort of R. Take any model M of every
+  // sentence but those of U at sorts of R. M' keeps every carrier outside R; on R it is the
+  // simultaneous least fixpoint of: every generator of the sort's sentence at arguments in M'
+  // (argument sorts outside R give their whole carriers), and, at a collection sort L over K, the
+  // elements of M_L that t34 (3) makes the finite sequences, sets or maps of items in M'_K. The
+  // clauses are monotone, so the fixpoint exists, each M'_s a subset of M_s. Then:
+  //   - every sentence of U at a sort of R holds: each element entered at some stage as a
+  //     generator's value (the one-step property, kk:t710-ctor-terms-finite (2), (5));
+  //   - t34 (2) holds at each collection sort of R: the least set of the unit and ELEM(E)X, E in
+  //     M'_K, is M'_L; its universal equations are kept by a substructure, concatenation keeps items
+  //     in M'_K, and the existence sentences' witnesses are built from items of M'_K;
+  //   - M' is a structure where every symbol whose result is a sort of R maps M' into M' (msCount):
+  //     a generator of the sort's sentence or an admitted listed injection (wtAdm, OVLINJ); KEQUAL.ite
+  //     or an unapplied alias, as at wtNoOther; at a collection sort its own unit, element and concat
+  //     (njCollOwn); a hook of the H1 rows, whose stated value is built from its arguments' items (an
+  //     item, a list with an item placed, a sublist, an item pushed); string2json (H2), whose stated
+  //     value is one unnamed term (kk:t475-json-string-conversions (2), (4)). Where a hook states no
+  //     value the application stays empty; where its value is the model's own choice (H2's unnamed
+  //     term, an H1 row's silent points under kk:t356-list-off-range's or kk:t456's rest), M' re-chooses
+  //     it as wtOnto's D' does: D(x) within M', else D(x) restricted to M', else one element of M'
+  //     where D(x) is not empty, else empty; definedness and one-value counts are kept. The ruling's
+  //     condition: nothing may RELATE a re-chosen value, so each such row asks that no item of the
+  //     List apply the symbol (wtUnapplied). Checked for H2: t475 (3) states no round trip, kk:t834
+  //     states nothing of string2json, and kk:t838 decides only which strings are written in valid JSON
+  //     (the domain). Anything else into R (a free constant of a List, a user function into KItem, an
+  //     unlisted injection or subsort below a sort of R) refuses;
+  //   - every sentence the List reads that meets a sort of R is of a covered form and injects into no
+  //     sort of R or collection over one (msReads: njReadForms at each sort of R); a substructure
+  //     keeps them, and their existential witnesses are applications whose values lie in M';
+  //   - no other unread sentence meets a sort of R or a collection over one (msAlone), but U's
+  //     sentences at sorts of R and a read constructor equation of a covered form, as at wtNjAlone.
+  // Every sort of R is inhabited (kk:t192-sort-no-constructor (1)): the inhabitation fixpoint
+  // (msInh) gives a collection sort its unit and a plain sort a generator whose value is stated
+  // (njStated, or a listed injection, injAt) at argument sorts outside R or already inhabited. So M' is
+  // a model of the whole text and the sentences of U at R deny no model the others leave; so neither
+  // does any one of them. Each plain sort of R passes finPlainSort and carries exactly one sentence of
+  // U; a collection sort carries none, is no cell collection's (any cell{}() symbol taking it refuses,
+  // a superset of kk:t405-hook-attribute [ruling.kore] (5)'s test), and a sort njCollOver counts over
+  // R that does not join R (a RANGEMAP, or no single element symbol) refuses. Not covered here (the
+  // single-sort ticket stands): a symbol into R defined onto the generators (wtOnto's form), which
+  // the single-sort check covers for one sort.
+  syntax KItem ::= msNj(KoreSort, KorePattern, KorePattern) [symbol(msNj)]   // the sort, the sentence flattened, as written
+  syntax Set ::= wtMultiOr(Bool, Set)                          [function, total, symbol(wtMultiOr)]
+               | wtMultiAfter(Set, Facts, List, KorePattern)   [function, total, symbol(wtMultiAfter)]   // the single-sort answer, the facts, the List, the sentence flattened
+               | msR(Map, Map, List, List, Set)                [function, total, symbol(msR)]         // attributes, symbols, U, the candidate sorts, R so far
+               | msRBy(Map, Map, List, List, Set, Set)         [function, total, symbol(msRBy)]       // .., R so far, after one pass
+               | msAddNj(List, Set)                            [function, total, symbol(msAddNj)]     // U, R
+               | msAddColl(Map, Map, List, Set)                [function, total, symbol(msAddColl)]   // attributes, symbols, the candidates, R
+               | msIf(Bool, KoreSort)                          [function, total, symbol(msIf)]
+               | msVarSorts(KorePatterns)                      [function, total, symbol(msVarSorts)]  // the generators' bound variables' sorts
+               | msDisjVars(KorePattern)                       [function, total, symbol(msDisjVars)]
+               | msSetOf(List)                                 [function, total, symbol(msSetOf)]
+               | msWritten(List, Set)                          [function, total, symbol(msWritten)]   // U's sentences as written at the sorts of R
+               | msInh(Facts, List, List, Set, Set)            [function, total, symbol(msInh)]       // facts, U, R in order, R, inhabited so far
+               | msInhBy(Facts, List, List, Set, Set, Set)     [function, total, symbol(msInhBy)]
+               | msInhPass(Facts, List, List, Set, Set)        [function, total, symbol(msInhPass)]
+               | msAdmAt(Facts, List)                          [function, total, symbol(msAdmAt)]     // facts, U's items at one sort
+  syntax List ::= msU(List)                                    [function, total, symbol(msU)]
+                | msUBy(Bool, KorePattern, KorePattern)        [function, total, symbol(msUBy)]
+                | msAt(List, KoreSort)                         [function, total, symbol(msAt)]        // U's items at a sort
+                | msUSorts(List)                               [function, total, symbol(msUSorts)]
+                | msNames(List)                                [function, total, symbol(msNames)]     // declared names, as sorts
+                | msFilter(List, Set)                          [function, total, symbol(msFilter)]    // the candidates in order, R: R in order, each once
+  syntax Bool ::= wtMulti(Facts, List, KorePattern)            [function, total, symbol(wtMulti)]     // the facts, the List, the sentence flattened
+                | msWith(Facts, List, List, List, KoreSort)    [function, total, symbol(msWith)]      // .., U, the candidates, S
+                | msGo(Facts, List, List, List, Set)           [function, total, symbol(msGo)]        // .., R
+                | msDecide(Facts, List, List, List, Set, List) [function, total, symbol(msDecide)]    // .., R, R in order
+                | msCollIn(Map, Map, Set, KoreSort)            [function, total, symbol(msCollIn)]    // a collection sort over R
+                | msCollSort(Map, KoreSort)                    [function, total, symbol(msCollSort)]
+                | msShape(Map, List, List)                     [function, total, symbol(msShape)]     // attributes, U, R in order
+                | msMissed(Map, Map, List, Set, List)          [function, total, symbol(msMissed)]    // .., the candidates, R, R in order
+                | msOverAny(Map, Map, List, KoreSort)          [function, total, symbol(msOverAny)]
+                | msInhOne(Facts, List, Set, Set, KoreSort)    [function, total, symbol(msInhOne)]    // facts, U, R, inhabited, the sort
+                | msBaseAny(Facts, Set, Set, List)             [function, total, symbol(msBaseAny)]
+                | msBaseIn(Facts, Set, Set, KorePatterns)      [function, total, symbol(msBaseIn)]
+                | msBaseOne(Facts, Set, Set, KorePattern)      [function, total, symbol(msBaseOne)]
+                | msArgsInh(Set, Set, KorePatterns)            [function, total, symbol(msArgsInh)]   // R, inhabited, the arguments
+                | msArgInh(Set, Set, KoreSort)                 [function, total, symbol(msArgInh)]
+                | msCount(Facts, List, List, Set, List)        [function, total, symbol(msCount)]     // facts, the List, U, R, R in order to visit
+                | msCountAt(Facts, List, Set, KoreSort, List)  [function, total, symbol(msCountAt)]   // facts, the List, R, the sort, U's items at it
+                | msNoOther(Facts, List, Set, KoreSort, Set, List) [function, total, symbol(msNoOther)]   // facts, the List, R, s, the generators, the keys
+                | msCollSyms(Map, Map, List, Set, KoreSort, List) [function, total, symbol(msCollSyms)]   // attributes, symbols, the List, R, L, the keys
+                | msCellArg(Map, Map, KoreSort, List)          [function, total, symbol(msCellArg)]   // .., L, the keys
+                | msH1Item(Map, Map, List, Set, KoreSort, KoreSymbolId) [function, total, symbol(msH1Item)]   // .., the List, R, s, D
+                | msItemRow(Map, Map, List, Set, KoreSort, KoreSymbolId, SymDecl) [function, total, symbol(msItemRow)]
+                | msH1Coll(Map, Map, List, KoreSort, KoreSymbolId) [function, total, symbol(msH1Coll)]   // .., the List, L, D
+                | msCollRow(Map, List, KoreSort, KoreSymbolId, MaybeSort, SymDecl) [function, total, symbol(msCollRow)]   // attributes, the List, L, D, L's item sort, D's declaration
+                | msH2(Facts, List, KoreSort, KoreSymbolId)    [function, total, symbol(msH2)]        // facts, the List, s, D
+                | msReads(Facts, List, List, List)             [function, total, symbol(msReads)]     // facts, the List, U, R in order
+                | msAlone(Facts, Set, List, List)              [function, total, symbol(msAlone)]     // facts, U's sentences as written, R in order, the List to visit
+                | msBears(Facts, List, KorePattern, List)      [function, total, symbol(msBears)]     // facts, R in order, the sentence, its attributes
+  syntax MaybeSort ::= msItemOf(Map, Map, KoreSort)            [function, total, symbol(msItemOf)]    // a LIST.List sort's element argument sort
+                     | msItemBy(Map, ElemOf)                   [function, total, symbol(msItemBy)]
+                     | msItemOne(List)                         [function, total, symbol(msItemOne)]
+  rule wtMultiOr(true, _) => .Set
+  rule wtMultiOr(false, Ts:Set) => Ts
+  rule wtMultiAfter(.Set, _, _, _) => .Set
+  rule wtMultiAfter(Ts:Set, Fa:Facts, All:List, Pf:KorePattern) => wtMultiOr(wtMulti(Fa, All, Pf), Ts) [owise]
+  rule wtMulti(facts(Fu, Di, In, At, Sy), All:List, \or { S:KoreSort } ( _:KorePatterns ))
+    => msWith(facts(Fu, Di, In, At, Sy), All, msU(All), msUSorts(msU(All)) msNames(attrIds(At)), S)
+  rule wtMulti(_, _, _) => false [owise]
+  rule msWith(facts(Fu, Di, In, At, Sy), All:List, U:List, Cs:List, S:KoreSort) => msGo(facts(Fu, Di, In, At, Sy), All, U, Cs, msR(At, Sy, U, Cs, SetItem(S)))
+  rule msWith(_, _, _, _, _) => false [owise]
+  rule msGo(Fa:Facts, All:List, U:List, Cs:List, Rs:Set) => msDecide(Fa, All, U, Cs, Rs, msFilter(Cs, Rs))
+  rule [multisort-decide]: msDecide(facts(Fu, Di, In, At, Sy), All:List, U:List, Cs:List, Rs:Set, Rl:List)
+    => size(Rl) ==Int size(Rs) andBool msShape(At, U, Rl) andBool notBool msMissed(At, Sy, Cs, Rs, Rl)
+       andBool size(msInh(facts(Fu, Di, In, At, Sy), U, Rl, Rs, .Set)) ==Int size(Rs)
+       andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, Rl)
+       andBool msReads(facts(Fu, Di, In, At, Sy), All, U, Rl)
+       andBool msAlone(facts(Fu, Di, In, At, Sy), msWritten(U, Rs), Rl, All)
+  rule msDecide(_, _, _, _, _, _) => false [owise]
+  // U, in the List's order
+  rule msU(.List) => .List
+  rule msU(ListItem(stated(_, P:KorePattern, _)) L) => msUBy(njAt(wtFlat(P)), wtFlat(P), P) msU(L)
+  rule msU(ListItem(_) L) => msU(L) [owise]
+  rule msUBy(true, \or { S:KoreSort } ( Ds:KorePatterns ), P:KorePattern) => ListItem(msNj(S, \or { S } ( Ds ), P))
+  rule msUBy(_, _, _) => .List [owise]
+  rule msAt(.List, _) => .List
+  rule msAt(ListItem(msNj(T:KoreSort, Pf:KorePattern, P:KorePattern)) L, S:KoreSort) => ListItem(msNj(T, Pf, P)) msAt(L, S) requires T ==K S
+  rule msAt(ListItem(_) L, S:KoreSort) => msAt(L, S) [owise]
+  rule msUSorts(.List) => .List
+  rule msUSorts(ListItem(msNj(T:KoreSort, _, _)) L) => ListItem(T) msUSorts(L)
+  rule msUSorts(ListItem(_) L) => msUSorts(L) [owise]
+  // only the sentences of U at a sort of R are the fixpoint's: one at another sort is restricted by
+  // nothing here, so where it meets a sort of R it bears like any other unread sentence (msAlone)
+  rule msWritten(.List, _) => .Set
+  rule msWritten(ListItem(msNj(T:KoreSort, _, P:KorePattern)) L, Rs:Set) => SetItem(P) |Set msWritten(L, Rs) requires T in Rs
+  rule msWritten(ListItem(_) L, Rs:Set) => msWritten(L, Rs) [owise]
+  rule msNames(.List) => .List
+  rule msNames(ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) msNames(L)
+  rule msNames(ListItem(_) L) => msNames(L) [owise]
+  rule msFilter(.List, _) => .List
+  rule msFilter(ListItem(T:KoreSort) L, Rs:Set) => ListItem(T) msFilter(L, Rs -Set SetItem(T)) requires T in Rs
+  rule msFilter(ListItem(_) L, Rs:Set) => msFilter(L, Rs) [owise]
+  rule msSetOf(.List) => .Set
+  rule msSetOf(ListItem(X) L) => SetItem(X) |Set msSetOf(L)
+  rule msIf(true, T:KoreSort) => SetItem(T)
+  rule msIf(false, _) => .Set
+  // R, the least fixpoint: a pass adds what the clauses give at R so far, until a pass adds nothing
+  rule msR(At, Sy, U:List, Cs:List, Rs:Set) => msRBy(At, Sy, U, Cs, Rs, Rs |Set msAddNj(U, Rs) |Set msAddColl(At, Sy, Cs, Rs))
+  rule msRBy(_, _, _, _, Rs:Set, Rs2:Set) => Rs requires size(Rs2) ==Int size(Rs)
+  rule msRBy(At, Sy, U:List, Cs:List, _, Rs2:Set) => msR(At, Sy, U, Cs, Rs2) [owise]
+  rule [multisort-r-generator]: msAddNj(ListItem(msNj(T:KoreSort, \or { _:KoreSort } ( Ds:KorePatterns ), _)) L, Rs:Set)
+    => msIf(intersectSet(msVarSorts(Ds), Rs) =/=K .Set, T) |Set msAddNj(L, Rs)
+  rule msAddNj(ListItem(_) L, Rs:Set) => msAddNj(L, Rs) [owise]
+  rule msAddNj(.List, _) => .Set
+  rule msVarSorts(.KorePatterns) => .Set
+  rule msVarSorts(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => msDisjVars(D) |Set msVarSorts(Ds)
+  rule msDisjVars(\exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, T:KoreSort) , D:KorePattern )) => SetItem(T) |Set msDisjVars(D)
+  rule msDisjVars(_) => .Set [owise]
+  rule [multisort-r-collection]: msAddColl(At, Sy, ListItem(T:KoreSort) L, Rs:Set) => msIf(msCollIn(At, Sy, Rs, T), T) |Set msAddColl(At, Sy, L, Rs)
+  rule msAddColl(At, Sy, ListItem(_) L, Rs:Set) => msAddColl(At, Sy, L, Rs) [owise]
+  rule msAddColl(_, _, .List, _) => .Set
+  rule msCollIn(At, Sy, Rs:Set, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => msCollSort(At, `kore'Sort'App`(N, .KoreSorts)) andBool intersectSet(msElemArgs(Sy, elemOf({At:Map [ N ]}:>List, noElem)), Rs) =/=K .Set
+    requires N in_keys(At)
+  rule msCollIn(_, _, _, _) => false [owise]
+  syntax Set ::= msElemArgs(Map, ElemOf) [function, total, symbol(msElemArgs)]   // the element symbol's argument sorts
+  rule msElemArgs(Sy, elemIs(E:KoreSymbolId)) => msSetOf(njDeclArgs({Sy:Map [ E ]}:>SymDecl)) requires E in_keys(Sy)
+  rule msElemArgs(_, _) => .Set [owise]
+  rule msCollSort(At, `kore'Sort'App`(N:KoreId, .KoreSorts))
+    => hookIs(At, N, "LIST.List") orBool hookIs(At, N, "SET.Set") orBool hookIs(At, N, "MAP.Map")
+    requires N in_keys(At)
+  rule msCollSort(_, _) => false [owise]
+  // each plain sort of R carries one sentence of U, each collection sort none
+  rule msShape(_, _, .List) => true
+  rule msShape(At, U:List, ListItem(T:KoreSort) L)
+    => ((msCollSort(At, T) andBool msAt(U, T) ==K .List) orBool (finPlainSort(At, T) andBool size(msAt(U, T)) ==Int 1)) andBool msShape(At, U, L)
+  rule msShape(_, _, ListItem(_) _) => false [owise]
+  // a sort counted over R (njCollOver) that did not join R
+  rule msMissed(_, _, .List, _, _) => false
+  rule msMissed(At, Sy, ListItem(T:KoreSort) L, Rs:Set, Rl:List) => (notBool T in Rs andBool msOverAny(At, Sy, Rl, T)) orBool msMissed(At, Sy, L, Rs, Rl)
+  rule msMissed(At, Sy, ListItem(_) L, Rs:Set, Rl:List) => msMissed(At, Sy, L, Rs, Rl) [owise]
+  rule msOverAny(_, _, .List, _) => false
+  rule msOverAny(At, Sy, ListItem(S:KoreSort) L, T:KoreSort) => njCollOver(At, Sy, S, T) orBool msOverAny(At, Sy, L, T)
+  rule msOverAny(At, Sy, ListItem(_) L, T:KoreSort) => msOverAny(At, Sy, L, T) [owise]
+  // the inhabited sorts of R, a fixpoint as R's
+  rule msInh(Fa:Facts, U:List, Rl:List, Rs:Set, I:Set) => msInhBy(Fa, U, Rl, Rs, I, msInhPass(Fa, U, Rl, Rs, I))
+  rule msInhBy(_, _, _, _, I:Set, I2:Set) => I requires size(I2) ==Int size(I)
+  rule msInhBy(Fa:Facts, U:List, Rl:List, Rs:Set, _, I2:Set) => msInh(Fa, U, Rl, Rs, I2) [owise]
+  rule msInhPass(_, _, .List, _, I:Set) => I
+  rule msInhPass(Fa:Facts, U:List, ListItem(T:KoreSort) L, Rs:Set, I:Set) => msInhPass(Fa, U, L, Rs, I |Set msIf(msInhOne(Fa, U, Rs, I, T), T))
+  rule msInhPass(Fa:Facts, U:List, ListItem(_) L, Rs:Set, I:Set) => msInhPass(Fa, U, L, Rs, I) [owise]
+  rule msInhOne(facts(Fu, Di, In, At, Sy), U:List, Rs:Set, I:Set, T:KoreSort) => msCollSort(At, T) orBool msBaseAny(facts(Fu, Di, In, At, Sy), Rs, I, msAt(U, T))
+  rule msInhOne(_, _, _, _, _) => false [owise]
+  rule msBaseAny(Fa:Facts, Rs:Set, I:Set, ListItem(msNj(_, \or { _:KoreSort } ( Ds:KorePatterns ), _)) _) => msBaseIn(Fa, Rs, I, Ds)
+  rule msBaseAny(_, _, _, _) => false [owise]
+  rule msBaseIn(_, _, _, .KorePatterns) => false
+  rule msBaseIn(Fa:Facts, Rs:Set, I:Set, `kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => msBaseOne(Fa, Rs, I, D) orBool msBaseIn(Fa, Rs, I, Ds)
+  rule msBaseOne(Fa:Facts, Rs:Set, I:Set, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => msBaseOne(Fa, Rs, I, D)
+  rule msBaseOne(facts(Fu, _, _, At, Sy), Rs:Set, I:Set, `kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns))
+    => njStated(Fu, At, Sy, F) andBool msArgsInh(Rs, I, Xs)
+  rule msBaseOne(facts(Fu, Di, In, At, Sy), Rs:Set, I:Set, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), Xs:KorePatterns))
+    => injAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) andBool msArgsInh(Rs, I, Xs)
+  rule msBaseOne(_, _, _, _) => false [owise]
+  rule msArgsInh(_, _, .KorePatterns) => true
+  rule msArgsInh(Rs:Set, I:Set, `kore'Patterns`(`kore'ElemVar`(_:KoreId, T:KoreSort), Xs:KorePatterns)) => msArgInh(Rs, I, T) andBool msArgsInh(Rs, I, Xs)
+  rule msArgsInh(_, _, _) => false [owise]
+  // an argument sort outside R (ground, its carrier kept and not empty), or inhabited already
+  rule [multisort-inhabited]: msArgInh(Rs:Set, I:Set, T:KoreSort) => (sortVarsOf(T) ==K .Set andBool notBool T in Rs) orBool T in I
+  // no over-count at any sort of R
+  rule msCount(_, _, _, _, .List) => true
+  rule msCount(facts(Fu, Di, In, At, Sy), All:List, U:List, Rs:Set, ListItem(T:KoreSort) L)
+    => notBool sortHasBelow(T) in Fu andBool msCollSyms(At, Sy, All, Rs, T, symIds(At)) andBool notBool msCellArg(At, Sy, T, symIds(At))
+       andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, L)
+    requires msCollSort(At, T)
+  rule msCount(facts(Fu, Di, In, At, Sy), All:List, U:List, Rs:Set, ListItem(T:KoreSort) L)
+    => msCountAt(facts(Fu, Di, In, At, Sy), All, Rs, T, msAt(U, T)) andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, L)
+    requires notBool msCollSort(At, T)
+  rule msCount(_, _, _, _, _) => false [owise]
+  rule msCountAt(facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, ListItem(msNj(_, \or { S:KoreSort } ( Ds:KorePatterns ), _)))
+    => (notBool sortHasBelow(T) in Fu orBool admSort(T) in wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )))
+       andBool msNoOther(facts(Fu, Di, In, At, Sy), All, Rs, T, njGens(Ds) |Set wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), symIds(At))
+  rule msCountAt(_, _, _, _, _) => false [owise]
+  rule msNoOther(_, _, _, _, _, .List) => true
+  rule [multisort-count]: msNoOther(facts(Fu, Di, In, At, Sy), All:List, Rs:Set, T:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
+    => (D in Gs orBool notBool (cycResIs(Sy, D, T) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
+        orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All)
+        orBool msH1Item(At, Sy, All, Rs, T, D) orBool msH2(facts(Fu, Di, In, At, Sy), All, T, D))
+       andBool msNoOther(facts(Fu, Di, In, At, Sy), All, Rs, T, Gs, L)
+    requires D in_keys(Sy)
+  rule msNoOther(Fa:Facts, All:List, Rs:Set, T:KoreSort, Gs:Set, ListItem(_) L) => msNoOther(Fa, All, Rs, T, Gs, L) [owise]
+  // at a collection sort L of R: its own unit, element and concat, or an H1 row into L
+  rule msCollSyms(_, _, _, _, _, .List) => true
+  rule [multisort-coll-count]: msCollSyms(At, Sy, All:List, Rs:Set, T:KoreSort, ListItem(D:KoreSymbolId) L)
+    => (notBool (cycResIs(Sy, D, T) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
+        orBool njCollOwn(At, D, T) orBool wtIteAt(At, Sy, T, D, All) orBool wtAliasOff(Sy, D, All) orBool msH1Coll(At, Sy, All, T, D))
+       andBool msCollSyms(At, Sy, All, Rs, T, L)
+    requires D in_keys(Sy)
+  rule msCollSyms(At, Sy, All:List, Rs:Set, T:KoreSort, ListItem(_) L) => msCollSyms(At, Sy, All, Rs, T, L) [owise]
+  rule msCellArg(_, _, _, .List) => false
+  rule msCellArg(At, Sy, T:KoreSort, ListItem(D:KoreSymbolId) L)
+    => (symHas(At, D, #token("cell", "KoreId")) andBool T in msSetOf(njDeclArgs({Sy:Map [ D ]}:>SymDecl))) orBool msCellArg(At, Sy, T, L)
+    requires D in_keys(Sy)
+  rule msCellArg(At, Sy, T:KoreSort, ListItem(_) L) => msCellArg(At, Sy, T, L) [owise]
+  // A LIST.List sort's item sort: its element symbol's one argument sort.
+  rule msItemOf(At, Sy, `kore'Sort'App`(N:KoreId, .KoreSorts)) => msItemBy(Sy, elemOf({At:Map [ N ]}:>List, noElem))
+    requires N in_keys(At) andBool hookIs(At, N, "LIST.List")
+  rule msItemOf(_, _, _) => noSort [owise]
+  rule msItemBy(Sy, elemIs(E:KoreSymbolId)) => msItemOne(njDeclArgs({Sy:Map [ E ]}:>SymDecl))
+    requires E in_keys(Sy)
+  rule msItemBy(_, _) => noSort [owise]
+  rule msItemOne(ListItem(K:KoreSort)) => someSort(K)
+  rule msItemOne(_) => noSort [owise]
+  // H1 into a plain sort s: LIST.get at (L, Int) : s and LIST.getMInt at (L, MInt{W}) : s, L a LIST.List
+  // sort whose item sort is s (so L is in R). The stated value is an item of the list
+  // (domains.md:960-963; at getMInt per instance, kk:t454-sort-parametric-hook-signature), in M'_s; off the
+  // list t356 and t456 give no value, or under rest a value the model chooses, re-chosen, so the
+  // symbol must be unapplied.
+  rule msH1Item(At, Sy, All:List, Rs:Set, T:KoreSort, D:KoreSymbolId) => msItemRow(At, Sy, All, Rs, T, D, {Sy:Map [ D ]}:>SymDecl)
+    requires D in_keys(Sy)
+  rule msH1Item(_, _, _, _, _, _) => false [owise]
+  rule [multisort-h1-get]: msItemRow(At, Sy, All:List, Rs:Set, T:KoreSort, D:KoreSymbolId, sym(_, `kore'Sorts`(L:KoreSort, `kore'Sorts`(I:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => R ==K T andBool L in Rs andBool msItemOf(At, Sy, L) ==K someSort(T)
+       andBool ((hookIs(At, D, "LIST.get") andBool domainSort(At, I, "INT.Int")) orBool (hookIs(At, D, "LIST.getMInt") andBool domainSort(At, I, "MINT.MInt")))
+       andBool wtUnapplied(D, All)
+  rule msItemRow(_, _, _, _, _, _, _) => false [owise]
+  // H1 into a collection sort L: LIST.update at (L, Int, K) : L, LIST.updateMInt at (L, MInt{W}, K) : L,
+  // LIST.range at (L, Int, Int) : L, each with silent points (t356, t456), so unapplied; LIST.push at
+  // (K, L) : L, total (K.L), with none. K is L's item sort: each stated value is a list of items of
+  // the arguments, in M'_L.
+  rule msH1Coll(At, Sy, All:List, T:KoreSort, D:KoreSymbolId) => msCollRow(At, All, T, D, msItemOf(At, Sy, T), {Sy:Map [ D ]}:>SymDecl)
+    requires D in_keys(Sy)
+  rule msH1Coll(_, _, _, _, _) => false [owise]
+  rule [multisort-h1-update]: msCollRow(At, All:List, T:KoreSort, D:KoreSymbolId, someSort(K:KoreSort),
+                                         sym(_, `kore'Sorts`(L:KoreSort, `kore'Sorts`(I:KoreSort, `kore'Sorts`(K2:KoreSort, .KoreSorts))), R:KoreSort, _))
+    => R ==K T andBool L ==K T
+       andBool ((hookIs(At, D, "LIST.update") andBool domainSort(At, I, "INT.Int") andBool K2 ==K K)
+                orBool (hookIs(At, D, "LIST.updateMInt") andBool domainSort(At, I, "MINT.MInt") andBool K2 ==K K)
+                orBool (hookIs(At, D, "LIST.range") andBool domainSort(At, I, "INT.Int") andBool domainSort(At, K2, "INT.Int")))
+       andBool wtUnapplied(D, All)
+  rule [multisort-h1-push]: msCollRow(At, _, T:KoreSort, D:KoreSymbolId, someSort(K:KoreSort), sym(_, `kore'Sorts`(K2:KoreSort, `kore'Sorts`(L:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => hookIs(At, D, "LIST.push") andBool K2 ==K K andBool L ==K T andBool R ==K T
+  rule msCollRow(_, _, _, _, _, _) => false [owise]
+  // H2: string2json at the reader's own declaration (s2jSym), where the reader does not set it aside
+  // (s2jAside: t475 (7)'s extended text), its result JSON's sort; one unnamed value at a String written
+  // in valid JSON, none elsewhere (t475 (2), (4), (6); kk:t838), re-chosen, so unapplied (the
+  // condition; the round-trip check above).
+  rule [multisort-h2-string2json]: msH2(facts(Fu, Di, In, At, Sy), All:List, T:KoreSort, D:KoreSymbolId)
+    => s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
+       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
+       andBool wtUnapplied(D, All)
+  rule msH2(_, _, _, _) => false [owise]
+  // the read sentences at each sort of R, of covered forms (njReadForms, with that sort's own admitted
+  // injections; none at a collection sort)
+  rule msReads(_, _, _, .List) => true
+  rule msReads(facts(Fu, Di, In, At, Sy), All:List, U:List, ListItem(T:KoreSort) L)
+    => njReadForms(Fu, At, Sy, T, msAdmAt(facts(Fu, Di, In, At, Sy), msAt(U, T)), All) andBool msReads(facts(Fu, Di, In, At, Sy), All, U, L)
+  rule msReads(_, _, _, _) => false [owise]
+  rule msAdmAt(Fa:Facts, ListItem(msNj(_, Pf:KorePattern, _))) => wtAdm(Fa, Pf)
+  rule msAdmAt(_, _) => .Set [owise]
+  // no other unread sentence at a sort of R or at a collection over one, but U's at a sort of R and a read
+  // constructor equation of a covered form (wtNjAlone's test, at each sort of R)
+  rule msAlone(_, _, _, .List) => true
+  rule [multisort-alone]: msAlone(Fa:Facts, W:Set, Rl:List, ListItem(stated(_, Q:KorePattern, As:List)) L)
+    => (Q in W orBool notBool msBears(Fa, Rl, Q, As)) andBool msAlone(Fa, W, Rl, L)
+  rule msAlone(Fa:Facts, W:Set, Rl:List, ListItem(_) L) => msAlone(Fa, W, Rl, L) [owise]
+  rule msBears(_, .List, _, _) => false
+  rule msBears(facts(Fu, Di, In, At, Sy), ListItem(T:KoreSort) L, Q:KorePattern, As:List)
+    => ((njAtS(Sy, T, Q) orBool njCollAt(At, Sy, T, Q))
+        andBool notBool (ctorEqAx(Q, As, At, Sy) andBool njFormOk(Q) andBool notBool njInjInto(Sy, T, Q) andBool notBool njCollInj(At, Sy, T, Q)))
+       orBool msBears(facts(Fu, Di, In, At, Sy), L, Q, As)
+  rule msBears(_, _, _, _) => false [owise]
   // An axiom that denotes the empty set in every model (kk:t840-axiom-denotes-empty-set, settled;
   // SMALLI3b). A model satisfies an axiom of sort S where the axiom denotes the whole carrier of S at
   // every valuation, and every carrier is non-empty (introduction-to-matching-logic.tex:704-707,

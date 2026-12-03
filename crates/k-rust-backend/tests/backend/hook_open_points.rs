@@ -4533,6 +4533,38 @@ fn max_value_float_at_p1x1_reads_float_thin_format_finite_data() {
     );
 }
 
+/// A strict run's stop at float-thin-format-finite-data names the application, not an argument
+/// holding it: the row states which finite data `p1x1` has, so what rests on it is the value of
+/// `maxValueFloat(1, 1)` and of `minValueFloat(1, 1)` (kk:t525-float-bounds-no-positive-datum (3),
+/// (5)), as the other float rows speak of the application's value. Neither argument, the Int 1,
+/// is at the point. The run starts at `doneF(application)`, so the stop is the simplification's,
+/// which names a term (a rule's step names its rule instead).
+#[test]
+fn a_stop_at_float_thin_format_finite_data_names_the_application() {
+    let definition = definition(SCALARS);
+    for symbol in ["maxValueFloat", "minValueFloat"] {
+        let application = format!("{symbol}{{}}({}, {})", int(1), int(1));
+        let result = run(
+            &definition,
+            &format!("doneF{{}}({application})"),
+            ReadingMode::Strict,
+        );
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{symbol}: {:#?}", result.leaves);
+        };
+        let expected = internal_term(&definition, &application);
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { points, term })
+                    if *points == OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA && *term == expected
+            ),
+            "{symbol}: {:#?}",
+            leaf.halt_reason
+        );
+    }
+}
+
 /// `minValueFloat` and `maxValueFloat` at positive fields off that point, in both modes and
 /// taking no reading: binary32 and binary64 step (`minValueFloat` to the least subnormal, the
 /// smallest positive finite value); `minValueFloat(113, 15)`, which has a value the backend does

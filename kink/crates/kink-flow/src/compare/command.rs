@@ -649,6 +649,7 @@ fn compared_selected(
         false,
         None,
         baseline_jobs.as_ref(),
+        crate::results::StoredRuns::Kept,
     );
     let not_compared = spec.result.not_compared.clone();
     // `--explain`: the mutants whose recorded ends explain each difference (`explain`).
