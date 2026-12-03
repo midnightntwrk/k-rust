@@ -1471,14 +1471,20 @@ fn a_requires_false_at_every_related_instance_decides_an_anywhere_pair() {
     }
 }
 
-/// [`simple_heating_text`]'s two rules under a configuration `top(Exp, Tag, Tag)` whose last
+/// [`simple_heating_text`]'s heating rule under a configuration `top(Exp, Tag, Tag)` whose last
 /// two arguments stand for SIMPLE's thread id, which kompile's thread-cell rules write twice
-/// (once as the thread map's key, once in the thread's `<id>` cell): the lookup rule
-/// `top(lv(look(N)), T1, T2) => top(loc(N), T1, T2)` writes them apart, the heating rule
-/// `top(lv(get(E, H)), T, T) => top(heated(E), T, T) requires isval(E) = value` writes one
-/// variable twice. `tag(Num)` is a free constructor whose one value no sentence states and no
-/// `functional{}()` claims, so it rests on kk:t400-ctor-functional's `one-value`.
-fn simple_heating_under_a_shared_id(value: &str) -> BackendDefinition {
+/// (once as the thread map's key, once in the thread's `<id>` cell): the heating rule
+/// `top(lv(get(E, H)), T, T) => top(heated(E), T, T) requires ..` writes one variable twice.
+/// `tag(Num)` is a free constructor whose one value no sentence states and no
+/// `functional{}()` claims, so it rests on kk:t400-ctor-functional's `one-value`. There is no
+/// other rule, so a run where the heating rule does not apply is stuck at its start, and a
+/// start asks no count: its readings are what the heating rule's decision took, and no step's
+/// or end's (a step's end would ask `tag`'s count itself).
+///
+/// `requires` is the heating rule's condition: [`REQUIRES_READS_THE_ID`] or
+/// [`REQUIRES_LEAVES_THE_ID`], each with `{value}` in place.
+fn simple_heating_under_a_shared_id(requires: &str, value: &str) -> BackendDefinition {
+    let requires = requires.replace("{value}", value);
     load(&format!(
         r#"{}
   hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
@@ -1493,71 +1499,73 @@ fn simple_heating_under_a_shared_id(value: &str) -> BackendDefinition {
       \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \top{{R}}())),
       \equals{{SortBool{{}}, R}}(isval{{}}(X0:SortExp{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
   ) [label{{}}("isval-val")]
-  axiom{{}} \rewrites{{SortExp{{}}}}(
-      \and{{SortExp{{}}}}(top{{}}(lv{{}}(look{{}}(N:SortNum{{}})), T1:SortTag{{}}, T2:SortTag{{}}), \top{{SortExp{{}}}}()),
-      \and{{SortExp{{}}}}(top{{}}(loc{{}}(N:SortNum{{}}), T1:SortTag{{}}, T2:SortTag{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+  symbol isvalat{{}}(SortExp{{}}, SortTag{{}}) : SortBool{{}} [function{{}}(), functional{{}}(), total{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \and{{R}}(\in{{SortTag{{}}, R}}(X1:SortTag{{}}, tag{{}}(M:SortNum{{}})), \top{{R}}()))),
+      \equals{{SortBool{{}}, R}}(isvalat{{}}(X0:SortExp{{}}, X1:SortTag{{}}), \and{{SortBool{{}}}}(\dv{{SortBool{{}}}}("true"), \top{{SortBool{{}}}}()))
+  ) [label{{}}("isvalat-val")]
   axiom{{}} \rewrites{{SortExp{{}}}}(
       \and{{SortExp{{}}}}(top{{}}(lv{{}}(get{{}}(E:SortExp{{}}, H:SortIdx{{}})), T:SortTag{{}}, T:SortTag{{}}),
-          \equals{{SortBool{{}}, SortExp{{}}}}(\dv{{SortBool{{}}}}("{value}"), isval{{}}(E:SortExp{{}}))),
+          {requires}),
       \and{{SortExp{{}}}}(top{{}}(heated{{}}(E:SortExp{{}}), T:SortTag{{}}, T:SortTag{{}}), \top{{SortExp{{}}}}())) [label{{}}("heat")]
 "#,
         simple_array_access(GET_WITH_FUNCTIONAL_AXIOM)
     ))
 }
 
+/// The heating rule's `requires isvalat(E, T) = value` of [`simple_heating_under_a_shared_id`]:
+/// it reads the twice-written `T`, and `isvalat(E, tag(M))` is true wherever `E` is an injection
+/// from `SortVal`.
+const REQUIRES_READS_THE_ID: &str = r#"\equals{SortBool{}, SortExp{}}(\dv{SortBool{}}("{value}"), isvalat{}(E:SortExp{}, T:SortTag{}))"#;
+
+/// The heating rule's `requires isval(E) = value` of [`simple_heating_under_a_shared_id`], as
+/// SIMPLE's heating rules write `isKResult` of the heated term alone: it does not read `T`.
+const REQUIRES_LEAVES_THE_ID: &str =
+    r#"\equals{SortBool{}, SortExp{}}(\dv{SortBool{}}("{value}"), isval{}(E:SortExp{}))"#;
+
 /// k-rust-a8's ruling Q1 (2026-12-02, restated 2026-12-03) where the rule's left side writes a
 /// variable twice (lane MATRIXHALT: SIMPLE's heating rules for `lvalue(_[_])` bind the thread id
 /// twice, and halted at `lvalue(lookup(4))`): the related instances of `get(E, H)` are built
-/// from the other pairs' bindings, `T` bound twice to `tag(1)`, and the `requires` instantiated
-/// by them speaks of every instance only where `tag(1)` denotes at most one element. So the
-/// exclusion rests on kk:t818-kore-anywhere-apart's `congruence-apart` and on `tag`'s one value
-/// (kk:t400-ctor-functional's `one-value`), as a success binding `T` twice does.
+/// from the other pairs' bindings, `T` bound twice to `tag(1)`, and a `requires` instantiated
+/// by them that reads `T` speaks of every instance only where `tag(1)` denotes at most one
+/// element. So the exclusion rests on kk:t818-kore-anywhere-apart's `congruence-apart` and on
+/// `tag`'s one value (kk:t400-ctor-functional's `one-value`), as a success binding `T` twice
+/// does.
 ///
-/// - `requires isval(E) = false`: a default run steps by the lookup rule alone to
-///   `top(loc(5), tag(1), tag(1))`, stuck, recording both readings; a strict run stops at the
-///   heating rule on kk:t818's point, the first asked, taking no reading.
-/// - The contrast, `requires isval(E) = true`, which differs only in the value: the related
-///   instances satisfy it, so nothing decides the heating rule, and the run stops at the start
-///   in both modes on the unstated apartness of `get` and `look`.
+/// - `requires isvalat(E, T) = false` ([`REQUIRES_READS_THE_ID`]): the heating rule does not
+///   apply, so a default run is stuck at its start, recording both readings and no other; a
+///   strict run stops at the heating rule on kk:t818's point, the first asked, taking no
+///   reading.
+/// - The contrast, `requires isvalat(E, T) = true`, which differs only in the value: the
+///   related instances satisfy it, so nothing decides the heating rule, and the run stops at
+///   the start in both modes on the unstated apartness of `get` and `look`.
+///
+/// [`a_requires_that_does_not_read_a_variable_bound_twice_decides_without_its_one_value`] is the
+/// contrast in what the `requires` reads.
 #[test]
 fn a_requires_false_at_every_related_instance_decides_past_a_variable_bound_twice() {
     use k_rust_backend::matching::MissingFact;
-    const INITIAL: &str = r#"top{}(lv{}(look{}(\dv{SortNum{}}("5"))), tag{}(\dv{SortNum{}}("1")), tag{}(\dv{SortNum{}}("1")))"#;
-    let decided = simple_heating_under_a_shared_id("false");
-    let start = internal_term(&decided, INITIAL);
-    let end = internal_term(
-        &decided,
-        r#"top{}(loc{}(\dv{SortNum{}}("5")), tag{}(\dv{SortNum{}}("1")), tag{}(\dv{SortNum{}}("1")))"#,
-    );
-    let default = run(&decided, INITIAL, ReadingMode::Default);
+    let decided = simple_heating_under_a_shared_id(REQUIRES_READS_THE_ID, "false");
+    let start = internal_term(&decided, SHARED_ID_INITIAL);
+    let default = run(&decided, SHARED_ID_INITIAL, ReadingMode::Default);
     assert!(
         matches!(
             default.as_slice(),
-            [leaf] if leaf.pattern.term == end
-                && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
-                && leaf.readings().contains(&crate::support::ONE_VALUE)
+            [leaf] if stuck_at_the_start(&decided, leaf)
+                && leaf.readings()
+                    == [crate::support::ONE_VALUE, crate::support::CONGRUENCE_APART]
         ),
         "{default:#?}"
     );
-    let strict = run(&decided, INITIAL, ReadingMode::Strict);
+    let strict = run(&decided, SHARED_ID_INITIAL, ReadingMode::Strict);
     assert!(
-        matches!(
-            strict.as_slice(),
-            [leaf] if leaf.pattern.term == start
-                && matches!(
-                    &leaf.halt_reason,
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
-                        if rule_id == "heat" && *points == OpenPoint::KORE_ANYWHERE_APART
-                )
-                && leaf.readings().is_empty()
-        ),
+        matches!(strict.as_slice(), [leaf] if stopped_on_the_row_at_heating(&decided, leaf)),
         "{strict:#?}"
     );
 
-    let contrast = simple_heating_under_a_shared_id("true");
+    let contrast = simple_heating_under_a_shared_id(REQUIRES_READS_THE_ID, "true");
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = run(&contrast, INITIAL, mode);
+        let leaves = run(&contrast, SHARED_ID_INITIAL, mode);
         assert!(
             matches!(
                 leaves.as_slice(),
@@ -1571,6 +1579,74 @@ fn a_requires_false_at_every_related_instance_decides_past_a_variable_bound_twic
             "{mode:?}: {leaves:#?}"
         );
     }
+}
+
+/// k-rust-a8's Q44 (2026-12-04) on [`simple_heating_under_a_shared_id`]: SIMPLE's heating rules
+/// write the thread id twice but their `requires` reads only the heated term,
+/// `requires isval(E) = false` ([`REQUIRES_LEAVES_THE_ID`]). That `requires` is false at every
+/// related instance whatever element either occurrence of `T` names, and two occurrences naming
+/// two elements only keep the left side from matching, so the exclusion rests on
+/// kk:t818-kore-anywhere-apart's `congruence-apart` alone, not on `tag`'s one value
+/// (kk:t400-ctor-functional's `one-value`).
+///
+/// - A default run is stuck at its start, the heating rule excluded, recording
+///   `congruence-apart` alone, not `one-value`; a strict run stops at the heating rule on
+///   kk:t818's point, taking no reading.
+/// - The contrast, which differs only in that the `requires` reads `T` (`isvalat(E, T)`,
+///   [`REQUIRES_READS_THE_ID`], `isvalat` true where `isval` is): the default run is stuck at
+///   the same start recording `one-value` beside `congruence-apart`
+///   ([`a_requires_false_at_every_related_instance_decides_past_a_variable_bound_twice`]).
+#[test]
+fn a_requires_that_does_not_read_a_variable_bound_twice_decides_without_its_one_value() {
+    let decided = simple_heating_under_a_shared_id(REQUIRES_LEAVES_THE_ID, "false");
+    let default = run(&decided, SHARED_ID_INITIAL, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if stuck_at_the_start(&decided, leaf)
+                && leaf.readings() == [crate::support::CONGRUENCE_APART]
+        ),
+        "{default:#?}"
+    );
+    let strict = run(&decided, SHARED_ID_INITIAL, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [leaf] if stopped_on_the_row_at_heating(&decided, leaf)),
+        "{strict:#?}"
+    );
+
+    let reads = simple_heating_under_a_shared_id(REQUIRES_READS_THE_ID, "false");
+    let default = run(&reads, SHARED_ID_INITIAL, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if stuck_at_the_start(&reads, leaf)
+                && leaf.readings()
+                    == [crate::support::ONE_VALUE, crate::support::CONGRUENCE_APART]
+        ),
+        "{default:#?}"
+    );
+}
+
+/// The start of [`simple_heating_under_a_shared_id`]'s runs: `lv(look(5))` under the thread id
+/// `tag(1)`, written twice.
+const SHARED_ID_INITIAL: &str = r#"top{}(lv{}(look{}(\dv{SortNum{}}("5"))), tag{}(\dv{SortNum{}}("1")), tag{}(\dv{SortNum{}}("1")))"#;
+
+/// Whether `leaf` is stuck at [`SHARED_ID_INITIAL`], the heating rule excluded.
+fn stuck_at_the_start(definition: &BackendDefinition, leaf: &ExecutionLeaf) -> bool {
+    leaf.pattern.term == internal_term(definition, SHARED_ID_INITIAL)
+        && matches!(leaf.halt_reason, HaltReason::Stuck)
+}
+
+/// Whether `leaf` stopped at [`SHARED_ID_INITIAL`] on kk:t818-kore-anywhere-apart's point at the
+/// heating rule, taking no reading: strict mode's stop where the exclusion asks the row first.
+fn stopped_on_the_row_at_heating(definition: &BackendDefinition, leaf: &ExecutionLeaf) -> bool {
+    leaf.pattern.term == internal_term(definition, SHARED_ID_INITIAL)
+        && matches!(
+            &leaf.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                if rule_id == "heat" && *points == OpenPoint::KORE_ANYWHERE_APART
+        )
+        && leaf.readings().is_empty()
 }
 
 /// k-rust-a8's ruling of 2026-12-03 on kk:t818-kore-anywhere-apart (7),
@@ -4133,7 +4209,9 @@ fn a_lift_through_a_covered_overload_records_overload_equal() {
 }
 
 /// A `Set` cell collection `<xs>` of `<x>` instances (`x()` and `y()`), with the written subsort
-/// sentences `XCell < XCellSet`, `XCell < KItem` and `XCellSet < KItem`, and rules that write a
+/// sentences `XCell < XCellSet`, `XCell < KItem` and `XCellSet < KItem`, the F1 sentence of the
+/// total element symbol `cellSetItem` (so a one-instance set has a value whether or not the hook
+/// carries, `SetSortKind::element_open_point`), and rules that write a
 /// cell where its collection stands (`put`) and read a one-instance collection (`take`).
 const SET_CELLS: &str = r#"
   sort SortKItem{} []
@@ -4153,6 +4231,7 @@ const SET_CELLS: &str = r#"
   hooked-symbol cellSetUnit{}() : SortXCellSet{} [function{}(), total{}(), hook{}("SET.unit")]
   hooked-symbol cellSetItem{}(SortXCell{}) : SortXCellSet{}
     [function{}(), total{}(), hook{}("SET.element")]
+  axiom{R} \exists{R}(Val:SortXCellSet{}, \equals{SortXCellSet{}, R}(Val:SortXCellSet{}, cellSetItem{}(K0:SortXCell{}))) []
   hooked-symbol cellSetConcat{}(SortXCellSet{}, SortXCellSet{}) : SortXCellSet{}
     [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
   symbol put{}(SortXCell{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]

@@ -1500,24 +1500,40 @@ fn related_binding(
 ///
 /// The related instances are built from the other pairs' bindings, and the `requires` is
 /// instantiated by them. Where a variable the left side writes twice was bound twice to one
-/// term (`shared`, `AnywhereRelated::shared`), both occurrences name one element, and the
-/// instantiated `requires` speaks of every instance, only where that term denotes at most one:
-/// so the exclusion rests on its constructors' one value too, asked after the row's as a
-/// success asks it once the match is otherwise settled (ruling a8, which sites ask t400 (3)).
-/// Where it is not read the attempt is undecided on that fact, as such a match is.
+/// term (`shared`, `AnywhereRelated::shared`) and the `requires` reads that variable, it speaks
+/// of the element both occurrences name, which the instantiated `requires` does only where that
+/// term denotes at most one: so the exclusion rests on its constructors' one value too, asked
+/// after the row's as a success asks it once the match is otherwise settled (ruling a8, which
+/// sites ask t400 (3)); where it is not read the attempt is undecided on that fact, as such a
+/// match is. Where the `requires` does not read the variable (k-rust-a8's Q44, 2026-12-04), its
+/// falsity at every related instance holds whatever element each occurrence names, and two
+/// occurrences naming two elements only fail the left side more: the exclusion rests on the
+/// row's reading alone. The `requires` is all the decision reads of the instances
+/// ([`requires_refuted_in_every_reading`]), so its free variables are what it reads.
 fn excluded_by_requires(
     context: RuleContext<'_>,
     readings: crate::term::ValueReadings,
-    shared: &[Arc<crate::term::Symbol>],
+    shared: &[crate::matching::SharedVariable],
 ) -> RuleAttempt {
     context.reached(RefutationSite::Other);
+    let read = context
+        .rule
+        .requires
+        .iter()
+        .flat_map(Predicate::free_variables)
+        .collect::<std::collections::BTreeSet<_>>();
+    let resting = shared
+        .iter()
+        .filter(|shared| read.contains(&shared.variable))
+        .flat_map(|shared| shared.constructors.iter().cloned())
+        .collect::<Vec<_>>();
     if !crate::open_point::rests_on_anywhere_apart(readings) {
         RuleAttempt::Indeterminate(IndeterminateReason::Match {
             rule_id: context.rule.attributes.unique_id.clone(),
             substitution: Substitution::new(),
             remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
         })
-    } else if let Some(fact) = crate::matching::missing_constructor_one_value(shared) {
+    } else if let Some(fact) = crate::matching::missing_constructor_one_value(&resting) {
         RuleAttempt::Indeterminate(IndeterminateReason::UnstatedFact {
             rule_id: context.rule.attributes.unique_id.clone(),
             fact,
