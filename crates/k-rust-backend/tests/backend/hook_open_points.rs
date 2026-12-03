@@ -4762,8 +4762,11 @@ const DECLARATION_READINGS: &str = r#"
 /// unsupported hook); `logFloat(1.0)` is a zero of binary64 whose sign the text does not state
 /// (kk:t531-float-log-tan-asin-acos (3)), the application kept, defined, reading nothing;
 /// `logFloat(2.0f)`, of a format no entry rules for `logFloat` (t824 (9)), stays the
-/// unsupported hook and reads no point, and so does atan2's quarter turn at a zero token, whose
-/// angle rests on that token's sign, which the evaluator does not read there. `expFloat(1.0)`,
+/// unsupported hook and reads no point. (Moved: atan2's quarter turn at a zero token,
+/// `atan2Float(1.0, 0.0)` and `atan2Float(1.0p20x4, 0.0p20x4)`, was the unsupported hook
+/// reading nothing; it now reads float-zero-literal-sign, atan2-argument-order and
+/// float-atan2-irrational-rounding, pinned in `builtin::float`'s
+/// `arctangent_beside_a_zero_reads_the_order_and_the_zero_sign`.) `expFloat(1.0)`,
 /// `logFloat(2.0)` and atan2 at two positive operands read their own rounding rows
 /// (`an_irrational_float_value_reads_its_rounding_row`).
 #[test]
@@ -4926,18 +4929,6 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     }
     for (hook, application) in [
         ("FLOAT.log", format!("partialLog{{}}({})", float("2.0f"))),
-        (
-            "FLOAT.atan2",
-            format!(
-                "totalAtan2{{}}({}, {})",
-                float("1.0p20x4"),
-                float("0.0p20x4")
-            ),
-        ),
-        (
-            "FLOAT.atan2",
-            format!("partialAtan2{{}}({}, {})", float("1.0"), float("0.0")),
-        ),
     ] {
         let definition = definition_of(&application);
         for mode in MODES {

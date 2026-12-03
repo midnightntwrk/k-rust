@@ -1567,9 +1567,12 @@ pub(crate) const NEAREST_EVEN: &str = "nearest-even";
 pub(crate) const IEEE_ENCODING: &str = "ieee-encoding";
 /// kk:t532-float-atan2's reading `ordinate-first`, the registry's default at
 /// atan2-argument-order: `atan2Float(Y, X)` is the angle of the point `(X, Y)`. The evaluator
-/// computes no angle, so no outcome of it tells the orders apart; only its tests name one.
-#[cfg(test)]
+/// computes no angle; the order tells it which operand is the ordinate where one is a zero beside
+/// a positive one, the angle then 0 or pi/2 (`builtin::float`, `beside_a_zero`).
 pub(crate) const ORDINATE_FIRST: &str = "ordinate-first";
+/// kk:t532-float-atan2's reading `abscissa-first` at atan2-argument-order: `atan2Float(X, Y)` is
+/// the angle of the point `(X, Y)`.
+pub(crate) const ABSCISSA_FIRST: &str = "abscissa-first";
 /// kk:t725-float-exp-sin-cos-atan's reading `unnamed`: at a finite nonzero operand each of the
 /// four has the one value its total declaration gives, which no sentence names.
 pub(crate) const UNNAMED: &str = "unnamed";
