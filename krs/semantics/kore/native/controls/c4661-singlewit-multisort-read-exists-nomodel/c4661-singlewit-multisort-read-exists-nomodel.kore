@@ -1,0 +1,47 @@
+[]
+module C4661-SINGLEWIT-MULTISORT-READ-EXISTS-NOMODEL
+  sort SortS{} []
+  // A ::= na | fa(B) and B ::= nb | gb(A, B): each no-junk sentence's generators take the other's sort
+  sort SortA{} []
+  sort SortB{} []
+  // E is a plain sort with no no-junk sentence
+  sort SortE{} []
+  symbol Lblna{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblfa{}(SortB{}) : SortA{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblnb{}() : SortB{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgb{}(SortA{}, SortB{}) : SortB{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble1{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble2{}() : SortE{} [constructor{}(), functional{}(), injective{}()]
+  // h : A -> E and f : E are functions
+  symbol Lblh{}(SortA{}) : SortE{} [function{}()]
+  symbol Lblf{}() : SortE{} [function{}()]
+  // go and c are constructors of the run's sort; c takes A
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortA{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to c(na)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblna{}())) []
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lblna{}())) [functional{}()]
+  axiom{} \not{SortA{}}(\and{SortA{}}(Lblna{}(), Lblfa{}(Y0:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lblfa{}(K0:SortB{}))) [functional{}()]
+  axiom{} \implies{SortA{}}(\and{SortA{}}(Lblfa{}(X0:SortB{}), Lblfa{}(Y0:SortB{})), Lblfa{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblnb{}())) [functional{}()]
+  axiom{} \not{SortB{}}(\and{SortB{}}(Lblnb{}(), Lblgb{}(Y0:SortA{}, Y1:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblgb{}(K0:SortA{}, K1:SortB{}))) [functional{}()]
+  axiom{} \implies{SortB{}}(\and{SortB{}}(Lblgb{}(X0:SortA{}, X1:SortB{}), Lblgb{}(Y0:SortA{}, Y1:SortB{})), Lblgb{}(\and{SortA{}}(X0:SortA{}, Y0:SortA{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, Lble1{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, Lble2{}())) [functional{}()]
+  axiom{} \not{SortE{}}(\and{SortE{}}(Lble1{}(), Lble2{}())) [constructor{}()]
+  // h is e1 at na and at every fa(Y), in kompile's form
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortA{}, R}(X0:SortA{}, Lblna{}()), \top{R}())), \equals{SortE{}, R}(Lblh{}(X0:SortA{}), \and{SortE{}}(Lble1{}(), \top{SortE{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortA{}, R}(X0:SortA{}, Lblfa{}(Y:SortB{})), \top{R}())), \equals{SortE{}, R}(Lblh{}(X0:SortA{}), \and{SortE{}}(Lble1{}(), \top{SortE{}}()))) []
+  // f is e1, and e2 where no element of A has h's value e2
+  axiom{R} \implies{R}(\top{R}(), \equals{SortE{}, R}(Lblf{}(), \and{SortE{}}(Lble1{}(), \top{SortE{}}()))) []
+  axiom{R} \implies{R}(\not{R}(\exists{R}(X:SortA{}, \equals{SortE{}, R}(Lblh{}(X:SortA{}), Lble2{}()))), \equals{SortE{}, R}(Lblf{}(), \and{SortE{}}(Lble2{}(), \top{SortE{}}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortA{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortA{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortA{}), Lblc{}(Y0:SortA{})), Lblc{}(\and{SortA{}}(X0:SortA{}, Y0:SortA{}))) [constructor{}()]
+  axiom{} \or{SortA{}}(Lblna{}(), \exists{SortA{}}(X0:SortB{}, Lblfa{}(X0:SortB{})), \bottom{SortA{}}()) [constructor{}()]
+  axiom{} \or{SortB{}}(Lblnb{}(), \exists{SortB{}}(X0:SortA{}, \exists{SortB{}}(X1:SortB{}, Lblgb{}(X0:SortA{}, X1:SortB{}))), \bottom{SortB{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortA{}, Lblc{}(X0:SortA{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
