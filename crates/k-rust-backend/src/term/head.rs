@@ -1413,7 +1413,10 @@ pub enum UnvaluedHead {
     /// ([`super::SymbolAttributes::anywhere_production`]: it heads no equation carrying the
     /// axiom attribute `anywhere{}()`, or one with a requires clause, or one whose sides apply a
     /// function or a symbol with an algebraic or overload attribute, or it carries
-    /// `constructor{}()`), or within that scope against a constructor named by an overload
+    /// `constructor{}()`) where the class of roots its anywhere equations relate it to is
+    /// without bound or holds the constructor
+    /// ([`super::SymbolAttributes::anywhere_roots_apart_from`], k-rust-a8's ruling of
+    /// 2026-12-02), or within that scope against a constructor named by an overload
     /// attribute, which the scope leaves out ([`reads_anywhere_row`]): no sentence states its
     /// value apart from the constructor's. Ticket
     /// KK-KRUST-L3-UNSTATED-APARTNESS (approved by a8).
@@ -1463,8 +1466,10 @@ impl UnvaluedHead {
 
 /// Whether kk:t818-kore-anywhere-apart's row speaks of the non-constructor `head` against the
 /// free constructor `constructor`: `head` is a production its (7) states the readings speak of
-/// ([`super::SymbolAttributes::anywhere_production`]) and `constructor` is named by no overload
-/// attribute. Its (7) leaves the symbols named by an overload attribute out of the scope, which
+/// ([`super::SymbolAttributes::anywhere_production`]), or one whose class of anywhere side roots
+/// is bounded and disjoint from the constructor's (k-rust-a8's ruling of 2026-12-02,
+/// [`super::SymbolAttributes::anywhere_roots_apart_from`]), and `constructor` is named by no
+/// overload attribute. Its (7) leaves the symbols named by an overload attribute out of the scope, which
 /// covers every symbol the readings speak of, so an overloaded constructor on the other side of
 /// the clash is outside it too (k-rust-a8's ruling of 2026-12-01); and no reading of
 /// kk:t396-ctor-attribute-alone reaches the production, which carries no `constructor{}()`
@@ -1474,7 +1479,8 @@ pub(crate) fn reads_anywhere_row(
     head: &super::SymbolAttributes,
     constructor: &super::SymbolAttributes,
 ) -> bool {
-    head.anywhere_production() && constructor.overload_family.is_none()
+    (head.anywhere_production() || head.anywhere_roots_apart_from(constructor))
+        && constructor.overload_family.is_none()
 }
 
 /// Whether two roots that differ are a free constructor's application and an application of a

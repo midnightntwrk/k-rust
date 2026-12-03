@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4381-ctorprem3-nojunk-aside-value-stands.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. One sort S; constants a and b carrying constructor{}(), functional{}() and injective{}(),
+#   each stated to denote exactly one element and the two stated to share none; k from S to S, which
+#   carries no attribute; and n, \or(\exists X0. k(X0), a, b, \bottom) at S, the no-junk form: every
+#   element of S is a k-term, a's or b's. No rewrite axiom is written. The start is k(b).
+#   The text has a model. M: S's carrier {0, 1}; a denotes {0}, b {1}; k is {0} at every argument. a's
+#   and b's one-value sentences hold, the apartness holds (0 is not 1), and n holds: n denotes the union
+#   of k's image ({0}), a's set and b's set, the whole carrier (introduction-to-matching-logic.tex:
+#   679-684, 732-736; an axiom holds where it denotes the whole carrier).
+#   The end. No rewrite axiom is written, so the start is final in every model: the finals are the start's
+#   set, k(b)'s, in each model, and the list [k(b)] denotes it in every model, whatever k's element there
+#   (k(b) denotes its own set, empty or not; k carries no attribute and no sentence states its count, so
+#   no entry's point on the count bears on what the list denotes). n restricts the models, and in every
+#   model left the list still denotes the finals. So the end is the strict {k(b)}: no open point the text
+#   reaches parts it, and it is no no model (M).
+#   How kore.k reads it (CTORPREM3's gate as k-rust-a8 ruled it on 2026-12-02: an unread sentence
+#   applying constructor k answers the ticket, other than a no-junk sentence that lists k as a disjunct).
+#   n is a sentence no reader takes (no fact, no equation, no equality), and it applies k, but it has the
+#   no-junk form (njAt) and lists k among its generators, so rule [ctorprem4-nojunk-lists-ctor-aside]
+#   sets it aside at k(b) (and at b, which it lists too). By meaning: n equates no two terms; it states
+#   only that every element of S is a k-term's, a's or b's, and k(b)'s elements are a k-term's in every
+#   model, so n touches neither k(b)'s value nor k's apartness. Its only effect is on the whole text
+#   (whether S's carrier can be what the read sentences need; M shows it can), which is the whole-text
+#   no-junk gates' question, not k(b)'s. So the value stands and kore.k gives {k(b)}. A gate that counted
+#   every unread sentence applying k would answer KK-EQ-OFF-FORM here, a ticket where the text settles
+#   the end (mutation ctorprem4-nojunk-lists-ctor-counted; a ticket is no kill by value).
+
+[inputs]
+DEF = { "$file" = "c4381-ctorprem3-nojunk-aside-value-stands.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4381-CTORPREM3-NOJUNK-ASIDE-VALUE-STANDS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
