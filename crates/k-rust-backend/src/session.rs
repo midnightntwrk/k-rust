@@ -33,6 +33,9 @@ pub struct BackendSession {
     /// definition ([`Self::with_definition`]), so that a module added to a definition loaded with
     /// an explicit table is evaluated by the same providers.
     hooks: k_rust_hooks::HookTable,
+    /// Whether `syntax` is the text the session's definitions were loaded from: false for a
+    /// session seeded with a definition ([`Self::with_definition`]), whose text it never held.
+    holds_text: bool,
 }
 
 // A provider holds no state an evaluation reads or writes (`k_rust_hooks::HookProvider`), and the
@@ -119,6 +122,7 @@ impl BackendSession {
             added_sources: BTreeMap::new(),
             module_aliases: BTreeMap::new(),
             hooks,
+            holds_text: true,
         }
     }
 
@@ -140,11 +144,19 @@ impl BackendSession {
             added_sources: BTreeMap::new(),
             module_aliases: BTreeMap::new(),
             hooks,
+            holds_text: false,
         }
     }
 
     pub fn default_module(&self) -> &str {
         &self.default_module
+    }
+
+    /// The text the session's definitions are loaded from, the modules [`Self::add_module`]
+    /// added included (each under its canonical name), or `None` for a session seeded with a
+    /// definition ([`Self::with_definition`]), which holds no text.
+    pub fn syntax(&self) -> Option<&kore::Definition> {
+        self.holds_text.then_some(&self.syntax)
     }
 
     /// Whether the session already holds the internalized definition of `module` (its own name

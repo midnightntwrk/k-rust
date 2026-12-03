@@ -1,0 +1,36 @@
+[]
+module C4477-UNSTG7-KEQ-TWO-PAIRS
+  sort SortS{} []
+  // K and KItem, by the names t405 [ruling.kore] (2) gives them
+  sort SortK{} []
+  sort SortKItem{} []
+  // B is Bool's domain by its sort hook; its name says nothing
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}) : SortS{} []
+  // a K sequence: an item before a sequence, and the empty one
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} []
+  symbol dotk{}() : SortK{} []
+  // a, b, d and e, four items, constants of the text's own at KItem
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  symbol Lbld{}() : SortKItem{} []
+  symbol Lble{}() : SortKItem{} []
+  // eqk is KEQUAL.eq by its hook, at (K, K) : B
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), hook{}("KEQUAL.eq")]
+  // go, every c-term, every kseq-term, dotk, a, b, d and e denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, dotk{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lble{}())) []
+  // no element is both go and a c-term; nothing is written of whether a and e, or b and d, are one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // kseq is one way: two kseq-terms meet only in the kseq-term of their arguments' meets
+  axiom{} \implies{SortK{}} (\and{SortK{}} (kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}} (X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}} (X1:SortK{}, Y1:SortK{}))) []
+  // go steps to c(eqk([a, b], [e, d])): two sequences whose two places are each undecided
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleqk{}(kseq{}(Lbla{}(), kseq{}(Lblb{}(), dotk{}())), kseq{}(Lble{}(), kseq{}(Lbld{}(), dotk{}()))))) []
+endmodule []

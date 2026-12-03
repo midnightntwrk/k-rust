@@ -897,21 +897,27 @@ pub struct SymbolAttributes {
 /// terms its own axioms relate to terms of other roots (a function, a symbol named by an
 /// overload attribute, one with `unit{}()` or `idem{}()`, a macro or alias, one heading an
 /// equation without `anywhere{}()` other than its own `assoc{}()` or `comm{}()` law) leaves the
-/// class without bound: its terms may be any term. `assoc{}()` and `comm{}()` relate terms of
-/// one root to terms of that root, so a root carrying them keeps its head; and what a symbol
-/// below a side's root is, an algebraic one among them, bears on no root head (a8 2026-12-02
-/// Q2). An equation's requires clause only narrows the instances it relates, so its side roots
+/// class without bound: its terms may be any term, a term of every other root among them, so
+/// its equation relates every root to its other side's, and then no class is bounded (the
+/// collapse `p(X, Y) = X` relates `c` to `p(c, Y)`; beside `p(X, Y) = Y`, any two terms).
+/// `assoc{}()` and `comm{}()` relate terms of one root to terms of that root, so a root
+/// carrying them keeps its head; and what a symbol below a side's root is, an algebraic one
+/// among them, bears on no root head (a8 2026-12-02 Q2). An equation's requires clause only narrows the instances it relates, so its side roots
 /// join the class whatever the clause says: the class over-approximates the roots reachable,
 /// which keeps an apartness drawn from it sound (a8 2026-12-02 Q2).
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub(crate) enum AnywhereRoots {
-    /// The root of no side of an anywhere equation: its terms' class is its own root alone.
+    /// The root of no side of an anywhere equation: its terms' class is its own root alone where
+    /// every side bounds its class, and holds every root where one does not (then no symbol is
+    /// [`Self::Class`]).
     #[default]
     Unrelated,
-    /// A side's root in the class `class`, which every side of its equations bounds. `head`:
-    /// the symbol heads the left side of one of them.
+    /// A side's root in the class `class`, every side of every anywhere equation bounding its
+    /// class. `head`: the symbol heads the left side of one of them.
     Class { class: u32, head: bool },
-    /// A side's root in a class some side leaves without bound.
+    /// A side's root where some side of some anywhere equation leaves its class without bound:
+    /// that side may be any term, so its equation relates every root to its other side's, and
+    /// no class is bounded.
     Unbounded,
 }
 
@@ -1677,7 +1683,11 @@ impl SymbolAttributes {
     /// sentence that such a production is a constructor modulo its anywhere rules' axioms,
     /// kk:t816-anywhere-production-apart, settled at the K level) a normal-form application
     /// shares no element with a free constructor's application of its sort; the matcher reads
-    /// the row where a refutation rests on it.
+    /// the row where a refutation rests on it. Not where some anywhere side leaves its class
+    /// without bound ([`AnywhereRoots::Unbounded`]): the scope's sides are built from its symbols
+    /// and variables, and a side that is a bare variable (`p(X, Y) = X`) relates the symbol's
+    /// terms to terms of every root, which the reading then makes one element with them
+    /// (`p(c, Y)` is `c`), as does any other side that may be any term.
     ///
     /// kk:t818 keys on what the declaration writes (ruling a8): a written `function{}()`
     /// makes the symbol a function, whatever else it carries, so `value-production{}()`,
@@ -1687,6 +1697,7 @@ impl SymbolAttributes {
     #[must_use]
     pub(crate) fn anywhere_production(&self) -> bool {
         self.anywhere_equated
+            && self.anywhere_roots != AnywhereRoots::Unbounded
             && !self.written_function
             && !self.declared_constructor
             && self.head_role() == HeadRole::EquationHead
