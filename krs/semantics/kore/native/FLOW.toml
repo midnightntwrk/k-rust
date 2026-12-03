@@ -1787,13 +1787,21 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
+# c1302-io-t740-log-trace-unit had a KK-WHOLETEXT-NOJUNK-ALONE waiver here (FIXFWD2; IOJUNK traced
+# its cause: lf (IO.log), tr and tk (IO.traceTerm) at K, no generator of K's sentence, so K's sentence
+# COUNT and KItem's ALONE). IOJUNK2 (k-rust-a8's ruling Q66, 2026-12-04) admits a hook whose value at
+# every argument a settled entry states as an element the generators build, at the count and at the
+# strict count (rule iojunk2-hook-value-admitted; kk:t740-io-logtofile-trace-unit: each is .K, dotk{}(),
+# at every argument of its signature), so the waiver is removed. A hook no settled entry states the
+# value of keeps the ticket: native/controls/c4890-iojunk2-logstring-not-admitted, waived below.
+
 [[waiver]]
 check = "expectation"
-program = "native/controls/c1302-io-t740-log-trace-unit/kore-k.toml"
+program = "native/controls/c4890-iojunk2-logstring-not-admitted/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
+cites = "kk:t524-io-log-string"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: hooked functions at K's no-junk sort (IOJUNK trace, 2026-12-04): lf (IO.log), tr and tk (IO.traceTerm), of result SortK{}, are no generator of K's sentence and no hook [njcount-kept-hook] keeps, so K's sentence is KK-WHOLETEXT-NOJUNK-COUNT and KItem's (K's sentence takes KItem by kseq, and is no self-consistent exception, wtNjSelf at njOnlyGens) KK-WHOLETEXT-NOJUNK-ALONE, the least name; admitting them needs their value .K stated by a HOST_HOOK_DOMAINS row or a written sentence (a8, 2026-12-04), and neither states it; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: lg (IO.logString) at K, whose value kk:t524-io-log-string leaves unnamed, is no generator of K's sentence and no settled entry states its value (rule iojunk2-hook-value-admitted admits tr, IO.traceTerm, by kk:t740-io-logtofile-trace-unit, not lg), so K's sentence is KK-WHOLETEXT-NOJUNK-COUNT and KItem's (K's sentence takes KItem by kseq, no self-consistent exception) KK-WHOLETEXT-NOJUNK-ALONE, the least name; the end {d} stands, reached once a rule re-chooses an unnamed hook value within the generators' image"
 
 [[waiver]]
 check = "expectation"

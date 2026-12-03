@@ -96,7 +96,9 @@ use std::fmt;
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
 use k_rust_backend::definedness::ValueNotShown;
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleAttributes, RuleRhs};
+use k_rust_backend::rule::{
+    ClassifiedAxiom, Concreteness, Predicate, RewriteRule, RuleAttributes, RuleRhs,
+};
 use k_rust_backend::substitution::{Substitution, substitute};
 use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
@@ -868,18 +870,12 @@ pub fn undecided_existence_causes(
         .collect()
 }
 
-/// [`existence_sentences`], each sentence not decided false with why its equation is not shown
-/// to give every instance a value where `causes` holds (a report's further walks,
-/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
-/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
-fn existence_sentences_with_causes(
-    loaded: &BackendDefinition,
+/// The axioms of the theory of `modules`: those no erratum's ruling leaves out of it.
+fn theory_axioms<'d>(
     errata_declarations: &errata::Declarations<'_>,
-    modules: &[&Module],
-    causes: bool,
-) -> Vec<(Found, Option<ValueNotShown>)> {
-    // The axioms of the theory: those no erratum's ruling leaves out of it.
-    let theory: Vec<&Pattern> = modules
+    modules: &[&'d Module],
+) -> Vec<&'d Pattern> {
+    modules
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| match sentence {
@@ -890,10 +886,18 @@ fn existence_sentences_with_causes(
             }
             _ => None,
         })
-        .collect();
-    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
-    let mut evaluated = BTreeSet::<Term>::new();
-    let mut found = Vec::new();
+        .collect()
+}
+
+/// The function equations of `loaded` whose existence [`existence_sentences`] decides, each with
+/// its left side's head: those at a symbol whose existence sentence is written (`exists`), unless
+/// the equation's right side is a term defined wherever its left side is (no partial symbol, no
+/// `ensures`).
+fn existence_equations<'l>(
+    loaded: &'l BackendDefinition,
+    exists: &dyn Fn(&str) -> bool,
+) -> Vec<(&'l RewriteRule, String)> {
+    let mut equations = Vec::new();
     for rule in loaded
         .function_theory()
         .values()
@@ -913,15 +917,54 @@ fn existence_sentences_with_causes(
         let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
             continue;
         };
-        if !exists(&symbol.name) {
-            continue;
+        if exists(&symbol.name) {
+            equations.push((rule.as_ref(), symbol.name.to_string()));
         }
+    }
+    equations
+}
+
+/// The function equations whose existence the existence sentences of the theory of `module` in
+/// `definition` decide, as `loaded` reads them ([`existence_equations`]). For a diagnostic of
+/// what those decisions rest on; it decides nothing.
+#[doc(hidden)]
+#[must_use]
+pub fn existence_equation_rules<'l>(
+    definition: &Definition,
+    module: &str,
+    loaded: &'l BackendDefinition,
+) -> Vec<&'l RewriteRule> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    existence_equations(loaded, &exists)
+        .into_iter()
+        .map(|(rule, _)| rule)
+        .collect()
+}
+
+/// [`existence_sentences`], each sentence not decided false with why its equation is not shown
+/// to give every instance a value where `causes` holds (a report's further walks,
+/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
+/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
+fn existence_sentences_with_causes(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    causes: bool,
+) -> Vec<(Found, Option<ValueNotShown>)> {
+    let theory = theory_axioms(errata_declarations, modules);
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let mut evaluated = BTreeSet::<Term>::new();
+    let mut found = Vec::new();
+    for (rule, symbol) in existence_equations(loaded, &exists) {
         let sentence = UndecidedSentence {
             form: UndecidedForm::ExistenceNoValue,
             sentence: format!(
                 "the equation {} at {}",
                 axiom_name(&rule.attributes),
-                symbol.name
+                symbol
             ),
         };
         let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
