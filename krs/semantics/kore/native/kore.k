@@ -6561,7 +6561,7 @@ module KORE-NATIVE
   //       pair (T, S) along a chain B < .. < T < S, so inj{B, S}(b) = inj{T, S}(inj{B, T}(b)) lies in
   //       what covers T: covering the written pairs into S covers every pair below S. A pair with no
   //       cover keeps the guard: under t399's injectivity inj{B, S} may put more elements in S than
-  //       the generators build (the mutation ovlinj-unlisted-admitted, control c4400).
+  //       the generators build (the mutation ovlinj-unlisted-admitted, control c4500).
   //   (2) every overload axiom relates only symbols the count admits (kk:t401-inj-ctor-distinct
   //       [ruling.kore] (5): an overloaded production's terms take the more specific sort, so an
   //       overload equates a term at S with an injected one). This is wtNoOther's own conjunct beside
