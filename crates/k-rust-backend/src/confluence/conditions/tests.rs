@@ -819,8 +819,8 @@ fn negated_literals_refute_only_where_their_terms_are_exactly_one_element() {
             not_required(d, "geInt", key, "Y:SortInt{}"),
         ]
     };
-    let readers: [(&str, &dyn Fn(&str) -> Vec<Predicate>); 2] =
-        [("bounds", &bounds), ("differences", &differences)];
+    type Conjuncts<'a> = &'a dyn Fn(&str) -> Vec<Predicate>;
+    let readers: [(&str, Conjuncts<'_>); 2] = [("bounds", &bounds), ("differences", &differences)];
     for (what, conjuncts) in readers {
         let check = ReadingScope::withholding_outside_runs();
         assert!(!contradictory(d, &conjuncts("p{}(X:SortP{})")), "{what}");

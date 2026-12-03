@@ -1976,7 +1976,7 @@ impl Differences {
             .filter_map(|conjunct| {
                 let constraint = linear_constraint(definition, conjunct)?;
                 let read = !reads_one_valuation(definition, conjunct)
-                    || constraint.0.mentioned.iter().all(|atom| admit(atom));
+                    || constraint.0.mentioned.iter().all(admit);
                 read.then_some(constraint)
             })
             .collect::<Vec<_>>();
