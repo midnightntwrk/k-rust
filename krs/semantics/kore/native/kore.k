@@ -6044,6 +6044,7 @@ module KORE-NATIVE
        wholeJoin(unitIdsIf(unitNoModel(cxFa(Cx)), St, Hs, At, Sy),
        wholeJoin(wholeIf(t770NoModel(cxFa(Cx)), t770ClashEntry()),
        wholeJoin(wholeIf(hbFalseText(Cx), hookEqValues()),
+       wholeJoin(wholeIf(iteFalseText(St, At, Sy), hookEqValues()),
        wholeJoin(wholeIf(hbVoidText(Cx), setOverlapEntry()),
        wholeJoin(wholeIf(hbDivText(Cx), intDivEntry()),
        wholeJoin(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()),
@@ -6053,7 +6054,7 @@ module KORE-NATIVE
        wholeJoin(wholeIf(finBaseAny(cxFa(Cx)), finBaseEntry()),
        wholeJoin(wholeIf(finMint(cxFa(Cx)), finMintEntry()),
        wholeJoin(wholeIf(njOneNoModel(cxFa(Cx), St), njOneEntry()),
-                 wholeIf(cbNoModel(Sy, St), cbBoundEntry()))))))))))))))
+                 wholeIf(cbNoModel(Sy, St), cbBoundEntry())))))))))))))))
   rule [nomodelset-whole-union]: wholeJoin(A:Set, B:Set) => A |Set B
   rule [nomodelset-whole-holds]: wholeIf(true, I:String) => SetItem(I)
   rule [nomodelset-whole-fails]: wholeIf(false, _) => .Set
@@ -8756,6 +8757,10 @@ module KORE-NATIVE
   // t's side through impEquality, rule [unreadeq2-left-and-top-equality]).
   rule readAxiom(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), At, Sy)
     => fnApp(A, At) orBool (leftAndTop(A) andBool fnApp(andTop(A), At)) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, P, A, B)
+       orBool iteTrue(At, Sy, P, A, B)
+  // ITEINST2: a sentence of KEQUAL.ite at a ground instance, in this form alone, decided true of the
+  // conditional (iteTrue, section 9) adds no value and is read: no reader holds it, and none needs to.
+  // One not decided true stays unread, so the symbols it applies stay in U as before.
   rule readAxiom(\equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), At, Sy)
     => fnApp(andTop(A), At) orBool fnApp(andTop(B), At) orBool ctorEqForm(Sy, At, \and { R } ( .KorePatterns ), A, B)
   // AUDIT4: the conclusion \and(\equals(A, B), \top) read as the equality (impBody), exactly where
@@ -11668,6 +11673,171 @@ module KORE-NATIVE
   rule ccSameResult(_, _, _) => false [owise]
   rule ccVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
   rule ccVar(_) => false [owise]
+
+  // ---------------------------------------------------------------- KEQUAL.ite's own sentences, per sentence (ITEINST2)
+  //
+  // A sentence in the form of an equation axiom, \implies(P, \equals(F{Ss}(C, X, Y), Q)), whose first
+  // operand applies a symbol F declared function{}() and hooked KEQUAL.ite at ground sort arguments Ss
+  // passing the hook's signature at that instance (iteApp: Bool, S, S to S; KEQSLICE), is a sentence of
+  // the text beside the value the hook gives F{Ss} (kk:t193-hook-eq-user; kk:t336-ite-own-hook [ruling]
+  // and reason (4)). A declaration with sort parameters is one symbol per instance, and the hook gives
+  // each instance the operation at that instance's sorts (kk:t454-sort-parametric-hook-signature
+  // [ruling] and reason (1)): F{Ss}(c, x, y) is x where c is true and y where c is false, at every x and
+  // y of S (kk:t32-keq-ite), and has no value where an argument has none (kk:t30-hooks-strict). What
+  // such a sentence states of that value is decided here, sentence by sentence, from the sentence, the
+  // attributes and the symbols alone: no map of sentences is built and no fold reads one, so no
+  // decision depends on the order of anything (KEYSORDER).
+  //   - True (iteTrue, rule t336-ite-sentence-true-adds-nothing): at each valuation of its variables
+  //     of a sort hooked BOOL.Bool, each at true and at false (hbRhos), every other variable left as
+  //     written, either the premise fails, or it holds and the sentence is true of the conditional.
+  //     The premise is read conjunct by conjunct: \top holds; \in(X, V), X and V element variables of
+  //     one sort not hooked BOOL.Bool, holds where X and V are one element, so X is read as V where it
+  //     holds (iteRen; kompile writes each argument's variable so); every other conjunct is read by the
+  //     BOOL hooks (hbPred). A conjunct false there makes the \and empty, and the sentence states
+  //     nothing there. Where the premise holds, the condition read by the hooks (hbTerm) chooses a
+  //     branch, and the sentence is true there where the branch not taken is an element variable (one
+  //     element at every valuation, so the conditional's value is the chosen branch's, t30) and the
+  //     chosen branch and the right side, \and(T, \top) read as T (andTop), are one term once each X
+  //     is read as its V, or are one Bool value. Such a sentence is true of the hook's value at every
+  //     valuation and adds no value (t336 reason (4)); readAxiom reads it as read (section 6), so it
+  //     puts neither F nor a symbol of its premise into unreadSyms's U, and F{Ss}'s applications take
+  //     the hook's value (iteAt, plainHook). K-EQUAL's two equations, ite(C, B1, _) = B1 under
+  //     C = true and ite(C, _, B2) = B2 under notBool(C) = true, as kompile writes them at
+  //     ite{SortK{}} in every text, are true so: K's library states its own conditional, and they no
+  //     longer stop ite or BOOL.not.
+  //   - False (iteFalse, rule t340-ite-sentence-false): every variable is of a sort hooked BOOL.Bool
+  //     or INT.Int (at most four of Int's, as hbEqnBy's witnesses are), and at one valuation of them
+  //     (hbRhos: Bool's at true and false, Int's at the integers 0, 1, -1 and 2, each an element the
+  //     variable ranges over, kk:t405-hook-attribute (D)) the premise holds, the condition is a Bool
+  //     value, both branches have values, and the chosen branch's value differs from the right side's.
+  //     There the conditional's value is the chosen branch's (t32, t30) and the sentence states
+  //     another value of the same application: the text has no model
+  //     (kk:t340-hook-eq-values, settled, form no-model), whatever the run applies (iteFalseText, one
+  //     of the whole-text checks, wholeNoModel, section 5).
+  // Anything else is not decided: the sentence stays unread, F and every symbol it applies stay in U,
+  // and each such application answers its ticket as before ITEINST2 (iteStrict's eqTicket). A
+  // binder or a set variable, a conjunct the hooks do not read, a condition no Bool value, a branch
+  // not taken that may have no value (1 /Int 0 there, kk:t31-int-division: the sentence may be false
+  // by no value, which this check does not read), and a right side that is not the chosen branch at
+  // a variable of another sort are such. A head with a sort variable among its sort arguments (an
+  // axiom{R, S} at ite{S}) speaks of every instance and is not decided here.
+  // The alternative (mutation t336-ite-sentence-true-taken, an edit of rule
+  // t336-ite-sentence-true-adds-nothing to false) is kore.k before ITEINST2: no such sentence read.
+  syntax Bool ::= iteHead(Map, Map, KorePattern)                         [function, total, symbol(iteHead)]   // attributes, symbols, the left operand
+                | iteTrue(Map, Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteTrue)]   // .., the premise, the left operand, the right side
+                | iteFalse(Map, Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteFalse)]
+                | iteFalseText(List, Map, Map)                         [function, total, symbol(iteFalseText)]   // stated, attributes, symbols
+                | iteFalseSen(KorePattern, Map, Map)                   [function, total, symbol(iteFalseSen)]
+                | iteVarsOk(List)                                      [function, total, symbol(iteVarsOk)]
+                | iteAll(Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteAll)]   // the valuations left
+                | iteAtRho(Map, Map, Map, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteAtRho)]
+                | iteAtBy(Map, Map, Map, IteP, KorePattern, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteAtBy)]   // .., the premise read, C, X, Y, the right side
+                | iteBranch(Map, Map, Map, Map, HVal, KorePattern, KorePattern, KorePattern) [function, total, symbol(iteBranch)]
+                | iteSame(Map, Map, Map, Map, KorePattern, KorePattern) [function, total, symbol(iteSame)]
+                | iteSameVal(HVal, HVal)                               [function, total, symbol(iteSameVal)]
+                | iteWitAny(Map, Map, List, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteWitAny)]   // the valuations left
+                | iteWitAt(Map, Map, Map, KorePatterns, KorePattern, KorePattern) [function, total, symbol(iteWitAt)]
+                | iteWitBy(HVal, HVal, HVal, HVal, HVal)               [function, total, symbol(iteWitBy)]   // the premise, C, X, Y, the right side
+                | iteHasVal(HVal)                                      [function, total, symbol(iteHasVal)]
+                | iteDiffer(HVal, HVal)                                [function, total, symbol(iteDiffer)]
+  syntax List ::= iteBoolVars(Map, List)                               [function, total, symbol(iteBoolVars)]
+  syntax IteP ::= ipOk(Bool, Map) [symbol(ipOk)]   // the premise holds or fails there, the variables read as others
+                | "ipOpen"        [symbol(ipOpen)]
+                | itePrem(Map, Map, Map, KorePattern, Map)    [function, total, symbol(itePrem)]   // attributes, symbols, the valuation, a conjunct, X |-> V
+                | iteConj(Map, Map, Map, KorePatterns, Map)   [function, total, symbol(iteConj)]
+                | ipAnd(IteP, Map, Map, Map, KorePatterns)    [function, total, symbol(ipAnd)]
+                | ipAfterOpen(IteP)                           [function, total, symbol(ipAfterOpen)]
+                | ipBind(Map, KorePattern, KorePattern)       [function, total, symbol(ipBind)]
+                | ipHb(HVal, Map)                             [function, total, symbol(ipHb)]
+  syntax KorePattern ::= iteRen(Map, KorePattern)             [function, total, symbol(iteRen)]
+  rule iteHead(At, Sy, `kore'App`(F:KoreSymbolId, `kore'Sorts`(S0:KoreSort, Ss:KoreSorts), Ts:KorePatterns))
+    => sortVarsIn(sortList(`kore'Sorts`(S0, Ss))) ==K .Set andBool fnAttr(At, F)
+       andBool iteApp(Sy, At, `kore'App`(F, `kore'Sorts`(S0, Ss), Ts))
+  rule iteHead(_, _, _) => false [owise]
+  rule [t336-ite-sentence-true-adds-nothing]: iteTrue(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
+    => iteHead(At, Sy, A) andBool iteVarsOk(hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andBool iteAll(At, Sy, hbRhos(At, iteBoolVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))), iteArgs(A), P, Q)
+  rule iteVarsOk(.List) => true
+  rule iteVarsOk(ListItem(`kore'ElemVar`(_:KoreId, _:KoreSort)) L) => iteVarsOk(L)
+  rule iteVarsOk(ListItem(_) _) => false [owise]
+  rule iteBoolVars(_, .List) => .List
+  rule iteBoolVars(At, ListItem(`kore'ElemVar`(X:KoreId, S:KoreSort)) L)
+    => #if domainSort(At, S, "BOOL.Bool") #then ListItem(`kore'ElemVar`(X, S)) #else .List #fi iteBoolVars(At, L)
+  rule iteBoolVars(At, ListItem(_) L) => iteBoolVars(At, L) [owise]
+  rule iteAll(_, _, .List, _, _, _) => true
+  rule iteAll(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteAtRho(At, Sy, Rho, Ts, P, Q) andBool iteAll(At, Sy, L, Ts, P, Q)
+  rule iteAll(_, _, ListItem(_) _, _, _, _) => false [owise]
+  rule iteAtRho(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
+    => iteAtBy(At, Sy, Rho, itePrem(At, Sy, Rho, P, .Map), C, X, Y, Q)
+  rule iteAtRho(_, _, _, _, _, _) => false [owise]   // not reached: iteApp holds of three arguments only
+  rule iteAtBy(_, _, _, ipOk(false, _), _, _, _, _) => true   // the premise fails there: the sentence states nothing
+  rule iteAtBy(At, Sy, Rho, ipOk(true, M), C:KorePattern, X:KorePattern, Y:KorePattern, Q:KorePattern) => iteBranch(At, Sy, Rho, M, hbTerm(At, Sy, Rho, C), X, Y, andTop(Q))
+  rule iteAtBy(_, _, _, _, _, _, _, _) => false [owise]
+  // The branch not taken is an element variable, one element at every valuation: the conditional
+  // has no value where an argument has none (kk:t30-hooks-strict), so a branch not taken that may
+  // have none is not decided.
+  rule [t30-ite-untaken-guard-true]: iteBranch(At, Sy, Rho, M, hBool(true), X:KorePattern, Y:KorePattern, Q:KorePattern) => ccVar(Y) andBool iteSame(At, Sy, Rho, M, andTop(X), Q)
+  rule [t30-ite-untaken-guard-false]: iteBranch(At, Sy, Rho, M, hBool(false), X:KorePattern, Y:KorePattern, Q:KorePattern) => ccVar(X) andBool iteSame(At, Sy, Rho, M, andTop(Y), Q)
+  rule iteBranch(_, _, _, _, _, _, _, _) => false [owise]
+  rule iteSame(At, Sy, Rho, M, X:KorePattern, Q:KorePattern) => iteRen(M, X) ==K iteRen(M, Q) orBool iteSameVal(hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, Q))
+  rule iteSameVal(hBool(A), hBool(B)) => A ==Bool B
+  rule iteSameVal(_, _) => false [owise]
+  rule iteRen(M, P:KorePattern) => {M:Map [ P ]}:>KorePattern requires P in_keys(M)
+  rule iteRen(M, P:KorePattern) => P requires notBool P in_keys(M)
+  rule itePrem(_, _, _, \top { _:KoreSort } ( ), M) => ipOk(true, M)
+  rule itePrem(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns ), M) => iteConj(At, Sy, Rho, Ps, M)
+  rule itePrem(At, _, _, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S2:KoreSort) ), M)
+    => ipBind(M, `kore'ElemVar`(X, S), `kore'ElemVar`(V, S2))
+    requires S ==K S2 andBool notBool domainSort(At, S, "BOOL.Bool")
+  rule itePrem(At, Sy, Rho, P:KorePattern, M) => ipHb(hbPred(At, Sy, Rho, P), M) [owise]
+  rule ipBind(M, X:KorePattern, V:KorePattern) => ipOk(true, M [ X <- V ]) requires notBool X in_keys(M)
+  rule ipBind(M, X:KorePattern, _) => ipOpen requires X in_keys(M)
+  rule ipHb(hBool(B), M) => ipOk(B, M)
+  rule ipHb(_, _) => ipOpen [owise]
+  rule iteConj(_, _, _, .KorePatterns, M) => ipOk(true, M)
+  rule iteConj(At, Sy, Rho, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), M) => ipAnd(itePrem(At, Sy, Rho, P, M), At, Sy, Rho, Ps)
+  rule ipAnd(ipOk(false, M), _, _, _, _) => ipOk(false, M)   // one conjunct fails: the \and is empty whatever the others are
+  rule ipAnd(ipOk(true, M), At, Sy, Rho, Ps:KorePatterns) => iteConj(At, Sy, Rho, Ps, M)
+  rule ipAnd(ipOpen, At, Sy, Rho, Ps:KorePatterns) => ipAfterOpen(iteConj(At, Sy, Rho, Ps, .Map))
+  rule ipAnd(_, _, _, _, _) => ipOpen [owise]   // not reached: itePrem gives ipOk or ipOpen
+  rule ipAfterOpen(ipOk(false, M)) => ipOk(false, M)
+  rule ipAfterOpen(_) => ipOpen [owise]
+  // False of the conditional at one valuation (a witness; holding at the few valuations read proves
+  // nothing, so it never makes a sentence true: iteTrue above reads no Int variable's values).
+  rule [t340-ite-sentence-false]: iteFalse(At, Sy, P:KorePattern, A:KorePattern, Q:KorePattern)
+    => iteHead(At, Sy, A) andBool hbVarsOwn(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List))
+       andBool hbIntVars(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)) <=Int 4
+       andBool iteWitAny(At, Sy, hbRhos(At, hbVarsIn(ListItem(P) patList(iteArgs(A)) ListItem(Q), .Set, .List)), iteArgs(A), P, Q)
+  rule iteWitAny(_, _, .List, _, _, _) => false
+  rule iteWitAny(At, Sy, ListItem(Rho:Map) L, Ts:KorePatterns, P:KorePattern, Q:KorePattern) => iteWitAt(At, Sy, Rho, Ts, P, Q) orBool iteWitAny(At, Sy, L, Ts, P, Q)
+  rule iteWitAny(_, _, ListItem(_) _, _, _, _) => false [owise]
+  rule iteWitAt(At, Sy, Rho, `kore'Patterns`(C:KorePattern, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), P:KorePattern, Q:KorePattern)
+    => iteWitBy(hbPred(At, Sy, Rho, P), hbTerm(At, Sy, Rho, C), hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, Y), hbTerm(At, Sy, Rho, Q))
+  rule iteWitAt(_, _, _, _, _, _) => false [owise]   // not reached: iteApp holds of three arguments only
+  rule iteWitBy(hBool(true), hBool(true), VX, VY, VQ) => iteHasVal(VY) andBool iteHasVal(VX) andBool iteDiffer(VX, VQ)
+  rule iteWitBy(hBool(true), hBool(false), VX, VY, VQ) => iteHasVal(VX) andBool iteHasVal(VY) andBool iteDiffer(VY, VQ)
+  rule iteWitBy(_, _, _, _, _) => false [owise]
+  rule iteHasVal(hBool(_)) => true
+  rule iteHasVal(hInt(_)) => true
+  rule iteHasVal(_) => false [owise]
+  // Two Bool values or two integers, distinct (kk:t405-hook-attribute (D), [ruling.kore] (3)).
+  rule iteDiffer(hBool(A), hBool(B)) => A =/=Bool B
+  rule iteDiffer(hInt(A), hInt(B)) => A =/=Int B
+  rule iteDiffer(_, _) => false [owise]
+  // The whole-text check: some stated sentence, no simplification axiom (a claim), decided false.
+  // The sentence is read at every valuation, with no rank: t12 [ruling.kore] makes no equation axiom
+  // of a head with sort arguments. A sentence marked owise{}() or priority{}(..) is not decided false
+  // here all the same (a reading of such a mark as a restriction would make one valuation's failure
+  // no witness), and stays unread. One decided true (iteTrue, at most four valuations) has no
+  // witness, so the search over Int's witnesses is not made for it.
+  rule iteFalseText(.List, _, _) => false
+  rule iteFalseText(ListItem(stated(_, P:KorePattern, As)) L, At, Sy)
+    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool hasNamed(As, #token("owise", "KoreId"))
+        andBool notBool hasNamed(As, #token("priority", "KoreId")) andBool iteFalseSen(P, At, Sy)) orBool iteFalseText(L, At, Sy)
+  rule iteFalseText(ListItem(_) L, At, Sy) => iteFalseText(L, At, Sy) [owise]
+  rule iteFalseSen(\implies { _:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , Q:KorePattern ) ), At, Sy)
+    => notBool iteTrue(At, Sy, P, A, Q) andBool iteFalse(At, Sy, P, A, Q)
+  rule iteFalseSen(_, _, _) => false [owise]
 
   // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
   //

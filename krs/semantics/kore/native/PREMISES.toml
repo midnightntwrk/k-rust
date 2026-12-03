@@ -889,6 +889,10 @@ t35-set-void-named-t340-taken = ["hooks"]
 t35-set-overlap-defined-taken = ["hooks"]
 t35-set-void-void-fails-taken = ["hooks"]
 t34-set-values-order-taken = ["hooks"]
+# ITEINST2: KEQUAL.ite's sentences decided against the conditional (kk:t336-ite-own-hook (4),
+# kk:t30-hooks-strict, kk:t340-hook-eq-values).
+t336-ite-sentence-unchecked-taken = ["hooks"]
+t336-ite-untaken-branch-unguarded = ["hooks"]
 # HOOKEQC2: two ground collection values compared as applications, against
 # kk:t34-collection-values [ruling.kore] (2)(c).
 t34-collection-values-unread-taken = ["collections"]
