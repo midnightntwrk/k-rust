@@ -1309,7 +1309,8 @@ overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-c
 # constructor alone. Alternative: distinct, t330-distinct-taken; no control's end parts the two
 # readings in a KORE text, where the written overload axiom holds under both. Its killer is
 # c4510-c1810end-t330-written-overload-decides (capGas(inj(z)), {inf} under both: c1810's text without
-# capGas's apartness from inf, the written equality deciding the value). Controls of no reading:
+# capGas's apartness from inf and the no-junk axioms, the written equality deciding the value).
+# Controls of no reading:
 # c1616-kdt493ctl-t330-plusexp-overload (plusExp(inj(1), inj(2)), no model under both since C1616END:
 # its overload axiom and plusExp's injectivity are both written), c1810-kdoverload-t330-capgas-overload
 # (capGas(inj(z)), no model under both since C1810END: its overload axiom, capN's equation and capGas's
