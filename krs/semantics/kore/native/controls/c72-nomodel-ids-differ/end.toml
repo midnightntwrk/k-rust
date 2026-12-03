@@ -41,30 +41,26 @@ at c: no model, ruled by both, {kk:t210-eq-several-owise, kk:t836-written-facts-
 (k-rust-a8's ruling of 2026-12-02, SINGLESB2: an owise tie of two written-apart values is nomodel
 {t210, t836}, superseding t210 alone). f(a) has a model's value c here, so t12's bullet does not
 bear at the point this run reaches.
-The end. Both readings end in no model, but under two different id sets,
-{kk:t836-written-facts-no-denotation} under 40 and {kk:t210-eq-several-owise,
-kk:t836-written-facts-no-denotation} under 200. The ids a no model carries are part of its value (a
-different decided nomodel id Set is a different value, k-rust-a8's ruling of 2026-12-01), so the two
-readings give two different ends, and t425's point bears: the strict end is open on
-kk:t425-eq-owise-beside-another-priority (../SCHEMA.md 2.3, `open`). The same-rank union of ids applies
-within one run, among the no models that run reaches (NOMODELSET), not across the runs of two readings,
-and no fork is made on a point the registry decides (k-rust-a8's ruling of 2026-12-01 on c72/c73,
-withdrawing NOMODELSET2's union of the two readings; KDRESID3's removal of cross-run combination
-stands).
-The default end. The registry decides t425's point (parameter equation-owise-beside-priority, policy
-least-candidate): e1's candidates are 40 and 200, so the pick is priority-attribute's 40, and the
-[default_end] is that run's end, nomodel({kk:t836-written-facts-no-denotation}).
-What kore.k answers. Its run takes t425's decided 40 and makes no fork: e1 restricts e2 at a, the
-equation axioms state f(a) = b, q states f(a) = c, and the run reaches f(a) at d, answering
-nomodel({kk:t836-written-facts-no-denotation}), the default end.
-What this control tells. Before KDEFAULTS, a fork whose readings reach no model under two ids (interim
-KK-EQ-NO-MODEL). Now, that the decided reading's no model names its own entry, and that the other
-reading's different id leaves the strict end open on the point.
+The whole text (WHOLE836, k-rust-a8's ruling 1 of 2026-12-04: the whole-text rule holds of each
+text and every run, not of the path a run takes). g1 and g2 are sentences of the theory under both
+readings: t425's point is e1's number, a mark of f's, and says nothing of g's equations. Both have
+200, g has no other equation, and both premises hold at a's one element, so under each reading they
+state g(a) = a and g(a) = e, two elements, whether or not the run reaches g(a): the text has no model
+by {kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation} under 40 too. Under 40 the run's
+own no model at f(a) is t836's, already in that set, so the entries that deny the model are t210 and
+t836 under each reading (NOMODELSET: the union of every entry whose statement denies the model).
+The end. Both readings end in nomodel({kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation}),
+one value, so t425's point does not bear on the end and the strict end is that no model (../SCHEMA.md
+2.3). Before WHOLE836 the end was open on t425: under 40 the run stopped at f(a) and the owise tie,
+read only where a run applies g, was not counted, so the readings' id sets differed ({t836} against
+{t210, t836}); that difference was kore.k's reading of the path, not of the text.
+What kore.k answers. The whole-text check (kore.k section 5, w836Ids in wholeNoModel) evaluates g at
+the owise equations' point a before the start and answers nomodel({kk:t210-eq-several-owise,
+kk:t836-written-facts-no-denotation}) in every run, whatever t425's decided 40 gives at f(a).
+What this control tells. That an owise tie the decided run does not reach still bears on the end (it
+was, before WHOLE836, the control of two readings' different ids; that purpose is gone with the
+whole-text rule).
 '''
 
 [[end]]
-open = ["kk:t425-eq-owise-beside-another-priority"]
-
-[default_end]
-nomodel = ["kk:t836-written-facts-no-denotation"]
-defaults = { equation-owise-beside-priority = "priority-attribute" }
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]

@@ -7627,7 +7627,11 @@ fn attach_collection_metadata(
                 };
                 closed_element_sort(&names.element, element_sort)?;
                 let set_kind = match collection {
-                    CollectionSort::Set(_) => SetSortKind::of(definition, sort_name),
+                    CollectionSort::Set(_) => SetSortKind::of(
+                        definition,
+                        sort_name,
+                        element.attributes.stated_facts().one_value_at(&[]),
+                    ),
                     CollectionSort::List(_) | CollectionSort::Map(_) => SetSortKind::Library,
                 };
                 let definition = Arc::new(ListDefinition {
