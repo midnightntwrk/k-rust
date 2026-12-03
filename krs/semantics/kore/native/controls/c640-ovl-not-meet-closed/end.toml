@@ -26,11 +26,15 @@ equates their terms at (inj(v), inj(w)) through Q.
 The end's form. Under the decided pick the theory is fixed, and whether Q(a, a) is some L(v, e) is a
 fact it does not state: kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)), not a
 point K's text leaves open. Whether c is some L(v, e) is the same kind of fact (T396MEM, k-rust-a8's
-ruling of 2026-12-04, confirmed from KCore): L is a member of an overload family, and settled
-kk:t228-ctor-distinct (4), repeated by kk:t407-overload-uncovered (3), reads K's constructor sentence
-beyond no production that carries an overload attribute, so kk:t396-ctor-attribute-alone states no
-apartness of c and L; c against L is t407's subject, on which overload-equal-covered-only states
-nothing. The facts beside them are written: a, c, Q, L and R one value each, a and c apart, so
+ruling of 2026-12-04): c is a constructor of E outside every family and L a member, so whether
+their terms meet is kk:t407-overload-uncovered's subject (a member against a constructor outside the
+family), and only t407's pick answers it. Its policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal-covered-only here, because this family is not
+closed under meets: the argument sorts of L, (V, E), and of R, (E, V), have the lower bound (V, V),
+and no member is declared there (kore.k's meet test, ovlFamOpen, decides it so). Under
+overload-equal-covered-only nothing is stated of L's terms against c (L is the least member of its
+branch, so every L-term is at arguments no more specific overload covers), so whether c is some
+L-term is unstated. The facts beside them are written: a, c, Q, L and R one value each, a and c apart, so
 t423's limit (7), an unstated one value, is not met, and one list of patterns over the text's own
 symbols, with no \next, \rewrites or \mu, denotes the finals in every model: Q(a, a) conditioned on
 \not of \exists X Y. L(X, Y), and c conditioned on that \not and on \ceil of Q(a, a) and that

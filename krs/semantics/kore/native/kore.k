@@ -6081,7 +6081,7 @@ module KORE-NATIVE
                 | cycArgs(Facts, KorePattern, KorePatterns, Bool)            [function, total, symbol(cycArgs)]
                 | cycFam(Facts, KoreSymbolId)                                [function, total, symbol(cycFam)]
                 | cycInj(Facts, KoreSymbolId, KoreSorts)                     [function, total, symbol(cycInj)]
-                | cycSortClean(List, Set, Map, Map, KoreSort)                [function, total, symbol(cycSortClean)]
+                | cycSortClean(List, Facts, KoreSort)                        [function, total, symbol(cycSortClean)]
                 | cycResIs(Map, KoreSymbolId, KoreSort)                      [function, total, symbol(cycResIs)]
                 | cycResDecl(KItem, KoreSort)                                [function, total, symbol(cycResDecl)]   // G's entry, S
   rule cycleIn(Fa, `kore'ElemVar`(X:KoreId, S:KoreSort), T:KorePattern) => cycBelow(Fa, `kore'ElemVar`(X, S), T, false)
@@ -6095,14 +6095,17 @@ module KORE-NATIVE
   rule cycAt(false, false, _, _, _, _) => false
   rule cycArgs(_, _, .KorePatterns, _) => false
   rule cycArgs(Fa, Y:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), C:Bool) => cycBelow(Fa, Y, P, C) orBool cycArgs(Fa, Y, Ps, C)
-  rule cycFam(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
-    => ctorOneWayAt(Fu, At, F) andBool ctorDecl(Sy:Map [ F ] orDefault F)
-       andBool cycSortClean(symIds(At), Fu, At, Sy, resultIn(Sy:Map [ F ] orDefault F))
+  // A member F (T396MEM) is a constructor of the family where its one way is written (F in the
+  // one-way Set): the attribute states none of it, a written sentence does; its apartness from the
+  // sort's other constructors is cycSortClean's test, F being one of them.
+  rule cycFam(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => (ctorOneWayAt(Fu, At, F) orBool (ctorOneWay(Fu, At, F) andBool F in In)) andBool ctorDecl(Sy:Map [ F ] orDefault F)
+       andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), resultIn(Sy:Map [ F ] orDefault F))
        andBool cycUnhooked(At, resultIn(Sy:Map [ F ] orDefault F))
     requires F in_keys(Sy)
   rule cycFam(_, _) => false [owise]
-  rule cycInj(facts(Fu, _, _, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
-    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(symIds(At), Fu, At, Sy, B)
+  rule cycInj(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), B)
        andBool cycUnhooked(At, B)
   rule cycInj(_, _, _) => false [owise]
   // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
@@ -6134,13 +6137,31 @@ module KORE-NATIVE
   // cycSortClean(Gs, Fu, At, Sy, S): no symbol of Gs (the text's symbols, in the text's order,
   // symIds: an andBool, the same for every order) of result sort S carries constructor{}() and
   // heads an equation (equatedSym, the facts' first Set), or is an overload family member
-  // (t396Reaches false, rule [t396-members-left-out]; T396MEM). A member is a generator of S where
-  // no junk is stated, but no t396 no confusion holds of it, so its terms may share an element with
-  // another constructor's, as an equated symbol's may: L(v) = c(L(v)) is excluded by no fact there.
-  rule cycSortClean(.List, _, _, _, _) => true
-  rule cycSortClean(ListItem(G:KoreSymbolId) L, Fu, At, Sy, S:KoreSort)
-    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool (equatedSym(G) in Fu orBool notBool t396Reaches(Fu, G)) andBool cycResIs(Sy, G, S)) andThenBool cycSortClean(L, Fu, At, Sy, S)
-  rule cycSortClean(ListItem(_) L, Fu, At, Sy, S:KoreSort) => cycSortClean(L, Fu, At, Sy, S) [owise]
+  // (t396Reaches false, rule [t396-members-left-out]; T396MEM) whose no confusion is not written
+  // (cycWrittenFree). A member is a generator of S where no junk is stated, but the attribute states
+  // no no confusion of it, so where nothing is written its terms may share an element with another
+  // constructor's, as an equated symbol's may: L(v) = c(L(v)) is excluded by no fact there. What
+  // leaves t396's scope is only what the attribute states (k-rust-a8, 2026-12-04): a written
+  // sentence holds at every valuation, members included, and kompile writes a member's no confusion
+  // with itself and with every other constructor of its sort (texts/t197-overload-ctor/kore.txt:78
+  // and the same-constructor axioms beside it). So a member whose one-way sentence is written (the
+  // one-way Set, factOf's form) and whose apart sentence against every other symbol of S that
+  // carries constructor{}() is written (dpair, recorded both ways) is free as the sort's other
+  // constructors are, and keeps the sort clean.
+  syntax Bool ::= cycWrittenFree(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycWrittenFree)]   // Di, In, At, Sy, G, S
+                | cycWrittenApart(Set, Map, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycWrittenApart)]
+  rule cycSortClean(.List, _, _) => true
+  rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
+    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
+                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Di, In, At, Sy, G, S))))
+       andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
+  rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
+  rule cycWrittenFree(Di, In, At, Sy, G:KoreSymbolId, S:KoreSort) => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At))
+  rule cycWrittenApart(_, _, _, _, _, .List) => true
+  rule cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (H ==K G orBool notBool (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
+       andBool cycWrittenApart(Di, At, Sy, G, S, L)
+  rule cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(_) L) => cycWrittenApart(Di, At, Sy, G, S, L) [owise]
   rule cycResIs(Sy, G:KoreSymbolId, S:KoreSort) => cycResDecl(Sy:Map [ G ] orDefault G, S) requires G in_keys(Sy)
   rule cycResIs(_, _, _) => false [owise]
   rule cycResDecl(Gd:SymDecl, S:KoreSort) => resultOf(Gd) ==K S
