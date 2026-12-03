@@ -3187,9 +3187,19 @@ enum RealValue {
 /// `logFloat`, `tanFloat`, `asinFloat` or `acosFloat` (`hook`) at `value`, a value of `operand`
 /// that is no NaN. Every entry that rules them rules binary64 operands only
 /// (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9),
-/// kk:t820-float-log-zero (7)) and leaves an infinity unruled (the same paragraphs): at an
-/// operand of another format, and at an infinity, the ticket, reading nothing. At a finite
-/// binary64 operand, split by the real value the sentence names (t824 (2)):
+/// kk:t820-float-log-zero (7)) and leaves an infinity unruled (the same paragraphs).
+///
+/// - An infinity, of every format the evaluator reads: each sentence names a mathematical
+///   function of a real value (t531 (2)) and an infinite value is none (domains.md:1541), so no
+///   sentence names a value there, and no sentence reads the infinities as extended reals (t820
+///   (3), (6); kk:t725-float-exp-sin-cos-atan (5)); no decided row reads it either. So, as at a
+///   NaN and as for `expFloat` at an infinity, the declaration's reading
+///   ([`super::declaration_reading`]): the symbols are function and not total, which leaves
+///   kk:t468-rand-uuid-results's point, reached through kk:t405-hook-attribute (14) (a8's
+///   ruling, 2026-12-02). Which token names the infinity does not change it.
+/// - A finite operand of another format than binary64: the ticket, reading nothing.
+///
+/// At a finite binary64 operand, split by the real value the sentence names (t824 (2)):
 ///
 /// - 0: `logFloat(1.0)`, `tanFloat` and `asinFloat` at either zero, `acosFloat(1.0)` (t531 (3);
 ///   t824 (3) at `-0.0`, which has the value 0). A zero of binary64 whose sign the text does not
@@ -3198,13 +3208,24 @@ enum RealValue {
 ///   `acosFloat` at a value of absolute value above 1 (t531 (4), t824 (5)). No sentence says the
 ///   application has a value or has none, and the declaration is not `total`: the declaration's
 ///   reading ([`super::declaration_reading`]).
-/// - Irrational: every other operand (t824 (4); t531 (4) at the operands it lists, the same
-///   silence). Row float-transcendental-rounding's point: the default `nearest-even` states the
+/// - Irrational: every other operand (t824 (4)), t531 (4)'s listed ones included
+///   (`logFloat(2.0)`, `tanFloat(1.0)`, `asinFloat(0.5)`, `acosFloat(0.5)`), which t531 (4) and
+///   t824 (9) now place under t824's point (a8's ruling, 2026-12-02; landed in the catalogue at
+///   223ac71756). Row float-transcendental-rounding's point: the default `nearest-even` states the
 ///   datum nearest the real value, which krust has no evaluator for. A default-mode run records
 ///   the reading and leaves the application unevaluated, its value existing by that reading
 ///   (`ValueUncomputed`); a strict run stops at the row. `unnamed-or-none`, the other reading,
 ///   states nothing ([`irrational_value`]).
 fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResult<BuiltinResult> {
+    if value.infinite() {
+        return super::declaration_reading(
+            operand,
+            &format!(
+                "{hook} of an infinity, which is no real number (kk:t531-float-log-tan-asin-acos \
+                 (2), kk:t820-float-log-zero (3))"
+            ),
+        );
+    }
     let Some(x) = value.binary64().filter(|x| x.is_finite()) else {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -8436,11 +8457,12 @@ mod tests {
     ///   `nearest-even`, recorded by a default-mode run, the value uncomputed
     ///   (`ValueUncomputed`), and stopped at by a strict one.
     ///
-    /// Contrasts differing only in the operand's format or finiteness, reading nothing in either
-    /// mode and staying the unsupported hook: binary32 and p113x15 operands and the infinities,
-    /// which every entry of the four leaves unruled (t531 (6), t824 (9), t820 (7)). Moved (cause:
-    /// lane FLOAT-STATED, t824 and t531 applied): every operand but a NaN was the unsupported
-    /// hook.
+    /// Contrasts differing only in the operand's format, reading nothing in either mode and
+    /// staying the unsupported hook: finite binary32 and p113x15 operands, which every entry of
+    /// the four leaves unruled (t531 (6), t824 (9), t820 (7)). The infinities, which those
+    /// paragraphs also leave unruled, take the declaration's reading
+    /// (`log_tan_asin_acos_at_an_infinity_take_the_declaration_reading`). Moved (cause: lane
+    /// FLOAT-STATED, t824 and t531 applied): every operand but a NaN was the unsupported hook.
     #[test]
     fn log_tan_asin_acos_take_what_t531_t824_and_t820_state() {
         for (hook, operand) in [
@@ -8472,6 +8494,9 @@ mod tests {
             ("FLOAT.log", "0.5"),
             ("FLOAT.log", "1.0e-300"),
             ("FLOAT.tan", "0.5"),
+            // t531 (4)'s listed irrational operands, under t824's point (a8's ruling, 2026-12-02).
+            ("FLOAT.tan", "1.0"),
+            ("FLOAT.asin", "0.5"),
             ("FLOAT.tan", "-1.0e300"),
             ("FLOAT.asin", "-0.5"),
             ("FLOAT.asin", "1.0"),
@@ -8484,18 +8509,30 @@ mod tests {
             assert_reads_the_rounding_row(hook, operand, point);
         }
         for hook in ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"] {
-            for operand in [
-                "2.0f",
-                "0.0f",
-                "1.0f",
-                "-3.0f",
-                "2.0p113x15",
-                "Infinity",
-                "-Infinity",
-            ] {
+            for operand in ["2.0f", "0.0f", "1.0f", "-3.0f", "2.0p113x15"] {
                 assert_reads_nothing(hook, operand, |result| {
                     *result == BuiltinResult::Unsupported(UnsupportedHookReason::NotImplemented)
                 });
+            }
+        }
+    }
+
+    /// `logFloat`, `tanFloat`, `asinFloat` and `acosFloat` at an infinity of every format the
+    /// evaluator reads: each sentence names a function of a real value
+    /// (kk:t531-float-log-tan-asin-acos (2)), an infinity is none (domains.md:1541), and no
+    /// sentence reads the infinities as extended reals (kk:t820-float-log-zero (3)), so no
+    /// sentence names a value and the declaration's reading holds (a8's ruling, 2026-12-02): the
+    /// symbols are function and not total, kk:t468-rand-uuid-results's point (through
+    /// kk:t405-hook-attribute (14)), `rest` recorded by a default-mode run and stopped at by a
+    /// strict one. The contrast differing only in the operand's value, a finite one of the same
+    /// formats, is pinned in `log_tan_asin_acos_take_what_t531_t824_and_t820_state` (the rounding
+    /// row at binary64, the unsupported hook reading nothing at binary32 and p113x15). Moved
+    /// (cause: lane FLOATFWD, a8's ruling applied): the unsupported hook, reading nothing.
+    #[test]
+    fn log_tan_asin_acos_at_an_infinity_take_the_declaration_reading() {
+        for hook in ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"] {
+            for operand in ["Infinity", "-Infinity", "Infinityf", "-Infinityp113x15"] {
+                assert_takes_the_declaration_reading_at(hook, &[operand]);
             }
         }
     }
