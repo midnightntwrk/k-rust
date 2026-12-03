@@ -32,7 +32,7 @@
 //! only, which states nothing of its irreducible applications and records nothing.
 
 use k_rust_backend::{
-    definition::BackendDefinition,
+    definition::{BackendDefinition, DefinitionError},
     open_point::{
         OpenPoint, OpenPoints, Parameter, ParameterReading, ReadingMode, RequestAnswer,
         read_request,
@@ -42,12 +42,12 @@ use k_rust_backend::{
         prove_claim,
     },
     rewrite::{ExecutionLeaf, ExecutionOptions, HaltReason, IndeterminateReason, Pattern},
-    rule::Predicate,
+    rule::{AxiomError, NextNotEntailed, Predicate},
     search::{
         IncompleteSearch, PatternPathSearchResult, PatternSearchResult, SearchOptions,
         search_graph, search_pattern, search_pattern_paths,
     },
-    simplify::SimplificationOptions,
+    simplify::{SimplificationError, SimplificationOptions},
     smt::NoSolver,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
@@ -91,6 +91,11 @@ const APPLIED_BLOCKS: ParameterReading = ParameterReading {
 /// equation reduces at `X = z`, so the load cannot discharge it and it keeps its obligation for
 /// run time, where its instance at `hold(s(z))` is the irreducible `vp(s(z))`.
 fn definition(attributes: &str) -> BackendDefinition {
+    definition_with(attributes, "")
+}
+
+/// [`definition`] with the sentences `sentences` added to its module.
+fn definition_with(attributes: &str, sentences: &str) -> BackendDefinition {
     let source = format!(
         r#"[]
 module MAIN
@@ -124,6 +129,7 @@ module MAIN
     \and{{SortS{{}}}}(start{{}}(), \top{{SortS{{}}}}()),
     weakAlwaysFinally{{SortS{{}}}}(vp{{}}(s{{}}(z{{}}())))
   ) [label{{}}("go-claim")]
+{sentences}
 endmodule []"#
     );
     // A frontend's emission states its constructors' no-confusion and injectivity sentences
@@ -836,6 +842,160 @@ fn a_step_using_a_functional_alone_one_value_records_it_and_a_strict_run_stops_t
             assert_eq!(leaf.readings(), readings, "{leaf:#?}");
         }
     }
+}
+
+/// The second anywhere equation of `vp`, `vp(z) = m(s(z))`: beside `vp(z) = m(z)` the
+/// critical-pair check does not show the pair joins, so it withdraws `vp`'s claims.
+const VP_SECOND_EQUATION: &str = r"  axiom{R} \implies{R}(
+    \and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, z{}()), \top{R}())),
+    \equals{SortS{}, R}(vp{}(X0:SortNat{}), \and{SortS{}}(m{}(s{}(z{}())), \top{SortS{}}()))
+  ) [anywhere{}()]
+";
+
+/// The written one-value sentence (form F1) of `vp`.
+const VP_ONE_VALUE: &str = r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, vp{}(K0:SortNat{}))) []
+";
+
+/// The rule ids whose discharge rested on kk:t397's `functional-axiom`.
+fn functional_rested_rules(definition: &BackendDefinition) -> Vec<String> {
+    let mut rested = definition
+        .rewrite_theory()
+        .values()
+        .flat_map(|groups| groups.values().flatten())
+        .filter(|rule| {
+            rule.rule
+                .computed_attributes
+                .discharge_rests_on_functional_axiom
+        })
+        .map(|rule| rule.rule.attributes.unique_id.clone())
+        .collect::<Vec<_>>();
+    rested.sort();
+    rested.dedup();
+    rested
+}
+
+/// `vp` written `anywhere{}()` and `functional{}()`, with no sentence stating its one value, and
+/// withdrawn by the check (`VP_SECOND_EQUATION`): the load discharges `go`'s definedness, whose
+/// right-hand side is `vp(s(z))`, on kk:t397-functional-attribute-alone's `functional-axiom`
+/// alone, since `functional{}()` is the only thing that gives `vp(s(z))` a value. So the
+/// discharge marks `go`, and the step by `go` asks the reading where it uses it: a default run
+/// records `functional-axiom`, a strict run stops at `go` naming the parameter. The contrast is
+/// the same definition with `vp`'s one value written (F1): the sentence states it, `go` is
+/// discharged with nothing marked, and neither mode asks the reading at `go`.
+#[test]
+fn a_discharge_resting_on_a_functional_alone_head_is_recorded_and_strict_stops_at_it() {
+    let alone = definition_with("anywhere{}(), functional{}()", VP_SECOND_EQUATION);
+    assert_eq!(alone.load_readings(), []);
+    // `late`'s `vp(X)` too: with `vp` withdrawn no equation is applied at load, and the reading
+    // gives `vp(X)` a value at every `X`.
+    assert_eq!(functional_rested_rules(&alone), ["go", "late"]);
+    assert_eq!(rested_rules(&alone), Vec::<String>::new());
+    let default = run(&alone, ReadingMode::Default);
+    assert_eq!(trace(&default), ["go"], "{default:#?}");
+    assert!(
+        default.readings().contains(&FUNCTIONAL_AXIOM),
+        "{default:#?}"
+    );
+    let strict = run(&alone, ReadingMode::Strict);
+    assert_eq!(strict.readings(), [], "{strict:#?}");
+    assert_eq!(trace(&strict), Vec::<&str>::new(), "{strict:#?}");
+    assert!(
+        matches!(
+            &strict.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                if rule_id == "go" && *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+        ),
+        "{strict:#?}"
+    );
+
+    // `late`, marked too: its step by `hold(s(z))` asks the reading as `go`'s does.
+    let late = run_from(&alone, "hold{}(s{}(z{}()))", ReadingMode::Default);
+    assert_eq!(late.readings(), [FUNCTIONAL_AXIOM], "{late:#?}");
+    let strict_late = run_from(&alone, "hold{}(s{}(z{}()))", ReadingMode::Strict);
+    assert!(
+        matches!(
+            &strict_late.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, points, .. })
+                if rule_id == "late" && *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+        ),
+        "{strict_late:#?}"
+    );
+    // A run from `vp(s(z))` itself, which no discharge covers: its definedness is asked at the
+    // start (`definedness::apply_ceil_equation`), recorded in default mode, a strict stop there.
+    let from_vp = run_from(&alone, "vp{}(s{}(z{}()))", ReadingMode::Default);
+    assert_eq!(from_vp.readings(), [FUNCTIONAL_AXIOM], "{from_vp:#?}");
+    let strict_from_vp = run_from(&alone, "vp{}(s{}(z{}()))", ReadingMode::Strict);
+    assert!(
+        matches!(
+            &strict_from_vp.halt_reason,
+            HaltReason::Simplification(SimplificationError::OpenPoint { points, .. })
+                if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+        ),
+        "{strict_from_vp:#?}"
+    );
+    let written = definition_with(
+        "anywhere{}(), functional{}()",
+        &format!("{VP_SECOND_EQUATION}{VP_ONE_VALUE}"),
+    );
+    assert_eq!(functional_rested_rules(&written), Vec::<String>::new());
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaf = run(&written, mode);
+        assert_eq!(trace(&leaf), ["go"], "{mode:?}: {leaf:#?}");
+        assert!(
+            !leaf.readings().contains(&FUNCTIONAL_AXIOM),
+            "{mode:?}: {leaf:#?}"
+        );
+    }
+}
+
+/// The text of a next axiom `\implies(a, \next(b))` beside the rewrite axiom `a => b`, `a`'s one
+/// value written (F1), `b` declared with `b_attributes` and the sentences `sentences`.
+fn next_axiom_text(b_attributes: &str, sentences: &str) -> String {
+    format!(
+        r"[]
+module M
+  sort SortS{{}} []
+  symbol a{{}}() : SortS{{}} []
+  symbol b{{}}() : SortS{{}} [{b_attributes}]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, a{{}}())) []
+{sentences}
+  axiom{{}} \rewrites{{SortS{{}}}} (a{{}}(), b{{}}()) []
+  axiom{{}} \implies{{SortS{{}}}} (a{{}}(), \next{{SortS{{}}}} (b{{}}())) []
+endmodule []
+"
+    )
+}
+
+/// The load shows a next axiom entailed by the rewrite axiom of its sides only where `\ceil(b)`
+/// holds in every reading: the refusal or its absence is the load's own conclusion, kept past
+/// every run, which no run records a reading on (`open_point::rests_on_functional_axiom`).
+/// With `b` written `functional{}()` and no sentence stating its one value, the discharge of
+/// `a => b`'s definedness rests on kk:t397-functional-attribute-alone's `functional-axiom`
+/// (marked on the rule, for a step to ask), and under `stated-laws-only` `b` may denote nothing,
+/// so the next axiom is refused as not shown entailed, naming that cause. The contrast differs
+/// only in `b`'s written one value (F1), which states `\ceil(b)` in every reading: the load
+/// accepts it. Before this pin the load accepted the first text on the unrecorded reading.
+#[test]
+fn a_next_axiom_whose_right_side_is_defined_on_the_functional_reading_alone_is_refused() {
+    let load = |text: String| {
+        let syntax = parse_definition(&text).expect("the text parses");
+        BackendDefinition::internalize(&syntax, "M")
+    };
+    let refusal = load(next_axiom_text("functional{}()", ""))
+        .expect_err("the load does not show the next axiom entailed");
+    assert!(
+        matches!(
+            refusal,
+            DefinitionError::Axiom(AxiomError::NextNotEntailed(
+                NextNotEntailed::RightSideNotShownDefined
+            ))
+        ),
+        "{refusal}"
+    );
+    let b_one_value =
+        r"  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, b{}())) []";
+    let written = load(next_axiom_text("functional{}()", b_one_value));
+    assert!(written.is_ok(), "{:?}", written.err());
 }
 
 /// At a symbol written with `function{}()` and without `anywhere{}()` the row

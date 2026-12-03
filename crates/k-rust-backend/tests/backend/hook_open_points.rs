@@ -26,7 +26,7 @@ use k_rust_backend::rewrite::{
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::simplify::SimplificationError;
 use k_rust_backend::smt::SmtError;
-use k_rust_backend::term::Term;
+use k_rust_backend::term::{Term, TermKind};
 use k_rust_kore::kore::parser::parse_definition;
 
 use crate::support::{internal_term, with_constructor_axioms};
@@ -4587,9 +4587,15 @@ const LENGTH_AT_NO_WIDTH: &str = r#"
 #[test]
 fn a_stop_at_functional_attribute_meaning_in_an_evaluator_names_the_application() {
     let definition = definition(&format!("{SCALARS}\n{LENGTH_AT_NO_WIDTH}"));
-    for application in [
-        format!("lengthMIntFoo{{}}({})", bytes("abc")),
-        format!("sizeMIntFoo{{}}({})", list(&[1, 2, 3])),
+    for (symbol, application) in [
+        (
+            "lengthMIntFoo",
+            format!("lengthMIntFoo{{}}({})", bytes("abc")),
+        ),
+        (
+            "sizeMIntFoo",
+            format!("sizeMIntFoo{{}}({})", list(&[1, 2, 3])),
+        ),
     ] {
         let result = run(
             &definition,
@@ -4607,6 +4613,22 @@ fn a_stop_at_functional_attribute_meaning_in_an_evaluator_names_the_application(
                     if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING && *term == expected
             ),
             "{application}: {:#?}",
+            leaf.halt_reason
+        );
+        // The stop names the symbol whose `functional{}()` was read: the named term's head is
+        // `symbol`, declared with that attribute and no written one value, so its application
+        // owes definedness that only the reading would discharge.
+        assert!(
+            matches!(
+                &leaf.halt_reason,
+                HaltReason::Simplification(SimplificationError::OpenPoint { term, .. })
+                    if matches!(
+                        term.kind(),
+                        TermKind::Application { symbol: head, .. }
+                            if &*head.name == symbol && head.attributes.owes_definedness()
+                    )
+            ),
+            "{symbol}: {:#?}",
             leaf.halt_reason
         );
     }
