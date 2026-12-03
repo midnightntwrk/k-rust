@@ -43,10 +43,16 @@
 #   not read the attribute, so no two assignments differing only at t469 give different ends. For the
 #   same reason the default end turns on no reading of t469 or t801, and only hook-at-declared-sort is
 #   listed among its defaults.
-#   What kore.k does. It does not carry RANGEMAP.elementRng to a declared signature K's text does not
-#   state, and answers KK-WAVE0-S2-HOOK (krust krun of a fresh kcompile of kore.k at 6e99e2002d, and
-#   answer.ts, T469PSIG). That is the gap TICKETS.toml names KK-HOOK-DECLARED-SORT-UNREAD (NOT BUILT),
-#   behind which this control's expectation stands waived (FLOW.toml).
+#   What kore.k does. Section 12's rule t207-hook-at-declared-sort-element-range (lane C2186) reads elem
+#   as RANGEMAP.elementRng at its declared signature under hook-carries: c1Decl admits a symbol hooked
+#   RANGEMAP.elementRng at (Range, V) : R where V is not KItem, R's element{}() attribute names the
+#   symbol itself and the text declares exactly one sortInjection{}() symbol, and rmValAt takes its value
+#   argument only where V is below KItem in the closed subsort relation, as N is here. m1 and m2 are then
+#   the range maps t469 (1) gives, binding 0 to 1 and to 2, compared at the declared sorts and apart, so
+#   g(X, X) => b does not apply and kore.k answers the default end {g(m1, m2)} (krust krun of a fresh
+#   kcompile of kore.k at 84bb21d6fe, and answer.ts, C2186). Before that rule it answered
+#   KK-WAVE0-S2-HOOK here (T469PSIG). Every other hook at such a signature stays TICKETS.toml's
+#   KK-HOOK-DECLARED-SORT-UNREAD.
 
 [inputs]
 DEF = { "$file" = "c2186-kdt469apart-t469-hook-declared-sort.kore" }
