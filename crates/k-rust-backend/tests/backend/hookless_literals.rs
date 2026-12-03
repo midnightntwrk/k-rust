@@ -1522,3 +1522,101 @@ fn a_failing_condition_at_an_unhooked_sort_bool_reads_the_point() {
         [(printed(&definition, failing), vec![DISTINCT], None)]
     );
 }
+
+/// `K` with `kseq` and `dotk`, `KEQUAL.eq` (`eqK`) on it, and the hookless token sort `Key`
+/// below `KItem`: the goal side reads `KEQUAL` comparisons of one-item sequences. Written F1
+/// sentences state the one value of `kseq` and `dotk`, which under `functional{}()` alone would
+/// rest on kk:t397-functional-attribute-alone.
+const GOAL_KEQUAL: &str = r#"
+[] module MAIN
+  sort SortKItem{} []
+  sort SortK{} []
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  sort SortKey{} [hasDomainValues{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortKey{}, SortKItem{}}(From:SortKey{})))
+      [subsort{SortKey{}, SortKItem{}}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Result:SortK{},
+      \equals{SortK{}, R}(kseq{}(K0:SortKItem{}, K1:SortK{}), Result:SortK{})) [functional{}()]
+  axiom{R} \exists{R}(Result:SortK{}, \equals{SortK{}, R}(dotk{}(), Result:SortK{}))
+      [functional{}()]
+  hooked-symbol eqK{}(SortK{}, SortK{}) : SortBool{}
+    [function{}(), total{}(), hook{}("KEQUAL.eq")]
+endmodule []
+"#;
+
+/// The goal side's `eqK(k1, k1) = true` is `\top` only where the literal `k1` denotes exactly one
+/// element: `==K` applies pointwise (kk:t32-keq-ite), so over a `k1` of two elements the
+/// comparison is `true` and `false` both, and over none it has no value (a8 2026-12-02 KEQUAL).
+/// That is kk:t440-hookless-token-dv's sentence (b): a default-mode request takes
+/// `distinct-elements` and records it, a strict one stops at the point, and work in no scope
+/// leaves the predicate as written, as the hook leaves `k1 ==K k1`. The cause, a contrast
+/// differing in it alone: `X ==K X = true`, over an element variable, one element in every
+/// reading, is `\top` in every mode and in no scope, reading nothing.
+#[test]
+fn the_goal_side_reads_sentence_b_at_a_hookless_literal_compared_with_itself() {
+    use k_rust_backend::open_point::{RequestAnswer, read_request};
+    use k_rust_backend::rule::Predicate;
+    use k_rust_backend::simplify::SimplificationOptions;
+
+    let syntax = parse_definition(GOAL_KEQUAL).expect("the definition parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let k = |item: &str| format!("kseq{{}}({item}, dotk{{}}())");
+    let predicate = |left: &str, right: &str| {
+        let source = format!(
+            r#"\equals{{SortBool{{}}, SortKItem{{}}}}(eqK{{}}({}, {}), \dv{{SortBool{{}}}}("true"))"#,
+            k(left),
+            k(right)
+        );
+        let syntax = k_rust_kore::kore::parser::parse_pattern(&source).expect("parses");
+        definition
+            .admit_unverified(&syntax, &[])
+            .internalize_predicate()
+            .expect("internalizes")
+            .0
+    };
+    let simplified = |predicate: &Predicate| {
+        crate::support::unstopped::simplify_predicate_with_solver(
+            &definition,
+            predicate,
+            &[],
+            SimplificationOptions::default(),
+            &k_rust_backend::smt::NoSolver,
+        )
+        .ok()
+    };
+    let request = |mode, predicate: &Predicate| match read_request(mode, &definition, &[], || {
+        simplified(predicate)
+    }) {
+        RequestAnswer::Answered { value, readings } => Ok((
+            value,
+            readings
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>(),
+        )),
+        RequestAnswer::Open(points) => Err(points),
+    };
+
+    let literal = key("k1");
+    let identity = predicate(&literal, &literal);
+    assert_eq!(
+        request(ReadingMode::Default, &identity),
+        Ok((Some(Predicate::True), vec![DISTINCT]))
+    );
+    assert_eq!(
+        request(ReadingMode::Strict, &identity),
+        Err(OpenPoints::from(POINT))
+    );
+    assert_eq!(simplified(&identity), Some(identity.clone()));
+
+    let variable = "X:SortKItem{}";
+    let with_variable = predicate(variable, variable);
+    let rewritten = Ok((Some(Predicate::True), vec![]));
+    assert_eq!(request(ReadingMode::Default, &with_variable), rewritten);
+    assert_eq!(request(ReadingMode::Strict, &with_variable), rewritten);
+    assert_eq!(simplified(&with_variable), Some(Predicate::True));
+}
