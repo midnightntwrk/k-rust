@@ -6321,6 +6321,7 @@ module KORE-NATIVE
          ListItem(iteAbsText(St, At, Sy))
          ListItem(wholeIf(hbVoidText(Cx), setOverlapEntry()))
          ListItem(wholeIf(hbDivText(Cx), intDivEntry()))
+         ListItem(wholeIf(hbBitText(Cx), intBitEntry()))   // HOOKREAD-B2: a written value where t201 states none
          ListItem(wholeIf(hbStrictText(Cx), hooksStrictEntry()))
          ListItem(wholeIf(t764NoModel(cxFa(Cx)), t764MapsReading()))
          ListItem(wholeIf(t260NoModel(cxFa(Cx)), t260ClashEntry()))
@@ -7689,6 +7690,10 @@ module KORE-NATIVE
   // iteAbsText; T30), such as ite{N}(true, X, 1 /Int 0) = X: the application denotes the empty set
   // (kk:t30-hooks-strict (1)), and t30 is named beside the absence's own entry (k-rust-a8's ruling of
   // 2026-12-03 15:00, item 1). It reads no rule.
+  // The same where the side with no value is a bit-range hook's application where
+  // kk:t201-int-bitrange states none (hbBitText; HOOKREAD-B2), such as bitRange(5, 0, L) = L at
+  // L = -1: kk:t201-int-bitrange is named, as t31 at a zero divisor (k-rust-a8's ruling of
+  // 2026-12-04, item 1). The decision is the context's (the hookEqBit markers); it reads no rule.
   // ARRAY's arrays (section 4, "the whole-text check of kk:t764-array-sort's point", t764NoModel),
   // which reads the facts alone: under t764's decided rest it leaves every theory its models; maps
   // (the mutation t764-maps-taken) leaves a text that imports ARRAY none, nomodel of t764's reading
@@ -14734,6 +14739,9 @@ module KORE-NATIVE
   // sentence false where one side is such an application and the other has a value is false by the
   // absence's own entry and by kk:t30-hooks-strict (verdict hbStrict, its ids; marker hookEqStrict,
   // rule t30-hook-eq-strict-fails).
+  // Since HOOKREAD-B2 a bit-range hook's application where kk:t201-int-bitrange states no value is
+  // that absence, hAbs with t201's id (rule t201-hook-eq-int-bitrange-none), and a sentence false
+  // where it meets a value is false by t201's absence (verdict hbStrict, marker hookEqBit).
   // Each marker is added to F's list beside what is kept, and neither erases the other: where a symbol's
   // sentences fail both ways, both entries state the no model and both are answered (k-rust-a8's ruling
   // of 2026-12-02 06:50, the union of the entries that state it).
@@ -14742,12 +14750,13 @@ module KORE-NATIVE
                 | "hookEqVoid"  [symbol(hookEqVoid)]    // on F's list, where one side of a hook's own sentence has no value and the other one (t35)
                 | "hookEqDiv"   [symbol(hookEqDiv)]     // on F's list, where one side has no value by a zero divisor and the other one (t31; HOOKSUP2)
                 | "hookEqStrict" [symbol(hookEqStrict)] // on F's list, where one side has no value through an application and the other one (t30; T30)
+                | "hookEqBit"   [symbol(hookEqBit)]     // on F's list, where one side has no value by t201's stated absence and the other one (t201; HOOKREAD-B2)
   syntax HbEq ::= "hbHolds" [symbol(hbHolds)]
                 | "hbFails" [symbol(hbFails)]   // false at a valuation: two values (t340)
                 | "hbVoids" [symbol(hbVoids)]   // false at a valuation: no value against a value (t35)
                 | "hbBoth"  [symbol(hbBoth)]    // false both ways, at two valuations or two sentences
                 | hbDivs(Bool, Bool) [symbol(hbDivs)]   // false at a valuation: no value by a zero divisor against a value (t31), and whether t340's, t35's falsity too (HOOKSUP2)
-                | hbStrict(Set)      [symbol(hbStrict)] // false at a valuation: no value through an application against a value; the ids of the entries stating each falsity met (T30)
+                | hbStrict(Set)      [symbol(hbStrict)] // false at a valuation: no value through an application (T30), or by t201's stated absence (HOOKREAD-B2), against a value; the ids of the entries stating each falsity met
                 | "hbOpen"  [symbol(hbOpen)]
   syntax HbSift ::= hbSifted(List, Bool) [symbol(hbSifted)]   // the sentences kept, one false
   syntax HbVals ::= hbVals(List)  [symbol(hbVals)]
@@ -14762,11 +14771,13 @@ module KORE-NATIVE
                 | boolHook(String)                    [function, total, symbol(boolHook)]
                 | intTotalHook(String)                [function, total, symbol(intTotalHook)]
                 | intDivHook(String)                  [function, total, symbol(intDivHook)]
+                | intBitHook(String)                  [function, total, symbol(intBitHook)]
                 | hbListHook(String)                  [function, total, symbol(hbListHook)]
                 | hbSetHook(String)                   [function, total, symbol(hbSetHook)]
                 | hbFalseIn(List)                     [function, total, symbol(hbFalseIn)]
                 | hbVoidIn(List)                      [function, total, symbol(hbVoidIn)]
                 | hbDivIn(List)                       [function, total, symbol(hbDivIn)]
+                | hbBitIn(List)                       [function, total, symbol(hbBitIn)]
                 | hbHasMark(List, EqAx)               [function, total, symbol(hbHasMark)]
                 | hb340(HbEq)                         [function, total, symbol(hb340)]
                 | hb35(HbEq)                          [function, total, symbol(hb35)]
@@ -14825,8 +14836,9 @@ module KORE-NATIVE
                 | "hWit"                              [symbol(hWit)]   // one element of KItem's carrier, unnamed, one only with itself (HOOKEQSET)
                 | "hDivNone"                          [symbol(hDivNone)]   // an application of a division hook at a zero divisor: no value (t31; HOOKSUP2)
                 | hbIntVal(Bool, HVal)                [function, total, symbol(hbIntVal)]   // whether a division hook of intDivHook, its hookValue
+                | hbBitVal(Bool, HVal)                [function, total, symbol(hbBitVal)]   // whether a bit-range hook of intBitHook, its hookValue (HOOKREAD-B2)
                 | hsConcat(Bool, List, List)          [function, total, symbol(hsConcat)]   // whether the two sets have no item in common, their items
-                | hAbs(Set)                           [symbol(hAbs)]   // an application with no value because an argument has none: the ids of the entries stating it (T30)
+                | hAbs(Set)                           [symbol(hAbs)]   // an application with no value because an argument has none (T30), or a bit-range hook's where t201 states none (HOOKREAD-B2): the ids of the entries stating it
                 | hStrict(Set)                        [function, total, symbol(hStrict)]   // an application at an argument with no value: the arguments' absence ids
   syntax HbVals ::= hbTerms(Map, Map, Map, KorePatterns) [function, total, symbol(hbTerms)]
                   | hbCons(HVal, HbVals)                 [function, total, symbol(hbCons)]
@@ -14879,7 +14891,29 @@ module KORE-NATIVE
   // B < 0 is a registry default (powNeg), which a no model of the text must not rest on.
   rule [t31-hook-eq-int-division]: intDivHook(H) => H ==String "INT.tdiv" orBool H ==String "INT.tmod"
        orBool H ==String "INT.ediv" orBool H ==String "INT.emod"
-  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
+  // INT's two bit-range hooks (HOOKREAD-B): kk:t201-int-bitrange, settled, form hook-value, states
+  // bitRangeInt(I, IDX, LEN) at every three integers with IDX >= 0 and LEN >= 0 (the LEN bits of I
+  // from bit IDX, read unsigned: (I >>Int IDX) modInt (1 <<Int LEN)), and signExtendBitRangeInt at
+  // IDX >= 0 and LEN >= 1 (the same bits read signed). So inside a hook's own sentence an application
+  // of one is read by its hook too (hookValue's rows, h2Value at bitRangeDom and sextDom): there an
+  // integer, compared as any other (rule t340-hook-eq-int-values). Elsewhere (IDX < 0, LEN < 0, and
+  // for signExtendBitRangeInt LEN = 0) t201 states that the application has no value (bitRangeDom's
+  // and sextDom's h2NoneStated, hookValue's hNoValueStated), and since HOOKREAD-B2 this reader reads
+  // that absence as one: hAbs(SetItem(kk:t201-int-bitrange)), the absence with its entry's id (rule
+  // t201-hook-eq-int-bitrange-none). An equality holds at a valuation where its two sides denote one
+  // set of elements (\equals): where one side is such an application, which denotes none, and the
+  // other one an integer, which denotes one element, the sentence is false at that valuation (hbAtBy's
+  // t30-hook-eq-strict-fails, verdict hbStrict(SetItem(kk:t201-int-bitrange)), no t30 added: nothing
+  // is carried through an application). A sentence whose premise holds there then leaves the text no
+  // model, and the entry that states it is kk:t201-int-bitrange itself (the absence), beside t340's
+  // where the sentence is false of two values at another valuation (the union), as t31's at a zero
+  // divisor (k-rust-a8's ruling of 2026-12-04, item 1: marker hookEqBit, check hbBitText). Both sides
+  // with no value hold there (t30-hook-eq-strict-holds). Inside another application the absence is
+  // carried as any other (hbCons, then t30-hook-eq-strict-carry: ids t201's and t30's). A value is
+  // read only where t201 states one, an absence only where it states none, and no attribute narrows
+  // either.
+  rule [t201-hook-eq-int-bitrange]: intBitHook(H) => H ==String "INT.bitRange" orBool H ==String "INT.signExtendBitRange"
+  rule hbHookSym(Sy, At, F:KoreSymbolId) => ((boolHook(hookOf(At, F)) orBool intTotalHook(hookOf(At, F)) orBool intDivHook(hookOf(At, F)) orBool intBitHook(hookOf(At, F))) andBool h1Sym(Sy, At, F))
        orBool (hbListHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hbSetHook(hookOf(At, F)) andBool libSig(Sy, At, F))
        orBool (hookOf(At, F) ==String "SET.union" andBool plSigOk(Sy, At, F))   // HOOKREADA: union at SET.difference's (S, S) : S, below
@@ -14942,7 +14976,7 @@ module KORE-NATIVE
   // list, t30's by hookEqStrict, the source's by its own marker (t31's hookEqDiv, t35's hookEqVoid),
   // and t340's where the sentence is false of two values too.
   rule hbSiftBy(hbStrict(S:Set), _, At, Sy, Ex, L, K, B)
-    => hbSiftOf(At, Sy, Ex, L, K hbMark(setOverlapEntry() in S, hookEqVoid) hbMark(intDivEntry() in S, hookEqDiv) hbMark(hooksStrictEntry() in S, hookEqStrict),
+    => hbSiftOf(At, Sy, Ex, L, K hbMark(setOverlapEntry() in S, hookEqVoid) hbMark(intDivEntry() in S, hookEqDiv) hbMark(hooksStrictEntry() in S, hookEqStrict) hbMark(intBitEntry() in S, hookEqBit),
                 (hookEqValues() in S) orBool B)
   rule hbSiftBy(hbOpen, Q:EqAx, At, Sy, Ex, L, K, B) => hbSiftOf(At, Sy, Ex, L, K ListItem(Q), B)
   rule hbEqn(At, Sy, Rk, eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, _))
@@ -15284,12 +15318,19 @@ module KORE-NATIVE
   // ruling of 2026-12-03 15:00, item 1): every reader of a carried absence (hbAtBy's
   // t30-hook-eq-strict-fails, the conditional's iteAbsBy) reads these ids.
   rule [t30-hook-eq-strict-carry]: hStrict(S:Set) => hAbs(S |Set SetItem(hooksStrictEntry()))
-  rule hbAppBy(false, H, L) => hbIntVal(intDivHook(H), hookValue(H, L))
+  rule hbAppBy(false, H, L) => hbBitVal(intBitHook(H), hbIntVal(intDivHook(H), hookValue(H, L)))
   // A division hook's no value (divDom's h2NoneStated at a zero divisor, hNoValueStated since H2NONE)
   // is kk:t31-int-division's stated absence (HOOKSUP2): hDivNone, which hbAtBy reads (rule
   // t31-hook-eq-int-div-zero-fails).
   rule [t31-hook-eq-int-div-zero-none]: hbIntVal(true, hNoValueStated) => hDivNone
   rule hbIntVal(_, V) => V [owise]
+  // A bit-range hook's no value (bitRangeDom's h2NoneStated at IDX < 0 or LEN < 0, sextDom's at IDX < 0
+  // or LEN <= 0) is kk:t201-int-bitrange's stated absence (HOOKREAD-B2, k-rust-a8's ruling of
+  // 2026-12-04, item 1): an absence whose id is t201's, which hbAtBy reads as any (rule
+  // t30-hook-eq-strict-fails) and hbCons carries. The division and bit-range hooks are disjoint, so
+  // hbIntVal passes a bit-range hook's value here unchanged.
+  rule [t201-hook-eq-int-bitrange-none]: hbBitVal(true, hNoValueStated) => hAbs(SetItem(intBitEntry()))
+  rule hbBitVal(_, V) => V [owise]
   rule hbAppBy(true, H, L) => hbList(H, L)
   // A list value (HOOKEQ4): hSeq(L), L its items in order, each an integer or a Boolean read
   // (hInt, hBool: KItem's own domain, the element's argument sort at libSig). kk:t34-collection-values
@@ -15424,6 +15465,20 @@ module KORE-NATIVE
   rule hbDivAny(_, .List) => false
   rule hbDivAny(E:Map, ListItem(F:KoreSymbolId) Ks:List) => hbDivIn(eqsAt(E, F)) orElseBool hbDivAny(E, Ks)
   rule hbDivAny(E, ListItem(_) Ks) => hbDivAny(E, Ks) [owise]
+  // The same of a sentence false where one side is a bit-range hook's application at a point where
+  // kk:t201-int-bitrange states no value and the other has one (hookEqBit; HOOKREAD-B2): the sentence,
+  // an axiom holding at every valuation, states an element where t201 states none, so the text has no
+  // model whatever the run applies, by t201's own statement of the absence (k-rust-a8's ruling of
+  // 2026-12-04, item 1), its id beside t340's where the sentence is false of two values too.
+  syntax Bool ::= hbBitText(Ctx)      [function, total, symbol(hbBitText)]
+                | hbBitAny(Map, List) [function, total, symbol(hbBitAny)]
+  syntax String ::= intBitEntry() [function, total, symbol(intBitEntry)]
+  rule intBitEntry() => "kk:t201-int-bitrange"
+  rule hbBitIn(L) => hbHasMark(L, hookEqBit)
+  rule [t201-hook-eq-bit-text]: hbBitText(ectx(Fa, E:Map, Q:Map, _, _)) => hbBitAny(E, symIds(cxAtOf(Fa))) orElseBool hbBitAny(Q, symIds(cxAtOf(Fa)))
+  rule hbBitAny(_, .List) => false
+  rule hbBitAny(E:Map, ListItem(F:KoreSymbolId) Ks:List) => hbBitIn(eqsAt(E, F)) orElseBool hbBitAny(E, Ks)
+  rule hbBitAny(E, ListItem(_) Ks) => hbBitAny(E, Ks) [owise]
   // The same of a sentence false where one side is an application with an argument that has no value
   // and the other has one (hookEqStrict; T30): the application denotes the empty set by
   // kk:t30-hooks-strict (1), so the sentence, an axiom holding at every valuation, is false there and
@@ -15994,7 +16049,7 @@ module KORE-NATIVE
   rule hlSet(hbBoth, E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) ListItem(hookEqFalse) ListItem(hookEqVoid) ]
   rule hlSet(hbDivs(B, V), E, F:KoreSymbolId) => E:Map [ F <- eqsAt(E, F) hbMark(B, hookEqFalse) hbMark(V, hookEqVoid) ListItem(hookEqDiv) ]
   rule hlSet(hbStrict(S:Set), E, F:KoreSymbolId)
-    => E:Map [ F <- eqsAt(E, F) hbMark(hookEqValues() in S, hookEqFalse) hbMark(setOverlapEntry() in S, hookEqVoid) hbMark(intDivEntry() in S, hookEqDiv) hbMark(hooksStrictEntry() in S, hookEqStrict) ]
+    => E:Map [ F <- eqsAt(E, F) hbMark(hookEqValues() in S, hookEqFalse) hbMark(setOverlapEntry() in S, hookEqVoid) hbMark(intDivEntry() in S, hookEqDiv) hbMark(hooksStrictEntry() in S, hookEqStrict) hbMark(intBitEntry() in S, hookEqBit) ]
   rule hlSet(hbHolds, E, _) => E
   rule hlSet(hbOpen, E, _) => E
   rule hlNoIn(_, _, _, _, .List) => hbHolds

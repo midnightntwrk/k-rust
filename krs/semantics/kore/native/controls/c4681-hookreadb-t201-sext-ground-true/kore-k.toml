@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4681-hookreadb-t201-sext-ground-true.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: N declared with hook{}("INT.Int"); sbits at (N, N, N) : N declared with
+#   hook{}("INT.signExtendBitRange") and function, as K's text declares signExtendBitRangeInt; constructors
+#   go and c of one argument at N, with their one-value and apart axioms written by hand; one ground
+#   sentence of the text's own, \implies(\top, sbits(13, 1, 2) = \and(-2, \top)); and the rewrite axiom
+#   go => c(sbits(13, 1, 2)), each literal a \dv of N. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The values. K's text states INT.signExtendBitRange at (Int, Int, Int) : Int and N is declared with
+#   Int's sort hook, so sbits passes kk:t405-hook-attribute [ruling.kore] (2)'s test: the hook gives sbits
+#   its values (kk:t405-hook-attribute A). kk:t201-int-bitrange (settled, hook-value) states
+#   signExtendBitRangeInt(I, IDX, LEN) at IDX >= 0 and LEN >= 1 as the LEN bits of I from bit IDX read
+#   signed: at (13, 1, 2) bitRangeInt is 2, and (2 +Int 2) modInt 4 -Int 2 = -2 (t201's own point). N's
+#   elements are the integers, each literal one of them (kk:t405-hook-attribute (D) and [ruling.kore] (3)).
+#   The sentence. Its premise holds, so it states sbits(13, 1, 2) = -2. sbits is a hook, so the sentence
+#   defines no value of sbits: it is true or false of the hook's value (kk:t193-hook-eq-user (3),
+#   kk:t340-hook-eq-values). The hook gives -2: it is true and adds no value, and the text has the model in
+#   which sbits is the hook.
+#   The step. go steps to c(sbits(13, 1, 2)), which is c(-2), and to no other (kk:t02-step-successors);
+#   no c-term is go's element by the apart axiom, so c(-2) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{N}("-2")). No unsettled entry bears.
+#   What this control kills. Nothing by value: t201-hook-eq-int-bitrange-unread (MUTATIONS.toml, the
+#   reader dropped) leaves the sentence at a hook no reader reads and answers
+#   KK-WHOLETEXT-HOOK-UNREAD, a ticket. It measures that kore.k reads signExtendBitRangeInt's sentence.
+
+[inputs]
+DEF = { "$file" = "c4681-hookreadb-t201-sext-ground-true.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4681-HOOKREADB-T201-SEXT-GROUND-TRUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
