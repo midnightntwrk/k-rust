@@ -7004,12 +7004,10 @@ module KORE-NATIVE
   rule fmCmp(At, Sy, \equals { _:KoreSort , _:KoreSort } ( \dv { Sb:KoreSort } ( L:KoreString ) , `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))) ), V:KorePattern, I)
     => fmCmpBy(fmIntVar(At, V) andThenBool hbHookSym(Sy, At, G), hookOf(At, G), litOf(At, Sb, L), X, Y, At, V, I)
   rule fmCmp(_, _, _, _, I) => I [owise]
-  rule fmCmpBy(true, H, dvLitBool(B:Bool), X:KorePattern, \dv { S:KoreSort } ( L:KoreString ), At, V:KorePattern, I)
+  rule fmCmpBy(true, H, dvLitBool(B:Bool), `kore'ElemVar`(X:KoreId, Sv:KoreSort), \dv { S:KoreSort } ( L:KoreString ), At, `kore'ElemVar`(X, Sv), I)
     => fmTight(I, fmNegH(B, H), litOf(At, S, L))
-    requires X ==K V
-  rule fmCmpBy(true, H, dvLitBool(B:Bool), \dv { S:KoreSort } ( L:KoreString ), Y:KorePattern, At, V:KorePattern, I)
+  rule fmCmpBy(true, H, dvLitBool(B:Bool), \dv { S:KoreSort } ( L:KoreString ), `kore'ElemVar`(X:KoreId, Sv:KoreSort), At, `kore'ElemVar`(X, Sv), I)
     => fmTight(I, fmNegH(B, fmFlipH(H)), litOf(At, S, L))
-    requires Y ==K V
   rule fmCmpBy(_, _, _, _, _, _, _, I) => I [owise]
   rule fmIntVar(At, `kore'ElemVar`(_:KoreId, S:KoreSort)) => domainSort(At, S, "INT.Int")
   rule fmIntVar(_, _) => false [owise]
