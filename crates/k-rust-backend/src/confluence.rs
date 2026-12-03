@@ -2174,6 +2174,17 @@ struct Candidate<'r> {
     /// Whether the load's scope classifies the pair ([`CheckScope::Gate`]): only such a pair
     /// proposes witness equations, in either scope (`witness.rs`).
     gate_classified: bool,
+    /// For a hook pair, the executable equations of `first`'s symbol of a smaller number. By
+    /// kk:t12-eq-priority-owise [ruling.kore] (the priority restriction of equations) `first`
+    /// enters the theory as `P ∧ ¬A_p → l = r`, `A_p` the disjunction over those equations of
+    /// "it applies under some matching", so its sentence states nothing at an instance where one
+    /// of them applies. An overlap at every instance of which one of them surely applies (its
+    /// left-hand side matches the overlap, and it has no `requires` and no kept premise, so its
+    /// written premise holds at every matching) is outside the restricted sentence: it is
+    /// refuted ([`Context::outside_restriction`]). Empty for every other pair: two equations of
+    /// one group are paired only at one number, and the hook's written meaning carries no
+    /// number.
+    restricted_by: &'r [Arc<RewriteRule>],
 }
 
 /// Where a candidate pair is counted: in the totals and its first equation's group, or, for a
@@ -2216,6 +2227,38 @@ impl Context<'_> {
             self.group(candidate.group).not_joined += 1;
         }
         classified
+    }
+
+    /// Whether the overlap of `candidate` that `unifier` gives lies outside the priority-restricted
+    /// sentence of its first equation ([`Candidate::restricted_by`]): an equation of the same
+    /// symbol of a smaller number, with no `requires` and no kept premise, whose left-hand side
+    /// matches the overlap. A match is a valuation of the sibling's variables under which its
+    /// arguments are the overlap's, at every instance of the overlap (one-way matching
+    /// instantiates the pattern alone), and its written premise holds there, being only its
+    /// argument memberships: so at every instance `A_p` holds, `P ∧ ¬A_p` fails, and the
+    /// restricted sentence states nothing that could disagree with the other equation. Any
+    /// other answer of the matcher leaves the overlap to be classified as before, so the check
+    /// stays sufficient: a sibling that applies only at some instances restricts nothing here.
+    fn outside_restriction(&mut self, candidate: &Candidate<'_>, unifier: &Substitution) -> bool {
+        if candidate.restricted_by.is_empty() || !candidate.position.is_empty() {
+            return false;
+        }
+        let overlap = substitute(&collapse_conjunctions(&candidate.first.lhs), unifier);
+        candidate.restricted_by.iter().any(|sibling| {
+            if !sibling.requires.is_empty() || sibling.computed_attributes.owise_premise {
+                return false;
+            }
+            let sibling = self.renamed_apart(candidate.first, sibling);
+            matches!(
+                crate::matching::match_terms_in_definition(
+                    crate::matching::MatchMode::Evaluate,
+                    self.definition,
+                    &collapse_conjunctions(&sibling.lhs),
+                    &overlap,
+                ),
+                crate::matching::MatchResult::Success(_)
+            )
+        })
     }
 
     /// Classify every overlap of `candidate`, counting the pair in the totals and each overlap in
@@ -2329,6 +2372,10 @@ impl Context<'_> {
                 if switches::active().separate_uninhabited {
                     continue 'unifiers;
                 }
+            }
+            if self.outside_restriction(candidate, &unifier) {
+                self.tally(candidate, Tally::Refuted);
+                continue 'unifiers;
             }
             let unjoined: UnjoinedPair = 'classified: {
                 let (equalities, conjunction, open) = match self
@@ -3257,6 +3304,7 @@ fn check_pass(
                     group,
                     counted: Counted::Group,
                     gate_classified: true,
+                    restricted_by: &[],
                 };
                 if let Classified::NotJoined(pair) = context.classify_in_group(&candidate) {
                     stage_one[family] = false;
@@ -3314,6 +3362,7 @@ fn check_pass(
                     group,
                     counted: Counted::Group,
                     gate_classified: gate_classifies(first, second),
+                    restricted_by: &[],
                 };
                 if let Classified::NotJoined(pair) = context.classify_in_group(&candidate) {
                     unjoined.push(*pair);
@@ -3356,6 +3405,7 @@ fn check_pass(
                     group: &equation.group,
                     counted: Counted::Group,
                     gate_classified: gate_classifies(&equation.rule, &second) || rewrites_argument,
+                    restricted_by: &[],
                 };
                 if let Classified::NotJoined(mut pair) = context.classify_in_group(&candidate) {
                     pair.rewrites_argument = rewrites_argument;
@@ -3378,6 +3428,18 @@ fn check_pass(
             context.counts.hook.skipped += rules.len();
             continue;
         }
+        // The equations of the same symbol of a smaller number: the equation's sentence holds
+        // only where none of them applies (kk:t12-eq-priority-owise [ruling.kore], the priority
+        // restriction of equations), and the hook pair reads that restricted sentence
+        // ([`Candidate::restricted_by`]).
+        let restricted_by: Vec<Arc<RewriteRule>> = equations
+            .iter()
+            .filter(|sibling| {
+                sibling.group.index == equation.group.index
+                    && sibling.rule.attributes.priority < equation.rule.attributes.priority
+            })
+            .map(|sibling| Arc::clone(&sibling.rule))
+            .collect();
         for meaning in rules {
             let candidate = Candidate {
                 first: &equation.rule,
@@ -3387,6 +3449,7 @@ fn check_pass(
                 group: &equation.group,
                 counted: Counted::Hook,
                 gate_classified: relevant[closure.id(&equation.rule)],
+                restricted_by: &restricted_by,
             };
             if let Classified::NotJoined(mut pair) = context.classify(&candidate) {
                 context.counts.hook.not_joined += 1;
