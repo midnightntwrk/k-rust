@@ -852,15 +852,17 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // source of verdicts is identified by what its record states of that run: k-rust's source
     // revision (`k_rust_revision`), the spec's digest (`spec.digest`, which digests the definition
     // kink-flow read: k-rust's revision, the profile, [spec] and the bytes of each specification file,
-    // kore.k among them, whatever --only selects), the build's profile, and the execution's digest
-    // (`spec.execution_digest.digest`, kind kink-flow/execution/v1), which names the baseline runs
-    // themselves, their budget and kink-flow's build beside the definition; a run document and the
-    // compare over its cache state the same pair (kink, main dc71b56d5d). null where the record
-    // states none: a compare document older than dc71b56d5d states no execution digest, and
-    // kink.lock's [compare] states its profile only.
-    type RunIdentity = { kRustRevision: string | null; specDigest: string | null; executionDigest: string | null; profile: string | null }
-    const identityOf = (o: { k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; profile?: unknown }): RunIdentity => ({
+    // kore.k among them, whatever --only selects), the build's profile, the execution's digest
+    // (`spec.execution_digest.digest`, kind kink-flow/execution/v1: the baseline runs, their budget,
+    // beside the definition; a run document and the compare over its cache state the same pair, kink,
+    // main dc71b56d5d), and kink's own build (`kink_build`): k_rust_revision digests k-rust's sources
+    // only, and neither spec digest covers kink's code, which classifies each baseline and writes each
+    // compare verdict (kink, 2026-12-03). null where the record states none: a compare document older
+    // than dc71b56d5d states no execution digest, and kink.lock's [compare] states its profile only.
+    type RunIdentity = { kRustRevision: string | null; kinkBuild: string | null; specDigest: string | null; executionDigest: string | null; profile: string | null }
+    const identityOf = (o: { k_rust_revision?: unknown; kink_build?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; profile?: unknown }): RunIdentity => ({
       kRustRevision: typeof o.k_rust_revision === 'string' ? o.k_rust_revision : null,
+      kinkBuild: typeof o.kink_build === 'string' ? o.kink_build : null,
       specDigest: typeof o.spec?.digest === 'string' ? o.spec.digest : null,
       executionDigest: typeof o.spec?.execution_digest?.digest === 'string' ? o.spec.execution_digest.digest : null,
       profile: typeof o.profile === 'string' ? o.profile : null,
@@ -935,7 +937,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const documents: Obj[] = []
     for (const legDocument of legDocuments) {
       const text = readFileSync(legDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; profile?: unknown; rows?: { implementation?: string; program?: string; class?: string | null; answer?: { end?: string } | null; views?: { view?: string; verdict?: string }[] }[] }
+      const doc = JSON.parse(text) as { schema?: string; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; profile?: unknown; kink_build?: unknown; rows?: { implementation?: string; program?: string; class?: string | null; answer?: { end?: string } | null; views?: { view?: string; verdict?: string }[] }[] }
       if (doc.schema !== 'kink-flow-compare') throw new Error(`N1_LEG_COMPARE: ${legDocument} is no kink-flow compare document (schema ${doc.schema})`)
       const identity = identityOf(doc)
       const index = legSources.push({ source: legDocument, ...identity }) - 1
@@ -1002,7 +1004,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     const runDocument = process.env.N1_RUN_DOC
     if (runDocument !== undefined && runDocument !== '') {
       const text = readFileSync(runDocument, 'utf8')
-      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
+      const doc = JSON.parse(text) as { schema?: string; profile?: unknown; k_rust_revision?: unknown; spec?: { digest?: unknown; execution_digest?: { digest?: unknown } | null } | null; kink_build?: unknown; programs?: { id?: string; expectation?: { verdict?: string } | null }[] }
       if (doc.schema !== 'kink-flow-run') throw new Error(`N1_RUN_DOC: ${runDocument} is no kink-flow run document (schema ${doc.schema})`)
       for (const p of doc.programs ?? []) {
         const v = p.expectation?.verdict
@@ -1016,15 +1018,17 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       runSource.kRustRevision = runIdentity.kRustRevision
       runSource.specDigest = runIdentity.specDigest
       runSource.executionDigest = runIdentity.executionDigest
+      runSource.kinkBuild = runIdentity.kinkBuild
     }
     // A leg's verdict is off the run where the source that gave it (legSources) was not judged
-    // against the run document's kore.k run: its k-rust revision, spec digest, execution digest or
-    // profile differs from the run document's, or one of them is stated by neither or one only (a8,
-    // 2026-12-03). Its agree or differ then compares the reference with another kore.k run than the
-    // one koreK reads. No run document, no mark.
+    // against the run document's kore.k run: its k-rust revision, kink build, spec digest, execution
+    // digest or profile differs from the run document's, or one of them is stated by neither or one
+    // only (a8, 2026-12-03). Its agree or differ then compares the reference with another kore.k run
+    // than the one koreK reads. No run document, no mark.
     const sameRun = (s: RunIdentity, r: RunIdentity): boolean =>
-      s.kRustRevision !== null && s.specDigest !== null && s.executionDigest !== null && s.profile !== null
-      && s.kRustRevision === r.kRustRevision && s.specDigest === r.specDigest && s.executionDigest === r.executionDigest && s.profile === r.profile
+      s.kRustRevision !== null && s.kinkBuild !== null && s.specDigest !== null && s.executionDigest !== null && s.profile !== null
+      && s.kRustRevision === r.kRustRevision && s.kinkBuild === r.kinkBuild && s.specDigest === r.specDigest
+      && s.executionDigest === r.executionDigest && s.profile === r.profile
     const offRunOf = (leg: LegName, program: string): boolean => {
       if (runIdentity === null) return false
       const i = legSourceOf[leg].get(program)
