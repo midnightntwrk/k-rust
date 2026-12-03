@@ -1,0 +1,27 @@
+[]
+module C4570-MULTISORT-H2-RELATED-NOMODEL
+  sort SortS{} []
+  // String is the domain of its sort hook; JSON is K's JSON sort, declared by its KORE name with no attribute
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  sort SortJSON{} []
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // JSON-SYNTAX's null, by its KORE name, carrying no attribute; the text declares no other symbol of result JSON
+  symbol LblJSONnull{}() : SortJSON{} []
+  // String2JSON by its hook attribute, a function not total, as K's text declares it (json.md:45)
+  hooked-symbol Lbls2j{}(SortString{}) : SortJSON{} [function{}(), hook{}("JSON.string2json")]
+  // j2s, a function of JSON that no hook gives
+  symbol Lblj2s{}(SortJSON{}) : SortString{} [function{}()]
+  // go, d and null denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortJSON{}, \equals{SortJSON{}, R} (Val:SortJSON{}, LblJSONnull{}())) []
+  // j2s's two equation axioms, as kompile writes a function's rules: j2s at s2j("1") is "1", j2s at s2j("2") is "2"
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortJSON{}, R} (X0:SortJSON{}, Lbls2j{}(\dv{SortString{}}("1"))), \top{R} ())), \equals{SortString{}, R} (Lblj2s{}(X0:SortJSON{}), \and{SortString{}} (\dv{SortString{}}("1"), \top{SortString{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortJSON{}, R} (X0:SortJSON{}, Lbls2j{}(\dv{SortString{}}("2"))), \top{R} ())), \equals{SortString{}, R} (Lblj2s{}(X0:SortJSON{}), \and{SortString{}} (\dv{SortString{}}("2"), \top{SortString{}} ()))) []
+  // every element of JSON is null's
+  axiom{} \or{SortJSON{}} (LblJSONnull{}(), \bottom{SortJSON{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
