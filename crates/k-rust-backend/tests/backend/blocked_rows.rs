@@ -937,6 +937,11 @@ fn an_anywhere_production_clash_reads_kk_t818_only_within_its_stated_scope() {
 /// `g(1) = go(c())`. `get`'s equation has the requires clause `requires` (`\top` for none), the
 /// others none. The texts differ only in `right` and `requires`.
 fn anywhere_root_classes_text(right: &str, requires: &str) -> BackendDefinition {
+    anywhere_root_classes_text_with(right, requires, "")
+}
+
+/// [`anywhere_root_classes_text`] with the sentences `extra` added.
+fn anywhere_root_classes_text_with(right: &str, requires: &str, extra: &str) -> BackendDefinition {
     overload_family_text_with(
         true,
         &format!(
@@ -964,7 +969,7 @@ fn anywhere_root_classes_text(right: &str, requires: &str) -> BackendDefinition 
       \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortNum{{}}, R}}(X0:SortNum{{}}, \dv{{SortNum{{}}}}("1")), \top{{R}}())),
       \equals{{SortExp{{}}, R}}(g{{}}(X0:SortNum{{}}), \and{{SortExp{{}}}}(go{{}}(c{{}}()), \top{{SortExp{{}}}}()))
   ) [label{{}}("g-go"), anywhere{{}}()]
-"#
+{extra}"#
         ),
     )
 }
@@ -1100,6 +1105,125 @@ fn anywhere_root_classes_decide_the_scope_of_kk_t818_against_a_constructor() {
             ),
             "{right}: {same_root:?}"
         );
+    }
+}
+
+/// The production `p(Exp, Exp)` of `SortExp`, carrying neither `function{}()` nor
+/// `constructor{}()`, under the collapse equation `p(X, Y) = X`, carrying the axiom attribute
+/// `anywhere{}()`, in the form kompile writes for an anywhere rule.
+const COLLAPSE_LEFT: &str = r#"
+  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, p{}(X:SortExp{}, Y:SortExp{}))) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, A:SortExp{}), \and{R}(\in{SortExp{}, R}(X1:SortExp{}, B:SortExp{}), \top{R}()))),
+      \equals{SortExp{}, R}(p{}(X0:SortExp{}, X1:SortExp{}), \and{SortExp{}}(A:SortExp{}, \top{SortExp{}}()))
+  ) [label{}("p-left"), anywhere{}()]
+"#;
+
+/// The second collapse equation of `p` ([`COLLAPSE_LEFT`]), `p(X, Y) = Y`.
+const COLLAPSE_RIGHT: &str = r#"
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, A:SortExp{}), \and{R}(\in{SortExp{}, R}(X1:SortExp{}, B:SortExp{}), \top{R}()))),
+      \equals{SortExp{}, R}(p{}(X0:SortExp{}, X1:SortExp{}), \and{SortExp{}}(B:SortExp{}, \top{SortExp{}}()))
+  ) [label{}("p-right"), anywhere{}()]
+"#;
+
+/// kk:t818-kore-anywhere-apart (7)'s root-head closure `R` under a side that is a bare variable
+/// (k-rust-a8's ruling of 2026-12-02, scope by root-head closures, INTEG8REG-2): such a side
+/// may be any term of its sort, so `R` is unbounded ((7): "a variable side ... unbounded"), the
+/// equation relates every root to its other side's, and no class of side roots is bounded. On
+/// [`anywhere_root_classes_text`] with `get(arr(L), N) = look(plus(L, N))`, whose class
+/// `{get, look, g, go}` is bounded, the normal form `get(done(), 5)` against the free
+/// constructor `done()` is decided by the row (open on it with no scope, refuted under
+/// `congruence-apart`). The texts below differ from it only in collapse equations of the
+/// production `p`:
+///
+/// - With `p(X, Y) = X` ([`COLLAPSE_LEFT`]), `done()` is `p(done(), Y)` for every `Y`, so `R`
+///   of `done()` and of `get(done(), 5)` both reach `p`, whose other side is any term: the
+///   classes are not bounded, the pair is outside (7)'s scope, and it is undecided for the
+///   unstated apartness (`UnstatedAnywhereApartness`, naming `get` and `done`) in every mode,
+///   no reading recorded and no point opened. Before the fix the variable side left only `p`'s
+///   own class without bound, `done` stayed outside every class, and the row refuted the pair.
+/// - With `p(X, Y) = Y` beside it ([`COLLAPSE_RIGHT`]) the congruence relates any two terms
+///   (`done() = p(done(), get(done(), 5)) = get(done(), 5)`): undecided in every mode as well,
+///   no reading recorded and no point opened, the pair left as the match's one remainder.
+/// - `p(c(), go(c()))` against `done()` under either: `p`'s equations apply at its root, so the
+///   pair is the match's one remainder, never refuted, though `p`'s equations apply no function.
+#[test]
+fn a_collapse_equation_leaves_every_anywhere_root_class_without_bound() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    const SUBJECT: &str = r#"get{}(done{}(), \dv{SortNum{}}("5"))"#;
+    const COLLAPSED: &str = "p{}(c{}(), go{}(c{}()))";
+    const RIGHT: &str = r"look{}(plus{}(L:SortNum{}, N:SortNum{}))";
+    let unstated = |result: &MatchResult| {
+        matches!(
+            result,
+            MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                head,
+                ground: UnvaluedHead::UnstatedAnywhereApartness,
+                constructor,
+            })) if &**head == "get" && &**constructor == "done"
+        )
+    };
+    let remainder_rooted_at = |result: &MatchResult, root: &str| {
+        matches!(
+            result,
+            MatchResult::Indeterminate { remainder, .. }
+                if remainder.len() == 1 && matches!(
+                    remainder[0].1.kind(),
+                    k_rust_backend::term::TermKind::Application { symbol, .. }
+                        if &*symbol.name == root
+                )
+        )
+    };
+    for (both, extra) in [
+        (None, String::new()),
+        (Some(false), COLLAPSE_LEFT.to_owned()),
+        (Some(true), format!("{COLLAPSE_LEFT}{COLLAPSE_RIGHT}")),
+    ] {
+        let definition = anywhere_root_classes_text_with(RIGHT, r"\top{R}()", &extra);
+        let matching = |subject: &str| {
+            match_terms_in_definition(
+                MatchMode::Rewrite,
+                &definition,
+                &internal_term(&definition, "done{}()"),
+                &internal_term(&definition, subject),
+            )
+        };
+        let Some(both) = both else {
+            let open = matching(SUBJECT);
+            assert!(crate::support::open_on_anywhere_row(&open), "{open:?}");
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let refuted = matching(SUBJECT);
+            assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+            assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+            continue;
+        };
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let scope = mode.map(ReadingScope::enter);
+            let result = matching(SUBJECT);
+            assert!(
+                if both {
+                    remainder_rooted_at(&result, "get")
+                } else {
+                    unstated(&result)
+                },
+                "{both} {mode:?}: {result:?}"
+            );
+            let collapsed = matching(COLLAPSED);
+            assert!(
+                remainder_rooted_at(&collapsed, "p"),
+                "{both} {mode:?}: {collapsed:?}"
+            );
+            if let Some(scope) = scope {
+                assert_eq!(
+                    (scope.readings(), scope.opened()),
+                    (Vec::new(), None),
+                    "{both} {mode:?}"
+                );
+            }
+        }
     }
 }
 
