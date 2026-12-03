@@ -113,9 +113,10 @@
 //      134 or 139, and its log names the death, CODEGEN_DEATHS: kink's bisection on c320's text
 //      with its facts unmarked, an uncaught std::out_of_range, an abort, a segmentation fault;
 //      c712, recorded, a segmentation fault) where the matching step exited 0 and the log names no
-//      std::bad_alloc is could-not-apply, `backend-internal-error: <the signal and exit>`
-//      (codegenSignalled): the compiler failed on the text it was given, as the interpreter's
-//      death on the start is the interpreter's (3). The reason keeps the log only where it holds
+//      std::bad_alloc is could-not-apply, `aborted: <the signal and exit>`
+//      (codegenSignalled): the compiler's process ended by an abort or a fault on the text it
+//      was given, as the interpreter's death on the start is the interpreter's (3); where in the
+//      process, the adapter cannot tell (header, `aborted`). The reason keeps the log only where it holds
 //      the C++ runtime's report of an uncaught exception, which names the failure; a bare signal's
 //      log holds only the wrapper's line, which depends on the host's core settings. Unlike the run's, the build's limits are not
 //      recorded: codegen runs under the host's stack limit, so a compiler recursion deeper than
@@ -137,9 +138,9 @@
 //      so nothing is cut from it. A run that does not end is kink's time_ms (LIFETIME_S here kills
 //      the process), never an answer. An interpreter that dies with the C++ runtime's report of an
 //      uncaught exception that is no std::bad_alloc (runCrashed) is could-not-apply,
-//      `backend-internal-error: <its exit and log>`. An interpreter that codegen built and that
-//      dies on the start by SIGABRT or SIGSEGV (exit 134 or 139) is could-not-apply,
-//      `backend-internal-error: <the signal and exit>` (runSignalled), only where the run's limits
+//      `aborted: <its exit and log>`. An interpreter that codegen built and that
+//      dies on the start by SIGABRT, SIGSEGV or SIGFPE (exit 134, 139 or 136) is could-not-apply,
+//      `aborted: <the signal and exit>` (runSignalled), only where the run's limits
 //      are the adapter's own, fixed and recorded, and no host's: the run had the systemd scope's
 //      guard (no RLIMIT_AS, so no allocation refused by an address-space limit that varies with the
 //      host; a kill at MemoryMax is SIGKILL and memory.events fails the run before this is read)
@@ -198,8 +199,9 @@
 //                    DEF, PGM no pattern of MODULE), a form step the binding refuses (0i, 0a,
 //                    0b), an end the binding cannot write, or an unread final of an invalid DEF (4);
 //                    `backend-refused:` codegen's refusal, or the matching step's refusal by
-//                    signature (2); `backend-internal-error:` codegen's death by a signal (2),
-//                    or the interpreter's crash on the start (3); after it the reason as given, kept raw.
+//                    signature (2); `aborted:` codegen's death by a signal (2),
+//                    or the interpreter's crash on the start (3), naming the signal and the site
+//                    where the log names one; `backend-internal-error:` none at present (below); after it the reason as given, kept raw.
 // `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
@@ -275,7 +277,7 @@ export const START_READING = "kk:t439-kompiled-start#initializer-value";
 // status: the linker's report of a hook function the runtime library does not define (ld.lld,
 // c751-c758: hook_BYTES_decodeBytes).
 export const CODEGEN_REFUSALS = ["undefined symbol: hook_"];
-// Codegen's deaths by a signal (step 2), read as the backend's internal error on the text: the
+// Codegen's deaths by a signal (step 2), read as its abort on the text (`aborted`): the
 // status llvm-kompile's wrapper passes on (128 + the signal) and the reports of that death its log
 // holds, each observed: kink's bisection on c320's text (v1, v3, v4-noK: an uncaught
 // std::out_of_range, then the wrapper's `Aborted`; v2: an abort; v3: a segmentation fault) and
@@ -582,18 +584,42 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //   backend-refused:        codegen refuses the text (step 2, codegenRefused), or the matching
 //                           step aborts with a signature of MATCHING_REFUSALS (step 2,
 //                           matchingRefused);
-//   backend-internal-error: codegen dies by SIGABRT or SIGSEGV on the text (step 2,
+//   aborted:                codegen dies by SIGABRT or SIGSEGV on the text (step 2,
 //                           codegenSignalled), or the built interpreter dies on the start with the C++ runtime's report
 //                           of an uncaught exception other than an allocation failure (step 3,
-//                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
-//                           limits: the guard scope and the 1 GiB stack (step 3, runSignalled);
+//                           runCrashed), or by SIGABRT, SIGSEGV or SIGFPE under the adapter's
+//                           fixed limits: the guard scope and the 1 GiB stack (step 3,
+//                           runSignalled).
+//                           The reason names the signal and exit, and keeps the runtime's report
+//                           where the log holds one (the exception's class and its what(), which
+//                           may name the function that threw). The label claims only that the
+//                           process ended by an abort or a fault on this input: a death leaves
+//                           no site the adapter can read (no core is kept), and an uncaught
+//                           exception's report names the exception, not that the fault lies in
+//                           the backend's own logic rather than in what it was given (c1302's
+//                           abort is the runtime printer's, reached because the kompiled
+//                           directory the adapter assembles lacks what the printer reads). One
+//                           site is read but not ruled: `Called finish_rewriting with no output
+//                           file specified` (27 runs at base6, c13 among them) is thrown at
+//                           runtime/util/finish_rewriting.cpp:52-54, reached from a function's
+//                           evaluation where none of its equations applies (codegen's
+//                           abort_when_stuck, lib/codegen/Decision.cpp:853-902, the one call with
+//                           error true), because the search main (runtime/main/search.cpp) never
+//                           calls init_outputs (only the main interpreter does, main.ll:113), so
+//                           output_file is null; no argument of the search interpreter sets it.
+//                           It stays `aborted` until the owner rules on its class;
+//   backend-internal-error: an abort at a site known to lie in the backend's own logic. No site
+//                           is known at present, so no answer of this leg has the class; a site
+//                           is added here only with its source-read justification, as
+//                           MATCHING_REFUSALS names its arms;
 //   adapter-refused:        DEF that does not read, a request the adapter cannot form
 //                           (requestRefusal), a form step the binding refuses (0i, 0a, 0b), an end
 //                           the binding cannot write, or an unread final of an invalid DEF (step 4).
 export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
+export const ABORTED = "aborted:";
 export const ADAPTER_REFUSED = "adapter-refused:";
-export const REASON_PREFIXES = [BACKEND_REFUSED, BACKEND_INTERNAL_ERROR, ADAPTER_REFUSED] as const;
+export const REASON_PREFIXES = [BACKEND_REFUSED, BACKEND_INTERNAL_ERROR, ABORTED, ADAPTER_REFUSED] as const;
 // The prefix's word, without its colon, is also the answer's `class` member (kink's could-not-apply
 // class); the prefix stays in the reason for people reading it. A reason with none is a defect of
 // this adapter (exit 1).
@@ -616,7 +642,7 @@ export function codegenRefused(b: BuildReply): boolean {
     && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
 }
 
-// Codegen's death by a signal on the text (step 2), read as the backend's internal error: after the
+// Codegen's death by a signal on the text (step 2), read as its abort (`aborted`): after the
 // matching step exited 0, llvm-kompile's status is a CODEGEN_DEATHS signal's and its log holds a
 // report of that death, and the log names no allocation failure (as codegenRefused). A status alone,
 // with no report of the death, gives no answer.
@@ -626,7 +652,7 @@ export function codegenSignalled(b: BuildReply): boolean {
     && death.reports.some((s) => b.codegen.log.includes(s));
 }
 
-// The interpreter's death on the start (step 3), read as the backend's internal error on the text:
+// The interpreter's death on the start (step 3), read as its abort on the text (`aborted`):
 // it exited nonzero with the C++ runtime's report of an uncaught exception (RUNTIME_CRASHES), and
 // the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
 // RLIMIT_AS fallback, never of the text: that run gives no answer). It reads no exit status alone;
@@ -637,14 +663,18 @@ export function runCrashed(r: RunReply): boolean {
   return r.exit !== 0 && !r.log.includes("bad_alloc") && RUNTIME_CRASHES.some((s) => r.log.includes(s));
 }
 
-// The built interpreter's death on the start by a signal, read as the backend's internal error on
-// the text (step 3): SIGABRT or SIGSEGV (`timeout` exits 128 + the signal), under the adapter's
-// fixed limits: the systemd scope's guard (no RLIMIT_AS; a kill at MemoryMax is SIGKILL, and
-// memory.events has already failed the run) and the stack limit RUN_STACK_KIB (`stack`, recorded
-// inside the guard just before the interpreter starts), and the log names no allocation failure.
-// A status alone under any other limits (the host's) is no fact of the text: that run gives no
-// answer (exit 1).
-export const RUN_SIGNALS: Record<number, string> = { 134: "SIGABRT", 139: "SIGSEGV" };
+// The built interpreter's death on the start by a signal, read as its abort on the text
+// (`aborted`, step 3): SIGABRT, SIGSEGV or SIGFPE (`timeout` exits 128 + the signal), under the
+// adapter's fixed limits: the systemd scope's guard (no RLIMIT_AS; a kill at MemoryMax is SIGKILL,
+// and memory.events has already failed the run) and the stack limit RUN_STACK_KIB (`stack`,
+// recorded inside the guard just before the interpreter starts), and the log names no allocation
+// failure. SIGFPE is the processor's arithmetic trap (an integer division by zero, or one whose
+// quotient does not fit) raised in the interpreter's own code on this input; no resource limit
+// raises it, so under the fixed limits it is the interpreter's on its input as an abort is (c4215:
+// exit 136, recorded under the scope with the 1 GiB stack, its log only `timeout`'s line). A status
+// alone under any other limits (the host's) is no fact of the text: that run gives no answer
+// (exit 1).
+export const RUN_SIGNALS: Record<number, string> = { 134: "SIGABRT", 136: "SIGFPE", 139: "SIGSEGV" };
 export function runSignalled(r: RunReply): boolean {
   return r.exit in RUN_SIGNALS && r.guard === "systemd-scope" && r.stack === RUN_STACK_KIB && !r.log.includes("bad_alloc");
 }
@@ -894,7 +924,7 @@ async function runOnForm(r: Run): Promise<Answer> {
       // it is kept (as runCrashed's reason keeps it); a bare signal's log holds only the wrapper's
       // line, which depends on the host's core settings, so it is left out.
       const report = RUNTIME_CRASHES.some((s) => built.codegen.log.includes(s)) ? `: ${built.codegen.log.slice(-4000)}` : "";
-      return couldNotApply(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by ${CODEGEN_DEATHS[built.codegen.exit].signal} (exit ${built.codegen.exit}) after the matching step exited 0${report}`, HYPOTHESIS);
+      return couldNotApply(`${ABORTED} llvm-kompile died on the text by ${CODEGEN_DEATHS[built.codegen.exit].signal} (exit ${built.codegen.exit}) after the matching step exited 0${report}`, HYPOTHESIS);
     }
     const arm = matchingRefused(r.binding, r.object, built);
     if (arm !== null) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile-matching, signature ${arm.name} (${arm.exception} at ${arm.frame}): ${logs}`, HYPOTHESIS);
@@ -903,10 +933,10 @@ async function runOnForm(r: Run): Promise<Answer> {
 
   // Step 3: the search from the start, no bound.
   const ran = await r.backend.run(r.binding.printKoreNative(init.json));
-  if (runCrashed(ran)) return couldNotApply(`${BACKEND_INTERNAL_ERROR} the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
+  if (runCrashed(ran)) return couldNotApply(`${ABORTED} the search interpreter exited ${ran.exit} on an uncaught exception: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
   if (runSignalled(ran)) {
     return couldNotApply(
-      `${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by ${RUN_SIGNALS[ran.exit]} (exit ${ran.exit}), with a stack limit of 1 GiB and no memory bound reached`,
+      `${ABORTED} the search interpreter, built by codegen, died on the start by ${RUN_SIGNALS[ran.exit]} (exit ${ran.exit}), with a stack limit of 1 GiB and no memory bound reached`,
       [...HYPOTHESIS, START_READING],
     );
   }
