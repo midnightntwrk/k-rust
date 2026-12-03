@@ -1212,6 +1212,11 @@ fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_e
 /// - `both() = SetItem(k1()) SetItem(k2())` and `same() = SetItem(k1()) SetItem(k3())`, where the
 ///   total constants `k1`, `k2`, `k3` have the one equations `k1() = 1`, `k2() = 2`, `k3() = 1`.
 fn existence_definition() -> BackendDefinition {
+    existence_definition_with("")
+}
+
+/// [`existence_definition`] with the sentences `extra` written too.
+fn existence_definition_with(extra: &str) -> BackendDefinition {
     let equation = |label: &str, head: &str, sort: &str, arguments: &[(&str, &str)], rhs: &str| {
         let mut antecedent = r"\top{R}()".to_owned();
         for (index, (argument_sort, variable)) in arguments.iter().enumerate().rev() {
@@ -1320,6 +1325,7 @@ fn existence_definition() -> BackendDefinition {
             &[],
             &concat(&int_item("k1{}()"), &int_item("k3{}()")),
         ),
+        extra.to_owned(),
     ]
     .join("\n");
     set_definition_with(&sentences)
@@ -1396,6 +1402,30 @@ fn a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point() 
         );
     }
     assert_eq!(value_not_shown(&definition, "pick"), None);
+}
+
+/// Where the text writes the F1 sentence `∃V. V = sItem(K)` for `SortSSet`'s element symbol
+/// (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2); the sentence a kompiled
+/// text writes for a `functional` or `total` declaration), `sItem` has a value at every element
+/// whether or not the hook carries, so `pickOneOther`'s one element owes only its own
+/// definedness and the equation is shown, with no reading. The contrast without the sentence
+/// ([`a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point`]) is
+/// AnsweredOpenPoint. Two elements still reach the repeat, the same point, with the sentence.
+#[test]
+fn a_singleton_at_another_set_sort_is_shown_on_its_element_symbols_written_value() {
+    use k_rust_backend::definedness::ValueNotShown;
+    let definition = existence_definition_with(
+        r"axiom{R} \exists{R}(Val:SortSSet{}, \equals{SortSSet{}, R}(Val:SortSSet{}, sItem{}(K:SortS{}))) []",
+    );
+    assert_eq!(value_not_shown(&definition, "pickOneOther"), None);
+    let two = value_not_shown(&definition, "pickTwoOther");
+    assert!(
+        matches!(&two, Some(ValueNotShown::AnsweredOpenPoint(readings))
+        if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
+            [("hook-at-declared-sort", "hook-carries")]
+        )),
+        "{two:?}"
+    );
 }
 
 /// Two set elements that are applications of equation heads are not apart by their shape, so the

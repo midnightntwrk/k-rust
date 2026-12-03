@@ -2032,25 +2032,74 @@ pub struct ListDefinition {
 /// answered as every point is: a default-mode run takes the parameter's reading
 /// `hook-carries`, under which the set is `\bottom` as at the library's sort, and records it; a
 /// strict run stops there, naming the point; work that takes no reading leaves it undecided.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+///
+/// At the last two the element symbol (the sort's `SET.element` counterpart) has a value at an
+/// element only where the hook carries to that sort, or where the text writes a sentence that
+/// says so: without either it is a declared symbol, and an application of it may have no value.
+/// `element_value_written` records whether the text writes form F1, `∃V. V = elem(K)`, for
+/// that symbol (the sentence a kompiled text writes for a `functional` or `total` declaration;
+/// introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)); where it does not, a set
+/// with an element is defined only under the reading `hook-carries`
+/// ([`Self::element_open_point`]). The attribute alone is no such sentence (kk:t397's own
+/// reading), nor is `total{}()` beside `function{}()` (kk:t465).
+#[derive(Clone, Copy, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum SetSortKind {
     #[default]
     Library,
-    CellCollection,
-    Other,
+    CellCollection {
+        element_value_written: bool,
+    },
+    Other {
+        element_value_written: bool,
+    },
+}
+
+/// The variant's name, and the field only where no F1 sentence is written for the element
+/// symbol, so a name that digests a printed definition (`data_term::names`) of a text that
+/// writes it is the same as before the field.
+impl std::fmt::Debug for SetSortKind {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (name, written) = match self {
+            Self::Library => return formatter.write_str("Library"),
+            Self::CellCollection {
+                element_value_written,
+            } => ("CellCollection", *element_value_written),
+            Self::Other {
+                element_value_written,
+            } => ("Other", *element_value_written),
+        };
+        if written {
+            formatter.write_str(name)
+        } else {
+            formatter
+                .debug_struct(name)
+                .field("element_value_written", &written)
+                .finish()
+        }
+    }
 }
 
 impl SetSortKind {
-    /// The kind of the `SET.Set` sort `name`, read from the written `definition`.
+    /// The kind of the `SET.Set` sort `name`, read from the written `definition`;
+    /// `element_value_written` is whether the text writes an F1 sentence for the sort's element
+    /// symbol (unread at the library's sort).
     #[must_use]
-    pub fn of(definition: &k_rust_kore::kore::ast::Definition, name: &str) -> Self {
+    pub fn of(
+        definition: &k_rust_kore::kore::ast::Definition,
+        name: &str,
+        element_value_written: bool,
+    ) -> Self {
         use k_rust_kore::kore::query::{cell_collection_sort, library_set_sort};
         if cell_collection_sort(definition, name) {
-            Self::CellCollection
+            Self::CellCollection {
+                element_value_written,
+            }
         } else if library_set_sort(definition, name) {
             Self::Library
         } else {
-            Self::Other
+            Self::Other {
+                element_value_written,
+            }
         }
     }
 
@@ -2060,7 +2109,28 @@ impl SetSortKind {
     pub fn repeat_open_point(self) -> Option<crate::open_point::OpenPoint> {
         match self {
             Self::Library => None,
-            Self::CellCollection | Self::Other => {
+            Self::CellCollection { .. } | Self::Other { .. } => {
+                Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+            }
+        }
+    }
+
+    /// The open point the value of a set of this sort holding an element reaches, whatever its
+    /// other elements: `None` at the library's sort (K's own `SET.element`, a value at every
+    /// element, kk:t35-set-concat-overlap) and where the text writes the element symbol's F1
+    /// sentence; otherwise the element's value is the reading `hook-carries` of
+    /// hook-at-declared-sort.
+    #[must_use]
+    pub fn element_open_point(self) -> Option<crate::open_point::OpenPoint> {
+        match self {
+            Self::Library
+            | Self::CellCollection {
+                element_value_written: true,
+            }
+            | Self::Other {
+                element_value_written: true,
+            } => None,
+            Self::CellCollection { .. } | Self::Other { .. } => {
                 Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
             }
         }
@@ -4039,9 +4109,15 @@ impl Term {
                             .lacking(Flag::CeilFree)
                             .all(|(key, value)| defined(key) && defined(value))
                 }
-                TermKind::Set { elements, rest, .. } => {
+                TermKind::Set {
+                    definition,
+                    elements,
+                    rest,
+                } => {
                     let summary = elements.summary();
                     rest.is_none()
+                        && (elements.is_empty()
+                            || definition.set_kind.element_open_point().is_none())
                         && (elements.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
@@ -4500,10 +4576,18 @@ fn ceil_free(kind: &TermKind) -> bool {
             list_items_hold(heads, rest, Flag::CeilFree)
                 && rest.as_ref().is_none_or(|(middle, _)| free(middle))
         }
-        // The elements' summary, as for a map's keys.
-        TermKind::Set { elements, rest, .. } => {
+        // The elements' summary, as for a map's keys. At a `SET.Set` sort other than the
+        // library's whose element symbol has no written F1 sentence a set with an element owes
+        // its definedness: that symbol has a value only under the reading `hook-carries`
+        // (`SetSortKind::element_open_point`, `definedness::ceil_term_node`).
+        TermKind::Set {
+            definition,
+            elements,
+            rest,
+        } => {
             let summary = elements.summary();
             rest.is_none()
+                && (elements.is_empty() || definition.set_kind.element_open_point().is_none())
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision

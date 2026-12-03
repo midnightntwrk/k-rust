@@ -3903,7 +3903,9 @@ fn a_lift_through_a_covered_overload_records_overload_equal() {
 }
 
 /// A `Set` cell collection `<xs>` of `<x>` instances (`x()` and `y()`), with the written subsort
-/// sentences `XCell < XCellSet`, `XCell < KItem` and `XCellSet < KItem`, and rules that write a
+/// sentences `XCell < XCellSet`, `XCell < KItem` and `XCellSet < KItem`, the F1 sentence of the
+/// total element symbol `cellSetItem` (so a one-instance set has a value whether or not the hook
+/// carries, `SetSortKind::element_open_point`), and rules that write a
 /// cell where its collection stands (`put`) and read a one-instance collection (`take`).
 const SET_CELLS: &str = r#"
   sort SortKItem{} []
@@ -3923,6 +3925,7 @@ const SET_CELLS: &str = r#"
   hooked-symbol cellSetUnit{}() : SortXCellSet{} [function{}(), total{}(), hook{}("SET.unit")]
   hooked-symbol cellSetItem{}(SortXCell{}) : SortXCellSet{}
     [function{}(), total{}(), hook{}("SET.element")]
+  axiom{R} \exists{R}(Val:SortXCellSet{}, \equals{SortXCellSet{}, R}(Val:SortXCellSet{}, cellSetItem{}(K0:SortXCell{}))) []
   hooked-symbol cellSetConcat{}(SortXCellSet{}, SortXCellSet{}) : SortXCellSet{}
     [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
   symbol put{}(SortXCell{}) : SortTop{} [constructor{}(), functional{}(), injective{}()]
