@@ -7534,6 +7534,11 @@ module KORE-NATIVE
        andBool size(msInh(facts(Fu, Di, In, At, Sy), U, Rl, Rs, .Set)) ==Int size(Rs)
        andBool msCount(facts(Fu, Di, In, At, Sy), All, U, Rs, Rl)
        andBool msReads(facts(Fu, Di, In, At, Sy), All, U, Rl)
+       // M' is a substructure at R's sorts, as the family's closure is, so a read sentence's truth is
+       // kept only where it is apart-positive or term-witnessed at R (wtFamReads, rule
+       // [wtfam-nojunk-read-witnessed]): an \exists over a sort of R inside an equation's premise loses
+       // its junk witness (control c4593)
+       andBool wtFamReads(At, Sy, Rl, All)
        andBool msAlone(facts(Fu, Di, In, At, Sy), msWritten(U, Rs), Rl, All)
   rule msDecide(_, _, _, _, _, _) => false [owise]
   // U, in the List's order
