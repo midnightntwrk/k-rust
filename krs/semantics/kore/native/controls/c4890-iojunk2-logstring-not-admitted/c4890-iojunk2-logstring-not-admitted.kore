@@ -1,0 +1,39 @@
+[]
+module C4890-IOJUNK2-LOGSTRING-NOT-ADMITTED
+  sort SortS{} []
+  // K and KItem by those names, the sorts at which K's text states the hooks below
+  sort SortK{} []
+  sort SortKItem{} []
+  // String is String's domain by its sort hook
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  // a K sequence, an item before a sequence, and the empty one, as every text declares them (prelude.kore)
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // a and b are two items, constructors of the text's own at KItem
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // go and d are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // lg is IO.logString (#log) at K's signature (domains.md:2678), tr IO.traceTerm (#trace) at K's signature (domains.md:2689), each declared total as K's text declares them; neither is applied
+  hooked-symbol Lbllg{}(SortString{}) : SortK{} [function{}(), total{}(), hook{}("IO.logString"), functional{}()]
+  hooked-symbol Lbltr{}(SortKItem{}) : SortK{} [function{}(), total{}(), hook{}("IO.traceTerm"), functional{}()]
+  // the functional axioms kompile writes for a symbol declared total
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lbllg{}(K0:SortString{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lbltr{}(K0:SortKItem{}))) [functional{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, kseq{}(K0:SortKItem{}, K1:SortK{}))) [functional{}()]
+  axiom{} \implies{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), kseq{}(Y0:SortKItem{}, Y1:SortK{})), kseq{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{} \not{SortK{}}(\and{SortK{}}(kseq{}(X0:SortKItem{}, X1:SortK{}), dotk{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbla{}())) [functional{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortK{}}(\exists{SortK{}}(X0:SortKItem{}, \exists{SortK{}}(X1:SortK{}, kseq{}(X0:SortKItem{}, X1:SortK{}))), dotk{}(), \bottom{SortK{}}()) [constructor{}()]
+  axiom{} \or{SortKItem{}}(Lbla{}(), Lblb{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

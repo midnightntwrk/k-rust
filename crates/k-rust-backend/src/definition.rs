@@ -1137,6 +1137,9 @@ pub struct OverloadGraph {
     /// Each member's family, a connected component of the relation, by an index unique among
     /// the families ([`Self::family_index`]).
     family_indices: BTreeMap<Name, u32>,
+    /// The relation's pairs reached through written overload equations alone
+    /// ([`Self::step_written`]).
+    written_greater_than: BTreeMap<Name, BTreeSet<Name>>,
 }
 
 /// How kk:t407-overload-uncovered reads an overload family, a connected component of the
@@ -1339,6 +1342,46 @@ impl OverloadGraph {
 
     pub fn overloaded_by(&self, greater: &Name) -> BTreeSet<Name> {
         self.greater_than.get(greater).cloned().unwrap_or_default()
+    }
+
+    /// Whether `greater`'s terms at the arguments `lesser` covers are `lesser`'s through
+    /// written overload equations alone: a chain of overload pairs from `greater` down to
+    /// `lesser` each of whose axioms writes the equation (`written_overload_equation`). Such a
+    /// step is sentences of the text in every reading; any other pair of the relation rests on
+    /// some step only the attribute names, kk:t197-overload-ctor's reading of K's text
+    /// (k-rust-a8's ruling Q43c of 2026-12-04).
+    pub(crate) fn step_written(&self, greater: &Name, lesser: &Name) -> bool {
+        self.written_greater_than
+            .get(greater)
+            .is_some_and(|lessers| lessers.contains(lesser))
+    }
+
+    /// Record the written pairs `written` and their chains ([`Self::step_written`]).
+    fn close_written_steps(&mut self, written: &BTreeSet<(Name, Name)>) {
+        let mut pairs = written.clone();
+        // Invariant: `pairs` only grows, bounded by |S|^2; exit when a round adds no pair.
+        loop {
+            let inferred = pairs
+                .iter()
+                .flat_map(|(greater, middle)| {
+                    pairs
+                        .iter()
+                        .filter(move |(candidate, _)| candidate == middle)
+                        .map(move |(_, lesser)| (greater.clone(), lesser.clone()))
+                })
+                .collect::<Vec<_>>();
+            let previous = pairs.len();
+            pairs.extend(inferred);
+            if pairs.len() == previous {
+                break;
+            }
+        }
+        for (greater, lesser) in pairs {
+            self.written_greater_than
+                .entry(greater)
+                .or_default()
+                .insert(lesser);
+        }
     }
 }
 
@@ -4747,6 +4790,7 @@ impl BackendDefinition {
             .collect::<Vec<_>>();
         let mut overloads = OverloadGraph::from_relations(overloads)?;
         overloads.close_families(&symbols, &sort_graph);
+        overloads.close_written_steps(&written_overloads);
         // A family some of whose overload pairs only the attribute names, with no axiom writing
         // the equation: what relates its terms is K's text (kk:t197-overload-ctor), a reading.
         let attribute_only_families = unwritten_overloads
@@ -4760,13 +4804,25 @@ impl BackendDefinition {
             if let Some(closure) = overloads.family(name) {
                 let attributes = &mut Arc::make_mut(symbol).attributes;
                 attributes.overload_family = Some(closure);
-                attributes.overload_family_id =
-                    overloads
-                        .family_index(name)
-                        .map(|index| crate::term::OverloadFamilyKey {
-                            index,
-                            equations_written: !attribute_only_families.contains(&index),
-                        });
+                attributes.overload_family_id = overloads
+                    .family_index(name)
+                    .map(|index| crate::term::OverloadFamilyKey { index });
+                // Per step (k-rust-a8's rulings Q43c, Q48 (a) of 2026-12-04): whether some pair
+                // the production is the greater of, or else some pair of its family, only the
+                // attribute names.
+                attributes.overload_steps = if unwritten_overloads
+                    .iter()
+                    .any(|(greater, _)| greater == name)
+                {
+                    crate::term::OverloadStepsWritten::NotAsGreater
+                } else if overloads
+                    .family_index(name)
+                    .is_some_and(|index| attribute_only_families.contains(&index))
+                {
+                    crate::term::OverloadStepsWritten::AsGreater
+                } else {
+                    crate::term::OverloadStepsWritten::All
+                };
             }
         }
         // Before any term is built from these symbols, as above: each symbol in the scope of
