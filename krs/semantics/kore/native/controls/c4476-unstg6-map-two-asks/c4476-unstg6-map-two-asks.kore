@@ -1,0 +1,28 @@
+[]
+module C4476-UNSTG6-MAP-TWO-ASKS
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, with no hook
+  sort SortKItem{} []
+  // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortKItem{}) : SortS{} []
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblb{}() : SortKItem{} []
+  symbol Lbld{}() : SortKItem{} []
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lbllookup{}(SortM{}, SortKItem{}) : SortKItem{} [function{}(), hook{}("MAP.lookup")]
+  // go, a, b, d and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortKItem{}))) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbld{}())) []
+  // no element is both go and a c-term; b and d are apart; nothing is written of a with b or with d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortKItem{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lblb{}(), Lbld{}())) []
+  // go steps to c(((a |-> a) ((b |-> b) (d |-> d)))[a])
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllookup{}(Lblconcat{}(Lblelem{}(Lbla{}(), Lbla{}()), Lblconcat{}(Lblelem{}(Lblb{}(), Lblb{}()), Lblelem{}(Lbld{}(), Lbld{}()))), Lbla{}()))) []
+endmodule []
