@@ -1016,7 +1016,9 @@ impl HeadClash {
 
     /// A free constructor's application against an anywhere production's whose root is not
     /// fixed, in one bounded class of side roots, whose root forms are apart
-    /// ([`anywhere_forms_apart`]). The forms close over every step the class's anywhere
+    /// ([`anywhere_forms_apart`]); or against an implication subject's anywhere production whose
+    /// root is fixed, which the root policy compares by no root, apart by root classes or root
+    /// forms. The forms close over every step the class's anywhere
     /// equations take, and no other equation heads a member of a bounded class, so no instance
     /// of the production's term is another form: the refutation holds under kk:t818's
     /// `congruence-apart` (with what [`anywhere_forms_apart`] says it rests on beside), asked

@@ -1430,6 +1430,82 @@ fn anywhere_forms_decide_simples_array_access_against_lookup() {
     }
 }
 
+/// The target-pattern twin of [`anywhere_forms_decide_simples_array_access_against_lookup`]:
+/// a search pattern `look(X)` against the state `get(inj{Id, Exp}(a()), one(2))`, SIMPLE's
+/// `a[2]` with `a` an identifier, kk:t818-kore-anywhere-apart (7)'s worked example. The state's
+/// root is fixed as a normal form (no anywhere equation's left side admits it), and an
+/// implication compares no such root by the root policy; the pair is decided by the same root
+/// forms as a rule's pattern is: apart at the first argument, so a default search finds no
+/// match, completes, and records `congruence-apart`; the implication match itself is refuted
+/// recording it. A strict search records nothing, leaves the state's match incomplete and finds
+/// no match; the implication match opens the row's point and refutes nothing.
+///
+/// The cause is the apartness of the forms: the state `get(inj{Val, Exp}(arr(3)), one(2))`,
+/// which differs only in the first argument, is `look(plus(3, 2))` by the array equation, and
+/// a default search for `look(X)` matches it, recording no `congruence-apart`.
+#[test]
+fn a_target_pattern_is_decided_by_anywhere_forms_against_a_normal_form_state() {
+    let definition = simple_array_access_text();
+    const PATTERN: &str = "look{}(X:SortNum{})";
+    const STATE: &str = r#"get{}(inj{SortId{}, SortExp{}}(a{}()), one{}(\dv{SortNum{}}("2")))"#;
+    let implied = || {
+        match_terms_in_definition(
+            MatchMode::Implies,
+            &definition,
+            &internal_term(&definition, PATTERN),
+            &internal_term(&definition, STATE),
+        )
+    };
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = implied();
+        assert!(matches!(refuted, MatchResult::Failed(_)), "{refuted:?}");
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = implied();
+        assert!(!matches!(stopped, MatchResult::Failed(_)), "{stopped:?}");
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+        );
+    }
+    let search = |state: &str, mode| {
+        pattern_searches(&definition, state, PATTERN, SearchType::Star, 1, mode).0
+    };
+    let default = search(STATE, ReadingMode::Default);
+    assert!(
+        default.matches.is_empty() && default.is_complete(),
+        "{:?} {:?}",
+        default.matches.len(),
+        default
+            .incomplete
+            .iter()
+            .map(|entry| matches!(entry, IncompleteSearch::DepthBound { .. }))
+            .collect::<Vec<_>>()
+    );
+    assert!(default.readings.contains(&crate::support::CONGRUENCE_APART));
+    let strict = search(STATE, ReadingMode::Strict);
+    assert!(
+        strict.matches.is_empty() && !strict.is_complete(),
+        "{:?} {:?}",
+        strict.matches.len(),
+        strict.incomplete.len()
+    );
+    assert!(!strict.readings.contains(&crate::support::CONGRUENCE_APART));
+    let contrast = search(
+        r#"get{}(inj{SortVal{}, SortExp{}}(arr{}(\dv{SortNum{}}("3"))), one{}(\dv{SortNum{}}("2")))"#,
+        ReadingMode::Default,
+    );
+    assert_eq!(contrast.matches.len(), 1);
+    assert!(
+        !contrast
+            .readings
+            .contains(&crate::support::CONGRUENCE_APART)
+    );
+}
+
 /// A sort `SortBot` below both `SortId` and `SortVal` of [`simple_array_access_text`] (SIMPLE's
 /// `Bottoms`, below both `Ids` and `Vals`).
 const COMMON_LOWER_SORT: &str = r#"
