@@ -22315,6 +22315,16 @@ module KORE-NATIVE
   rule cSigOf("SET.intersection") => csig(ListItem(collSet) ListItem(collSet), collSet)
   rule cSigOf("SET.inclusion")    => csig(ListItem(collSet) ListItem(collSet), collBool)
   rule cSigOf("SET.list2set")     => csig(ListItem(collList), collSet)
+  // MAPSET7 (section 12 (c)): the Map and Set hooks kk:c22-map-hooks and kk:c29-set-hooks rule, at the
+  // signatures K's text declares them (domains.md:281, 290, 299, 357, 373, 777, 794): the key, value
+  // and default places KItem, in_keys and in taking the key first.
+  rule cSigOf("MAP.in_keys")         => csig(ListItem(collKItem) ListItem(collMap), collBool)
+  rule cSigOf("MAP.lookupOrDefault") => csig(ListItem(collMap) ListItem(collKItem) ListItem(collKItem), collKItem)
+  rule cSigOf("MAP.remove")          => csig(ListItem(collMap) ListItem(collKItem), collMap)
+  rule cSigOf("MAP.size")            => csig(ListItem(collMap), collInt)
+  rule cSigOf("MAP.update")          => csig(ListItem(collMap) ListItem(collKItem) ListItem(collKItem), collMap)
+  rule cSigOf("SET.in")              => csig(ListItem(collKItem) ListItem(collSet), collBool)
+  rule cSigOf("SET.size")            => csig(ListItem(collSet), collInt)
   // RANGEBUF2 (section 12 (d)): RANGEMAP at the library's signature (domains.md:508-559); a RangeMap
   // place is a sort declared with RANGEMAP.RangeMap's sort hook whose element is declared at
   // (SortRange{}, SortKItem{}), a Range place SortRange{} by its whole name (kk:t798 (2)).
@@ -24114,6 +24124,10 @@ module KORE-NATIVE
   //   - S1 <=Set S2, true where every item of S1 is an item of S2, so true at equal sets
   //     (kk:t205-set-inclusion-equal);
   //   - List2Set(L), the set of L's items, each once (kk:t504-list-membership-list2set (3)).
+  // Since lane MAPSET7 seven more, each declared function and total too: MAP.in_keys,
+  // lookupOrDefault, remove, size and update (kk:c22-map-hooks) and SET.in and size
+  // (kk:c29-set-hooks), their values listed at their rules below. A key, value or default place is
+  // read as MAP.lookup reads its key (evArgs, decsOf).
   // Each collection argument is read from its term (dec, at the place's kind): an argument with no
   // value leaves none (kk:t30-hooks-strict), else one not known its answer (the worse of two), as at
   // MAP.lookup. Every test of membership, of a pair, or of a repeated item is the matcher's verdict on
@@ -24132,6 +24146,8 @@ module KORE-NATIVE
   rule queryOp(H) => H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                      orBool H ==String "MAP.inclusion" orBool H ==String "MAP.updateAll" orBool H ==String "SET.difference"
                      orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"   // the listings (KDCOLLQ2) read by listingAt since LISTRES, section 12b
+                     orBool H ==String "MAP.in_keys" orBool H ==String "MAP.lookupOrDefault" orBool H ==String "MAP.remove"   // MAPSET7
+                     orBool H ==String "MAP.size" orBool H ==String "MAP.update" orBool H ==String "SET.in" orBool H ==String "SET.size"
   syntax List ::= csigArgs(CollSig)                                  [function, total, symbol(csigArgs)]
                 | decsOf(List, Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(decsOf)]
                 | decsResids(Map, List)                              [function, total, symbol(decsResids)]
@@ -24139,7 +24155,18 @@ module KORE-NATIVE
   rule csigArgs(noCSig) => .List
   rule decsOf(ListItem(K:CollSort) Ks, Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
     => ListItem(dec(K, Cx, Sg, Stk, Th, P)) decsOf(Ks, Cx, Sg, Stk, Th, Ps)
+    requires K =/=K collKItem
+  // A key, value or default place (MAPSET7): the argument evaluated as innermost evaluation would
+  // (evArgs, as MAP.lookup reads its key), its one value the place's one item; no value leaves none
+  // (kk:t30-hooks-strict), a value not known its answer, as elemDec reads an element's arguments.
+  rule decsOf(ListItem(collKItem) Ks, Cx, Sg, Stk, Th, `kore'Patterns`(P:KorePattern, Ps:KorePatterns))
+    => ListItem(argDec(evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(P, .KorePatterns)))) decsOf(Ks, Cx, Sg, Stk, Th, Ps)
   rule decsOf(_, _, _, _, _, _) => .List [owise]   // the places and the arguments agree, by the signature
+  syntax Dec ::= argDec(EvArgs) [function, total, symbol(argDec)]
+  rule argDec(argVals(`kore'Patterns`(V:KorePattern, .KorePatterns))) => decItems(ListItem(V))
+  rule argDec(argNone) => decNone
+  rule argDec(argStop(E)) => decStop(E)
+  rule argDec(_) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // one pattern gives one value: none reaches it
   rule decsResids(_, .List) => .List
   rule decsResids(Sg, ListItem(D:Dec) Ds) => decResids(Sg, D) decsResids(Sg, Ds)
   rule decsResids(Sg, ListItem(_) Ds) => decsResids(Sg, Ds) [owise]
@@ -24184,7 +24211,40 @@ module KORE-NATIVE
     => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, true, S1, S2), .List)
   rule [t205-set-inclusion]: queryVal("SET.inclusion", _, Fa, R:KoreSort, ListItem(S1:List) ListItem(S2:List)) => inclOut(R, qAll(Fa, qItemIn, S1, S2))
   rule [t504-list2set]: queryVal("SET.list2set", Cx, Fa, R:KoreSort, ListItem(L:List)) => selOut(Cx, collSet, R, qDedup(Fa, L, .List), .List)
+  // MAPSET7: the seven hooks kk:c22-map-hooks and kk:c29-set-hooks rule (their rulings' sentences,
+  // domains.md:276-278, 286-287, 295-296, 354, 370, 774, 791, at kk:t34-collection-values's values;
+  // kk:t405-hook-attribute (A)). A key, value or default place is a list of its one value (decsOf).
+  //   - K in_keys(M), true where K is one of M's keys, false where it is apart from each (c22 (5));
+  //   - M[K] orDefault D, the value M pairs with K where K is one of M's keys, D where K is apart from
+  //     each (c22 (2)), an undecided pair's answer otherwise, as at M[K] (lookIn; orDefaultAt);
+  //   - M[K <- undef], the pairs of M whose key is apart from K: a K M does not bind removes nothing
+  //     (c22 (4));
+  //   - size(M), the number of M's pairs (c22 (5)), an Int literal of the result sort (intDv, as
+  //     LIST.size's): dec decided M's keys pairwise two, so each pair counts once;
+  //   - M[K <- V], the pairs of M whose key is apart from K, and K |-> V: one key has at most one
+  //     value, so a pair of key K is replaced (c22 (3); t34 (1));
+  //   - E in S, true where E is one of S's items, false where it is apart from each (c29 (2));
+  //   - size(S), the number of S's items (c29 (2)), which dec decided pairwise two.
+  // Where a key or item test is undecided the value is that test's answer, never a pick: crossOne and
+  // qSelect stop with it, as at removeAll and keys (above).
+  rule [c22-map-in-keys]: queryVal("MAP.in_keys", _, Fa, R:KoreSort, ListItem(ListItem(K:KorePattern)) ListItem(M:List))
+    => inclOut(R, crossOne(Fa, K, keysOf(collMap, M)))
+  rule [c22-map-lookup-or-default]: queryVal("MAP.lookupOrDefault", _, Fa, _, ListItem(M:List) ListItem(ListItem(K:KorePattern)) ListItem(ListItem(D:KorePattern)))
+    => orDefaultAt(lookIn(Fa, M, K), D)
+  rule [c22-map-remove]: queryVal("MAP.remove", Cx, Fa, R:KoreSort, ListItem(M:List) ListItem(ListItem(K:KorePattern)))
+    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, ListItem(K)), .List)
+  rule [c22-map-size]: queryVal("MAP.size", _, _, R:KoreSort, ListItem(M:List)) => vals(ListItem(intDv(R, size(M)::Int)))
+  rule [c22-map-update]: queryVal("MAP.update", Cx, Fa, R:KoreSort, ListItem(M:List) ListItem(ListItem(K:KorePattern)) ListItem(ListItem(V:KorePattern)))
+    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, ListItem(K)), ListItem(pr(K, V)))
+  rule [c29-set-in]: queryVal("SET.in", _, Fa, R:KoreSort, ListItem(ListItem(E:KorePattern)) ListItem(S:List))
+    => inclOut(R, crossOne(Fa, E, S))
+  rule [c29-set-size]: queryVal("SET.size", _, _, R:KoreSort, ListItem(S:List)) => vals(ListItem(intDv(R, size(S)::Int)))
   rule queryVal(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // queryOp's hooks, one list per place: none reaches it
+  syntax EvRes ::= orDefaultAt(LookV, KorePattern) [function, total, symbol(orDefaultAt)]
+  rule orDefaultAt(lookFound(V:KorePattern), _) => vals(ListItem(V))
+  rule orDefaultAt(lookNone, D:KorePattern) => vals(ListItem(D))   // c22 (2): no key of the map, the default
+  rule orDefaultAt(lookUndec(why(A:Answer)), _) => evStop(A)
+  rule orDefaultAt(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // lookIn's three forms: none reaches it
 
   // One item's test against the other collection's items: qItemIn, the item is one of them (crossOne);
   // qKeyIn, the pair's key is one of them; qPairIn, the other map holds the same pair, its key one of the
@@ -24309,6 +24369,7 @@ module KORE-NATIVE
   rule queryEntry(H) => "kk:t502-map-update-all" requires H ==String "MAP.updateAll"
   rule queryEntry(H) => "kk:t503-set-difference-intersection" requires H ==String "SET.difference" orBool H ==String "SET.intersection"
   rule queryEntry(H) => "kk:t504-list-membership-list2set" requires H ==String "SET.list2set"
+  rule queryEntry(H) => "kk:c22-map-hooks" requires H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
   rule queryEntry(_) => "" [owise]
   // A sort's KORE text: a sort variable its name, an application its name and its arguments in braces.
   syntax String ::= sortText(KoreSort)    [function, total, symbol(sortText)]
