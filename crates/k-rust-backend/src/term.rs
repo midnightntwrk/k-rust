@@ -774,6 +774,12 @@ pub struct SymbolAttributes {
     /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
     /// definition's overload axioms once every symbol and sort is known.
     pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
+    /// The overload family the symbol is a production of, by an index unique among the
+    /// definition's families (`definition::OverloadGraph::family_index`), `None` where
+    /// [`Self::overload_family`] is. Two productions of different families are related by no
+    /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`). With the index,
+    /// whether every overload pair of the family has its equation written ([`OverloadFamilyKey`]).
+    pub(crate) overload_family_id: Option<OverloadFamilyKey>,
     /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
     /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
     /// `\not(\and(c(X̄), inj{S', S}(Y)))` ([ruling.kore] (6)), so no element is both among
@@ -894,6 +900,21 @@ pub struct SymbolAttributes {
     pub(crate) class_apart_from_injections: Arc<ClassApartness>,
 }
 
+/// An overload family of the definition ([`SymbolAttributes::overload_family_id`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct OverloadFamilyKey {
+    /// The family's index, unique among the definition's families
+    /// (`definition::OverloadGraph::family_index`).
+    pub(crate) index: u32,
+    /// Whether the axiom of every overload pair of the family writes the overload equation
+    /// (`definition::written_overload_equation`). Then the steps between the family's terms are
+    /// written sentences, and comparing two of its terms through them asks no reading; otherwise
+    /// some step is supplied by the attribute alone, kk:t197-overload-ctor's reading of K's text,
+    /// and a comparison through the steps rests on kk:t407-overload-uncovered's `overload-equal`
+    /// (k-rust-a8's ruling Q35 of 2026-12-04).
+    pub(crate) equations_written: bool,
+}
+
 /// The source sorts at which an injection is apart from every term of a bounded class of
 /// anywhere side roots under kk:t818-kore-anywhere-apart's `congruence-apart` (its (7),
 /// k-rust-a8's ruling Q3 of 2026-12-03; [`SymbolAttributes::class_apart_from_injections`]),
@@ -920,13 +941,18 @@ pub(crate) struct ValueReadings {
     /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]):
     /// kk:t397-functional-attribute-alone's `functional-axiom` gives the value.
     pub(crate) functional_axiom: bool,
+    /// Two overloaded applications compared apart one level or more below the roots
+    /// (`head::ArgumentRoots::Overloaded`): kk:t407-overload-uncovered's `overload-equal`, under
+    /// which the overload equations are bounded steps (k-rust-a8's ruling Q29 of 2026-12-04).
+    /// Never set on a class ([`ClassApartness`]), only by a comparison of forms.
+    pub(crate) overload_equal: bool,
 }
 
 impl ValueReadings {
     /// No reading: every member's value is stated by a written sentence.
     #[must_use]
     pub(crate) fn is_empty(self) -> bool {
-        !self.production_value && !self.functional_axiom
+        !self.production_value && !self.functional_axiom && !self.overload_equal
     }
 
     /// The readings either rests on.
@@ -935,6 +961,7 @@ impl ValueReadings {
         Self {
             production_value: self.production_value || other.production_value,
             functional_axiom: self.functional_axiom || other.functional_axiom,
+            overload_equal: self.overload_equal || other.overload_equal,
         }
     }
 }
@@ -1043,6 +1070,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             parted_constant_keywords,
             cell_collection_instance: false,
             overload_family: None,
+            overload_family_id: None,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
@@ -1087,6 +1115,7 @@ impl SymbolAttributes {
             parted_constant_keywords: None,
             cell_collection_instance: false,
             overload_family: None,
+            overload_family_id: None,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
@@ -1868,6 +1897,8 @@ impl SymbolAttributes {
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_family_id: _,
             // Read from the definition's subsort and overload axioms by kk:t401's scope test,
             // not declared by this symbol.
             apart_from_injections: _,
