@@ -269,7 +269,8 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
             // `StopAtBranch` that the one candidate is the state's one successor, no branch (a
             // step's), and that the depth-bound leaf's elements are each reached (the end's). A
             // default-mode run records the pair at the leaf; a strict one stops at the first,
-            // at the step, naming functional-attribute-meaning.
+            // at the step, naming the pair's two points together (ruling a8 2026-12-02: either
+            // reading suffices, so the stop is the joint set, `open_point::answer_either`).
             let (halt, readings) = step(&definition, vec![not_true.clone()], ReadingMode::Default);
             assert!(
                 matches!(halt, HaltReason::DepthBound { open: None }),
@@ -284,7 +285,10 @@ fn a_hookless_sort_bool_is_not_read_as_two_valued_and_a_hooked_one_is() {
                         points,
                         at: OpenPointAt::Step,
                         ..
-                    }) if *points == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
+                    }) if *points == OpenPoints::of([
+                        OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                        OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                    ]).expect("two points")
                 ),
                 "hooked: the one successor's count stops the step: {halt:#?}"
             );
