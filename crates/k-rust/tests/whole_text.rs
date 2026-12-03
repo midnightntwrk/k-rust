@@ -1218,6 +1218,54 @@ fn simplifications_true_of_the_hooks_are_decided() {
     );
 }
 
+/// Simplification equations at a symbol hooked `INT.and` that state a law of the bitwise and
+/// (kk:t452-int-bitwise-twos-complement: bit k of the value is the and of the arguments' bits k)
+/// are not found: `bitand(I1, bitand(I2, C)) = bitand(bitand(I1, I2), C)`, kore.k's
+/// associativity lemma in its orientation, and `bitand(I, I) = I`. The cause:
+/// beside them the same associativity at `bitxor`, hooked `INT.xor`, a hook with no row of laws,
+/// is still found, alone.
+#[test]
+fn laws_of_the_bitwise_and_are_decided() {
+    let extra = [
+        r#"  hooked-symbol Lblbitand{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.and"), functional{}()]
+  hooked-symbol Lblbitxor{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), total{}(), hook{}("INT.xor"), functional{}()]
+"#
+        .to_owned(),
+        simplification(
+            "SortInt{}",
+            "Lblbitand{}(VarI1:SortInt{}, Lblbitand{}(VarI2:SortInt{}, VarC:SortInt{}))",
+            "Lblbitand{}(Lblbitand{}(VarI1:SortInt{}, VarI2:SortInt{}), VarC:SortInt{})",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblbitand{}(VarI:SortInt{}, VarI:SortInt{})",
+            "VarI:SortInt{}",
+        ),
+        simplification(
+            "SortInt{}",
+            "Lblbitxor{}(VarI1:SortInt{}, Lblbitxor{}(VarI2:SortInt{}, VarC:SortInt{}))",
+            "Lblbitxor{}(Lblbitxor{}(VarI1:SortInt{}, VarI2:SortInt{}), VarC:SortInt{})",
+        ),
+    ]
+    .concat();
+    let text = hook_condition_open::joined_text_with(&extra);
+    let parsed = parse_definition(&text).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, hook_condition_open::MODULE).unwrap();
+    let sentences = read_sentences(&parsed, hook_condition_open::MODULE, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{sentences:?}");
+    let never_paired: Vec<&str> = sentences
+        .undecided
+        .iter()
+        .filter(|found| found.form == UndecidedForm::HookNeverPaired)
+        .map(|found| found.sentence.as_str())
+        .collect();
+    assert_eq!(never_paired.len(), 1, "{sentences:?}");
+    assert!(
+        never_paired[0].ends_with("at the hooked symbol Lblbitxor, hooked INT.xor"),
+        "{never_paired:?}"
+    );
+}
+
 /// A simplification equation at a hooked symbol that the hooks' values show false answers
 /// `nomodel` of kk:t340-hook-eq-values, in both modes: `add(I, 1) = I` at `I = 0` (1 against 0),
 /// and `and(B, true) = true` at `B = false`. The cause: each differs from a sentence of
