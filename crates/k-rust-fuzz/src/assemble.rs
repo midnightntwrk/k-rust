@@ -28,7 +28,7 @@
 use k_rust::{
     backend::{Backend, BackendOptions},
     kast::{Sort as KastSort, parser::parse_sort},
-    kompile::{ConfigurationError, ProgramGrammar},
+    kompile::{ConfigurationError, ProgramGrammar, kore_module_name},
     kore::ast::Pattern as KorePattern,
     krun::{KrunAssembler, KrunInputs, ProgramText as KrunProgramText},
 };
@@ -197,6 +197,8 @@ pub(crate) fn build_backend(
             definition.main_module
         ),
     };
+    // The KORE text declares the main module by its encoded name, the frontend by its K name.
+    let kore_main_module = kore_module_name(&definition.main_module);
     match &definition.route {
         BackendRoute::SourceExecution {
             execution_rewrite_order,
@@ -204,17 +206,15 @@ pub(crate) fn build_backend(
             // krun's route: `KrunDefinition::internalize` is this call.
             let internalized = Backend::internalize_source_definition(
                 &definition.kore,
-                &definition.main_module,
+                &kore_main_module,
                 execution_rewrite_order,
             )
             .map_err(|error| refused(&error))?;
             Backend::from_internalized(internalized, options).map_err(|error| refused(&error))
         }
-        BackendRoute::FromDefinition => Backend::from_definition(
-            definition.kore.clone(),
-            definition.main_module.as_str(),
-            options,
-        )
-        .map_err(|error| refused(&error)),
+        BackendRoute::FromDefinition => {
+            Backend::from_definition(definition.kore.clone(), kore_main_module.as_str(), options)
+                .map_err(|error| refused(&error))
+        }
     }
 }

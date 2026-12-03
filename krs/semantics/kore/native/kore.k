@@ -3105,7 +3105,7 @@ module KORE-NATIVE
                | oneWayWhy(Facts, KoreSymbolId)              [function, total, symbol(oneWayWhy)]
                | oneWayIn(Facts, KorePattern)                [function, total, symbol(oneWayIn)]
                | oneWayInAll(Facts, KorePatterns)            [function, total, symbol(oneWayInAll)]
-               | valuesIn(Facts, KorePattern)                [function, total, symbol(valuesIn)]
+               | valuesIn(Facts, KItem)                      [function, total, symbol(valuesIn)]   // a KItem: mergeSub's valuation value (CASTST2)
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
   // One value: a written sentence, or a symbol kk:t400-ctor-functional's reader's test selects,
@@ -5093,6 +5093,13 @@ module KORE-NATIVE
   // a concatenation whose operands share an item (key).
   rule valuesIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(headValueAt(Fa, F, Ss, Ps), valuesInAll(Fa, Ps))
   rule valuesIn(Fa, P:KorePattern) => dvValuesWhy(Fa, P) [owise]   // a \dv's literal facts (section 11); any other: noWhy
+  // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub passes
+  // Th[V] on uncast. No text reaches this rule. V is a variable of keysAmong(patVars(P), Th2) and
+  // mergeSub requires V in_keys(Th); Th is a matcher valuation (acc), whose every write at a key is
+  // a KorePattern: match's variable rule, frameMatch, mergeSub's copy Th[V <- Th2[V]], and the .Map
+  // seeds. An argument of another sort would mean that invariant broke, so it answers the invariant
+  // ticket, not noWhy: noWhy states one value, the right-looking wrong value the ticket prevents.
+  rule valuesIn(_, P) => why(unsupported(ticketOffSort())) requires notBool isKorePattern(P) [owise]
   rule valuesInAll(_, .KorePatterns) => noWhy
   rule valuesInAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => worse(valuesIn(Fa, P), valuesInAll(Fa, Ps))
   rule termsValuesWhy(_, .List) => noWhy
@@ -5192,7 +5199,7 @@ module KORE-NATIVE
   rule addAll(Fa, ListItem(A:Acc) As, M, P:KorePattern) => ListItem(addMatch(Fa, A, M, P)) addAll(Fa, As, M, P)
   rule addAll(Fa, ListItem(_) As, M, P:KorePattern) => addAll(Fa, As, M, P) [owise]
 
-  syntax Match ::= match(Facts, KorePattern, KorePattern)            [function, total, symbol(match)]
+  syntax Match ::= match(Facts, KItem, KItem)                        [function, total, symbol(match)]   // KItems: bindBy's and merged's valuation values (CASTST2)
                  | argsDone(Facts, KorePattern, Acc)                 [function, total, symbol(argsDone)]
                  | headsApart(Why)                                   [function, total, symbol(headsApart)]
   syntax Acc   ::= matchArgs(Facts, KorePatterns, KorePatterns, Acc) [function, total, symbol(matchArgs)]
@@ -5335,7 +5342,7 @@ module KORE-NATIVE
   // is in it, at every valuation, and it binds no variable. Under a symbol, c(\top) holds c(x) for
   // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
   // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
-  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
+  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _:KorePattern) => matched(.Map)
   // A Map pattern holding a variable (section 12, "matching a collection pattern"): every split.
   rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]
   // Two collection values (HOOKEQC2): two ground terms of one library collection sort, each of its
@@ -5423,6 +5430,17 @@ module KORE-NATIVE
   rule [forcedeq-meet]: match(facts(Fu, Di, In, At, Sy), L:KorePattern, T:KorePattern) => matched(.Map)
     requires forcedEq(L, T) in Di:Set andBool valuesIn(facts(Fu, Di, In, At, Sy), T) ==K noWhy [priority(28)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
+  // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): bindBy passes
+  // Th[X] and merged passes Th[V] and Th2[V] on uncast; every other caller passes KorePatterns. No
+  // text reaches this rule. bindBy reads the literal \in conjunct's ElemVar X, which bindIns
+  // guards by in_keys(Th); merged reads V of keysAmong(patVars(T), Th2) under its requires V
+  // in_keys(Th). Every write of a valuation at such a key is a KorePattern: match's variable rule,
+  // frameMatch, mergeSub's and merged's copies Th[V <- Th2[V]], selfVals, and the copy of an
+  // ElemVar's value by t750-exists-witness-equals and t750-exists-witness-equals-r. exMark's
+  // exWit(V) keys hold true, but exWit is no KorePattern, so no key read here is one. An argument
+  // of another sort would mean that invariant broke: the invariant ticket, never a value.
+  rule match(_, P, T) => undecided(unsupported(ticketOffSort()))
+    requires notBool (isKorePattern(P) andBool isKorePattern(T)) [owise]
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   // A symbol carries a unit attribute where unitOf reads one: an attribute naming an undeclared
   // symbol states nothing (k-rust-a8's ruling of 2026-11-30; a8-unit-undeclared-absent).
@@ -5610,15 +5628,21 @@ module KORE-NATIVE
   rule patVarsAll(ListItem(_) Ps, Vs) => patVarsAll(Ps, Vs) [owise]
   rule patVarNew(V:KorePattern, Vs) => #if listHas(Vs, V) #then Vs #else Vs ListItem(V) #fi
 
+  // The valuations are read by total lookups (CASTST2, family T2; k-rust-a8's ruling of 2026-12-04):
+  // an absent key gives noValuation(), of a sort no KorePattern is or injects into, so match,
+  // valuesIn and sameAt answer it by their off-sort ticket (KK-INVARIANT-OFF-SORT), never a value.
+  // No absent key reaches these reads: V is one of keysAmong(patVars(P), Th2), so V in_keys(Th2),
+  // and the reads of Th stand under V in_keys(Th) (CASTR1's reading of R1).
+  syntax NoValuation ::= noValuation() [symbol(noValuation)]
   rule mergeSub(_, A, _, .List) => A
-  rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] ], B, C, W), Th2, Vs)
+  rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], B, C, W), Th2, Vs)
     requires notBool V in_keys(Th)
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, {Th:Map [ V ]}:>KorePattern))), Th2, Vs)
-    requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
+    => mergeSub(Fa, acc(Th, B, C, worse(W, valuesIn(Fa, Th:Map [ V ] orDefault noValuation()))), Th2, Vs)
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs)
-    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern)), Th2, Vs)
-    requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
+    => mergeSub(Fa, conflict(acc(Th, B, C, W), sameAt(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation())), Th2, Vs)
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   rule conflict(acc(Th, B, _, W), apart) => acc(Th, B, true, W)
   rule conflict(acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
   rule conflict(A, _) => A [owise]   // two ground subterms that differ never match
@@ -5791,10 +5815,17 @@ module KORE-NATIVE
   // Two subterms of the state a variable met twice binds (mergeSub): ground, compared by match;
   // with a variable, apart where one is a variable on a cycle the family's finiteness excludes
   // (cycleIn), else undecided.
-  syntax Match ::= sameAt(Facts, KorePattern, KorePattern)             [function, total, symbol(sameAt)]
+  syntax Match ::= sameAt(Facts, KItem, KItem)                         [function, total, symbol(sameAt)]   // KItems: mergeSub's valuation values (CASTST2)
                  | sameAtBy(Bool, Facts, KorePattern, KorePattern)     [function, total, symbol(sameAtBy)]
                  | cycleVerdict(Bool)                                  [function, total, symbol(cycleVerdict)]
   rule sameAt(Fa, U:KorePattern, W:KorePattern) => sameAtBy(freeVars(U, .Set) ==K .Set andBool freeVars(W, .Set) ==K .Set, Fa, U, W)
+  // A valuation's value read as a KItem (CASTST2, k-rust-a8's ruling of 2026-12-04): mergeSub, the
+  // one caller, passes Th[V] and Th2[V] on uncast. No text reaches this rule. V is a variable of
+  // keysAmong(patVars(P), Th2) and mergeSub requires V in_keys(Th); both maps are matcher
+  // valuations, whose every write at a key is a KorePattern: match's variable rule, frameMatch,
+  // mergeSub's copy Th[V <- Th2[V]], and the .Map seeds. An argument of another sort would mean
+  // that invariant broke: the invariant ticket, never apart or a match.
+  rule sameAt(_, _, _) => undecided(unsupported(ticketOffSort())) [owise]
   rule sameAtBy(true, Fa, U:KorePattern, W:KorePattern) => match(Fa, U, W)
   rule sameAtBy(false, Fa, U:KorePattern, W:KorePattern) => cycleVerdict(cycleIn(Fa, U, W) orBool cycleIn(Fa, W, U))
   rule cycleVerdict(true) => apart
@@ -12253,7 +12284,10 @@ module KORE-NATIVE
   // (<symbols>, readSentences) that is no SymDecl, met by a reader whose result can carry a ticket
   // (declEv, declHArgs). It names a broken invariant of kore.k's own state, not a construct or a
   // missing key: the map's only writers write SymDecls (the argument beside readSentence), so no
-  // text reaches it.
+  // text reaches it. Since CASTST2 (k-rust-a8's ruling of 2026-12-04) it also names a valuation's
+  // value at a variable key that is no KorePattern, met by match, valuesIn or sameAt, which take
+  // the value bindBy, mergeSub and merged read uncast: every write of a valuation at such a key is a
+  // KorePattern (the argument beside each of their off-sort rules), so no text reaches that either.
   syntax String ::= ticketOffSort() [function, total, symbol(ticketOffSort)]
   rule ticketOffSort() => "KK-INVARIANT-OFF-SORT"
 
@@ -14954,7 +14988,7 @@ module KORE-NATIVE
   // Dispatch by rule (applyBy): an \in conjunct that binds, or one judged after.
   syntax PJ ::= bindBy(Bool, Bool, Ctx, Map, List, Map, KorePattern, List, List, Jd) [function, total, symbol(bindBy)]
   rule bindBy(true, true, Cx, Sg, Stk, Th, \in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , T:KorePattern ), Cs, Rest, J)
-    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, {Th:Map [ `kore'ElemVar`(X, S) ]}:>KorePattern), J, T))
+    => bindTo(Cx, Sg, Stk, Cs, Rest, boundBy(cxFa(Cx), Th, match(cxFa(Cx), T, Th:Map [ `kore'ElemVar`(X, S) ] orDefault noValuation()), J, T))   // the key is in Th (bindIns's first Bool); an absent one would ticket (noValuation, section 4)
   rule bindBy(_, _, Cx, Sg, Stk, Th, C:KorePattern, Cs, Rest, J) => bindIns(Cx, Sg, Stk, Th, Cs, Rest ListItem(C), J) [owise]
   rule bindTo(Cx, Sg, Stk, Cs, Rest, pj(Th, J)) => bindIns(Cx, Sg, Stk, Th, Cs, Rest, J)
 
@@ -14978,13 +15012,15 @@ module KORE-NATIVE
   // order of keys_list (kk:t451-collection-member-order); T is a term of constructor-like symbols
   // and variables (ctorTerm), and the matcher binds only its variables.
   rule merged(_, Th, _, .List, J) => pj(Th, J)
-  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] ], Th2, Vs, J)
+  // Total lookups, as mergeSub's (noValuation, section 4): V in_keys(Th2) by keysAmong, the reads
+  // of Th under V in_keys(Th); an absent key would answer the off-sort ticket through match.
+  rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th:Map [ V <- Th2:Map [ V ] orDefault noValuation() ], Th2, Vs, J)
     requires notBool V in_keys(Th)
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J) => merged(Fa, Th, Th2, Vs, J)
-    requires V in_keys(Th) andBool Th:Map [ V ] ==K Th2:Map [ V ]
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) ==K (Th2:Map [ V ] orDefault noValuation())
   rule merged(Fa, Th, Th2, ListItem(V) Vs, J)
-    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, {Th:Map [ V ]}:>KorePattern, {Th2:Map [ V ]}:>KorePattern))))
-    requires V in_keys(Th) andBool Th:Map [ V ] =/=K Th2:Map [ V ]
+    => merged(Fa, Th, Th2, Vs, jAnd(J, sameOne(match(Fa, Th:Map [ V ] orDefault noValuation(), Th2:Map [ V ] orDefault noValuation()))))
+    requires V in_keys(Th) andBool (Th:Map [ V ] orDefault noValuation()) =/=K (Th2:Map [ V ] orDefault noValuation())
   syntax Jd ::= sameOne(Match) [function, total, symbol(sameOne)]
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
