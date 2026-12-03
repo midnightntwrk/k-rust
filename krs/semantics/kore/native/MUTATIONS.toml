@@ -7835,3 +7835,12 @@ misunderstanding = "kk:t537-rat2float-nearest's reading nearest-finite is taken 
   file = "kore.k"
   find = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)'''
   replace = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hFloat(#if Neg #then --Float maxValueFloat(P, E) #else maxValueFloat(P, E) #fi)'''
+
+# GATEREAD2 (2026-12-04): the closure's no model of a \next sentence undecided (kore.k section 6, gr2NextNoModel).
+[[mutation]]
+id = "gateread2-next-no-step-unread"
+misunderstanding = "a written sentence \\implies{S}(P, \\next{S}(Q)), P non-empty in every model, beside rewrite axioms at S each of whose left side's head is apart from P's or right side's head apart from Q's, is taken as undecided, as if a model could give P's element a successor in Q (kore.k before GATEREAD2); against kk:t02-step-successors [ruling.kore] (2), the closure at every sort (a state steps only by a rule whose restricted left side holds it, and only into that rule's right side), which kk:t421-next-control applies (k-rust-a8's corrected t421 ruling of 2026-12-04, after KCore's second read): no element of P has a successor in Q, so the sentence makes P empty and the text has no model, nomodel(kk:t02-step-successors). The edit makes rule [gateread2-next-no-step] give false, so the whole-text check never holds, the sentence stays unread, and CTORPREM3's gate answers KK-EQ-OFF-FORM at P. Expected killer native/controls/c4565-gateread2-t421-next-no-rule-nomodel (end nomodel(kk:t02-step-successors)): taken, the gate's ticket, a ticket against the no model, no value, so no kill by a8's OVERASK. The check only adds a no model: wherever the edit changes an answer the sentence is unread and applies P's head on the run's path, or the run meets no value of it. retired-by-construction (support removal), k-rust-a8's ruling 2 of 2026-12-02; the mutant was not kcompiled, being kore.k before GATEREAD2 at this form. [premise: conventions]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => someIn(Fa, P) ==K noWhy andBool gr2NoStep(Fa, Hs, S, P, Q)'''
+  replace = '''    => false andBool someIn(Fa, P) ==K noWhy andBool gr2NoStep(Fa, Hs, S, P, Q)'''

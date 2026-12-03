@@ -1203,3 +1203,6 @@ t809-zero-divisor-zero-divisor-no-value-taken = ["defaults"]
 t809-infinite-dividend-infinite-dividend-no-value-taken = ["defaults"]
 t809-infinite-divisor-infinite-divisor-no-value-taken = ["defaults"]
 t537-above-range-nearest-finite-taken = ["defaults"]
+# GATEREAD2 (kore.k section 6, gr2NextNoModel): the closure's no model of a \next sentence undecided
+# (support removal, retired-by-construction; c4565's ticket).
+gateread2-next-no-step-unread = ["conventions"]
