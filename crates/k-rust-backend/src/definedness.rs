@@ -2627,10 +2627,16 @@ pub(crate) fn ask_element_value_at_step(
 /// Whether the definedness of `term`, a term holding a set whose value rests on the reading
 /// `hook-carries` of hook-at-declared-sort (`TermAttributes::rests_on_element_value_reading`),
 /// is implied by what a step from `subject` with constraints `carried` already carries: `term`
-/// is a subterm of `subject` or of a term whose `\ceil` (or definedness) `carried` states. A
-/// term denotes an element only where each of its subterms does (an application, a collection
-/// and an injection are strict in their arguments, KORE's `\ceil` of a symbol application), so
-/// the definedness of a term implies its subterms'. The subject's own definedness is carried by
+/// is a subterm of `subject` or of a term whose `\ceil` (or definedness) `carried` states as a
+/// conjunct of its own, reached along argument positions of symbol applications only. A symbol
+/// application denotes an element only where each of its arguments does (KORE's `\ceil` of a
+/// symbol application: an application with a `\bottom` argument is `\bottom`), so the
+/// definedness of an application implies its arguments'. An injection and a collection (its
+/// items, units and concatenations) are such applications. The walk does not descend through a
+/// term `\and` (a8 Q69, 2026-12-04), and a `\ceil` carried under a predicate `\or`, `\not` or
+/// `\implies` is no carried condition: `\or(\ceil(t), P)` holds where `P` does and `t` has no
+/// value. `Term` has no binder (`\exists`, `\mu`, `\nu`), so no subterm sits under one and no
+/// variable of it is captured. The subject's own definedness is carried by
 /// the step whatever is known of it: assumed, or every part of the step restricted to the
 /// instances where its obligations hold (`rewrite::SubjectDefinedness`), which a run's start
 /// names by `UndefinedInitialInstances` and a later state holds among its constraints. A step
@@ -2641,6 +2647,7 @@ pub(crate) fn element_value_implied(term: &Term, subject: &Term, carried: &[Pred
     fn holds(within: &Term, term: &Term) -> bool {
         within == term
             || (within.attributes().rests_on_element_value_reading()
+                && !matches!(within.kind(), TermKind::And(..))
                 && crate::term::immediate_children(within.kind())
                     .into_iter()
                     .any(|child| holds(child, term)))

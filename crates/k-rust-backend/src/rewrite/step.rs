@@ -1212,6 +1212,16 @@ fn clashes_at_every_instance(
 /// reading scope). Where deciding the entry's emptiness stopped at a point
 /// (`BlockingEntry::opened`, set only outside default mode) the step stops there first: whether
 /// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
+///
+/// Where the entry's failing condition (`TrivialApplication::obligation`, its right-hand side's
+/// definedness) is the opaque `\ceil` of a set whose value rests on the reading `hook-carries`
+/// of hook-at-declared-sort, left so where the work withheld that reading, and the step's
+/// subject and constraints do not already imply it, the right-hand side is defined under
+/// `hook-carries` (the rule applies) and may have no value under the other reading, where
+/// `rule-blocks-with-undefined-result` then decides the step: outside default mode the point is
+/// asked as a rule attempt asks it ([`crate::definedness::ask_element_value_at_step`]), and a
+/// stop there names both points (a8 Q61, 2026-12-04). A default-mode step took `hook-carries`
+/// in the walk already and asks nothing more here.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
     if let Some(points) = blocked.opened {
@@ -1222,6 +1232,24 @@ fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
         });
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+    if crate::open_point::current() != Some(crate::open_point::ReadingMode::Default) {
+        let mark = crate::open_point::stops();
+        let before = &blocked.entry.before;
+        crate::definedness::ask_element_value_at_step(
+            std::slice::from_ref(&blocked.entry.obligation),
+            &before.term,
+            &before.constraints,
+        );
+        if let Some(element) = crate::open_point::stopped_since(&mark) {
+            let points = crate::open_point::OpenPoints::of(element.iter().chain([point]))
+                .expect("a stop names a point");
+            return Some(IndeterminateReason::OpenPoint {
+                rule_id,
+                points,
+                at: super::OpenPointAt::Step,
+            });
+        }
+    }
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
