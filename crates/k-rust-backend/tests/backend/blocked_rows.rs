@@ -1506,6 +1506,335 @@ fn a_target_pattern_is_decided_by_anywhere_forms_against_a_normal_form_state() {
     );
 }
 
+/// [`simple_array_access_text`]'s signature and `get` ([`GET_WITH_FUNCTIONAL_AXIOM`]) with
+/// SIMPLE's index lists written as its overloaded `_,_` (simple.md:178-185, :314-316, all
+/// `overload(Exps)`): the element sort `SortBot` below `SortVal` (SIMPLE's `Bottom`, simple.md:315),
+/// `SortNum` below `SortVal` (`Val ::= Int`, simple.md:310), the list sorts `SortIds`, `SortVals`
+/// and `SortBots` below the index sort `SortIdx` (SIMPLE's `Exps`), and their conses
+/// `exps(Exp, Idx)`, `ids(Id, Ids)`, `vals(Val, Vals)` and `bots(Bot, Bots)` with their empty
+/// lists, related by their `symbol-overload` equations; the least productions (`ids`, `bots`,
+/// `dotBots`) are constructors, every greater one an `anywhere` symbol without `constructor`.
+/// The anywhere equations are SIMPLE's `array(L, _)[N:Int] => lookup(L +Int N)` and
+/// `V:Val[N1:Int, N2:Int, Vs:Vals] => V[N1][N2, Vs]` (simple.md:647-651) over these lists.
+///
+/// With `ids_over_bots`, `SortBots` is below `SortIds` too (`Ids ::= Bottoms`, simple.md:185), so
+/// `SortIds` and `SortVals` share `SortBots` (simple.md:316), and `dotIds` overloads `dotBots`;
+/// without it, `SortIds` and `SortVals` have no common lower sort and `dotIds` is Ids' least empty
+/// list, a constructor. [`simple_identifier_index`] is the index list `a` of each text.
+fn simple_index_list_text(ids_over_bots: bool) -> BackendDefinition {
+    load(&simple_index_list(ids_over_bots))
+}
+
+/// The sentences of [`simple_index_list_text`].
+fn simple_index_list(ids_over_bots: bool) -> String {
+    let (dot_ids, shared) = if ids_over_bots {
+        (
+            "anywhere{}(), functional{}(), injective{}()",
+            r#"
+  axiom{R} \exists{R}(V:SortIds{}, \equals{SortIds{}, R}(V:SortIds{}, inj{SortBots{}, SortIds{}}(F:SortBots{})))
+      [subsort{SortBots{}, SortIds{}}()]
+  axiom{} \equals{SortIds{}, SortIds{}}(dotIds{}(), inj{SortBots{}, SortIds{}}(dotBots{}()))
+      [symbol-overload{}(dotIds{}(), dotBots{}())]
+"#,
+        )
+    } else {
+        ("constructor{}(), functional{}()", "")
+    };
+    format!(
+        r#"{SIMPLE_ARRAY_SIGNATURE}{GET_WITH_FUNCTIONAL_AXIOM}
+  sort SortBot{{}} []
+  sort SortIds{{}} []
+  sort SortVals{{}} []
+  sort SortBots{{}} []
+  symbol exps{{}}(SortExp{{}}, SortIdx{{}}) : SortIdx{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  symbol ids{{}}(SortId{{}}, SortIds{{}}) : SortIds{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol vals{{}}(SortVal{{}}, SortVals{{}}) : SortVals{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  symbol bots{{}}(SortBot{{}}, SortBots{{}}) : SortBots{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotExps{{}}() : SortIdx{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotIds{{}}() : SortIds{{}} [{dot_ids}]
+  symbol dotVals{{}}() : SortVals{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotBots{{}}() : SortBots{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortId{{}}, SortExp{{}}}}(F:SortId{{}})))
+      [subsort{{SortId{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(F:SortVal{{}})))
+      [subsort{{SortVal{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, inj{{SortNum{{}}, SortVal{{}}}}(F:SortNum{{}})))
+      [subsort{{SortNum{{}}, SortVal{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortVal{{}}, \equals{{SortVal{{}}, R}}(V:SortVal{{}}, inj{{SortBot{{}}, SortVal{{}}}}(F:SortBot{{}})))
+      [subsort{{SortBot{{}}, SortVal{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortIdx{{}}, \equals{{SortIdx{{}}, R}}(V:SortIdx{{}}, inj{{SortIds{{}}, SortIdx{{}}}}(F:SortIds{{}})))
+      [subsort{{SortIds{{}}, SortIdx{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortIdx{{}}, \equals{{SortIdx{{}}, R}}(V:SortIdx{{}}, inj{{SortVals{{}}, SortIdx{{}}}}(F:SortVals{{}})))
+      [subsort{{SortVals{{}}, SortIdx{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortVals{{}}, \equals{{SortVals{{}}, R}}(V:SortVals{{}}, inj{{SortBots{{}}, SortVals{{}}}}(F:SortBots{{}})))
+      [subsort{{SortBots{{}}, SortVals{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortNum{{}}, SortExp{{}}}}(F:SortNum{{}})))
+      [subsort{{SortNum{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortBot{{}}, SortExp{{}}}}(F:SortBot{{}})))
+      [subsort{{SortBot{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortIdx{{}}, \equals{{SortIdx{{}}, R}}(V:SortIdx{{}}, inj{{SortBots{{}}, SortIdx{{}}}}(F:SortBots{{}})))
+      [subsort{{SortBots{{}}, SortIdx{{}}}}()]
+  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(
+      exps{{}}(inj{{SortBot{{}}, SortExp{{}}}}(K0:SortBot{{}}), inj{{SortBots{{}}, SortIdx{{}}}}(K1:SortBots{{}})),
+      inj{{SortBots{{}}, SortIdx{{}}}}(bots{{}}(K0:SortBot{{}}, K1:SortBots{{}})))
+      [symbol-overload{{}}(exps{{}}(), bots{{}}())]
+  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(dotExps{{}}(), inj{{SortBots{{}}, SortIdx{{}}}}(dotBots{{}}()))
+      [symbol-overload{{}}(dotExps{{}}(), dotBots{{}}())]
+  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(
+      exps{{}}(inj{{SortId{{}}, SortExp{{}}}}(K0:SortId{{}}), inj{{SortIds{{}}, SortIdx{{}}}}(K1:SortIds{{}})),
+      inj{{SortIds{{}}, SortIdx{{}}}}(ids{{}}(K0:SortId{{}}, K1:SortIds{{}})))
+      [symbol-overload{{}}(exps{{}}(), ids{{}}())]
+  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(
+      exps{{}}(inj{{SortVal{{}}, SortExp{{}}}}(K0:SortVal{{}}), inj{{SortVals{{}}, SortIdx{{}}}}(K1:SortVals{{}})),
+      inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(K0:SortVal{{}}, K1:SortVals{{}})))
+      [symbol-overload{{}}(exps{{}}(), vals{{}}())]
+  axiom{{}} \equals{{SortVals{{}}, SortVals{{}}}}(
+      vals{{}}(inj{{SortBot{{}}, SortVal{{}}}}(K0:SortBot{{}}), inj{{SortBots{{}}, SortVals{{}}}}(K1:SortBots{{}})),
+      inj{{SortBots{{}}, SortVals{{}}}}(bots{{}}(K0:SortBot{{}}, K1:SortBots{{}})))
+      [symbol-overload{{}}(vals{{}}(), bots{{}}())]
+  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(dotExps{{}}(), inj{{SortIds{{}}, SortIdx{{}}}}(dotIds{{}}()))
+      [symbol-overload{{}}(dotExps{{}}(), dotIds{{}}())]
+  axiom{{}} \equals{{SortIdx{{}}, SortIdx{{}}}}(dotExps{{}}(), inj{{SortVals{{}}, SortIdx{{}}}}(dotVals{{}}()))
+      [symbol-overload{{}}(dotExps{{}}(), dotVals{{}}())]
+  axiom{{}} \equals{{SortVals{{}}, SortVals{{}}}}(dotVals{{}}(), inj{{SortBots{{}}, SortVals{{}}}}(dotBots{{}}()))
+      [symbol-overload{{}}(dotVals{{}}(), dotBots{{}}())]
+{shared}
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(arr{{}}(L:SortNum{{}}))), \and{{R}}(\in{{SortIdx{{}}, R}}(X1:SortIdx{{}}, inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N:SortNum{{}}), inj{{SortBots{{}}, SortVals{{}}}}(dotBots{{}}())))), \top{{R}}()))),
+      \equals{{SortExp{{}}, R}}(get{{}}(X0:SortExp{{}}, X1:SortIdx{{}}), \and{{SortExp{{}}}}(look{{}}(plus{{}}(L:SortNum{{}}, N:SortNum{{}})), \top{{SortExp{{}}}}()))
+  ) [label{{}}("array-lookup"), anywhere{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}})), \and{{R}}(\in{{SortIdx{{}}, R}}(X1:SortIdx{{}}, inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N1:SortNum{{}}), vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N2:SortNum{{}}), Vs:SortVals{{}})))), \top{{R}}()))),
+      \equals{{SortExp{{}}, R}}(get{{}}(X0:SortExp{{}}, X1:SortIdx{{}}), \and{{SortExp{{}}}}(get{{}}(get{{}}(inj{{SortVal{{}}, SortExp{{}}}}(V:SortVal{{}}), inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N1:SortNum{{}}), inj{{SortBots{{}}, SortVals{{}}}}(dotBots{{}}())))), inj{{SortVals{{}}, SortIdx{{}}}}(vals{{}}(inj{{SortNum{{}}, SortVal{{}}}}(N2:SortNum{{}}), Vs:SortVals{{}}))), \top{{SortExp{{}}}}()))
+  ) [label{{}}("array-split"), anywhere{{}}()]
+"#
+    )
+}
+
+/// The one-item index list `a` of [`simple_index_list_text`], an identifier: `ids(a(), dotBots())`
+/// (as `SortIds`) where `SortBots` is below `SortIds`, `ids(a(), dotIds())` where it is not, each
+/// injected into `SortIdx`.
+fn simple_identifier_index(ids_over_bots: bool) -> &'static str {
+    if ids_over_bots {
+        "inj{SortIds{}, SortIdx{}}(ids{}(a{}(), inj{SortBots{}, SortIds{}}(dotBots{}())))"
+    } else {
+        "inj{SortIds{}, SortIdx{}}(ids{}(a{}(), dotIds{}()))"
+    }
+}
+
+/// [`simple_index_list_text`] with SIMPLE's element write in miniature: the free constructors
+/// `lv(Exp)` (SIMPLE's `lvalue`) and `loc(Num)`, and the rule `lv(look(N)) => loc(N)` (SIMPLE's
+/// `lvalue(lookup(L)) => loc(L)`), so a run from `lv(get(..))` steps only where `get(..)` is
+/// `look(..)`.
+fn simple_index_list_write_text(ids_over_bots: bool) -> BackendDefinition {
+    load(&format!(
+        r#"{}
+  symbol lv{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol loc{{}}(SortNum{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(lv{{}}(look{{}}(N:SortNum{{}})), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(loc{{}}(N:SortNum{{}}), \top{{SortExp{{}}}}())) [label{{}}("lookup")]
+"#,
+        simple_index_list(ids_over_bots)
+    ))
+}
+
+/// k-rust-a8's ruling of 2026-12-03 on LOOKUPREAD's first leaf: SIMPLE's element write
+/// `lvalue(array(2,4)[i])` (the `array.simple` program kink keeps as unknown), against the rule
+/// pattern `lookup(L)`, is never decided. On [`simple_index_list_text`], `look(X)` against
+/// `get(inj{Val, Exp}(arr(2)), i)`, the index list `i` an identifier list
+/// ([`simple_identifier_index`]); on [`simple_index_list_write_text`], the run from `lv` of it.
+///
+/// The first arguments do not tell the terms apart: the array equation's left side admits
+/// `inj{Val, Exp}(arr(2))`. The index lists are injections from `SortIds` and from `SortVals`,
+/// which share `SortBots` (simple.md:185, :316), so they are not apart by their sorts. What
+/// would set them apart lies under the overloaded `_,_`: the item's sort (`SortId` against
+/// `SortVal`) and the list's length, and whether the index list `ids(a, ..)` is a `vals` list
+/// is a question of overload-uncovered-arguments (kk:t407). kk:t818-kore-anywhere-apart (7)
+/// leaves the pair unruled, and no sentence of the text states the apartness of `get` and
+/// `look`. So the match is never a match and never a failure:
+///
+/// - with no scope, the matcher leaves the pair itself as its remainder;
+/// - in a default scope it takes `overload-equal` for overload-uncovered-arguments and is then
+///   undecided on the unstated apartness of `get` and `look`, opening no point; the run stops
+///   at its start on that unstated fact at the lookup rule, recording no `congruence-apart`;
+/// - in a strict scope the matcher opens overload-uncovered-arguments and takes no reading.
+///
+/// The ruling's "taking no reading and opening no point" holds of kore-anywhere-apart only:
+/// the default unknown rests on the overload reading (raised to a8, 2026-12-03).
+///
+/// The cause is the shared lower sort: the text without `Ids ::= Bottoms` (no `SortBots` below
+/// `SortIds`, and `ids(a(), dotIds())` for `i`) has index lists apart by their sorts one level
+/// below the root classes, so the pair is decided as TARGETMATCH's is, with no overload reading
+/// in the matcher: open on the row's point with no scope, refuted under `congruence-apart` in a
+/// default scope (the run is stuck at its start, recording it), the row's point opened and
+/// nothing refuted in a strict one. A strict run of either text stops at its start before the
+/// rule is tried, on overload-uncovered-arguments in the state's simplification, so it tells
+/// the two apart by nothing.
+#[test]
+fn an_overloaded_index_list_sharing_a_lower_sort_leaves_simples_element_write_unknown() {
+    use k_rust_backend::matching::{MissingFact, UndecidedReason};
+    use k_rust_backend::term::head::UnvaluedHead;
+    const PATTERN: &str = "look{}(X:SortNum{})";
+    let subject = |ids_over_bots: bool| {
+        format!(
+            r#"get{{}}(inj{{SortVal{{}}, SortExp{{}}}}(arr{{}}(\dv{{SortNum{{}}}}("2"))), {})"#,
+            simple_identifier_index(ids_over_bots)
+        )
+    };
+    let matching = |definition: &BackendDefinition, subject: &str| {
+        match_terms_in_definition(
+            MatchMode::Rewrite,
+            definition,
+            &internal_term(definition, PATTERN),
+            &internal_term(definition, subject),
+        )
+    };
+    let kind = |result: &MatchResult| match result {
+        MatchResult::Success(_) => "success".to_owned(),
+        MatchResult::Failed(_) => "failed".to_owned(),
+        MatchResult::Undecided(reason) => format!("undecided {reason:?}"),
+        MatchResult::Indeterminate { remainder, .. } => {
+            format!("indeterminate, {} remainder pairs", remainder.len())
+        }
+    };
+    let the_pair_left = |result: &MatchResult| {
+        matches!(
+            result,
+            MatchResult::Indeterminate { remainder, .. }
+                if remainder.len() == 1
+                    && matches!(
+                        remainder[0].1.kind(),
+                        k_rust_backend::term::TermKind::Application { symbol, .. }
+                            if &*symbol.name == "get"
+                    )
+        )
+    };
+
+    let shared = simple_index_list_text(true);
+    let leaf = subject(true);
+    let unscoped = matching(&shared, &leaf);
+    assert!(the_pair_left(&unscoped), "{}", kind(&unscoped));
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let result = matching(&shared, &leaf);
+        assert!(
+            matches!(
+                &result,
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::Apartness {
+                    head,
+                    ground: UnvaluedHead::UnstatedAnywhereApartness,
+                    constructor,
+                })) if &**head == "get" && &**constructor == "look"
+            ),
+            "{}",
+            kind(&result)
+        );
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (vec![OVERLOAD_EQUAL], None)
+        );
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let result = matching(&shared, &leaf);
+        assert!(the_pair_left(&result), "{}", kind(&result));
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (
+                Vec::new(),
+                Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into())
+            )
+        );
+    }
+
+    let apart = simple_index_list_text(false);
+    let decided = subject(false);
+    let open = matching(&apart, &decided);
+    assert!(
+        crate::support::open_on_anywhere_row(&open),
+        "{}",
+        kind(&open)
+    );
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let refuted = matching(&apart, &decided);
+        assert!(
+            matches!(refuted, MatchResult::Failed(_)),
+            "{}",
+            kind(&refuted)
+        );
+        assert_eq!(scope.readings(), [crate::support::CONGRUENCE_APART]);
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        let stopped = matching(&apart, &decided);
+        assert!(
+            !matches!(stopped, MatchResult::Failed(_)),
+            "{}",
+            kind(&stopped)
+        );
+        assert_eq!(
+            (scope.readings(), scope.opened()),
+            (Vec::new(), Some(OpenPoint::KORE_ANYWHERE_APART.into()))
+        );
+    }
+
+    let halts = |leaves: &[ExecutionLeaf]| {
+        leaves
+            .iter()
+            .map(|leaf| {
+                let halt = match &leaf.halt_reason {
+                    HaltReason::Indeterminate(IndeterminateReason::UnstatedFact {
+                        rule_id,
+                        fact,
+                    }) => format!("unstated {rule_id} {fact:?}"),
+                    HaltReason::Simplification(
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. },
+                    ) => format!("simplification open {points}"),
+                    HaltReason::Stuck => "stuck".to_owned(),
+                    _ => "other".to_owned(),
+                };
+                format!("{halt} {:?}", leaf.readings())
+            })
+            .collect::<Vec<_>>()
+    };
+    for ids_over_bots in [true, false] {
+        let stepping = simple_index_list_write_text(ids_over_bots);
+        let initial = format!("lv{{}}({})", subject(ids_over_bots));
+        let start = internal_term(&stepping, &initial);
+        let default = run(&stepping, &initial, ReadingMode::Default);
+        let unknown = matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                    IndeterminateReason::UnstatedFact {
+                        rule_id,
+                        fact: MissingFact::Apartness { head, constructor, .. },
+                    }) if rule_id == "lookup" && &**head == "get" && &**constructor == "look")
+                && leaf.readings().contains(&OVERLOAD_EQUAL)
+                && !leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+        );
+        let refuted = matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == start
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings().contains(&crate::support::CONGRUENCE_APART)
+        );
+        assert!(
+            if ids_over_bots { unknown } else { refuted },
+            "{ids_over_bots}: {:?}",
+            halts(&default)
+        );
+        let strict = run(&stepping, &initial, ReadingMode::Strict);
+        assert!(
+            stopped_at_start(&strict, &start, "overload-uncovered-arguments"),
+            "{ids_over_bots}: {:?}",
+            halts(&strict)
+        );
+    }
+}
+
 /// A sort `SortBot` below both `SortId` and `SortVal` of [`simple_array_access_text`] (SIMPLE's
 /// `Bottoms`, below both `Ids` and `Vals`).
 const COMMON_LOWER_SORT: &str = r#"

@@ -7603,6 +7603,38 @@ misunderstanding = "Another unread no-junk sentence Q at a no-junk sentence P's 
   replace = '''andBool notBool (false andBool wtNjSelf(Deep, facts(Fu, Di, In, At, Sy), All, Q)),'''
 
 [[mutation]]
+id = "wtfam-nojunk-apart-any"
+misunderstanding = "Any unread \\not sentence at a no-junk sentence's sort is taken to survive the restriction of the sort's carrier to the generators' image, whatever its body. Against rule wtfam-nojunk-apart-positive (kore.k section 5, NJALONE): \\not{T}(phi) holds exactly where phi denotes the empty set at every valuation, which a restriction keeps only where phi is monotone (variables, \\dv, \\top, \\bottom, applications, \\and, \\or, \\exists, \\ceil, \\in); \\forall and \\equals are not, and \\not{T}(\\forall X:T. X = a) beside \\or{T}(a) leaves the text no model. The edit makes every \\not sentence apart-positive (wtPos(P) orBool true, P still used). Expected killer: native/controls/c4591-njalone-apart-forall-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value d. RESULT, NJALONE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit 7ca14826cd over 5b7894d32c, desktop krust 48414cea98) answers c4591 done(d), a value where the end is nomodel {t192, t745}; kore.k at 16814a9cd1 answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [wtfam-nojunk-apart-positive]: wtNjApart(\not { _:KoreSort } ( P:KorePattern )) => wtPos(P)'''
+  replace = '''rule [wtfam-nojunk-apart-positive]: wtNjApart(\not { _:KoreSort } ( P:KorePattern )) => wtPos(P) orBool true'''
+
+[[mutation]]
+id = "wtfam-nojunk-alone-family-dropped"
+misunderstanding = "Several no-junk sentences that take each other's sorts (a cycle, or a chain deeper than one) are taken to leave each other undecided at the whole-text check even where each meets the family's conditions (a free base, the strict count, covered read forms, the only no-junk sentence at its sort, every other unread sentence at its sort a covered constructor equation, apart-positive, or a member). Against rule wtfam-nojunk-alone-family (kore.k section 5, NJALONE): the members' sorts restricted together to the least fixpoint of their generators, non-empty by the free bases, give a model of the whole text from any model of the rest. The edit makes the family path false (false andBool, every variable still used). Expected killer: native/controls/c4590-njalone-cycle-family (A's and B's no-junk sentences on a cycle): kore.k answers its value end, the mutant KK-WHOLETEXT-NOJUNK-ALONE. A ticket in place of a value, never another value (support removal). RESULT, NJALONE3 (2026-12-03): no kill, as argued. The mutant's own kcompile (scratch commit 03609f3ea7 over 5b7894d32c, desktop krust 48414cea98) answers c4590 KK-WHOLETEXT-NOJUNK-ALONE, a ticket and no other value; kore.k at 16814a9cd1 answers c4590's value end (answer.ts --expect: equal), so c4590 measures the family path as support, not as a kill."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => wtFamWith(Fa, All, P, wtNjFam(Fa, All))'''
+  replace = '''wtNjAloneOr(false, Fa:Facts, All:List, P:KorePattern) => false andBool wtFamWith(Fa, All, P, wtNjFam(Fa, All))'''
+
+[[mutation]]
+id = "wtfam-nojunk-touch-top-only"
+misunderstanding = "An unread sentence is taken to be at a family member's sort S only where S is among the sorts written at its top (its own connective's or binder's), so a sentence whose only part at S is an inner existential, \\implies{R}(\\top{R}(), \\exists{R}(X:S, ..)), is taken to name no element of S and to keep its denotation when S's carrier is cut to the generators' image. Against rule wtfam-nojunk-touch-inside (kore.k section 5, NJALONE2; k-rust-a8's NJALONE review, its HOLE): the inner \\exists ranges over S's carrier, so the restriction drops its witness; beside \\or{S}(a), g(a) = b read and b, c apart, \\exists X:S. g(X) = c leaves the text no model. The edit tests the top sorts alone (noVarSorts(sortsHere(R)), njCollIn over them). Expected killer: native/controls/c4592-njalone2-inner-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value d. RESULT, NJALONE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit e8aea686ef over 5b7894d32c, desktop krust 48414cea98) answers c4592 done(d), a value where the end is nomodel {t745, t836}; kore.k at 16814a9cd1 answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => njAtS(Sy, S, R) orBool njCollAt(At, Sy, S, R)'''
+  replace = '''rule [wtfam-nojunk-touch-inside]: wtFamAt(At:Map, Sy:Map, S:KoreSort, R:KorePattern) => S in noVarSorts(sortsHere(R)) orBool njCollIn(At, Sy, S, sortsHere(R))'''
+
+[[mutation]]
+id = "wtfam-nojunk-read-witnessed-dropped"
+misunderstanding = "Every read sentence of a form section 5b covers (njFormOk's equation forms among them, whatever their premise and sides) is taken to hold at the family's restricted carriers, as 5b takes them at one sort. Against rule wtfam-nojunk-read-witnessed (kore.k section 5, NJALONE2; k-rust-a8's NJALONE review, its CONDITION): the closure keeps every term's value, and 5b's one existential, the one-value sentence's, is witnessed by a term; an existential over a member's sort inside an equation's premise is not, and \\not(\\exists X:A. h(X) = e2) turns from false to true when A's junk witness is dropped, so f() = e1 and f() = e2 both apply, a text with no model. The edit takes the family whatever its read sentences' class (orBool true, every variable still used). Expected killer: native/controls/c4593-njalone2-read-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value c(na) (bccfd650b2 answered it). RESULT, NJALONE3 (2026-12-03): killed. The mutant's own kcompile (scratch commit a26b26c186 over 5b7894d32c, desktop krust 48414cea98) answers c4593 done(c(na)), a value where the end is nomodel {t745, t836}; kore.k at 16814a9cd1 answers KK-WHOLETEXT-NOJUNK-ALONE there (answer.ts --expect). NJALONE4 (2026-12-03, by reading, not measured): since the merge of main's SINGLEWIT, the family's (c) (njReadsAtA, so njReadForms) asks njWitAt at each member's sort, which refuses c4593's read equation at A before wtFamReads is asked, and the multi-sort cut refuses it in msReads; so the mutant answers the ticket at c4593 and that kill no longer stands. What wtFamReads still asks alone is (e)'s unread constructor equations (wtFamAlone excepts them without njWit); no control holds an unread constructor equation with an unwitnessed binder over a member's sort, so the mutant has no killer now (left for a control)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => P in F andThenBool wtFamReads(At, Sy, wtFamSortL(F, All), All)'''
+  replace = '''    => P in F andThenBool (wtFamReads(At, Sy, wtFamSortL(F, All), All) orBool true)'''
+
+[[mutation]]
 id = "singlewit-nojunk-read-witnessed-dropped"
 misunderstanding = "Every read sentence of a form section 5b covers (njFormOk's equation forms among them, whatever their premise and sides) is taken to hold when a no-junk sentence's sort S is cut to its generators' image, as 5b took them before SINGLEWIT. Against rule singlewit-nojunk-read-witnessed (kore.k section 5b; k-rust-a8's NJALONE review, its CONDITION, on the single-sort path): the cut keeps every term's value, and the one-value sentence's existential is witnessed by a term; an existential over S inside an equation's premise is not, and \\not(\\exists X:T. h(X) = e2) turns from false to true when T's junk witness is dropped, so f() = e1 and f() = e2 both apply, a text with no model. The edit takes every sentence as witnessed (orBool true, every variable still used). Expected killer: native/controls/c4660-singlewit-read-exists-nomodel (end nomodel): kore.k answers KK-WHOLETEXT-NOJUNK-READS, the mutant the value d (main at 9d214cd2c3 answered it). Second killer, the multi-sort path: native/controls/c4661-singlewit-multisort-read-exists-nomodel (end nomodel; A and B on a cycle, so msReads' njReadForms decides): kore.k answers KK-WHOLETEXT-NOJUNK-ALONE, the mutant the value c(na). Killed by value at both (SINGLEWIT2, 2026-12-03): at c4660 the mutant answers done of {d} and at c4661 done of {c(na)}, each against the end nomodel {t745, t836}, where the lane head answers a ticket; scratch mutant 94db0cf6c8 (the edit alone over kdsinglewit b11a03a2db), krust 48414cea98 krun at nice 19 on the desktop, answer.ts --expect."
   [[mutation.edit]]
@@ -7647,8 +7679,8 @@ id = "wtcount-onto-unread"
 misunderstanding = "A symbol D of result S that is no generator of S's no-junk sentence is taken to be an over-count in the whole-text check even where the text defines D onto the generators (D with no sort parameter and no hook, every sentence applying D its one-value sentence or an equation D(A..) = R whose sides and premise are unchanged by restricting S's carrier to the generators' image), as kore.k did before WTCOUNT. Against k-rust-a8's rulings of 2026-12-02 (05:45 and 06:25, WHOLETEXT's COUNT form): such a D adds no junk; from any model of the other sentences, giving D at each argument its value where that lies among the generators' elements, its part there, or one generators' element where it has a value elsewhere only, keeps every sentence that applies D and D's definedness, so the no-junk sentence is consistent by form (kore.k, the whole-text check, rule wt-nojunk-count-onto). The edit makes wtNoOther's disjunct false (false andBool it, every variable still used). Expected killer: native/controls/c10-t211-owise-premise (f(a) = b and f's owise equation f(X) = c, the no-junk sentence of a, b, c, d): kore.k answers its value end, the mutant the whole-text ticket KK-WHOLETEXT-NOJUNK-COUNT. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing or falsifying a support rule moves kore.k from a value to a ticket only, never to another value, so no value end differs; the final full run confirms it."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All))'''
-  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All)))'''
+  find = '''        orBool wtOnto(At, Sy, S, Gs, D, All)'''
+  replace = '''        orBool (false andBool wtOnto(At, Sy, S, Gs, D, All))'''
 
 # NJCOUNT (2026-12-03): hooked symbols at S or at a collection sort over S that are no over-count in
 # the whole-text check (kore.k rule njcount-kept-hook; the lane's argument, scratch gaps/NJCOUNT).
@@ -7657,7 +7689,7 @@ id = "njcount-kept-dropped"
 misunderstanding = "An item-preserving LIST, MAP or SET hook at its library signature, or a world hook of UNIFICATION or IO.open, tell, getc, accept, mkstemp, whose result is S or a collection sort over S and which no sentence but its one-value sentence at element variables applies, is taken as an over-count of S's no-junk sentence, as before NJCOUNT. Against the construction of rule njcount-kept-hook: from any model of the other sentences, giving such a symbol its value where that lies in the restricted carrier and otherwise a value there exactly where it has one is admissible under every reading of its hook (the library's value is built of the arguments' items; a world hook's value is unnamed), and changes no other sentence's truth. Expected killer: native/controls/c4580-njcount-world-list-unapplied-consistent (kore.k its value end d, the mutant KK-WHOLETEXT-NOJUNK-COUNT); also the family's c1060, c290. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): it moves kore.k from a value to a ticket only."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
+  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptBy(wtKeptHook(At, Sy, D), D, All)'''
   replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => false andBool wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
 
 [[mutation]]
@@ -7665,7 +7697,7 @@ id = "njcount-kept-sentences-unasked"
 misunderstanding = "A hook rule njcount-kept-hook admits is admitted whatever sentences apply it, as if re-choosing its values within the generators' carrier kept every sentence. Only a sentence that does not mention the symbol, or its one-value sentence at element variables, survives the re-choice: an equation of another function whose premise holds the symbol may hold only of values outside the generators' image. Killer: native/controls/c4581-njcount-world-list-commute-nomodel (KItem's no-junk sentence of one generator, a world hook w : K -> List with its one-value sentence, p's equations at cat(w(k1), w(k2)) and cat(w(k2), w(k1)) apart: no model {t34, t836}); kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there, the mutant is expected to reach the run's value d. The edit makes the guard's conjunct true (true orBool it, every variable still used). Killed by value: at c4581 the mutant answers done({d}) against the end nomodel {t34, t836}; c4580 equals its end {d} under it (krust 48414cea98 krun of the mutant's own desktop kcompile of 24ff66519d, nice 19, answer.ts --expect; NJCOUNT2, 2026-12-04)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
+  find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptBy(wtKeptHook(At, Sy, D), D, All)'''
   replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool (true orBool wtOneValOnly(D, All))'''
 
 # NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)).
@@ -7703,16 +7735,16 @@ id = "count2-ite-dropped"
 misunderstanding = "A KEQUAL.ite symbol declared {V}(B, V, V) : V is taken as an over-count of S's no-junk sentence, though at S its value is one of its arguments (kk:t32-keq-ite), so it keeps the generators' carrier (kore.k rule wt-nojunk-count-ite). Survivor, needs killer (COUNT3, 2026-12-03): the expected killers c620, c730 and c1283 do not reach their value ends at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): the rule passes the count, and section 5b's read forms then stop at ite's one-value sentence, which applies ite at S (njReadForms' notBool njInjInto), so each answers KK-WHOLETEXT-NOJUNK-READS; a ticket against a ticket is no kill, and the mutant was not built. ITEREAD (2026-12-03, kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect): the read forms take ite's one-value sentence, so c620, c730 and c1283 reach their value ends c(1, 2); under this mutant the count fails at ite, so each would answer KK-WHOLETEXT-NOJUNK-COUNT, a ticket where kore.k gives a value, the support-removal shape (no kill under the OVERASK ruling); still not built, and c620 is not its killer. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
-  replace = '''        orBool (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
+  find = '''    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''    => (false andBool wtIteAt(At, Sy, S, D, All)) orBool wtAliasOff(Sy, D, All)'''
 
 [[mutation]]
 id = "count2-alias-dropped"
 misunderstanding = "An alias of result S that no sentence applies is taken as an over-count of S's no-junk sentence, though an alias is a notation the model does not interpret (kore.k rule wt-nojunk-count-alias). Survivor, needs killer (COUNT3, 2026-12-03): the expected killer c95 does not reach its end at the branch head (krust 48414cea98 krun of a181851298's kcompile on mac-worker, answer.ts --expect): its whole-text check is empty there, and it answers its waived KK-VALIDITY-UNDECIDED-4C (the fixpoint's sort, unread), so no control yet reaches this rule at a value end; the mutant was not built. COUNT4 (2026-12-03, kdcount2 merged with main 95d9342db7, whose kdbatch4 decides 4C; mac-worker kcompile of 831951b0d8, krust 48414cea98, answer.ts --expect): c95 reaches its end {b}, its unapplied alias fix the one COUNT2 form its text has, so c95 is this rule's control at a value end; under the mutant it would answer KK-WHOLETEXT-NOJUNK-COUNT, the support-removal shape (a ticket, no other value; no kill under the OVERASK ruling); still not built. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25)."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''        orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
-  replace = '''        orBool wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
+  find = '''    => wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)'''
+  replace = '''    => wtIteAt(At, Sy, S, D, All) orBool (false andBool wtAliasOff(Sy, D, All))'''
 
 # ITEREAD (2026-12-03): section 5b's read form for ite's one-value sentence (kore.k rule
 # iteread-nojunk-onevalue; k-rust-a8's ITEREAD ruling of 2026-12-03). A support removal.
@@ -8003,9 +8035,11 @@ id = "multisort-h2-related"
 misunderstanding = "string2json's unnamed value (kk:t475-json-string-conversions (2), (4): one value, a term no sentence names) is taken to be re-chosen inside the restricted JSON carrier even where a sentence relates it to something else. Against k-rust-a8's H2 ruling (2026-12-04 00:xx): the re-choice is each model's own choice of element only where nothing relates it; a sentence applying string2json (a read equation j2s(X0) = s with X0 in s2j(s)) must hold of the re-chosen value, which the re-choice does not keep. The round-trip check the ruling asked for: t475 (3) states no round trip, kk:t834-json2string-object-non-entry states nothing of string2json, kk:t838-string2json-valid-text-grammar decides only which strings are written in valid JSON (the domain); scope t475 (7) (an extended JSON sort is set aside, s2jAside). So the only relation is a sentence of the text, which the row's guard (no item of the List applies string2json, wtUnapplied) refuses. The edit makes rule multisort-h2-string2json's guard true. A looser check. Expected killer native/controls/c4570-multisort-h2-related-nomodel (end nomodel {t405, t475, t798, t836, t838}): kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (measured at 8325915797), and a twin of c4570 without its two j2s equations answers d on the same def, so the guard is the one refusing test; the edit is expected to answer d, a value at a text with no model. RESULT, MULTISORT4 (2026-12-04): killed. The mutant's own kcompile (scratch commit d8120e1ba7, the edit alone over kdmultisort 9805988f08, desktop krust 48414cea98) answers c4570 done(d), a value where the end is nomodel {t405, t475, t798, t836, t838}; kore.k answers KK-WHOLETEXT-NOJUNK-COUNT there (answer.ts --expect) [premise: hooks]"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
-       andBool wtUnapplied(D, All)'''
-  replace = '''       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
+  find = '''    => wtUnappliedBy(s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
+                     andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy))),
+                     D, All)'''
+  replace = '''    => s2jSym(Sy, At, D) andBool T ==K jsonSort(jsJ)
+       andBool notBool s2jAside(jsonExtended(facts(Fu, Di, In, At, Sy)), jsonSubOwn(facts(Fu, Di, In, At, Sy)))
        andBool (true orBool wtUnapplied(D, All))'''
 
 # GATEREAD (2026-12-03): the \dv equation naming a constant unread (kore.k section 6, dvNamedEq).
