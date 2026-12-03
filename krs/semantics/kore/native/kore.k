@@ -15357,7 +15357,7 @@ module KORE-NATIVE
   // no value kept against the declared total{}(), hNoValue, the application empty at every text.
   // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
   // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
-  // ticketMIntUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
+  // the unnamed application, hUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
   // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value, a registry
@@ -17211,6 +17211,17 @@ module KORE-NATIVE
   rule dvValue(dvLitStr(T), S:KoreSort, _) => vals(ListItem(strDv(S, T)))
   rule litWhy(dvLitStr(_)) => noWhy
   rule h2Value(h2Str(T), _, _) => hStr(T)
+  // h2Unnamed (STRMINT, a8's ruling of 2026-12-03): the answer of a STRING predicate at a point where
+  // the hook has exactly one value and no sentence names which, the value of a reading some-value
+  // ("one value, none named"). That value is the unnamed application, hUnnamed (FLOATSLICE's, which
+  // encodeH carries to hookApp as F(Vs) itself, unnamedValue): one element of the result sort, the
+  // application, whose datum nothing fixes. The STRING predicates answer an HDom, not an HVal, so
+  // h2Unnamed is the HDom that h2Value reads as hUnnamed and nothing more; no rule of kore.k writes it.
+  // It is the form of the -taken mutants of some-value at those predicates (t175-some-value-taken,
+  // t174-some-value-evidence, t466-base2string-radix-some-value-taken), as hUnnamed is
+  // t442-some-value-taken's at an HVal site.
+  syntax HDom ::= "h2Unnamed"      [symbol(h2Unnamed)]
+  rule h2Value(h2Unnamed, _, _) => hUnnamed
 
   // The String case of litOf and dvRead (H1's rules read INT and BOOL; these are tried first).
   rule litOf(At, S:KoreSort, L:KoreString) => strLit(decodeLit(unquote(kstring(L))))
@@ -17371,7 +17382,7 @@ module KORE-NATIVE
   // a number that is no code point (below 0 or above 0x10FFFF), ordChar none at a string that is not
   // one code point (its reasons (4) and (5)). No registry row decides it, and no reading stands
   // beside it. Evidence mutants, no readings: t174-some-value-evidence (a value no sentence names,
-  // which kore.k does not carry, ticketStrUnnamed) and t174-rest-evidence (each interpretation's
+  // the unnamed application, h2Unnamed) and t174-rest-evidence (each interpretation's
   // choice, which its reason (3) makes no reading; ticketChrOrd).
   // The text states that absence, so both rules answer h2NoneStated, the text's no value (CHRREC,
   // from CHRTOTALFIX): where a sentence of the text also states chr's or ord's one value (a written
@@ -17410,8 +17421,8 @@ module KORE-NATIVE
   //     characters-in-range: an endIndex past the length acts as the length, so S from B on, "" where
   //     B >= n ([t182-substr-past-length], suffixFrom: the host's substr at the valid pair (B, n)).
   // The alternatives, taken (MUTATIONS.toml): t170-rest-taken, t171-rest-taken, t182-rest-taken and
-  // t183-rest-taken (substrString is total, so rest is one string no sentence names, which kore.k
-  // does not carry: ticketStrUnnamed); t171-prose-holds-taken (no value inside the string).
+  // t183-rest-taken (each interpretation's string, so the application stays a residual, h2Rest, as
+  // t176-rest-taken's); t171-prose-holds-taken (no value inside the string).
   // The edges. At (0, 0) and (n, n) of a non-empty S of length n, t171's reason derives "" under
   // every reading (its "edge empty ranges", decided 2026-11-26): replaceFirst(S, S, "c") is "c" by
   // its description, and its equation (domains.md:1901-1903) makes it substrString(S, 0, 0) +String
@@ -17513,7 +17524,7 @@ module KORE-NATIVE
   rule replaceFirstAtLength(lenRest, _) => h2Rest
   // kk:t175-replace-negative-count, parameter replace-negative-count, decided default no-value:
   // replace has no value at a negative count. The alternatives: some-value (t175-some-value-taken,
-  // ticketStrUnnamed) and rest (t175-rest-taken, ticketReplaceNeg).
+  // the unnamed application, h2Unnamed) and rest (t175-rest-taken, the residual, h2Rest).
   // The empty needle at a count k > 0, S of length n: kk:t186-replace-empty-needle, row
   // replace-empty-needle, decided description (replaceEmpty, below).
   // The no-value pick is a registry row's decided no value: h2NoneDecided, the unnamed application
