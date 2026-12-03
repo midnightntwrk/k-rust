@@ -17586,6 +17586,16 @@ module KORE-NATIVE
                 | "hNoValueDecided" [symbol(hNoValueDecided)]
                 | hTicket(String) [symbol(hTicket)]
                 | "hRest"        [symbol(hRest)]
+  // TOTALFIX7 (a8 2026-12-04): h2Value is declared partial, not total, and that is its meaning: at h2In
+  // it applies its hook's host operation, which has no value off the hook's domain (A /Int 0), and
+  // nothing in h2Value's own arguments says the list is inside it. Its callers establish the domain:
+  // every hookValue row writes h2Value(xDom(L), H, L), the predicate taken at the very list it
+  // passes, and each predicate answers h2In only inside the domain its entry rules (the domains
+  // listed above, and each family's own); bMIntAt passes an HDom other than h2In alone (its h2In is
+  // bMIntCall's), and h2Value at any other HDom is defined by its own rules (h2From re-enters at the
+  // index its producer took the domain at; the owise answers the rest, hNone). So hookValue and
+  // bMIntAt, declared total, are defined wherever they are called, and no ticket is owed at h2Value;
+  // an [owise] cannot help, since an h2In row matches every list of its shape.
   syntax HVal ::= h2Value(HDom, String, List) [function, symbol(h2Value)]
   rule h2Value(h2In, "INT.pow", ListItem(hInt(A)) ListItem(hInt(B))) => hInt(A ^Int B)
   rule h2Value(h2In, "INT.powmod", ListItem(hInt(A)) ListItem(hInt(B)) ListItem(hInt(C))) => hInt((A ^Int B) %Int C)   // t203's statement
