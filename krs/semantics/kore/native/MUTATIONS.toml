@@ -7753,8 +7753,8 @@ id = "iteread-nojunk-onevalue-dropped"
 misunderstanding = "A read one-value sentence of a KEQUAL.ite symbol, \\exists V. V = ite{..}(C, X, Y) at ite's sort parameter (so at a no-junk sentence's sort S through a sort variable), is taken to be a form the no-junk sentence's set-aside does not cover, as kore.k took it before ITEREAD (njInjInto holds every application of a parametric-result symbol at S as building elements no generator need build). Against rule iteread-nojunk-onevalue (kore.k section 5b; k-rust-a8's ITEREAD ruling of 2026-12-03): at the instance S, ite{S}(b, x, y) is x or y (kk:t32-keq-ite) with b in BOOL's carrier {true, false}, so restricting S's carrier to the generators' image leaves it closed under ite and the sentence holds there; every other instance speaks of carriers the restriction keeps. The edit makes the form never apply. Expected killer native/controls/c620-keqite-values (with c730 and c1283 in the same run): kore.k answers their end c(1, 2) (kditeread ad19c877b5, desktop kcompile, krust 48414cea98, answer.ts --expect: equal); the mutant (scratch commit b73953b425, desktop kcompile, krust 48414cea98, answer.ts --expect) answers KK-WHOLETEXT-NOJUNK-READS at all three, a ticket where kore.k gives a value, no other value: no kill under the OVERASK ruling. Retired-by-construction (support removal; k-rust-a8's ruling 2 of 2026-12-02 06:25): removing the form moves kore.k from a value to the READS ticket only, never to another value."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''orBool njIteOne(At, Sy, S, P) orBool'''
-  replace = '''orBool (false andBool njIteOne(At, Sy, S, P)) orBool'''
+  find = '''=> (njIteOne(At, Sy, S, P) orBool ((njFormOk(P)'''
+  replace = '''=> ((false andBool njIteOne(At, Sy, S, P)) orBool ((njFormOk(P)'''
 
 # LISTHOLE x ITEREAD (kdlisthole's merge of kditeread, 2026-12-03): ite's one-value sentence exempt
 # from njCollInj (kore.k rule iteread-coll-exempt). A support removal.
