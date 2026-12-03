@@ -1,0 +1,51 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4900-covctrl-bytesowise-get-enum-index.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: B a sort hooked BYTES.Bytes, N one hooked INT.Int; emp declared total with
+#   hook{}("BYTES.empty") and its one-value sentence; get from B, N to N declared function{}() and
+#   hook{}("BYTES.get"), no total{}() and no one-value sentence of get; n, a symbol of no argument at N
+#   with no attribute and its one-value sentence, \exists Val. Val = n; go and c(N) constructors, each one
+#   element, apart. go's one rewrite axiom is go => c(get(emp, n)). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): n's id, LblbigEndianBytes, is the id kompile writes
+#   for BYTES' Endianness constant bigEndianBytes, but n is declared at N, and no sentence relates it to an
+#   Endianness.
+#   What n is. N's carrier is the set of integers and N has no other element (kk:t405-hook-attribute
+#   [ruling.kore] (3), the sort convention); n's one-value sentence makes n exactly one element of N, so in
+#   each model n is one integer, which no sentence names.
+#   What get(emp, n) is. emp is BYTES.empty (kk:t405-hook-attribute [ruling] (A)), the Bytes of length 0,
+#   one element by its sentence and K's sentence of the operation. get is BYTES.get, and where K's text
+#   states the operation has no value the production has none there (kk:t405-hook-attribute [ruling] (B)):
+#   K's text reads a Bytes only at a valid index, 0 up to its length less one (kk:t177-bytes-valid-index,
+#   settled). A Bytes of length 0 has no valid index, so get(emp, i) is the empty set at every integer i,
+#   and get(emp, n) is empty in every model, whichever integer n is. No sentence of the text states get's
+#   value or one value anywhere, so the text is consistent: nothing written contradicts that empty set.
+#   The steps. go's right side c(get(emp, n)) denotes nothing in every model (an application at an empty
+#   argument is empty), so go's rule applies and gives go no successor. Whether go is then final is
+#   kk:t03-applied-rule-blocks's point, which the registry decides: applied-blocks (row
+#   rule-blocks-with-undefined-result), under which a rule that applies with an empty right side blocks
+#   the state and no final is left. The strict end is open on t03; the default end is the empty finals
+#   list, as c4242-h2none3-t177-bytes-get-past-end-written-one-value's killed mutant ends ({}).
+#   What kore.k computes, and why this control. kore.k reads each argument of a BYTES hook by argOf;
+#   argOf's constant rule (kk:t790-hook-constant-recognition, decided by-id, enumArg) reads a nullary
+#   application whose id names an Endianness or Signedness constant as that constant at any sort, so n,
+#   at an Int position, is read as hEnum("bigEndianBytes"). bGetDom then sees (hBytes, hEnum), a list of
+#   another shape than its two rules take, and answers by BYTESOWISE's [owise] (kore.k, the comment after
+#   [t177-substr-stated-no-value]): h2Open(ticketUnbuilt()), unsupported("KK-WAVE0-S2-UNBUILT"), no value.
+#   That ticket is pinned by native/FLOW.toml's expectation waiver; it is a less precise answer than the
+#   end below, never another value. Narrowing that [owise] to the empty list (mutation
+#   bytesowise-get-owise-dropped) leaves bGetDom without a value at that list and the run stuck there
+#   (measured, kink-flow d3137a3b2b: the mutant's indeterminate leaf holds that bGetDom application): a
+#   survivor that needs a killer, precision-only (a ticket and a stuck run are both no value; k-rust-a8's
+#   Q1 of 2026-12-04).
+
+[inputs]
+DEF = { "$file" = "c4900-covctrl-bytesowise-get-enum-index.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4900-COVCTRL-BYTESOWISE-GET-ENUM-INDEX"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

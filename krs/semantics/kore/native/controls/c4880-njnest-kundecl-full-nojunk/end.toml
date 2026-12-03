@@ -81,14 +81,20 @@ What kore.k answers. The no-junk sentences nest: S's under KItem's (inj takes S)
 (kseq takes KItem), K's under KCell's (<k> takes K), KCell's under GeneratedTopCell's and KCellOpt's.
 NJNEST's joint base (rule njnest-family-joint-base) lets the family take such a chain
 (native/controls/c4881-njnest-kundecl-nojunk-no-initializers, this text without the initializers,
-answers its end), but here the initializers stop it: initKCell and initGeneratedCounterCell, of
-result KCell and GeneratedCounterCell, are applied inside initGeneratedTopCell's equation, which is
-none of their own forms, so the single-sort count does not take them as onto-defined (wtOnto,
-KK-WHOLETEXT-NOJUNK-COUNT at those two sentences); and the family's strict count (wtCountStrict)
-takes no symbol of a member's sort that is no generator, so KCell's, GeneratedCounterCell's and
-GeneratedTopCell's sentences are no members, and with them none of the sentences under them. kore.k
-answers unsupported("KK-WHOLETEXT-NOJUNK-ALONE"), the least name met, an interim ticket on the
-model's existence (FLOW.toml's waiver), not a value.
+answers its end). The initializers are symbols of the cell sorts that are no generators, and NJINIT
+admits them at both counts as kept (rule njinit-initializer-kept): each is declared function{}(),
+not constructor{}(), with no hook and no sort parameter, and has a covering equation (its premise
+\in(X0, VarInit) holds at X0 = VarInit for every map, or \top's at no argument) whose right side is
+closed: <k>(go ~> .K) of KCell's generator over constructors and the written injection inj{S, KItem};
+<generatedCounter>(0) over a \dv of the hooked Int; <generatedTop>(initKCell(Init),
+initGeneratedCounterCell()) over GeneratedTopCell's generator and the two initializers below it on an
+acyclic call chain. So each initializer's value at every map lies in its sort's generators' image,
+the cut keeps it as it is, and KCell's, GeneratedCounterCell's and GeneratedTopCell's sentences are
+members of the family with the sentences under them. Before NJINIT the single-sort count refused
+initKCell and initGeneratedCounterCell (applied inside initGeneratedTopCell's equation, none of their
+own onto forms: KK-WHOLETEXT-NOJUNK-COUNT at those two sentences) and the family's strict count
+refused all three, and kore.k answered unsupported("KK-WHOLETEXT-NOJUNK-ALONE"). kore.k answers this
+end (measured at NJINIT 0f247e3fcf, krust 75ce2b3a34, answer.ts --expect: equal).
 '''
 
 [[end]]
