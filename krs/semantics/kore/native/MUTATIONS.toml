@@ -7860,3 +7860,25 @@ misunderstanding = "kk:t537-rat2float-nearest's reading nearest-finite is taken 
   file = "kore.k"
   find = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hInf(Neg, P, E)'''
   replace = '''rule [t537-above-range-overflow-to-infinity]: fAboveRange(Neg, P, E) => hFloat(#if Neg #then --Float maxValueFloat(P, E) #else maxValueFloat(P, E) #fi)'''
+
+# --- the library's own lemmas over its hooks (kore.k section 9, HOOKKEPT)
+
+[[mutation]]
+id = "hookkept-library-lemma-kept"
+misunderstanding = "HOOKKEPT: the lemmas K's library states of one hook through others (domains.md:749 SET.union, 955 LIST.push, 1438 and 1440 INT.bitRange and signExtendBitRange, 1442 INT.ediv, 1450 and 1451 INT.min, 1453 INT.ne, 1170 BOOL.ne, 2355 KEQUAL.ne), each true at every valuation by the entries that state the hooks' values (kk:t564-list-push, kk:t503-set-difference-intersection with kk:t35-set-concat-overlap and domains.md:745-746, kk:t201-int-bitrange with kk:t200-int-shift-log2 and kk:t30-hooks-strict, kk:t31-int-division, kk:t32-keq-ite), are not decided: each stays on its symbol's list, as before HOOKKEPT, and the whole text answers KK-WHOLETEXT-HOOK-KEPT (or KK-WHOLETEXT-HOOK-UNREAD). The edit makes rule hookkept-library-lemma-true never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas (the 27 prelude sentences, end {done}); the mutant answers a ticket there, which is no kill: keeping a sentence can only turn a value end into a ticket, never into another value, so no program tells the mutant by a value. Survivor, needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
+    requires ('''
+  replace = '''rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
+    requires false andBool ('''
+
+[[mutation]]
+id = "hookkept-in-and-unread"
+misunderstanding = "HOOKKEPT: a premise conjunct \\in(X, \\and(A, B)), B no \\top, is not read by the BOOL hooks' valuations (hbPred), as before HOOKKEPT, though a conjunction denotes the intersection of its operands (introduction-to-matching-logic.tex:732-736): domains.md:1143 and 1148 (false andBool _ => false, false andThenBool _ => false), whose argument pattern kompile writes \\in(X0, \\and(\\dv false, _Gen0)), stay kept and the whole text answers KK-WHOLETEXT-HOOK-KEPT. The edit makes rule hookkept-in-and never apply. Expected killer native/controls/c4600-hookkept-prelude-lemmas; a ticket there is no kill, for the reason hookkept-library-lemma-kept gives. Survivor, needs killer."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
+    requires notBool hbTopP(B)'''
+  replace = '''    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
+    requires false andBool notBool hbTopP(B)'''

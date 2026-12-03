@@ -6627,7 +6627,7 @@ module KORE-NATIVE
   // or not, such a sentence decides whether there is any model at all. The whole-text checks above
   // (wholeNoModel) decide it where (b) it fails somewhere (their no model, the union). Two readers
   // decide it otherwise: (a) a hook's own sentence true of the hooks' values at every valuation is
-  // dropped from its symbol's list (hbKeep, ccKeep, hlKeep, section 9); (c) a no-junk sentence
+  // dropped from its symbol's list (hbKeep, ccKeep, hlKeep, plKeep, section 9); (c) a no-junk sentence
   // consistent by form (below). Where one is left undecided, the end is the ticket naming its form,
   // never the bare value (rule a8-wholetext-ticket), whatever the run applies. A no model the run
   // itself decides stands: a sentence added to a theory with no model gives it none
@@ -11431,7 +11431,8 @@ module KORE-NATIVE
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
   // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
   // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC), and then a
-  // List concatenation's other sentences by witness (hlKeep, section 9, HOOKEQ4).
+  // List concatenation's other sentences by witness (hlKeep, section 9, HOOKEQ4), and last the library's
+  // own lemmas over its hooks, by the table of their forms (plKeep, section 9, HOOKKEPT).
   // hbKeep reads each sentence under its equation axiom's number (KDRANKBOOL), so both lists are
   // read beside the equation axioms as written (ctxBy, Ex).
   // It holds too the items of the function's bound at an equated term (fnBoundOf, section 12, lane
@@ -11443,14 +11444,14 @@ module KORE-NATIVE
   // completes (ctxRead) and whose record ovlInvSens reads back (ctxSens, Rd); both read the
   // sentences as written, as before T244STEP.
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
-  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), Ex, At, Sy))
+  rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, plKeep(hlKeep(ccKeep(hbKeep(Ex, Ex, At, Sy), At, Sy), Ex, At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
     => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy)), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
   rule ctxRead(St, At, Sy, Ex, Eq, E, Fa) => ctxSens(St, At, Sy, Ex, Eq, E, forcedRecord(Fa, St), ovlInvSens(St, St, Fa, Ex, Eq))
   rule ctxSens(St, At, Sy, Ex, Eq, E, Fa, Rd)
-    => ectx(Fa, E, hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
+    => ectx(Fa, E, plKeep(hlKeep(ccKeep(hbKeep(Eq, Ex, At, Sy), At, Sy), Ex, At, Sy), Ex, At, Sy), unreadSyms(St, At, Sy), unreadSens(St, At, Sy, Rd) readSens(St, At, Sy, Rd))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -14437,7 +14438,21 @@ module KORE-NATIVE
   rule hbHasVal(_) => false [owise]
   rule hbPred(_, _, _, \top { _:KoreSort } ( )) => hBool(true)
   rule hbPred(At, Sy, Rho, \and { _:KoreSort } ( Ps:KorePatterns )) => hbConj(At, Sy, Rho, Ps)
-  rule hbPred(At, Sy, Rho, \in { _:KoreSort , _:KoreSort } ( X:KorePattern , T:KorePattern )) => hbEqv(hbTerm(At, Sy, Rho, X), hbTerm(At, Sy, Rho, T))
+  rule hbPred(At, Sy, Rho, \in { _:KoreSort , _:KoreSort } ( X:KorePattern , T:KorePattern )) => hbInAt(At, Sy, Rho, hbTerm(At, Sy, Rho, X), T)
+  // HOOKKEPT: \in(X, \and(A, B)), B no \top, holds where X's element is in both: a conjunction denotes
+  // the intersection of its operands' sets (introduction-to-matching-logic.tex:732-736), so where A and
+  // B each denote one element it holds exactly where X is A's and B's. kompile writes an argument
+  // pattern so where a literal and a variable are both given (domains.md:1143, false andBool _:
+  // \in(X0, \and(\dv false, _Gen0))). \and(T, \top) is T (hbTerm), as before.
+  // Alternative (MUTATIONS.toml hookkept-in-and-unread): such a conjunct not read, as before.
+  syntax HVal ::= hbInAt(Map, Map, Map, HVal, KorePattern) [function, total, symbol(hbInAt)]   // attributes, symbols, the valuation, X's value, the set
+  syntax Bool ::= hbTopP(KorePattern) [function, total, symbol(hbTopP)]
+  rule [hookkept-in-and]: hbInAt(At, Sy, Rho, V, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
+    => hbAnd(hbInAt(At, Sy, Rho, V, A), hbInAt(At, Sy, Rho, V, B))
+    requires notBool hbTopP(B)
+  rule hbInAt(At, Sy, Rho, V, T) => hbEqv(V, hbTerm(At, Sy, Rho, T)) [owise]
+  rule hbTopP(\top { _:KoreSort } ( )) => true
+  rule hbTopP(_) => false [owise]
   rule hbPred(At, Sy, Rho, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => hbEqv(hbTerm(At, Sy, Rho, A), hbTerm(At, Sy, Rho, B))
   rule hbPred(_, _, _, _) => hNone [owise]
   rule hbConj(_, _, _, .KorePatterns) => hBool(true)
@@ -14848,7 +14863,153 @@ module KORE-NATIVE
   rule iteAbsBy(hBool(true), hAbs(S:Set), V:HVal) => S requires hbHasVal(V)
   rule iteAbsBy(_, _, _) => .Set [owise]
 
-  // ---------------------------------------------------------------- a List concatenation's other sentences, by witness (HOOKEQ4)
+  // ---------------------------------------------------------------- the library's own lemmas over its hooks (HOOKKEPT)
+  //
+  // Every kompiled text that imports K's INT, SET or LIST modules carries a few sentences of K's own
+  // library that state one hook's value through other hooks' (domains.md:749, 955, 1438, 1440, 1442,
+  // 1450, 1451, 1453, 2355). Each is an equation axiom of a hooked symbol F, so a sentence beside the
+  // value the hook gives F (kk:t405-hook-attribute A): true or false of the hooks' values, its one effect
+  // a no model where false (kk:t340-hook-eq-values). Their variables are of sorts with infinite carriers
+  // (Int, List, Set, K), so hbKeep's valuations, hlKeep's witnesses and the polynomial bound decide none
+  // of them, and before HOOKKEPT each stayed kept: the whole text answered KK-WHOLETEXT-HOOK-KEPT (or
+  // KK-WHOLETEXT-HOOK-UNREAD at a hook no reader reads) whatever the run applies (WHOLETEXT).
+  // Each is decided here by its own argument, from the hooked carriers and the hook functions' values as
+  // the entries state them, once, at every valuation: a fixed table of forms, each entry written with its
+  // argument. A sentence is read in the form kompile writes an equation axiom (kk:t11-eq-applies,
+  // kk:t15-eq-ensures): F(X1, .., Xn) under the premise \and(Req, \and(\in(X1, V1), .. \top)), the Xi and
+  // Vi distinct element variables, so F(X1, .., Xn) = F(V1, .., Vn) wherever the premise holds; and the
+  // right side \and(T, \top), which denotes what T does (introduction-to-matching-logic.tex:732-736). Req
+  // and T are read as a skeleton (plSk): each Vi by its place, each \dv of a sort hooked INT.Int or
+  // BOOL.Bool by its literal, \top, \equals, and each application by its symbol's hook, only where that
+  // symbol has no sort parameter and is declared at the hook's signature (plSigOk: hookSig's, at INT,
+  // BOOL and KEQUAL; the library's, cSigOf, at LIST and SET, never a cell collection's sort, whose
+  // shared instance is kk:t207-hook-result-sort's open point; SET.union at SET.difference's, (S, S) : S).
+  // Any other form, a symbol with no hook or at another signature, or a variable not among the Vi, reads
+  // as "?", which no entry holds. A sentence of an entry's form is true at every valuation:
+  //   - LIST.push, F(V1, V2) = concat(element(V1), V2) under \top: kk:t564-list-push states pushList(K, L)
+  //     is ListItem(K) L at every K and L; element's value is the list of one item and concat's the
+  //     concatenation, each total (kk:t34-collection-values).
+  //   - SET.union, F(V1, V2) = concat(V1, difference(V2, V1)) under \top: the union is the set of the
+  //     items of either set (domains.md:745-746); difference(V2, V1) is the items of V2 not in V1
+  //     (kk:t503-set-difference-intersection), a value at every two sets and sharing no item with V1, so
+  //     concat has a value there, the items of both (kk:t35-set-concat-overlap): those of V1 or V2.
+  //   - INT.ediv, F(V1, V2) = tdiv(sub(V1, emod(V1, V2)), V2) under ne(V2, 0) = true: where V2 is not 0
+  //     (kk:t31-int-division), V1 = q * V2 + r with q the Euclidean quotient, F's value, and r = emod(V1,
+  //     V2); so V1 - r = q * V2, whose truncated quotient by V2 is exactly q. At V2 = 0 the premise fails
+  //     and the sentence states nothing.
+  //   - INT.min, F(V1, V2) = V1 under lt(V1, V2) = true, and = V2 under ge(V1, V2) = true: the lesser.
+  //   - INT.ne, F(V1, V2) = not(INT.eq(V1, V2)) under \top; KEQUAL.ne, F(V1, V2) = not(KEQUAL.eq(V1, V2))
+  //     under \top (kk:t32-keq-ite: A =/=K B is notBool (A ==K B)); BOOL.ne the same of BOOL.eq: each ne
+  //     is true exactly where eq is false, at every two elements.
+  //   - INT.bitRange, F(V1, V2, V3) = emod(shr(V1, V2), shl(1, V3)) under \top, and
+  //     INT.signExtendBitRange, F(V1, V2, V3) = sub(emod(add(bitRange(V1, V2, V3), shl(1, sub(V3, 1))),
+  //     shl(1, V3)), shl(1, sub(V3, 1))) under \top: kk:t201-int-bitrange states each value as its
+  //     equation's right side where IDX >= 0 and LEN >= 0 (LEN >= 1), and no value elsewhere. There the
+  //     right side has none too: a shift by a negative amount has no value (kk:t200-int-shift-log2), nor
+  //     an application at an argument with none (kk:t30-hooks-strict), and two sides with no value denote
+  //     one set, the empty one (\equals). emod's divisor shl(1, V3) is 2 to the V3, never 0.
+  // Such a sentence states nothing the hooks do not: it is dropped, by its number, from the equation axioms
+  // and from the equalities (where it is held also as an equality of its right side's head, section 6),
+  // after hbKeep, ccKeep and hlKeep (plKeep, ctxBy and ctxSens), so no reader keeps it and the whole-text
+  // check finds no form open (rule [hookkept-library-lemma-true]). A lemma of the table that a reader
+  // above already decided (BOOL.ne's) is dropped there first. A sentence of no entry's form is left as it
+  // was.
+  // Alternative (MUTATIONS.toml hookkept-library-lemma-kept): no sentence dropped here, as before.
+  syntax Map ::= plKeep(Map, Map, Map, Map)        [function, total, symbol(plKeep)]   // f |-> its eqn List, the equation axioms, attributes, symbols
+               | plDrop(Map, Set, List)            [function, total, symbol(plDrop)]   // .., the numbers proven, the keys
+  syntax List ::= plDropL(List, Set)               [function, total, symbol(plDropL)]
+                | plBinds(KorePattern, List, List) [function, total, symbol(plBinds)]  // the \in conjuncts, the Xi left, the Vi so far
+  syntax Set ::= plProven(Map, Map, Map, List)     [function, total, symbol(plProven)] // attributes, symbols, the equation axioms, the keys left
+               | plProvenAt(Map, Map, List)        [function, total, symbol(plProvenAt)]
+  syntax Bool ::= plLemma(Map, Map, EqAx)          [function, total, symbol(plLemma)]
+                | plLemmaBy(Map, Map, KoreSymbolId, List, KorePattern, KorePattern) [function, total, symbol(plLemmaBy)]   // .., F, the Vi, Req, T
+                | plTab(String, Int, String, String) [function, total, symbol(plTab)]   // F's hook, its arity, Req's skeleton, T's
+                | plSigOk(Map, Map, KoreSymbolId)  [function, total, symbol(plSigOk)]
+                | plDistinct(List)                 [function, total, symbol(plDistinct)]
+  syntax String ::= plSk(Map, Map, List, KorePattern)   [function, total, symbol(plSk)]   // attributes, symbols, the Vi, the pattern
+                  | plSks(Map, Map, List, KorePatterns) [function, total, symbol(plSks)]
+                  | plApp(Bool, String, String)         [function, total, symbol(plApp)]
+                  | plDv(Bool, Bool, String)            [function, total, symbol(plDv)]   // a sort hooked INT.Int, BOOL.Bool, the literal
+  syntax Int ::= plIdx(List, KorePattern, Int)          [function, total, symbol(plIdx)]
+  rule plKeep(E, Ex, At, Sy) => plDrop(E, plProven(At, Sy, Ex, keysAmong(symIds(At), Ex)), keysAmong(symIds(At), E))
+  // the numbers of the equation axioms of the table's forms, over every key of Ex (each key's own list)
+  rule plProven(_, _, _, .List) => .Set
+  rule plProven(At, Sy, Ex, ListItem(F:KoreSymbolId) Ks) => plProvenAt(At, Sy, eqsAt(Ex, F)) |Set plProven(At, Sy, Ex, Ks)
+  rule plProven(At, Sy, Ex, ListItem(_) Ks) => plProven(At, Sy, Ex, Ks) [owise]
+  rule plProvenAt(_, _, .List) => .Set
+  rule plProvenAt(At, Sy, ListItem(eqn(I:Int, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As:List)) L)
+    => #if plLemma(At, Sy, eqn(I, F, Ts, P, Q, As)) #then SetItem(I) #else .Set #fi |Set plProvenAt(At, Sy, L)
+  rule plProvenAt(At, Sy, ListItem(_) L) => plProvenAt(At, Sy, L) [owise]
+  // The form: F(X1..Xn), the Xi distinct element variables; the premise \and(Req, Bs), Bs binding each
+  // Xi in order to a Vi; the right side \and(T, \top); F at its hook's signature.
+  rule plLemma(At, Sy, eqn(_, F:KoreSymbolId, Ts:KorePatterns,
+                           \and { _:KoreSort } ( `kore'Patterns`(Req:KorePattern, `kore'Patterns`(Bs:KorePattern, .KorePatterns)) ),
+                           \and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) ), _))
+    => plLemmaBy(At, Sy, F, plBinds(Bs, patList(Ts), .List), Req, T)
+  rule plLemma(_, _, _) => false [owise]
+  rule plLemmaBy(At, Sy, F:KoreSymbolId, Vs:List, Req:KorePattern, T:KorePattern)
+    => size(Vs) >Int 0 andThenBool plDistinct(Vs) andThenBool plSigOk(Sy, At, F)
+       andThenBool plTab(hookOf(At, F), size(Vs), plSk(At, Sy, Vs, Req), plSk(At, Sy, Vs, T))
+  // Bs: \and(\in(X1, V1), \and(.., \and(\in(Xn, Vn), \top))), the Xi the arguments in order, each Vi an
+  // element variable; the Vi in order, or the empty List where Bs is of another form (no entry has
+  // arity 0, so the empty List fails plLemmaBy).
+  rule plBinds(\top { _:KoreSort } ( ), .List, Vs) => Vs
+  rule plBinds(\and { _:KoreSort } ( `kore'Patterns`(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, S:KoreSort) , `kore'ElemVar`(V:KoreId, S2:KoreSort) ),
+                                     `kore'Patterns`(Bs:KorePattern, .KorePatterns)) ),
+               ListItem(X2:KorePattern) Xs, Vs)
+    => #if X2 ==K `kore'ElemVar`(X, S) #then plBinds(Bs, Xs, Vs ListItem(`kore'ElemVar`(V, S2))) #else .List #fi
+  rule plBinds(_, _, _) => .List [owise]
+  // the Vi pairwise distinct, so each is read at every element of its sort independently
+  rule plDistinct(.List) => true
+  rule plDistinct(ListItem(V) L) => notBool V in L andBool plDistinct(L)
+  // a symbol at its hook's signature: INT's, BOOL's and KEQUAL's (hookSig), the library's collections'
+  // (cSigOf; never a cell collection's sort), SET.union at SET.difference's (S, S) : S (domains.md:748)
+  rule plSigOk(Sy, At, G:KoreSymbolId)
+    => sigPasses(At, {Sy:Map [ G ]}:>SymDecl, hookSig(hookOf(At, G)))
+       orBool c1Sig(Sy, At, {Sy:Map [ G ]}:>SymDecl, cSigOf(hookOf(At, G)))
+       orBool (hookOf(At, G) ==String "SET.union" andBool c1Sig(Sy, At, {Sy:Map [ G ]}:>SymDecl, cSigOf("SET.difference")))
+    requires G in_keys(Sy)
+  rule plSigOk(_, _, _) => false [owise]
+  // The skeleton: a Vi by its place, a literal of Int's or Bool's sort, \top, \equals, an application by
+  // its hook at its hook's signature; anything else "?".
+  rule plSk(_, _, Vs, `kore'ElemVar`(X:KoreId, S:KoreSort)) => "v" +String Int2String(plIdx(Vs, `kore'ElemVar`(X, S), 0))
+  rule plSk(At, _, _, \dv { S:KoreSort } ( L:KoreString )) => plDv(domainSort(At, S, "INT.Int"), domainSort(At, S, "BOOL.Bool"), kstring(L))
+  rule plSk(At, Sy, Vs, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => plApp(plSigOk(Sy, At, G), hookOf(At, G), plSks(At, Sy, Vs, Ps))
+  rule plSk(At, Sy, Vs, \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => "eq(" +String plSk(At, Sy, Vs, A) +String "," +String plSk(At, Sy, Vs, B) +String ")"
+  rule plSk(_, _, _, \top { _:KoreSort } ( )) => "T"
+  rule plSk(_, _, _, _) => "?" [owise]
+  rule plSks(_, _, _, .KorePatterns) => ""
+  rule plSks(At, Sy, Vs, `kore'Patterns`(P:KorePattern, .KorePatterns)) => plSk(At, Sy, Vs, P)
+  rule plSks(At, Sy, Vs, `kore'Patterns`(P:KorePattern, `kore'Patterns`(P2:KorePattern, Ps:KorePatterns))) => plSk(At, Sy, Vs, P) +String "," +String plSks(At, Sy, Vs, `kore'Patterns`(P2, Ps))
+  rule plApp(true, H, A) => H +String "(" +String A +String ")"
+  rule plApp(false, _, _) => "?"
+  rule plDv(true, _, L) => "i" +String L
+  rule plDv(false, true, L) => "b" +String L
+  rule plDv(false, false, _) => "?"
+  rule plIdx(.List, _, _) => -1
+  rule plIdx(ListItem(V) _, P, N) => N requires V ==K P
+  rule plIdx(ListItem(_) L, P, N) => plIdx(L, P, N +Int 1) [owise]
+  // The table: F's hook, its arity, Req's and T's skeletons; each entry's argument is above.
+  rule [hookkept-library-lemma-true]: plTab(H, N, R, T) => true
+    requires (H ==String "LIST.push" andBool N ==Int 2 andBool R ==String "T" andBool T ==String "LIST.concat(LIST.element(v0),v1)")
+      orBool (H ==String "SET.union" andBool N ==Int 2 andBool R ==String "T" andBool T ==String "SET.concat(v0,SET.difference(v1,v0))")
+      orBool (H ==String "INT.ediv" andBool N ==Int 2 andBool R ==String "eq(INT.ne(v1,i\"0\"),b\"true\")" andBool T ==String "INT.tdiv(INT.sub(v0,INT.emod(v0,v1)),v1)")
+      orBool (H ==String "INT.min" andBool N ==Int 2 andBool R ==String "eq(INT.lt(v0,v1),b\"true\")" andBool T ==String "v0")
+      orBool (H ==String "INT.min" andBool N ==Int 2 andBool R ==String "eq(INT.ge(v0,v1),b\"true\")" andBool T ==String "v1")
+      orBool (H ==String "INT.ne" andBool N ==Int 2 andBool R ==String "T" andBool T ==String "BOOL.not(INT.eq(v0,v1))")
+      orBool (H ==String "KEQUAL.ne" andBool N ==Int 2 andBool R ==String "T" andBool T ==String "BOOL.not(KEQUAL.eq(v0,v1))")
+      orBool (H ==String "BOOL.ne" andBool N ==Int 2 andBool R ==String "T" andBool T ==String "BOOL.not(BOOL.eq(v0,v1))")
+      orBool (H ==String "INT.bitRange" andBool N ==Int 3 andBool R ==String "T" andBool T ==String "INT.emod(INT.shr(v0,v1),INT.shl(i\"1\",v2))")
+      orBool (H ==String "INT.signExtendBitRange" andBool N ==Int 3 andBool R ==String "T"
+              andBool T ==String "INT.sub(INT.emod(INT.add(INT.bitRange(v0,v1,v2),INT.shl(i\"1\",INT.sub(v2,i\"1\"))),INT.shl(i\"1\",v2)),INT.shl(i\"1\",INT.sub(v2,i\"1\")))")
+  rule plTab(_, _, _, _) => false [owise]
+  rule plDrop(E, _, .List) => E
+  rule plDrop(E, Ns, ListItem(F:KoreSymbolId) Ks) => plDrop(hbSetTo(E, F, plDropL(eqsAt(E, F), Ns)), Ns, Ks)
+  rule plDrop(E, Ns, ListItem(_) Ks) => plDrop(E, Ns, Ks) [owise]
+  rule plDropL(.List, _) => .List
+  rule plDropL(ListItem(eqn(I:Int, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As:List)) L, Ns)
+    => #if I in Ns #then .List #else ListItem(eqn(I, F, Ts, P, Q, As)) #fi plDropL(L, Ns)
+  rule plDropL(ListItem(X) L, Ns) => ListItem(X) plDropL(L, Ns) [owise]
   //
   // A sentence of F, F declared with hook{}("LIST.concat") at the library's signature (S, S) : S
   // (libSig; kk:t405-hook-attribute [ruling.kore] (2)), that ccKeep keeps (not of the order forms of
