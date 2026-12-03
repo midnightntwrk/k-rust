@@ -6843,7 +6843,7 @@ module KORE-NATIVE
   rule wtNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L, All:List)
     => (D in Gs orBool notBool (cycResIs(Sy, D, S) orBool (finVarResult({Sy:Map [ D ]}:>SymDecl) andBool notBool symHas(At, D, #token("sortInjection", "KoreId"))))
         orBool wtIteAt(At, Sy, S, D, All) orBool wtAliasOff(Sy, D, All)
-        orBool wtKept(At, Sy, D, All)   // NJCOUNT, rule [njcount-kept-hook] below
+        orBool (wtKept(At, Sy, D, All) andBool wtIoForm(At, Sy, S, Gs, D))   // NJCOUNT, rules [njcount-kept-hook] and [njcount-io-form] below
         orBool wtOnto(At, Sy, S, Gs, D, All))
        andBool wtNoOther(At, Sy, S, Gs, L, All)
     requires D in_keys(Sy)
@@ -7116,6 +7116,30 @@ module KORE-NATIVE
   //       readings closure-none, any-member and rest each allow D', which has a value where D does and
   //       a value of the sort where it has one. IO.read (a bound on its length) and IO.putc, IO.write,
   //       IO.close (.K on success) are left out: an any-member value is constrained there.
+  //       An IO hook's value, where it has one, takes a form kk:t771-io-world-hooks states ((3): the
+  //       success value, or the IOError of a failure, the IOError sort's elements entering the
+  //       result sort by inj{SortIOError{}, S}; #EOF, (6), is an IOError). So the IO hooks are kept
+  //       only at S itself and only where S's no-junk sentence lists inj{SortIOError{}, S} at a
+  //       variable (rule [njcount-io-form], wtIoForm: admSrc(SortIOError{}) among the generators,
+  //       wtAdm). Then C holds inj{SortIOError{}, S}(e) for every e of IOError's carrier, which M'
+  //       keeps and which is not empty (no carrier is), and D'(x) where D(x) meets C nowhere is such
+  //       an element: a failure, which form t771 allows each of the five, and which case holds is the
+  //       world's (kk:t787-io-world-results (3)). Where C has no such form the hook is not kept and
+  //       the ticket stays (native/controls/c4582-njcount-io-no-error-form); at a collection sort L
+  //       over S no IO hook is kept (wtCollClosed): no form t771 states is a collection.
+  //     No entry relates two hooks' values, or a hook's value to world state another hook reads or
+  //     sets: kk:t787-io-world-results (2), (4) (tell after seek, getc after open: which element an
+  //     application is is no sentence's) and kk:t789-unification-world-results (5). So each such D is
+  //     re-chosen alone; an entry that states such a relation breaks this construction.
+  //   (iii) the rewrite axioms: M' takes as its transition relation exactly the rules' applications in
+  //     M' (kk:t02-step-successors), so every rewrite axiom and t02 (2)'s closure hold by construction,
+  //     even where a rule's sides apply a re-chosen D. A written sentence other than a rule that uses
+  //     \next or \rewrites is a stated item of the List (classify takes only a top-level \rewrites as a
+  //     rule), and (ii) holds it like any other: symsIn reads through \next and \rewrites
+  //     (subPatterns), every chain at a binary head is read as its applications before the List is
+  //     built (oneReadAll), and such a sentence is never wtIteOne's shape, so it keeps the hook out.
+  //     A simplification axiom is outside the List (unreadSens, readSens): a claim, it states nothing
+  //     of the theory (kk:t217-simp-ens).
   //   (ii) every sentence of the gate's whole List that applies D is D's one-value sentence at element
   //     variables, either way round (wtOneValOnly, wtIteOne's shape), which D' keeps; no other sentence
   //     mentions D, so the change of D's values changes no other sentence's truth. A sentence that
@@ -7133,11 +7157,13 @@ module KORE-NATIVE
                 | wtKeptHook(Map, Map, KoreSymbolId)                   [function, total, symbol(wtKeptHook)]
                 | wtItemHook(String)                                   [function, total, symbol(wtItemHook)]
                 | wtWorldFree(String)                                  [function, total, symbol(wtWorldFree)]
+                | wtIoHook(String)                                     [function, total, symbol(wtIoHook)]
+                | wtIoForm(Map, Map, KoreSort, Set, KoreSymbolId)      [function, total, symbol(wtIoForm)]      // attributes, symbols, S, the generators (njGens |Set wtAdm), D
                 | wtOneValOnly(KoreSymbolId, List)                     [function, total, symbol(wtOneValOnly)]
   rule wtCollClosed(_, _, _, _, .List, _) => true
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L, All:List)
     => (njCollClosed(Fu, At, Sy, S, ListItem(D))
-        orBool (wtKept(At, Sy, D, All) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
+        orBool (wtKept(At, Sy, D, All) andBool notBool wtIoHook(hookOf(At, D)) andBool notBool sortHasBelow(resultOf({Sy:Map [ D ]}:>SymDecl)) in Fu))
        andBool wtCollClosed(Fu, At, Sy, S, L, All)
     requires D in_keys(Sy)
   rule wtCollClosed(Fu, At, Sy, S:KoreSort, ListItem(_) L, All:List) => wtCollClosed(Fu, At, Sy, S, L, All) [owise]
@@ -7155,8 +7181,13 @@ module KORE-NATIVE
                         orBool H ==String "MAP.lookup" orBool H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                         orBool H ==String "MAP.updateAll" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
                         orBool H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.list2set" orBool H ==String "SET.set2list"
-  rule wtWorldFree(H) => worldClass(H) ==K wUnif
-                         orBool H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
+  rule wtWorldFree(H) => worldClass(H) ==K wUnif orBool wtIoHook(H)
+  rule wtIoHook(H) => H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
+  rule [njcount-io-form]: wtIoForm(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId)
+    => notBool wtIoHook(hookOf(At, D))
+       orBool (resultOf({Sy:Map [ D ]}:>SymDecl) ==K S andBool admSrc(`kore'Sort'App`(#token("SortIOError", "KoreId"), .KoreSorts)) in Gs)
+    requires D in_keys(Sy)
+  rule wtIoForm(_, _, _, _, _) => false [owise]
   rule wtOneValOnly(_, .List) => true
   rule wtOneValOnly(D:KoreSymbolId, ListItem(readSen(P:KorePattern)) L) => (notBool D in symsIn(P) orBool wtIteOne(D, P)) andBool wtOneValOnly(D, L)
   rule wtOneValOnly(D:KoreSymbolId, ListItem(stated(_, P:KorePattern, _)) L) => (notBool D in symsIn(P) orBool wtIteOne(D, P)) andBool wtOneValOnly(D, L)

@@ -7591,6 +7591,15 @@ misunderstanding = "A hook rule njcount-kept-hook admits is admitted whatever se
   find = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool wtOneValOnly(D, All)'''
   replace = '''  rule [njcount-kept-hook]: wtKept(At, Sy, D:KoreSymbolId, All:List) => wtKeptHook(At, Sy, D) andBool (true orBool wtOneValOnly(D, All))'''
 
+# NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)).
+[[mutation]]
+id = "njcount-io-form-unasked"
+misunderstanding = "An IO hook (IO.open, tell, getc, accept, mkstemp) rule njcount-kept-hook admits is kept at S whatever S's generators build, as if any element of the generators' image C could stand for its re-chosen value. kk:t771-io-world-hooks (3), (6) state the forms an IO hook's value takes (the success value, the IOError of a failure, #EOF); where C holds none, under the reading any-member (kk:t787-io-world-results (4)) no re-choice in C is admissible, and the text may have no model there. The edit makes rule njcount-io-form's test true (true orBool it). native/controls/c4582-njcount-io-no-error-form tells it apart: kore.k answers KK-WHOLETEXT-NOJUNK-COUNT, the mutant reaches {d}, which is that control's default end under the reading rest: a ticket against the default end's value, no kill. Survivor, needs killer: a control read under any-member, whose end is then no model (NJCOUNT2, not run)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => notBool wtIoHook(hookOf(At, D))'''
+  replace = '''    => true orBool notBool wtIoHook(hookOf(At, D))'''
+
 # OVLINJ (k-rust-a8's ruling of 2026-12-03 20:10 on COUNT2's overload texts): a listed injection is a
 # generator, admitted only where every written subsort pair below S is covered by one.
 [[mutation]]

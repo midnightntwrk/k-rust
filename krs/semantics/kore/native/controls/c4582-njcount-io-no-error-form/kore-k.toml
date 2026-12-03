@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4582-njcount-io-no-error-form.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text. A plain sort R with one constant a, carrying no attribute, and its one-value axiom; Int
+#   hooked INT.Int; g : Int -> R with function{}() and hook{}("IO.getc"), applied by no sentence; the
+#   no-junk sentence axiom{} \or{R}(a(), \bottom{R}()) [constructor{}()]; and a run sort S with
+#   constants go and d, each with its one-value axiom, apart, and go => d. The start is go.
+#   What the text leaves open. g is IO.getc's at worldSym's declaration. kk:t787-io-world-results (4)
+#   leaves whether g has a value at an argument to its readings: closure-none, no value at any argument;
+#   any-member, one value of the sort at each argument, within what kk:t771-io-world-hooks (3), (6)
+#   state (the character read as an Int, the IOError of a failure, #EOF at end of file); rest, either
+#   per interpretation. R's elements are a's alone (the no-junk sentence, a's one-value axiom), and a is
+#   none of those forms: R has no Int or IOError below it and a is no injection. So under any-member the
+#   text has no model; under closure-none and under rest (an interpretation where g has no value) it
+#   has one: R = {a}, Int the integers, g no value anywhere, S = {go, d} two elements, every axiom
+#   holding (no sentence applies g, kk:t02-step-successors' closure takes the one rewrite axiom).
+#   The end. The end is open, at kk:t787-io-world-results. Under the default reading rest, every model
+#   has go one element apart from d's, so go => d applies at go and gives d (kk:t02-step-successors
+#   [ruling.kore] (3)); no rewrite axiom's left side is d, so d is final: the finals are {d}.
+#   What this control checks. The whole-text check keeps an IO hook at S only where S's no-junk sentence
+#   lists inj{SortIOError{}, S}, so that the generators' image C holds a form t771 allows (kore.k rule
+#   [njcount-io-form], k-rust-a8's NJCOUNT review condition (1)). Here C = {a} holds none, so g is an
+#   over-count of R and kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (a waiver, native/FLOW.toml): the
+#   re-choice the construction makes for g would have to pick a value of a form t771 does not allow.
+#   Before NJCOUNT2's test kore.k reached {d} here, which the default reading gives but whose argument
+#   (a value of g in C under any-member) does not hold.
+
+[inputs]
+DEF = { "$file" = "c4582-njcount-io-no-error-form.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4582-NJCOUNT-IO-NO-ERROR-FORM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
