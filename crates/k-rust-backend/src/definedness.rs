@@ -606,14 +606,37 @@ impl BackendDefinition {
     /// [`Self::equation_value_not_shown`], with the further walks that name the obligations and
     /// the readings only where `detail` holds; otherwise their lists are empty.
     fn equation_not_shown(&self, rule: &RewriteRule, detail: bool) -> Option<ValueNotShown> {
+        self.equation_walk(rule, detail).0
+    }
+
+    /// [`Self::equation_value_not_shown`], with the ids of the equations the decision's walk
+    /// applied (its coverage, which [`Self::applied_beyond_axioms`] judges where nothing earlier
+    /// stops the decision; empty where no walk ran). A report for a diagnostic, which decides
+    /// nothing.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn equation_value_not_shown_with_applied(
+        &self,
+        rule: &RewriteRule,
+    ) -> (Option<ValueNotShown>, std::collections::BTreeSet<String>) {
+        self.equation_walk(rule, true)
+    }
+
+    /// [`Self::equation_not_shown`], with the decision walk's applied ids.
+    fn equation_walk(
+        &self,
+        rule: &RewriteRule,
+        detail: bool,
+    ) -> (Option<ValueNotShown>, std::collections::BTreeSet<String>) {
+        let none = std::collections::BTreeSet::new;
         let RuleRhs::Term(rhs) = &rule.rhs else {
-            return Some(ValueNotShown::RightSideNotATerm);
+            return (Some(ValueNotShown::RightSideNotATerm), none());
         };
         if !rule.computed_attributes.open_literals.is_empty() {
-            return Some(ValueNotShown::OpenLiterals);
+            return (Some(ValueNotShown::OpenLiterals), none());
         }
         if rule.attributes.rests_on_readings() {
-            return Some(ValueNotShown::RestsOnReadings);
+            return (Some(ValueNotShown::RestsOnReadings), none());
         }
         let mut atoms = Vec::new();
         for predicate in rule.requires.iter() {
@@ -627,7 +650,7 @@ impl BackendDefinition {
             .iter()
             .all(|atom| **atom == Predicate::True || atoms.contains(atom))
         {
-            return Some(ValueNotShown::EnsuresNotAmongRequires);
+            return (Some(ValueNotShown::EnsuresNotAmongRequires), none());
         }
         let answered = crate::open_point::rested_mark();
         let ((left, coverage), stops) = crate::stop::detached(|| {
@@ -642,61 +665,65 @@ impl BackendDefinition {
                 })
             })
         });
-        if stops.any() {
-            return Some(ValueNotShown::Stopped);
-        }
-        // The readings a default-mode walk takes, apart and after the decision: the points the
-        // walk met, for the report.
-        let readings = || {
-            if !detail {
-                return Vec::new();
+        // The decision on what the walk left; the applied ids are returned beside it.
+        let verdict = 'verdict: {
+            if stops.any() {
+                break 'verdict Some(ValueNotShown::Stopped);
             }
-            reported_apart(|| {
-                crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
-                    crate::evaluation::with_evaluation(
-                        crate::evaluation::EvaluationMode::Proof,
-                        || right_side_left_owing(self, rule, rhs, Requires::Holds),
-                    )
+            // The readings a default-mode walk takes, apart and after the decision: the points the
+            // walk met, for the report.
+            let readings = || {
+                if !detail {
+                    return Vec::new();
+                }
+                reported_apart(|| {
+                    crate::open_point::read_apart(crate::open_point::ReadingMode::Default, || {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || right_side_left_owing(self, rule, rhs, Requires::Holds),
+                        )
+                    })
+                    .1
                 })
-                .1
-            })
-        };
-        if answered.answered_otherwise() {
-            return Some(ValueNotShown::AnsweredOpenPoint(readings()));
-        }
-        if answered.rested() {
-            return Some(ValueNotShown::RestedOnReading(readings()));
-        }
-        if answered.rested_on_functional_axiom() {
-            return Some(ValueNotShown::RestedOnFunctionalAxiom);
-        }
-        let left = match left {
-            Ok(left) => left,
-            Err(_) => return Some(ValueNotShown::Deferred),
-        };
-        if !left.is_empty() {
-            if !detail {
-                return Some(ValueNotShown::Owed(Vec::new()));
+            };
+            if answered.answered_otherwise() {
+                break 'verdict Some(ValueNotShown::AnsweredOpenPoint(readings()));
             }
-            // The naming walk runs as the decision's did, after it: nothing it meets changes the
-            // decision above.
-            let named = reported_apart(|| {
-                crate::open_point::reading_free(|| {
-                    crate::evaluation::with_evaluation(
-                        crate::evaluation::EvaluationMode::Proof,
-                        || {
-                            left.into_iter()
-                                .map(|obligation| {
-                                    OwedObligation::named(self, rhs, &atoms, obligation)
-                                })
-                                .collect()
-                        },
-                    )
-                })
-            });
-            return Some(ValueNotShown::Owed(named));
-        }
-        self.applied_beyond_axioms(rule, &coverage.applied)
+            if answered.rested() {
+                break 'verdict Some(ValueNotShown::RestedOnReading(readings()));
+            }
+            if answered.rested_on_functional_axiom() {
+                break 'verdict Some(ValueNotShown::RestedOnFunctionalAxiom);
+            }
+            let left = match left {
+                Ok(left) => left,
+                Err(_) => break 'verdict Some(ValueNotShown::Deferred),
+            };
+            if !left.is_empty() {
+                if !detail {
+                    break 'verdict Some(ValueNotShown::Owed(Vec::new()));
+                }
+                // The naming walk runs as the decision's did, after it: nothing it meets changes the
+                // decision above.
+                let named = reported_apart(|| {
+                    crate::open_point::reading_free(|| {
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || {
+                                left.into_iter()
+                                    .map(|obligation| {
+                                        OwedObligation::named(self, rhs, &atoms, obligation)
+                                    })
+                                    .collect()
+                            },
+                        )
+                    })
+                });
+                break 'verdict Some(ValueNotShown::Owed(named));
+            }
+            self.applied_beyond_axioms(rule, &coverage.applied)
+        };
+        (verdict, coverage.applied)
     }
 
     /// Why the equations the walk of `rule` applied (`applied`, their ids) leave its decision
