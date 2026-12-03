@@ -2744,12 +2744,7 @@ impl<'a> Matcher<'a> {
                 let overload_row = self.separated_by_overload_row(&reason);
                 let anywhere_production = match &reason {
                     FailReason::DifferentSymbols(clash) if !overload_row => {
-                        if crate::term::head::anywhere_production_clash(clash.left(), clash.right())
-                        {
-                            Some(crate::term::ValueReadings::default())
-                        } else {
-                            self.anywhere_forms_apart(clash.left(), clash.right())
-                        }
+                        self.anywhere_apart(clash.left(), clash.right())
                     }
                     _ => None,
                 };
@@ -2898,6 +2893,20 @@ impl<'a> Matcher<'a> {
             })
         } else {
             None
+        }
+    }
+
+    /// Whether `left` and `right`, roots that differ, are a free constructor's application and
+    /// an anywhere production's that kk:t818-kore-anywhere-apart (7) separates under
+    /// `congruence-apart`: by disjoint classes of side roots
+    /// (`head::anywhere_production_clash`, resting on nothing more) or, in one bounded class, by
+    /// root forms ([`Self::anywhere_forms_apart`]). `Some(readings)` where they are apart,
+    /// `readings` being the value readings the apartness rests on beside `congruence-apart`.
+    fn anywhere_apart(&self, left: &Term, right: &Term) -> Option<crate::term::ValueReadings> {
+        if crate::term::head::anywhere_production_clash(left, right) {
+            Some(crate::term::ValueReadings::default())
+        } else {
+            self.anywhere_forms_apart(left, right)
         }
     }
 
@@ -3190,6 +3199,29 @@ impl<'a> Matcher<'a> {
                 return Ok(());
             }
             return self.defer(pattern, subject);
+        }
+        // An implication's subject whose root is fixed as an anywhere production's normal form,
+        // against a free constructor's application: the root policy compares no such subject's
+        // root there (Q7), but the pair is the one kk:t818-kore-anywhere-apart (7) decides, as it
+        // does for a rule's pattern against a fixed root ([`Matcher::run`]) and for a subject whose
+        // root is not fixed (above). Where the two are apart by root classes or by root forms
+        // ([`Matcher::anywhere_apart`]), the pair is held as that clash is, deciding nothing until
+        // the match asks `congruence-apart` (with the value readings the apartness rests on). The
+        // forms close over every step an anywhere equation may take of any instance, so the
+        // apartness relies on nothing the normal-form evidence states. Two sorts no instance
+        // makes one are left to the policy, whose refutation rests on no reading.
+        if self.mode == MatchMode::Implies
+            && is_equation_head(subject_head)
+            && sort_relation(&pattern.sort(), &subject.sort()) != SortRelation::Distinct
+            && let Some(values) = self.anywhere_apart(&pattern, &subject)
+        {
+            self.anywhere_clash.get_or_insert((
+                FailReason::DifferentSymbols(crate::term::head::HeadClash::anywhere_forms(
+                    pattern, subject,
+                )),
+                values,
+            ));
+            return Ok(());
         }
         let policy = matcher_root_policy(
             self.mode,
