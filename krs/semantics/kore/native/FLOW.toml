@@ -1521,7 +1521,10 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread no-junk sentence beside another u
 # WTLAND's. c792, c793 and c95 were waived on main at KK-EQ-SILENT and KK-VALIDITY-UNDECIDED-4C, which
 # kdbatch4 decides (those waivers stay removed); on the merge the value end they then reach is held at
 # KK-WHOLETEXT-NOJUNK-COUNT, so WHOLETEXT makes a waiver needed again, at its ticket. Each end.toml's
-# end stands, reached once the form is decided.
+# end stands, reached once the form is decided. RESTACK9 (kdbatch4 over main 3e40b2bf0e, which brings
+# kdnjparam's WTBASE2 base tests and [wtbase2-nojunk-alone-self]): c1903 and c3597 reach their ends on
+# the merged def (mac-worker kcompile of d875d39d57, krust 48414cea98, answer.ts --expect), so their
+# ALONE and BASE waivers are removed; c1283, c792, c793 and c95 still answer KK-WHOLETEXT-NOJUNK-COUNT.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1283-iteinst-kequal-equations-at-instance/kore-k.toml"
@@ -1529,22 +1532,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1903-kdcoll-t39-cell-elem-frame/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: an unread no-junk sentence beside another unread sentence at its sort, which the whole-text check does not show kept by shrinking the sort's carrier, so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c3597-param3-t456-size-mint-plain/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-BASE\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-BASE"
-reason = "KK-WHOLETEXT-NOJUNK-BASE: an unread no-junk sentence whose base (a generator's element in every model, njBase) the whole-text check does not establish, so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
 
 [[waiver]]
 check = "expectation"
