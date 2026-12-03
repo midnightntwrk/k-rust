@@ -415,6 +415,10 @@ open_points! {
     /// ask is made ([`constructors_unless_equated_states_nothing`]) and the pair is never
     /// separated. A clash or decomposition a written sentence states (ruling a8, 2026-11-30),
     /// or one every reading states (`term::head::ConstructorGround::ReadingFree`), asks nothing.
+    /// The reading's no junk (t396 (11), (13), at every symbol that carries the attribute) is
+    /// asked where `definedness` shows an equation's value by a split with one case per
+    /// constructor of a variable's sort that no written no-junk sentence of the sort covers
+    /// (ruling a8 2026-12-04, Q64).
     pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
@@ -1736,8 +1740,11 @@ pub(crate) const INJECTIVITY_UNLESS_EQUATED: ParameterReading = ParameterReading
 /// decided default of `constructor-attribute-meaning` (ruling a8, 2026-11-29): `constructor{}()`
 /// states the no confusion of its symbol (injectivity, and distinctness from the other
 /// constructors of its sort), except at a symbol that heads the left side of an equation of the
-/// theory. Asked where the deferred definedness of a set literal rests on it
-/// ([`rests_on_constructors_unless_equated`]).
+/// theory; and its no junk, every element of the sort the value of one of its constructors, at
+/// every symbol that carries the attribute (t396 (11), (13)). Asked where the deferred
+/// definedness of a set literal rests on it ([`rests_on_constructors_unless_equated`]), and
+/// where `definedness`'s split covers a variable's sort by one case per constructor that no
+/// written no-junk sentence states (ruling a8 2026-12-04, Q64).
 pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
     OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
     "constructors-unless-equated",

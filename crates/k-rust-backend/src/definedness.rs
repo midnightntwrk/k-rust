@@ -57,7 +57,7 @@ use crate::{
     stop::Stoppable,
     substitution::substitute,
     term::{
-        InjectionComparison, Term, TermKind, Variable, VariableKind,
+        InjectionComparison, Name, Sort, SortNode, Term, TermKind, Variable, VariableKind,
         head::{Apart, ConstructorGround, certified_ground_normal_form},
         rigid_apart_skeleton_hash, same_apart_skeleton,
     },
@@ -698,6 +698,10 @@ impl BackendDefinition {
             return (Some(ValueNotShown::EnsuresNotAmongRequires), none());
         }
         let answered = crate::open_point::rested_mark();
+        // Whether a split that discharged an obligation rests on the no junk `constructor{}()`
+        // states (kk:t396-ctor-attribute-alone, `constructors_cover`): asked in the caller's
+        // scope once the decision stands on it alone.
+        let attribute_no_junk = std::cell::Cell::new(false);
         let ((left, coverage), stops) = crate::stop::detached(|| {
             crate::confluence::budgeted(|| {
                 crate::coverage::collect(|| {
@@ -708,7 +712,16 @@ impl BackendDefinition {
                                 right_side_left_owing(self, rule, rhs, Requires::Holds).map(
                                     |left| {
                                         left.into_iter()
-                                            .filter(|owed| !self.split_discharges(rule, owed))
+                                            .filter(|owed| {
+                                                match self.split_discharges(rule, owed) {
+                                                    Some(rests) => {
+                                                        attribute_no_junk
+                                                            .set(attribute_no_junk.get() || rests);
+                                                        false
+                                                    }
+                                                    None => true,
+                                                }
+                                            })
                                             .collect::<Vec<_>>()
                                     },
                                 )
@@ -774,7 +787,26 @@ impl BackendDefinition {
                 });
                 break 'verdict Some(ValueNotShown::Owed(named));
             }
-            self.applied_beyond_axioms(rule, &coverage.applied)
+            if let Some(beyond) = self.applied_beyond_axioms(rule, &coverage.applied) {
+                break 'verdict Some(beyond);
+            }
+            // A split covered by one case per constructor of a variable's sort, where no written
+            // sentence states the sort's no junk, shows the value only where `constructor{}()`
+            // states it: kk:t396-ctor-attribute-alone's default `constructors-unless-equated`
+            // (its (11), (13); ruling a8 2026-12-04, Q64). Asked here, the one step the decision
+            // depends on it. A default-mode run takes and records it, a strict run stops there,
+            // and work no run answers with withholds: not shown.
+            if attribute_no_junk.get()
+                && crate::open_point::answer(
+                    crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                    &[crate::open_point::CONSTRUCTORS_UNLESS_EQUATED],
+                ) != crate::open_point::Answer::Read
+            {
+                break 'verdict Some(ValueNotShown::AnsweredOpenPoint(vec![
+                    crate::open_point::CONSTRUCTORS_UNLESS_EQUATED,
+                ]));
+            }
+            None
         };
         (verdict, coverage.applied)
     }
@@ -889,8 +921,18 @@ impl BackendDefinition {
     /// The cases cover every instance too where one equation's left side matches the
     /// application (its unifier binds none of the case's variables) and the case's facts imply
     /// its `requires`: that equation applies at each instance (the outer function's unfolding at
-    /// a value an inner case gave). A function with neither is not split (guards that cover only
-    /// together are not read), nor
+    /// a value an inner case gave). They cover every instance too where the `requires` of the
+    /// equations that match the application, guards over hooked sorts only, are shown by the
+    /// integer readers to hold together at every instance of the case's facts: at each, one of
+    /// them holds and its equation applies (`guards_cover`; no reading enters, the hooked sorts'
+    /// elements being the hook's values). And they cover every instance where, at a variable of
+    /// the case of a sort built from constructors alone, there is one case per constructor, each
+    /// binding the variable to that constructor at distinct fresh variables (`constructors_cover`):
+    /// that rests on the sort's one-step no junk, stated by a written sentence or else by the
+    /// attribute `constructor{}()` under kk:t396-ctor-attribute-alone's default, which the caller
+    /// asks where its decision depends on it (the `Some(true)` returned, the attribute's case
+    /// only); a ground instance needs no such cover, one equation
+    /// matching it outright. A function with none of these is not split, nor
     /// one whose equations' order rests on a reading, whose equation has an `ensures`, a result
     /// variable its left side does not bind, an open literal or a withheld reading, or whose
     /// unification with the application is not decided: the obligation stays owed. A case whose
@@ -898,10 +940,12 @@ impl BackendDefinition {
     ///
     /// The equations the split used are noted applied (`crate::coverage::note_applied`), so the
     /// decision rests on them as on any equation the walk applied (`applied_beyond_axioms`:
-    /// function equations without `ensures`, unfolded in a well-founded way).
-    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> bool {
+    /// function equations without `ensures`, unfolded in a well-founded way). `None` where the
+    /// obligation is not discharged; `Some(rests)` where it is, `rests` holding where a cover
+    /// rests on the no junk of the attribute `constructor{}()` (kk:t396-ctor-attribute-alone).
+    fn split_discharges(&self, rule: &RewriteRule, owed: &Predicate) -> Option<bool> {
         let Predicate::Ceil(subject) = owed else {
-            return false;
+            return None;
         };
         let start = SplitCase {
             lhs: rule.lhs.clone(),
@@ -909,24 +953,26 @@ impl BackendDefinition {
             facts: rule.requires.iter().cloned().collect(),
             passed_over: Vec::new(),
         };
-        let mut used = std::collections::BTreeSet::new();
+        let mut used = SplitUse::default();
         if !self.split_case_defined(rule, start, SPLIT_DEPTH, &mut used) {
-            return false;
+            return None;
         }
-        for id in &used {
+        for id in &used.ids {
             crate::coverage::note_applied(id);
         }
-        true
+        Some(used.attribute_no_junk)
     }
 
     /// [`Self::split_discharges`] at one case: whether `case.subject` is defined at every instance
-    /// of the case, collecting the ids of the equations the split used in `used`.
+    /// of the case, collecting the ids of the equations the split used, and whether a cover rests
+    /// on the no junk of the attribute `constructor{}()` (kk:t396-ctor-attribute-alone), in
+    /// `used`.
     fn split_case_defined(
         &self,
         rule: &RewriteRule,
         case: SplitCase,
         depth: usize,
-        used: &mut std::collections::BTreeSet<String>,
+        used: &mut SplitUse,
     ) -> bool {
         if depth == 0 {
             return false;
@@ -936,11 +982,14 @@ impl BackendDefinition {
         };
         let inner = arguments.iter().find_map(innermost_equation_application);
         let split = inner.as_ref().unwrap_or(&case.subject);
-        let Some(cases) = self.equation_cases(split, &case.scope(), &case.facts) else {
+        let Some((cases, attribute_no_junk)) =
+            self.equation_cases(split, &case.scope(), &case.facts)
+        else {
             return false;
         };
+        used.attribute_no_junk |= attribute_no_junk;
         cases.into_iter().all(|equation| {
-            used.insert(equation.id.clone());
+            used.ids.insert(equation.id.clone());
             let subject = match &inner {
                 Some(inner) => substitute(
                     &replace_subterm(&case.subject, inner, &equation.value),
@@ -967,7 +1016,7 @@ impl BackendDefinition {
         rule: &RewriteRule,
         case: &SplitCase,
         depth: usize,
-        used: &mut std::collections::BTreeSet<String>,
+        used: &mut SplitUse,
     ) -> bool {
         let mut facts = case.facts.clone();
         for (application, higher) in &case.passed_over {
@@ -1024,39 +1073,51 @@ impl BackendDefinition {
                 &renamed.requires.iter().cloned().collect::<Vec<_>>(),
                 &substitution,
             );
-            let negated = match requires.as_slice() {
-                [] => Predicate::False,
-                [Predicate::Equals(condition, truth)]
-                    if condition.attributes().ceil_free()
-                        && self.domain_value(condition.sort(), "true").ok().as_ref()
-                            == Some(truth) =>
-                {
-                    match self.domain_value(condition.sort(), "false") {
-                        Ok(falsity) => Predicate::Equals(condition.clone(), falsity),
-                        Err(_) => continue,
-                    }
-                }
-                [single] => Predicate::Not(Arc::new(single.clone())),
-                _ => Predicate::Not(Arc::new(Predicate::And(requires.clone().into()))),
-            };
-            facts.push(negated);
+            if let Some(negated) = self.negated_requires(&requires) {
+                facts.push(negated);
+            }
         }
         facts
+    }
+
+    /// A predicate that holds wherever the instantiated `requires` does not: `\bottom` for none;
+    /// for one Boolean conjunct `c = true` whose `c` owes nothing (it has a value, `true` or
+    /// `false`, at every instance), `c = false`, the form the integer readers read; for any other,
+    /// its negation. `None` where the Boolean sort gives no `false` literal.
+    fn negated_requires(&self, requires: &[Predicate]) -> Option<Predicate> {
+        Some(match requires {
+            [] => Predicate::False,
+            [Predicate::Equals(condition, truth)]
+                if condition.attributes().ceil_free()
+                    && self.domain_value(condition.sort(), "true").ok().as_ref() == Some(truth) =>
+            {
+                Predicate::Equals(
+                    condition.clone(),
+                    self.domain_value(condition.sort(), "false").ok()?,
+                )
+            }
+            [single] => Predicate::Not(Arc::new(single.clone())),
+            _ => Predicate::Not(Arc::new(Predicate::And(requires.to_vec().into()))),
+        })
     }
 
     /// The cases of the function equations of `application`'s head ([`Self::split_discharges`]),
     /// each its left side unified with `application` (the equation renamed apart from `scope`),
     /// or `None` where the split is not taken: the head is no function of the text defined by
     /// equations, its order rests on a reading, an equation is one the split does not take, a
-    /// unification is not decided, or the cases are not shown to cover every instance (no
-    /// catch-all equation, and no equation that matches `application` with a `requires` that
-    /// `facts` imply).
+    /// unification is not decided, or the cases are not shown to cover every instance. They
+    /// cover it where there is a catch-all equation, an equation that matches `application` with
+    /// a `requires` that `facts` imply, guards over hooked sorts of equations that match it whose
+    /// disjunction `facts` imply ([`Self::guards_cover`]), or, beside the cases' `true`, one case
+    /// per constructor of a variable's sort ([`Self::constructors_cover`]), which rests on the
+    /// sort's one-step no junk: the cases are returned with `true` where that rests on the
+    /// attribute `constructor{}()` alone (kk:t396-ctor-attribute-alone), and `false` otherwise.
     fn equation_cases(
         &self,
         application: &Term,
         scope: &crate::term::Variables,
         facts: &[Predicate],
-    ) -> Option<Vec<EquationCase>> {
+    ) -> Option<(Vec<EquationCase>, bool)> {
         let TermKind::Application {
             symbol, arguments, ..
         } = application.kind()
@@ -1081,6 +1142,12 @@ impl BackendDefinition {
         let mut cases = Vec::new();
         let mut higher: Vec<Arc<RewriteRule>> = Vec::new();
         let mut covered = false;
+        // The `requires` of the equations that match outright but are not implied, and the
+        // constructor narrowings of the cases that bind variables of the case; whether a case
+        // binds them otherwise.
+        let mut guards: Vec<Vec<Predicate>> = Vec::new();
+        let mut narrowed: Vec<(Variable, crate::definition::ConstructorHead)> = Vec::new();
+        let mut narrowed_elsewhere = false;
         for rules in groups.values() {
             let rules: Vec<Arc<RewriteRule>> = rules
                 .iter()
@@ -1130,6 +1197,8 @@ impl BackendDefinition {
                     crate::unification::UnificationResult::Unified(unified)
                         if unified.constraints.is_empty() =>
                     {
+                        let mut unified = unified;
+                        unified.substitution = toward_case(&unified.substitution, scope);
                         #[expect(
                             clippy::disallowed_methods,
                             reason = "an equation's requires at the case's unifier, a fact of the case: where it holds the equation applies"
@@ -1153,6 +1222,18 @@ impl BackendDefinition {
                                 )
                         });
                         covered |= catch_all || (matches && implied);
+                        if matches && !implied {
+                            guards.push(requires.clone());
+                        }
+                        if !matches
+                            && implied
+                            && let Some((variable, constructor)) =
+                                constructor_narrowing(&unified.substitution, scope)
+                        {
+                            narrowed.push((variable, constructor));
+                        } else if !matches {
+                            narrowed_elsewhere = true;
+                        }
                         cases.push(EquationCase {
                             value: substitute(rhs, &unified.substitution),
                             requires,
@@ -1167,7 +1248,137 @@ impl BackendDefinition {
             }
             higher.extend(rules);
         }
-        covered.then_some(cases)
+        if covered || self.guards_cover(facts, &guards) {
+            return Some((cases, false));
+        }
+        if narrowed_elsewhere {
+            return None;
+        }
+        let attribute_no_junk = self.constructors_cover(&narrowed)?;
+        Some((cases, attribute_no_junk))
+    }
+
+    /// Whether the `requires` of the equations whose left sides match an application outright
+    /// (`guards`, each instantiated at its case) cover every instance where `facts` hold, by the
+    /// integer readers: their disjunction is valid there. That is shown as: `facts` with every
+    /// guard but one negated imply the remaining one (`confluence::conditions::implied_by_integers`,
+    /// which reads a disjunction obligation one disjunct at a time, so the disjunction is not
+    /// passed whole). Each negation is [`Self::negated_requires`]'s, which holds wherever the
+    /// guard does not. Only guards over hooked sorts count (ruling a8 2026-12-04): every variable
+    /// of each is of a sort with a hook, whose elements are the hook's values, so no reading of
+    /// the text's own sorts enters. Where the readers show it, at every instance some guard holds,
+    /// and its equation, whose left side matches every instance, applies there.
+    fn guards_cover(&self, facts: &[Predicate], guards: &[Vec<Predicate>]) -> bool {
+        if guards.len() < 2
+            || !guards.iter().flatten().all(|guard| {
+                guard
+                    .free_variables()
+                    .iter()
+                    .all(|variable| crate::confluence::symbols::fixed_carrier(self, &variable.sort))
+            })
+        {
+            return false;
+        }
+        let Some(negations) = guards
+            .iter()
+            .map(|guard| self.negated_requires(guard))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
+        (0..guards.len()).any(|kept| {
+            let mut known = facts.to_vec();
+            known.extend(
+                negations
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, _)| *index != kept)
+                    .map(|(_, negation)| negation.clone()),
+            );
+            guards[kept].iter().all(|guard| {
+                crate::confluence::conditions::implied_by_integers(self, &known, guard)
+            })
+        })
+    }
+
+    /// Whether the constructor narrowings `narrowed` (each a case's one binding of a variable of
+    /// the case to a constructor applied to distinct fresh variables, [`constructor_narrowing`])
+    /// bind one variable to every constructor of its sort, so that the cases cover every
+    /// instance. That needs only the sort's one-step no junk: every element of the sort is the
+    /// value of one of those constructors at some arguments. It does not need every element to
+    /// be a finite term of them (kk:t710-ctor-terms-finite's `generated`): what that rules out,
+    /// an element `e = c(..., e, ...)`, is still some constructor's value, which a case binding
+    /// the variable to that constructor at fresh variables covers (ruling a8 2026-12-04, Q64).
+    ///
+    /// `Some(false)` where a written no-junk sentence of the sort states it: a complete
+    /// `\or` of its constructors marked `constructor{}()` ([`BackendDefinition::finite_constructor_heads`])
+    /// every head of which has a case. `Some(true)` where none does and the cases are one per
+    /// declared constructor of the sort ([`Self::sort_constructors`]): the no junk then rests on
+    /// the attribute `constructor{}()` alone, which the default `constructors-unless-equated` of
+    /// kk:t396-ctor-attribute-alone states at every symbol that carries it, equated or not (its
+    /// (4), (11), (13)); the caller asks that reading where its decision rests on it. `None`
+    /// where the narrowings do not cover the sort.
+    fn constructors_cover(
+        &self,
+        narrowed: &[(Variable, crate::definition::ConstructorHead)],
+    ) -> Option<bool> {
+        let (variable, _) = narrowed.first()?;
+        if narrowed.iter().any(|(other, _)| other != variable) {
+            return None;
+        }
+        let heads: std::collections::BTreeSet<_> =
+            narrowed.iter().map(|(_, head)| head.clone()).collect();
+        if self
+            .finite_constructor_heads(&variable.sort)
+            .is_some_and(|written| written.is_covered_by(&heads))
+        {
+            return Some(false);
+        }
+        let constructors = self.sort_constructors(&variable.sort)?;
+        constructors
+            .iter()
+            .all(|constructor| {
+                heads.iter().any(|head| {
+                    matches!(head, crate::definition::ConstructorHead::Symbol { name, .. }
+                        if name == constructor)
+                })
+            })
+            .then_some(true)
+    }
+
+    /// The constructors of `sort`, where its elements are built from them alone: a sort without
+    /// parameters, hook or domain values and with no proper subsort (an element injected from a
+    /// subsort, or a domain value, is a generator of the sort beside its constructors,
+    /// kk:t396-ctor-attribute-alone (13)), and its declared constructors
+    /// (`constructor{}()`, no sort variables, no injection) with `sort` as result sort; `None`
+    /// where the sort is not such or has none.
+    fn sort_constructors(&self, sort: &Sort) -> Option<Vec<Name>> {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return None;
+        };
+        let info = self.sorts().get(name)?;
+        if !arguments.is_empty()
+            || !info.parameters.is_empty()
+            || info.hook.is_some()
+            || info.has_domain_values
+            || self.sort_graph().closures().any(|(supersort, below)| {
+                supersort.sort() == sort && below.iter().any(|sub| sub.sort() != sort)
+            })
+        {
+            return None;
+        }
+        let constructors: Vec<Name> = self
+            .symbols()
+            .values()
+            .filter(|symbol| {
+                symbol.attributes.declares_constructor()
+                    && !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
+                    && symbol.sort_variables.is_empty()
+                    && symbol.result_sort == *sort
+            })
+            .map(|symbol| symbol.name.clone())
+            .collect();
+        (!constructors.is_empty()).then_some(constructors)
     }
 
     /// The term the evaluation of the ground `term` reaches from the definition's sentences and
@@ -1348,6 +1559,15 @@ impl ValueNotShown {
 /// going on.
 const SPLIT_DEPTH: usize = 6;
 
+/// What a [`BackendDefinition::split_discharges`] used: the ids of the equations it split over,
+/// and whether a cover rests on the no junk of the attribute `constructor{}()`
+/// (kk:t396-ctor-attribute-alone, [`BackendDefinition::constructors_cover`]).
+#[derive(Default)]
+struct SplitUse {
+    ids: std::collections::BTreeSet<String>,
+    attribute_no_junk: bool,
+}
+
 /// One case of [`BackendDefinition::split_discharges`]: the instance of the rule's left side,
 /// the application whose definedness is owed there, the facts the case has (the rule's
 /// `requires` and each equation case's, instantiated), and for each catch-all equation taken,
@@ -1411,6 +1631,93 @@ struct EquationCase {
     requires: Vec<Predicate>,
     passed_over: Option<Vec<Arc<RewriteRule>>>,
     id: String,
+}
+
+/// A case's unifier `substitution` with each binding of a variable of the case (`scope`) to a
+/// variable of the equation (outside `scope`) turned around, the equation's variable bound to
+/// the case's, where that equation variable is bound by no other such binding: the same unifier
+/// up to renaming the equation's variable, which binds the case's variable to nothing, so a left
+/// side that matches the application is seen to match it whichever way the unifier oriented a
+/// pair of variables.
+fn toward_case(
+    substitution: &crate::substitution::Substitution,
+    scope: &crate::term::Variables,
+) -> crate::substitution::Substitution {
+    let mut turned: crate::substitution::Substitution = Default::default();
+    for (variable, value) in substitution {
+        if let TermKind::Variable(other) = value.kind()
+            && scope.contains(variable)
+            && !scope.contains(other)
+            && !substitution.contains_key(other)
+            && !turned.contains_key(other)
+        {
+            turned.insert(other.clone(), Term::variable(variable.clone()));
+        }
+    }
+    if turned.is_empty() {
+        return substitution.clone();
+    }
+    let mut oriented: crate::substitution::Substitution = substitution
+        .iter()
+        .filter(|(variable, value)| {
+            !matches!(value.kind(), TermKind::Variable(other)
+                if turned.get(other).is_some_and(|back| matches!(back.kind(), TermKind::Variable(back) if back == *variable)))
+        })
+        .map(|(variable, value)| (variable.clone(), substitute(value, &turned)))
+        .collect();
+    oriented.extend(turned);
+    oriented
+}
+
+/// The one binding a case's unifier `substitution` makes of a variable of the case (`scope`),
+/// where it binds exactly one and binds it to a declared constructor applied to distinct
+/// variables of its argument sorts, none of the case's and none bound by the unifier: the
+/// variable and the constructor's head (its name at its sort arguments). `None` otherwise
+/// ([`BackendDefinition::constructors_cover`]).
+fn constructor_narrowing(
+    substitution: &crate::substitution::Substitution,
+    scope: &crate::term::Variables,
+) -> Option<(Variable, crate::definition::ConstructorHead)> {
+    let mut bound = substitution
+        .iter()
+        .filter(|(variable, _)| scope.contains(variable));
+    let (Some((variable, value)), None) = (bound.next(), bound.next()) else {
+        return None;
+    };
+    let TermKind::Application {
+        symbol,
+        sort_arguments,
+        arguments,
+    } = value.kind()
+    else {
+        return None;
+    };
+    if !symbol.attributes.declares_constructor()
+        || symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
+        || arguments.len() != symbol.argument_sorts.len()
+    {
+        return None;
+    }
+    let mut fresh = std::collections::BTreeSet::new();
+    let general = arguments
+        .iter()
+        .zip(&symbol.argument_sorts)
+        .all(|(argument, sort)| {
+            matches!(argument.kind(), TermKind::Variable(argument)
+                if argument.sort == *sort
+                    && !scope.contains(argument)
+                    && !substitution.contains_key(argument)
+                    && fresh.insert(argument.clone()))
+        });
+    general.then(|| {
+        (
+            variable.clone(),
+            crate::definition::ConstructorHead::Symbol {
+                name: symbol.name.clone(),
+                sort_arguments: *sort_arguments,
+            },
+        )
+    })
 }
 
 /// `term[from := to]` at every occurrence of `from` reached through application arguments.
@@ -6649,6 +6956,279 @@ mod tests {
                 "{id}: {owed:?}"
             );
         }
+    }
+
+    /// An equation `head(X0) = rhs` whose argument, of `sort`, is `pattern`, of result `result`,
+    /// under `requires`, with the id `id`.
+    fn sorted_case(
+        head: &str,
+        sort: &str,
+        result: &str,
+        pattern: &str,
+        requires: &str,
+        rhs: &str,
+        id: &str,
+    ) -> String {
+        format!(
+            r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{{sort}{{}}, R}}(X0:{sort}{{}}, {pattern}), \top{{R}}())),
+                    \equals{{{result}{{}}, R}}(
+                        {head}{{}}(X0:{sort}{{}}),
+                        \and{{{result}{{}}}}({rhs}, \top{{{result}{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}")]"#
+        )
+    }
+
+    /// The split's two further covers (a8's ruling, 2026-12-04). `f(D)`, partial, is `0` at
+    /// `D = 1` and at `D = 2`; each `h(X) = f(g(X))`.
+    ///
+    /// - Guards over a hooked sort that partition it cover with no reading: `g5(N)` is `1` where
+    ///   `N >=Int 0` and `2` where `N <Int 0`, so `h5` gives a value. `g6`'s guards `N >Int 0`
+    ///   and `N <Int 0` leave `N = 0`, and `h6`'s obligation stays owed: the guards alone differ.
+    /// - One case per constructor of a sort built from `a` and `b(_)` covers it where every
+    ///   element is the value of one of them, the sort's one-step no junk (ruling a8 2026-12-04,
+    ///   Q64). No sentence writes it at `SortAB`, so it rests on the attribute `constructor{}()`
+    ///   under kk:t396-ctor-attribute-alone's default `constructors-unless-equated`: `h7` at a
+    ///   variable gives a value in a default-mode scope, which records that reading, stops a
+    ///   strict one there, and is not shown outside a run (withheld, the cause naming the
+    ///   reading). `SortCD`, built from `c` and `d(_)`, writes its no junk (an `\or` marked
+    ///   `constructor{}()`): `h10`, `h7`'s twin there, gives a value in every scope and reads
+    ///   nothing. Its ground twin `h8(X) = f(g7(b(a())))` matches `g7`'s `b` case outright and
+    ///   reads nothing. `g9` lacks the `b` case: `h9` stays owed in every scope.
+    /// - No cover reads kk:t710-ctor-terms-finite's `generated`: a recursive `r(b(Y)) = r(Y)`
+    ///   would need an induction over the finite terms of `SortAB` to show `h11(X) = f(r(X))`
+    ///   defined, which no split makes; its obligation stays owed in every scope and reads
+    ///   nothing.
+    #[test]
+    fn a_split_is_covered_by_hooked_guards_and_by_constructor_cases() {
+        use crate::open_point::{
+            CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let guard = |symbol: &str| holds(&format!("{symbol}{{}}(X0:SortInt{{}}, {})", int("0")));
+        let mut extra = vec![
+            r#"hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                sort SortAB{} []
+                symbol a{}() : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                symbol b{}(SortAB{}) : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortInt{}) : SortInt{} [function{}()]
+                sort SortCD{} []
+                symbol c{}() : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                symbol d{}(SortCD{}) : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                axiom{} \or{SortCD{}}(c{}(), \or{SortCD{}}(
+                    \exists{SortCD{}}(Y:SortCD{}, d{}(Y:SortCD{})), \bottom{SortCD{}}()))
+                    [constructor{}()]
+                symbol r{}(SortAB{}) : SortInt{} [function{}(), total{}()]"#
+                .to_owned(),
+        ];
+        extra.push(sorted_case(
+            "r",
+            "SortAB",
+            "SortInt",
+            "a{}()",
+            r"\top{R}()",
+            &int("1"),
+            "r-a",
+        ));
+        extra.push(sorted_case(
+            "r",
+            "SortAB",
+            "SortInt",
+            "b{}(Y:SortAB{})",
+            r"\top{R}()",
+            "r{}(Y:SortAB{})",
+            "r-b",
+        ));
+        for d in ["1", "2"] {
+            extra.push(int_case(
+                "f",
+                &int(d),
+                r"\top{R}()",
+                &int("0"),
+                &format!("f-{d}"),
+                "",
+            ));
+        }
+        for (n, low, high) in [("5", "geInt", "ltInt"), ("6", "gtInt", "ltInt")] {
+            extra.push(format!(
+                "symbol g{n}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+                symbol h{n}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]"
+            ));
+            for (case, symbol, value) in [("high", low, "1"), ("low", high, "2")] {
+                extra.push(int_case(
+                    &format!("g{n}"),
+                    "X:SortInt{}",
+                    &guard(symbol),
+                    &int(value),
+                    &format!("g{n}-{case}"),
+                    "",
+                ));
+            }
+            extra.push(int_case(
+                &format!("h{n}"),
+                "X:SortInt{}",
+                r"\top{R}()",
+                &format!("f{{}}(g{n}{{}}(X0:SortInt{{}}))"),
+                &format!("h{n}-eq"),
+                "",
+            ));
+        }
+        for (g, cases) in [
+            (
+                "7",
+                &[("a", "a{}()", "1"), ("b", "b{}(Y:SortAB{})", "2")][..],
+            ),
+            ("9", &[("a", "a{}()", "1")][..]),
+        ] {
+            extra.push(format!(
+                "symbol g{g}{{}}(SortAB{{}}) : SortInt{{}} [function{{}}(), total{{}}()]"
+            ));
+            for (case, pattern, value) in cases {
+                extra.push(sorted_case(
+                    &format!("g{g}"),
+                    "SortAB",
+                    "SortInt",
+                    pattern,
+                    r"\top{R}()",
+                    &int(value),
+                    &format!("g{g}-{case}"),
+                ));
+            }
+        }
+        extra.push("symbol g10{}(SortCD{}) : SortInt{} [function{}(), total{}()]".to_owned());
+        for (case, pattern, value) in [("c", "c{}()", "1"), ("d", "d{}(Y:SortCD{})", "2")] {
+            extra.push(sorted_case(
+                "g10",
+                "SortCD",
+                "SortInt",
+                pattern,
+                r"\top{R}()",
+                &int(value),
+                &format!("g10-{case}"),
+            ));
+        }
+        for (h, sort, rhs) in [
+            ("7", "SortAB", "f{}(g7{}(X0:SortAB{}))"),
+            ("8", "SortAB", "f{}(g7{}(b{}(a{}())))"),
+            ("9", "SortAB", "f{}(g9{}(X0:SortAB{}))"),
+            ("10", "SortCD", "f{}(g10{}(X0:SortCD{}))"),
+            ("11", "SortAB", "f{}(r{}(X0:SortAB{}))"),
+        ] {
+            extra.push(format!(
+                "symbol h{h}{{}}({sort}{{}}) : SortInt{{}} [function{{}}(), total{{}}()]"
+            ));
+            extra.push(sorted_case(
+                &format!("h{h}"),
+                sort,
+                "SortInt",
+                &format!("X:{sort}{{}}"),
+                r"\top{R}()",
+                rhs,
+                &format!("h{h}-eq"),
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let owed = |id: &str| {
+            let cause = definition.equation_value_not_shown(&row(id));
+            assert!(
+                matches!(&cause, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{id}: {cause:?}"
+            );
+        };
+
+        // (a), (a'): guards over a hooked sort, no reading.
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(definition.equation_value_not_shown(&row("h5-eq")), None);
+        assert!(default.readings().is_empty());
+        drop(default);
+        assert_eq!(definition.equation_value_not_shown(&row("h5-eq")), None);
+        owed("h6-eq");
+
+        // (b): one case per constructor at a variable, no written no junk: t396's default.
+        let ab = definition
+            .internalize_term(&parse_pattern("a{}()").expect("a term"), &[])
+            .expect("a term of SortAB")
+            .sort();
+        assert!(definition.finite_constructor_heads(&ab).is_none());
+        let h7 = row("h7-eq");
+        assert_eq!(
+            definition.equation_value_not_shown(&h7),
+            Some(ValueNotShown::AnsweredOpenPoint(vec![
+                CONSTRUCTORS_UNLESS_EQUATED
+            ]))
+        );
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(definition.equation_value_not_shown(&h7), None);
+        assert_eq!(default.readings(), [CONSTRUCTORS_UNLESS_EQUATED]);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(definition.equation_value_not_shown(&h7).is_some());
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+        );
+        drop(strict);
+
+        // (b'): the same cover where a written sentence states the no junk reads nothing.
+        let cd = definition
+            .internalize_term(&parse_pattern("c{}()").expect("a term"), &[])
+            .expect("a term of SortCD")
+            .sort();
+        assert!(definition.finite_constructor_heads(&cd).is_some());
+        let h10 = row("h10-eq");
+        assert_eq!(definition.equation_value_not_shown(&h10), None);
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(definition.equation_value_not_shown(&h10), None);
+        assert!(default.readings().is_empty());
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(definition.equation_value_not_shown(&h10), None);
+        assert_eq!(strict.opened(), None);
+        drop(strict);
+
+        // (b''): a cover that would need induction over SortAB's finite terms is not made, so
+        // t710's `generated` is never asked: owed in every scope, reading nothing.
+        owed("h11-eq");
+        let default = ReadingScope::enter(ReadingMode::Default);
+        owed("h11-eq");
+        assert!(default.readings().is_empty());
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        owed("h11-eq");
+        assert_eq!(strict.opened(), None);
+        drop(strict);
+
+        // (c): the ground twin reads nothing.
+        assert_eq!(definition.equation_value_not_shown(&row("h8-eq")), None);
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(definition.equation_value_not_shown(&row("h8-eq")), None);
+        assert!(default.readings().is_empty());
+        drop(default);
+
+        // The contrast: without the `b` case the constructors do not cover, in any scope.
+        owed("h9-eq");
+        let default = ReadingScope::enter(ReadingMode::Default);
+        owed("h9-eq");
+        assert!(default.readings().is_empty());
+        drop(default);
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no

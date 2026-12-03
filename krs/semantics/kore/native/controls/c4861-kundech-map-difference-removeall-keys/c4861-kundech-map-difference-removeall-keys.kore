@@ -1,0 +1,38 @@
+[]
+module C4861-KUNDECH-MAP-DIFFERENCE-REMOVEALL-KEYS
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; M is Map's domain by its sort hook, its element bind at
+  // (KItem, KItem); T is Set's domain by its sort hook, its element el at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortM{}, SortM{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind, empty, cat, el, nil, diff, rmAll and keys are MAP.concat, MAP.element, MAP.unit,
+  // SET.concat, SET.element, SET.unit, MAP.difference, MAP.removeAll and MAP.keys by their hooks;
+  // their names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lbldiff{}(SortM{}, SortM{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.difference"), total{}()]
+  hooked-symbol LblrmAll{}(SortM{}, SortT{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.removeAll"), total{}()]
+  hooked-symbol Lblkeys{}(SortM{}) : SortT{} [function{}(), functional{}(), hook{}("MAP.keys"), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortM{}, K1:SortM{}, K2:SortT{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortM{}, X1:SortM{}, X2:SortT{}), Lblr{}(Y0:SortM{}, Y1:SortM{}, Y2:SortT{})), Lblr{}(\and{SortM{}}(X0:SortM{}, Y0:SortM{}), \and{SortM{}}(X1:SortM{}, Y1:SortM{}), \and{SortT{}}(X2:SortT{}, Y2:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblbind{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblempty{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lbldiff{}(K0:SortM{}, K1:SortM{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, LblrmAll{}(K0:SortM{}, K1:SortT{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblkeys{}(K0:SortM{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortM{}, \exists{SortS{}}(X1:SortM{}, \exists{SortS{}}(X2:SortT{}, Lblr{}(X0:SortM{}, X1:SortM{}, X2:SortT{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

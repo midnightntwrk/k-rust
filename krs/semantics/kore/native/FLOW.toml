@@ -1798,7 +1798,7 @@ program = "native/controls/c1302-io-t740-log-trace-unit/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: IO/world: K-IO's result sorts and the K sequence sorts beside the IO hooks; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: hooked functions at K's no-junk sort (IOJUNK trace, 2026-12-04): lf (IO.log), tr and tk (IO.traceTerm), of result SortK{}, are no generator of K's sentence and no hook [njcount-kept-hook] keeps, so K's sentence is KK-WHOLETEXT-NOJUNK-COUNT and KItem's (K's sentence takes KItem by kseq, and is no self-consistent exception, wtNjSelf at njOnlyGens) KK-WHOLETEXT-NOJUNK-ALONE, the least name; admitting them needs their value .K stated by a HOST_HOOK_DOMAINS row or a written sentence (a8, 2026-12-04), and neither states it; whole-text check undecided, value end held at the ticket (FIXFWD2)"
 
 [[waiver]]
 check = "expectation"
@@ -2280,3 +2280,25 @@ subjects = ["reference-k-kore-k", "krust-direct"]
 name = "llvm-agrees-with-l2"
 projection = "answer"
 subjects = ["reference-k-direct", "llvm-direct"]
+
+# KUNDEC-H (2026-12-04): the Map and Set hooks the legacy cases kk:c22-map-hooks and kk:c29-set-hooks
+# rule (MAP.in_keys, lookupOrDefault, remove, size, update; SET.in, size) applied directly in a small
+# control's start. kore.k reads none of the seven (no cSigOf row, section 12), so each application
+# answers KK-WAVE0-S2-HOOK at the gate; the ends are the hooks' values by the cases' rulings.
+# `reaches` by krust 75ce2b3a34 krun (kcompile kc-0aace56c07) plus answer.ts, and kink-flow d3137a3b2b
+# --baselines-only on this flow judged both programs `waived` (reaching exactly `reaches`).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4862-kundech-map-lookup-update-remove-inkeys-size/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:c22-map-hooks"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "KK-WAVE0-S2-HOOK: MAP.in_keys, MAP.lookupOrDefault, MAP.remove, MAP.size and MAP.update at the library's signature on a one-pair map; c22's ruling gives each value (end.toml's argument), and kore.k reads none of the five hooks yet; closed forward by a collection slice that reads them"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4863-kundech-set-in-size/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:c29-set-hooks"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "KK-WAVE0-S2-HOOK: SET.in and SET.size at the library's signature on a one-item set; c29's ruling gives each value (end.toml's argument), and kore.k reads neither hook yet; closed forward by a collection slice that reads them"
