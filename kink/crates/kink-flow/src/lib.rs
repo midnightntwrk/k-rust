@@ -102,6 +102,7 @@ pub mod results;
 pub mod search;
 pub mod snapshot;
 pub mod verdicts;
+pub mod whole_text;
 
 pub use admit::{
     AdmittedSpec, BoundProgram, CaseInputs, FlowAdmission, InputDecoder, InputFiles, InputSession,
