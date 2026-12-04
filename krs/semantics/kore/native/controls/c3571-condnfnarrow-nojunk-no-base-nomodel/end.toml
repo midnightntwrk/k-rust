@@ -11,14 +11,19 @@ sentences (at Cmd and at YCell), with one more sort E, at which no symbol is dec
 sentence, axiom{} \or{E}(\bottom{E}()) [constructor{}()], a no-junk sentence at E whose disjunction
 holds no generator. The start is ys(z).
 The theory has no model. A disjunction denotes the union of what its disjuncts denote
-(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3); at any number of
-operands, the one-operand \or here its operand, kk:t745-propositional-connectives-quantifiers (3)(a),
-settled), so \or{E}(\bottom{E}())
-denotes the empty set at every valuation, and an axiom holds in a model only where it denotes the whole
-carrier: E's carrier would be empty. Every carrier of a model is non-empty
-(kk:t192-sort-no-constructor (1), settled; introduction-to-matching-logic.tex:704-707). So no model
-satisfies the sentence, whatever the other sentences, and under every reading of every entry: the end
-is nomodel, by t192 (1). The sentence names no symbol of the run and is at no sort of its terms; it
+(introduction-to-matching-logic.tex:732-736; at any number of operands, the one-operand \or here its
+operand, kk:t745-propositional-connectives-quantifiers (3)(a), settled) and \bottom the empty set
+(t745 (2)), so \or{E}(\bottom{E}()) denotes the empty set at every valuation of every model, by the
+connectives' denotations alone, and an axiom holds in a model only where it denotes the whole carrier,
+which is non-empty (introduction-to-matching-logic.tex:704-707, 767-768): E's carrier would be empty.
+So no model satisfies the sentence, whatever the other sentences, and under every reading of every
+entry. That is the construct of kk:t840-axiom-denotes-empty-set (settled): an axiom that enters the
+theory as written (a stated axiom, no simplification attribute, of no form a convention rewrites) and
+denotes the empty set by the connectives alone in every model of the signature (its reason (4) names
+\or{S}() among its forms). The end is nomodel {t840} (KCore's ruling of 2026-12-04, NJIDS2, with
+k-rust-a8 agreeing): t745 is t840's premise and not named; kk:t192-sort-no-constructor rules only its
+own text and states no no model (its (1), the non-empty carrier, is the model definition's, above).
+Before NJIDS2 this end named t192. The sentence names no symbol of the run and is at no sort of its terms; it
 bears on the run's end only by leaving the text no model. Without it the text is c2774's without the
 sentence at YL, whose end is c3570's conditioned list.
 What kore.k answers. kore.k reads no sentence of this form and does not decide that the text has no
@@ -31,8 +36,9 @@ bring E in, and no other sentence is unread), the sentence was let through, and 
 and answered c3570's conditioned list, a value at a text with no model (krust krun of main's kore.k at
 48fa2b691f and answer.ts, measured). Since UNSTG1 kore.k decides the no model by meaning, with the
 other whole-text no-model checks before any step (rule [t192-nojunk-empty]: a written no-junk
-sentence whose disjuncts are all \bottom), and answers this end (krust 48414cea98 krun on
-mac-worker, answer.ts); the gate is no longer reached here.
+sentence whose disjuncts are all \bottom), and answered this end under t192's id (krust 48414cea98
+krun on mac-worker, answer.ts); the gate is no longer reached here. Since NJIDS2 the rule's id is
+t840's (njEmptyEntry); the run at the new id is the guard's to measure.
 What this control kills. The mutation t423-condnf-nojunk-base-dropped (MUTATIONS.toml) sets aside
 every no-junk sentence apart from the closure, base or none: here it takes the split and answers
 c3570's conditioned list, ys(z) cut by ys(w) and q under their meet, a value where the end is no
@@ -42,4 +48,4 @@ killer).
 '''
 
 [[end]]
-nomodel = ["kk:t192-sort-no-constructor"]
+nomodel = ["kk:t840-axiom-denotes-empty-set"]

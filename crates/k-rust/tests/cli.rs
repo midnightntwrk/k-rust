@@ -6827,9 +6827,11 @@ module ALG
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
                | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
+               | "(" Bag ")" [bracket]
   syntax Pgm ::= "eqk" [symbol(eqk)] | "setsize" [symbol(setsize)] | "mapsize" [symbol(mapsize)]
-               | g(Bag) [symbol(g)]
+               | g(Bag) [symbol(g)] | sz(Map) [symbol(sz)]
   configuration <k> $PGM:Pgm </k> <out> .K </out>
+  rule <k> sz(M) => .K </k> <out> _ => size(M) </out>
   rule <k> eqk => .K </k> <out> _ => ((1 & 2) ==K (2 & 1)) </out>
   rule <k> setsize => .K </k> <out> _ => size(SetItem(1 & 2) SetItem(2 & 1)) </out>
   rule <k> mapsize => .K </k> <out> _ => size(((1 & 2) |-> 7) ((2 & 1) |-> 8)) </out>
@@ -6837,18 +6839,14 @@ module ALG
 endmodule
 "#;
 
-/// The compact `\not(1 & 2 = 2 & 1)` a configuration carries where two ground `bagCat`
-/// applications equal by `comm` must be distinct.
-const NOT_BAG_SWAP_EQUAL: &str = r#"\not{SortGeneratedTopCell{}}(\equals{SortBag{},SortGeneratedTopCell{}}(LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2"))),LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")))))"#;
-
 /// The backend decides a pair rooted at an unhooked algebraic symbol only by identity, so two
 /// ground applications equal by `comm` are not identified: `==K` stays unevaluated, a sound
 /// answer that states no value.
 ///
 /// Moved: `ALGEBRAIC_GROUND_TERMS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an
 /// unread unit law refuses the text); the answer pins `comm`, not the unit law. The `setsize`
-/// and `mapsize` pins left this test for the ignored one below: they pinned a wrong value
-/// (KCore 2026-12-04).
+/// and `mapsize` pins left this test for the one below: they pinned a wrong value (KCore
+/// 2026-12-04).
 #[test]
 fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
     let (root, _) = fixture();
@@ -6869,40 +6867,69 @@ fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
 }
 
 /// A set or map built of `1 & 2` and `2 & 1`, two ground applications of an unhooked `comm`
-/// symbol. By `comm` they are one element in every model, so `\not(1 & 2 = 2 & 1)` holds in none:
-/// a final conditioned on it alone is vacuous, and the answer that reports only that branch
-/// leaves out every final the text has. Under the law the set is `SetItem(1 & 2)`, of size `1`.
-/// A sound answer either refuses the text or reports the branch where the two are equal.
+/// symbol. By `comm` they are one element in every model, so `\not(1 & 2 = 2 & 1)` holds in none,
+/// and the concatenation of overlapping sets (of maps sharing a key) has no value
+/// (kk:t35-set-concat-overlap, kk:t36-map-concat): KCore's ruling c5162 gives each program no
+/// value in Default, and Strict open; a size of `1` or `2` is never right.
 ///
-/// Today krust answers each with one final under `\not(1 & 2 = 2 & 1)` (`setsize` an
-/// unevaluated `size(..)`, `mapsize` `2`) and no complementary branch: a wrong value (KCore
-/// 2026-12-04), which this test pins as wrong until lane ACREFUSE fixes it.
+/// The backend reads `&` by syntactic identity alone and cannot decide the pair, so the step
+/// that builds the collection stops (exit 1, no final), naming the application and why: neither
+/// a disequality nor an opaque `\ceil` of the collection is answered under.
+///
+/// Moved: each program answered with one final under `\not(1 & 2 = 2 & 1)` (`setsize` an
+/// unevaluated `size(..)`, `mapsize` `2`), a wrong value, and this test was ignored; now each
+/// halts at depth 0 on the collection's undecided definedness (cause: ACNOMODEL-2; KCore c5162:
+/// t35 overlap). Deciding Default's no value exactly, and Strict's stop, is the precision ticket.
 #[test]
-#[ignore = "wrong value: complementary branch missing (KCore 2026-12-04); ACREFUSE"]
 fn a_collection_of_two_ground_terms_equal_by_comm_is_not_answered_only_where_they_differ() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
     for program in ["setsize", "mapsize"] {
         let output = bounded_krun(&compiled, "Pgm", program, &[]);
-        let stdout = String::from_utf8_lossy(&output.stdout)
-            .split_whitespace()
-            .collect::<String>();
-        let refused = output.status.code() == Some(6) && stdout.is_empty();
-        let only_where_they_differ = stdout.starts_with(r"\and{SortGeneratedTopCell{}}(")
-            && stdout.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})"));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{program}: {output:?}");
         assert!(
-            refused || (output.status.success() && !only_where_they_differ),
-            "{program}: {output:?}"
+            output.stdout.is_empty()
+                && stderr.contains(
+                    "error: in-process backend halted at depth 0: unsupported hook 'LblbagCat'"
+                )
+                && stderr.contains("the collection's definedness is not decided"),
+            "{program}: {stderr}"
         );
-        if program == "setsize" && !refused {
-            assert!(
-                stdout.contains(
-                    r#"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("1")),dotk{}()))"#
-                ),
-                "{program}: {stdout}"
-            );
-        }
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The map of `1 & 2` and `2 & 1` given in the program, not built by a rule: it is in the
+/// subject from depth 0, and the rule `sz(M)` binds it and writes `size(M)`. As above, the map
+/// has no value in Default (kk:t36-map-concat, KCore c5162), so no Int may be answered in
+/// `<out>`, and above all no unconditioned `2`, which would read the two keys as distinct with
+/// no obligation stated (ACNOMODEL-2).
+#[test]
+fn a_map_of_two_ground_terms_equal_by_comm_given_in_the_program_is_not_sized() {
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
+    let output = bounded_krun(&compiled, "Pgm", "sz((1 & 2) |-> 7 (2 & 1) |-> 8)", &[]);
+    let stdout = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .collect::<String>();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("could not parse"), "{stderr}");
+    assert!(
+        !stdout.contains(r"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("),
+        "{output:?}"
+    );
+    // The map is in the subject before any step: the first step's definedness walk meets the
+    // pair and stops there, as at a map a rule builds.
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        stdout.is_empty()
+            && stderr.contains(
+                "error: in-process backend halted at depth 0: unsupported hook 'LblbagCat'"
+            )
+            && stderr.contains("the collection's definedness is not decided"),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -13087,32 +13114,7 @@ fn krun_search_all_prints_disjuncts_in_a_deterministic_order() {
 }
 
 #[test]
-fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
-    fn collect_result_bindings(pattern: &Pattern, bindings: &mut Vec<Pattern>) {
-        match pattern {
-            Pattern::And { arguments, .. } => {
-                for argument in arguments {
-                    collect_result_bindings(argument, bindings);
-                }
-            }
-            Pattern::Equals { left, right, .. } => {
-                let variable = match (left.as_ref(), right.as_ref()) {
-                    (Pattern::Variable(variable), _) | (_, Pattern::Variable(variable)) => variable,
-                    _ => panic!("unexpected residual constraint in search result: {pattern:#?}"),
-                };
-                if variable.name == "VarS" {
-                    bindings.push(pattern.clone());
-                } else {
-                    assert!(
-                        variable.name.starts_with("Var'Unds'Gen"),
-                        "unexpected binding in search result: {pattern:#?}"
-                    );
-                }
-            }
-            _ => panic!("unexpected residual constraint in search result: {pattern:#?}"),
-        }
-    }
-
+fn krun_search_final_withholds_result_predicates_for_ground_overloaded_lists() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/search/simple-print");
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
@@ -13132,46 +13134,29 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
-    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
-    // exact-domain axiom, leave the overload families clean.
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
+    // side is read per position, and every overload family of this text is unclean, so the
+    // search is incomplete at depth 0, at kk:t407's point (overload-uncovered-arguments), and
+    // prints no solution. Sides now counted, each at `KItem`, which every member's sort is
+    // below: the prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash
+    // with `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
+    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domains of
+    // `project:String` and `project:Stmt` (`inj{S, SortKItem}(K)`), no left inverses' as other
+    // sentences apply those projections too. Earlier: the two solutions `S = "1\n"`, `"2\n"`.
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        !output.status.success()
+            && output.stdout.is_empty()
+            && stderr.contains("search was incomplete")
+            && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
+        "{:?}, {stderr}",
+        output.status
     );
-
-    let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
-    let disjuncts = match &mut result {
-        Pattern::Or { arguments, .. } => std::mem::take(arguments),
-        _ => vec![result],
-    };
-    let mut actual = Vec::new();
-    for disjunct in &disjuncts {
-        let before = actual.len();
-        collect_result_bindings(disjunct, &mut actual);
-        assert_eq!(
-            actual.len(),
-            before + 1,
-            "each disjunct must contain exactly one S binding: {disjunct:#?}"
-        );
-    }
-    actual.sort();
-
-    let mut expected = ["1\\n", "2\\n"]
-        .map(|value| {
-            parse_pattern(&format!(
-                r#"\equals{{SortString{{}}, SortGeneratedTopCell{{}}}}(VarS:SortString{{}}, \dv{{SortString{{}}}}("{value}"))"#
-            ))
-            .unwrap()
-        })
-        .to_vec();
-    expected.sort();
-    assert_eq!(actual, expected);
 }
 
 #[test]
-fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
+fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/execution/overloaded-list-owise");
     let (root, _) = fixture();
@@ -13193,10 +13178,18 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
-    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
-    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
+    // side is read per position, and every overload family of this text is unclean, so each
+    // run withholds its answer at kk:t407's point (overload-uncovered-arguments), no value
+    // printed. Sides now counted, each at `KItem`, which every member's sort is below: the
+    // prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash with
+    // `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
+    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domain of `project:Pgm`
+    // (`inj{SortPgm, SortKItem}(K)`), no left inverse's as `initKCell` applies `project:Pgm`
+    // too; the anywhere `pipe(.Exps ; E) = E` counts them as well. Earlier: nil-cons and
+    // one-cons 2, cons-nil 1.
+    for expression in ["nil-cons", "one-cons", "cons-nil"] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13217,21 +13210,14 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            output.status.success(),
-            "{expression}: {}",
-            String::from_utf8_lossy(&output.stderr)
+            !output.status.success()
+                && output.stdout.is_empty()
+                && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
+            "{expression}: {:?}, {stderr}",
+            output.status
         );
-        let output = String::from_utf8(output.stdout).unwrap();
-        assert!(
-            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
-            "{expression}: {output}"
-        );
-        assert!(
-            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
-            "{expression}: {output}"
-        );
-        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();
@@ -21490,19 +21476,6 @@ fn unconstrained_final(item: &str) -> String {
     )
 }
 
-/// Whether `stderr` holds no warning and `readings`, the run's report, is
-/// [`START_COUNTER_READING`] alone, which every default krun of a kompiled definition takes at
-/// its admitted start. A run over an `anywhere` production from source takes no reading of
-/// `anywhere-production-value`: the frontend writes the production's `functional{}()` and its
-/// functional axiom (`kk:t491-anywhere-production-value#is-value`), so the definedness of its
-/// irreducible applications is a written sentence. Moved twice: the report held the anywhere
-/// reading alone, then beside the start's reading (ticket krust-start-counter-reading), until
-/// the frontend wrote the functional sentence (ticket
-/// krust-frontend-value-production-follows-t491).
-fn takes_only_the_start_reading(stderr: &str, readings: &[String]) -> bool {
-    !stderr.lines().any(|line| line.starts_with("warning:")) && readings == [START_COUNTER_READING]
-}
-
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
@@ -21553,31 +21526,32 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
 /// right-nests an inner sequence before the outer one is tried, so every nesting of `Atom`
 /// leaves reaches the right-nested sequence, with no definedness condition left, by `seq`'s
 /// written functional axiom and no reading of `anywhere-production-value`.
+///
+/// Moved (cause: OVLAP, the equated-argument overlap refusal for a8's wrong value P1): the
+/// reassociation's argument pattern applies `seq`, which heads equations of its own, beside the
+/// unit equation `a ; S => S` of the same number, and the whole-text step does not decide that
+/// overlap, so krun refuses (form equation-argument-equated) where it printed the right-nested
+/// sequence `b ; c ; d ; e`. That value is right by the joinability argument above; winning it
+/// back (the load's joinability of `seq`'s pairs deciding the overlap) is a precision item of
+/// OVLAP-2.
 #[test]
 fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_sequence() {
-    let atom = |name: &str| format!("inj{{SortAtom{{}},SortStmt{{}}}}(Lbl{name}{{}}())");
-    let right_nested = format!(
-        "Lblseq{{}}({},Lblseq{{}}({},Lblseq{{}}({},{})))",
-        atom("b"),
-        atom("c"),
-        atom("d"),
-        atom("e")
-    );
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "atom", ATOM_REASSOCIATION, "ATOM", "ATOM");
     for expression in ["((b ; c) ; d) ; e", "((a ; b) ; (c ; d)) ; e"] {
-        let (stdout, stderr, readings) =
-            krun_compact_readings(ATOM_REASSOCIATION, "ATOM", "Stmt", expression, &[]);
-        assert_eq!(
-            stdout,
-            unconstrained_final(&format!(
-                "inj{{SortStmt{{}},SortKItem{{}}}}({right_nested})"
-            )),
-            "{expression}: {stderr}"
-        );
-        assert!(
-            takes_only_the_start_reading(&stderr, &readings),
-            "{expression}: {stderr} {readings:?}"
+        let output = bounded_krun(&compiled, "Stmt", expression, &[]);
+        assert_whole_text_refusal(
+            &(
+                output.status.code(),
+                String::from_utf8(output.stdout).unwrap(),
+                String::from_utf8(output.stderr).unwrap(),
+            ),
+            k_rust::direct_answer::tickets::UNDECIDED,
+            "equation-argument-equated",
+            expression,
         );
     }
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// Under `ABSORB`'s rule, `b ; a` is a normal form and `(b ; a) ; d` is `b ; d`, so `go`
@@ -21663,23 +21637,27 @@ fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
 /// cause: the same withdrawn head without the sentence keeps the obligation. (Moved by meaning:
 /// before VPROD-B, `seq` was `function{}()` with no written one value, and the final carried
 /// `\ceil(seq(b, c))`.)
+///
+/// Moved (cause: OVLAP, the equated-argument overlap refusal): the unrestricted reassociation's
+/// argument pattern applies `seq` beside the unit equation of the same number, an overlap the
+/// whole-text step does not decide, so krun refuses (form equation-argument-equated) where it
+/// printed `(b ; c) ; d` as written. Precision (OVLAP-2), not a wrong value either way.
 #[test]
 fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_one_value() {
-    let (stdout, stderr, readings) =
-        krun_compact_readings(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
-    assert_eq!(
-        stdout,
-        unconstrained_final(
-            "inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}()))"
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "reassoc", REASSOCIATION, "ANYWHERE", "ANYWHERE");
+    let output = bounded_krun(&compiled, "Stmt", "(b ; c) ; d", &[]);
+    assert_whole_text_refusal(
+        &(
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
         ),
-        "{stderr}"
+        k_rust::direct_answer::tickets::UNDECIDED,
+        "equation-argument-equated",
+        "(b ; c) ; d",
     );
-    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
-    assert!(
-        stderr.contains("is not shown consistent with the equation")
-            && stderr.contains("no value claims are made for seq"),
-        "{stderr}"
-    );
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// The unrestricted reassociation beside the unit rule, with a rewrite rule that rebuilds a
@@ -21706,57 +21684,35 @@ endmodule
 /// definedness itself (as does their configuration `(b ; c) ; d`, which is `\bottom` there). A
 /// rule that leaves a left-hand-side variable unbound halts on the variable-free configuration
 /// instead.
+///
+/// Moved (cause: OVLAP, the equated-argument overlap refusal): the reassociation's argument
+/// pattern applies `seq` beside the unit equation of the same number, an overlap the whole-text
+/// step does not decide, so both texts are refused (form equation-argument-equated) before any
+/// run, where the bound-variable text gave the three branching leaves above and the unbound one
+/// halted at depth 0. Precision (OVLAP-2): winning the leaves back needs that overlap decided.
 #[test]
 fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
-    let seq_bc = "Lblseq{}(Lblb{}(),Lblc{}())";
-    let seq_bcd = format!("Lblseq{{}}({seq_bc},Lbld{{}}())");
-    let leaf = |item: &str| {
-        format!(
-            r#"Lbl'-LT-'generatedTop'-GT-'{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}(inj{{SortStmt{{}},SortKItem{{}}}}({item}),dotk{{}}())),Lbl'-LT-'generatedCounter'-GT-'{{}}(\dv{{SortInt{{}}}}("0")))"#
-        )
-    };
-    let equals = |right: &str| {
-        format!(r"\equals{{SortStmt{{}},SortGeneratedTopCell{{}}}}(Lblgo{{}}(),{right})")
-    };
-    let not = |predicate: &str| format!(r"\not{{SortGeneratedTopCell{{}}}}({predicate})");
-    let expected = format!(
-        r"\or{{SortGeneratedTopCell{{}}}}(\and{{SortGeneratedTopCell{{}}}}({},{}),\and{{SortGeneratedTopCell{{}}}}({},\and{{SortGeneratedTopCell{{}}}}({},{})),\and{{SortGeneratedTopCell{{}}}}({},\and{{SortGeneratedTopCell{{}}}}({},{})))",
-        leaf(seq_bc),
-        not(&equals(seq_bc)),
-        leaf(&seq_bcd),
-        equals(seq_bc),
-        not(&equals(&seq_bcd)),
-        leaf(&seq_bcd),
-        equals(seq_bc),
-        equals(&seq_bcd),
-    );
-    let (depth_two, stderr) = krun_compact(
-        REASSOCIATION_GO,
-        "REASSOC-GO",
-        "Stmt",
-        "b ; c",
-        &["--depth", "2"],
-    );
-    assert_eq!(depth_two, expected, "{stderr}");
-    assert_eq!(
-        depth_two.matches("Lbl'-LT-'generatedTop'-GT-'{}(").count(),
-        3
-    );
-    assert!(!depth_two.contains("Ex-"), "{depth_two}");
-    assert!(
-        stderr.contains("no value claims are made for seq"),
-        "{stderr}"
-    );
-    let (depth_six, stderr) = krun_compact(
-        REASSOCIATION_GO,
-        "REASSOC-GO",
-        "Stmt",
-        "b ; c",
-        &["--depth", "6"],
-    );
-    assert_eq!(depth_six, depth_two, "{stderr}");
-
     let (root, _) = fixture();
+    let refused = |output: Output, context: &str| {
+        assert_whole_text_refusal(
+            &(
+                output.status.code(),
+                String::from_utf8(output.stdout).unwrap(),
+                String::from_utf8(output.stderr).unwrap(),
+            ),
+            k_rust::direct_answer::tickets::UNDECIDED,
+            "equation-argument-equated",
+            context,
+        );
+    };
+    let bound =
+        compiled_for_execution(&root, "bound", REASSOCIATION_GO, "REASSOC-GO", "REASSOC-GO");
+    for depth in ["2", "6"] {
+        refused(
+            bounded_krun(&bound, "Stmt", "b ; c", &["--depth", depth]),
+            &format!("depth {depth}"),
+        );
+    }
     let unbound = compiled_for_execution(
         &root,
         "unbound",
@@ -21770,13 +21726,7 @@ fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
         "REASSOC-GO2",
         "REASSOC-GO2",
     );
-    let output = bounded_krun(&unbound, "Stmt", "b ; c", &[]);
-    assert_halts_undecided(
-        &output,
-        0,
-        Some("Lblgo{}(Rule-hVarX:SortStmt{})"),
-        "Lblseq{}(Lblb{}(), Lblc{}())",
-    );
+    refused(bounded_krun(&unbound, "Stmt", "b ; c", &[]), "unbound");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -34453,6 +34403,67 @@ fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
     }
 }
 
+/// LISTHOLE's and NJCOUNT's commuting-list controls at `kore-exec` (lane NJONE): KItem's no-junk
+/// sentence of one constant bounds the element sort of a hooked List beside List values no hook
+/// gives, so whether the text has a model is a count through the at-most parts of
+/// kk:t400-ctor-functional's one-value and kk:t397-functional-attribute-alone's
+/// functional-axiom (no model under one-value, the end d under at-least-one: k-rust-a8's ruling
+/// with e5 and KCore). krust printed `Lbld{}()` by default until NJONE. The default refuses
+/// as an undecided text with the no-junk count's ticket; the strict run stops open at the two
+/// points, as an open-point halt. Neither prints a final.
+#[test]
+fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
+    for name in [
+        "c4503-listhole-nojunk-list-commute-nomodel",
+        "c4581-njcount-world-list-commute-nomodel",
+    ] {
+        for strict in [false, true] {
+            let directory = native_control(name);
+            let definition = directory.join(format!("{name}.kore"));
+            let start = directory.join("start.kore");
+            let module = name.to_uppercase();
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            let (status, stdout, stderr) = krust_command(&args);
+            assert!(
+                stdout.is_empty(),
+                "{name}, strict {strict}: {stdout}{stderr}"
+            );
+            assert!(
+                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
+                    && stderr.contains("nojunk-collection-count"),
+                "{name}, strict {strict}: {stderr}"
+            );
+            if strict {
+                assert_eq!(status, Some(1), "{name}, strict: {stderr}");
+                assert!(
+                    stderr.contains(
+                        "open-point halt open(functional-attribute-meaning, \
+                         constructor-term-value-count)"
+                    ),
+                    "{name}, strict: {stderr}"
+                );
+            } else {
+                assert_eq!(
+                    status,
+                    Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+                    "{name}: {stderr}"
+                );
+                assert!(stderr.contains("undecided text"), "{name}: {stderr}");
+            }
+        }
+    }
+}
+
 /// A "no model" by a sentence of the text's own decided false of every model holds under every
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
@@ -34513,6 +34524,48 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
             &whole_text_kore_exec("c1840-hookeqb-t340-bool-eq-false", search),
             &["(hook-not-joined), false "],
             &format!("c1840, search {search}"),
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// OVLAP's P1 through `kore-exec`, run and search: `f`'s two equations of one number at
+/// `\in(X0, a())` and `\in(X0, b())`, beside `a() = b()`, which makes them overlap at `b()` with
+/// the values 1 and 2 (no model, kk:t836-written-facts-no-denotation (a)). The run matched `a()`
+/// as written and printed `box(2)`; the route shares the whole-text step with the direct answer,
+/// so it refuses at the equated argument (`equation-argument-equated`), whatever the run applies.
+#[test]
+fn kore_exec_refuses_an_equation_overlap_through_an_equated_argument() {
+    const P1: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+    let (root, _) = fixture();
+    let text = root.join("overlap.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, P1).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for search in [false, true] {
+        assert_whole_text_refusal(
+            &kore_exec_files(&text, "P1", &start, search),
+            k_rust::direct_answer::tickets::UNDECIDED,
+            "equation-argument-equated",
+            &format!("P1, search {search}"),
         );
     }
     fs::remove_dir_all(root).unwrap();
@@ -34644,9 +34697,13 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
 /// contradicts it (t100 (4), its last point: the text has no model) and that the load reads, in a
 /// theory outside the fragments where krust knows it has a model: an equation `c(X0, X1) = X1`
 /// at `c` declared `function{}()` (`c(x, e())` is `e` by it and `x` by the law, `x` and `e`
-/// written one value and apart), and t100's (a) under `axiom{R}` (its sort-parameter silence).
-/// `kore-exec`, run or search, refuses the undecided text (exit 6, the `unit-law-unread` form)
-/// and prints no final; it printed `e` and `c(x, e())` before that form (KCore Q-C2).
+/// written one value and apart), and t100's (a) under `axiom{R}` at `d = y`, a symbol declared
+/// `anywhere{}()` with no sentence of its value, so that nothing gives it an element and
+/// kk:t833-erratum-parametric-variant (5) states no no model. `kore-exec`, run or search, refuses
+/// the undecided text (exit 6, the `unit-law-unread` form) and prints no final; it printed `e`
+/// and `c(x, e())` before that form (KCore Q-C2). The cause: (a) under `axiom{R}` at `d = x`,
+/// whose one-value sentence is written, leaves the text no model by t833 (5), and `kore-exec`
+/// answers that no model, naming t833.
 #[test]
 fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
     let (root, _) = fixture();
@@ -34664,9 +34721,10 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
             r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
         ),
         (
-            "parametric",
+            "parametric, no element",
             "unit{}(Lble{}())",
-            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+            "symbol Lbly{}() : SortS{} [anywhere{}()]\n  \
+             axiom{R} \\not{SortS{}} (\\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lbly{}())) []",
         ),
     ] {
         let definition = root.join(format!("{name}.kore"));
@@ -34686,6 +34744,75 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
                 "{name}, search {search}: {stdout}{stderr}"
             );
         }
+    }
+    let definition = root.join("parametric-element.kore");
+    fs::write(
+        &definition,
+        base.replace("ATTRIBUTES", "unit{}(Lble{}())").replace(
+            "SENTENCE",
+            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+        ),
+    )
+    .unwrap();
+    for search in [false, true] {
+        assert_no_model(
+            &kore_exec_files(&definition, "M", &start, search),
+            &[
+                "the text states a sentence of its own that is false of every model",
+                "(unit-law), false where an application of Lblx has an element",
+                "no model (kk:t833-erratum-parametric-variant)",
+            ],
+            &format!("parametric, element, search {search}"),
+        );
+    }
+}
+
+/// HOOKUNIT (KCore Q-T3, 2026-12-04): a hooked `LIST.concat` carrying `unit{}(dotLI())` holds the
+/// unit law (kk:t100-ctor-unit [ruling.kore] (2)), which krust reads only through the hook. Beside
+/// t100 (4)(a)'s form under `axiom{R}`, a sentence at kk:t833-erratum-parametric-variant's silence
+/// that the load reads as no rule, `kore-exec`, run or search, refuses the undecided text (exit
+/// 6, `unit-law-unread`) and prints no final; it printed `liItem(1)` before. The cause: the same
+/// text with (4)(a)'s exact form, an erratum at the hooked symbol too and out of the theory by
+/// (4), prints its final.
+#[test]
+fn kore_exec_refuses_a_hooked_unit_law_beside_a_sentence_read_without_it() {
+    let (root, _) = fixture();
+    let text = |axiom: &str| {
+        format!(
+            "[]\nmodule M\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\"), hasDomainValues{{}}()]\n  \
+             hooked-sort SortLI{{}} [hook{{}}(\"LIST.List\"), unit{{}}(dotLI{{}}()), element{{}}(liItem{{}}()), concat{{}}(liConcat{{}}())]\n  \
+             hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.unit\")]\n  \
+             hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.element\")]\n  \
+             hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.concat\"), unit{{}}(dotLI{{}}())]\n  \
+             {axiom} \\not{{SortLI{{}}}} (\\and{{SortLI{{}}}} (liConcat{{}}(X0:SortLI{{}}, X1:SortLI{{}}), dotLI{{}}())) []\nendmodule []\n"
+        )
+    };
+    let start = root.join("start.kore");
+    fs::write(
+        &start,
+        r#"liConcat{}(liItem{}(\dv{SortInt{}}("1")), dotLI{}())"#,
+    )
+    .unwrap();
+    let variant = root.join("variant.kore");
+    fs::write(&variant, text("axiom{R}")).unwrap();
+    let erratum = root.join("erratum.kore");
+    fs::write(&erratum, text("axiom{}")).unwrap();
+    for search in [false, true] {
+        let (status, stdout, stderr) = kore_exec_files(&variant, "M", &start, search);
+        assert_eq!(status, Some(6), "search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("(unit-law-unread)"),
+            "search {search}: {stdout}{stderr}"
+        );
+        let (status, stdout, stderr) = kore_exec_files(&erratum, "M", &start, search);
+        assert_eq!(
+            status,
+            Some(0),
+            "erratum, search {search}: {stdout}{stderr}"
+        );
+        assert!(!stdout.is_empty(), "erratum, search {search}: {stderr}");
     }
 }
 
@@ -34817,6 +34944,166 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
             !answer.2.contains("kk:t400-ctor-functional") && !answer.2.contains("Lbld"),
             "{context}: {}",
             answer.2
+        );
+    }
+}
+
+/// UNITCONTRA-4 K1 (KCore, 2026-12-04): a no model of the theory that rests on a reading is
+/// answered by `kore-exec`, run or search, as the direct record answers it
+/// (`k_rust::direct_answer::theory_no_model`, one function for every route): in a default run,
+/// no model (exit 3) naming the entries, recording the readings it rests on in the readings
+/// report; in a strict run, a stop at the point (exit 1), no final. Before, `kore-exec` printed
+/// the start's finals, a wrong value. Each of the three forms the code reaches:
+/// - a unit law's meeting (c) whose `e` is one element by kk:t400-ctor-functional's `one-value`
+///   alone (`direct_answer`'s `a_no_model_that_rests_on_t400s_one_value_records_it`):
+///   `nomodel{t100, t400}` recording one-value; strict, open at constructor-term-value-count;
+/// - a hook with no value at its declared sorts beside a one-value fact (c4462):
+///   `nomodel{t465, t836}` recording hook-carries; strict, open at hook-at-declared-sort;
+/// - a class written equal and apart of `function{}()`, `functional{}()` constants:
+///   `nomodel{t836}` recording functional-axiom; strict, open at functional-attribute-meaning;
+/// - a sort whose generators build no finite term (c2198): `nomodel{t710}` recording generated;
+///   strict, open at constructor-terms-finite.
+///
+/// The cause: the unit-law text without `c`'s one-way sentence meets nothing, and `kore-exec`
+/// prints its finals (exit 0).
+#[test]
+fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
+    let (root, _) = fixture();
+    let one_way = "  axiom{} \\implies{SortS{}} (\\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), \
+         Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \
+         \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []\n";
+    let unit_law = |sentence: &str| {
+        format!(
+            "[]\nmodule M\n  sort SortS{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+             symbol Lblx{{}}() : SortS{{}} []\n  symbol Lblr{{}}() : SortS{{}} []\n  \
+             symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [anywhere{{}}(), unit{{}}(Lble{{}}())]\n  \
+             axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lblr{{}}(), Lblx{{}}())) []\n\
+             {sentence}endmodule []\n"
+        )
+    };
+    let written_class = "[]\nmodule APART-CLASS\n  sort SortS{} []\n  sort SortP{} []\n  \
+         symbol Lbla{}() : SortS{} [function{}(), functional{}()]\n  \
+         symbol Lblb{}() : SortS{} [function{}(), functional{}()]\n  \
+         symbol Lblgo{}() : SortP{} [constructor{}()]\n  \
+         axiom{R} \\implies{R}(\\and{R}(\\top{R}(), \\top{R}()), \\equals{SortS{}, R}(Lbla{}(), \
+         \\and{SortS{}}(Lblb{}(), \\top{SortS{}}()))) []\n  \
+         axiom{} \\not{SortS{}} (\\and{SortS{}} (Lbla{}(), Lblb{}())) []\nendmodule []\n";
+    let write = |name: &str, text: &str| {
+        let path = root.join(name);
+        fs::write(&path, text).unwrap();
+        path
+    };
+    let unit_law_definition = write("unit-law.kore", &unit_law(one_way));
+    let unmet_definition = write("unmet.kore", &unit_law(""));
+    let unit_law_start = write("unit-law-start.kore", "Lblx{}()");
+    let class_definition = write("class.kore", written_class);
+    let class_start = write("class-start.kore", "Lblgo{}()");
+    let c4462 = native_control("c4462-singlesb3-t465-hook-no-value-unapplied");
+    let c2198 = native_control("c2198-finfollow-no-base-plain-sort");
+    /// A case: its name, text, module and start, the strings its no model names, the readings
+    /// report's row it records, and the point a strict run stops at.
+    type Case<'a> = (
+        &'a str,
+        PathBuf,
+        &'a str,
+        PathBuf,
+        &'a [&'a str],
+        &'a str,
+        &'a str,
+    );
+    let cases: [Case<'_>; 4] = [
+        (
+            "no base",
+            c2198.join("c2198-finfollow-no-base-plain-sort.kore"),
+            "C2198-FINFOLLOW-NO-BASE-PLAIN-SORT",
+            c2198.join("start.kore"),
+            &[
+                "nomodel(kk:t710-ctor-terms-finite)",
+                "kk:t710-ctor-terms-finite#generated",
+            ],
+            "constructor-terms-finite=generated",
+            "constructor-terms-finite",
+        ),
+        (
+            "unit law",
+            unit_law_definition,
+            "M",
+            unit_law_start.clone(),
+            &[
+                "kk:t100-ctor-unit, kk:t400-ctor-functional",
+                "kk:t400-ctor-functional#one-value",
+            ],
+            "constructor-term-value-count=one-value",
+            "constructor-term-value-count",
+        ),
+        (
+            "hook silence",
+            c4462.join("c4462-singlesb3-t465-hook-no-value-unapplied.kore"),
+            "C4462-SINGLESB3-T465-HOOK-NO-VALUE-UNAPPLIED",
+            c4462.join("start.kore"),
+            &[
+                "kk:t465-total-with-function, kk:t836-written-facts-no-denotation",
+                "kk:t207-hook-result-sort#hook-carries",
+            ],
+            "hook-at-declared-sort=hook-carries",
+            "hook-at-declared-sort",
+        ),
+        (
+            "written class",
+            class_definition,
+            "APART-CLASS",
+            class_start,
+            &[
+                "nomodel(kk:t836-written-facts-no-denotation)",
+                "kk:t397-functional-attribute-alone#functional-axiom",
+            ],
+            "functional-attribute-meaning=functional-axiom",
+            "functional-attribute-meaning",
+        ),
+    ];
+    for (name, definition, module, start, names, recorded, point) in cases {
+        for search in [false, true] {
+            let context = format!("{name}, search {search}");
+            let report = root.join(format!("{name}-{search}.json"));
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+                "--report-readings".as_ref(),
+                report.as_os_str(),
+            ];
+            if search {
+                args.push("--search-final".as_ref());
+            }
+            assert_no_model(&krust_command(&args), names, &context);
+            let rows = readings_of_report(&fs::read_to_string(&report).unwrap());
+            assert!(
+                rows.iter().any(|row| row == recorded),
+                "{context}: {rows:?}"
+            );
+            args.truncate(6);
+            args.push("--strict-readings".as_ref());
+            let (status, stdout, stderr) = krust_command(&args);
+            assert_eq!(status, Some(1), "{context}, strict: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && stderr.contains("a strict run stops at the open point")
+                    && stderr.contains(point)
+                    && !stderr.contains("error: no model"),
+                "{context}, strict: {stderr}"
+            );
+        }
+    }
+    for search in [false, true] {
+        let (status, stdout, stderr) =
+            kore_exec_files(&unmet_definition, "M", &unit_law_start, search);
+        assert_eq!(status, Some(0), "unmet, search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.contains("Lblx{}()") && !stderr.contains("no model"),
+            "unmet, search {search}: {stdout}{stderr}"
         );
     }
 }

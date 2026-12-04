@@ -1,0 +1,69 @@
+# The end the native kore.k must give the control c5147-topsidefix2-function-equals-constructor-application-nomodel
+# (README.md, "Controls"; TOPSIDEFIX-2, a soundness probe of the overload clean test's application
+# sides): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5147-TOPSIDEFIX2-FUNCTION-EQUALS-CONSTRUCTOR-APPLICATION-NOMODEL"
+argument = '''
+The text: native/controls/c5144-topside-function-equals-top-whole-sort-nomodel's, with a sort KItem
+above Exp (its subsort sentence written), a constructor c2 from Exp into KItem with its one-value
+sentence and its one way written (\implies(\and(c2(X0), c2(Y0)), c2(\and(X0, Y0)))), h a function
+constant of KItem with its one-value sentence, and the one sentence written h() = c2(Y:Exp) in place
+of h() = \top{Exp}(). The rest: the two-member family g at Exp, p at Int with the overload axiom
+g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; the constant one of Int; one-value
+sentences of one, g and p written; the harness top and fin; the rewrite axiom r: top(p(X:Int)) => fin.
+The start is top(inj{Int,Exp}(one())). Both sides of the sentence are applications, c2 is no member,
+no member is written in the sentence, Y is no operand of the \equals, and the run applies neither h nor
+c2.
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03). h() is one element k by its one-value sentence, so the sentence (an \equals, true exactly
+where its two sides denote one set) makes c2(y) the set {k} at every element y of Exp. Take two
+elements y, z of Exp: c2(y) and c2(z) are both {k}, so they meet, and by c2's written one way k is in
+c2(\and(y, z)); were y and z different, \and(y, z) would be empty and c2 of the empty set is empty
+(an application is empty where an argument is: introduction-to-matching-logic.tex's propagation), so
+y = z. So Exp is one element. Carriers are non-empty, so take any element i of Int; p(i) and
+inj{Int,Exp}(one()) are elements of Exp, so they are one element. So in every model of the written
+text r applies to the start at X = i, its successor fin is final (no rewrite axiom applies to fin;
+kk:t06-final-configuration), and the start is no final. The written text has models: Int = {1},
+Exp = {e} with inj{Int,Exp}(1) = e, g(e) = e, p(1) = e, KItem = {x, k} with inj{Exp,KItem}(e) = x,
+c2(e) = k, h = k, Top free over Exp with fin; the overload axiom holds (g(inj(1)) = e = p(1)), c2(Y)
+is {k} = h() at Y = e, c2's one way holds (one argument), and every other written sentence holds.
+The point. The sentence speaks of every element of Exp, the members' terms among them, through a
+constructor application whose head is no member: its side c2(Y) holds a member's term's image at the
+valuation Y = p(i), and its \equals, at KItem, a sort the member p's result sort Exp reaches, makes that
+image h's one element, which through c2's one way makes p(i) every other element of Exp. p is the least
+member, so no overload more specific than p covers any of its arguments, and Int is below Exp while Exp
+is not below Int. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with
+inj{Int,Exp}(v) at every x and v, while the written text makes p(i) inj{Int,Exp}(one())'s element:
+under that reading the text has no model. Under overload-equal-covered-only nothing is stated of p
+against the injection, every model is one of the written text's, and the end is the finals fin. The
+policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p}
+being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
+the theory has no model. No other entry separates two elements of Exp here: g and p are members
+(kk:t396's members left out, and named by symbol-overload{}(), outside kk:t401-inj-ctor-distinct
+[ruling.kore] (4)'s scope), the one injection into Exp is into it from one sort, and no constructor
+outside the family is declared at Exp. c2 is a constructor of KItem, so kk:t401's convention keeps
+inj{Exp,KItem}(e) apart from c2(e), which the model above does (x and k), and kk:t396 makes c2
+injective, as its written one way does. In no reading is top(inj{Int,Exp}(one())) the end: under every
+pick it is either fin or no model.
+Why KItem and not Exp as c2's sort: a constructor of Exp outside the family would be the one element
+of Exp too, inj{Int,Exp}(one())'s, and kk:t401's convention would leave the text no model under every
+reading. Why h and the free Y and no \top: the sentence must hold no side the clean test already counts
+(an operand variable, OVLFIX6; a side that is no application, TOPSIDEFIX), so that the application
+side alone carries the reading.
+What kore.k reached before TOPSIDEFIX-2 (kduseaudit at f077ab0d87, krust 75ce2b3a34): see FLOW.toml's
+waiver and the commit; the family's clean test read the sentence's symbols (h, c2, no member) and its
+variable and whole sides (none: both sides are applications, which rule
+[t407-overload-equal-clean-whole-side] left out), so the family read clean and rule
+[t407-overload-equal-injection] read p apart from the injection.
+What kore.k reaches since TOPSIDEFIX-2: rule [t407-overload-equal-clean-application-side] counts an
+application side as a variable side at its \equals's operand sort, KItem, which p's result cone holds,
+so the family is not clean and, closed, the injection pair is the ticket KK-OVL-UNCOVERED.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

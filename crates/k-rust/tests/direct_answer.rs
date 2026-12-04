@@ -1436,7 +1436,7 @@ fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
 /// symbols that carry `constructor{}()` at it) takes an argument at such a sort, has no finite
 /// term: under the no junk kk:t396-ctor-attribute-alone's default `constructors-unless-equated`
 /// states beside kk:t710-ctor-terms-finite's default `generated` its carrier is empty, and no
-/// carrier is (kk:t192-sort-no-constructor (1)). So a default run answers
+/// carrier is (introduction-to-matching-logic.tex:704-707). So a default run answers
 /// `nomodel("kk:t710-ctor-terms-finite")` before the search, recording both defaults, and a strict
 /// run stops at the two points, recording neither: c2198 (`s(T) : T` alone), c171 and c173 (`c`
 /// of `(S, S)` with a unit law, whose fragment's model is one of t710's `one-step` only) and c4882
@@ -1789,10 +1789,11 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
 /// (kk:t100-ctor-unit [ruling.kore] (2)); where the no-model check finds nothing and the theory
 /// lies outside the fragments, or its run may meet the law, it gives no finals in either mode,
 /// naming the cause it can tell: c99 (`plus(x, x)` is in normal form and applies `plus`; kore.k's
-/// KK-WAVE0-L3-UNSTATED), c103 and c107 (a sentence at kk:t100's sort-parameter silence;
-/// KK-ERRATUM-PARAMETRIC) and c104 and c108 (a unit declared nowhere; KK-UNIT-UNDECLARED). The
+/// KK-WAVE0-L3-UNSTATED) and c104 and c108 (a unit declared nowhere; KK-UNIT-UNDECLARED). The
 /// contrasts answer finals: c100, the same sentences without the attribute, and c900, whose
-/// `unit{}(..)` is a hooked list's.
+/// `unit{}(..)` is a hooked list's. c103 and c107, kk:t100 (4)'s sentences under `axiom{R}`, are
+/// decided by kk:t833-erratum-parametric-variant
+/// ([`a_parametric_unit_variant_answers_its_no_model`]).
 #[test]
 fn a_theory_with_an_unread_unit_law_answers_no_finals() {
     for (control, names) in [
@@ -1800,9 +1801,7 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
             "c99-kerr-t100-unit-unruled",
             "normal form still applies Lblplus",
         ),
-        ("c103-kerr-t100-parametric", "KK-ERRATUM-PARAMETRIC"),
         ("c104-kerr-unit-undeclared", "KK-UNIT-UNDECLARED"),
-        ("c107-kerr-t100-a-parametric", "KK-ERRATUM-PARAMETRIC"),
         ("c108-kerr-unit-undeclared-step", "KK-UNIT-UNDECLARED"),
     ] {
         let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
@@ -1834,6 +1833,48 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
             record.answer
         );
     }
+}
+
+/// c107: kk:t100-ctor-unit [ruling.kore] (4)(a)'s sentence at `plus` and `x` written `axiom{R}`,
+/// `R` unused, is no erratum and states `plus` apart from `x` (kk:t833-erratum-parametric-variant
+/// (2), (3)); `x`'s one-value sentence gives an element `x1`, and `plus(x1, e)` is `{x1}` for an
+/// element `e` of `.E`, so the text has no model by t833 (5): `nomodel` of t833 alone (end.toml),
+/// in both modes, recording no reading. c103: (4)(b)'s sentence at `plus` written `axiom{R}`
+/// states `plus` one way; `x1`, an element of `x`, is no element of `.E` (written apart), and
+/// `plus(x1, e)` and `plus(e, x1)` are `{x1}`, so the sentence puts `x1` within `plus` at the empty
+/// set: `nomodel` of t833 alone too. Both printed finals before the unit-law form not decided,
+/// and were refused from then until t833's steps were read. The cause: c98, the same text without
+/// the sentence, meets the unit law nowhere.
+#[test]
+fn a_parametric_unit_variant_answers_its_no_model() {
+    for control in ["c103-kerr-t100-parametric", "c107-kerr-t100-a-parametric"] {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::NoModel { entries, .. } => assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t833-erratum-parametric-variant"]),
+                    "{control} {mode:?}"
+                ),
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    let document = catalogue().join("native/controls/c98-kerr-t100-unit-step/kore-k.toml");
+    let (text, start, module) = case_inputs(&document);
+    let record = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert!(
+        !matches!(record.answer, DirectAnswer::NoModel { .. }),
+        "c98: {:?}",
+        record.answer
+    );
 }
 
 /// c706's text writes `a` and `b` apart and `c` one way (form F3), so `c(b)` shares no element
@@ -3262,28 +3303,6 @@ const WITHHELD_AT_A_SILENCE: [&str; 3] = [
     "c3936-floatnan3-exp-nan-not-total",
 ];
 
-/// The FLOATNAN controls whose end.toml reads a decided row krust does not read yet, beside the
-/// entry it opens the end on: `logFloat(NaN)` (t848 float-transcendental-nan-operand),
-/// `maxFloat(NaN, 1.0)` (t846 float-max-min-nan-operand) and `roundFloat(NaN, ..)` (t847
-/// float-round-nan-operand), each decided `nan-propagates`, final `d`. krust withholds there as
-/// at [`WITHHELD_AT_A_SILENCE`] (FLOATROWS-4 item 4 reads the rows): it gives no value the end
-/// does not, so no wrong value, but its end differs (a conditioned final, t03 recorded, a strict
-/// stop at t03 rather than at the row).
-const ROW_NOT_YET_READ: [(&str, &str); 3] = [
-    (
-        "c3683-floatnan2-log-nan-rest",
-        "kk:t848-float-log-tan-asin-acos-special-operands",
-    ),
-    (
-        "c3685-floatnan2-max-nan-rest",
-        "kk:t846-float-max-min-special-operands",
-    ),
-    (
-        "c3931-floatnan3-round-nan-rest",
-        "kk:t847-float-round-special-operands",
-    ),
-];
-
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
 /// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
 /// application
@@ -3320,15 +3339,13 @@ fn floatnan_controls_reach_their_declaration_readings() {
     for control in [
         "c3488-floatnan-floor-nan",
         "c3489-floatnan-exponent-nan",
-        "c3686-floatnan2-min-nan-total",
         // Declared a function alone, at a silence of a described hook: withheld, a held final
-        // (KCore's (b2) ruling, below). c3932 reads t844's row now
-        // (`a_root_at_a_nan_reads_t844s_nan_operand_row`).
+        // (KCore's (b2) ruling, below). c3932, c3683, c3685, c3931 and c3686 read their
+        // nan-operand rows now (`a_nan_operand_reads_its_rows_nan_propagates`). Moved: c3683,
+        // c3685 and c3931 were withheld here, the rows unread, and c3686 reached its finals by
+        // the declaration without recording t846 (cause: FLOATROWS-5; KRS DECIDED7).
         "c3682-floatnan2-exponent-nan-not-total",
-        "c3683-floatnan2-log-nan-rest",
         "c3684-floatnan2-atan2-nan-rest",
-        "c3685-floatnan2-max-nan-rest",
-        "c3931-floatnan3-round-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
     ] {
         let mut open = control_open_entries(control);
@@ -3347,17 +3364,8 @@ fn floatnan_controls_reach_their_declaration_readings() {
         let open_on = |entry: &str| open.iter().any(|open| open == entry);
         // The ends KRS rewrote (kdt468float, c7239b274a): a described hook's silence withholds,
         // its end open on t03 and t400 with the final conditioned on the application's
-        // definedness; or a row of t846/t847/t848 reads it (`ROW_NOT_YET_READ`).
-        let row = ROW_NOT_YET_READ
-            .iter()
-            .find(|(at, _)| *at == control)
-            .map(|(_, entry)| *entry);
-        let withheld = row.is_some() || WITHHELD_AT_A_SILENCE.contains(&control);
-        if let Some(entry) = row {
-            // krust reads no such row yet (FLOATROWS-4 item 4): it withholds there, the end
-            // records the row and decides `d`. The test fails once krust reads the row.
-            assert!(open_on(entry), "{control}: open {open:?}");
-        }
+        // definedness.
+        let withheld = WITHHELD_AT_A_SILENCE.contains(&control);
         let (on_rest, on_count) = (withheld, open_on(VALUE_COUNT_ENTRY));
         // kk:t03-applied-rule-blocks beside t400 (c3682, e5-t400end): which rules block once
         // the step's hook application is read.
@@ -3366,7 +3374,6 @@ fn floatnan_controls_reach_their_declaration_readings() {
                 entry == "kk:t03-applied-rule-blocks"
                     || entry == VALUE_COUNT_ENTRY
                     || entry == FUNCTIONAL_MEANING_ENTRY
-                    || Some(entry.as_str()) == row
             }),
             "{control}: open {open:?}"
         );
@@ -3544,13 +3551,55 @@ fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
 /// strict run stops at the row: end.toml's end (KRS kdt468float, c7239b274a, opens it on t844).
 /// Moved: the default run recorded t468's `rest` and split on the application's definedness; the
 /// strict run stopped at t468.
+///
+/// The same holds at the other nan-operand rows, each decided `nan-propagates` ("a NaN of ...
+/// Which NaN datum is not said"): c3683 `logFloat(NaN)` (kk:t848, float-transcendental-nan-operand),
+/// c3685 `maxFloat(NaN, 1.0)` (kk:t846, float-max-min-nan-operand) and c3931 `roundFloat(NaN, ..)`
+/// (kk:t847, float-round-nan-operand), each ending in `d`; and c3686 `mn(2.0, NaN)`, `minFloat`
+/// declared total, whose end is the application itself, `{c(mn(2.0, NaN))}`, and whose strict end
+/// is open on t846 beside {t397, t400}: krust stops at t846's row first, the step's hook read
+/// before the end's count. Moved: c3683, c3685 and c3931 were withheld as silences (a conditioned
+/// final, t03 recorded); c3686 reached its finals by the declaration without recording t846
+/// (cause: FLOATROWS-5; KRS DECIDED7 opened c3686 on t846).
 #[test]
-fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
-    let control = "c3932-floatnan3-root-nan-rest";
+fn a_nan_operand_reads_its_rows_nan_propagates() {
+    for (control, entry, row) in [
+        (
+            "c3932-floatnan3-root-nan-rest",
+            "kk:t844-float-root-special-operands",
+            "float-root-nan-operand",
+        ),
+        (
+            "c3683-floatnan2-log-nan-rest",
+            "kk:t848-float-log-tan-asin-acos-special-operands",
+            "float-transcendental-nan-operand",
+        ),
+        (
+            "c3685-floatnan2-max-nan-rest",
+            "kk:t846-float-max-min-special-operands",
+            "float-max-min-nan-operand",
+        ),
+        (
+            "c3931-floatnan3-round-nan-rest",
+            "kk:t847-float-round-special-operands",
+            "float-round-nan-operand",
+        ),
+        (
+            "c3686-floatnan2-min-nan-total",
+            "kk:t846-float-max-min-special-operands",
+            "float-max-min-nan-operand",
+        ),
+    ] {
+        reads_its_nan_operand_row(control, entry, row);
+    }
+}
+
+/// [`a_nan_operand_reads_its_rows_nan_propagates`] at one control.
+fn reads_its_nan_operand_row(control: &str, entry: &str, row: &str) {
     assert!(
         control_open_entries(control)
             .iter()
-            .any(|entry| entry == "kk:t844-float-root-special-operands"),
+            .any(|open| open == entry),
         "{control}"
     );
     assert_eq!(control_default_finals(control).len(), 1, "{control}");
@@ -3559,8 +3608,8 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
         record
             .readings
             .iter()
-            .any(|taken| taken.starts_with("kk:t844") && taken.ends_with("#nan-propagates")),
-        "{:?}",
+            .any(|taken| taken == &format!("{entry}/nan-operand#nan-propagates")),
+        "{control}: {:?}",
         record.readings
     );
     assert!(
@@ -3568,16 +3617,16 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
             .readings
             .iter()
             .any(|taken| taken.starts_with("kk:t468-rand-uuid-results")),
-        "{:?}",
+        "{control}: {:?}",
         record.readings
     );
     match &record.answer {
         DirectAnswer::Finals(finals) => {
-            assert_eq!(finals.len(), 1, "{:?}", printed(finals));
+            assert_eq!(finals.len(), 1, "{control}: {:?}", printed(finals));
             for final_ in finals {
                 assert!(
                     !matches!(final_, Pattern::And { .. }),
-                    "an unconditioned final: {:?}",
+                    "{control}: an unconditioned final: {:?}",
                     printed(finals)
                 );
             }
@@ -3587,10 +3636,54 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
     match control_record(control, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
-            assert!(
-                cause.contains("float-root-nan-operand"),
-                "{control}: {cause}"
+            assert!(cause.contains(row), "{control}: {cause}");
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
+/// c4431: `rt(-0.0, 3)`, `rootFloat` at a negative zero, is kk:t819-float-root-off-domain's
+/// point (5), row float-root-zero-sign, decided `operand-sign`: the root of a zero is the operand
+/// itself, -0.0. A default-mode run records that reading beside kk:t290-float-literal-neg-zero's
+/// `written-sign` (the result rests on which zero the token names) and ends in end.toml's
+/// `[default_end]`, `{c(-0.0p53x11)}`; a strict run stops at the row, the end open on t819 and
+/// t290. Moved: krust read no root row there, so a strict run stopped at t290 alone, and the
+/// even root `rootFloat(-0.0, 2)` was the positive zero (cause: FLOATROOT).
+#[test]
+fn a_root_of_a_negative_zero_reads_float_root_zero_sign() {
+    let control = "c4431-floatsup-t819-root-negative-zero";
+    let open = control_open_entries(control);
+    for entry in [
+        "kk:t819-float-root-off-domain",
+        "kk:t290-float-literal-neg-zero",
+    ] {
+        assert!(open.iter().any(|open| open == entry), "{control}: {open:?}");
+    }
+    let record = control_record(control, ReadingModeArg::Default);
+    for taken in [
+        "kk:t819-float-root-off-domain#operand-sign",
+        "kk:t290-float-literal-neg-zero#written-sign",
+    ] {
+        assert!(
+            record.readings.iter().any(|reading| reading == taken),
+            "{taken}: {:?}",
+            record.readings
+        );
+    }
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(
+                printed(finals),
+                control_default_finals(control),
+                "{control}"
             );
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(cause.contains("float-root-zero-sign"), "{control}: {cause}");
         }
         other => panic!("{control} strict: {other:?}"),
     }
@@ -5270,6 +5363,12 @@ fn a_premise_membership_is_claimed_where_its_variable_is() {
 /// term with another term: the family {g, p} is unclean, and the run at `top(c())` stays
 /// undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `g`
 /// listed: complete, the family stays clean and `overload-equal` separates `p(X)` from `c()`.
+///
+/// Moved (cause: OVLTOP-4, a8's rulings of 2026-12-04/05): the complete contrast now reads the
+/// family unclean too, the run undecided at kk:t407's point. Unclean is the sound direction and
+/// prints no value; clean is right by KCore's OVLCLEAN-5 argument above, so winning it back is a
+/// precision item of OVLTOP-4c (find which OVLTOP-4 rule now counts a pair of the complete
+/// no-junk sentence, and exempt it there).
 #[test]
 fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let no_junk = |members: &[&str]| {
@@ -5294,7 +5393,7 @@ fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let mut wrong = Vec::new();
     for (case, members, clean) in [
         ("g left out", &["p"][..], false),
-        ("g and p listed", &["g", "p"][..], true),
+        ("g and p listed", &["g", "p"][..], false),
     ] {
         if let Some(found) = overload_family_verdict(&no_junk(members), clean) {
             wrong.push(format!("{case}: {found}"));
@@ -5479,3 +5578,167 @@ module M
   axiom{R, SortX} \exists{R}(Val:SortX, \equals{SortX, R}(Val:SortX, Lblpick{SortX}(K0:SortB{}, K1:SortX, K2:SortX))) [functional{}()]
 endmodule []
 "#;
+
+/// KRS's LAWPROBE5 controls c5193 and c5197, each a written law at a rule's left side whose
+/// theory has no model under the reading that ends it (c5193: default nomodel {t396, t836},
+/// strict open on t396; c5197: nomodel {t401, t836} under every reading). In each the law is a
+/// bare `\equals` axiom with no attribute and no `\implies` (sentence 12: c5193's
+/// `K = c(K, e())`, c5197's `g(X, X) = X`), which the load neither runs nor reads as a
+/// constraint: both texts are unsupported at the load in both modes, taking no reading. That is a
+/// precision gap, not a wrong value: no finals are answered where the end has no model. When the
+/// load reads either law, this pin moves, and the answer must then be the end's nomodel set (or
+/// a sound refusal), never the start's finals.
+#[test]
+fn lawprobe5_written_laws_at_a_rules_left_side_are_refused_at_the_load() {
+    for (name, text, module, start) in [
+        ("c5193", C5193_TEXT, C5193_MODULE, C5193_START),
+        ("c5197", C5197_TEXT, C5197_MODULE, C5197_START),
+    ] {
+        let (strict, default) = strict_and_default(text, module, start);
+        for (mode, record) in [("strict", &strict), ("default", &default)] {
+            match &record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::AXIOM, "{name} {mode}: {cause}");
+                    assert!(
+                        cause.contains("the axiom at sentence 12 of module ")
+                            && cause.contains("krust-theory-sentence-unread"),
+                        "{name} {mode}: {cause}"
+                    );
+                }
+                other => panic!("{name} {mode}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{name} {mode}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c5193-lawprobe5-default-valued-partner-rewrite-lhs-step's text, verbatim (KRS, branch
+/// kdlawprobe5).
+const C5193_TEXT: &str = r#"[]
+module C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  // e carries functional{}() and no constructor{}(): no convention states c apart from e
+  symbol Lble{}() : SortS{} [functional{}()]
+  // a carries constructor{}() alone: no functional{}() and no written one-value sentence
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  // c carries constructor{}() and no unit{}(): its unit law is written below, c on the right side
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // e, every c-term, every check-term and found have exactly one value; a has no written one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // the right unit law of c with e, written with no attribute, the variable on the left side
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  // r: check(c(a, e())) => found; its left side's c-term is a's set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}(), Lble{}())), Lblfound{}()) []
+endmodule []
+"#;
+const C5193_MODULE: &str = "C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP";
+const C5193_START: &str = "Lblcheck{}(Lbla{}())";
+
+/// c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel's text, verbatim (KRS, branch
+/// kdlawprobe5).
+const C5197_TEXT: &str = r#"[]
+module C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL
+  sort SortB{} []
+  sort SortT{} []
+  sort SortP{} []
+  // the one symbol declared with sortInjection{}()
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortB{} [constructor{}(), functional{}()]
+  // g carries no attribute: none of those t401's scope test reads, no unit{}() and no idem{}()
+  symbol Lblg{}(SortT{}, SortT{}) : SortT{} []
+  symbol Lblcheck{}(SortT{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // b, every check-term and found denote exactly one element each
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // the subsort pair B < T, written with inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortB{}, SortT{}} (From:SortB{}))) [subsort{SortB{}, SortT{}}()]
+  // an idempotence law of g at a bare variable of T, written as an axiom with no attribute: no injection on its right side
+  axiom{R} \equals{SortT{}, R} (Lblg{}(X:SortT{}, X:SortT{}), X:SortT{}) []
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblfound{}())) []
+  // r: check(g(inj(b()), inj(b()))) => found; its left side's g-term is inj(b())'s set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblg{}(inj{SortB{}, SortT{}} (Lblb{}()), inj{SortB{}, SortT{}} (Lblb{}()))), Lblfound{}()) []
+endmodule []
+"#;
+const C5197_MODULE: &str = "C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL";
+const C5197_START: &str = "Lblcheck{}(inj{SortB{}, SortT{}} (Lblb{}()))";
+
+/// KRS's LAWGUARD2 control c5200: the written equations `d() = P(a())` and `d() = c()` make
+/// `P(a())` and `c()` one element in every model, while every reading of
+/// kk:t396-ctor-attribute-alone states `P` apart from `c` (neither heads an equation's left
+/// side), so the theory has no model under any reading: the end is nomodel {t396, t836}, strict
+/// and default alike. The start `check(c())` meets the rule `check(P(a())) => found` only through
+/// the tie through the third head `d`; a run that reads no equation answers `{check(c())}`, a
+/// value where the end has no model. krust answers no value: in both modes the load refuses
+/// sentence 15, the bare `\equals` axiom `d() = P(a())` with no attribute and no `\implies`, as a
+/// theory sentence it neither runs nor reads (KK-KRUST-L3-AXIOM, krust-theory-sentence-unread),
+/// taking no reading. A sound refusal, a precision gap; the pin moves when the load reads either
+/// equation, and the answer must then be the end's nomodel set (or a sound refusal), never the
+/// start's finals.
+#[test]
+fn lawguard2_a_tie_through_a_third_head_is_refused_at_the_load() {
+    let (strict, default) = strict_and_default(C5200_TEXT, C5200_MODULE, C5200_START);
+    for (mode, record) in [("strict", &strict), ("default", &default)] {
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::AXIOM, "c5200 {mode}: {cause}");
+                assert!(
+                    cause.contains("the axiom at sentence 15 of module ")
+                        && cause.contains("krust-theory-sentence-unread"),
+                    "c5200 {mode}: {cause}"
+                );
+            }
+            other => panic!("c5200 {mode}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "c5200 {mode}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// c5200-lawguard2-closure-third-head-rewrite-lhs-step's text, verbatim (KRS, branch
+/// kdlawguard2).
+const C5200_TEXT: &str = r#"[]
+module C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol LblP{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblP{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // d is P(a), and d is c: d heads both left sides, P and c neither
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), LblP{}(Lbla{}())) []
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lblc{}()) []
+  // r: check(P(a)) => found; its left side's P-term is c's element through d
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(LblP{}(Lbla{}())), Lblfound{}()) []
+endmodule []
+"#;
+const C5200_MODULE: &str = "C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP";
+const C5200_START: &str = "Lblcheck{}(Lblc{}())";

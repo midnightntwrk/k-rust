@@ -17,7 +17,7 @@
 //! it is headed by one of that sort's generators (a leaf is of a sort with none), each of which
 //! takes an argument at a sort outside it, a smaller finite term there: by induction on the term,
 //! there is none. So under both statements every such sort's carrier is empty, and no carrier is
-//! (introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1)): the theory has
+//! (introduction-to-matching-logic.tex:704-707, a model's carriers are non-empty): the theory has
 //! no model. Under t710's `one-step`, or a t396 reading that states no no junk, a single element
 //! `e` with each generator's value `e` is the pattern no junk states, and nothing here is derived.
 //!
@@ -61,7 +61,7 @@ impl fmt::Display for NoBaseSort<'_> {
              no finite term of them is at {}, whose elements kk:t710-ctor-terms-finite's \
              generated makes finite terms of its generators beside the no junk \
              kk:t396-ctor-attribute-alone's reading states, and its carrier is not empty \
-             (kk:t192-sort-no-constructor (1))",
+             (introduction-to-matching-logic.tex:704-707)",
             self.sort,
             self.generators.join(", "),
             self.sorts.join(", "),

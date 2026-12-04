@@ -3367,7 +3367,14 @@ fn ceil_term_node<'a>(
             let groups = KeyGroups::new(&keys);
             let mut after = Vec::new();
             for (position, left) in keys.iter().enumerate() {
-                groups.push_disequalities(definition, position, &mut after);
+                // A pair the backend cannot tell apart or equal under an algebraic law: the
+                // map's definedness is not decided, and the work that needs it stops
+                // ([`AlgebraicPair`]).
+                if let Err(AlgebraicPair(application)) =
+                    groups.push_disequalities(definition, position, &mut after)
+                {
+                    return Err(DeferredOutcome::algebraic_pair(&application));
+                }
                 if let Some(rest) = rest {
                     after.push(not_in_collection(
                         definition,
@@ -3440,7 +3447,12 @@ fn ceil_term_node<'a>(
             let groups = KeyGroups::new(&keys);
             let mut after = Vec::new();
             for (position, left) in keys.iter().enumerate() {
-                groups.push_disequalities(definition, position, &mut after);
+                // As at a map above ([`AlgebraicPair`]).
+                if let Err(AlgebraicPair(application)) =
+                    groups.push_disequalities(definition, position, &mut after)
+                {
+                    return Err(DeferredOutcome::algebraic_pair(&application));
+                }
                 if let Some(rest) = rest {
                     after.push(not_in_collection(
                         definition,
@@ -3783,6 +3795,71 @@ struct KeyGroups<'a, 't> {
     /// [`crate::open_point::Answer::Read`]): every pair of different keys of a reading group is
     /// apart from then on, and is not asked again.
     hookless_read: std::cell::Cell<bool>,
+    /// Per key, once asked: the first application of an unhooked symbol with an algebraic fact
+    /// it holds, if any ([`Self::algebraic`]).
+    algebraic: Vec<std::cell::OnceCell<Option<Term>>>,
+}
+
+/// A pair of a collection's keys (elements) that no step shows apart, one of which applies an
+/// unhooked symbol with an algebraic fact (`assoc`, `comm`, `idem` or `unit`,
+/// [`crate::term::SymbolAttributes::algebraic_axioms`]).
+///
+/// The backend decides equality at such a symbol by syntactic identity alone, so it does not
+/// know whether the two keys denote one element: under the law (`SetItem(1 & 2) SetItem(2 & 1)`
+/// with `&` comm) they do, and then the concatenation, of overlapping sets or of maps sharing a
+/// key, has no value (kk:t35-set-concat-overlap, kk:t36-map-concat). Stating the pair's
+/// disequality would condition the run on `\not(1 & 2 = 2 & 1)`, which holds in no model of the
+/// law, and the answer under it would report a value the collection never has (KCore c5162).
+/// Nor is the collection's definedness left one opaque `\ceil` the run is answered under: the
+/// hooks read a collection's keys as distinct (`MAP.size` counts them), so a final under that
+/// `\ceil` states the same value, under a condition that holds in no model of the law either.
+/// The walk gives the step's [`DeferredOutcome`] instead (`DeferredOutcome::algebraic_pair`):
+/// the definedness is neither stated nor conditioned on, and the work that needs it stops
+/// (ACNOMODEL-2). A pair over symbols with no algebraic fact keeps its disequality.
+///
+/// The application held is the first application of such a symbol in either key.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct AlgebraicPair(pub(crate) Term);
+
+/// The first application, at any depth, of a symbol with no hook that carries an algebraic fact
+/// ([`crate::term::SymbolAttributes::algebraic_axioms`] not empty) in `term`: an application
+/// whose identity with another rests on a law the backend reads by syntactic identity alone
+/// ([`AlgebraicPair`]).
+fn unhooked_algebraic_application(term: &Term) -> Option<Term> {
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        match term.kind() {
+            TermKind::Application {
+                symbol, arguments, ..
+            } => {
+                if symbol.attributes.hook.is_none()
+                    && !symbol.attributes.algebraic_axioms().is_empty()
+                {
+                    return Some(term.clone());
+                }
+                pending.extend(arguments.iter().rev());
+            }
+            TermKind::And(left, right) => pending.extend([right, left]),
+            TermKind::Injection { term, .. } => pending.push(term),
+            TermKind::Map { entries, rest, .. } => {
+                pending.extend(rest);
+                pending.extend(entries.iter().flat_map(|(key, value)| [key, value]));
+            }
+            TermKind::List { heads, rest, .. } => {
+                if let Some((middle, tails)) = rest {
+                    pending.extend(tails.iter());
+                    pending.push(middle);
+                }
+                pending.extend(heads.iter());
+            }
+            TermKind::Set { elements, rest, .. } => {
+                pending.extend(rest);
+                pending.extend(elements.iter());
+            }
+            TermKind::DomainValue { .. } | TermKind::Variable(_) => {}
+        }
+    }
+    None
 }
 
 impl<'a, 't> KeyGroups<'a, 't> {
@@ -3795,6 +3872,7 @@ impl<'a, 't> KeyGroups<'a, 't> {
             loose: Vec::new(),
             next_equal: vec![None; keys.len()],
             hookless_read: std::cell::Cell::new(false),
+            algebraic: vec![std::cell::OnceCell::new(); keys.len()],
         };
         if keys.len() < GROUPED_KEYS {
             groups.loose = (0..keys.len()).collect();
@@ -3852,14 +3930,27 @@ impl<'a, 't> KeyGroups<'a, 't> {
         groups
     }
 
+    /// The first application of an unhooked symbol with an algebraic fact the key at `index`
+    /// holds ([`unhooked_algebraic_application`]); computed once per key, and only for a key of
+    /// a pair left undecided.
+    fn algebraic(&self, index: usize) -> Option<&Term> {
+        self.algebraic[index]
+            .get_or_init(|| unhooked_algebraic_application(self.keys[index]))
+            .as_ref()
+    }
+
     /// Append to `after` the disequality of the key at `position` with every later key that
     /// [`elements_are_apart`] does not separate, in the order of the later keys.
+    ///
+    /// [`AlgebraicPair`] where such a pair has a key that applies an unhooked symbol with an
+    /// algebraic fact: its disequality is withheld, and the caller gives the walk's
+    /// [`DeferredOutcome`].
     fn push_disequalities(
         &self,
         definition: &BackendDefinition,
         position: usize,
         after: &mut Vec<Predicate>,
-    ) {
+    ) -> Result<(), AlgebraicPair> {
         fn later_than(indices: &[usize], position: usize) -> &[usize] {
             &indices[indices.partition_point(|&index| index <= position)..]
         }
@@ -3917,12 +4008,16 @@ impl<'a, 't> KeyGroups<'a, 't> {
             // R-def: this list states both elements' definedness obligations, so an apart
             // pair's disequality is implied wherever the list holds.
             if !apart {
+                if let Some(application) = self.algebraic(position).or(self.algebraic(index)) {
+                    return Err(AlgebraicPair(application.clone()));
+                }
                 after.push(Predicate::Not(Arc::new(Predicate::Equals(
                     left.clone(),
                     right.clone(),
                 ))));
             }
         }
+        Ok(())
     }
 
     /// [`elements_are_apart`] of two different keys of one reading group: `true` without a
@@ -3984,23 +4079,29 @@ thread_local! {
 /// The disequalities the definedness walk states for the keys (or elements) `keys` of one map
 /// (or set), in order: through [`KeyGroups`] when `grouped`, otherwise by calling
 /// [`elements_are_apart`] on every pair, the reference the grouping is checked against
-/// (`tests::definedness`).
+/// (`tests::definedness`). [`AlgebraicPair`] where the walk withholds them: a pair not shown
+/// apart has a key that applies an unhooked symbol with an algebraic fact.
 #[cfg(test)]
 pub(crate) fn collection_disequalities(
     definition: &BackendDefinition,
     keys: &[&Term],
     grouped: bool,
-) -> Vec<Predicate> {
+) -> Result<Vec<Predicate>, AlgebraicPair> {
     let mut after = Vec::new();
     if grouped {
         let groups = KeyGroups::new(keys);
         for position in 0..keys.len() {
-            groups.push_disequalities(definition, position, &mut after);
+            groups.push_disequalities(definition, position, &mut after)?;
         }
     } else {
         for (position, left) in keys.iter().enumerate() {
             for right in &keys[position + 1..] {
                 if !elements_are_apart_read(definition, left, right) {
+                    if let Some(application) = unhooked_algebraic_application(left)
+                        .or_else(|| unhooked_algebraic_application(right))
+                    {
+                        return Err(AlgebraicPair(application));
+                    }
                     after.push(Predicate::Not(Arc::new(Predicate::Equals(
                         (*left).clone(),
                         (*right).clone(),
@@ -4009,7 +4110,7 @@ pub(crate) fn collection_disequalities(
             }
         }
     }
-    after
+    Ok(after)
 }
 
 /// Apartness (A): no value of one term is a value of the other on any valuation.

@@ -1,0 +1,64 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step.kore):
+#   c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step's, with c's unit{}(e()) dropped (:8) and its
+#   right unit law written instead as an axiom with no attribute, the variable on the left side,
+#   K = c(K, e()) (:20). Sorts S and P; at S the constants e and a, each with constructor{}() and
+#   functional{}() (:5, :6), and c : S, S -> S with constructor{}() and functional{}() (:8); at P check : S ->
+#   P and the constant found, each with constructor{}() and functional{}() (:9, :10); one-value sentences of
+#   e, a, every c-term, every check-term and found (:12-:16); found written apart from every check-term
+#   (:18); one rewrite axiom r, check(c(a, e())) => found (:22). The start is check(a).
+#   The written law. a has an element u and e an element z (:12, :13); :20 at K := u makes c(u, z) the set
+#   {u} (introduction-to-matching-logic.tex:880-885), so c(a(), e()) and a() denote one set.
+#   Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
+#   constructor-attribute-meaning). Its statement: the attribute states c's no confusion "except where a
+#   sentence of the theory heads an equation with the symbol", which it defines as "c heads the left side of
+#   a no-claim equation of the theory ... (the side is the text's convention, its equations putting the term
+#   they give a value to on the left)". :20's left side is the variable K, which heads nothing, and no other
+#   equation is written; so no sentence heads an equation with c, e or a, and the reading states c, e and a
+#   pairwise apart and each one way. c apart from a: c(u, z) and u share no element. :20 makes them one set
+#   {u}: the theory has no model under the default, whatever the start.
+#   Under stated-laws-only (t396 (4)'s pairwise criterion). :20 equates a c-term with a variable, so the
+#   attribute states c apart from no constructor of S (the pair equatedVar(c)) and no one-way fact of c; e and
+#   a, which no sentence equates, stay apart. A model: S = {u, z}, a = {u}, e = {z}, c(x, z) = {x},
+#   c(z, u) = c(u, u) = {u}; P = {check(u), check(z), q}, check injective, found = {q}. Every written sentence,
+#   e's and a's apartness and the no junk hold. The step: c(a(), e()) is a's set, so r's left side and the
+#   start denote one set and the start steps to found (kk:t02-step-successors [ruling.kore] (2), (3)), its only
+#   successor; found is final, its element in no check-term (:18; kk:t06-final-configuration): finals {found}.
+#   Under no-confusion and constructors-for-sort, as under the default, c is apart from a whatever sentences
+#   stand: no model.
+#   The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
+#   open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+#   The default end, by rank. The no-model route needs t396's default reading and written sentences only
+#   (at-least parts of a's and e's one-value sentences, kept by every reading of kk:t400-ctor-functional); no
+#   route reaches an end with no reading, since t396 bears on every route. In default mode the one top-rank
+#   route is the default's, which reaches no model: the written law makes c(u, z) and u one set and the
+#   default states them apart, the construct of kk:t836-written-facts-no-denotation's clause (f) (written
+#   facts making two terms one set that share no element), t396's default supplying the apartness. So the
+#   default end is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, as at
+#   c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel, t396's reading recorded among the defaults (KCore,
+#   2026-12-04, LAWFIX2).
+#   What this probes. kore.k's matcher at r's left side meets the pattern c(a(), e()) against the start's
+#   a(), two heads, and asks apartWhy, whose rule [t396-apart] decides them apart where neither symbol is
+#   equatedSym: the criterion equatedOf marks only a left side's head (rule
+#   [t493-unless-equated-equation]: equatedHead(A)), the reading's own criterion, so c, which the written law
+#   equates only from the right side, passes. The apart verdict is the default's own fact; the default then
+#   leaves the text no model, which the whole-text check (kore.k section 5b, rule
+#   [lawfix2-written-var-eq-default-apart], LAWFIX2) decides before any step: :20's variable side makes every
+#   element of S a c-term's, a's element among them (a's written one-value sentence), and the default puts c
+#   apart from a. Without that rule (mutation lawfix2-written-var-eq-default-apart-dropped) the run answered
+#   the start's final done({check(a())}) (LAWPROBE4, measured), a value where the default end is nomodel;
+#   {found} is stated-laws-only's end, no default.
+
+[inputs]
+DEF = { "$file" = "c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5184-LAWPROBE4-WRITTEN-UNIT-RIGHT-SIDE-CTOR-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
