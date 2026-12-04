@@ -4625,20 +4625,29 @@ impl Backend {
     }
 
     /// Simplify the request's pattern, as [`Self::simplify_kore`] does with
-    /// [`Admission::Unverified`], and write the simplified pattern as KORE JSON text, inside the
+    /// [`Admission::Unverified`], and write the answer as a [`SimplifyOutput`] in JSON text: the
+    /// simplified pattern as KORE JSON, `state`, beside the readings it rests on, inside the
     /// operation, on the stack it runs on.
     ///
     /// Cancellation and the other stops: [Bounding an operation](crate::backend#bounding-an-operation).
     pub fn simplify_json(&mut self, request: PatternRequest) -> Result<String, BackendError> {
-        self.simplify_with(request, |pattern| {
-            serialize_wire(&encode_pattern(&pattern)?)
+        self.simplify_with(request, |simplified| {
+            serialize_wire(&SimplifyOutput {
+                state: encode_pattern(&simplified.value)?,
+                picks: picks_output(simplified.readings.iter().copied()),
+                readings: simplified
+                    .readings
+                    .into_iter()
+                    .map(ReadingOutput::from)
+                    .collect(),
+            })
         })
     }
 
     fn simplify_with<T>(
         &mut self,
         request: PatternRequest,
-        finish: impl FnOnce(KorePattern) -> Result<T, BackendError>,
+        finish: impl FnOnce(simplification::Simplified<KorePattern>) -> Result<T, BackendError>,
     ) -> Result<T, BackendError> {
         validate_backend_schema_version(request.schema_version)?;
         let mut syntax = request.state;
@@ -6894,16 +6903,21 @@ mod tests {
         };
         same_json!(prove_kore, prove_json, proof());
         // The simplification route's pattern form takes the request's pattern and module, and
-        // its pattern serializes as the KORE JSON the text form writes.
+        // its pattern serializes as the KORE JSON the text form writes, beside its readings
+        // (none here).
+        let simplified = backend()
+            .simplify_kore(None, &kore("a{}()"), Admission::Unverified)
+            .unwrap();
+        assert_eq!(simplified.readings, Vec::new());
         assert_eq!(
             backend()
                 .simplify_json(PatternRequest::new(kore("a{}()")))
                 .unwrap(),
-            serde_json::to_string(
-                &backend()
-                    .simplify_kore(None, &kore("a{}()"), Admission::Unverified)
-                    .unwrap()
-            )
+            serde_json::to_string(&SimplifyOutput {
+                state: simplified.value,
+                readings: Vec::new(),
+                picks: Vec::new(),
+            })
             .unwrap(),
             "simplify_json"
         );

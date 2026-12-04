@@ -171,15 +171,29 @@ fn list_hooks_compute_over_a_closed_parametric_element_sort() {
 /// The collections here are of the text's own sorts, whose elements are not at `KItem` (kind
 /// `Other`): K's text does not state their hooks, whose values rest on `hook-carries` at
 /// hook-at-declared-sort (kk:t207-hook-result-sort (7)). The tests in this file simplify outside
-/// every reading scope, where there is no strict run, and the point is read as a default-mode
-/// run reads it (a8's ruling (3), 2026-12-04): the value is decided. A default-mode run decides
-/// the same value and records `hook-carries`; a strict run stops at the point.
+/// every reading scope, where there is no strict run, through the public simplification, which
+/// gives the readings its work took with its answer (`Simplification::readings`), and the point
+/// is read as a default-mode run reads it (a8's ruling (3), 2026-12-04): the value is decided
+/// and `hook-carries` is in its readings. A default-mode run decides the same value and records
+/// `hook-carries`; a strict run stops at the point.
 #[test]
 fn hooks_over_the_texts_own_collection_sorts_rest_on_hook_carries() {
     use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
     let definition = definition();
     let size = internal_term(&definition, &format!("wordsSize{{}}({})", words(&[A, B])));
     let two = simplified(&definition, &int(2));
+    let outside = unstopped::simplify(&definition, &size, SimplificationOptions::default())
+        .expect("outside every scope the size is decided");
+    assert_eq!(outside.term, two);
+    assert!(
+        outside
+            .readings
+            .iter()
+            .any(|reading| (reading.parameter, reading.reading)
+                == ("hook-at-declared-sort", "hook-carries")),
+        "{:?}",
+        outside.readings
+    );
     {
         let scope = ReadingScope::enter(ReadingMode::Default);
         let value = unstopped::simplify(&definition, &size, SimplificationOptions::default())

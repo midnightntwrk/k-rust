@@ -25,6 +25,35 @@ use k_rust_kore::kore::ast::Pattern as KorePattern;
 
 use super::{Backend, BackendError, admit, error};
 
+/// The answer of a plain simplification, a request that opens no reading scope
+/// ([`Backend::simplify_kore`], [`Backend::apply_to_held`]), and the readings of open
+/// parameters its work took outside every scope, sorted, each once
+/// (`open_point::read_outside_scopes`): the conditions `value` rests on, given beside it. A
+/// point such work answers as a default-mode run does (hook-at-declared-sort, a8's ruling (3)
+/// on kk:t207-hook-result-sort) is decided there and its reading listed; a caller that shows
+/// `value` without them shows a decision without its condition (a8 Q-C3).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Simplified<T> {
+    pub value: T,
+    pub readings: Vec<open_point::ParameterReading>,
+}
+
+/// [`simplify_admitted`] collecting the readings its work takes outside every scope.
+fn simplify_admitted_reading(
+    definition: &BackendDefinition,
+    syntax: &KorePattern,
+    admission: Admission,
+    solver: &dyn SmtSolver,
+) -> Result<Simplified<KorePattern>, BackendError> {
+    let (value, readings) = open_point::read_outside_scopes(|| {
+        simplify_admitted(definition, syntax, admission, solver)
+    });
+    Ok(Simplified {
+        value: value?,
+        readings,
+    })
+}
+
 /// The error of an operation whose work stopped: the error `BackendError` gives the stop's
 /// cause, the one the operation boundary gives it too (`Backend::with_solver`), so an operation
 /// reports a stop the same way wherever it was observed.
@@ -196,19 +225,20 @@ fn simplify_admitted(
 }
 
 impl Backend {
-    /// Simplify `syntax`, a pattern without sort variables, admitted as `admission` decides.
+    /// Simplify `syntax`, a pattern without sort variables, admitted as `admission` decides,
+    /// with the readings its work took outside every reading scope ([`Simplified`]).
     pub fn simplify_kore(
         &mut self,
         module: Option<&str>,
         syntax: &KorePattern,
         admission: Admission,
-    ) -> Result<KorePattern, BackendError> {
+    ) -> Result<Simplified<KorePattern>, BackendError> {
         self.simplify_kore_with(module, syntax, admission, Ok)
     }
 
-    /// [`Self::simplify_kore`], with `finish` turning the simplified pattern into the
-    /// operation's result inside the operation, on the stack that the backend provides for
-    /// `syntax` with its builtin collections associated (`Backend::with_solver_over`,
+    /// [`Self::simplify_kore`], with `finish` turning the simplified pattern and its readings
+    /// into the operation's result inside the operation, on the stack that the backend provides
+    /// for `syntax` with its builtin collections associated (`Backend::with_solver_over`,
     /// `BackendDefinition::associated_collections`), which is the form the operation reads;
     /// `syntax` itself is not changed.
     pub fn simplify_kore_with<T>(
@@ -216,7 +246,7 @@ impl Backend {
         module: Option<&str>,
         syntax: &KorePattern,
         admission: Admission,
-        finish: impl FnOnce(KorePattern) -> Result<T, BackendError>,
+        finish: impl FnOnce(Simplified<KorePattern>) -> Result<T, BackendError>,
     ) -> Result<T, BackendError> {
         // A proof route (`k_rust_backend::evaluation`), the definition's first load included.
         let _proof = EvaluationScope::enter(EvaluationMode::Proof);
@@ -232,10 +262,12 @@ impl Backend {
         definition: Arc<BackendDefinition>,
         syntax: &KorePattern,
         admission: Admission,
-        finish: impl FnOnce(KorePattern) -> Result<T, BackendError>,
+        finish: impl FnOnce(Simplified<KorePattern>) -> Result<T, BackendError>,
     ) -> Result<T, BackendError> {
         self.with_solver_on(definition, &[syntax], |definition, solver| {
-            finish(simplify_admitted(definition, syntax, admission, solver)?)
+            finish(simplify_admitted_reading(
+                definition, syntax, admission, solver,
+            )?)
         })
     }
 
@@ -320,7 +352,7 @@ impl Backend {
         symbol: &str,
         state: &HeldState,
         admission: Admission,
-    ) -> Result<KorePattern, BackendError> {
+    ) -> Result<Simplified<KorePattern>, BackendError> {
         // A proof route (`k_rust_backend::evaluation`), the definition's first load included.
         let _proof = EvaluationScope::enter(EvaluationMode::Proof);
         let definition = self.definition_of(module)?;
@@ -338,19 +370,27 @@ impl Backend {
         }
         let depth = definition.operation_depth_under(state);
         self.with_solver_at(definition, depth, |definition, solver| {
-            let simplified = simplify_pattern_with_solver(
-                definition,
-                &state.under(function),
-                SimplificationOptions::unbounded(),
-                solver,
-            )
-            .map_err(stopped_operation)?
-            .map_err(error("could not simplify KORE pattern"))?;
+            // As in `simplify_associated`: the readings the work takes outside every scope are
+            // given with the answer.
+            let (simplified, readings) = open_point::read_outside_scopes(|| {
+                simplify_pattern_with_solver(
+                    definition,
+                    &state.under(function),
+                    SimplificationOptions::unbounded(),
+                    solver,
+                )
+            });
+            let simplified = simplified
+                .map_err(stopped_operation)?
+                .map_err(error("could not simplify KORE pattern"))?;
             let simplified = externalize::constrained_pattern(&simplified);
             // As in `simplify_associated`: a cancellation set aside during the work is the
             // answer.
             k_rust_backend::stop::check().map_err(stopped_operation)?;
-            Ok(simplified)
+            Ok(Simplified {
+                value: simplified,
+                readings,
+            })
         })
     }
 
@@ -576,6 +616,75 @@ mod tests {
             ) [label{}("step")]
         endmodule []"#;
 
+    /// A list sort of `Int` elements, kind `Other`, and one of `KItem` elements, the library's
+    /// (kk:t405-hook-attribute [ruling.kore] (2)), each with `LIST.size`.
+    const HOOK_SORTS_DEFINITION: &str = r#"[]
+        module MAIN
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            sort SortKItem{} []
+            hooked-sort SortInts{}
+                [hook{}("LIST.List"), unit{}(intsUnit{}()), element{}(intsItem{}()), concat{}(intsConcat{}())]
+            hooked-symbol intsUnit{}() : SortInts{} [function{}(), total{}(), hook{}("LIST.unit")]
+            hooked-symbol intsItem{}(SortInt{}) : SortInts{} [function{}(), total{}(), hook{}("LIST.element")]
+            hooked-symbol intsConcat{}(SortInts{}, SortInts{}) : SortInts{}
+                [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+            hooked-symbol intsSize{}(SortInts{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
+            hooked-sort SortList{}
+                [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+            hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+            hooked-symbol listItem{}(SortKItem{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+            hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+                [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+            hooked-symbol listSize{}(SortList{}) : SortInt{} [function{}(), total{}(), hook{}("LIST.size")]
+            symbol a{}() : SortKItem{} [constructor{}(), functional{}()]
+        endmodule []"#;
+
+    /// The plain simplification route (`simplify_json`, the binding's `simplify`) gives the
+    /// readings its work took beside its answer. `LIST.size` at the `Int` list, a sort of kind
+    /// `Other`, rests on `hook-carries` at hook-at-declared-sort (kk:t207-hook-result-sort
+    /// (7)): decided, as a default-mode run decides it (a8's ruling (3)), with the reading
+    /// listed, so the answer does not show the decision without its condition (a8 Q-C3). The
+    /// contrast differs only in the sort's kind: at the library's list of `KItem`, where K's text
+    /// states the hook, the same size is decided with no reading.
+    #[test]
+    fn a_plain_simplification_gives_the_readings_its_answer_rests_on() {
+        let mut backend = Backend::new(HOOK_SORTS_DEFINITION, "MAIN", BackendOptions::DEFAULT)
+            .expect("the definition loads");
+        let one = parse_pattern(r#"\dv{SortInt{}}("1")"#).expect("the value parses");
+        let hook_carries =
+            serde_json::json!({"parameter": "hook-at-declared-sort", "reading": "hook-carries"});
+        let mut answer = |source: &str| {
+            let pattern = parse_pattern(source).expect("the pattern parses");
+            let simplified = backend
+                .simplify_kore(None, &pattern, Admission::Unverified)
+                .expect("it simplifies");
+            let json: serde_json::Value = serde_json::from_str(
+                &backend
+                    .simplify_json(crate::backend::PatternRequest::new(pattern))
+                    .expect("it simplifies"),
+            )
+            .expect("the answer is JSON");
+            (simplified, json)
+        };
+        let (other, json) = answer(r#"intsSize{}(intsItem{}(\dv{SortInt{}}("7")))"#);
+        assert_eq!(other.value, one);
+        assert!(
+            other
+                .readings
+                .iter()
+                .any(|reading| (reading.parameter, reading.reading)
+                    == ("hook-at-declared-sort", "hook-carries")),
+            "{:?}",
+            other.readings
+        );
+        let listed = json["readings"].as_array().cloned().unwrap_or_default();
+        assert!(listed.contains(&hook_carries), "{json}");
+        let (library, json) = answer("listSize{}(listItem{}(a{}()))");
+        assert_eq!(library.value, one);
+        assert_eq!(library.readings, Vec::new());
+        assert_eq!(json.get("readings"), None, "{json}");
+    }
+
     /// The functions of a configuration of [`HELD_DEFINITION`].
     const HELD_FUNCTIONS: [&str; 5] = ["LblgetExitCode", "isDone", "short", "ratio", "reason"];
 
@@ -754,7 +863,7 @@ mod tests {
                         None => application.clone(),
                     };
                     assert_eq!(
-                        held.as_ref().expect("the function simplifies"),
+                        &held.as_ref().expect("the function simplifies").value,
                         &expected,
                         "{name}: {symbol}"
                     );
@@ -819,7 +928,7 @@ mod tests {
             let held = backend
                 .apply_to_held(None, symbol, &long, Admission::Unverified)
                 .unwrap_or_else(|error| panic!("{symbol}: {error}"));
-            assert_eq!(held, expected, "{symbol}");
+            assert_eq!(&held.value, &expected, "{symbol}");
             let built = backend
                 .simplify_kore(
                     None,

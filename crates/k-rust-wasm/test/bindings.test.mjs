@@ -408,7 +408,7 @@ test('runs portable backend operations and reports the SMT boundary', () => {
 
   assert.equal(backend.capabilities.smt, false)
   assert.equal(printKore(backend.execute({ state: a, maxDepth: 2 }).leaves[0].state), 'c{}()')
-  assert.equal(printKore(backend.simplify({ state: a })), 'a{}()')
+  assert.equal(printKore(backend.simplify({ state: a }).state), 'a{}()')
   const implication = backend.implies({ antecedent: c, consequent: c })
   assert.equal(implication.schemaVersion, 2)
   assert.equal(implication.status, 'valid')
@@ -525,7 +525,7 @@ test('compileBackend compiles and creates a portable session', () => {
   })
   assert.equal(backend.capabilities.execution, true)
   assert.equal(backend.capabilities.smt, false)
-  assert.equal(printKore(backend.simplify({ state: parseKore('Lbla{}()').kore })), 'Lblb{}()')
+  assert.equal(printKore(backend.simplify({ state: parseKore('Lbla{}()').kore }).state), 'Lblb{}()')
   backend.free()
 })
 

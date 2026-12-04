@@ -1976,6 +1976,9 @@ impl Searcher {
                 term,
                 k_rust::k_rust_backend::definition::Admission::Verified,
             )
+            // TODO(readings): the readings the simplification took outside every scope
+            // (`Simplified::readings`) have no place in a normal form yet; not shown.
+            .map(|simplified| simplified.value)
             .map_err(|error| error.to_string())
     }
 

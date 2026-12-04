@@ -18,6 +18,7 @@ use crate::{
     builtin::BuiltinEffect,
     condition::{CarriedObligations, Conjunct, ResultConditions},
     definition::BackendDefinition,
+    open_point::ParameterReading,
     rule::{Predicate, RewriteRule},
     term::Term,
 };
@@ -46,6 +47,12 @@ pub struct Simplification {
     /// equation's own result (a `#Bottom` right-hand side, a refuted `ensures`) or a subject
     /// whose bindings an equation found empty ([`FoundBottom`]).
     pub(crate) bottom: Option<Box<FoundBottom>>,
+    /// The readings of open parameters the simplification took outside every reading scope,
+    /// sorted, each once (`crate::open_point::read_outside_scopes`): the conditions its answer
+    /// rests on, given beside it. Set once, by a public entry that opens no scope
+    /// (`simplify::simplify_with_solver`); empty for every part of a result, and where the work
+    /// read inside a scope, which records them itself.
+    pub readings: Vec<ParameterReading>,
 }
 
 /// The innermost term a simplification found `\bottom` at, other than through a builtin's
@@ -77,6 +84,7 @@ pub struct SimplificationParts {
     pub exhausted: Option<BudgetExhaustion>,
     pub undefined_term: Option<Term>,
     pub contradicted_total: Option<Box<ContradictedTotal>>,
+    pub readings: Vec<ParameterReading>,
 }
 
 /// What a builtin hook made of an application it evaluated (`simplify_root`).
@@ -120,6 +128,7 @@ impl Simplification {
             exhausted: self.exhausted,
             undefined_term: self.undefined_term,
             contradicted_total: self.contradicted_total,
+            readings: self.readings,
         }
     }
 
@@ -134,6 +143,7 @@ impl Simplification {
             undefined_term: None,
             contradicted_total: None,
             bottom: None,
+            readings: Vec::new(),
         }
     }
 
@@ -149,6 +159,7 @@ impl Simplification {
             undefined_term: Some(term.clone()),
             contradicted_total: None,
             bottom: None,
+            readings: Vec::new(),
         }
     }
 
@@ -192,6 +203,7 @@ impl Simplification {
             undefined_term,
             contradicted_total: None,
             bottom: None,
+            readings: Vec::new(),
         })
     }
 
@@ -215,6 +227,7 @@ impl Simplification {
             undefined_term: None,
             contradicted_total: None,
             bottom: None,
+            readings: Vec::new(),
         }
     }
 
@@ -251,6 +264,7 @@ impl Simplification {
             undefined_term: None,
             contradicted_total: None,
             bottom: None,
+            readings: Vec::new(),
         }
     }
 
@@ -333,6 +347,9 @@ impl Accumulated {
             undefined_term,
             contradicted_total,
             bottom,
+            // A part's readings are empty: only a public entry sets them, on its whole result,
+            // and a collection it opens inside another gives them to the enclosing one too.
+            readings: _,
         } = part;
         self.conditions.append(conditions);
         self.applied_rules.append(applied_rules);
@@ -412,6 +429,7 @@ impl Accumulated {
             exhausted: None,
             undefined_term: None,
             contradicted_total: None,
+            readings: Vec::new(),
             // Where `\bottom` was found since `mark`, when it was: the part's own report, which a
             // lineage that takes the part as a step's result reads as it reads a fresh one's.
             bottom: if self.bottom == mark.bottom {
@@ -439,6 +457,7 @@ impl Accumulated {
             undefined_term: self.undefined_term,
             contradicted_total: self.contradicted_total,
             bottom: self.bottom,
+            readings: Vec::new(),
         }
     }
 }
