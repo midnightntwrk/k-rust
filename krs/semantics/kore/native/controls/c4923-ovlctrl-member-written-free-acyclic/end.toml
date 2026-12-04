@@ -57,6 +57,12 @@ facts at all, gave the conditioned list (the regression); since 8a15c09617 the w
 the sort acyclic. kore.k's test reads no fact of L against the injections into T or against Q's
 terms (cycWrittenApart reads symbols carrying constructor{}() only); the end equals the default end
 because the pick here, overload-equal, supplies those facts. Companion: c4924-ovlctrl-member-unwritten-cycle-conditioned, nothing written.
+Since OVLATTR (a8's option (A), 2026-12-04): section 3b reads the family named by the \top axiom's
+attribute alone (ovlTopRecord: ovlMember of Q and L, the link-only ovlLink), decides it closed under
+meets and clean, and rule [t407-overload-equal-cycle-member] reads L and Q free by overload-equal,
+so T is clean and kore.k answers {other}, the default end (before OVLATTR the conditioned list,
+waived as WAIVE4923; the waiver is dropped). Mutation ovlattr-cycle-member-unread, that rule false,
+is killed here.
 '''
 
 [[end]]

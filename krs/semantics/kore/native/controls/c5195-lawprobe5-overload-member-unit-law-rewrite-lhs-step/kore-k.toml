@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step.kore): sorts
+#   S, V, W and P; the one symbol carrying sortInjection{}() (:7); at V the constant e and at S the constant
+#   a, each with constructor{}() and functional{}() (:8, :9); q : S, W -> S (:11) and c : S, V -> S (:13),
+#   each with constructor{}() and functional{}(); check and found at P (:14, :15); the subsort sentence of
+#   V < W written with inj (:17); one-value sentences of e, a, every q-term, every c-term, every check-term
+#   and found (:19-:24); found written apart from every check-term (:26); the overload axiom
+#   q(K0, inj{V,W}(K1)) = c(K0, K1) with symbol-overload{}(q, c) (:28), so q and c are the members of one
+#   family, c the more specific; c's right unit law written with no attribute, the variable on the left
+#   side, K = c(K, e()) (:30); r, check(c(a, e())) => found (:32). The start is check(a).
+#   The written law. a has an element u and e an element z (:19, :20); :30 at K := u makes c(u, z) the set {u}
+#   (introduction-to-matching-logic.tex:880-885), so c(a(), e()) and a() denote one set.
+#   Which convention puts c apart from a. c is a member of an overload family, so no reading of
+#   kk:t396-ctor-attribute-alone states a fact of it (settled kk:t228-ctor-distinct (4), repeated by
+#   kk:t407-overload-uncovered (3): neither half of a constructor's no confusion is read beyond productions
+#   carrying no overload attribute). a is a constructor outside every family, of c's result sort. Under t407's
+#   default overload-equal, the pick at a meet-closed family (two members, their meet c's own), a member's
+#   terms are apart from a constructor outside every family. No other convention parts c from a or meets :30:
+#   a is the only non-member constructor of S, so t396 states it apart from nothing there; e is at V, which
+#   :30 never equates with an S-term; no injection has result sort S, so kk:t401-inj-ctor-distinct's sentence
+#   (6) at S names no injection :30 reaches (inj{V,W}'s sort W carries no constructor the text selects).
+#   Under t407's overload-equal: c(u, z) and u share no element, and :30 makes them one set {u}: no model,
+#   whatever the start. Under t407's distinct, which also parts the members at covered arguments, no model as
+#   well. Under t407's overload-equal-covered-only, whose statement is that the distinctness does not reach
+#   overloaded productions at all, so it states nothing of c against a constructor outside the family, with
+#   kk:t197-overload-ctor's default overload-equal at covered arguments: a model S = {u}, V = {z}, W = {inj(z)}, a = {u}, c(u, z) = q(u, inj(z)) =
+#   {u}; P = {check(u), q0}, found = {q0}. Every written sentence holds, and the start steps to found as at
+#   c5184: finals {found}. Under t197's distinct the overload axiom (:28) meets the members' distinctness at a
+#   covered argument: no model (t407's as-written is not needed for either end and is not argued here).
+#   The strict end. Readings of t197 and of t407 give different ends (no model; {found}), so the strict end is
+#   open on both, as at c4980-wholeinja-rhs-apart-covered-value (../SCHEMA.md 2.3, "Where a point bears").
+#   The default end, by rank. Under the defaults (t197 overload-equal, t407 overload-equal) the one top-rank
+#   route is t407's pick, which reaches no model: the written law makes c(u, z) and u one set and the pick
+#   states them apart, the construct of kk:t836-written-facts-no-denotation's clause (f), t407 supplying the
+#   apartness; t197's overload-equal is used by no step of it (it restricts q to c at covered arguments, which
+#   the no model does not read). So the default end is nomodel {kk:t407-overload-uncovered,
+#   kk:t836-written-facts-no-denotation}, t407's pick recorded among the defaults.
+#   What this probes. kore.k's matcher at r's left side meets c(a(), e()) against the start's a() and asks
+#   apartWhy, whose t407 verdict ovlOutsideApart (rule [t407-overload-equal-outside]) needs the family clean
+#   (ovlFamClean): c occurs in :30, a sentence other than the family's overload axioms, whose left side is a
+#   variable at the members' result sort, so the family is not clean and the verdict is the ticket
+#   KK-OVL-UNCOVERED (ovlOutsideUndecided, apartTicket), not apart. A run that answers the start final gives a
+#   value where the default end is nomodel: a wrong value. A ticket or a conditioned list is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5195-LAWPROBE5-OVERLOAD-MEMBER-UNIT-LAW-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

@@ -15,16 +15,21 @@ axiom{} \or{D}(a, b, \bottom{D}()) [constructor{}()], whose generators are a and
 check(Y, z), Y an element variable of T.
 The theory has no model. Each of a, b and c denotes at least one element (its one-value axiom, under
 every reading of kk:t400-ctor-functional), and no two share one (the apart axioms). A disjunction
-denotes the union of what its disjuncts denote (introduction-to-matching-logic.tex:732-736,
-kk:t192-sort-no-constructor (3), settled; the three-operand \or as written,
-kk:t745-propositional-connectives-quantifiers (3)(a), settled: an n-operand \or is the union of its
-operands), and an axiom holds in a model only where it denotes the
+denotes the union of what its disjuncts denote (introduction-to-matching-logic.tex:732-736; the
+three-operand \or as written, kk:t745-propositional-connectives-quantifiers (3)(a), settled: an
+n-operand \or is the union of its operands), and an axiom holds in a model only where it denotes the
 whole carrier, so every element of D is a's or b's. c's elements are then a's or b's, which c's apart
 axioms deny. So no model satisfies the text, whatever the other sentences and at every valuation of
 Y, and under every reading of every entry (the argument reads only written sentences, no attribute):
-the end is nomodel. Without the sentences at D the text is c2093's, whose end is the list of found
-under W2's predicate and other under its \not.
-What kore.k answers. kore.k does not decide that the text has no model. r1's verdict at check(Y, z)
+the end is nomodel, named as c3573's is: written facts leave c's application no allowed denotation,
+kk:t836-written-facts-no-denotation's construct, which names the no-junk no model (KCore's ruling of
+2026-12-04, NJIDS: t192 states no no model); c's one-value sentence, the no-junk sentence and the
+apartness are written, so neither t400 nor a convention is added: nomodel {t836}. Without the
+sentences at D the text is c2093's, whose end is the list of found under W2's predicate and other
+under its \not.
+What kore.k answers (CONDNFGAPS; since UNSTG1 the whole-text check rule [t192-nojunk-apart-term]
+answers this end before any step, under the id kk:t192-sort-no-constructor before NJIDS; the
+paragraph records CONDNFGAPS's reading). kore.k does not decide that the text has no model. r1's verdict at check(Y, z)
 varies by valuation, and section 4b's split (rule [ng-split-verdict-varies]) takes section 5b's gate
 with the same arguments as rule [t423-condnf-var-split]: the no-junk sentence at D meets nothing of
 the fact's element closure and has a base (a), but c, a symbol of result sort D, is no generator, so
@@ -37,4 +42,4 @@ c2093's list, found under W2's predicate and other under its \not, a value where
 '''
 
 [[end]]
-nomodel = ["kk:t192-sort-no-constructor"]
+nomodel = ["kk:t836-written-facts-no-denotation"]
