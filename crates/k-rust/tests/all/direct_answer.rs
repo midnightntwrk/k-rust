@@ -1544,6 +1544,122 @@ fn a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated() {
     }
 }
 
+/// PARPROBE-K (KRS's PARPROBE (B), c5410..c5414): a sort-parametric symbol that carries
+/// `constructor{}()` is a generator at each of its instances whose result sort is the sort
+/// (kk:t396-ctor-attribute-alone (14) read at the instances; KCore's ruling of 2026-12-05 on
+/// PARPROBE, edge (b)), beside `s(S) : S`. Measured 2026-12-05 before the fix, `kore-exec` and the
+/// direct record answered `{go}` in both modes at all five: c5413 (`h{Q}(Q) : Q`, whose one
+/// instance at S takes S) and c5414 (`h{Q}(Q, S) : S`, taking S at every instance) were WRONG
+/// VALUES, the no-base reader returning nothing at a constructor at a sort variable and grounding
+/// a sort-parametric constructor's result. Now both answer end.toml's `[default_end]`,
+/// `nomodel("kk:t710-ctor-terms-finite")` recording both defaults, and a strict run stops at the
+/// two points (its `[[end]]` is open on them). The bases keep `{go}` in both modes, end.toml's
+/// end: c5410 (`h{Q}() : S`), c5411 (`h{Q}(Q) : S`, its instance at P a ground base) and c5412
+/// (the family's `h{Q}(Q) : T`).
+///
+/// Where the reader cannot enumerate the instances, it refuses in both modes, naming
+/// `tickets::DECLARATION`: c5413's text beside an unhooked sort with parameters `L{E}`, each of
+/// whose instances has the generator `h{L{E}}` the reader does not read.
+#[test]
+fn parprobe_sort_parametric_constructors_are_generators_at_each_instance() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-unless-equated";
+    const T710: &str = "kk:t710-ctor-terms-finite#generated";
+    for control in [
+        "c5413-parprobe-no-base-var-result-nomodel",
+        "c5414-parprobe-no-base-param-takes-sort-nomodel",
+    ] {
+        assert_eq!(
+            control_open_entries(control),
+            ["kk:t396-ctor-attribute-alone", "kk:t710-ctor-terms-finite"],
+            "{control}"
+        );
+        let default = control_record(control, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::NoModel { entries, cause } => {
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t710-ctor-terms-finite"]),
+                    "{control}: {cause}"
+                );
+                assert!(
+                    cause.contains("the sort SortS ") && cause.contains("Lblh"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} Default: {other:?}"),
+        }
+        assert_eq!(default.readings, [T396, T710], "{control}");
+        let strict = control_record(control, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("constructor-attribute-meaning")
+                        && cause.contains("constructor-terms-finite"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} Strict: {other:?}"),
+        }
+        assert!(
+            strict.readings.is_empty(),
+            "{control}: {:?}",
+            strict.readings
+        );
+    }
+    for control in [
+        "c5410-parprobe-no-base-param-nullary-value",
+        "c5411-parprobe-no-base-param-arg-value",
+        "c5412-parprobe-no-base-family-param-arg-value",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(
+                        printed(finals),
+                        control_finals(control),
+                        "{control} {mode:?}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    let (text, start, module) = case_inputs(
+        &catalogue().join("native/controls/c5413-parprobe-no-base-var-result-nomodel/kore-k.toml"),
+    );
+    let parametric = text.replacen(
+        "  sort SortP{} []\n",
+        "  sort SortP{} []\n  sort SortL{E} []\n",
+        1,
+    );
+    assert_ne!(parametric, text, "the edit applies");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record(&parametric, &module, &start, BUDGET, mode).unwrap();
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::DECLARATION, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("Lblh") && cause.contains("SortL"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("parametric {mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
 /// c4924 (OVLCTRL): `check(Y, L(v, Y))` against r1's `check(X, X)` asks `Y = L(v, Y)`, a cycle
 /// through `L`, a member of the overload family `{Q, L}` (closed under meets) whose sort `T`
 /// writes no no junk. Refuting it rests on three facts, none written (KCore's ruling of
