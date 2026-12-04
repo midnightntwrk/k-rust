@@ -1892,7 +1892,8 @@ module KORE-NATIVE
   //   symOrderKey, attrOrderKey |-> a List: withSymOrder (symIdsOf, attrIdsOf);
   //   cellsKey |-> a List: judge (cellDecls); gr2Key |-> a List and dvNamedKey |-> a Set:
   //     theoryHeld (gr2Cands, dvNamedOf); mintLitsKey |-> a Set: verdict (mintLitXs);
-  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt.
+  //   subPairsKey |-> a List: convWith; schemaKey(F) |-> a List: schemaAt;
+  //   ovlNjKey |-> a List of ovlNj items: ovlEqRecord, through ovlNjPut (section 3b, OVLFIX8).
   // The map starts as .Map (<attrs>, noFacts) and no other rule writes it; no key of one line is a
   // key of another (no KORE name is a KItem constant, an attrIdx(..) or a schemaKey(..)). So no text
   // reaches an entry of another sort than its key's. A reader takes the entry as a KItem,
@@ -3484,16 +3485,14 @@ module KORE-NATIVE
   //     equal, and the one-way sentence forces nothing new from them.
   // A nested form (an argument that is no variable, a \not over anything but two applications) still
   // counts: \not(\and(P(X), \not(c()))) states that every P-term is c's element.
-  // Kompile's no-junk sentence (njAt) still counts too. Its argument (the family's term model
-  // satisfies it beside overload-equal) holds only where every symbol whose terms that model keeps
-  // apart (every constructor and member of the sort, and each injection into it) is a generator; an
-  // unlisted member's uncovered terms are forced onto the generators' terms. Whether the sort's
-  // members are all listed is a question of the family, which a reader of one sentence does not
-  // know, so the test stays the strict one there (a ticket, no value). This is a known precision
-  // limit, accepted by k-rust-a8 (2026-12-04, OVLFIX6): the term-model argument needs every
-  // constructor, member and injection of the sort among the no-junk sentence's generators, which a
-  // reader of one sentence at a time cannot check, so a kompiled text, which writes that sentence for
-  // every sort, answers the ticket where the family is otherwise clean.
+  // A no-junk sentence \or{S}(..) counts only where its generators are not complete (OVLFIX8 item
+  // 1b, ovlNjCounts below ovlAllClean; KCore's ruling of 2026-12-04 via a8). Its argument (the
+  // family's term model satisfies it beside overload-equal) holds only where every symbol whose terms
+  // that model keeps apart (every constructor and member of the sort, and each injection into it) is
+  // a generator; an unlisted member's uncovered terms are forced onto the generators' terms. Before
+  // OVLFIX8 every such sentence counted through its symbols (k-rust-a8's accepted precision limit of
+  // OVLFIX6), so a kompiled text, which writes it for every sort, answered the ticket where the
+  // family was otherwise clean (native/controls/c5121-ovlfix8-nojunk-complete-members-listed-apart).
   // Rewrite axioms are not read: factsOf sees only the stated sentences (classify, section "axiom
   // kinds"), and a rule equates nothing. Claims are not read (rule [t407-overload-equal-clean-claims],
   // section 3): a claim is no sentence of the theory (kk:t217-simp-ens).
@@ -3522,7 +3521,7 @@ module KORE-NATIVE
   // reader of ovlFamClean reads the one record. equatedBy answers nothing at the apart and one-way
   // forms, which carry no \equals.
   rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern)
-    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)) |Set ovlVarTag(ovlVarsOf(P)), Di, In, At, Sy)
+    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlNjOccurs(P)) |Set ovlVarTag(ovlVarsOf(P)), Di, In, ovlNjPut(At, P), Sy)
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
   // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
@@ -3573,8 +3572,9 @@ module KORE-NATIVE
   // exclusions as for symbols), and a side that is the variable bound by the \exists directly around
   // its \equals, \exists V. V = t (or t = V): that states only that t is one element (the one-value
   // argument above), and kompile writes it for each subsort pair, \exists V:S. V = inj{A,S}(F).
-  // Kompile's no-junk sentence has no variable side (its variables are bound under applications) and
-  // still counts through its symbols.
+  // Kompile's no-junk sentence has no variable side (its variables are bound under applications); it
+  // counts at its sort and through its symbols where its generators are not complete (OVLFIX8,
+  // ovlNjCounts), and not at all where they are.
   // Alternative (MUTATIONS.toml ovlfix6-clean-variable-side-unread): rule
   // [t407-overload-equal-clean-variable-side] .List, the variable sides not read, as before OVLFIX6.
   syntax EqItem ::= ovlVarAt(KoreSort) [symbol(ovlVarAt)]   // a sentence counted toward ovlFamClean has a variable side of this sort
@@ -3636,10 +3636,103 @@ module KORE-NATIVE
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
        andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
+       andBool notBool ovlNjCounts(facts(Fu, Di, In, At, Sy), X, ovlResultCone(Sy, At, X), listOr(At:Map [ ovlNjKey ] orDefault .List, .List))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
        andBool ovlAllClean(facts(Fu, Di, In, At, Sy), L)
   rule ovlAllClean(_, _) => false [owise]
+  // OVLFIX8 (item 1b; KCore's ruling of 2026-12-04 via a8): a no-junk sentence states no equality
+  // where its generators are complete. A no-junk sentence is an \or{S}(D1, .., Dn) (under a \forall
+  // prefix, nested disjunctions of S flattened by wtFlat, whatever its attributes): every element of
+  // S lies in some Di. Its generators are complete where every constructor and every member of S is
+  // a generator and every sort below S has its injection listed:
+  //   - S is plain: no sort argument, no hook, no domain values (finPlainSort), so S's elements are
+  //     the terms' alone, none a hook's value or a literal no generator lists;
+  //   - every symbol whose declared result is S and that carries constructor{}() or is named by a
+  //     symbol-overload{}() attribute (overloadNamed), an injection aside, is listed: some Di is
+  //     \exists X1 .. \exists Xn. F(X1, .., Xn), its arguments exactly the distinct variables its
+  //     prefix binds (a Di at narrower arguments lists less than all of F's terms, so it lists F not);
+  //   - every written pair B < S has a listed \exists X:A. inj{A,S}(X) with A = B or B < A < S in the
+  //     closed relation (an element of B reaches S through A, kk:t298-inj-triangle-chains).
+  // Then every term of S is already one of the Di's: the family's term model, the members' terms at
+  // uncovered arguments kept apart from one another and from every other generator as overload-equal
+  // states, satisfies the sentence, which narrows no model the pick has and equates no member's term
+  // with any other. It is not counted. Where the generators are not complete the sentence states that
+  // every term of a left-out symbol (or an element of a sort below S no listed injection reaches) is
+  // a listed generator's: an equation of terms that may be members' with other terms. It is counted
+  // then twice: as every symbol it applies, as before OVLFIX8 (a generator's argument may be a
+  // member's term), and at its sort, as a variable side at S is (OVLFIX6): every member whose result
+  // sort is S or below it (ovlResultCone), named in the sentence or not. A no-junk sentence that
+  // lists neither member reached the family before only through its symbols, so not at all
+  // (native/controls/c5122-ovlfix8-nojunk-no-member-listed-nomodel: the family read clean, the finals
+  // top(c()) where the default end is nomodel). Each sentence is kept in the attribute map under
+  // ovlNjKey (the writer list of section 2) and decided where ovlAllClean asks, once the written
+  // pairs, their closure and the overload attributes are in the facts (convWith).
+  // Alternative (MUTATIONS.toml ovlfix8-nojunk-complete-unread): rule
+  // [t407-overload-equal-clean-nojunk-complete] true, every no-junk sentence read as complete.
+  syntax KItem ::= "ovlNjKey" [symbol(ovlNjKey)]
+                 | ovlNj(KoreSort, KorePatterns, List)     [symbol(ovlNj)]         // a no-junk sentence: S, its disjuncts, the symbols it applies
+                 | ovlNjListed(KoreSymbolId, KoreSorts)    [symbol(ovlNjListed)]   // a generator a disjunct lists: the symbol, its sort arguments
+  syntax Map ::= ovlNjPut(Map, KorePattern)                 [function, total, symbol(ovlNjPut)]
+               | ovlNjPutB(Map, KorePattern, List)          [function, total, symbol(ovlNjPutB)]
+  syntax KorePattern ::= ovlNjBody(KorePattern)             [function, total, symbol(ovlNjBody)]
+  syntax List ::= ovlNjOccurs(KorePattern)                  [function, total, symbol(ovlNjOccurs)]
+                | ovlNjGens(KorePatterns)                   [function, total, symbol(ovlNjGens)]
+                | ovlNjGen(KorePattern, Set)                [function, total, symbol(ovlNjGen)]   // a disjunct, the variables its prefix binds
+  syntax Bool ::= ovlNjShape(KorePattern)                   [function, total, symbol(ovlNjShape)]
+                | ovlNjOr(KorePattern)                      [function, total, symbol(ovlNjOr)]
+                | ovlNjCounts(Facts, KoreSymbolId, List, List) [function, total, symbol(ovlNjCounts)]   // the facts, a member, its result cone, the no-junk sentences
+                | ovlNjComplete(Facts, KoreSort, List)      [function, total, symbol(ovlNjComplete)]   // the facts, S, the listed generators
+                | ovlNjCtors(Map, Map, Set, KoreSort, List, List) [function, total, symbol(ovlNjCtors)]   // attributes, symbols, the facts' first Set, S, the listed, the symbols
+                | ovlNjPairs(Map, Set, KoreSort, List, List) [function, total, symbol(ovlNjPairs)]   // attributes, the facts' first Set, S, the listed, the written pairs
+                | ovlNjVia(Map, Set, KoreSort, KoreSort, List) [function, total, symbol(ovlNjVia)]   // .., S, B, the listed
+                | ovlNjIn(KItem, List)                      [function, total, symbol(ovlNjIn)]
+  rule ovlNjBody(\forall { _:KoreSort } ( _:KoreElemVar , P:KorePattern )) => ovlNjBody(P)
+  rule ovlNjBody(P:KorePattern) => wtFlat(P) [owise]
+  rule ovlNjShape(P:KorePattern) => ovlNjOr(ovlNjBody(P))
+  rule ovlNjOr(\or { _:KoreSort } ( _:KorePatterns )) => true
+  rule ovlNjOr(_) => false [owise]
+  rule ovlNjOccurs(P:KorePattern) => #if ovlNjShape(P) #then .List #else ovlOccurs(P) #fi
+  rule ovlNjPut(At, P:KorePattern) => ovlNjPutB(At, ovlNjBody(P), symsList(P))
+  rule ovlNjPutB(At, \or { S:KoreSort } ( Ds:KorePatterns ), Os:List)
+    => At [ ovlNjKey <- listOr(At:Map [ ovlNjKey ] orDefault .List, .List) ListItem(ovlNj(S, Ds, Os)) ]
+  rule ovlNjPutB(At, _, _) => At [owise]
+  rule ovlNjCounts(_, _, _, .List) => false
+  rule ovlNjCounts(Fa, X:KoreSymbolId, Cone:List, ListItem(ovlNj(S:KoreSort, Ds:KorePatterns, Os:List)) L)
+    => ((ovlNjIn(S, Cone) orBool ovlNjIn(X, Os)) andBool notBool ovlNjComplete(Fa, S, ovlNjGens(Ds)))
+       orBool ovlNjCounts(Fa, X, Cone, L)
+  rule ovlNjCounts(Fa, X:KoreSymbolId, Cone:List, ListItem(_) L) => ovlNjCounts(Fa, X, Cone, L) [owise]
+  rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
+    => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
+  rule ovlNjComplete(_, _, _) => false [owise]
+  rule ovlNjGens(.KorePatterns) => .List
+  rule ovlNjGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => ovlNjGen(D, .Set) ovlNjGens(Ds)
+  rule ovlNjGen(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, _:KoreSort) , D:KorePattern ), Vs:Set) => ovlNjGen(D, Vs |Set SetItem(V))
+    requires notBool V in Vs
+  rule ovlNjGen(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), Vs:Set) => ListItem(ovlNjListed(F, Ss))
+    requires distinctVars(Xs, .Set) andBool varNames(Xs) ==K Vs
+  rule ovlNjGen(_, _) => .List [owise]
+  // every constructor and member of S, no injection, listed at no sort argument
+  rule ovlNjCtors(_, _, _, _, _, .List) => true
+  rule ovlNjCtors(At, Sy, Fu, S:KoreSort, Gs:List, ListItem(F:KoreSymbolId) L)
+    => (notBool cycResIs(Sy, F, S) orBool symHas(At, F, #token("sortInjection", "KoreId"))
+        orBool notBool (symHas(At, F, #token("constructor", "KoreId")) orBool overloadNamed(F) in Fu)
+        orBool ovlNjIn(ovlNjListed(F, .KoreSorts), Gs))
+       andBool ovlNjCtors(At, Sy, Fu, S, Gs, L)
+  rule ovlNjCtors(At, Sy, Fu, S:KoreSort, Gs:List, ListItem(_) L) => ovlNjCtors(At, Sy, Fu, S, Gs, L) [owise]
+  // every written pair B < S reached by a listed injection inj{A,S}, A = B or B < A < S
+  rule ovlNjPairs(_, _, _, _, .List) => true
+  rule ovlNjPairs(At, Fu, S:KoreSort, Gs:List, ListItem(subPair(B:KoreSort, T:KoreSort)) L)
+    => (T =/=K S orBool ovlNjVia(At, Fu, S, B, Gs)) andBool ovlNjPairs(At, Fu, S, Gs, L)
+  rule ovlNjPairs(At, Fu, S:KoreSort, Gs:List, ListItem(_) L) => ovlNjPairs(At, Fu, S, Gs, L) [owise]
+  rule ovlNjVia(_, _, _, _, .List) => false
+  rule ovlNjVia(At, Fu, S:KoreSort, B:KoreSort, ListItem(ovlNjListed(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)))) L)
+    => (S2 ==K S andBool symHas(At, I, #token("sortInjection", "KoreId"))
+        andBool (A ==K B orBool (subBelow(B, A) in Fu andBool subBelow(A, S) in Fu)))
+       orBool ovlNjVia(At, Fu, S, B, L)
+  rule ovlNjVia(At, Fu, S:KoreSort, B:KoreSort, ListItem(_) L) => ovlNjVia(At, Fu, S, B, L) [owise]
+  rule ovlNjIn(_, .List) => false
+  rule ovlNjIn(K:KItem, ListItem(K2:KItem) L) => K ==K K2 orBool ovlNjIn(K, L)
   // OVLFIX8 (item 1a; KCore's and a8's ruling of 2026-12-04): a left inverse states no member
   // equality. An equation f(A1, .., An) = K (K an element variable, its side read through andTop as
   // OVLFIX7 reads it; at the top of the sentence or under one \implies) has a bare-variable side at
