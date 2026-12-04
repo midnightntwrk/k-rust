@@ -1058,6 +1058,10 @@ t710-one-step-taken = ["defaults"]
 # family's no-base fixpoint (rule t710-generated-no-base-family) dropped (registry row
 # constructor-terms-finite).
 t710-generated-no-base-family-dropped = ["defaults"]
+# kk:t396-ctor-attribute-alone's decided default constructors-unless-equated (registry row
+# constructor-attribute-meaning) states no junk with overload members among the generators
+# ([ruling.kore] (4), reason (14)).
+t396-nojunk-member-generator-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
