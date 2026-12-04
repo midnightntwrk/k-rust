@@ -1455,6 +1455,10 @@ lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 lawfix2-written-var-eq-apart-dropped = ["ml-meaning"]
 # SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
 setaudit-linv-use-seen-built = ["ml-meaning"]
+# SETAUDIT (kore.k section 5b, rules [t423-condnf-split], [t14-condreq-split], [t423-eq-premise-split], [t03-rhs-undefined-split]): a split's states added to the states seen by Set concatenation, as if each were apart from every state seen (kk:t35-set-concat-overlap).
+setaudit-cond-split-seen-concat = ["ml-meaning"]
+# SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions added to the finals by Set concatenation, as if it were apart from every final reached (kk:t35-set-concat-overlap).
+setaudit-condnf-final-concat = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
