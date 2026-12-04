@@ -126,6 +126,25 @@ pub(super) fn evaluate(
     result: ResultCollection<'_>,
     result_sort: Option<&Sort>,
 ) -> HookResult<BuiltinResult> {
+    // At a sort of kind `Other` (a text's own List sort, a List cell collection's) a hook's
+    // answer rests on the point hook-at-declared-sort (`super::carried_to_declared_sort`), but
+    // where the application writes the collection term (`super::undeclared_hook_site`).
+    let site = super::undeclared_hook_site(hook, arguments, &result);
+    let computed = evaluate_hook(hook, arguments, sorts, result, result_sort)?;
+    match site {
+        Some(at) => super::carried_to_declared_sort(at, computed),
+        None => Ok(computed),
+    }
+}
+
+/// [`evaluate`], as the library's operation computes it.
+fn evaluate_hook(
+    hook: &str,
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+    result_sort: Option<&Sort>,
+) -> HookResult<BuiltinResult> {
     let result = match hook {
         "LIST.concat" => concat(arguments, result),
         "LIST.element" => element(arguments, result),
@@ -863,6 +882,75 @@ mod tests {
 
     fn integer(value: i64) -> Term {
         int_term(BigInt::from(value))
+    }
+
+    /// `get` and `size` of a one-item list of a `LIST.List` sort of kind `Other` (a text's own
+    /// List sort whose element is not at `KItem`, or a List cell collection's; its element's F1
+    /// written, so the list's own value rests on no reading), against the library's sort, the
+    /// one difference. K's text does not state the LIST hooks there (kk:t207-hook-result-sort
+    /// (6), (7)): the library operation's answer is `hook-carries`', which a default-mode run
+    /// takes and records and at which a strict run stops. Building the list
+    /// (`LIST.element`) writes the collection term and reads nothing at either sort.
+    #[test]
+    fn hooks_over_a_list_of_kind_other_rest_on_hook_carries() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{HOOK_CARRIES, OpenPoint, ReadingMode, parameter_reading};
+        let carries = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, HOOK_CARRIES);
+        let other = Arc::new(ListDefinition {
+            set_kind: crate::term::SetSortKind::Other {
+                element_value_written: true,
+            },
+            ..(*definition()).clone()
+        });
+        for (definition, carried) in [(other, true), (definition(), false)] {
+            let list = Term::list(definition.clone(), vec![item("a")], None);
+            let lists = CollectionMetadata::List(definition.clone());
+            let get = || {
+                evaluate(
+                    "LIST.get",
+                    &[list.clone(), integer(0)],
+                    None,
+                    into(&items()),
+                    None,
+                )
+            };
+            let size = || evaluate("LIST.size", &[list.clone()], None, into(&items()), None);
+            for (name, evaluation, answer) in [
+                ("get", &get as &dyn Fn() -> _, item("a")),
+                ("size", &size, integer(1)),
+            ] {
+                let answer = BuiltinResult::Value(answer);
+                let recorded = if carried { vec![carries] } else { vec![] };
+                assert_eq!(
+                    in_mode(ReadingMode::Default, evaluation),
+                    Ok((answer.clone(), recorded)),
+                    "{name}, default: {definition:?}"
+                );
+                let strict = if carried {
+                    Err(OpenPoint::HOOK_AT_DECLARED_SORT)
+                } else {
+                    Ok((answer, vec![]))
+                };
+                assert_eq!(
+                    in_mode(ReadingMode::Strict, evaluation),
+                    strict,
+                    "{name}, strict: {definition:?}"
+                );
+            }
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(
+                        "LIST.element",
+                        &[item("a")],
+                        None,
+                        into(&lists),
+                        None
+                    )),
+                    Ok((BuiltinResult::Value(list.clone()), vec![])),
+                    "element, {mode:?}: {definition:?}"
+                );
+            }
+        }
     }
 
     #[test]

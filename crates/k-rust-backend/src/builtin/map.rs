@@ -50,10 +50,11 @@ pub(super) fn evaluate(
     // A hooked application is strict in its arguments, and an internal map that binds a key
     // twice, with the same value or not, is `\bottom` (`Term::map`). A `ceil_free` map has
     // pairwise distinct keys, so only other maps are scanned.
-    if let Some(repeated) = arguments.iter().find_map(|argument| {
+    if let Some((argument, repeated)) = arguments.iter().find_map(|argument| {
         (!argument.attributes().ceil_free())
             .then(|| argument.repeated_map_key())
             .flatten()
+            .map(|key| (argument, key))
     }) {
         // A repeated key is `\bottom` only where it denotes at most one element: a hookless
         // literal under kk:t440-hookless-token-dv's sentence (b), a constructor with no
@@ -61,8 +62,36 @@ pub(super) fn evaluate(
         if !repeated.at_most_one_element_read() {
             return Ok(BuiltinResult::NotApplicable);
         }
+        // At a map sort of kind `Other` the concatenation of maps with a key in common is not
+        // stated, and the argument's value is the open point hook-at-declared-sort.
+        if let TermKind::Map { definition, .. } = argument.kind()
+            && matches!(
+                definition.map_kind,
+                crate::term::CollectionSortKind::Other { .. }
+            )
+        {
+            return super::repeat_at_declared_sort(argument);
+        }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
+    // At a sort of kind `Other` a hook's answer rests on the point hook-at-declared-sort
+    // (`super::carried_to_declared_sort`), but where the application writes the collection
+    // term or is a member order site (`super::undeclared_hook_site`).
+    let site = super::undeclared_hook_site(hook, arguments, &result);
+    let computed = evaluate_hook(hook, arguments, sorts, result)?;
+    match site {
+        Some(at) => super::carried_to_declared_sort(at, computed),
+        None => Ok(computed),
+    }
+}
+
+/// [`evaluate`] past the arguments' repeated keys, as the library's operation computes it.
+fn evaluate_hook(
+    hook: &str,
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+) -> HookResult<BuiltinResult> {
     let result = match hook {
         "MAP.element" => element(arguments, result),
         "MAP.unit" => unit(arguments, result),
@@ -156,6 +185,18 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
             .map(|(left, _)| &left.0);
         if shared.is_some_and(|key| !key.at_most_one_element_read()) {
             return Ok(BuiltinResult::NotApplicable);
+        }
+        // At a map sort of kind `Other` K's text does not state the concatenation of maps
+        // with a key in common (kk:t207-hook-result-sort (7)): `\bottom` is the library
+        // concatenation's answer (kk:t36-map-concat), the reading `hook-carries`'.
+        if matches!(
+            definition.map_kind,
+            crate::term::CollectionSortKind::Other { .. }
+        ) {
+            return super::carried_to_declared_sort(
+                left,
+                BuiltinResult::Bottom(Undefinedness::Stated),
+            );
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
@@ -2320,6 +2361,163 @@ mod tests {
         }
     }
 
+    /// The MAP hooks over a one-binding map of a `MAP.Map` sort of the text's own (`Other`, its
+    /// element symbol's F1 written, so the map's own value rests on no reading), against the
+    /// library's sort, the one difference. At `Other` K's text does not state the hooks
+    /// (kk:t207-hook-result-sort (7)): `in_keys`, `update` and `lookup` give the library
+    /// operation's answer only under `hook-carries`, which a default-mode run takes and records,
+    /// and at which a strict run stops; at the library's sort they are stated, and nothing is
+    /// read. A concatenation of two such maps with a key in common, and a hook given a map that
+    /// binds a key twice, are `\bottom` only under `hook-carries` likewise. The contrast that
+    /// pins the cause: an `in_keys` the evaluator does not decide (a key variable) reads
+    /// nothing and stops nowhere at either sort, and the concatenation of maps with distinct
+    /// keys writes the map term, whose value is asked where its definedness is read.
+    #[test]
+    fn hooks_over_a_map_of_the_texts_own_sort_rest_on_hook_carries() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope, parameter_reading,
+        };
+        let point = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let carries = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, HOOK_CARRIES);
+        let map_definition = |map_kind| {
+            let mut definition = (*definition("SortMap")).clone();
+            definition.map_kind = map_kind;
+            Arc::new(definition)
+        };
+        let other = map_definition(crate::term::CollectionSortKind::Other {
+            element_value_written: true,
+        });
+        let library = map_definition(crate::term::CollectionSortKind::Library);
+        let bottom = BuiltinResult::Bottom(Undefinedness::Stated);
+        for (definition, carried) in [(&other, true), (&library, false)] {
+            let map = |entries: &[(&str, &str)]| {
+                Term::map(
+                    definition.clone(),
+                    entries
+                        .iter()
+                        .map(|(k, v)| (key(k), value(v)))
+                        .collect::<Vec<_>>(),
+                    None,
+                )
+            };
+            let one = map(&[("1", "10")]);
+            let maps = CollectionMetadata::Map(definition.clone());
+            let decided: [(
+                &str,
+                Box<dyn Fn() -> HookResult<BuiltinResult>>,
+                BuiltinResult,
+            ); 5] = [
+                (
+                    "in_keys",
+                    Box::new(|| {
+                        evaluate("MAP.in_keys", &[key("1"), one.clone()], None, undeclared())
+                    }),
+                    BuiltinResult::Value(bool_term(true)),
+                ),
+                (
+                    "update",
+                    Box::new(|| {
+                        evaluate(
+                            "MAP.update",
+                            &[one.clone(), key("1"), value("10")],
+                            None,
+                            into(&maps),
+                        )
+                    }),
+                    BuiltinResult::Value(one.clone()),
+                ),
+                (
+                    "lookup",
+                    Box::new(|| {
+                        evaluate("MAP.lookup", &[one.clone(), key("1")], None, undeclared())
+                    }),
+                    BuiltinResult::Value(value("10")),
+                ),
+                (
+                    "shared key",
+                    Box::new(|| {
+                        evaluate(
+                            "MAP.concat",
+                            &[one.clone(), map(&[("1", "20")])],
+                            None,
+                            into(&maps),
+                        )
+                    }),
+                    bottom.clone(),
+                ),
+                (
+                    "repeated key",
+                    Box::new(|| {
+                        let repeated = Term::map(
+                            definition.clone(),
+                            vec![(key("1"), value("10")), (key("1"), value("20"))],
+                            None,
+                        );
+                        evaluate("MAP.size", &[repeated], None, undeclared())
+                    }),
+                    bottom.clone(),
+                ),
+            ];
+            for (name, evaluation, answer) in &decided {
+                let recorded = if carried { vec![carries] } else { vec![] };
+                assert_eq!(
+                    in_mode(ReadingMode::Default, evaluation),
+                    Ok((answer.clone(), recorded)),
+                    "{name}, default: {definition:?}"
+                );
+                let strict = if carried {
+                    Err(point)
+                } else {
+                    Ok((answer.clone(), vec![]))
+                };
+                assert_eq!(
+                    in_mode(ReadingMode::Strict, evaluation),
+                    strict,
+                    "{name}, strict: {definition:?}"
+                );
+                let _withholding = ReadingScope::withholding();
+                assert_eq!(
+                    matches!(
+                        evaluation(),
+                        Ok(BuiltinResult::Unsupported(
+                            UnsupportedHookReason::Unspecified { .. }
+                        ))
+                    ),
+                    carried,
+                    "{name}, withheld: {definition:?}"
+                );
+            }
+            let variable = Term::variable(Variable::new("X", Sort::simple("SortKey")));
+            let distinct = map(&[("2", "20")]);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(
+                        "MAP.in_keys",
+                        &[variable.clone(), one.clone()],
+                        None,
+                        undeclared()
+                    )),
+                    Ok((BuiltinResult::NotApplicable, vec![])),
+                    "undecided in_keys, {mode:?}: {definition:?}"
+                );
+                assert_eq!(
+                    in_mode(mode, || evaluate(
+                        "MAP.concat",
+                        &[one.clone(), distinct.clone()],
+                        None,
+                        into(&maps)
+                    )),
+                    Ok((
+                        BuiltinResult::Value(map(&[("1", "10"), ("2", "20")])),
+                        vec![]
+                    )),
+                    "distinct concat, {mode:?}: {definition:?}"
+                );
+            }
+        }
+    }
+
     /// A map of one binding has one key, which every admitted choice gives, also when it is a
     /// variable; with a rest beside it the map may hold other keys, so the application waits.
     #[test]
@@ -2683,6 +2881,12 @@ endmodule []"#;
     fn difference_compares_builtin_values_not_spellings() {
         use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
+        // The maps are of the text's own `MAP.Map` sorts, whose element takes other sorts than
+        // `KItem`, where K's text does not state the MAP hooks (kk:t207-hook-result-sort (7)):
+        // `difference` is the library operation under `hook-carries`, which a default-mode run
+        // takes (`carried_to_declared_sort`).
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let syntax = parse_definition(SPELLINGS).expect("the definition parses");
         let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
             .expect("the definition loads");
