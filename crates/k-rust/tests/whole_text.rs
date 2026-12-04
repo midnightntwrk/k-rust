@@ -6133,8 +6133,8 @@ fn second_unit_law(meeting: &str) -> Vec<String> {
 
 /// UNITCONTRA-2 (KCore 2026-12-04, fix B): outside the fragments, every unit law needs a meeting
 /// of its own, or the text is refused. `c`'s law beside its equation `c(X0, X1) = X1` (`c(x, e())`
-/// is `e` by it and `x` by the law) or beside t100's (a) under `axiom{R}` meets no fact the check
-/// reads, and the text has no model or rests on an open point. A second law `d` at another sort
+/// is `e` by it and `x` by the law) meets no fact the check reads, and the text has no model or
+/// rests on an open point. A second law `d` at another sort
 /// whose own meeting leaves the theory no model, resting on `constructors-for-sort`, on
 /// `one-value` or on no reading, says nothing of `c`'s: its no model names `d`'s entries
 /// without `c`'s, an answer about the theory without `c`'s law. So the whole text finds
@@ -6143,12 +6143,15 @@ fn second_unit_law(meeting: &str) -> Vec<String> {
 /// `d`'s meeting as the theory's: kore-exec answered `c(x, e())`'s finals (the whole text found
 /// nothing), and the direct route answered `nomodel` (a reading the run takes, or none) or a
 /// strict stop at `constructor-attribute-meaning`. Without `d` the text is refused as before.
+/// Moved: the rows beside t100's (a) under `axiom{R}` are now
+/// [`a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting`] (cause:
+/// T833READ; KCore merge rule 2026-12-04): the t833 reader decides that variant false, which is
+/// `c`'s own meeting, so only the equation rows still have none.
 #[test]
 fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
-    for (context, c_attributes, sentence) in [
-        ("equation", "function{}(), unit{}(Lble{}())", UNIT_EQUATION),
-        ("sort parameter", UNIT_ATTRIBUTE, UNIT_PARAMETRIC),
-    ] {
+    for (context, c_attributes, sentence) in
+        [("equation", "function{}(), unit{}(Lble{}())", UNIT_EQUATION)]
+    {
         for meeting in [
             None,
             Some("constructor"),
@@ -6199,6 +6202,95 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
                     record.readings
                 );
             }
+        }
+    }
+}
+
+/// Moved: the "sort parameter" rows of
+/// [`a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting`] (cause:
+/// T833READ; KCore merge rule 2026-12-04: a variant the reader decides counts as its own law's
+/// meeting). t100's (a) at `c` under `axiom{R}` states `c` apart from `x`
+/// (kk:t833-erratum-parametric-variant (2), (3)), and beside `c`'s unit law it leaves the text
+/// no model, `c(x, e1)` being `{x}` for an element `e1` of `e()` ((5)). That is `c`'s own
+/// meeting and rests on no reading, so `unit-law-unread` at `c` is no longer the answer: the
+/// whole text decides the variant false naming t833, finds nothing undecided, and every row
+/// answers `nomodel`, never a value. Per `d`'s meeting:
+/// - none: `nomodel{t833}` in both modes, recording no reading;
+/// - "written" (`d`'s meeting rests on no reading): the whole text decides `d`'s law false too
+///   and both modes answer the union `nomodel{t100, t833}`, recording no reading;
+/// - "constructor" and "one-value" (`d`'s meeting needs kk:t396's `constructors-for-sort` or
+///   kk:t400's `one-value`): the whole text decides `c`'s variant alone, and Strict answers
+///   `nomodel{t833}` with no reading. Default answers `nomodel{t833}` with no reading at
+///   "constructor" (the reading-free set ranks above the reading's), but at "one-value" today
+///   answers `nomodel{t100, t833}` recording `kk:t400-ctor-functional#one-value`, where KCore
+///   K2/K3 (the top rank is the minimal reading sets; reading-free outranks) gives
+///   `nomodel{t833}` with no reading: UNITCONTRA-4 moves this row.
+#[test]
+fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting() {
+    const T100: &str = "kk:t100-ctor-unit";
+    const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
+    // (d's meeting, d's law decided false, Default's (ids beside t833, readings), Strict's ids
+    // beside t833; Strict records no reading).
+    type Row = (
+        Option<&'static str>,
+        bool,
+        (&'static [&'static str], &'static [&'static str]),
+        &'static [&'static str],
+    );
+    let rows: [Row; 4] = [
+        (None, false, (&[], &[]), &[]),
+        (Some("constructor"), false, (&[], &[]), &[]),
+        // UNITCONTRA-4 moves this row's Default to (&[], &[]).
+        (Some("one-value"), false, (&[T100], &[ONE_VALUE]), &[]),
+        (Some("written"), true, (&[T100], &[]), &[T100]),
+    ];
+    for (meeting, d_decided, default, strict) in rows {
+        let context = format!("d's meeting {meeting:?}");
+        let mut extra = vec![UNIT_PARAMETRIC.to_owned()];
+        extra.extend(meeting.map(second_unit_law).unwrap_or_default());
+        let extra = extra.iter().map(String::as_str).collect::<Vec<_>>();
+        let inputs = unit_text(UNIT_ATTRIBUTE, &extra);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(sentences.undecided.is_empty(), "{context}: {sentences:?}");
+        let mut expected_false = vec![(
+            UndecidedForm::UnitLaw,
+            PARAMETRIC_VARIANT,
+            "an axiom whose sort parameters its pattern does not use states Lblc apart from \
+             Lblx, beside the unit law of Lblc with Lble",
+        )];
+        if d_decided {
+            expected_false.push((
+                UndecidedForm::UnitLaw,
+                T100,
+                "the unit law of Lbld with Lble2",
+            ));
+        }
+        assert_eq!(
+            sentences
+                .decided_false
+                .iter()
+                .map(|found| (found.form, found.entry, found.sentence.as_str()))
+                .collect::<Vec<_>>(),
+            expected_false,
+            "{context}: {sentences:?}"
+        );
+        for (mode, (ids, readings)) in [
+            (ReadingModeArg::Default, default),
+            (ReadingModeArg::Strict, (strict, &[][..])),
+        ] {
+            let record = record(&inputs, mode);
+            let expected: BTreeSet<String> = std::iter::once(PARAMETRIC_VARIANT)
+                .chain(ids.iter().copied())
+                .map(str::to_owned)
+                .collect();
+            assert_eq!(
+                no_model_entries(&format!("{context}, {mode:?}"), &record.answer),
+                expected,
+                "{context}, {mode:?}"
+            );
+            assert_eq!(record.readings, readings, "{context}, {mode:?}");
         }
     }
 }
