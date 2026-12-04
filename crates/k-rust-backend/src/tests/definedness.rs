@@ -793,7 +793,10 @@ fn grouped_disequalities_are_the_pairwise_ones() {
         );
         assert_eq!(all, keys.len() * keys.len().saturating_sub(1) / 2);
         skipped += all - made;
-        stated += pairwise.len();
+        stated += pairwise
+            .as_ref()
+            .expect("no generated key applies an algebraic symbol")
+            .len();
         repeats += usize::from(keys.windows(2).any(|pair| pair[0] == pair[1]));
     }
     eprintln!("pairs skipped {skipped}, disequalities stated {stated}, repeats {repeats}");
@@ -996,6 +999,109 @@ fn keys_of_one_skeleton_need_no_apartness_check() {
     }));
     let (made, _) = checks(entries);
     assert_eq!(made, 3 * 201);
+}
+
+/// ACNOMODEL-2: a set or map of `1 & 2` and `2 & 1`, with `&` an unhooked constructor carrying a
+/// `comm` law. The backend reads `&` by syntactic identity alone, so the pair is not shown apart;
+/// under the law the two are one element, and the concatenation of overlapping sets (of maps
+/// sharing a key) has no value (kk:t35-set-concat-overlap, kk:t36-map-concat). The walk states
+/// no `\not(1 & 2 = 2 & 1)`, which holds in no model of the law, and gives the step's deferred
+/// outcome naming the application `1 & 2`, at the grouped walk (eight keys) as at the loose one
+/// (two). Contrasts, with `&` carrying no law: a plain symbol (a relation, which no step shows
+/// apart) keeps the pair's disequality, and a free constructor keeps today's walk, its
+/// definedness never withheld.
+#[test]
+fn keys_equal_by_an_unhooked_algebraic_law_withhold_their_disequality() {
+    let definition = definition();
+    let (map_definition, _, _) = collection_definitions();
+    let set_definition = Arc::new(ListDefinition {
+        symbols: CollectionSymbols {
+            unit: "Setunit".into(),
+            element: "Setelement".into(),
+            concat: "Setconcat".into(),
+        },
+        element_sort: Sort::simple("SortKItem"),
+        list_sort: "SortSet".into(),
+        set_kind: crate::term::SetSortKind::Library,
+    });
+    let (int, kitem) = (Sort::simple("SortInt"), Sort::simple("SortKItem"));
+    let number = |value: &str| Term::injection(int, kitem, Term::raw_domain_value(int, value));
+    #[derive(Clone, Copy, PartialEq)]
+    enum Expected {
+        Withheld,
+        Disequality,
+        Free,
+    }
+    let bag = |expected: Expected| {
+        let mut symbol = Symbol::constructor("bagCat", vec![kitem, kitem], kitem);
+        match expected {
+            Expected::Withheld => {
+                symbol.attributes = symbol
+                    .attributes
+                    .with_algebraic_axioms(crate::term::AlgebraicAxioms::comm());
+            }
+            Expected::Disequality => symbol
+                .attributes
+                .set_symbol_type(crate::term::SymbolType::Plain),
+            Expected::Free => {}
+        }
+        Arc::new(symbol)
+    };
+    for expected in [Expected::Withheld, Expected::Disequality, Expected::Free] {
+        let bag = bag(expected);
+        let item = |left: &str, right: &str| {
+            Term::application(bag.clone(), vec![], vec![number(left), number(right)])
+        };
+        let (one, other) = (item("1", "2"), item("2", "1"));
+        let disequality = Predicate::Not(Arc::new(Predicate::Equals(one.clone(), other.clone())));
+        let set = Term::set(
+            set_definition.clone(),
+            vec![one.clone(), other.clone()],
+            None,
+        );
+        let map = Term::map(
+            map_definition.clone(),
+            vec![(one.clone(), number("7")), (other.clone(), number("8"))],
+            None,
+        );
+        for collection in [set, map] {
+            let walk = ceil_term(&definition, &collection);
+            match expected {
+                Expected::Withheld => {
+                    let outcome = walk.expect_err("the collection's definedness is not decided");
+                    assert_eq!(outcome.hook(), "bagCat");
+                }
+                Expected::Disequality => {
+                    let obligations = walk.unwrap();
+                    assert!(obligations.contains(&disequality), "{obligations:?}");
+                }
+                Expected::Free => assert!(walk.is_ok()),
+            }
+        }
+        // The loose walk (two keys) and the grouped one (eight, with six Int keys of one
+        // skeleton), each against the pairwise reference.
+        let ints = ["3", "4", "5", "6", "7", "8"].map(number);
+        let many = ints.iter().chain([&one, &other]).collect::<Vec<_>>();
+        for keys in [vec![&one, &other], many] {
+            let pairwise = crate::definedness::collection_disequalities(&definition, &keys, false);
+            let grouped = crate::definedness::collection_disequalities(&definition, &keys, true);
+            match expected {
+                Expected::Withheld => {
+                    for stated in [&pairwise, &grouped] {
+                        let Err(crate::definedness::AlgebraicPair(application)) = stated else {
+                            panic!("{stated:?}");
+                        };
+                        assert!(application == &one || application == &other);
+                    }
+                }
+                Expected::Disequality => {
+                    assert_eq!(grouped, pairwise);
+                    assert!(grouped.unwrap().contains(&disequality));
+                }
+                Expected::Free => assert!(grouped.is_ok() && pairwise.is_ok()),
+            }
+        }
+    }
 }
 
 /// A map without a rest whose keys share one header and repeat none, holding one undefined value

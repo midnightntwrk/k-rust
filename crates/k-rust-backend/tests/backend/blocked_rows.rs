@@ -541,6 +541,11 @@ fn overload_family_text_with(meet: bool, extra: &str) -> BackendDefinition {
 /// write: the family's reading is asked wherever work crosses a step (k-rust-a8's rulings Q43c
 /// and Q48 of 2026-12-04). With `written` each axiom is the step as kompile writes it.
 fn overload_family_text_written(meet: bool, written: bool, extra: &str) -> BackendDefinition {
+    load_members_unstated(&overload_family_sentences(meet, written, extra))
+}
+
+/// The sentences [`overload_family_text_written`] loads.
+fn overload_family_sentences(meet: bool, written: bool, extra: &str) -> String {
     let (x, y) = if written {
         ("X:SortInt{}", "Y:SortInt{}")
     } else {
@@ -599,7 +604,7 @@ fn overload_family_text_written(meet: bool, written: bool, extra: &str) -> Backe
         ));
     }
     sentences.push_str(extra);
-    load_members_unstated(&sentences)
+    sentences
 }
 
 /// The reading `overload-uncovered-arguments#overload-equal`.
@@ -805,6 +810,257 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
         stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
         "written, Strict: {strict:#?}"
     );
+}
+
+/// A sentence one of whose equation's sides denotes the whole sort keeps an overload family from
+/// being clean, as a bare variable side does (k-rust-a8's soundness probe OVLTOP of 2026-12-04;
+/// `definition::side_ranging_sort`). Beside [`overload_family_text`]'s family closed by `m`, with
+/// its steps written, a nullary function `k` of one value (its functional sentence written)
+/// equated with `R`: `k() = R`. With `R` `\top{Exp}()` the sentence states that `Exp` has one
+/// element, `k()`, so every member's term at `Exp` is `k()` while the sentence names no member;
+/// `\not{Exp}(\bottom{Exp}())` and `\exists{Exp}(Z, Z)` denote the same, and `\or{Exp}(Z, done())`
+/// equates `k()` with every `Z`; `\not(done())`, `\or(done(), \top)` and `\exists Z. \and(Z, \top)`
+/// may hold members' terms too, and are counted as every side is that the check does not show to
+/// hold none (k-rust-a8's direction of 2026-12-04). The query is `l(X, E)` against `r(c(), one())`, which
+/// lifts to `q` and is refuted only by decomposing `q` at uncovered arguments: kk:t407's
+/// `overload-equal`, which holds of a clean family alone.
+///
+/// KCore's ruling Q-O1..3 of 2026-12-04 (OVLTOP-2) closes the two exemptions OVLTOP left: an
+/// application side counts at its result sort (`k() = go(Z)`, `go` an injective constructor no
+/// member shares), unless it is a use equation's (`f(c()) = go(c())`, not `f(c()) = go(Z)`),
+/// and a nested `\equals` in a predicate side is its own pair of sides
+/// (`\ceil(go(c())) = \and(\equals(Z, done()), \top)` states `Z = done()`). Both were wrong
+/// values before: clean, the match failing. `k() = done()` moved to unclean: `k`, of no
+/// argument, is one way by its form, so no use.
+///
+/// - The family alone, and beside the use `f(c()) = go(c())`, the ceil sentence
+///   `\ceil(go(c())) = \top` (whose sides are predicates and equate no two terms), the one with
+///   the nested one-value form `\exists V. V = done()` (a count, exempt by form), or the
+///   application and nested shapes at `Away`, a sort no member's result sort reaches: clean, so
+///   a default match fails, recording overload-equal (and `functional-axiom`, `l` and `r` being
+///   rigid by `functional{}()` alone).
+/// - Beside a variable side `k() = Z`, or `R` any of the whole-sort shapes above (written
+///   `non-executable{}()`, since the load refuses an executable equation whose right side is
+///   `\top`, `TopFunctionEquation`, and reads `\exists{Exp}(Z, Z)` there as no predicate), or
+///   the application sides `k() = go(Z)`, `f(c()) = go(Z)` and `k() = done()`, or the nested
+///   `\equals(Z, done())`: the family is
+///   unclean, and the default match is left open, recording no overload-equal, at the
+///   overload row (before the fix the whole-sort sides left the family clean and the match
+///   failed: a wrong value). The executable `\or` side loads too; it and the executable variable
+///   side leave the match open naming no point (their equation's right side holds a variable its
+///   left side does not bind).
+/// - A strict match is left open at `functional-attribute-meaning` in every case, clean or not,
+///   taking nothing: it does not tell the family's cleanliness apart.
+/// - The shapes the probe named that never load: a bare `\equals(c(), \top{Exp}())` is a theory
+///   sentence the load does not read; an executable `k() = \top` and an overload axiom whose
+///   right side is `\top` are `TopFunctionEquation`s.
+#[test]
+fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
+    use k_rust_backend::definition::DefinitionError;
+    use k_rust_backend::rule::{AxiomError, RulePatternError};
+    const SUBJECT: &str = "go{}(r{}(c{}(), one{}()))";
+    const PATTERN: &str = "go{}(l{}(X:SortInt{}, E:SortExp{}))";
+    let equation = |right: &str, attributes: &str| {
+        format!(
+            r#"
+  symbol k{{}}() : SortExp{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(Y:SortExp{{}}, \equals{{SortExp{{}}, R}}(Y:SortExp{{}}, k{{}}())) [functional{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+      \equals{{SortExp{{}}, R}}(k{{}}(), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))) [{attributes}]
+"#
+        )
+    };
+    // A function `f` of one argument, one value at each, with the one equation `f(c()) = R`.
+    let unary = |right: &str| {
+        format!(
+            r#"
+  symbol f{{}}(SortExp{{}}) : SortExp{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(Y:SortExp{{}}, \equals{{SortExp{{}}, R}}(Y:SortExp{{}}, f{{}}(K0:SortExp{{}}))) [functional{{}}()]
+  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, c{{}}()), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}(f{{}}(X0:SortExp{{}}), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))) [non-executable{{}}()]
+"#
+        )
+    };
+    let load = |extra: &str| {
+        let source = format!(
+            "[]\nmodule MAIN\n{}\nendmodule []\n",
+            overload_family_sentences(true, true, extra)
+        );
+        BackendDefinition::internalize(
+            &with_constructor_axioms_outside_families(
+                parse_definition(&source).expect("the definition parses"),
+            ),
+            "MAIN",
+        )
+    };
+    let matching = |extra: &str, mode| {
+        let definition = load(extra).expect("the definition loads");
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(
+            MatchMode::Rewrite,
+            &definition,
+            &internal_term(&definition, PATTERN),
+            &internal_term(&definition, SUBJECT),
+        );
+        (result, scope.readings(), scope.opened())
+    };
+    const NON_EXECUTABLE: &str = "non-executable{}()";
+    const TOP: &str = r"\top{SortExp{}}()";
+    const NOT_BOTTOM: &str = r"\not{SortExp{}}(\bottom{SortExp{}}())";
+    const EXISTS: &str = r"\exists{SortExp{}}(Z:SortExp{}, Z:SortExp{})";
+    const OR: &str = r"\or{SortExp{}}(Z:SortExp{}, done{}())";
+    // A ceil sentence `\ceil(go(c())) = \and(R, \top)` at `Exp`, and one whose sides and nested
+    // `\equals` are at `Away`, a sort no member's result sort reaches.
+    let ceil = |right: &str| {
+        format!(
+            r"  axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortExp{{}}, R}}(
+      \ceil{{SortExp{{}}, SortExp{{}}}}(go{{}}(c{{}}())),
+      \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))) []
+"
+        )
+    };
+    const AWAY: &str = r#"
+  sort SortAway{} []
+  symbol away{}() : SortAway{} [constructor{}(), functional{}()]
+  symbol hop{}(SortAway{}) : SortAway{} [constructor{}(), functional{}(), injective{}()]
+  symbol ka{}() : SortAway{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(Y:SortAway{}, \equals{SortAway{}, R}(Y:SortAway{}, ka{}())) [functional{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()),
+      \equals{SortAway{}, R}(ka{}(), \and{SortAway{}}(hop{}(W:SortAway{}), \top{SortAway{}}()))) [non-executable{}()]
+  axiom{R} \implies{R}(\top{R}(), \equals{SortAway{}, R}(
+      \ceil{SortAway{}, SortAway{}}(hop{}(away{}())),
+      \and{SortAway{}}(\equals{SortAway{}, SortAway{}}(W:SortAway{}, away{}()), \top{SortAway{}}()))) []
+"#;
+    let clean = [
+        ("family alone", String::new()),
+        ("ceil", ceil(r"\top{SortExp{}}()")),
+        // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a
+        // constructor pattern on the left, no variable on the right), so neither side counts;
+        // `f(c()) = go(Z)`, below, is none and counts.
+        ("use", unary("go{}(c{}())")),
+        // OVLTOP-2: the same shapes as the application and nested sides below, at `Away`.
+        ("away", AWAY.to_owned()),
+        // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
+        // form (`V` would count at `Exp` otherwise).
+        (
+            "ceil one value",
+            ceil(
+                r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, done{}()))",
+            ),
+        ),
+    ];
+    let unclean = [
+        ("variable", equation("Z:SortExp{}", "")),
+        (
+            "non-executable variable",
+            equation("Z:SortExp{}", NON_EXECUTABLE),
+        ),
+        ("top", equation(TOP, NON_EXECUTABLE)),
+        ("not bottom", equation(NOT_BOTTOM, NON_EXECUTABLE)),
+        ("exists", equation(EXISTS, NON_EXECUTABLE)),
+        ("or", equation(OR, NON_EXECUTABLE)),
+        ("executable or", equation(OR, "")),
+        (
+            "not done",
+            equation(r"\not{SortExp{}}(done{}())", NON_EXECUTABLE),
+        ),
+        (
+            "or done top",
+            equation(
+                r"\or{SortExp{}}(done{}(), \top{SortExp{}}())",
+                NON_EXECUTABLE,
+            ),
+        ),
+        (
+            "exists and",
+            equation(
+                r"\exists{SortExp{}}(Z:SortExp{}, \and{SortExp{}}(Z:SortExp{}, \top{SortExp{}}()))",
+                NON_EXECUTABLE,
+            ),
+        ),
+        // OVLTOP-2 (KCore's ruling Q-O1..3): an application side counts at its sort, a
+        // constructor head no member shares too; `k` is no use (`Z` is free on the right).
+        ("application", equation("go{}(Z:SortExp{})", NON_EXECUTABLE)),
+        ("no use", unary("go{}(Z:SortExp{})")),
+        // Moved: clean before (cause: OVLTOP-2). `k` takes no argument, so it is one way by
+        // its form (`StatedSymbolFacts::one_way`), injective under a reading, and no use by
+        // item (i): its application `k()` counts at `Exp`, as every application side does.
+        // Over-unclean: the sentence only gives `k` a value.
+        ("k() = done()", equation("done{}()", "")),
+        // OVLTOP-2: the nested `\equals(Z, done())` states `Z = done()` wherever `go(c())` has
+        // a value; its variable side counts.
+        (
+            "ceil nested equals",
+            ceil(r"\equals{SortExp{}, SortExp{}}(Z:SortExp{}, done{}())"),
+        ),
+    ];
+    for (name, extra) in &clean {
+        let (result, readings, opened) = matching(extra, ReadingMode::Default);
+        assert!(
+            matches!(result, MatchResult::Failed(_))
+                && readings == [FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
+                && opened.is_none(),
+            "{name}: {result:?} {readings:?} {opened:?}"
+        );
+    }
+    for (name, extra) in &unclean {
+        let (result, readings, opened) = matching(extra, ReadingMode::Default);
+        // Observed: with the executable equations of `k` whose right side holds a variable its
+        // left side does not bind, the match is left open naming no point (the cause is not
+        // pinned here); with the non-executable ones, the variable side among them, it names the
+        // overload row.
+        let executable = matches!(*name, "variable" | "executable or");
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. })
+                && readings == [FUNCTIONAL_AXIOM]
+                && opened == (!executable).then(|| OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
+            "{name}: {readings:?} {opened:?}"
+        );
+    }
+    for (name, extra) in clean.iter().chain(&unclean) {
+        let (result, readings, opened) = matching(extra, ReadingMode::Strict);
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. })
+                && readings.is_empty()
+                && opened == Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
+            "{name}, Strict: {result:?} {readings:?} {opened:?}"
+        );
+    }
+
+    let bare = load("  axiom{R} \\equals{SortExp{}, R}(c{}(), \\top{SortExp{}}()) []\n");
+    assert!(
+        matches!(
+            bare,
+            Err(DefinitionError::Axiom(AxiomError::TheorySentence(_)))
+        ),
+        "{:?}",
+        bare.err()
+    );
+    for (name, extra) in [
+        ("executable top", equation(TOP, "")),
+        ("executable not bottom", equation(NOT_BOTTOM, "")),
+        (
+            "overload top",
+            r"  axiom{R} \equals{SortExp{}, R}(
+      q{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Y:SortExp{}), \top{SortExp{}}())
+      [symbol-overload{}(q{}(), l{}())]
+"
+            .to_owned(),
+        ),
+    ] {
+        let refused = load(&extra);
+        assert!(
+            matches!(
+                refused,
+                Err(DefinitionError::RulePattern(
+                    RulePatternError::TopFunctionEquation { .. }
+                ))
+            ),
+            "{name}: {:?}",
+            refused.err()
+        );
+    }
 }
 
 /// [`overload_family_text`]'s family without `m` (not closed under meets), with a fourth
@@ -9283,6 +9539,8 @@ fn unary_equation(head: &str, label: &str, argument: &str, right: &str) -> Strin
 /// 6. `h(X) = l(one(), X)`, `h` hooked: the hook's value is one more equation of `h`.
 /// 8. Control 7's text with its second equation at `m(X2, Y2)`: no clash, the cause control 7
 ///    differs in alone.
+/// 10. Control 9's equation beside `e(Z) = l(one(), c())`: no clash, and at `Z = k(X)` the two
+///     equate `c()` with the member term.
 ///
 /// Clean:
 /// 7. The mkDecls shape, as kompile writes a function's equations: `e(m(X, Y)) = l(X, c())` and
@@ -9294,6 +9552,14 @@ fn unary_equation(head: &str, label: &str, argument: &str, right: &str) -> Strin
 ///    pattern that rests on a reading (kk:t407's member distinctness or injectivity, kk:t396's
 ///    constructors-unless-equated) is not taken: the right side stays a claim, sound and
 ///    imprecise (a precision ticket).
+/// 9. `e(k(X)) = c()`, `e`'s one equation: control 4's argument, `k` a function and so no
+///    constructor pattern, but its right side holds no variable, so two instances at one argument
+///    give the same `c()` and equate nothing (the ruling's (b) by its purpose; OVLTOP-2-FIX).
+///    Any model of the other sentences extends by giving `e` the value `c()` on `k`'s image.
+///    (With a member's application `l(Y, c())` as the argument the family is clean too, recording
+///    both overload-equal readings, but this fixture's lift is then left to the solver, which is
+///    unavailable here; k-rust's direct_answer pins that shape,
+///    `a_premise_membership_is_claimed_where_its_variable_is`.)
 #[test]
 fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_member_term() {
     const SUBJECT: &str = "go{}(r{}(c{}(), one{}()))";
@@ -9309,6 +9575,7 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
             e_equation("e-other", second, "c{}()"),
         )
     };
+    let function_argument = e_equation("e-k", "k{}(X:SortExp{})", "c{}()");
     let unclean = [
         (
             "1",
@@ -9339,8 +9606,38 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
             unary_equation("h", "h-any", "X:SortExp{}", "l{}(one{}(), X:SortExp{})"),
         ),
         ("8", mkdecls("m{}(X2:SortInt{}, Y2:SortInt{})")),
+        (
+            "10",
+            function_argument.clone() + &e_equation("e-z", "Z:SortExp{}", member),
+        ),
     ];
     let clean = [("bare", String::new()), ("7", mkdecls("c{}()"))];
+    // Control 9: clean, so the default run takes overload-equal at the subject; past it, with a
+    // function applied in a premise membership of the text (`e`'s `X0 \in k(X)`), the lift is
+    // left to the solver, unavailable here (observed; with a constructor argument there, as in
+    // control 7, the run is stuck). The strict run stops at its start as every clean one does.
+    {
+        let definition =
+            overload_family_text_with(true, &format!("{USE_HEADS}{function_argument}"));
+        let subject = internal_term(&definition, SUBJECT);
+        let default = run(&definition, SUBJECT, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == subject
+                    && matches!(&leaf.halt_reason,
+                        HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id, .. })
+                            if rule_id == "lift")
+                    && leaf.readings().contains(&OVERLOAD_EQUAL)
+            ),
+            "clean 9, Default: {default:#?}"
+        );
+        let strict = run(&definition, SUBJECT, ReadingMode::Strict);
+        assert!(
+            stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
+            "clean 9, Strict: {strict:#?}"
+        );
+    }
     for (case, extra) in clean {
         let definition = overload_family_text_with(true, &format!("{USE_HEADS}{extra}"));
         let subject = internal_term(&definition, SUBJECT);

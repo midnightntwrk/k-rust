@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4570-multisort-h2-related-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A sort String hooked STRING.String; a plain sort JSON, K's JSON sort by its KORE name with no
@@ -13,19 +14,26 @@
 #   [constructor{}()]; a run sort S with constants go and d, each with its one-value axiom, an axiom
 #   \not{S}(\and{S}(go(), d())) writing them apart, and go => d. The start is go. No symbol of result JSON but null and s2j is declared and no sort lies below JSON, so the
 #   text's JSON sort is unextended (kk:t475-json-string-conversions (7)).
-#   The theory has no model. A disjunction denotes the union of its disjuncts, and an axiom holds only where
-#   it denotes the whole carrier, so every element of JSON is null's, and null's one-value axiom makes it one
-#   element n: JSON's carrier is {n}. "1" and "2" are each written in valid JSON, a number alone being a JSON
+#   The no model, and the reading it holds under. A disjunction denotes the union of its disjuncts, and an
+#   axiom holds only where it denotes the whole carrier, so every element of JSON is in null's set; where
+#   that set is one element n (the at-most part of null's one-value axiom) JSON's carrier is {n}. "1" and "2" are each written in valid JSON, a number alone being a JSON
 #   text (kk:t838-string2json-valid-text-grammar). s2j is the hooked operation String2JSON at the sorts of
 #   the library's declaration (kk:t405-hook-attribute (A)), JSON being the library's JSON sort by its
 #   declared name, which t405 [ruling.kore] (2)'s test reads (t798 [ruling.kore]), so s2j has one value at each (t475 (2), (4)), an element of JSON's
 #   carrier, so n at both. Then each equation applies at X0 = n and states j2s(n) to be the set {"1"},
 #   respectively {"2"}; "1" and "2" are literals of two different strings, so two different elements of
 #   String's carrier, the domain its sort hook names (t405 (D)). Written facts that demand, at one
-#   application, two different sets (kk:t836-written-facts-no-denotation, its (a)). No reading of an
-#   attribute is needed: each one-value fact is a written axiom. The end is nomodel, its ids the entries
-#   whose statements this derivation uses (k-rust-a8's WHOLEUNION rule): t405 (s2j's meaning by (A), the
-#   two literals apart by (D)), t475, t798, t836 and t838. t798's is the step that puts s2j at the library's
+#   application, two different sets (kk:t836-written-facts-no-denotation, its (a)). The one at-most part
+#   used is null's. kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects null (a symbol
+#   sentence at JSON, not SortK, with no attribute): under t400's one-value that part stands, under
+#   at-least-one it is set aside; null carries no functional{}(), so kk:t397-functional-attribute-alone
+#   does not join, and t475 (7) states nothing of how many elements null denotes. Under at-least-one the
+#   text has a model: JSON = {n1, n2}, null's set {n1, n2}, s2j("1") = {n1} and s2j("2") = {n2} (one
+#   unnamed value each, an element of JSON), j2s(n1) = "1", j2s(n2) = "2"; the run then ends at d. So the
+#   strict end is open on t400, and under the decided default (one-value) the end is nomodel, its ids the
+#   entries whose statements this derivation uses (k-rust-a8's WHOLEUNION rule): t405 (s2j's meaning by
+#   (A), the two literals apart by (D)), t475, t798, t836 and t838 (KCore's ruling of 2026-12-04 on t400
+#   [ruling.kore] (3); revised 2026-12-04: this end was settled, its argument reading no attribute). t798's is the step that puts s2j at the library's
 #   sorts: its [ruling.kore] reads the hookless SortJSON{} by its whole name in t405 [ruling.kore] (2)'s
 #   test, and without it s2j's declaration (String) : JSON is at no sort at which K's text states
 #   String2JSON, so t475 states nothing of s2j, and the text writes nothing of its value either (no one-value
