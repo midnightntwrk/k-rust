@@ -23,8 +23,10 @@
 #   and under at-least-one it is set aside; a declares functional{}(), and kk:t397-functional-attribute-alone's
 #   functional-axiom restores it under either t400 reading (a8's ruling, 2026-12-01). a also declares
 #   injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope (its (9)),
-#   and t493's unique-output states the functional pattern for a (its (6); introduction-to-matching-logic.tex:960-964),
-#   which restores the at-most part too. Under one-value, under functional-axiom, or under unique-output,
+#   and t493's unique-output reads the attribute as no injectivity but as the functional pattern for a (its
+#   (6); introduction-to-matching-logic.tex:960-964), whose at-most half is that at-most part; t493's other
+#   readings state an injectivity or nothing, and no value count, so under them injective{}() gives a's
+#   values no at-most part (KCore's corrected ruling, via k-rust-a8). Under one-value, under functional-axiom, or under unique-output,
 #   T's carrier is {e}, the \not sentence fails, and the text has no model: the end is nomodel, named by
 #   t842 (kk:t842-carrier-bound-nomodel (5a)). Under at-least-one with t397's stated-laws-only and any
 #   t493 reading but unique-output the text has a model: T = {e1, e2} with a's set {e1, e2} satisfies the

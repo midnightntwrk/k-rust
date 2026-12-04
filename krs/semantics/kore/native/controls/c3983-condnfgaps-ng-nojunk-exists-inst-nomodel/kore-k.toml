@@ -15,8 +15,8 @@
 #   element variable of T.
 #   The theory has no model, by native/controls/c3981-condnfgaps-nojunk-exists-inst-nomodel's argument,
 #   which reads only the sentences at D and E: every element of D is in a's (the no-junk sentence, a
-#   disjunction denoting the union of its disjuncts, introduction-to-matching-logic.tex:732-736,
-#   kk:t192-sort-no-constructor (3), settled), inj{E, D}(e1) and inj{E, D}(e2) are each nonempty (its
+#   disjunction denoting the union of its disjuncts, introduction-to-matching-logic.tex:732-736),
+#   inj{E, D}(e1) and inj{E, D}(e2) are each nonempty (its
 #   one-value axiom, under every reading of kk:t400-ctor-functional) and so all of D, and the equation
 #   makes f of all of D both an element of e1's and one of e2's, the same element, which the apart axiom
 #   denies. So no model satisfies the text, at every valuation of Y and under every reading of every

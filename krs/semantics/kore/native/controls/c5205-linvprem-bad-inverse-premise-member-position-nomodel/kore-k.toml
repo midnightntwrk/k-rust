@@ -1,0 +1,62 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5205-linvprem-bad-inverse-premise-member-position-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5090-ovlfix8-projection-left-inverse-clean's (the two-member family g at Exp,
+#   p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; Exp and
+#   Int below KItem; the constant one of Int; kseq and dotk with kseq's one way and no confusion written;
+#   the projection X0 \in kseq(inj{Exp,KItem}(K), dotk) implies projectExp(X0) = \and(K, \top); the harness
+#   top and fin; the rewrite axiom r: top(p(X:Int)) => fin; the start top(inj{Int,Exp}(one()))), with
+#   native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel's c2, a constructor
+#   from Exp into a sort T that no member's result sort reaches (no subsort sentence into T), its one-value
+#   sentence and its one way (\implies(\and(c2(X0), c2(Y0)), c2(\and(X0, Y0)))) written, a function
+#   constant q of T, and one more sentence of a left inverse's shape: Z:T \in c2(Y:Exp) implies
+#   q() = \and(Z, \top). Its operands are at T; its premise holds the position Y at Exp, the members'
+#   result sort; no member is written in it; the run applies neither q nor c2.
+#   The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-03). c2(y) is one element at every element y of Exp by its one-value sentence; at the valuation
+#   Y = y, Z = c2(y) the premise holds (an \in of an element in itself), so the \equals holds there: q() is
+#   the set {c2(y)}. q() is one set, so c2(y) = c2(z) at every two elements y, z of Exp; they meet, and by
+#   c2's written one way that element is in c2(\and(y, z)), which is empty where y and z differ (an
+#   application is empty where an argument is), so y = z. So Exp is one element, and p(i), for any element i
+#   of Int (carriers are non-empty), is inj{Int,Exp}(one())'s element. So in every model of the written text
+#   r applies to the start at X = i and its successor fin is final (kk:t06-final-configuration): the start
+#   is no final. The written text has models: c5148's model (Int = {1}, Exp = {e}, T = {k}, c2(e) = k) with
+#   q = k, KItem and K free over Exp and Int as kseq and dotk build them, and projectExp the inverse on
+#   kseq(inj{Exp,KItem}(e), dotk) and anything elsewhere; every written sentence holds.
+#   The point. The projection is a left inverse (c5090's argument: kseq one way by a written sentence,
+#   inj{Exp,KItem} injective at its licensed pair, no other sentence applying projectExp), so as a whole,
+#   premise included, it narrows no model. The second sentence is of the same shape but nothing determines
+#   Z: q has no argument, so two of its instances (at two values of Y) give q two values unless c2 takes one
+#   value on Exp, and it narrows the models to those where Exp is one element. Its premise is what speaks of
+#   the members' terms (Y at Exp), not its sides (at T). Under kk:t407-overload-uncovered's reading
+#   overload-equal (the pick of the policy meet-closed-family, registry row overload-uncovered-arguments,
+#   {g, p} being closed under meets) p(x) shares no element with inj{Int,Exp}(v) at every x and v, while the
+#   written text makes p(i) inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
+#   overload-equal-covered-only nothing is stated of p against the injection, every model is one of the
+#   written text's, and the end is the finals fin. So the strict end is open on
+#   kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry separates two
+#   elements of Exp here (c5148's argument: g and p are members, the one injection into Exp is into it from
+#   one sort, no constructor outside the family is declared at Exp; c2 is the one constructor of T and no
+#   injection enters T). In no reading is top(inj{Int,Exp}(one())) the end: under every pick it is either
+#   fin or no model.
+#   Why the projection beside it: the good projection's premise holds positions at Exp too (K, under
+#   inj{Exp,KItem}), so an exemption of premise positions keyed by sort alone, or one read without the
+#   sentence, would let the good projection's record exempt the bad sentence's Y; the family would read
+#   clean and the run answer the start's finals, a wrong value. The premise's positions count unless their
+#   own sentence is read good.
+#   What kore.k reaches since LINVPREM: the second sentence is read bad (nothing determines Z), so its premise
+#   positions are recorded bad at Exp and count there, which p's result cone holds: the family is not clean
+#   and, closed, the injection pair is the ticket KK-OVL-UNCOVERED (see FLOW.toml's waiver), a ticket, no
+#   value. Before LINVPREM every premise position counted, the same ticket.
+
+[inputs]
+DEF = { "$file" = "c5205-linvprem-bad-inverse-premise-member-position-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5205-LINVPREM-BAD-INVERSE-PREMISE-MEMBER-POSITION-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
