@@ -48,7 +48,7 @@
 # Each reference [[gate]] is one command and the manifest cases it runs, and this list is the only
 # record of which gate runs which case: every runnable case of a coverage section of
 # scripts/reference-differential.toml is named by a gate command or carries `manual = "<reason>"`
-# saying why no gate runs it (crates/k-rust/tests/differential_manifest.rs).
+# saying why no gate runs it (crates/k-rust/tests/all/differential_manifest.rs).
 #
 # Every reference gate observes the krust binary, and kompile itself runs backend code (hook
 # evaluation while folding constants, the backend's terms and definition), so no source krust is
@@ -326,7 +326,7 @@ command = "scripts/build-agreement.sh"
 paths = [
   "@inference",
   '^scripts/build-agreement\.sh$',
-  '^crates/k-rust/tests/build_agreement\.rs$',
+  '^crates/k-rust/tests/all/build_agreement\.rs$',
   '^scripts/reference-differential\.toml$',
 ]
 
@@ -357,7 +357,7 @@ paths = [
   "@krust",
   '^scripts/alpha-invariance\.sh$',
   '^crates/k-rust/tests/alpha_invariance(\.rs|/)',
-  '^crates/k-rust/tests/owise_binders/',
+  '^crates/k-rust/tests/all/owise_binders/',
 ]
 
 # The Python unit tests of the scripts' helpers.

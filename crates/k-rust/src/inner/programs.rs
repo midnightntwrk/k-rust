@@ -355,7 +355,7 @@ impl ProgramParser {
     /// terminals and the sequence syntax inside any K-sorted argument: with
     /// `syntax KItem ::= "push" K`, `push (x ~> y)` and `push .K` parse at KItem too.
     ///
-    /// What it reads, each stated by a test in `tests/inner_programs.rs`:
+    /// What it reads, each stated by a test in `tests/all/inner_programs.rs`:
     /// - The K bracket groups only text the definition's own syntax does not read: with
     ///   `Wrapped ::= "(" Op ")"`, `(op 1)` is `wrapped(op 1)` while `(op 1 ~> op 2)` is the
     ///   two-item sequence.

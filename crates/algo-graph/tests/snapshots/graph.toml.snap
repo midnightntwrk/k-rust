@@ -3342,6 +3342,11 @@ crate = "k-rust-backend"
 file = "crates/k-rust-backend/src/matching/mod.rs"
 symbol = "match_with_settled_evidence"
 
+[[node.sites]]
+crate = "k-rust-backend"
+file = "crates/k-rust-backend/src/matching/mod.rs"
+symbol = "refuted_in_every_instance"
+
 [[node.cost]]
 mode = "one matching problem"
 bound = "O(p x a) decomposition work plus the substitution operations at bindings (backend.substitution.apply), structural/sort comparisons and backend.normality.scan for equation-head evidence; SubjectNormalForms remembers each term's normality answer within this matching problem, while the scan's own memo lasts for its outer scope. Collection modes below count item searches/cuts separately."
@@ -6266,27 +6271,27 @@ symbol = "crates/k-rust/src/inner/parser/scoping.rs"
 
 [[node]]
 kind = "observation"
-id = "crates/k-rust/tests/provenance_linearity.rs"
+id = "crates/k-rust/tests/all/provenance_linearity.rs"
 provenance = "declared"
 area = "definition"
-name = "crates/k-rust/tests/provenance_linearity.rs"
+name = "crates/k-rust/tests/all/provenance_linearity.rs"
 
 [node.anchor]
 crate = "k-rust"
-file = "crates/k-rust/tests/provenance_linearity.rs"
-symbol = "crates/k-rust/tests/provenance_linearity.rs"
+file = "crates/k-rust/tests/all/provenance_linearity.rs"
+symbol = "crates/k-rust/tests/all/provenance_linearity.rs"
 
 [[node]]
 kind = "observation"
-id = "crates/k-rust/tests/provenance_routes.rs"
+id = "crates/k-rust/tests/all/provenance_routes.rs"
 provenance = "declared"
 area = "definition"
-name = "crates/k-rust/tests/provenance_routes.rs"
+name = "crates/k-rust/tests/all/provenance_routes.rs"
 
 [node.anchor]
 crate = "k-rust"
-file = "crates/k-rust/tests/provenance_routes.rs"
-symbol = "crates/k-rust/tests/provenance_routes.rs"
+file = "crates/k-rust/tests/all/provenance_routes.rs"
+symbol = "crates/k-rust/tests/all/provenance_routes.rs"
 
 [[node]]
 kind = "phase"
@@ -13440,13 +13445,13 @@ provenance = "declared"
 [[edge]]
 kind = "measured-by"
 from = "definition.json.encode"
-to = "crates/k-rust/tests/provenance_linearity.rs"
+to = "crates/k-rust/tests/all/provenance_linearity.rs"
 provenance = "declared"
 
 [[edge]]
 kind = "measured-by"
 from = "definition.json.encode"
-to = "crates/k-rust/tests/provenance_routes.rs"
+to = "crates/k-rust/tests/all/provenance_routes.rs"
 provenance = "declared"
 
 [[edge]]
@@ -13548,7 +13553,7 @@ provenance = "declared"
 [[edge]]
 kind = "measured-by"
 from = "definition.provenance.record"
-to = "crates/k-rust/tests/provenance_linearity.rs"
+to = "crates/k-rust/tests/all/provenance_linearity.rs"
 provenance = "declared"
 
 [[edge]]

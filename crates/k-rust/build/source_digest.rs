@@ -1,6 +1,6 @@
 //! The digest of the sources a build of k-rust is made from, for `k_rust::build_identity`.
 //!
-//! k-rust's build script includes this file, and so does `tests/build_identity.rs`; so does
+//! k-rust's build script includes this file, and so does `tests/all/build_identity.rs`; so does
 //! k-rust-fuzz's, for `k_rust_fuzz::build_identity`, with its own members
 //! ([`source_digest_of`]).
 //!
@@ -65,7 +65,7 @@ const REGISTRY_TABLE: &str = "crates/k-rust-backend/$OUT_DIR/registry_parameters
 /// The crates whose sources make up k-rust: k-rust and its normal path dependencies,
 /// transitively, target-specific and optional ones included (`k-rust-hook-wasmtime`, the
 /// `hook-modules` feature's, and its path dependencies), since features are not part of the
-/// identity. `tests/build_identity.rs` checks the list against the manifests.
+/// identity. `tests/all/build_identity.rs` checks the list against the manifests.
 pub const MEMBERS: &[&str] = &[
     "k-rust",
     "k-rust-kore",

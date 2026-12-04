@@ -2800,7 +2800,7 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     );
     // Every moved hook is a case of k-rust's per-position test.
     let cases = unsupported_hook_cases(
-        &std::fs::read_to_string(backend.join("../k-rust/tests/unsupported_hook_positions.rs"))
+        &std::fs::read_to_string(backend.join("../k-rust/tests/all/unsupported_hook_positions.rs"))
             .unwrap(),
     );
     // 51 since k-rust b654198851: `RANGEMAP.choice` has an evaluator, so it is no case there, and

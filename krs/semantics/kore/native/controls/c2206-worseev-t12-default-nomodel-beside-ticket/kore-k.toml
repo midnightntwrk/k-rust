@@ -46,13 +46,22 @@
 #   application two apart values, the no model kk:t836-written-facts-no-denotation states (its clause
 #   (e), on e5-entries3, an equation axiom that applies against a written \equals; k-rust-a8's ruling of
 #   2026-12-01, NOMODELSET: the end names the entry that states the no model, and
-#   kk:t12-eq-priority-owise's 3rd bullet, named before, gives the restriction it rests on):
-#   nomodel(["kk:t836-written-facts-no-denotation"]), the [default_end] below.
+#   kk:t12-eq-priority-owise's 3rd bullet, named before, gives the restriction it rests on). The
+#   apartness of j(a) and j(b) that the no model uses is supplied by t493's convention, its default
+#   injectivity-unless-equated stating j's no confusion with itself, and no written sentence supplies it
+#   (attribute-only has a model, above). By t836's naming line by role (KCore, 2026-12-05; ENDS493B,
+#   k-rust-a8 with KCore): an entry whose convention supplies an apartness, an injectivity, a no junk or a
+#   law that the no model uses is named beside t836, and t493 here supplies an injectivity; the only route
+#   to the no model needs that reading, so the ids are its rank's: nomodel(["kk:t493-injective-attribute-alone",
+#   "kk:t836-written-facts-no-denotation"]), the [default_end] below (nomodel {t836} alone before ENDS493B).
 #   What kore.k reaches. Since T465 (2026-12-01) kore.k gives h(go) t465's one value (rule
 #   t465-total-function-one-value), no ticket stands beside the no model, and it answers the
 #   [default_end], nomodel(["kk:t836-written-facts-no-denotation"]) (krust krun of the kore.k of kdt465
 #   merged with main at 2200662f70, and answer.ts --expect, T465RESTACK; e against q is the shape of
-#   rule [t836-equality-against-equations]); the FLOW.toml waiver is removed. So this control no longer shows
+#   rule [t836-equality-against-equations]); the FLOW.toml waiver is removed. Since ENDS493B the
+#   [default_end] also names t493 and kore.k's nomodel {t836} is a decided id set, a strict subset of the
+#   end's, under a FLOW.toml precision waiver (ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED; krust 75ce2b3a34,
+#   answer.ts --expect, ENDS493B). So this control no longer shows
 #   a no model beside a ticket. Before T465 it answered unsupported("KK-EQ-TOTAL-ATTR") at h(go) (krust krun of kdreadctor's
 #   kore.k at 986c6a16e7 and of kdworseev's, answer.ts, WORSEEV): by k-rust-a8's principle (WORSEEV) a no
 #   model that is not on the text alone does not dominate a ticket beside it, and kore.k cannot tell this
@@ -79,4 +88,4 @@ MODULE = "C2206-WORSEEV-T12-DEFAULT-NOMODEL-BESIDE-TICKET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t493-injective-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
