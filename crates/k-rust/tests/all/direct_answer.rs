@@ -6786,10 +6786,9 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
 ///   (`kore::no_base::no_base_sort`) now counts the members g and m among the generators
 ///   (kk:t396-ctor-attribute-alone [ruling.kore] (4)), so once the load reads such an axiom the
 ///   run does not answer nomodel(kk:t710-ctor-terms-finite) here.
-/// - c5325 (strict open on t396; default nomodel{t396, t836}): {go} in both modes, no reading
-///   recorded. WRONG VALUE in both modes: krust reads t396's no junk only from a written no-junk
-///   sentence (`UndecidedForm::NoJunkApart`'s reader), never the no junk the default reading
-///   states at S, where f's element must be c's and is written apart from it.
+/// - c5325 (strict open on t396; default nomodel{t396, t836}): was {go} in both modes, a WRONG
+///   VALUE; NJAPART396 refuses it in both modes (`UndecidedForm::NoJunkDefaultApart`), pinned in
+///   `njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused`.
 /// - c5326 (nomodel{t396, t836}, both modes): {a} in both modes. WRONG VALUE: n carries
 ///   `constructor{}()` and has no `\bottom` operand, so the load sets it aside by its attribute
 ///   and no whole-text reader reads it (both no-junk readers ask for a `\bottom`); with one, the
@@ -6825,13 +6824,10 @@ fn probec3_controls_answer_as_measured() {
         }
     }
     // The wrong values: the start's own term, which end.toml's end is not in either mode.
-    for (control, start) in [
-        ("c5325-probec3-t396-nojunk-fn-apart-nomodel", "Lblgo{}()"),
-        (
-            "c5326-probec3-nojunk-diagonal-generator-nomodel",
-            "Lbla{}()",
-        ),
-    ] {
+    for (control, start) in [(
+        "c5326-probec3-nojunk-diagonal-generator-nomodel",
+        "Lbla{}()",
+    )] {
         for mode in both {
             let context = format!("{control} {mode:?}");
             assert_eq!(control_end_in(control, mode), None, "{context}");
