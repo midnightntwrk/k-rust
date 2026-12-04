@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4987-wholeinje2-rhs-noconf-injective-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4987-wholeinje2-rhs-noconf-injective-value.kore): c4930's, with Q
+#   carrying injective{}() (:9). SortV below SortT (the subsort axiom :11, inj's one-value sentence); v,
+#   z, Q and L each one element at every argument (:12-:15); Q at (SortT, SortT) with anywhere{}(),
+#   injective{}() and no constructor{}(), L at (SortV, SortT), its more specific overload; L's written
+#   injectivity (:17) and L apart from z (:18); no written no-confusion sentence of Q; the overload axiom
+#   Q(inj(K0), K1) = L(K0, K1) carrying symbol-overload{}(Q(), L()) (:20); r = L(X, Y) => z (:22). The
+#   start is Q(inj(v), z).
+#   The default end. :20 makes Q(inj(v), z) the element L(v, z) (one element by :15). r's left side
+#   matches it at X = v, Y = z: r applies, and the successor is z, one element, apart from every L-term
+#   (:18), so final (kk:t06-final-configuration): the finals {z}.
+#   What injective{}() states (WHOLEINJ-E2, k-rust-a8's ruling of 2026-12-04). It is
+#   kk:t493-injective-attribute-alone's point. Under its default injectivity-unless-equated the attribute
+#   states Q one way only where Q heads the left side of no equation of the theory; Q heads :20's left
+#   side, so here the attribute states no sentence, and the theory is c4930's. So is the argument for a
+#   model: the text without :20 has one (the term algebra over v, z, L and Q, with inj the subsort's
+#   embedding); re-value Q at the covered tuples (inj(k0), k1) as L(k0, k1). That is well defined (inj
+#   one element and one-to-one along the written subsort, kk:t399-inj-coherence-convention), every
+#   sentence that applies no Q keeps its truth, :20 holds by construction, Q's one-value sentence (:14)
+#   holds at covered tuples by L's (:15), L's sentences (:17, :18) are untouched, and Q has no
+#   no-confusion sentence to keep, written or stated by the attribute. So kore.k's whole-text check
+#   leaves nothing open at :20 (rules [wholeinj-ovl-rhs-noconf] and [wholeinj-ovl-rhs-noconf-injective]).
+#   Under t493's other readings the attribute states Q one way at every pair of tuples: the re-valued
+#   Q(inj(k0), k1) = L(k0, k1) must then share no element with Q's values at uncovered tuples, so
+#   injectivity at the covered tuples moves through :20 onto L's terms, which nothing written or read
+#   keeps apart from those values; whether the text has a model is undecided there.
+#   The strict end. Under kk:t197-overload-ctor's distinct (and kk:t407-overload-uncovered's distinct,
+#   its same reading at this meet-closed two-member family) the members share no element at covered
+#   arguments; :20 is written and holds whatever the reading (t197 [ruling] (4)), and with :15 it makes
+#   Q(inj(v), z) the non-empty set L(v, z): no model. With t493's point above, three points move the
+#   end, and the strict end is open on all three jointly, as at c4531-t197written-twin-covered-lower.
+#   The default end is under the registry's overload-equal at covered arguments, the policy
+#   meet-closed-family's pick overload-equal here, and t493's injectivity-unless-equated.
+
+[inputs]
+DEF = { "$file" = "c4987-wholeinje2-rhs-noconf-injective-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4987-WHOLEINJE2-RHS-NOCONF-INJECTIVE-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
