@@ -7605,8 +7605,9 @@ module KORE-NATIVE
   // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
   // at least one a constructor, no constructor's result sort or injection's target sort on it has
   // domain values (cycUnhooked, below), and each such symbol's terms are parted from the injections
-  // into that sort, at an injection inj{A,B} at B and at each sort strictly between A and B
-  // (cycInjParted, cycInjFree, cycMidFree, below). Then Y = T has no solution:
+  // into that sort, at an injection inj{A,B} at B, at each sort strictly between A and B and at
+  // each sort below B beside A with a sort below both (cycInjParted, cycInjFree, cycMidFree,
+  // below). Then Y = T has no solution:
   //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
   //     registry): every element of each sort of a family is the value of a finite term of the
   //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
@@ -7721,19 +7722,47 @@ module KORE-NATIVE
   //     The mid sorts are read from the written pairs (writtenPairs): each M above A is the upper
   //     sort of a written pair (section 18's sortHasBelow), so no M is missed, a symbol-less one
   //     with domain values included.
-  // Of the other injections into B, inj{A',B}(v') with A' not A, the rules read no more than this.
-  // A' strictly between A and B is cycMidFree's. A' below A gives inj{A,B}(inj{A',A}(v')) by the
-  // triangle, an injected element at A, which the tests at the path's symbol of result A read (a
-  // constructor's cycInjParted). A' with no sort at or below both A and A' is parted from A by
-  // kk:t401-inj-ctor-distinct (2) (one sortInjection{}() symbol, which cycInjFree asks; section 16's
-  // rule [t401-inj-inj-apart]). Not tested: A' neither below nor above A with a sort below both,
-  // where t401 says nothing of the two injections (its (3)); kk:t831-inj-ctor-common-lower parts
-  // inj{A',B}(g(..)) from inj{A,B}(w) only at a g t401's scope test selects at A', so a generator of
-  // A' outside that scope (anywhere{}(), a member, a domain value) is unparted there and no rule
-  // here asks it (an open point, not probed: TICKETS.toml KK-CYCLE-INJ-UNPARTED's prose).
+  // Of the other injections into B, inj{A',B}(v') with A' not A: A' strictly between A and B is
+  // cycMidFree's (above). A' below A gives inj{A,B}(inj{A',A}(v')) by the triangle, an injected
+  // element at A, which the tests at the path's symbol of result A read (a constructor's
+  // cycInjParted; an injection's own cycInjFree and cycMidFree at its target A). A' with no sort at
+  // or below both A and A' is parted from A by kk:t401-inj-ctor-distinct (2) (one sortInjection{}()
+  // symbol, which cycInjFree asks; section 16's rule [t401-inj-inj-apart]). The rest:
+  //   - A' beside A, neither below nor above it, with a sort at or below both (cycMidOrSib, rule
+  //     [t711-sibling-sorts-parted]; CYCSIB, 2026-12-05, from CYCMID's note): t401 says nothing of
+  //     the two injections there (its (3): the images meet at the common lower sorts' elements),
+  //     and kk:t831-inj-ctor-common-lower (2) leaves unruled whether they meet elsewhere, so
+  //     inj{A,B}(w) may be inj{A',B}(m) for an m of A' that no fact relates to w, and m must have no
+  //     term headed by a generator of A' that leads off the path. A' is tested as a mid sort is
+  //     (cycMidAt). A constructor g of A' that t401's scope test selects at A' is parted by t831 (1)
+  //     at S1 = A', S2 = A (A' not below or equal to A): inj{A',B}(g(..)) holds no element of
+  //     inj{A,B}(w), whatever w. A''s domain values and equated constructors are cycUnhooked's and
+  //     cycSortClean's. An injected element inj{Z,A'}(v) is inj{Z,B}(v) by the triangle at
+  //     Z < A' < B, with Z below or equal to A (an injected element at A, read as above), beside A
+  //     with a common lower sort (Z is the upper sort of a written pair below B, tested by this
+  //     rule), or with none (t401 (2)); Z is never above A, A' not being above A. In
+  //     native/controls/c5367 (D < A, D < M, A < B, M < B; z and c(B) of D; A symbol-less; d of M
+  //     carrying anywhere{}(); the start check(Y, inj{D,A}(c(inj{A,B}(Y))))) the interpretation
+  //     D = {z_0, z_1, .., e}, d = inj{D,M}(e), c(inj{D,B}(z_n)) = z_(n+1), c(inj{D,B}(e)) = e keeps
+  //     every sentence, the no junk and generated (e = c(inj{M,B}(d())) a finite term), and
+  //     y = inj{D,A}(e) is inj{D,A}(c(inj{A,B}(y))): t831 (1) is silent, A holding no production
+  //     and d outside t401's scope. Before CYCSIB the reader answered {other} there. In c5368, the
+  //     same text with d carrying constructor{}() alone, t831 (1) at M parts d, and {other} stays.
+  //     The test is coarser than the facts where w is the value of a term of a constructor that
+  //     t401's scope test selects at A: t831 (1) at S1 = A parts inj{A,B}(c(..)) from every
+  //     inj{A',B}(v'). The reader does not see which symbol builds w (where the injection's argument
+  //     is Y it is the cycle's top), so it splits there too: native/controls/c5366 (c5364's text
+  //     with M beside A above a symbol-less D, the start check(Y, c(inj{A,B}(Y)))) has no solution
+  //     in any model, and its end is the conditioned list, sound, whose condition no model meets.
+  //   - Not tested: a member of A' that cycOvlFree reads (cycCtorsSelected's third disjunct).
+  //     t407's overload-equal parts it from the injections into A', which at a mid sort suffices
+  //     (inj{A,B}(w) is an injected element of M there) but beside A says nothing of inj{A,B}(w),
+  //     and t831 (1) leaves overloaded productions out (an open point, not probed: TICKETS.toml
+  //     KK-CYCLE-INJ-UNPARTED's prose).
   // Where these do not hold the reader decides nothing and section 4b splits on the unstated fact,
   // the conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
-  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted).
+  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted), or
+  // the sorts beside A untested (cycsib-sibling-sorts-unparted).
   syntax Bool ::= cycInjParted(Facts, KoreSymbolId, KoreSort)   [function, total, symbol(cycInjParted)]       // .., c, S
                 | cycInjFree(Facts, KoreSort)                    [function, total, symbol(cycInjFree)]         // .., B
                 | cycCtorsSelected(Facts, KoreSort, List)        [function, total, symbol(cycCtorsSelected)]   // .., B, the symbols
@@ -7753,16 +7782,26 @@ module KORE-NATIVE
   rule cycCtorsSelected(Fa:Facts, B:KoreSort, ListItem(_) L) => cycCtorsSelected(Fa, B, L) [owise]
   rule cycOneInj(someSym(_:KoreSymbolId)) => true
   rule cycOneInj(_) => false [owise]
-  // The sorts M strictly between A and B (CYCMID, the comment above): each written pair's upper
-  // sort M with A < M and M < B in the closed relation is tested; a sort met at several pairs is
+  // The sorts M strictly between A and B (CYCMID, the comment above), and since CYCSIB the sorts M
+  // below B beside A with a sort at or below both (cycMidOrSib): each written pair's upper sort M
+  // with M < B in the closed relation and one of the two is tested; a sort met at several pairs is
   // tested at each, the same Bool.
   syntax Bool ::= cycMidFree(Facts, KoreSort, KoreSort, List)   [function, total, symbol(cycMidFree)]   // .., A, B, the written pairs
                 | cycMidAt(Facts, KoreSort)                      [function, total, symbol(cycMidAt)]     // .., M
+                | cycMidOrSib(Set, KoreSort, KoreSort)           [function, total, symbol(cycMidOrSib)]  // Fu, A, M
   rule cycMidFree(_:Facts, _:KoreSort, _:KoreSort, .List) => true
   rule cycMidFree(facts(Fu, Di, In, At, Sy), A:KoreSort, B:KoreSort, ListItem(subPair(_:KoreSort, M:KoreSort)) L:List)
-    => (notBool (subBelow(A, M) in Fu andBool subBelow(M, B) in Fu) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
+    => (notBool (subBelow(M, B) in Fu andBool cycMidOrSib(Fu, A, M)) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
        andThenBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, L)
   rule cycMidFree(Fa:Facts, A:KoreSort, B:KoreSort, ListItem(_) L:List) => cycMidFree(Fa, A, B, L) [owise]
+  // M strictly above A (a mid sort), or M beside A (CYCSIB): M not A, not below A, and a sort at or
+  // below both (commonBelow, section 18), where kk:t401-inj-ctor-distinct (2) does not part
+  // inj{M,B} from inj{A,B} (the comment above, "A' beside A"). The second disjunct holds at a sort
+  // above A too (A is at or below both); the first keeps a subsort cycle through A and M, where M
+  // is below A as well, among the mid sorts, as CYCMID read it.
+  rule [t711-sibling-sorts-parted]: cycMidOrSib(Fu:Set, A:KoreSort, M:KoreSort)
+    => subBelow(A, M) in Fu
+       orBool (M =/=K A andBool notBool subBelow(M, A) in Fu andBool commonBelow(A, M) in Fu)
   rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
     => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)

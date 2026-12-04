@@ -1,0 +1,5 @@
+[inputs]
+DEF = { "$file" = "c5368-cycsib-sibling-lower-inj-t401-acyclic.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5368-CYCSIB-SIBLING-LOWER-INJ-T401-ACYCLIC"
+READINGS = "readings{}()"
