@@ -110,6 +110,12 @@
 //! countermodel, a predicate's model, a claim's counterexample) answer "no model" by such a
 //! sentence before they refuse at one not decided (`backend::execution::TextAnswer`).
 //!
+//! Where a form below "names t400" beside its entry, an element only kk:t400-ctor-functional's
+//! reader's test gives is an ingredient of the no model: since t836's naming line (KCore with
+//! k-rust-a8, 2026-12-05; a8's OVLTOP-4d ruling 2) that entry, supplying only a value count, is
+//! recorded and not named ([`FalseSentence::value_count_recorded`]): the default end names the
+//! other entries and records t400's `one-value`, and the strict end is open on t400.
+//!
 //! - A hook's own equation whose pair with the hook's written meaning reaches two values the
 //!   backend proves different at an instance where both equations surely apply (entry
 //!   kk:t340-hook-eq-values): the text states two values of one application there
@@ -1002,9 +1008,15 @@ pub struct FalseSentence {
     pub form: UndecidedForm,
     pub entry: &'static str,
     /// An entry whose convention states an ingredient of the no model that no clause of
-    /// `entry`'s admits, named beside `entry` in the answer's set (ruling a8 NOMODELSET (ii)):
-    /// kk:t400-ctor-functional where a symbol's element is its reader's rather than a written
-    /// sentence's. `None` where `entry`'s ruling and the written sentences give every ingredient.
+    /// `entry`'s admits (ruling a8 NOMODELSET (ii)): kk:t400-ctor-functional where a symbol's
+    /// element is its reader's rather than a written sentence's, kk:t465-total-with-function or
+    /// kk:t405-hook-attribute where theirs. `None` where `entry`'s ruling and the written
+    /// sentences give every ingredient. Named beside `entry` in the answer's set, but for
+    /// kk:t400-ctor-functional, an entry that supplies only a value count: it is recorded, not
+    /// named (t836's naming line, KCore with k-rust-a8, 2026-12-05; a8's OVLTOP-4d ruling 2 of
+    /// 2026-12-05): a default run records its default `one-value` beside the no model, and a
+    /// strict run naming no reading of its point stops open there
+    /// ([`Self::value_count_recorded`]; `direct_answer::whole_text_record`).
     pub ingredient: Option<&'static str>,
     /// The entries whose conventions state the apartness this sentence's witness uses, beyond
     /// the form's own ([`UndecidedForm::convention`]), each named beside `entry` (t836's naming
@@ -1039,12 +1051,25 @@ impl FalseSentence {
     /// The entries the answer names for this sentence: `entry`, then the entry whose convention
     /// supplies its no junk or apartness ([`UndecidedForm::convention`]), then those that supply
     /// its witness's apartness ([`Self::apartness`]), then its ingredient's
-    /// ([`Self::ingredient`]), each where there is one.
+    /// ([`Self::ingredient`]), each where there is one and is named: kk:t400-ctor-functional, a
+    /// value count's supplier, is recorded and not named ([`Self::value_count_recorded`]).
     pub fn entries(&self) -> impl Iterator<Item = &'static str> {
         std::iter::once(self.entry)
             .chain(self.form.convention())
             .chain(self.apartness.iter().copied())
-            .chain(self.ingredient)
+            .chain(self.ingredient.filter(|_| !self.value_count_recorded()))
+    }
+
+    /// Whether this sentence's no model uses an element only kk:t400-ctor-functional's reader's
+    /// test gives ([`Self::ingredient`]): its at-least part, which both of that entry's readings
+    /// state, so the no model holds under each. The entry supplies only that value count, so it
+    /// is recorded, not named (t836's naming line, 2026-12-05): the default end records its
+    /// decided default `one-value` (registry row constructor-term-value-count), and the strict
+    /// end is open on it, the entry being unsettled; a run that names a reading of the point
+    /// takes the no model under it (the controls c5101-c5103's ends, T400UNNAME).
+    #[must_use]
+    pub fn value_count_recorded(&self) -> bool {
+        self.ingredient == Some(VALUE_COUNT_ENTRY)
     }
 }
 
@@ -1109,6 +1134,18 @@ impl TextSentences {
         self.decided_false
             .iter()
             .flat_map(FalseSentence::entries)
+            .collect()
+    }
+
+    /// These sentences without those whose no model records kk:t400-ctor-functional's value
+    /// count ([`FalseSentence::value_count_recorded`]): what a strict run naming no reading of
+    /// constructor-term-value-count takes, its end being open on that entry at those.
+    #[must_use]
+    pub fn without_value_count(&self) -> Vec<FalseSentence> {
+        self.decided_false
+            .iter()
+            .filter(|sentence| !sentence.value_count_recorded())
+            .cloned()
             .collect()
     }
 }
@@ -5894,6 +5931,7 @@ fn no_value_sentences(
             form: UndecidedForm::WrittenNoValue,
             entry: WRITTEN_FACTS_ENTRY,
             ingredient,
+            apartness: &[],
             sentence,
             witness: format!(
                 "at every valuation, where {element} to {}, which the axiom states empty",
