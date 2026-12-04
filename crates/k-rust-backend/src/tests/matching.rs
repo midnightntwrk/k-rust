@@ -4896,6 +4896,21 @@ fn an_overload_member_decomposes_only_by_a_written_sentence() {
             "withheld",
             Some("indeterminate"),
         ),
+        // `g`, the greater production, whose overload steps are all written, against itself:
+        // the unifier keeps the equation with no binding and the match is open, nothing asked
+        // (written overload steps are equations and state no injectivity).
+        (
+            "g{}(X:SortExp{}, a{}())",
+            "g{}(c{}(), b{}())",
+            "kept",
+            Some("indeterminate"),
+        ),
+        (
+            "g{}(X:SortExp{}, a{}())",
+            "g{}(c{}(), a{}())",
+            "kept",
+            Some("indeterminate"),
+        ),
         (
             "k{}(X:SortExp{}, a{}())",
             "k{}(c{}(), b{}())",
@@ -4929,6 +4944,9 @@ fn an_overload_member_decomposes_only_by_a_written_sentence() {
                 {
                     "solved"
                 }
+                UnificationResult::Unified(unification) if unification.substitution.is_empty() => {
+                    "kept"
+                }
                 _ => "other",
             };
             // Re-recorded on OVLCLEAN-3 (k-rust-a8's ruling of 2026-12-04: no overload step
@@ -4954,7 +4972,8 @@ fn an_overload_member_decomposes_only_by_a_written_sentence() {
                                         None,
                                     )
                         }
-                        ReadingMode::Strict => got == "other"
+                        // A member's strict stop keeps the equation ("kept").
+                        ReadingMode::Strict => (got == "other" || got == "kept")
                             && recorded
                                 == (
                                     Vec::new(),
