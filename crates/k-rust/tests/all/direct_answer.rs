@@ -5919,19 +5919,31 @@ const UNIT_THROUGH_INJECTION_STEP: &str = "Lblgo{}()";
 /// name (kk:t836-written-facts-no-denotation, clause (c)).
 const T836: &str = "kk:t836-written-facts-no-denotation";
 
-/// A strict run of c1345 or c1346 stops at kk:t397-functional-attribute-alone's point, the one
-/// value of a hooked function that only `functional{}()` states, taking no reading. Each
-/// control's strict end is open on t397 (and on t03, and c1345's on t447 too), so the stop is at
-/// one of the points the end opens on: a sound answer that names one point of the set.
+/// kk:t03-applied-rule-blocks' point, as a strict stop names it.
+const RULE_BLOCKS: &str = "rule-blocks-with-undefined-result";
+/// kk:t447-replaceat-memset-negative-start's point, as a strict stop names it.
+const BYTES_NEGATIVE_START: &str = "bytes-negative-start";
+
+/// A strict run of c1345 or c1346 stops once, taking no reading, at exactly `points`: every
+/// point the step `go => c(..)`'s answer rests on (LP7STRICT), each control's strict end's open
+/// set. The step's rule is defined there only under kk:t397-functional-attribute-alone's
+/// `functional-axiom` (the one value of a hooked function that only `functional{}()` states);
+/// its right side's evaluation meets the hook's own point, if any (t447 at c1345's negative
+/// start); and that evaluation is empty, so under t397's other reading the rule applies with no
+/// value, where kk:t03-applied-rule-blocks decides whether `go` has no successor or is final.
+/// A stop at fewer would under-report what the answer is open at.
 #[track_caller]
-fn assert_strict_stops_at_functional_meaning(record: &DirectRecord, context: &str) {
+fn assert_strict_stops_at(record: &DirectRecord, points: &[&str], context: &str) {
     match &record.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
-            assert!(
-                cause.contains(&format!(
-                    "strict stop at the parameter {FUNCTIONAL_MEANING})"
-                )),
+            let named = cause
+                .split_once("strict stop at the parameters ")
+                .and_then(|(_, rest)| rest.split_once(" together)"))
+                .map(|(names, _)| names.split(", ").collect::<BTreeSet<_>>());
+            assert_eq!(
+                named,
+                Some(points.iter().copied().collect()),
                 "{context}: {cause}"
             );
         }
@@ -5950,7 +5962,8 @@ fn assert_strict_stops_at_functional_meaning(record: &DirectRecord, context: &st
 /// (kk:t177-bytes-valid-index, settled). Under t397's `functional-axiom` the attribute states one
 /// value there, so the text has no model: the default end is nomodel {t836} recording
 /// `functional-axiom`, and krust answers exactly that. The strict end is open on t03 and t397;
-/// krust stops at t397 ([`assert_strict_stops_at_functional_meaning`]).
+/// krust stops at both together ([`assert_strict_stops_at`]; before LP7STRICT it named t397
+/// alone).
 #[test]
 fn lawprobe7_c1346_a_functional_hooks_settled_no_value_answers_nomodel_by_default() {
     let (strict, default) = strict_and_default(C1346_TEXT, C1346_MODULE, "Lblgo{}()");
@@ -5962,17 +5975,70 @@ fn lawprobe7_c1346_a_functional_hooks_settled_no_value_answers_nomodel_by_defaul
         other => panic!("default: {other:?}"),
     }
     assert_eq!(default.readings, [FUNCTIONAL_AXIOM]);
-    assert_strict_stops_at_functional_meaning(&strict, "c1346 strict");
+    assert_strict_stops_at(&strict, &[RULE_BLOCKS, FUNCTIONAL_MEANING], "c1346 strict");
 }
 
 /// c1345's strict run (`rat` is `BYTES.replaceAt` declared `function{}()`, `functional{}()`, no
-/// `total{}()`, at a negative start whose end is an index): krust stops at t397's point, one of
-/// the three (t03, t397, t447) the strict end is open on. Its default run is pinned apart, as a
-/// wrong value ([`lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default`]).
+/// `total{}()`, at a negative start whose end is an index): krust stops once at all three points
+/// the strict end is open on, t03, t397 and t447 ([`assert_strict_stops_at`]).
+///
+/// Fixed (LP7STRICT): at main 487d33c989 the strict run stopped at t397's point alone, asked
+/// where the step's rule's definedness, discharged at load by `functional-axiom`, is used
+/// (`rewrite::apply`), before the right side was evaluated; the evaluation's point (t447) and
+/// the blocking point the empty evaluation leaves under t397's other reading (t03) went unnamed.
+/// Its default run is pinned apart
+/// ([`lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default`]).
 #[test]
 fn lawprobe7_c1345_strict_stops_at_the_functional_attributes_meaning() {
     let (strict, _) = strict_and_default(C1345_TEXT, C1345_MODULE, "Lblgo{}()");
-    assert_strict_stops_at_functional_meaning(&strict, "c1345 strict");
+    assert_strict_stops_at(
+        &strict,
+        &[RULE_BLOCKS, FUNCTIONAL_MEANING, BYTES_NEGATIVE_START],
+        "c1345 strict",
+    );
+}
+
+/// The contrast: c1345 strict under `functional-axiom` named takes it, the right side is defined
+/// under it, and t03 does not bear; the run goes past the step and stops at t447's point alone,
+/// where the right side's evaluation meets it. Named with t447's `no-value` too, the stated one
+/// value meets the no value and the text has no model (kk:t836 (c)).
+#[test]
+fn lawprobe7_c1345_strict_under_the_functional_axiom_stops_at_the_negative_start_alone() {
+    let run = |named: &[&str]| {
+        k_rust::direct_answer::direct_record_under(
+            C1345_TEXT,
+            C1345_MODULE,
+            "Lblgo{}()",
+            BUDGET,
+            ReadingModeArg::Strict,
+            named,
+        )
+        .unwrap()
+    };
+    let axiom = run(&[FUNCTIONAL_AXIOM]);
+    match &axiom.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(
+                cause.contains(&format!(
+                    "strict stop at the parameter {BYTES_NEGATIVE_START})"
+                )),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(axiom.readings, [FUNCTIONAL_AXIOM]);
+    let no_value = run(&[
+        FUNCTIONAL_AXIOM,
+        "kk:t447-replaceat-memset-negative-start#no-value",
+    ]);
+    match &no_value.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(entries, &BTreeSet::from([T836]), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 /// KRS's LP7 control c1345: `rat(i2b(5, 0, BE), -1, i2b(2, 0, BE))`, a negative start whose end
@@ -6082,8 +6148,7 @@ endmodule []
 /// asks, though its cause names the end count's points and not the withheld application.
 #[test]
 fn lawprobe7_c1345_total_declared_withholds_in_both_modes() {
-    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
-    match &default.answer {
+    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");    match &default.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(*ticket, tickets::HOOK, "default: {cause}");
             assert!(

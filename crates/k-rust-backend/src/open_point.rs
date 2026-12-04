@@ -3117,6 +3117,24 @@ impl PendingReads {
         }
     }
 
+    /// The ask of `point` at `readings` as [`answer`] would put it to the innermost scope, not
+    /// yet put: for a step that needs a reading of `point` beside the points its provisional
+    /// work met, so that it stops at them together ([`Self::stop_jointly`]).
+    pub(crate) fn of_point(point: OpenPoint, readings: &[ParameterReading]) -> Self {
+        let decided = decided_at(point, readings, |parameter| {
+            SCOPE.with_borrow(|scope| {
+                scope
+                    .as_ref()
+                    .and_then(|record| record.named.reading_of(parameter))
+            })
+        });
+        Self(vec![Ask::Point {
+            point,
+            decided,
+            readings: readings.to_vec(),
+        }])
+    }
+
     /// Whether the work met no point: what it gave rests on no reading, in any scope.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -3732,6 +3750,26 @@ pub(crate) fn marking_functional_axiom<R>(action: impl FnOnce() -> R) -> (R, boo
 /// the application's definedness stays an obligation.
 pub(crate) fn rests_on_functional_axiom() -> bool {
     functional_axiom_answer() == Answer::Read
+}
+
+/// Whether [`functional_axiom_answer`] would stop the run here, asking nothing: the innermost
+/// scope is a strict run's own, which stops at a point, and its named readings do not take
+/// [`FUNCTIONAL_AXIOM`]. A step that would stop there may first gather the other points its
+/// answer rests on, to stop at them all together ([`PendingReads::stop_jointly`]).
+pub(crate) fn functional_axiom_would_stop() -> bool {
+    let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+    let readings = [FUNCTIONAL_AXIOM];
+    SCOPE.with_borrow(|scope| {
+        scope.as_ref().is_some_and(|record| {
+            let decided = decided_at(point, &readings, |parameter| {
+                record.named.reading_of(parameter)
+            });
+            record.provisional.is_none()
+                && record.answers_open
+                && record.mode == ReadingMode::Strict
+                && !takes_in(record.mode, decided, &readings, &record.named)
+        })
+    })
 }
 
 /// How work answers [`rests_on_functional_axiom`]'s point, by the same rules: [`Answer::Read`]
