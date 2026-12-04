@@ -227,7 +227,7 @@ fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
                 .is_some_and(|value| value.not_a_number());
             Ok(nan.then(|| SomeNan {
                 point,
-                readings: vec![(point, reading)],
+                readings: beside_its_premise(point, reading).collect(),
             }))
         }
         _ => Ok(None),
@@ -4213,10 +4213,12 @@ impl OneFormatAnswer {
         }
     }
 
-    /// The rows the answer rests on, the one-format point's first.
+    /// The rows the answer rests on, the one-format point's first, after the row it is stated
+    /// under, if any ([`beside_its_premise`]).
     fn readings(&self) -> impl Iterator<Item = (OpenPoint, Option<&'static str>)> + '_ {
         self.point
             .into_iter()
+            .flat_map(|(point, reading)| beside_its_premise(point, reading))
             .chain(
                 self.sign
                     .map(|sign| (OpenPoint::FLOAT_ZERO_LITERAL_SIGN, sign)),
@@ -5262,7 +5264,7 @@ fn remainder_at_point(
             })
         })
         .map(|_| crate::open_point::chosen_reading(sign_point, false));
-    let mut readings = vec![(point, reading)];
+    let mut readings: Vec<_> = beside_its_premise(point, reading).collect();
     readings.extend(sign.map(|sign| (sign_point, sign)));
     super::at_open_points(point, &readings, operands[1].1, || {
         if let Some(sign) = sign
@@ -5280,6 +5282,25 @@ fn remainder_at_point(
             None => BuiltinResult::Bottom(super::Undefinedness::Stated),
         }))
     })
+}
+
+/// `point` and the reading `reading` its choice takes, after the row, and its reading, that
+/// `point`'s readings are stated under ([`OpenPoint::stated_under`]), where there is one: at
+/// kk:t809-float-rem-special-operands's infinite-dividend and infinite-divisor, row
+/// float-infinity-token-order's `ends`. An answer at such a point rests on both, so a default-mode
+/// run records both; recording the point's own reading alone would leave out a reading the answer
+/// rests on. The premise comes first, so a run that lacks both stops at it, whether the site's
+/// own point is this one (`open_point::halt_point`) or one read before both, as
+/// float-arith-mixed-formats is at two formats.
+fn beside_its_premise(
+    point: OpenPoint,
+    reading: Option<&'static str>,
+) -> impl Iterator<Item = (OpenPoint, Option<&'static str>)> {
+    point
+        .stated_under()
+        .map(|(premise, stated)| (premise, Some(stated)))
+        .into_iter()
+        .chain(std::iter::once((point, reading)))
 }
 
 /// The answer `reading`, a reading of kk:t809-float-rem-special-operands other than
@@ -6548,19 +6569,41 @@ mod tests {
             ),
         ];
         for (point, reading, left, right, expected) in cases {
-            // The entry has five points, so the id names the point.
-            let id = point.parameter().reading_id(reading);
-            let named = NamedReadings::from_ids(&[id.as_str()])
-                .unwrap_or_else(|error| panic!("{id}: {error}"));
+            // The entry has five points, so the id names the point. An infinite operand's
+            // points are stated under row float-infinity-token-order's `ends`
+            // (`OpenPoint::stated_under`), which is named beside them and recorded too.
+            let premise = point.stated_under();
+            let mut ids = vec![point.parameter().reading_id(reading)];
+            ids.extend(premise.map(|(row, stated)| row.parameter().reading_id(stated)));
+            let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let named =
+                NamedReadings::from_ids(&ids).unwrap_or_else(|error| panic!("{ids:?}: {error}"));
             let arguments = [float(left), float(right)];
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 let _run = ReadingScope::enter_named(mode, named.clone());
-                let (result, readings) = in_mode(mode, || evaluate("FLOAT.rem", &arguments))
+                // Built in the scope, which names the reading.
+                let mut taken = vec![ParameterReading::of(point, reading)];
+                taken.extend(premise.map(|(row, stated)| ParameterReading::of(row, stated)));
+                taken.sort();
+                let (result, mut readings) = in_mode(mode, || evaluate("FLOAT.rem", &arguments))
                     .unwrap_or_else(|stop| panic!("{left} % {right} {mode:?}: stopped at {stop}"));
+                readings.sort();
                 assert_eq!(
                     (result, readings),
-                    (expected.clone(), vec![ParameterReading::of(point, reading)]),
+                    (expected.clone(), taken),
                     "{left} % {right} under {reading}, {mode:?}"
+                );
+            }
+            // Contrast, the point's own reading granted alone: a strict run lacks the premise
+            // and stops at it.
+            if premise.is_some() {
+                let id = point.parameter().reading_id(reading);
+                let named = NamedReadings::from_ids(&[id.as_str()]).unwrap();
+                let _run = ReadingScope::enter_named(ReadingMode::Strict, named);
+                assert_eq!(
+                    in_mode(ReadingMode::Strict, || evaluate("FLOAT.rem", &arguments)).err(),
+                    Some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                    "{left} % {right} under {reading} alone, strict"
                 );
             }
         }
@@ -6570,8 +6613,10 @@ mod tests {
     /// infinite-divisor and nan-operand, as the entry's subject places each instance. An
     /// application is at one point, the one the entry's (8) orders first among those whose
     /// description holds: `NaN %Float ±0.0` and `±Infinity %Float NaN` are nan-operand's,
-    /// `±Infinity %Float ±0.0` infinite-dividend's. A strict run stops at that point; a
-    /// default-mode run takes its reading alone, records it, and gives the value it states:
+    /// `±Infinity %Float ±0.0` infinite-dividend's. A strict run stops at that point, or at
+    /// infinite-dividend and infinite-divisor at row float-infinity-token-order they are stated
+    /// under; a default-mode run takes its reading (beside `ends` there), records it, and gives
+    /// the value it states:
     /// `no-value` readings none, `nan` readings a NaN of the format whose datum they leave
     /// unnamed (the application left unevaluated and defined; moved: it was the format's NaN
     /// literal's element, a datum no reading names), `infinite-divisor-dividend` the dividend. Where that value is a zero-token dividend
@@ -6582,7 +6627,7 @@ mod tests {
     fn rem_at_special_operands_reads_t809_points() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{
-            INFINITE_DIVIDEND_NAN, INFINITE_DIVIDEND_NO_VALUE, INFINITE_DIVISOR_DIVIDEND,
+            ENDS, INFINITE_DIVIDEND_NAN, INFINITE_DIVIDEND_NO_VALUE, INFINITE_DIVISOR_DIVIDEND,
             INFINITE_DIVISOR_NO_VALUE, NAN_OPERAND_NAN, NAN_OPERAND_NO_VALUE, ParameterReading,
             ReadingMode, WRITTEN_SIGN, ZERO_DIVISOR_NAN, ZERO_DIVISOR_NO_VALUE, chosen_reading,
         };
@@ -6651,9 +6696,16 @@ mod tests {
             if zero_dividend && reading == INFINITE_DIVISOR_DIVIDEND {
                 expected.push(ParameterReading::of(sign_point, sign));
             }
+            // An infinite operand's points rest on row float-infinity-token-order's `ends`
+            // (the rows' "Under row float-infinity-token-order"; KCore's answer 1a, 2026-12-04):
+            // recorded beside the point's reading, and the strict stop is at it, the premise.
+            // Moved: the point's reading alone was recorded, and the stop was at the point.
+            let premise = (point == infinite_dividend || point == infinite_divisor)
+                .then_some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER);
+            expected.extend(premise.map(|row| ParameterReading::of(row, ENDS)));
             assert_eq!(
                 in_mode(ReadingMode::Strict, evaluation),
-                Err(point),
+                Err(premise.unwrap_or(point)),
                 "{left} % {right} strict"
             );
             let (result, mut recorded) = in_mode(ReadingMode::Default, evaluation)
@@ -6689,6 +6741,57 @@ mod tests {
                     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
                 ),
                 "{left} % {right} in no scope: {result:?}"
+            );
+        }
+    }
+
+    /// `Infinityf %Float 3.0`, operands of two formats (KCore's answer 1a, 2026-12-04): the
+    /// one-format answer is infinite-dividend's, stated under row float-infinity-token-order's
+    /// `ends`, so a default-mode run records float-arith-mixed-formats's `some-value`, `ends` and
+    /// the point's reading; a strict run stops at float-arith-mixed-formats, and one granted
+    /// `some-value` at float-infinity-token-order, the premise, before infinite-dividend. The
+    /// contrast differing only in the operand, `NaNf %Float 3.0` (nan-operand's), reads no
+    /// `ends` and a strict run granted `some-value` stops at its own point.
+    #[test]
+    fn remainder_of_an_infinity_at_two_formats_records_the_infinity_token_order() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ENDS, NamedReadings, ParameterReading, ReadingMode, ReadingScope, SOME_VALUE,
+            chosen_reading,
+        };
+        let mixed = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let order = OpenPoint::FLOAT_INFINITY_TOKEN_ORDER;
+        for (dividend, point, premise) in [
+            ("Infinityf", OpenPoint::FLOAT_REM_INFINITE_DIVIDEND, true),
+            ("NaNf", OpenPoint::FLOAT_REM_NAN_OPERAND, false),
+        ] {
+            let arguments = [float(dividend), float("3.0")];
+            let evaluation = || evaluate("FLOAT.rem", &arguments);
+            let reading = chosen_reading(point, false).expect("the row is decided");
+            let mut expected = vec![
+                ParameterReading::of(mixed, SOME_VALUE),
+                ParameterReading::of(point, reading),
+            ];
+            if premise {
+                expected.push(ParameterReading::of(order, ENDS));
+            }
+            expected.sort();
+            let (_, mut readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("{dividend} default: stopped at {stop}"));
+            readings.sort();
+            assert_eq!(readings, expected, "{dividend} default");
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(mixed),
+                "{dividend} strict"
+            );
+            let granted =
+                NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
+            let _run = ReadingScope::enter_named(ReadingMode::Strict, granted);
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(if premise { order } else { point }),
+                "{dividend} granted some-value"
             );
         }
     }
@@ -10470,7 +10573,8 @@ mod tests {
                 Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::Unspecified {
                         defined_at_defined_arguments: true,
-                        at_a_silence: false,
+                        // A held final (main's f9c85d2029, kk:t841's withholding).
+                        at_a_silence: true,
                         point: None,
                         ..
                     }
