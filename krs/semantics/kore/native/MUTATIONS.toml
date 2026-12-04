@@ -1012,11 +1012,19 @@ misunderstanding = "the start is the configuration as written, its function appl
 
 [[mutation]]
 id = "t03-undefined-rhs-does-not-block-taken"
-misunderstanding = "kk:t03-applied-rule-blocks's reading undefined-rhs-does-not-block is taken: a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried (against the registry's decided default applied-blocks, parameter rule-blocks-with-undefined-result: whether a rule applies is decided by its left side and its requires, so it applies and blocks; KDEFAULTS, k-rust-a8's ruling (A)). The edit makes blocksDefault false, so the strict run takes the alternative; a hypothesis still fixes pBlocks. native/controls/c12-t03-false-ensures and c75-dd-t03-applied-blocks's strict document kill it: under the default d has no successor and is no final configuration, the end {}; taken, d is final, the end {d}"
+misunderstanding = "kk:t03-applied-rule-blocks's reading undefined-rhs-does-not-block is taken: a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried (against the registry's decided default applied-blocks, parameter rule-blocks-with-undefined-result: whether a rule applies is decided by its left side and its requires, so it applies and blocks; KDEFAULTS, k-rust-a8's ruling (A)). The edit makes blocksDefault false, so the strict run takes the alternative; a hypothesis still fixes pBlocks. native/controls/c12-t03-false-ensures and c75-dd-t03-applied-blocks's strict document kill it: under the default d has no successor and is no final configuration, the end {}; taken, d is final, the end {d}. native/controls/c704-rhs-bottom-inside kills it the same way, with no rule of a larger number ({}; taken, go(a) final, {go(a)}; KCore's c704 check, 2026-12-05)"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t03-applied-blocks-default]: blocksDefault() => true"
   replace = "rule [t03-applied-blocks-default]: blocksDefault() => false"
+
+[[mutation]]
+id = "applied-empty-step-final"
+misunderstanding = "a configuration with no successor is final: where the rules of the least number that match T apply (the decided default applied-blocks of kk:t03-applied-rule-blocks) and none gives a value, T is taken for a final configuration (against kk:t06-final-configuration [ruling.kore]: a configuration with no successor is final only where no rule applies to it, and under applied-blocks a rule applies to T; t06's statement leaves that case to t03, whose default makes T no end, ../SCHEMA.md 2.3 `finals`). The edit is the one site, rule [t06-applied-empty-not-final] at stepEmpty (kore.k section 5), which then adds T to the finals instead of dropping it; the rules of larger numbers are still not tried, so it is not t03-undefined-rhs-does-not-block-taken. native/controls/c704-rhs-bottom-inside kills it by value (go(X) => pair(X, \\bottom) alone at go(a): its [default_end] {} under rule-blocks-with-undefined-result = applied-blocks; taken, {go(a)}; KCore's c704 check, 2026-12-05), and so do c703-rhs-bottom-blocks (go => \\bottom beside go => done [priority(60)]: {}; taken, {go}, where t03-undefined-rhs-does-not-block-taken gives {done}), c12-t03-false-ensures and c75-dd-t03-applied-blocks's strict document ({}; taken, {d}). Unmeasured: one krun of the mutant's own kcompile against c704 is owed"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t06-applied-empty-not-final]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>"
+  replace = "rule [t06-applied-empty-not-final]: <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>"
 
 [[mutation]]
 id = "eq-self-application-is-cycle"

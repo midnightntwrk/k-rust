@@ -8,22 +8,53 @@ Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and 
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 Absence read (KSHAPE3): the added facts are go and pair one-to-one and the no-junk axioms of
 SortExp{} and SortS{}; none gives \bottom an element, so pair(a, \bottom) still denotes nothing.
+An end open on a point and taken under its decided default (KSHAPE2): the added sentences are
+facts of the signature's terms, and kk:t03-applied-rule-blocks's point is whether a rule with a
+result that has no value applies, which no sentence states (t03 reason (4)); so they close
+neither reading, and each reading's end below is the same over the shaped and the hand-written
+text.
 The text: at sort Exp the constant a, at sort S go of one argument and pair of two, a and every go-
 and pair-term stated to denote exactly one element, go- and pair-terms stated apart. One rewrite
 axiom at S: r = go(X) => pair(X, \bottom{Exp}), kk:t308-rule-rhs-bottom-inside's go rule with the
 variable X where that rule has f(X). The start is go(a).
-go(a) is in r's left side at X = a. r's right side there is pair(a, \bottom): \bottom denotes
-nothing, and an application to an argument that denotes nothing denotes nothing
-(kk:t308-rule-rhs-bottom-inside [ruling] (1), reason (1); kk:t10-fn-innermost (2)), whatever its
-other argument denotes. So r applies at go(a) and gives it no successor, and go(a) still exists
-(t308 [ruling] (2), (3); the result restriction, kk:t02-step-successors [ruling.kore] (3)). r is the
-only rule of its number, so kk:t03-applied-rule-blocks's point has no larger rule to bear on.
-go(a) is no final configuration, a rule applying to it (kk:t06-final-configuration), and nothing is
-reached from it.
-The end: {}. The mutation rhs-empty-axiom-alone, which reads r as its axiom alone,
-ends with no model. Before KDSIDE kore.k answered the side-form ticket KK-WAVE0-S2-SIDE at the
-\bottom under pair.
+go(a) is in r's left side at X = a, and r has no requires. r's right side there is
+pair(a, \bottom): \bottom denotes nothing, and an application to an argument that denotes nothing
+denotes nothing (kk:t308-rule-rhs-bottom-inside [ruling] (1), reason (1); kk:t10-fn-innermost
+(2)), whatever its other argument denotes. So r gives go(a) no successor, and go(a) still exists
+(t308 [ruling] (2), (3); the result restriction, kk:t02-step-successors [ruling.kore] (3)).
+Whether go(a) is final. A final configuration is one to which no rule can be applied, and whether a
+configuration to which a rule applies with a result that has no value is one to which a rule can
+be applied is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration, statement; its
+[ruling.kore]: final is no element of the disjunction of the rules' App_r, with App_r as t03's
+[ruling.kore] reads it under each reading). r is the only rule, so t03's point bears here through
+finality, not through a rule of a larger number:
+- under kk:t03-applied-rule-blocks#applied-blocks, whether a rule applies is decided by its left
+  side and its requires (App' is r's left side): r applies at go(a), so go(a) is no final
+  configuration, it has no successor, and nothing is reached from it. The end is {}: done of the
+  empty set;
+- under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block, a rule whose right side has no
+  value under its match has been tried and failed (App' is r's left side with \ceil of its right
+  side, empty at X = a): no rule applies to go(a), so it is final. The end is {go(a)}:
+  {Lblgo{}(Lbla{}())}.
+The two ends differ, so the strict end is open on kk:t03-applied-rule-blocks (../SCHEMA.md 2.3,
+`open`). Before KCore's check (2026-12-05) this block stated {}, the end under t03's default, as
+if r's being alone left t03 nothing to bear on; t06's statement leaves exactly this case to t03.
+The end under the registry's defaults (KDEFAULTS, k-rust-a8's ruling (A)): the registry decides
+t03's point, row rule-blocks-with-undefined-result, default applied-blocks
+(kcore/open-points.toml; t03's [default]), so [default_end] is {}, which kore.k's run with no
+hypothesis answers (rule t06-applied-empty-not-final at stepEmpty), and the strict document
+(readings{}()) is written from it.
+Mutations. rhs-empty-axiom-alone, which reads r as its axiom alone, ends with no model;
+t03-undefined-rhs-does-not-block-taken takes the other reading, go(a) final, {go(a)};
+applied-empty-step-final keeps r applying but makes go(a) final, which t06's [ruling.kore] rejects
+(a configuration with no successor is final only where no rule applies to it), {go(a)}. Before
+KDSIDE kore.k answered the side-form ticket KK-WAVE0-S2-SIDE at the \bottom under pair.
+No other entry's reading is met.
 '''
 
 [[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
 finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

@@ -14452,7 +14452,19 @@ module KORE-NATIVE
   // no final configuration (kk:t06-final-configuration: a rule applies to it); under
   // undefined-rhs-does-not-block (false) they have been tried and failed, and the rules of the
   // next number that match T are tried (the rules of I dropped), T final where none does.
-  rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
+  // The point bears whether or not a rule of a larger number matches T: kk:t06-final-configuration's
+  // statement leaves to t03 whether a configuration a rule applies to with a result that has no value
+  // is one to which a rule can be applied, so where no other rule matches T the readings still part,
+  // on whether T is final ({} under applied-blocks, {T} under undefined-rhs-does-not-block:
+  // native/controls/c704-rhs-bottom-inside, go(X) => pair(X, \bottom) alone at go(a), and c75's
+  // d => f(a)). The run with no hypothesis is the default mode (KDEFAULTS), so its end there is the
+  // default's; the strict end, what the text settles, is open(kk:t03-applied-rule-blocks), a
+  // control's [[end]] beside its [default_end], never the default's value alone (KCore's c704
+  // check, 2026-12-05). This rule is applied-blocks's: T is no final configuration and is dropped.
+  // The alternative, T made final with the rules of larger numbers not tried, reads "final" as "has
+  // no successor", which t06's [ruling.kore] rejects ("a configuration with no successor is final
+  // only where no rule applies to it"): the mutation applied-empty-step-final (MUTATIONS.toml).
+  rule [t06-applied-empty-not-final]: <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
@@ -18626,10 +18638,12 @@ module KORE-NATIVE
   // (kk:t127-rule-rhs-bottom [ruling] (1); kk:t308-rule-rhs-bottom-inside [ruling] (1), an
   // application to an argument that denotes nothing denoting nothing, kk:t10-fn-innermost (2)). ev
   // gives it no value (section 7), and an application holding it none either, whatever its other
-  // arguments answer; so the rule matches, applies and gives the configuration no successor, which
+  // arguments answer; so the rule matches and gives the configuration no successor, which
   // still exists (t127 (2), t308 (2) and (3): the result restriction, kk:t02-step-successors
-  // [ruling.kore] (3)). Whether such a rule blocks a larger one is kk:t03-applied-rule-blocks's
-  // point, which the step reads at stepEmpty (section 5) by its decided default. Read on a rule's
+  // [ruling.kore] (3)). Whether such a rule blocks a larger one, and, with no larger one matching,
+  // whether the configuration is final (kk:t06-final-configuration leaves it to t03), is
+  // kk:t03-applied-rule-blocks's point, which the step reads at stepEmpty (section 5, rule
+  // [t06-applied-empty-not-final]) by its decided default. Read on a rule's
   // side alone (B true): a start holding \bottom is no rule's right side, and stays on its ticket.
   rule [t127-rhs-bottom-read]: fnTerm(_, _, \bottom { _:KoreSort } ( ), B) => B
   rule fnTerm(Sy, At, P:KorePattern, B) => fnOther(Sy, At, P, B) [owise]   // an injection (section 16), a \dv of a domain the hooks read (section 11)
