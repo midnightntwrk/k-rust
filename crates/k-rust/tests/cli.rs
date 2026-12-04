@@ -34526,6 +34526,55 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
     }
 }
 
+/// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) beside a sentence no erratum form matches that
+/// contradicts it (t100 (4), its last point: the text has no model) and that the load reads, in a
+/// theory outside the fragments where krust knows it has a model: an equation `c(X0, X1) = X1`
+/// at `c` declared `function{}()` (`c(x, e())` is `e` by it and `x` by the law, `x` and `e`
+/// written one value and apart), and t100's (a) under `axiom{R}` (its sort-parameter silence).
+/// `kore-exec`, run or search, refuses the undecided text (exit 6, the `unit-law-unread` form)
+/// and prints no final; it printed `e` and `c(x, e())` before that form (KCore Q-C2).
+#[test]
+fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
+    let (root, _) = fixture();
+    let base = "[]\nmodule M\n  sort SortS{} []\n  symbol Lble{}() : SortS{} []\n  \
+         symbol Lblx{}() : SortS{} []\n  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [ATTRIBUTES]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lblx{}())) [functional{}()]\n  \
+         axiom{} \\not{SortS{}} (\\and{SortS{}} (Lble{}(), Lblx{}())) []\n  SENTENCE\nendmodule []\n";
+    let start = root.join("start.kore");
+    fs::write(&start, "Lblc{}(Lblx{}(), Lble{}())").unwrap();
+    for (name, attributes, sentence) in [
+        (
+            "equation",
+            "function{}(), unit{}(Lble{}())",
+            r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
+        ),
+        (
+            "parametric",
+            "unit{}(Lble{}())",
+            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+        ),
+    ] {
+        let definition = root.join(format!("{name}.kore"));
+        fs::write(
+            &definition,
+            base.replace("ATTRIBUTES", attributes)
+                .replace("SENTENCE", sentence),
+        )
+        .unwrap();
+        for search in [false, true] {
+            let (status, stdout, stderr) = kore_exec_files(&definition, "M", &start, search);
+            assert_eq!(status, Some(6), "{name}, search {search}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && stderr.contains("undecided text")
+                    && stderr.contains("(unit-law-unread)"),
+                "{name}, search {search}: {stdout}{stderr}"
+            );
+        }
+    }
+}
+
 /// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
 /// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
 fn answers_the_text_over_a_load_conflict(kprove: bool) {
