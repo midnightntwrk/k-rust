@@ -252,10 +252,11 @@ pub mod tickets {
     /// The text states a ceil axiom, `\ceil(l) = C` with no `simplification` attribute, that the
     /// claim check and the definedness walk do not read (`crate::whole_text`, the
     /// `ceil-axiom-unread` form): one with a `requires`, a variable of its right side its left
-    /// side does not bind, or a right side that is no predicate. Whether it leaves the text no
-    /// model krust does not decide, so no answer that presumes a model is reported beside it
-    /// (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
-    /// spelling).
+    /// side does not bind, or a right side that is no predicate; or one whose left side holds an
+    /// injection at a pair the text writes no subsort for, of which the load keeps no rule
+    /// (CONDAXTICKET-3). Whether it leaves the text no model krust does not decide, so no answer
+    /// that presumes a model is reported beside it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2
+    /// (1), (2), 2026-12-04, which keep this spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
