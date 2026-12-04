@@ -3527,30 +3527,6 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => fin, against the start check(p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k judges the requires by sameTerms, so by match, whose same-head rule finds no one way of the member p, and answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED (no split at a requires). Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5320-probec-cycle-several-inj-unstated-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-CYCLE-INJ-UNPARTED"
-reason = "WRONG VALUE; PROBEC: c2094's text at an unhooked T with A < T written with inj and two sortInjection{}() symbols (t841: t401's convention silent), start check(Y, s(Y)). The no junk's generators include inj{A, T} (t396 (14)), and nothing parts s from inj(a), so s(inj(a)) = inj(a) is a model beside the shift: the default end is c2094's conditioned list (strict open on t400). kore.k's cycle reader takes s for a family constructor (cycSortClean asks nothing of the injections into T) and answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5321-probec-cycle-anywhere-ctor-inj-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-CYCLE-INJ-UNPARTED"
-reason = "WRONG VALUE; PROBEC: c5320's text with one sortInjection{}() symbol and s carrying anywhere{}() beside constructor{}(), which t401's scope test leaves out, so nothing parts s from inj(a). The default end is c2094's conditioned list (strict open on t400); kore.k's cycle reader answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-WTONTO-CTOR-APART-UNREAD"
-reason = "WRONG VALUE; PROBEC2: constructors a and d of a plain S, each with a written one-value sentence, beside the written no-junk sentence \\or{S}(a, \\bottom{S}()) that does not list d, start a. kk:t396-ctor-attribute-alone parts a and d under every reading (no sentence equates their terms), so d's element is a's and not a's: the end is nomodel{t396, t836} (RANK, as at c5300). The whole-text count (wtCountOk) lets d through as defined onto the listed generators (rule [wt-nojunk-count-onto]), whose rebuilt d keeps d's written sentences but not t396's apart fact; the no-junk no-model checks read written apartness only (njApartNoModelIn), so the run answers {a}. Closed forward by KK-WTONTO-CTOR-APART-UNREAD"
-
 # PROBEC3 (2026-12-05): kore.k's no-junk readers against kk:t396-ctor-attribute-alone (14)'s generator
 # set. Five wrong values, each waived under a NOT BUILT ticket of TICKETS.toml. `reaches` by krust
 # 75ce2b3a34 krun of the kcompile of c105affa2c (nice 19, desktop), the answer cell printed by the
@@ -3582,10 +3558,10 @@ reason = "WRONG VALUE (default end); PROBEC3: a plain S with one constructor c a
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-NOJUNK-DIAGONAL-GENERATOR"
-reason = "WRONG VALUE; PROBEC3: constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), which covers f's diagonal only, start a. f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396 (every reading) states f one way and apart from a: no model, nomodel{t396, t836}. njArgs asks only that a disjunct's arguments be bound element variables, not distinct ones, so njGens lists f as a whole generator, the count passes, and the run answers {a}. Closed forward by KK-NOJUNK-DIAGONAL-GENERATOR"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972c23, krust 75ce2b3a34): constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), start a. The disjunct \\exists X. f(X, X) denotes f's diagonal only, so it lists no generator (njGenOf, rule njdiag-nojunk-whole-distinct: a head is listed whole only at pairwise distinct bound variables); f is then another symbol of result S and S's no-junk sentence is not consistent by form. The end nomodel{t396, t836} stands (f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396, every reading, states f one way and apart from a), reached once a model check decides it. Before NJDIAG (PROBEC3, KK-NOJUNK-DIAGONAL-GENERATOR) njGens listed f whole and the run answered {a}, a wrong value; mutation njdiag-nojunk-whole-distinct-dropped restores that"
 
 [[waiver]]
 check = "expectation"
