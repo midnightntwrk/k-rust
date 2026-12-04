@@ -6616,34 +6616,16 @@ fn kdiff28_measure() {
     );
 }
 
-/// KRS's REACH probes c5297 and c5298 and t842's probe c1342, each with the sentence the load
-/// refuses (its index in the module, counting sorts and symbols): c5297's and c5298's membership
-/// `X:T \in Y:T`, c1342's bound `\forall X. X = a()`.
+/// KRS's REACH probes c5297 and c5298 and t842's probes c1342 and c5315, each with the sentence
+/// the load refuses (its index in the module, counting sorts and symbols): c5297's and c5298's
+/// membership `X:T \in Y:T`, c1342's bound `\forall X. X = a()`, c5315's
+/// `\forall X. \forall Y. X \in Y`.
 const REACH_PROBES: &[(&str, usize)] = &[
     ("c5297-reach-non-injective-map-value", 14),
     ("c5298-reach-membership-collapse-nomodel", 15),
     ("c1342-t842-term-bound-exists-apart-nomodel", 7),
+    ("c5315-t842w-in-bound-not-forall-in-nomodel", 7),
 ];
-
-/// KRS's control c5315-t842w-in-bound-not-forall-in-nomodel (branch kdt842w, 7d096a1d45, not yet
-/// on main), its text as written there; start `Lblgo{}()`, end nomodel{kk:t842-carrier-bound-nomodel}.
-const C5315_TEXT: &str = r"[]
-module C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL
-  sort SortS{} []
-  sort SortD{} []
-  symbol Lbla{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
-  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lbla{}())) [functional{}()]
-  axiom{} \forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Y:SortD{}))) []
-  axiom{} \not{SortD{}}(\forall{SortD{}}(X:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Lbla{}()))) []
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
-  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
-  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
-endmodule []
-";
 
 /// REACHPROBE: krust's answer at KRS's REACH probes and t842 probes, pinned so a move shows. Each
 /// text writes a sentence the load neither runs nor reads as a constraint (c5297's and c5298's
@@ -6665,17 +6647,6 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
                 control_record(control, mode),
             ));
         }
-    }
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let record = direct_record(
-            C5315_TEXT,
-            "C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL",
-            "Lblgo{}()",
-            BUDGET,
-            mode,
-        )
-        .unwrap();
-        records.push((format!("c5315 {mode:?}"), 7, record));
     }
     for (context, sentence, record) in records {
         assert_unread_sentence_refused(&record.answer, &context);
