@@ -9313,6 +9313,127 @@ mod set_overlap_readings {
         );
     }
 
+    /// A search's start cut by the depth bound before its step is an end too, shown on its
+    /// defined instances only (a8 Q-C3 covers every end): a `=>!` search of depth 0 reports the
+    /// start both as the result the bound selects and as its depth-bound entry, in the
+    /// configuration search (`search_graph`) and the path search (`search_paths`) alike. From
+    /// `dropI({1, 2, 3})`, a set of `ISet` whose value rests on `hook-carries`
+    /// (kk:t207-hook-result-sort (7)), a strict search takes no reading to show the start
+    /// defined, so both carry the start's opaque `\ceil` of the set, as the execution's cut does
+    /// ([`a_start_cut_at_its_depth_bound_carries_the_definedness_its_run_left_open`]). The
+    /// contrasts differ only in that cause and are bare: the same start in a default search,
+    /// which shows it defined under `hook-carries` and records that reading; and a strict search
+    /// from `dropK({1, 2})`, a set of the library's `Set` of two different domain values, whose
+    /// definedness K's text states (kk:t405-hook-attribute), so the search discharges it without
+    /// a reading. (Re-recorded, a8 Q-C3: the search's cut start was bare in every mode.)
+    #[test]
+    fn a_search_start_cut_at_its_depth_bound_carries_the_definedness_its_search_left_open() {
+        use k_rust_backend::search::{
+            IncompleteSearch, SearchOptions, SearchType, search_graph, search_paths,
+        };
+
+        let definition = definition();
+        let set = format!(
+            "isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({}))",
+            int(1),
+            int(2),
+            int(3)
+        );
+        let own = format!("dropI{{}}({set})");
+        let item = |value| {
+            format!(
+                "setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}))",
+                int(value)
+            )
+        };
+        let library = format!("dropK{{}}(setConcat{{}}({}, {}))", item(1), item(2));
+        type Shown = (String, Vec<String>, Vec<(&'static str, &'static str)>);
+        let shown =
+            |pattern: &Pattern, readings: Vec<k_rust_backend::open_point::ParameterReading>| {
+                (
+                    format!("{:?}", pattern.term),
+                    pattern
+                        .constraints
+                        .iter()
+                        .map(|constraint| format!("{constraint:?}"))
+                        .collect::<Vec<_>>(),
+                    readings
+                        .iter()
+                        .map(|reading| (reading.parameter, reading.reading))
+                        .collect::<Vec<_>>(),
+                )
+            };
+        // The results and the depth-bound entries of the search from `start` of depth 0; every
+        // entry is a depth-bound one carrying no open point.
+        let cut = |start: &str, mode: ReadingMode, paths: bool| -> (Vec<Shown>, Vec<Shown>) {
+            let options = SearchOptions {
+                search_type: SearchType::Final,
+                max_depth: 0,
+                reading_mode: mode,
+                ..SearchOptions::default()
+            };
+            let start_pattern = Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            };
+            let (results, incomplete) = if paths {
+                let result = search_paths(&definition, start_pattern, options);
+                let results = result
+                    .witnesses
+                    .iter()
+                    .map(|witness| {
+                        shown(
+                            &witness.pattern,
+                            k_rust_backend::diagnostic::parameter_readings(&witness.diagnostics),
+                        )
+                    })
+                    .collect();
+                (results, result.incomplete)
+            } else {
+                let result = search_graph(&definition, start_pattern, options);
+                let results = result
+                    .states
+                    .iter()
+                    .map(|state| shown(&state.pattern, state.readings()))
+                    .collect();
+                (results, result.incomplete)
+            };
+            let entries = incomplete
+                .iter()
+                .map(|entry| match entry {
+                    IncompleteSearch::DepthBound { state, open: None } => {
+                        shown(&state.pattern, state.readings())
+                    }
+                    other => panic!("{start} {mode:?} paths {paths}: {other:?}"),
+                })
+                .collect();
+            (results, entries)
+        };
+
+        for paths in [false, true] {
+            let both = |end: Shown| (vec![end.clone()], vec![end]);
+            assert_eq!(
+                cut(&own, ReadingMode::Strict, paths),
+                both((
+                    printed(&definition, &own),
+                    carried_ceil(&definition, &set),
+                    vec![]
+                )),
+                "paths {paths}"
+            );
+            assert_eq!(
+                cut(&own, ReadingMode::Default, paths),
+                both((printed(&definition, &own), vec![], vec![CARRIES])),
+                "paths {paths}"
+            );
+            assert_eq!(
+                cut(&library, ReadingMode::Strict, paths),
+                both((printed(&definition, &library), vec![], vec![])),
+                "paths {paths}"
+            );
+        }
+    }
+
     /// The one leaf of an execution, stuck: no rule applies to it.
     fn stuck(result: &k_rust_backend::rewrite::ExecutionResult) -> bool {
         result.leaves.len() == 1

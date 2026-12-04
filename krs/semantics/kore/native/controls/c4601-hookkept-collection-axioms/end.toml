@@ -16,7 +16,11 @@ Set's idempotency axiom is kk:t35-set-concat-overlap [ruling.kore] (4)'s erratum
 _Set_ declared with hook{}("SET.concat") at (Set, Set) : Set, Set declared with hook{}("SET.Set") and its
 element symbol SetItem at (KItem), no cell collection's sort (kk:t405-hook-attribute [ruling.kore] (2), (5)).
 Read as a sentence it is false at K = SetItem(x) (t35 [ruling.kore] (3)); t35 (4) leaves it out of the
-theory, and the end is the meaning of the text without it.
+theory, and the end is the meaning of the text without it, the conditional law
+\ceil(_Set_(K, K)) -> _Set_(K, K) = K that the convention keyed on _Set_'s idem{}() adds included
+(kk:t406-ctor-algebraic-attribute [ruling.kore] (5): where the written axiom is an erratum out of the
+theory, the convention's sentence stays). It holds at the library Set: _Set_(K, K) has a value only
+at K = .Set, where it is K, so it takes no model away.
 The other sentences are true at every valuation of the hooks, so they take no model away
 (kk:t340-hook-eq-values):
 - The written assoc and unit laws are sentences of the theory like any other
