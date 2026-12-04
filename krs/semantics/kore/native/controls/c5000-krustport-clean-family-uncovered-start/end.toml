@@ -43,12 +43,18 @@ The family is closed under meets (its one pair meets at Int, where p stands), so
 meet-closed-family of DEFAULTS.toml's row overload-uncovered-arguments (entry
 kk:t407-overload-uncovered) picks overload-equal. kk:t396-ctor-attribute-alone does not reach g or p
 (no constructor{}(), and no reading states a member's no confusion, its [ruling.kore] (4)); the
-start's other terms carry constructor{}() but no step depends on their apartness. So the strict end
+start's other terms carry constructor{}() but no step depends on their apartness. The members'
+anywhere{}() moves nothing: the declaration's attribute states nothing
+(kk:t490-anywhere-symbol-attribute, settled); kk:t818-kore-anywhere-apart reaches a symbol heading
+equations that carry anywhere{}(), and no axiom here carries it (the overload axiom carries
+symbol-overload{}()); kk:t491-anywhere-production-value's point is the value of an unreduced
+application, and g's and p's values are written (:23, :24). So the strict end
 is open on kk:t407-overload-uncovered, and in default mode the end is the start's finals.
-What krust answered (OVLCLEAN, krust-ovlclean 7020f2e4e9): its Strict mode answered the start as
-final with no reading recorded, a value the covered-only model above refutes; its Default mode
-answers the same finals recording kk:t407-overload-uncovered#overload-equal, which is this default
-end. kore.k computes the decided default in every run (READINGS.toml, WHOLEINJ-AE2's rows), so its
+What krust answered, as e1 reported it (OVLCLEAN item 4; krust-ovlclean's test at 7020f2e4e9 runs
+the clean family only at top(c()), so this start is not witnessed there): its Strict mode answered
+the start as final with no reading recorded, a value the covered-only model above refutes. A
+Default answer of the same finals recording kk:t407-overload-uncovered#overload-equal would be this
+default end. kore.k computes the decided default in every run (READINGS.toml, WHOLEINJ-AE2's rows), so its
 document is this [default_end]; whether kore.k reaches the finals through a rule DEFAULTS.toml's t407
 row labels, and not through a separation of p from the start that no reading states, is what this
 control measures.

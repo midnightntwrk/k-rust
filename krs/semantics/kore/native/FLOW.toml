@@ -2067,8 +2067,10 @@ reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncov
 
 # KRUSTPORT (2026-12-04): krust's measured wrong values (T406CONV-3, T406CONV-4, the constructor-law form)
 # ported as controls whose ends are nomodel; kore.k's whole-text injectivity check (kore.k section 5,
-# wieVerdicts) meets c's written one way beside a written law with variables, a written equality not
-# of the decided form, and answers its ticket, no value (rule a8-wholetext-ticket). Measured by krust
+# wieVerdicts) meets a written no-confusion sentence (c's written one way, or at c5003 c written apart
+# from a) beside a written law with variables, and answers its ticket, no value (rule
+# a8-wholetext-ticket). Which pair or sentence the check leaves open is read from TICKETS.toml's prose
+# for the ticket, not traced (at c5004 and c5005 a and b are written apart by no sentence). Measured by krust
 # 75ce2b3a34 kcompile of kdkrustport 1b6b787522 (main 1d04e55f83's kore.k), krun, answer.ts --expect.
 # c5006-krustport-comm-attr-ctor-written-noconf-nomodel has no waiver: it answers the value done({b})
 # against its end nomodel(kk:t406-ctor-algebraic-attribute), a wrong value, left red on purpose.
@@ -2102,7 +2104,7 @@ program = "native/controls/c5004-krustport-ctor-apart-written-comm-nomodel/kore-
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with a and b apart by constructor{}() under every reading of t396 (its reason (11)) instead of a written apart sentence; by meaning no model, end nomodel(t396, t836). The check reads c's written one way beside the comm law with variables and leaves it open: a ticket, no value. Closed forward as c5001, with the apartness t396 states under every reading"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with a and b apart by constructor{}() under every reading of t396 (its reason (11)) instead of a written apart sentence; by meaning no model, end nomodel(t396, t836). The check answers its ticket, which pair it leaves open not traced (a and b are written apart by no sentence here): a ticket, no value. Closed forward as c5001, with the apartness t396 states under every reading"
 
 [[waiver]]
 check = "expectation"
@@ -2110,7 +2112,7 @@ program = "native/controls/c5005-krustport-ctor-apart-written-assoc-nomodel/kore
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5004's text with the assoc law written in place of comm; by meaning no model, end nomodel(t396, t836). The check leaves the law with variables open: a ticket, no value. Closed forward as c5004"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5004's text with the assoc law written in place of comm; by meaning no model, end nomodel(t396, t836). The check answers its ticket, which pair it leaves open not traced: a ticket, no value. Closed forward as c5004"
 
 [[waiver]]
 check = "expectation"

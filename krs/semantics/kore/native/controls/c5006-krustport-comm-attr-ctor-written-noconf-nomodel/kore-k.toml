@@ -20,7 +20,11 @@
 #   (introduction-to-matching-logic.tex:704-713). The one way and the apartness are written, so no
 #   reading of kk:t396-ctor-attribute-alone is needed for them (the reading that withholds c's no
 #   confusion, constructors-unless-equated where the law heads an equation with c, withholds nothing
-#   written); a reading adds sentences only. Only at-least parts are used, so both readings of
+#   written); a reading adds sentences only. The written one way and apart sentences are no errata: the
+#   erratum form that drops a written no-confusion sentence meeting a convention law is ruled at a
+#   symbol carrying unit{}() by its exact form and never extended by analogy (kk:t100-ctor-unit
+#   [ruling.kore]; kk:t401-inj-ctor-distinct [ruling.kore] (7)), and c carries no unit{}(), so they stay
+#   in the theory. Only at-least parts are used, so both readings of
 #   kk:t400-ctor-functional keep the no model. The end is nomodel {t406}, as at
 #   c4984-wholeinja2-rhs-apart-p-idem-ticket, where the convention's law likewise meets written
 #   sentences.
