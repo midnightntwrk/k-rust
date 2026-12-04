@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4952-ovlfix2-meetclosed-least-injection-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts Int, Key and Exp, Int and Key each below Exp (the two subsort axioms), no sort below
+#   either; constants one of Int, key of Key, c and done of Exp, each with constructor{}() and
+#   functional{}(), c and done written apart. An overload family of result sort Exp
+#   (kk:t407-overload-uncovered [ruling.kore] (2)) of two members: g at Exp and p at Int, each with
+#   constructor{}() and functional{}(); the overload axiom g(inj{Int,Exp}(X)) = p(X). No member stands
+#   at Key. The harness: top of Exp and fin, of sort Top, written apart and top written one way. One
+#   rewrite axiom top(p(X:Int)) => fin. The start is top(inj{Key,Exp}(key())).
+#   The family is closed under meets: its one pair, g and p, meets at Int, where p stands. The policy
+#   meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal.
+#   The point. r applies where inj{Key,Exp}(key())'s element is some p(i). p is the least member (no
+#   overload more specific than p), so every argument of p is uncovered, and t407's reading
+#   overload-equal states that p(x) there shares no element with inj{S',Exp}(v) for S' below Exp and Exp
+#   not below or equal to S' (its statement; t407 (5): nothing gives p's term another sort than Exp, so
+#   kk:t401-inj-ctor-distinct's projection applies to it as to a constructor without overloads). Key is
+#   such an S'. So under overload-equal r does not apply to the start, which is final
+#   (kk:t06-final-configuration): the end is the finals top(inj{Key,Exp}(key())).
+#   Under overload-equal-covered-only nothing is stated of p against an injection: a model of the text
+#   with Exp = {a, e, c, d}, inj{Int,Exp}(one) = a, inj{Key,Exp}(key) = e, p(one) = e, g = e everywhere,
+#   c and done the elements c and d, satisfies every written sentence and has the start's subject a
+#   p-term (r applies: the end holds fin); one with p(one) = a has none (the end {start}). So no end is
+#   the same in every model: the strict end is open on kk:t407-overload-uncovered; in default mode it is
+#   the finals top(inj{Key,Exp}(key())).
+#   What kore.k reached before OVLFIX2: the conditioned finals list of overload-equal-covered-only. The
+#   pair p against inj{Key,Exp}(..) took no t407 pick: apartAt reads t401 (1) only at a symbol outside
+#   every family (t401Excluded), and apartWhy's t407 reader (ovlOutsideApart) only against a constructor,
+#   so the pair was the unstated fact at a family read meet-closed.
+
+[inputs]
+DEF = { "$file" = "c4952-ovlfix2-meetclosed-least-injection-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4952-OVLFIX2-MEETCLOSED-LEAST-INJECTION-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKey\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"key\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
