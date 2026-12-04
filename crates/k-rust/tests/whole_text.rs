@@ -4385,6 +4385,199 @@ fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
     }
 }
 
+/// The text of module `FUNCTIONAL-ALONE` in which `symbol`, whose one value rests on
+/// `functional{}()` alone when `functional` is that attribute (and on nothing when it is empty),
+/// reaches the empty set at `0` by its own route, with nothing else in the text making a claim:
+///
+/// - `Lbllog2`, hooked `INT.log2`, whose hook gives `log2(0)` no value (`domains.md`: `log2Int`
+///   is undefined off the positive integers), and which has no equation;
+/// - `Lblf`, whose one equation states `f(X) = plog2(X)` with `plog2` the same hook as a partial
+///   function, so `f(0)`'s result reaches an undefined hook application;
+/// - `Lblg`, whose one equation states `g(X) = h(X)`, with `h` a partial function whose one
+///   equation states `h(X)` the empty set (kk:t128-eq-rhs-bottom), so `g(0)`'s result is found
+///   `\bottom` a step after `g`'s equation;
+/// - `Lblt`, declared `total{}()` beside `function{}()`, whose one equation states
+///   `t(X) = g(X)`, with `g` and `h` as for `Lblg`: here a stated claim is made too;
+/// - `Lbltlog2`, declared so, whose one equation states `tlog2(X) = log2(X)`, with `log2` as for
+///   `Lbllog2`;
+/// - `Lbltg`, declared so, whose one equation states `tg(X) = g(X)`, with `g`'s own one equation
+///   stating `g(X)` the empty set.
+///
+/// No sentence states the one value of any symbol.
+fn functional_alone_route(symbol: &str, functional: &str) -> String {
+    let equation = |left: &str, right: &str| {
+        format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, VarX:SortInt{{}}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} ({left}{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} ({right}, \\top{{SortInt{{}}}} ()))) []\n"
+        )
+    };
+    let declaration = |name: &str, attributes: &str| {
+        format!("  symbol {name}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}]\n")
+    };
+    let hooked = |name: &str, attributes: &str| {
+        format!(
+            "  hooked-symbol {name}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}, hook{{}}(\"INT.log2\")]\n"
+        )
+    };
+    let sentences = match symbol {
+        "Lbllog2" => hooked("Lbllog2", functional),
+        "Lblf" => [
+            hooked("Lblplog2", ""),
+            declaration("Lblf", functional),
+            equation("Lblf", "Lblplog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lblg" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lblt" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            declaration("Lblt", ", total{}()"),
+            equation("Lblt", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lbltlog2" => [
+            hooked("Lbllog2", functional),
+            declaration("Lbltlog2", ", total{}()"),
+            equation("Lbltlog2", "Lbllog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lbltg" => [
+            declaration("Lblg", functional),
+            declaration("Lbltg", ", total{}()"),
+            equation("Lbltg", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        other => panic!("no route for {other}"),
+    };
+    format!(
+        "[]\nmodule FUNCTIONAL-ALONE\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n{sentences}endmodule []\n"
+    )
+}
+
+/// The start `k(symbol(at))` in [`functional_alone_route`]'s text for `symbol`, with
+/// `functional{}()` or without it.
+fn functional_alone_inputs(symbol: &str, functional: bool, at: &str) -> (String, String, String) {
+    (
+        functional_alone_route(symbol, if functional { ", functional{}()" } else { "" }),
+        format!("Lblk{{}}({symbol}{{}}(\\dv{{SortInt{{}}}}(\"{at}\")))"),
+        "FUNCTIONAL-ALONE".to_owned(),
+    )
+}
+
+/// `symbol`'s route of [`functional_alone_route`] at `0` is c4464's text by another road: under
+/// the default reading `functional-axiom` of kk:t397-functional-attribute-alone the application
+/// is one element and the empty set, which no set is, so a default run records the reading and
+/// answers no model; under the other it is only empty, so the end is open on t397 and a strict
+/// run stops at its parameter. The cause: the same text without `functional{}()` claims no one
+/// value and keeps the empty finals in both modes, with no reading.
+fn empty_functional_attribute_alone_rests_on_t397(symbol: &str) {
+    const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+    let inputs = functional_alone_inputs(symbol, true, "0");
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::NoModel { .. })
+            && default
+                .readings
+                .iter()
+                .any(|reading| reading == FUNCTIONAL_AXIOM),
+        "{symbol} in Default: {default:?}"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{symbol}: {cause}");
+            assert!(
+                cause.contains("functional-attribute-meaning"),
+                "{symbol}: {cause}"
+            );
+        }
+        other => panic!("{symbol} in Strict: {other:?}"),
+    }
+    let inputs = functional_alone_inputs(symbol, false, "0");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if finals.is_empty())
+                && record.readings.is_empty(),
+            "{symbol} without functional{{}}() in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// `k(symbol(1))` gives the finals `k(0)` in both modes and records no reading: its one value is
+/// used by no step, so the end rests on no reading of kk:t397.
+fn functional_attribute_alone_value_rests_on_nothing(symbol: &str) {
+    let inputs = functional_alone_inputs(symbol, true, "1");
+    let expected = vec![parse_pattern(r#"Lblk{}(\dv{SortInt{}}("0"))"#).unwrap()];
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.answer == DirectAnswer::Finals(expected.clone()) && record.readings.is_empty(),
+            "{symbol}(1) in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// A hooked symbol whose one value rests on `functional{}()` alone, whose hook gives
+/// `log2(0)` no value. Before, the claim was not checked at such a hooked symbol, and the hook's
+/// record asked the reading before the step's dependence was read: a default run answered
+/// "possibly no model", and a strict one gave the empty finals, deciding t397 silently.
+#[test]
+fn an_empty_hook_against_a_functional_attribute_alone_rests_on_t397() {
+    empty_functional_attribute_alone_rests_on_t397("Lbllog2");
+    functional_attribute_alone_value_rests_on_nothing("Lbllog2");
+}
+
+/// An equation's result that reaches `\bottom` a step after the equation, at an undefined hook
+/// application (`f`) or at an equation's own empty right side (`g`). Before, the lineage asked
+/// the reading where it took the equation's step, before the work's dependence was read when
+/// the record was made: a default run answered "possibly no model", and a strict one gave the
+/// empty finals, deciding t397 silently; and at `f(1)`, whose value rests on no reading, a
+/// default run recorded the reading and a strict one stopped at it.
+#[test]
+fn an_empty_result_against_a_functional_attribute_alone_rests_on_t397() {
+    for symbol in ["Lblf", "Lblg"] {
+        empty_functional_attribute_alone_rests_on_t397(symbol);
+    }
+    functional_attribute_alone_value_rests_on_nothing("Lblf");
+}
+
+/// A symbol declared `total{}()` reaches `\bottom` at `0` through a symbol whose one value rests
+/// on `functional{}()` alone, by each route: `t(0)` a step after `g`'s equation, `tlog2(0)` at
+/// `log2`'s hook, `tg(0)` at `g`'s own empty equation. The `total` claim is contradicted in
+/// every reading of kk:t397-functional-attribute-alone, so both modes answer no model and
+/// record no reading, as they do where the inner symbol carries no `functional{}()`. Without
+/// the `total` step the end rests on the reading
+/// ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]).
+#[test]
+fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
+    let mut wrong = Vec::new();
+    for symbol in ["Lblt", "Lbltlog2", "Lbltg"] {
+        for functional in [true, false] {
+            let inputs = functional_alone_inputs(symbol, functional, "0");
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record = record(&inputs, mode);
+                if !matches!(record.answer, DirectAnswer::NoModel { .. })
+                    || !record.readings.is_empty()
+                {
+                    wrong.push(format!(
+                        "{symbol}(0) with functional{{}}() {functional} in {mode:?}: {:?} {:?}",
+                        record.answer, record.readings
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with
 /// `\bottom` as its right side and the other `b`, which a written one-value sentence makes one
 /// element: `f(a)` is the empty set and one element, which no set is, so the text has no model in
