@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5222-coverage-ctor-attr-nojunk-fn-empty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5222-coverage-ctor-attr-nojunk-fn-empty.kore): c5220's text without
+#   its no-junk sentence. Sorts D and P; z and s : D -> D carrying constructor{}(), functional{}() and
+#   injective{}() (:6, :7); h of D and go of P carrying no attribute (:9, :13); f : D -> P carrying
+#   function{}() alone (:11); the one-value sentences of z, every s-term, h and go (:15-:18); z apart from
+#   every s-term and s one way (:20, :21); f(X0) = \and(\bottom, \top) where X0 \in z() (:24) and where
+#   X0 \in s(X) (:26); the rewrite axiom go => f(h()) (:28). The start is go.
+#   The decided default. kk:t396-ctor-attribute-alone's default reading constructors-unless-equated
+#   (parameter constructor-attribute-meaning, KCore's rel53) states, everywhere, no junk: every element of
+#   the sort built by one of the symbols that carry the attribute. z and s carry it at D and head no
+#   equation's left side (f heads :24 and :26), and h carries none, so under it h()'s one element e (:17) is
+#   z's or an s-term's. From there c5220's argument holds word for word, :24 or :26 applying at e
+#   (kk:t11-eq-applies) with a right side that denotes nothing (kk:t128-eq-rhs-bottom): f(h()) is empty in
+#   every model, the one rule go => f(h()) applies at go and gives it no successor under
+#   kk:t03-applied-rule-blocks's default applied-blocks, go is no final (kk:t06-final-configuration), and
+#   the default end is {}.
+#   The strict end, by the rank rule (a route is the set of non-default readings that moves the end; top
+#   rank is inclusion-minimal; the ids are the union over those). {t03}: under undefined-rhs-does-not-block
+#   go is final, {go}. {t396}: under stated-laws-only or no-confusion the attribute states no no junk, so e
+#   may be junk, f(h()) is then kk:t13-fn-no-equation's point, and under t13's default rest the end is
+#   native/controls/c5221-coverage-plain-generators-fn-junk-residual's conditioned pattern
+#   \and(f(h()), \not(go())), not {}. (constructors-for-sort states the no junk too and moves nothing.)
+#   {t13} alone moves nothing (under t396's default an equation applies at e), nor does {t400} alone
+#   (at-least-one may give h two elements, each covered by the attributes' no junk, f empty at each). So the
+#   routes of top rank are {t03} and {t396}: the strict end is open on kk:t03-applied-rule-blocks and
+#   kk:t396-ctor-attribute-alone, and the default end {} follows from the registry's decided readings (rows
+#   rule-blocks-with-undefined-result, applied-blocks, and constructor-attribute-meaning,
+#   constructors-unless-equated, kcore/open-points.toml).
+#   What this control tells. c5220 states the cover by a written sentence; here the cover is the
+#   attribute's, under the default. A reader of the written no-junk sentence alone that answered c5221's
+#   residual or a final holding f(h()) here would give a wrong value. What kore.k answers (measured,
+#   COVERAGE: krust 75ce2b3a34 krun of the kcompile of LAWGUARD merged with main, e11d237784): the
+#   unstated-fact ticket KK-WAVE0-L3-UNSTATED, no value (FLOW.toml's expectation waiver; inferred: section
+#   5b's gate holds a sentence applying the residual's symbols as bearing, rule [t423-condnf-unread]; the
+#   firing rule is not traced).
+
+[inputs]
+DEF = { "$file" = "c5222-coverage-ctor-attr-nojunk-fn-empty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5222-COVERAGE-CTOR-ATTR-NOJUNK-FN-EMPTY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
