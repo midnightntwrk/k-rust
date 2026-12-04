@@ -4531,24 +4531,33 @@ fn counted_applications<'p>(axiom: &'p Pattern, free: &BTreeSet<&str>) -> BTreeS
     let Pattern::Application { arguments, .. } = left.as_ref() else {
         return applied_symbols(axiom);
     };
+    // The premise's memberships of a variable, and the variables its other conjuncts (a requires
+    // clause among them) mention, other than `\top`.
     let mut memberships: Vec<(&Variable, &Pattern)> = Vec::new();
+    let mut constrained: BTreeSet<Variable> = BTreeSet::new();
     if let Some(premise) = premise {
         let mut pending = vec![premise];
         while let Some(conjunct) = pending.pop() {
             match conjunct {
                 Pattern::And { arguments, .. } => pending.extend(arguments),
-                Pattern::In { left, right, .. } => {
+                Pattern::Top { .. } => {}
+                Pattern::In { left, right, .. }
+                    if matches!(left.as_ref(), Pattern::Variable(_)) =>
+                {
                     if let Pattern::Variable(variable) = left.as_ref() {
                         memberships.push((variable, right));
                     }
                 }
-                _ => {}
+                other => constrained.extend(other.free_variables()),
             }
         }
     }
+    // An argument variable another conjunct constrains (`\equals(X0, h())`, say) is not read as
+    // a bare variable: the equation counts.
     let defined = arguments.iter().all(|argument| match argument {
         Pattern::Variable(variable) => {
             variable.kind == VariableKind::Element
+                && !constrained.contains(variable)
                 && memberships
                     .iter()
                     .filter(|(member, _)| *member == variable)

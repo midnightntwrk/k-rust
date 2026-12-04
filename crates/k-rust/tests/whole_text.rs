@@ -1587,18 +1587,28 @@ endmodule []
         other => panic!("{other:?}"),
     }
     let wrap = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortColor{}, R} (X0:SortColor{}, C:SortColor{}), \top{R} ())), \equals{SortBox{}, R} (Lblwrap{}(X0:SortColor{}), \and{SortBox{}} (Lblbox{}(C:SortColor{}), \top{SortBox{}} ()))) []";
-    for (name, contrast) in [
-        ("box tied", inputs(wrap, plain)),
+    // A requires conjunct constraining the argument variable (X0 = box(red())), not a membership:
+    // the argument is not read as a bare variable, and the equation counts.
+    let constrained = r"  symbol Lblpick{}(SortBox{}) : SortColor{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\equals{SortBox{}, R} (X0:SortBox{}, Lblbox{}(Lblred{}())), \top{R} ())), \equals{SortColor{}, R} (Lblpick{}(X0:SortBox{}), \and{SortColor{}} (Lblgreen{}(), \top{SortColor{}} ()))) []";
+    for (name, symbol, contrast) in [
+        ("box tied", "Lblget", inputs(wrap, plain)),
         (
             "get applied by the rewrite",
+            "Lblget",
             inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
+        ),
+        (
+            "an argument a requires constrains",
+            "Lblpick",
+            inputs(constrained, plain),
         ),
     ] {
         let bounds = no_junk_bounds(&contrast);
         assert!(
             bounds
                 .iter()
-                .any(|(_, sentence)| sentence.contains("beside Lblget ")),
+                .any(|(_, sentence)| sentence.contains(&format!("beside {symbol} "))),
             "{name}: {bounds:?}"
         );
         match record(&contrast, ReadingModeArg::Default).answer {
