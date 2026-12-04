@@ -865,6 +865,120 @@ fn the_map_hooks_at_a_map_sort_of_the_texts_own_rest_on_hook_carries() {
     });
 }
 
+/// Default and Strict may differ only where a reading is taken: Default records it, Strict stops
+/// at its point. Over the bare-variable template (`generator::variable_indexed_head`, `mv` plain
+/// and rigid, with and without `seed_heads_only`), the MvMap terms the template's instances
+/// evaluate are simplified in both modes: each gives the same outcome in both, with nothing
+/// recorded and no stop, or Default records `hook-carries` of hook-at-declared-sort (the MAP
+/// hooks at `MvMap`, kk:t207-hook-result-sort (7)) and Strict stops there. Under
+/// `seed_heads_only` `mvmUpdate(0 |-> mv(1), 0, mv(2))` once gave no constraint in Default and
+/// one in Strict with nothing recorded in either: a default taken silently, at the hook.
+#[test]
+fn the_modes_differ_over_mvmap_only_where_hook_carries_is_recorded() {
+    use crate::confluence::switches::{self, Switches};
+    use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    use language::{app, cons, int, pattern_kore, var};
+    on_large_stack(|| {
+        let mut differing = std::collections::BTreeSet::new();
+        let (plain, _) =
+            generator::variable_indexed_head(Definition::new(&["A"]).constructor("c", &[], "A"));
+        let rigid = plain.clone().with_rigid_heads(&["mv"]);
+        for (label, definition) in [("plain", &plain), ("rigid", &rigid)] {
+            for heads_only in [false, true] {
+                let switches_now = Switches {
+                    seed_heads_only: heads_only,
+                    ..Switches::default()
+                };
+                switches::with(switches_now, || {
+                    let backend = checks::backend(definition).expect("loads");
+                    let term = |pattern| {
+                        backend
+                            .internalize_term(
+                                &k_rust_kore::kore::parser::parse_pattern(&pattern_kore(&pattern))
+                                    .expect("parses"),
+                                &[],
+                            )
+                            .expect("internalizes")
+                    };
+                    let item = |i| app("mvmItem", vec![int(0), app("mv", vec![int(i)])]);
+                    let patterns = [
+                        app("mv", vec![int(2)]),
+                        item(2),
+                        app("mvmUpdate", vec![item(1), int(0), app("mv", vec![int(2)])]),
+                        app(
+                            "mvmUpdate",
+                            vec![var("VarM", "MvMap"), int(0), app("mv", vec![int(2)])],
+                        ),
+                        app("mvmInKeys", vec![int(0), item(1)]),
+                        app("mvmConcat", vec![item(1), cons("mvmUnit")]),
+                    ];
+                    for pattern in patterns {
+                        let term = term(pattern);
+                        let [default, strict] =
+                            [ReadingMode::Default, ReadingMode::Strict].map(|mode| {
+                                let scope = ReadingScope::enter(mode);
+                                let result = crate::simplify::simplify(
+                                    &backend,
+                                    &term,
+                                    crate::simplify::SimplificationOptions {
+                                        max_iterations: 64,
+                                        ..Default::default()
+                                    },
+                                );
+                                let outcome = match &result {
+                                    Ok(Ok(result)) => Some((
+                                        axioms::show(&result.term),
+                                        result.constraints().len(),
+                                        result.undefined_term.is_some(),
+                                    )),
+                                    _ => None,
+                                };
+                                let readings = scope
+                                    .readings()
+                                    .iter()
+                                    .map(|reading| {
+                                        format!("{}/{}", reading.parameter, reading.reading)
+                                    })
+                                    .collect::<Vec<_>>();
+                                let opened = scope.opened().and_then(|points| points.single());
+                                (outcome, readings, opened)
+                            });
+                        let shown = format!(
+                            "{label}, seed_heads_only {heads_only}: {}",
+                            axioms::show(&term)
+                        );
+                        // Strict takes no reading, and stops only at the point Default records.
+                        assert_eq!(strict.1, Vec::<String>::new(), "{shown}");
+                        if default == (strict.0.clone(), Vec::new(), None) {
+                            continue;
+                        }
+                        assert_eq!(
+                            (default.1.clone(), default.2, strict.0.clone(), strict.2),
+                            (
+                                vec!["hook-at-declared-sort/hook-carries".to_owned()],
+                                None,
+                                None,
+                                Some(OpenPoint::HOOK_AT_DECLARED_SORT)
+                            ),
+                            "{shown}: the modes differ with nothing recorded, or at another \
+                             point: default {default:?}, strict {strict:?}"
+                        );
+                        differing.insert(shown);
+                    }
+                });
+            }
+        }
+        // The case found under `seed_heads_only`: `mvmUpdate(0 |-> mv(1), 0, mv(2))` differs
+        // between the modes, and only through the point.
+        assert!(
+            differing.contains(
+                r#"plain, seed_heads_only true: mvmUpdate{}(mvmItem{}(\dv{SortInt{}}("0"), mv{}(\dv{SortInt{}}("1"))), \dv{SortInt{}}("0"), mv{}(\dv{SortInt{}}("2")))"#
+            ),
+            "{differing:#?}"
+        );
+    });
+}
+
 /// The axiom-instance harness sees an equation on a hooked collection that disagrees with the
 /// hook where the claims are kept (`generator::hooked_disagreement`): the left-hand side's
 /// instance denotes itself, the right-hand side the collection of its evaluated entries, and the
