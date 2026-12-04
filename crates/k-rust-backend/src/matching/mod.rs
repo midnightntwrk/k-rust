@@ -3050,7 +3050,10 @@ impl<'a> Matcher<'a> {
     /// least productions past [`crate::open_point::separates_overload_family`]
     /// (`HeadClash::least_members`), each of which separates the pair only where the row's
     /// reading gives it (recording it, or under strict naming the point and deferring), so the
-    /// refutation already rests on that row: the
+    /// refutation already rests on that row; or before the row, by a written no-confusion
+    /// sentence of the two members (`HeadClash::stated_symbols`) or through their written lifts
+    /// (`HeadClash::written_lifts`), which rest on no reading at all. Either way the leaf asks
+    /// nothing more: the
     /// family's own sentences govern the production's value at uncovered arguments (at covered
     /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
     /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
@@ -3255,6 +3258,23 @@ impl<'a> Matcher<'a> {
             // the pair is left to the lift as before.
             if !self.tentative_arguments && self.injections_apart_by_sorts(&pattern, &subject) {
                 return Err(FailReason::DifferentSorts(pattern, subject));
+            }
+            // The route through written sentences comes before any reading of the family's
+            // separation: where each lift is a written overload axiom's instance and the common
+            // production's one way is written (form F3), the two sides are apart wherever a pair
+            // of the lifts' arguments is apart by the settled kk:t401-inj-ctor-distinct (1) or
+            // (2) ([`Self::written_lifts_apart`]). The answer then rests on no reading, so none is
+            // asked or recorded, in every scope (k-rust-a8's ruling Q-O2 of 2026-12-04). Where
+            // the route leaves the pair undecided, kk:t407-overload-uncovered's separation below
+            // is the fallback. Past a tentative decomposition a refutation refutes nothing
+            // ([`Matcher::tentative_arguments`]).
+            if !self.tentative_arguments
+                && lifts_written
+                && self.written_lifts_apart(&lifted_pattern, &lifted_subject)
+            {
+                return Err(FailReason::DifferentSymbols(HeadClash::written_lifts(
+                    pattern, subject,
+                )));
             }
             // The lift is the overload equations' own statement, so a match of the lifted pair is
             // one in every reading of kk:t407-overload-uncovered. Its refutation separates two
@@ -3992,6 +4012,38 @@ impl<'a> Matcher<'a> {
                 .sorts
                 .meets_cell_collection(pattern_source, subject_source)
             && self.sorts.known_overlap(pattern_source, subject_source) == Some(false)
+    }
+
+    /// Whether two overload lifts, each the instance of a written overload axiom
+    /// ([`Matcher::resolve_overloads`]), share no element by written sentences and settled
+    /// conventions alone: both are applications of one production that a written sentence
+    /// states one way (form F3, [`crate::term::head::SameApplication::of_stated_one_way`]: its
+    /// applications are disjoint wherever a pair of their arguments is), and some pair of their
+    /// arguments is disjoint by kk:t401-inj-ctor-distinct, settled
+    /// (krs/semantics/kore/texts/t401-inj-ctor-distinct/entry.toml:14-16):
+    ///
+    /// - (2), two injections from sources with no common lower sort
+    ///   ([`Self::injections_apart_by_sorts`]);
+    /// - (1), an application of a constructor production its scope selects, which carries no
+    ///   overload, against an injection into its result sort
+    ///   ([`crate::term::head::Apart::of_convention_injection`]).
+    ///
+    /// Where the injections' sources share a lower sort, (3), the images meet and the route
+    /// decides nothing. Each lift equals its side by its written axiom, so the sides are as
+    /// disjoint as the lifts. Only a written one way counts: `constructor{}()` states nothing of
+    /// a production that heads an overload axiom's left side, and `injective{}()` there is
+    /// kk:t493's reading, so neither is read here (k-rust-a8's ruling Q-O2 of 2026-12-04). A
+    /// written F3 beside the overload axioms may leave the text with no model
+    /// (kk:t836-written-facts-no-denotation (g)); that is the whole text's check, not this one.
+    fn written_lifts_apart(&self, pattern: &Term, subject: &Term) -> bool {
+        crate::term::head::SameApplication::of_stated_one_way(pattern, subject).is_some_and(
+            |same| {
+                same.pairs().any(|(left, right)| {
+                    self.injections_apart_by_sorts(left, right)
+                        || crate::term::head::Apart::of_convention_injection(left, right).is_some()
+                })
+            },
+        )
     }
 
     fn match_differing_injections(

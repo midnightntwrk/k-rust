@@ -1059,6 +1059,16 @@ impl HeadClash {
         Self { left, right }
     }
 
+    /// A clash between applications of two productions of one overload family whose lifts,
+    /// each through a written overload axiom, are applications of one production a written
+    /// sentence states one way, at a pair of arguments that kk:t401-inj-ctor-distinct (1) or
+    /// (2) holds apart: written sentences and a settled convention alone, so the clash holds in
+    /// every reading (k-rust-a8's ruling Q-O2 of 2026-12-04).
+    #[must_use]
+    pub(crate) fn written_lifts(left: Term, right: Term) -> Self {
+        Self { left, right }
+    }
+
     /// A clash between a residual macro or alias root and another root, in either order. A
     /// residual application's value is its unknown expansion, so the clash holds only because
     /// the executable boundary rejects such terms first (open question Q3 of the classifier's
