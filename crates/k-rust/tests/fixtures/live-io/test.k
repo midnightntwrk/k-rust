@@ -27,9 +27,6 @@ module LIVE-IO
                 <saved> $STDIN:String </saved>
                 <output stream="stdout"> .List </output>
 
-  syntax K ::= dead(K) [function]
-  rule dead(X) => X ensures false [simplification]
-
   rule <k> multi => #write(1, "first") ~> after-first ...</k>
   rule <k> after-first => #write(1, " second") ~> .K </k>
 
@@ -51,7 +48,7 @@ module LIVE-IO
   rule <k> stderr-only => #write(2, "stderr only") ~> .K </k>
   rule <k> empty-stdout => #write(1, "") ~> #write(2, "after empty stdout") ~> .K </k>
 
-  rule <k> rollback => dead(#write(1, "leaked")) </k>
+  rule <k> rollback => #write(1, "leaked") ~> .K </k> ensures false
   rule <k> rollback => #write(1, "retained") ~> .K </k>
 
   rule <k> branch => #write(1, "left") ~> .K </k>
