@@ -16453,18 +16453,23 @@ endmodule
     );
 }
 
-/// A ceil claim the definition writes of its own function, at a head no hook carries, is read
-/// as the definition's lemma (the gate passes it): `#Ceil(len(_)) => #Top` is true in every
-/// reading, since `len` has an applying equation at every integer and its recursion ends after
-/// `|X|` steps, so no point of kk:t13-fn-no-equation arises. A strict proof of
-/// `go(Y) => done(len(Y))` reads it and is proven with no reading taken. Without it k-rust does
-/// not decide `\ceil(len(Y))` at a symbolic `Y` (that needs induction), so the step's undefined
-/// part is not shown empty and the strict proof stops at `rule-blocks-with-undefined-result`.
-/// (This pin once used a ceil claim of `^Int`, which the gate withholds: see
+/// A ceil claim the definition writes of its own function, at a head no hook carries, is no
+/// sentence of its theory (kk:t217-simp-ens), and it passes only where an existing decider proves
+/// it (ruling a8 Q49, Q-M1). None proves `#Ceil(len(_)) => #Top` for a recursive `len`: it holds
+/// only because `len`'s equations cover every integer and its recursion ends after `|X|` steps,
+/// an induction no decider makes. So the gate withholds it, and a strict proof of
+/// `go(Y) => done(len(Y))` reads `\ceil(len(Y))` as without it: not decided at a symbolic `Y`,
+/// the step's undefined part is not shown empty, and the proof stops at
+/// `rule-blocks-with-undefined-result`, with the claim and without it alike. The cause contrast is
+/// the recursion: the same claim beside a `sign` whose equations' guards partition the integers
+/// and name no function is proven with no reading taken, by the equations' cover, which the claim
+/// only restates. (This pin once read the claim unvalidated, and before that used a ceil claim
+/// of `^Int`: see
 /// `kprove_proves_a_power_at_a_nonnegative_exponent_beside_a_withheld_ceil_claim_strictly`.)
 #[test]
-fn kprove_reads_a_definitions_own_ceil_equation_of_its_recursive_function_under_strict_readings() {
-    let source = |equation: &str| {
+fn kprove_withholds_a_definitions_unproved_ceil_claim_of_its_recursive_function_under_strict_readings()
+ {
+    let source = |head: &str, equations: &str, claim: &str| {
         format!(
             r#"
 module LEN
@@ -16472,21 +16477,40 @@ module LEN
   imports BOOL
   configuration <k> $PGM:Pgm </k>
   syntax Pgm ::= go(Int) | done(Int)
-  syntax Int ::= len(Int) [function]
-  rule len(X) => 0 requires X <=Int 0
-  rule len(X) => 1 +Int len(X -Int 1) requires X >Int 0
-  rule <k> go(Y) => done(len(Y)) </k>
-  {equation}
+  syntax Int ::= {head}(Int) [function]
+  {equations}
+  rule <k> go(Y) => done({head}(Y)) </k>
+  {claim}
 endmodule
 module LEN-SPEC
   imports LEN
-  claim [defined]: <k> go(Y) => done(len(Y)) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
+  claim [defined]: <k> go(Y) => done({head}(Y)) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
 endmodule
 "#
         )
     };
+    let recursive = "rule len(X) => 0 requires X <=Int 0
+  rule len(X) => 1 +Int len(X -Int 1) requires X >Int 0";
+    for claim in ["rule #Ceil(len(_:Int)) => #Top [simplification]", ""] {
+        let (verdicts, output) = claim_verdicts_with(
+            &source("len", recursive, claim),
+            "LEN",
+            "LEN-SPEC",
+            &["--strict-readings"],
+        );
+        assert_undecided(&verdicts, "defined", &output);
+        assert!(
+            output.contains("open(rule-blocks-with-undefined-result)"),
+            "{claim}: {output}"
+        );
+    }
     let (verdicts, output, readings) = claim_verdicts_and_readings(
-        &source("rule #Ceil(len(_:Int)) => #Top [simplification]"),
+        &source(
+            "sign",
+            "rule sign(X) => 0 requires X <=Int 0
+  rule sign(X) => 1 requires X >Int 0",
+            "rule #Ceil(sign(_:Int)) => #Top [simplification]",
+        ),
         "LEN",
         "LEN-SPEC",
         &["--strict-readings"],
@@ -16497,13 +16521,6 @@ endmodule
         "{output}"
     );
     assert!(readings.is_empty(), "{readings:?}");
-    let (verdicts, output) =
-        claim_verdicts_with(&source(""), "LEN", "LEN-SPEC", &["--strict-readings"]);
-    assert_undecided(&verdicts, "defined", &output);
-    assert!(
-        output.contains("open(rule-blocks-with-undefined-result)"),
-        "{output}"
-    );
 }
 
 const PARTIAL_HALF: &str = r#"

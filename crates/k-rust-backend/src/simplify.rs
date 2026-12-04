@@ -13642,14 +13642,14 @@ mod tests {
                         \ceil{SortS{}, Q}(f{}(X:SortS{})),
                         \and{Q}(\top{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-first"), simplification{}()]
+                ) [label{}("ceil-first")]
                 axiom{R, Q} \implies{R}(
                     \top{R}(),
                     \equals{Q, R}(
                         \ceil{SortS{}, Q}(f{}(X:SortS{})),
                         \and{Q}(\bottom{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-second"), simplification{}()]
+                ) [label{}("ceil-second")]
             endmodule []"#,
         )
         .expect("ceil definition should parse");
@@ -13824,7 +13824,7 @@ mod tests {
         let pad = ceil_equation(&axioms, "pad-ceil");
         assert!(matches!(
             crate::definedness::ceil_claim_gate(&axioms, &pad),
-            crate::definedness::CeilClaimGate::NotAHookedClaim
+            crate::definedness::CeilClaimGate::Axiom
         ));
         assert!(
             apply(&axioms, padded, std::slice::from_ref(&length_nonnegative)).is_some(),
@@ -14061,7 +14061,8 @@ mod tests {
     }
 
     /// `f`, `h`, and `partial` are partial functions; `\ceil(f(X))` rewrites to `X = "ok"`
-    /// unconditionally and `\ceil(h(X))` to `\top` when `X = "expected"`.
+    /// unconditionally and `\ceil(h(X))` to `\top` when `X = "expected"`. Both are axioms of the
+    /// text: a ceil claim at a head no hook carries is withheld (`definedness::ceil_claim_gate`).
     fn conditional_ceil_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -14079,7 +14080,7 @@ mod tests {
                             \top{Q}()
                         )
                     )
-                ) [label{}("ceil-f"), simplification{}()]
+                ) [label{}("ceil-f")]
                 axiom{R, Q} \implies{R}(
                     \and{R}(
                         \equals{SortS{}, R}(X:SortS{}, \dv{SortS{}}("expected")),
@@ -14089,7 +14090,7 @@ mod tests {
                         \ceil{SortS{}, Q}(h{}(X:SortS{})),
                         \and{Q}(\top{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-h"), simplification{}()]
+                ) [label{}("ceil-h")]
             endmodule []"#,
         )
         .expect("conditional ceil definition should parse");

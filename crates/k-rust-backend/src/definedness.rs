@@ -1102,8 +1102,8 @@ impl BackendDefinition {
     }
 
     /// Whether every site that applies ceil equations leaves the ceil equation `rule` unapplied:
-    /// a claim at a hooked head that no row of `builtin::HOST_HOOK_DOMAINS` decides
-    /// ([`ceil_claim_gate`]).
+    /// a claim at a hooked head that no row of `builtin::HOST_HOOK_DOMAINS` decides, or a claim
+    /// at a head no hook carries ([`ceil_claim_gate`]).
     #[must_use]
     pub fn ceil_claim_withheld(&self, rule: &RewriteRule) -> bool {
         ceil_claim_gate(self, rule).withheld()
@@ -4205,16 +4205,17 @@ fn ceil_equation_row(
 /// What a site that applies the ceil equation `rule` may read of it ([`ceil_claim_gate`]).
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum CeilClaimGate {
-    /// No claim at a hooked head: an axiom of the text (no `simplification`), or a claim at a
-    /// head no hook carries, read as the site reads any ceil equation.
-    NotAHookedClaim,
+    /// No claim: an axiom of the text (no `simplification`), read as the site reads any ceil
+    /// equation.
+    Axiom,
     /// k-rust's own ceil equation of `^Int` or `^%Int`: it states an open point's reading, read
     /// where the scope takes it (`builtin::ceil_equation_may_state`), never decided by a row.
     OpenPointReading,
     /// A claim at a hooked head that this row of `builtin::HOST_HOOK_DOMAINS` decides true
     /// ([`ceil_equation_row`]): applying it gives the row's condition, and rests on the row.
     DecidedBy(&'static crate::builtin::HookDomainRow),
-    /// A claim at a hooked head that no row decides: no sentence of the theory, so it is not
+    /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
+    /// carries every claim ([`ceil_claim_gate`]). No sentence of the theory, so it is not
     /// applied, and the definedness stays what the axioms and the rows state.
     Withheld,
 }
@@ -4236,9 +4237,21 @@ impl CeilClaimGate {
 /// `simplification` is a sentence and passes. The head is the written one: a collection term's
 /// is its concatenation symbol where it has a rest or several items, its element symbol at one
 /// item, its unit at none.
+///
+/// A claim at a head no hook carries passes only where an existing decider proves it (ruling a8
+/// Q49, Q-M1), and none does: no row speaks of such a head, and the simplification deciders
+/// ([`BackendDefinition::simplification_proved`]) read term and predicate simplifications, not
+/// ceil equations. The claim states which arguments the head's equations give a value at, a
+/// lemma about their models: `\ceil(len(X)) = \top` for a recursive `len` holds only where its
+/// equations cover every integer and its recursion ends, which needs an induction no decider
+/// makes (the walk's unfolding stops at a recursive head, [`unfolding_loop`]). So every such
+/// claim is withheld, and the sites read the head's equations and axioms as without it.
 pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule) -> CeilClaimGate {
-    if !rule.attributes.simplification || !written_head_hooked(definition, &rule.lhs) {
-        return CeilClaimGate::NotAHookedClaim;
+    if !rule.attributes.simplification {
+        return CeilClaimGate::Axiom;
+    }
+    if !written_head_hooked(definition, &rule.lhs) {
+        return CeilClaimGate::Withheld;
     }
     if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
         return CeilClaimGate::OpenPointReading;
@@ -6527,7 +6540,7 @@ mod tests {
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(\dv{SortBool{}}("true"), \dv{SortBool{}}("true")),
                     \equals{R, R}(\ceil{SortNat{}, R}(vr{}(X:SortNat{})), \bottom{R}())
-                ) [simplification{}(), label{}("ceil-vr"),
+                ) [label{}("ceil-vr"),
                    kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
             endmodule []"#;
         let definition = BackendDefinition::internalize(
@@ -6595,7 +6608,8 @@ mod tests {
 
     /// Two plain `value-production` heads, each with one conditional ceil equation stating its
     /// application undefined: `vp`'s under `#Top`, a predicate at Bool, `vq`'s under the term
-    /// `true`.
+    /// `true`. Axioms of the text: a ceil claim at a head no hook carries is withheld
+    /// (`ceil_claim_gate`).
     fn slot_read_ceil_text() -> BackendDefinition {
         let source = r#"[]
             module MAIN
@@ -6607,11 +6621,11 @@ mod tests {
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(\top{SortBool{}}(), \dv{SortBool{}}("true")),
                     \equals{R, R}(\ceil{SortNat{}, R}(vp{}(X:SortNat{})), \bottom{R}())
-                ) [simplification{}(), label{}("ceil-vp")]
+                ) [label{}("ceil-vp")]
                 axiom{R} \implies{R}(
                     \equals{SortBool{}, R}(\dv{SortBool{}}("true"), \dv{SortBool{}}("true")),
                     \equals{R, R}(\ceil{SortNat{}, R}(vq{}(X:SortNat{})), \bottom{R}())
-                ) [simplification{}(), label{}("ceil-vq")]
+                ) [label{}("ceil-vq")]
             endmodule []"#;
         BackendDefinition::internalize(
             &parse_definition(source).expect("definition should parse"),
@@ -6631,7 +6645,7 @@ mod tests {
                 r#"axiom{{R, Q}} \implies{{R}}(\top{{R}}(),
                     \equals{{Q, R}}(\ceil{{SortS{{}}, Q}}(partial{{}}(X:SortS{{}})),
                         \and{{Q}}({result}, \top{{Q}}())))
-                    [simplification{{}}(), label{{}}("ceil-partial")]"#
+                    [label{{}}("ceil-partial")]"#
             ));
             let subject = definition
                 .internalize_term(
@@ -6664,7 +6678,7 @@ mod tests {
             r#"axiom{{R, Q}} \implies{{R}}(\top{{R}}(),
                 \equals{{Q, R}}(\ceil{{SortS{{}}, Q}}({lhs}),
                     \and{{Q}}({result}, \top{{Q}}())))
-                [simplification{{}}(), label{{}}("ceil-equation"){attributes}]"#
+                [label{{}}("ceil-equation"){attributes}]"#
         ));
         let subject = definition
             .internalize_term(&parse_pattern(subject).unwrap(), &[])
@@ -8147,6 +8161,64 @@ mod tests {
                 );
             }
             assert!(definition.ceil_claim_row("min-ceil").is_none());
+        }
+    }
+
+    /// A ceil claim at a head no hook carries passes only where an existing decider proves it
+    /// (ruling a8 Q49, Q-M1), and none proves a ceil equation there (`ceil_claim_gate`):
+    /// `\ceil(pdiv(@I1, @I2)) = \ceil(@I1) ∧ \ceil(@I2)` carrying `simplification`, at a partial
+    /// `pdiv` the text gives no equation, is withheld, and the walk of `rp(X, Y) = pdiv(X, Y)`
+    /// does not apply it: `\ceil(pdiv(X, Y))` stays owed. The same sentence without
+    /// `simplification` is an axiom and passes the gate (the walk applies it; the decision is then
+    /// withheld as resting on an existence fact at an unhooked head, as before). A claim at a
+    /// hooked head that a row decides passes: `a_hooked_ceil_claim_is_decided_only_by_a_host_domain_row`.
+    #[test]
+    fn a_ceil_claim_at_an_unhooked_head_is_withheld() {
+        let partial = r"symbol pdiv{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]".to_owned();
+        let row = sorted_equation(
+            "rp",
+            "SortInt",
+            "SortInt",
+            r"\top{R}()",
+            "pdiv{}(X0:SortInt{}, Y0:SortInt{})",
+        );
+        for attributes in [", simplification{}()", ""] {
+            let ceil =
+                hooked_ceil_equation("pdiv", "SortInt", r"\top{Q0}()", "pdiv-ceil", attributes);
+            let source = HOOK_DOMAIN_TEXT
+                .replace("$EXTRA", &[partial.clone(), row.clone(), ceil].join("\n"));
+            let syntax = parse_definition(&source).expect("the claim's text parses");
+            let definition =
+                BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads");
+            let rule = ceil_claim(&definition, "pdiv-ceil");
+            let gate = ceil_claim_gate(&definition, &rule);
+            let rp = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == "rp")
+                })
+                .expect("rp's equation is loaded")
+                .clone();
+            let (cause, applied) = definition.equation_value_not_shown_with_applied(&rp);
+            if attributes.is_empty() {
+                assert!(matches!(gate, CeilClaimGate::Axiom), "{gate:?}");
+                assert!(applied.contains("pdiv-ceil"), "{applied:?}");
+                assert_eq!(
+                    cause,
+                    Some(ValueNotShown::UnhookedCeilEquation("pdiv-ceil".to_owned()))
+                );
+            } else {
+                assert!(gate.withheld(), "{gate:?}");
+                assert!(definition.ceil_claim_withheld(&rule));
+                assert!(!applied.contains("pdiv-ceil"), "{applied:?}");
+                assert!(
+                    matches!(&cause, Some(ValueNotShown::Owed(owed)) if !owed.is_empty()),
+                    "{cause:?}"
+                );
+            }
         }
     }
 
