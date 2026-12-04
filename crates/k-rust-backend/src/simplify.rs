@@ -333,6 +333,58 @@ pub struct ContradictedTotal {
     /// `\bottom` otherwise (`application` itself when the equation's own result is `\bottom`, and
     /// for a hook).
     pub undefined_term: Term,
+    /// The facts of the text that state the application exactly one value, the other half of
+    /// the contradiction: each alone, with the axiom, leaves the text no model there.
+    pub one_value: OneValueFacts,
+}
+
+/// Which facts of the text state that an application of a symbol has exactly one value, as a
+/// [`ContradictedTotal`] records them at its application. More than one may hold; each states
+/// the one value by itself, so each, with the axiom that gives the application no value,
+/// suffices for the contradiction.
+///
+/// They are read from the symbol's declaration and the text's written sentences at the
+/// application's instance, and ask nothing: a record is made only where a step concluded the one
+/// value (`is_total_application`, `claimed_one_value`), and that step asked the reading a
+/// fact rests on ([`Self::functional_axiom`]) and recorded it on the path.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OneValueFacts {
+    /// The symbol carries `function{}()` beside `total{}()`, which together state exactly one
+    /// value at every argument (kk:t465-total-with-function). Recorded whatever else the symbol
+    /// carries, its hook included: whether a hooked symbol's attributes state its value is the
+    /// reader's to decide, the record keeps the fact.
+    pub total_attribute: bool,
+    /// A written sentence `\exists V. V = f(X̄)` (form F1) states it at the application's
+    /// instance (introduction-to-matching-logic.tex:960-964;
+    /// `crate::term::StatedSymbolFacts::one_value_at`).
+    pub written_sentence: bool,
+    /// The one value rests on `functional{}()` alone, under the reading `functional-axiom` of
+    /// kk:t397-functional-attribute-alone, which the step that concluded it took and recorded.
+    pub functional_axiom: bool,
+}
+
+impl OneValueFacts {
+    /// The facts that state one value of `symbol`'s instance at `sort_arguments`.
+    fn of(symbol: &Symbol, sort_arguments: &[crate::term::Sort]) -> Self {
+        let attributes = &symbol.attributes;
+        Self {
+            total_attribute: attributes.total_declared_with_function(),
+            written_sentence: attributes.stated_facts().one_value_at(sort_arguments),
+            functional_axiom: attributes.one_value_rests_on_functional_axiom_at(sort_arguments),
+        }
+    }
+
+    /// The facts at `application`, an application of a symbol; none for any other term.
+    fn at(application: &Term) -> Self {
+        match application.kind() {
+            TermKind::Application {
+                symbol,
+                sort_arguments,
+                ..
+            } => Self::of(symbol, sort_arguments),
+            _ => Self::default(),
+        }
+    }
 }
 
 /// What a [`ContradictedTotal`] names as contradicting the `total` claim.
@@ -347,11 +399,34 @@ pub enum ContradictingAxiom {
 }
 
 impl ContradictedTotal {
-    /// The symbol whose `total` (or `functional`) attribute is contradicted.
+    /// The symbol whose `total` (or `functional`) attribute is contradicted: the application's,
+    /// or, for a set or map holding an element or key twice ([`Self::repeated_collection`]),
+    /// its concatenation symbol, of which the collection is an application.
     pub fn symbol(&self) -> &str {
         match self.application.kind() {
             TermKind::Application { symbol, .. } => symbol.name.as_ref(),
+            TermKind::Set { definition, .. } => definition.symbols.concat.as_ref(),
+            TermKind::Map { definition, .. } => definition.symbols.concat.as_ref(),
             _ => unreachable!("a contradicted total is recorded only for an application"),
+        }
+    }
+
+    /// Whether the contradicted claim of one value rests on `functional{}()` alone
+    /// (`SymbolAttributes::one_value_rests_on_functional_axiom_at` at the application's
+    /// instance): the claim is that attribute's under kk:t397-functional-attribute-alone's
+    /// reading `functional-axiom`, which the record holds under, and no `total` declaration
+    /// or written sentence makes it.
+    pub fn rests_on_functional_attribute(&self) -> bool {
+        rests_on_functional_attribute(&self.application)
+    }
+
+    /// Whether the contradicted symbol ([`Self::symbol`]) carries a hook: a set's or map's
+    /// concatenation always does ([`Self::repeated_collection`]). The equation route's symbol
+    /// may carry one too.
+    pub fn symbol_hooked(&self) -> bool {
+        match self.application.kind() {
+            TermKind::Application { symbol, .. } => symbol.attributes.hook.is_some(),
+            _ => true,
         }
     }
 
@@ -376,6 +451,7 @@ impl ContradictedTotal {
 
     fn new(application: Term, rule: &RewriteRule, undefined_term: Term) -> Box<Self> {
         Box::new(Self {
+            one_value: OneValueFacts::at(&application),
             application,
             rule_id: rule.attributes.unique_id.clone(),
             label: rule.attributes.label.clone(),
@@ -388,12 +464,48 @@ impl ContradictedTotal {
     /// The record of `hook` stating `application`, an application of a `total` symbol, undefined.
     fn hook(application: Term, hook: &str) -> Box<Self> {
         Box::new(Self {
+            one_value: OneValueFacts::at(&application),
             undefined_term: application.clone(),
             application,
             rule_id: format!("builtin:{hook}"),
             label: None,
             origin: None,
             axiom: ContradictingAxiom::Hook(hook.to_owned()),
+        })
+    }
+
+    /// The record of a set or map `collection` holding an element or key twice, where its
+    /// concatenation symbol has exactly one value at every argument by a fact of the text (its
+    /// `total` declaration or a written one-value sentence, [`is_total_application`]'s test).
+    ///
+    /// The collection is the concatenation of its items, so the repeat is an application of
+    /// the concatenation symbol whose two operands share an element or key. The symbol's hook
+    /// states that application empty (`root_builtin`: concatenation is defined only on disjoint
+    /// operands; kk:t35-set-concat-overlap, kk:t36-map-concat), and the text's fact states it
+    /// exactly one element: no subset of the carrier is both, at operands that are defined, and
+    /// the lineage notes the record only where they are (`Lineage::after_root`). Under any
+    /// bracketing of the items, the innermost concatenation that is empty has defined operands,
+    /// so the contradiction holds at an application every model has. `None` where the symbol
+    /// has no such fact, or no hook.
+    fn repeated_collection(definition: &BackendDefinition, collection: &Term) -> Option<Box<Self>> {
+        let concat = match collection.kind() {
+            TermKind::Set { definition, .. } => &definition.symbols.concat,
+            TermKind::Map { definition, .. } => &definition.symbols.concat,
+            _ => return None,
+        };
+        let symbol = definition.symbols().get(concat)?;
+        let one_value = symbol.attributes.is_computed()
+            && symbol.sort_variables.is_empty()
+            && symbol
+                .attributes
+                .has_one_value_at(crate::term::OneValue::Exactly, &[]);
+        let hook = symbol.attributes.hook.as_deref()?;
+        one_value.then(|| {
+            let mut record = Self::hook(collection.clone(), hook);
+            // A collection is no application term, so its concatenation symbol's facts are
+            // read here, at the symbol's only instance.
+            record.one_value = OneValueFacts::of(symbol, &[]);
+            record
         })
     }
 }
@@ -1313,7 +1425,7 @@ struct TermAssumptions<'a> {
 impl TermAssumptions<'_> {
     /// Whether nothing is assumed but `\top`: every known predicate is `\top` and the path
     /// condition replaces nothing. A bottom found under such assumptions is found from the
-    /// definition and the term alone (`crate::path_facts::note_contradicted_total`).
+    /// definition and the term alone (`crate::path_facts::note_contradicted_total_depending`).
     fn unconditional(&self) -> bool {
         self.predicates
             .iter()
@@ -5423,16 +5535,18 @@ fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
 /// standing writing (`builtin::ground_range_map`), directly or under an injection. A range map
 /// has no other term, so its writing is the value an observer hook reads, though it is never
 /// constructor-like (two writings may denote one map). An application whose hook meets such
-/// arguments and gives no value is uncomputed there, as on constructor-like arguments.
-fn read_as_value(argument: &Term) -> bool {
-    argument.attributes().constructor_like || standing_range_map(argument)
+/// arguments and gives no value is uncomputed there, as on constructor-like arguments. `sorts` is
+/// the graph of the definition the hooks read the argument in.
+fn read_as_value(argument: &Term, sorts: &SortGraph) -> bool {
+    argument.attributes().constructor_like || standing_range_map(argument, sorts)
 }
 
-/// A ground range map's standing writing, directly or under an injection.
-fn standing_range_map(term: &Term) -> bool {
+/// A ground range map's standing writing, directly or under an injection, as the hooks of the
+/// definition of `sorts` read it.
+fn standing_range_map(term: &Term, sorts: &SortGraph) -> bool {
     match term.kind() {
-        TermKind::Injection { term, .. } => crate::builtin::ground_range_map(term),
-        _ => crate::builtin::ground_range_map(term),
+        TermKind::Injection { term, .. } => crate::builtin::ground_range_map(term, Some(sorts)),
+        _ => crate::builtin::ground_range_map(term, Some(sorts)),
     }
 }
 
@@ -5440,23 +5554,25 @@ fn standing_range_map(term: &Term) -> bool {
 /// ground and built of such terms and range maps' standing writings through free constructors
 /// and injections (a range map inside a `K` sequence that `KEQUAL.eq` compares). Each part
 /// denotes one element in a model, so the term does too.
-fn read_as_concrete(term: &Term) -> bool {
+fn read_as_concrete(term: &Term, sorts: &SortGraph) -> bool {
     if term.attributes().concrete_after_normalization {
         return true;
     }
     if !term.attributes().variables.is_empty() {
         return false;
     }
-    if standing_range_map(term) {
+    if standing_range_map(term, sorts) {
         return true;
     }
     match term.kind() {
-        TermKind::Injection { term, .. } => read_as_concrete(term),
+        TermKind::Injection { term, .. } => read_as_concrete(term, sorts),
         TermKind::Application {
             symbol, arguments, ..
         } => {
             symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
-                && arguments.iter().all(read_as_concrete)
+                && arguments
+                    .iter()
+                    .all(|argument| read_as_concrete(argument, sorts))
         }
         _ => false,
     }
@@ -5495,10 +5611,16 @@ fn uncomputed_refusal(
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return Ok(None);
     };
-    if !arguments.iter().all(read_as_concrete) {
+    let sorts = definition.sort_graph();
+    if !arguments
+        .iter()
+        .all(|argument| read_as_concrete(argument, sorts))
+    {
         return Ok(None);
     }
-    let constructor_like = arguments.iter().all(read_as_value);
+    let constructor_like = arguments
+        .iter()
+        .all(|argument| read_as_value(argument, sorts));
     let outcome =
         match evaluate_builtin(term, definition)?.map_err(SimplificationError::of_builtin)? {
             BuiltinResult::NotApplicable => None,
@@ -8575,7 +8697,7 @@ impl Lineage {
     ) -> SimplifyResult<ControlFlow<Term, Term>> {
         // Where the root step's work begins: a record of the claim of a `total` application
         // the step applies an equation to asks what the work from here on depended on
-        // (`crate::path_facts::note_contradicted_total`).
+        // (`asked_claim`).
         let before_root = if self.checks {
             crate::path_facts::marker()
         } else {
@@ -8670,36 +8792,38 @@ impl Lineage {
             let (undefined, contradicted) = match children.undefined_term {
                 Some(term) => (Some(term), children.contradicted_total),
                 None => {
-                    if let Some(contradicted) = &hook_contradicted {
-                        // Observed here, as an equation's record is below.
-                        crate::path_facts::note_contradicted_total(
-                            contradicted,
-                            assumptions.unconditional(),
-                            before_root,
-                        );
-                    }
-                    (root.undefined_term, hook_contradicted)
+                    // Observed here, as an equation's record is below.
+                    let contradicted = match hook_contradicted {
+                        // An earlier step's stated claim is contradicted in every reading: it is
+                        // named below instead (`TotalStep::stated`).
+                        Some(contradicted)
+                            if contradicted.rests_on_functional_attribute()
+                                && TotalStep::stated(self.total_step.as_ref()) =>
+                        {
+                            None
+                        }
+                        Some(contradicted) => asked_claim(contradicted, before_root, assumptions)?,
+                        None => None,
+                    };
+                    (root.undefined_term, contradicted)
                 }
             };
             if let Some(undefined) = &undefined {
-                self.accumulated.contradicted_total = contradicted.or_else(|| {
-                    self.total_step.as_ref().map(|step| {
-                        let contradicted = ContradictedTotal::new(
+                self.accumulated.contradicted_total = match (contradicted, &self.total_step) {
+                    (Some(contradicted), _) => Some(contradicted),
+                    // Observed here, whatever becomes of this lineage's result: the paths whose
+                    // decisions rest on it carry the record (`crate::path_facts`).
+                    (None, Some(step)) => asked_claim(
+                        ContradictedTotal::new(
                             step.application.clone(),
                             &step.rule,
                             undefined.clone(),
-                        );
-                        // Observed here, whatever becomes of this lineage's result: the
-                        // paths whose decisions rest on it carry the record
-                        // (`crate::path_facts`).
-                        crate::path_facts::note_contradicted_total(
-                            &contradicted,
-                            assumptions.unconditional(),
-                            step.from,
-                        );
-                        contradicted
-                    })
-                });
+                        ),
+                        step.from,
+                        assumptions,
+                    )?,
+                    (None, None) => None,
+                };
             }
             self.accumulated.undefined_term = undefined;
         }
@@ -8710,7 +8834,7 @@ impl Lineage {
             && let Some(found) = &children.bottom
         {
             self.accumulated.bottom =
-                Some(found_bottom(found, self.total_step.as_ref(), assumptions));
+                Some(found_bottom(found, self.total_step.as_ref(), assumptions)?);
         }
         if let (Some(step), Some(mut before)) = (unspecified, before_step.take()) {
             // The step's own result carries no report, so the reports now are those of the
@@ -8742,7 +8866,7 @@ impl Lineage {
         if self.accumulated.undefined_term.is_none() && self.accumulated.bottom.is_none() {
             if let Some(found) = &root.bottom {
                 self.accumulated.bottom =
-                    Some(found_bottom(found, self.total_step.as_ref(), assumptions));
+                    Some(found_bottom(found, self.total_step.as_ref(), assumptions)?);
             } else if root_bottom {
                 self.accumulated.bottom = Some(found_root_bottom(
                     &children.term,
@@ -8750,7 +8874,7 @@ impl Lineage {
                     before_root,
                     self.total_step.as_ref(),
                     assumptions,
-                ));
+                )?);
             }
         }
         if self.checks && defined_before {
@@ -8762,9 +8886,16 @@ impl Lineage {
                 assumptions,
             );
         }
+        // The step is a candidate, its claim asked only where a record of it is made
+        // (`asked_claim`). One whose one value rests on `functional{}()` alone does not displace
+        // an earlier step whose claim is stated: `\bottom` found after both contradicts the
+        // earlier claim in every reading of kk:t397-functional-attribute-alone, so the record
+        // rests on none.
         if self.accumulated.undefined_term.is_none()
             && let Some(rule) = root_equation
-            && is_total_application(&children.term)
+            && may_claim_one_value(&children.term)
+            && !(rests_on_functional_attribute(&children.term)
+                && TotalStep::stated(self.total_step.as_ref()))
         {
             self.total_step = Some(TotalStep {
                 application: children.term.clone(),
@@ -8961,25 +9092,27 @@ impl Lineage {
 /// lineage was `\bottom`, that equation's result reached `found`: the claim is contradicted, as
 /// when the result reaches an undefined term, unless an inner equation's record already names
 /// `found`. Whether the record is ground is asked of the work from the step on and of the
-/// lineage's `assumptions` (`crate::path_facts::note_contradicted_total`).
+/// lineage's `assumptions`, before the step's claim is ([`asked_claim`]); where the work
+/// withholds the reading the claim rests on, nothing is named.
 #[inline(never)]
 fn found_bottom(
     found: &FoundBottom,
     total_step: Option<&TotalStep>,
     assumptions: &TermAssumptions<'_>,
-) -> Box<FoundBottom> {
+) -> SimplifyResult<Box<FoundBottom>> {
     let mut found = Box::new(found.clone());
     if found.named.is_empty()
         && let Some(step) = total_step
-    {
-        crate::path_facts::note_contradicted_total(
-            &ContradictedTotal::new(step.application.clone(), &step.rule, found.term.clone()),
-            assumptions.unconditional(),
+        && asked_claim(
+            ContradictedTotal::new(step.application.clone(), &step.rule, found.term.clone()),
             step.from,
-        );
+            assumptions,
+        )?
+        .is_some()
+    {
         found.named.push(step.application.clone());
     }
-    found
+    Ok(found)
 }
 
 /// The root step on `subject` gave a result with `\bottom` conjoined, nothing in the lineage
@@ -8989,7 +9122,14 @@ fn found_bottom(
 /// record names `subject` as the undefined term (for a refuted `ensures` the term the equation
 /// built is not undefined); otherwise the last `total` step's result reached it
 /// ([`found_bottom`]). The step's work began at `before_root`, and an `ensures` is refuted
-/// under the lineage's `assumptions`: the record's groundness is asked of both.
+/// under the lineage's `assumptions`: the record's groundness is asked of both, before the
+/// claim's own value count is ([`claimed_one_value`]), so that a reading the one value rests on
+/// is recorded on the path and the record holds under it.
+///
+/// Where that one value rests on `functional{}()` alone and the run stops at
+/// kk:t397-functional-attribute-alone (a strict run), the point is raised: under the reading
+/// `functional-axiom` the text has no model, under the other the application is only empty, so
+/// the end rests on the point, though the `\bottom` itself holds in every reading.
 #[inline(never)]
 fn found_root_bottom(
     subject: &Term,
@@ -8997,36 +9137,143 @@ fn found_root_bottom(
     before_root: crate::path_facts::Marker,
     total_step: Option<&TotalStep>,
     assumptions: &TermAssumptions<'_>,
-) -> Box<FoundBottom> {
+) -> SimplifyResult<Box<FoundBottom>> {
     let found = FoundBottom {
         term: subject.clone(),
         named: Vec::new(),
     };
-    match equation {
-        Some(rule) if is_total_application(subject) => {
-            crate::path_facts::note_contradicted_total(
-                &ContradictedTotal::new(subject.clone(), rule, subject.clone()),
-                assumptions.unconditional(),
-                before_root,
-            );
-            Box::new(FoundBottom {
-                named: vec![subject.clone()],
-                ..found
-            })
+    let Some(rule) = equation else {
+        return found_bottom(&found, total_step, assumptions);
+    };
+    // An earlier step's stated claim is contradicted in every reading, and is named instead
+    // (`TotalStep::stated`).
+    if rests_on_functional_attribute(subject) && TotalStep::stated(total_step) {
+        return found_bottom(&found, total_step, assumptions);
+    }
+    let depends = crate::path_facts::depends_since(before_root);
+    if !claimed_one_value(subject)? {
+        return found_bottom(&found, total_step, assumptions);
+    }
+    crate::path_facts::note_contradicted_total_depending(
+        &ContradictedTotal::new(subject.clone(), rule, subject.clone()),
+        assumptions.unconditional(),
+        depends,
+    );
+    Ok(Box::new(FoundBottom {
+        named: vec![subject.clone()],
+        ..found
+    }))
+}
+
+/// A candidate record of a claim of one value found contradicted: a root step's hook stated
+/// `contradicted.application` empty at defined arguments ([`may_claim_one_value`]), the result
+/// of an equation a lineage applied to it ([`TotalStep`]) reached `\bottom`, or a set or map
+/// holds an element or key twice against a written one-value sentence of its concatenation
+/// ([`ContradictedTotal::repeated_collection`]). What the work from `from` depended on is read
+/// first, then the application's claim is asked ([`claimed_one_value`]), so that a reading the
+/// one value rests on is recorded on the path and the record holds under it, as at
+/// [`found_root_bottom`]. The record is noted and kept where the claim is made, and dropped
+/// where the work withholds the reading: then the `\bottom` contradicts no claim.
+fn asked_claim(
+    contradicted: Box<ContradictedTotal>,
+    from: crate::path_facts::Marker,
+    assumptions: &TermAssumptions<'_>,
+) -> SimplifyResult<Option<Box<ContradictedTotal>>> {
+    // Read only where a note would be kept (`note_contradicted_total_depending`).
+    let depends = crate::path_facts::checking_claims() && crate::path_facts::depends_since(from);
+    if matches!(
+        contradicted.application.kind(),
+        TermKind::Application { .. }
+    ) && !claimed_one_value(&contradicted.application)?
+    {
+        return Ok(None);
+    }
+    crate::path_facts::note_contradicted_total_depending(
+        &contradicted,
+        assumptions.unconditional(),
+        depends,
+    );
+    Ok(Some(contradicted))
+}
+
+/// Whether `term` is an application of a computed symbol whose attributes or written sentences
+/// state exactly one value at its instance, or whose one value rests on `functional{}()` alone
+/// (`builtin::Totality::of`), asking no reading: where a step finds such an application empty,
+/// its record is a candidate, whose claim [`claimed_one_value`] asks once the step's dependence
+/// is read.
+fn may_claim_one_value(term: &Term) -> bool {
+    matches!(
+        term.kind(),
+        TermKind::Application { symbol, sort_arguments, .. }
+            if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
+                != crate::builtin::Totality::Stated(false)
+    )
+}
+
+/// Whether `term` is an application whose one value rests on `functional{}()` alone at its
+/// instance (`builtin::Totality::RestsOnFunctionalAttribute`), asking no reading.
+fn rests_on_functional_attribute(term: &Term) -> bool {
+    matches!(
+        term.kind(),
+        TermKind::Application { symbol, sort_arguments, .. }
+            if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
+                == crate::builtin::Totality::RestsOnFunctionalAttribute
+    )
+}
+
+/// [`is_total_application`], where a step finds the application's own value empty: where the
+/// one value rests on `functional{}()` alone (kk:t397-functional-attribute-alone) and the run
+/// stops at that point (`open_point::functional_axiom_answer`), the point is raised rather than
+/// answered no, since a stop recorded inside work that refutes would be withdrawn
+/// (`open_point::polled`) and leave the end's kind decided silently.
+fn claimed_one_value(term: &Term) -> SimplifyResult<bool> {
+    let TermKind::Application {
+        symbol,
+        sort_arguments,
+        ..
+    } = term.kind()
+    else {
+        return Ok(false);
+    };
+    if !symbol.attributes.is_computed()
+        || !symbol
+            .attributes
+            .one_value_rests_on_functional_axiom_at(sort_arguments)
+    {
+        return Ok(is_total_application(term));
+    }
+    match crate::open_point::functional_axiom_answer() {
+        crate::open_point::Answer::Read => Ok(true),
+        crate::open_point::Answer::Withhold => Ok(false),
+        crate::open_point::Answer::Open => Err(SimplificationError::OpenPoint {
+            points: crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into(),
+            term: term.clone(),
         }
-        _ => found_bottom(&found, total_step, assumptions),
+        .into()),
     }
 }
 
-/// The last equation a lineage applied to an application of a `total` symbol, before any
-/// undefined term appeared, and the point at which that step's work began, just before the
-/// equation was selected: a record of the claim asks what the work from there on depended on
-/// (`crate::path_facts::note_contradicted_total`).
+/// The last equation a lineage applied to an application of a `total` symbol (or one whose one
+/// value rests on `functional{}()` alone, [`may_claim_one_value`], unless such a step would
+/// displace one whose claim is stated), before any undefined term appeared, and the point at
+/// which that step's work began, just before the equation was selected: a record of the claim
+/// asks what the work from there on depended on, then the claim itself ([`asked_claim`]).
 #[derive(Clone)]
 struct TotalStep {
     application: Term,
     rule: Arc<RewriteRule>,
     from: crate::path_facts::Marker,
+}
+
+impl TotalStep {
+    /// Whether `step` is a step whose claim of one value is stated (a `total` declaration or a
+    /// written sentence), not resting on `functional{}()` alone. `\bottom` found after it
+    /// contradicts that claim in every reading of kk:t397-functional-attribute-alone, so an
+    /// inner application whose one value rests on that reading is not named in its place: the
+    /// record then rests on no reading.
+    fn stated(step: Option<&Self>) -> bool {
+        step.is_some_and(|step| !rests_on_functional_attribute(&step.application))
+    }
 }
 
 /// An application a lineage applied an equation to, before anything in the lineage was
@@ -10506,8 +10753,13 @@ fn root_builtin(
                 }
             }
         }
+        let mut simplification = Simplification::repeated_collection(term);
+        // The concatenation's one value, stated by the text, against the hook's no value here:
+        // noted, or not, by the lineage that took the step, as a hook's record is below.
+        simplification.contradicted_total =
+            ContradictedTotal::repeated_collection(definition, term);
         return Ok(ControlFlow::Break((
-            Simplification::repeated_collection(term),
+            simplification,
             RootStep::Other,
             None,
             None,
@@ -10550,10 +10802,12 @@ fn root_builtin(
             // declared `total`: two axioms of the definition contradict each other here
             // (`ContradictingAxiom::Hook`). An `Undescribed` `\bottom` never reaches a `total`
             // symbol (`builtin::evaluate_declared` leaves it unevaluated), nor does a reading's
-            // no value, which the declaration excludes.
+            // no value, which the declaration excludes. Where the one value rests on
+            // `functional{}()` alone the record is a candidate: the lineage asks the reading
+            // after reading what the step's work depended on (`asked_claim`).
             let stated_at_total = builtin
                 == BuiltinResult::Bottom(crate::builtin::Undefinedness::Stated)
-                && is_total_application(term);
+                && may_claim_one_value(term);
             let outcome = match builtin {
                 BuiltinResult::Value(result) => HookOutcome::Value(result),
                 BuiltinResult::Bottom(_) => HookOutcome::Bottom,
@@ -10898,7 +11152,10 @@ fn root_unrewritten(
         // A range map's standing writing is read as a value here, as a constructor-like
         // argument is (`read_as_value`): an observer that meets one and gives no value is
         // uncomputed, not a symbolic description.
-        if arguments.iter().all(read_as_value) {
+        if arguments
+            .iter()
+            .all(|argument| read_as_value(argument, definition.sort_graph()))
+        {
             let has_equations = has_equations(definition, term);
             // The backend does not compute the application, which stays as that unevaluated
             // application, with a warning: a value the definition leaves open (no implementation
@@ -10927,13 +11184,20 @@ fn root_unrewritten(
                 // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
                 // the application's definedness unknown (`defined: false`), which is that
                 // argument's and no gap of the hook. Nor is an outcome at a parameter the run
-                // answered by a reading ([`read_at_a_point`]), whatever its definedness. An
+                // answered by a reading ([`read_at_a_point`]), whatever its definedness, nor one
+                // held at a silence of the text with no reading (`at_a_silence`), which denotes
+                // what the application denotes in each model and leaves nothing to compute. An
                 // outcome whose definedness is unknown even at defined arguments, at no parameter
                 // or at one left undecided, is still warned.
-                Some(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: true,
-                    ..
-                }) => None,
+                Some(
+                    UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        ..
+                    }
+                    | UnsupportedHookReason::Unspecified {
+                        at_a_silence: true, ..
+                    },
+                ) => None,
                 Some(reason) if read_at_a_point(&reason) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
@@ -10964,6 +11228,9 @@ fn root_unrewritten(
                 reason,
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
+                    ..
+                } | UnsupportedHookReason::Unspecified {
+                    at_a_silence: true,
                     ..
                 }
             )

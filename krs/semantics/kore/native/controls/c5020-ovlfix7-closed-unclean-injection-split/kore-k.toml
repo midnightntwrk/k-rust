@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5020-ovlfix7-closed-unclean-injection-split.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: the two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X),
+#   Int and Key below Exp, closed under meets (the meet of g's and p's argument sorts is Int, p's own);
+#   constants one of Int, key of Key, c and done of Exp; a function symbol f of Exp with the one written
+#   equation f() = p(one()); one-value sentences of one, key, c, done, g and p written (\exists V. V = h(K),
+#   so each application is one element); the harness top and fin; and the rewrite axiom
+#   r: top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())).
+#   The written text alone decides nothing of p(i) against inj{Int,Exp}(one()): no written sentence equates
+#   or separates a p-term and an injected integer. f occurs in one sentence only, f() = p(one()), which
+#   gives f's value and says nothing of any other symbol: from any model of the other sentences, the
+#   interpretation that adds f as p(one())'s element is a model of all of them, and every model of all of
+#   them is one of the others with f so. So the equation is conservative, and the theory's models under
+#   any reading are those of the text without it, f added.
+#   The point. p is the least member, so no overload more specific than p covers any of its arguments;
+#   Int is below Exp and Exp is not below Int. The policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal, the family {g, p} being closed under meets. Under
+#   kk:t407-overload-uncovered's reading overload-equal, p(x) shares no element with inj{Int,Exp}(v) at
+#   every x and v. The text keeps a model under it: Int = {1}, Key = {k}, Exp the terms built from c,
+#   done, inj(1), inj(k), g and p with g(inj(1)) identified with p(1) (the overload axiom), each other two
+#   terms different, f = p(1), Top free over Exp with fin; every written sentence holds, and p(1) is no
+#   injected integer. So under the default the pick holds in every model, r does not apply to the start
+#   (top is one way by its written sentence, and p(X) is apart from inj{Int,Exp}(one())), no other rewrite
+#   axiom applies, and the start is the one final. Under overload-equal-covered-only nothing is stated of p
+#   against the injection: whether p(i) is inj{Int,Exp}(one())'s element is a fact the theory leaves
+#   open, kk:t423-unstated-fact-conditional-end's kind, and the end is the finals list conditioned on it.
+#   So the strict end is open on kk:t407-overload-uncovered, and the default end is the start.
+#   What kore.k reached before OVLFIX7 (main at 4951553644, kore.k's own, krust 75ce2b3a34): the
+#   conditioned finals list, fin under \ceil(top(inj(one())) and \exists X. top(p(X))) and the start under
+#   its negation. f's equation puts p in a read sentence, so the family is not clean, and rule
+#   [t407-overload-equal-injection] does not read the pair apart; apartAt asked apartWhy, which answered
+#   the unstated fact's ticket (the injection carries no constructor{}(), so the outside pair's undecided
+#   test did not take it), and section 5b split on it, no unread sentence bearing (f's equation is read).
+#   That is the end of the other pick, given in default mode: a value the default does not give. Since
+#   OVLFIX7 the injection pair at a closed family that is not clean answers KK-OVL-UNCOVERED (rule
+#   [t407-overload-equal-injection-unclean]), as the outside pair does: whether the written sentences leave
+#   the pick a model kore.k does not decide, so a ticket, no value. The mutant
+#   ovlfix7-injection-unclean-unstated (MUTATIONS.toml) restores the unstated fact and answers the
+#   conditioned list here, a kill by value.
+
+[inputs]
+DEF = { "$file" = "c5020-ovlfix7-closed-unclean-injection-split.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5020-OVLFIX7-CLOSED-UNCLEAN-INJECTION-SPLIT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

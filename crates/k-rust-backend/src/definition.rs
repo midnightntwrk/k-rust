@@ -1593,6 +1593,12 @@ fn load_readings(
                 })
         })
     });
+    // TODO(OVLREC-4924 a): a default run lists this reading before its first step
+    // (`open_point::take_load_readings`), so a run that takes no step through an overload
+    // equation at covered arguments still records it (native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned, whose answer rests on kk:t407 at uncovered
+    // arguments only, and whose overload equation is written). Recording it only where a run's
+    // work rests on it is ticket krust-load-claims-carry-readings.
     if covered_constructor_overload {
         readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
     }
@@ -1671,6 +1677,12 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// no-confusion axioms (axiom attribute `constructor{}()`), which state that a sort's elements
 /// are among its constructors' terms or that two terms are apart, never that two are equal.
 ///
+/// A no-junk states no equality only where its generators are complete (KCore's ruling,
+/// 2026-12-04, OVLCLEAN-5): every term of the sort is then one of its alternatives' already.
+/// Where a generator is left out, a member or a symbol whose terms may be members' terms, the
+/// sentence equates each of its terms with a listed generator's: the caller reads that
+/// (`incomplete_no_junk`) and makes unclean every family with a member at the sort or below.
+///
 /// Any other axiom that holds an `\equals` or an `\in` can state a positive equality or
 /// membership between terms. It makes unclean the family of every member it applies where the
 /// application can be a side of what the axiom claims, and, where a side of its equation
@@ -1680,21 +1692,28 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
-/// memberships and requires clause of kompile's equation), which only conditions the claim;
+/// memberships and requires clause of kompile's equation), which only conditions the claim,
+/// except a membership `X \in P` where the claim reaches `X`, which there claims of `P`'s term;
 /// and the arguments of a symbol `opaque` holds of, one injective in no reading: neither a
 /// constructor, an injection or a member, nor declaring `injective{}()` (a declared function,
-/// an anywhere production without it). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
+/// an anywhere production without it), nor stated one way by a written sentence (form F3). `f(g(Y)) = t` gives `f` a value at `g(Y)`; where `f` is
 /// injective in no reading, no equation of `f`'s terms, nor two of them together, equates its
 /// arguments with anything (equalities pass up a congruence, never down; two equations of `f`
 /// at one argument equate their sides, which are read). Below a symbol that may be injective a
 /// member is counted: `top(g(Y)) = top(c())` equates `g(Y)` with `c()` through `top`'s no
 /// confusion.
+///
+/// A left inverse (`left_inverse`, [`left_inverse_equation`]) is the exception to the bare
+/// variable side: its right side ranges over the members' terms, but the sentence only gives its
+/// head a value at each argument, the one the argument determines, and states no equality of two
+/// members' terms.
 fn overload_unclean_by(
     pattern: &kore::Pattern,
     attributes: &kore::Attributes,
     member_family: &dyn Fn(&str) -> Option<u32>,
     opaque: &dyn Fn(&str) -> bool,
     members_below: &dyn Fn(&kore::Sort) -> Vec<u32>,
+    left_inverse: bool,
     unclean: &mut BTreeSet<u32>,
 ) {
     if attributes.has(KoreAttribute::SymbolOverload)
@@ -1724,7 +1743,12 @@ fn overload_unclean_by(
         unclean.extend(member_family(symbol));
     });
     if let Some((left, right)) = stated_equation(pattern) {
-        for side in [left, right] {
+        let sides: &[&kore::Pattern] = if left_inverse {
+            &[left]
+        } else {
+            &[left, right]
+        };
+        for &side in sides {
             let side = match side {
                 kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
                 _ => side,
@@ -1736,6 +1760,216 @@ fn overload_unclean_by(
     }
 }
 
+/// Whether the axiom `pattern` gives its head only a left inverse's values (KCore's ruling,
+/// 2026-12-04, OVLCLEAN-4): an equation `f(X1, ..., Xn) = K` ([`stated_equation`], kompile's
+/// ensures conjunct `\and(K, \top)` read as `K`) whose arguments are element variables, whose
+/// right side is an element variable `K` the arguments determine through the memberships of its
+/// premises, and whose head `f` is no overload member and is applied by no other sentence the
+/// clean check counts but its exact domain ([`LeftInverse::exact_domain`]); the caller tests
+/// that, from the returned [`LeftInverse`]. kompile's projection equation
+/// `\implies(X0 \in kseq(inj{S,KItem}(K), dotk), project:S(X0) = K)` is one (for `S` `KItem`
+/// kompile writes `kseq(K, dotk)`, with no injection).
+///
+/// Such a sentence states an equality of two members' terms only where two of its instances, or
+/// an instance and one of another sentence applying `f`, agree on `f`'s arguments while their
+/// right sides differ. With no other sentence applying `f`, only two instances of this one can.
+/// The arguments are variables, each one element, so two instances agree on them only at equal
+/// elements. A premise `Xi \in P` with `Xi` determined determines each variable of `P` reached
+/// through symbols injective in every reading (`injective`): two instances at one `Xi` have `P`
+/// and `P'` share that element, and an injective symbol's applications share an element only
+/// where their arguments do, down to the variable, which is one element. So two instances that
+/// agree on the arguments agree on `K`, and the sentence states only `f`'s value there: every
+/// model of the other sentences gives `f` those values and keeps its members' terms as they are.
+/// A requires clause beside the memberships only drops instances. This holds whatever `f`'s own
+/// attributes are; `f` applied elsewhere, a non-variable argument, or `K` reached through a symbol
+/// that may be non-injective (a function, an overload member, a constructor some equation heads)
+/// is no left inverse here, and its bare variable side counts.
+fn left_inverse_equation<'p>(
+    pattern: &'p kore::Pattern,
+    member_family: &dyn Fn(&str) -> Option<u32>,
+    injective: &dyn Fn(&kore::Symbol) -> bool,
+) -> Option<LeftInverse<'p>> {
+    fn element(pattern: &kore::Pattern) -> Option<&kore::Variable> {
+        match pattern {
+            kore::Pattern::Variable(variable) if variable.kind == kore::VariableKind::Element => {
+                Some(variable)
+            }
+            _ => None,
+        }
+    }
+    fn determined<'p>(
+        pattern: &'p kore::Pattern,
+        injective: &dyn Fn(&kore::Symbol) -> bool,
+        found: &mut BTreeSet<&'p kore::Variable>,
+    ) {
+        match pattern {
+            kore::Pattern::Variable(_) => found.extend(element(pattern)),
+            kore::Pattern::Application { symbol, arguments } if injective(symbol) => {
+                for argument in arguments {
+                    determined(argument, injective, found);
+                }
+            }
+            _ => {}
+        }
+    }
+    let Some((
+        kore::Pattern::Application {
+            symbol: head,
+            arguments,
+        },
+        right,
+    )) = stated_equation(pattern)
+    else {
+        return None;
+    };
+    if member_family(&head.name).is_some() {
+        return None;
+    }
+    let right = match right {
+        kore::Pattern::And { arguments, .. }
+            if arguments.len() == 2 && matches!(arguments[1], kore::Pattern::Top { .. }) =>
+        {
+            &arguments[0]
+        }
+        other => other,
+    };
+    let value = element(right)?;
+    let mut known = BTreeSet::new();
+    for argument in arguments {
+        known.insert(element(argument)?);
+    }
+    let mut premises = Vec::new();
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    loop {
+        match body {
+            kore::Pattern::Implies { left, right, .. } => {
+                premise_memberships(left, &mut premises);
+                body = right.as_ref();
+            }
+            kore::Pattern::And { arguments, .. } if !arguments.is_empty() => body = &arguments[0],
+            _ => break,
+        }
+    }
+    loop {
+        let before = known.len();
+        for (variable, pattern) in &premises {
+            if known.contains(variable) {
+                determined(pattern, injective, &mut known);
+            }
+        }
+        if known.len() == before {
+            break;
+        }
+    }
+    known.contains(value).then(|| LeftInverse {
+        head: head.name.as_str(),
+        image: match (arguments.as_slice(), premises.as_slice()) {
+            ([kore::Pattern::Variable(argument)], [(variable, image)]) if argument == *variable => {
+                Some(*image)
+            }
+            _ => None,
+        },
+        value,
+    })
+}
+
+/// A sentence [`left_inverse_equation`] reads as a left inverse.
+struct LeftInverse<'p> {
+    /// The symbol it gives values to.
+    head: &'p str,
+    /// Where the head is unary and the premise's one membership binds its argument: the pattern
+    /// the argument is a member of, `P` in `X0 \in P`.
+    image: Option<&'p kore::Pattern>,
+    /// The right side's variable.
+    value: &'p kore::Variable,
+}
+
+impl LeftInverse<'_> {
+    /// Whether the axiom `pattern` states the inverse's exact domain: under no premise,
+    /// `\ceil(f(I)) = \exists K. I = P`, with `f` the head, `I` an element variable, and `K` and
+    /// `P` the inverse's value variable and image, written alike. k-rust's kompile writes it
+    /// beside a projection equation (`selector-domain`). The domain is exactly the image, so the
+    /// inverse defined on the image and nowhere else satisfies both sentences in every model of
+    /// the others, which keeps the members' terms as they are: the two state no equality of two
+    /// members' terms. A narrower domain would (with the forward equation at a member's term
+    /// outside it, that term must be one in it), so any other form counts against the inverse.
+    fn exact_domain(&self, pattern: &kore::Pattern) -> bool {
+        let Some(image) = self.image else {
+            return false;
+        };
+        let mut body = pattern;
+        while let kore::Pattern::Forall { body: inner, .. } = body {
+            body = inner;
+        }
+        if let kore::Pattern::Implies { left, right, .. } = body
+            && matches!(left.as_ref(), kore::Pattern::Top { .. })
+        {
+            body = right;
+        }
+        let kore::Pattern::Equals { left, right, .. } = body else {
+            return false;
+        };
+        let (
+            kore::Pattern::Ceil { argument, .. },
+            kore::Pattern::Exists {
+                variable,
+                body: domain,
+                ..
+            },
+        ) = (left.as_ref(), right.as_ref())
+        else {
+            return false;
+        };
+        let (
+            kore::Pattern::Application { symbol, arguments },
+            kore::Pattern::Equals {
+                left: input,
+                right: member,
+                ..
+            },
+        ) = (argument.as_ref(), domain.as_ref())
+        else {
+            return false;
+        };
+        symbol.name == self.head
+            && matches!(
+                arguments.as_slice(),
+                [kore::Pattern::Variable(argument)]
+                    if argument.kind == kore::VariableKind::Element
+                        && argument != self.value
+                        && matches!(input.as_ref(), kore::Pattern::Variable(input) if input == argument)
+            )
+            && variable.as_ref() == self.value
+            && member.as_ref() == image
+    }
+}
+
+/// The memberships `X \in P` of `premise`, an `\implies`'s premise read as a conjunction, whose
+/// left side `X` is an element variable: each as `(X, P)`.
+fn premise_memberships<'p>(
+    premise: &'p kore::Pattern,
+    found: &mut Vec<(&'p kore::Variable, &'p kore::Pattern)>,
+) {
+    match premise {
+        kore::Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                premise_memberships(argument, found);
+            }
+        }
+        kore::Pattern::In { left, right, .. } => {
+            if let kore::Pattern::Variable(variable) = left.as_ref()
+                && variable.kind == kore::VariableKind::Element
+            {
+                found.push((variable, right));
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Visit the name of every symbol `body` (an axiom's pattern below its `\forall` prefix) applies
 /// where the application can be a side of what the axiom claims ([`overload_unclean_by`]): along
 /// the spine [`stated_equation`] reads, the premise of an `\implies` is passed over, every
@@ -1743,42 +1977,80 @@ fn overload_unclean_by(
 /// are read whole; off that spine, everything is read. Reading a pattern whole visits each
 /// application but descends into no argument of a symbol `opaque` holds of: one injective in
 /// no reading, below which an equality of the application states none of its arguments.
+///
+/// A premise's membership `X \in P` ([`premise_memberships`]) is not passed over where the whole
+/// read reaches `X`: `X` is one element, `P`'s, so the claim at `X` is the claim at `P`, and `P`
+/// is read whole there too (and so on through the variables `P`'s own read reaches). Below a
+/// symbol injective in some reading, `X0 \in p(Y) -> f(X0) = c()` is `f(p(Y)) = c()`, which with
+/// `f` injective equates `p(Y)` with `c()` (and `p(1)` with `p(2)`); below an opaque one `X` is
+/// never reached.
 fn claimed_applications(
     body: &kore::Pattern,
     opaque: &dyn Fn(&str) -> bool,
     visit: &mut dyn FnMut(&str),
 ) {
-    let whole = |pattern: &kore::Pattern, visit: &mut dyn FnMut(&str)| {
+    fn whole<'p>(
+        pattern: &'p kore::Pattern,
+        bound: &[(&'p kore::Variable, &'p kore::Pattern)],
+        read: &mut BTreeSet<&'p kore::Variable>,
+        opaque: &dyn Fn(&str) -> bool,
+        visit: &mut dyn FnMut(&str),
+    ) {
         let mut work = vec![pattern];
         while let Some(node) = work.pop() {
-            if let kore::Pattern::Application { symbol, .. }
-            | kore::Pattern::AssociativeApplication { symbol, .. } = node
-            {
-                visit(symbol.name.as_str());
-                if opaque(symbol.name.as_str()) {
-                    continue;
+            match node {
+                kore::Pattern::Application { symbol, .. }
+                | kore::Pattern::AssociativeApplication { symbol, .. } => {
+                    visit(symbol.name.as_str());
+                    if opaque(symbol.name.as_str()) {
+                        continue;
+                    }
                 }
+                kore::Pattern::Variable(variable) if read.insert(variable) => {
+                    work.extend(
+                        bound
+                            .iter()
+                            .filter(|(member, _)| *member == variable)
+                            .map(|(_, membership)| *membership),
+                    );
+                }
+                _ => {}
             }
             work.extend(k_rust_kore::kore::walk::children(node));
         }
-    };
+    }
+    let mut bound = Vec::new();
+    let mut spine = body;
+    loop {
+        match spine {
+            kore::Pattern::Implies { left, right, .. } => {
+                premise_memberships(left, &mut bound);
+                spine = right.as_ref();
+            }
+            kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
+                spine = &arguments[0];
+            }
+            _ => break,
+        }
+    }
+    let mut read = BTreeSet::new();
     let mut body = body;
     loop {
         match body {
             kore::Pattern::Implies { right, .. } => body = right.as_ref(),
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
                 for conjunct in &arguments[1..] {
-                    whole(conjunct, visit);
+                    whole(conjunct, &bound, &mut read, opaque, visit);
                 }
                 body = &arguments[0];
             }
             kore::Pattern::Equals { left, right, .. } => {
-                whole(right, visit);
-                whole(left, visit);
+                whole(right, &bound, &mut read, opaque, visit);
+                whole(left, &bound, &mut read, opaque, visit);
                 return;
             }
             other => {
-                whole(other, visit);
+                whole(other, &bound, &mut read, opaque, visit);
                 return;
             }
         }
@@ -4785,6 +5057,7 @@ impl BackendDefinition {
         resolve_unnamed_units(unnamed_units, &mut sorts, &symbols);
         attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
+        attach_array_constructor(&sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -4958,7 +5231,9 @@ impl BackendDefinition {
                 &axiom.pattern,
                 &axiom.attributes,
             ) {
-                next_axioms.push(sides.map_err(DefinitionError::Axiom)?);
+                next_axioms.push(
+                    sides.map_err(|error| DefinitionError::Axiom(error.at_sentence(&sentence)))?,
+                );
                 continue;
             }
             if let Some(classified) = classify_axiom(
@@ -4967,7 +5242,7 @@ impl BackendDefinition {
                 &axiom.pattern,
                 &axiom.attributes,
             )
-            .map_err(DefinitionError::Axiom)?
+            .map_err(|error| DefinitionError::Axiom(error.at_sentence(&sentence)))?
             {
                 rule_axioms.push((classified, sentence));
             }
@@ -4980,6 +5255,9 @@ impl BackendDefinition {
                 sort_graph
                     .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
             }
+        }
+        if sort_injection_declarations(ordered) > 1 {
+            sort_graph.mark_several_sort_injections();
         }
         reject_collection_hook_misfits(ordered, &sorts, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
@@ -5132,8 +5410,12 @@ impl BackendDefinition {
             overloads.family_index(&name).is_none()
                 && symbols.get(&name).is_some_and(|symbol| {
                     let attributes = &symbol.attributes;
-                    // `declares_constructor` holds of a `sortInjection{}()` declaration too.
-                    !attributes.declares_constructor() && !attributes.declares_injective()
+                    // `declares_constructor` holds of a `sortInjection{}()` declaration too. A
+                    // symbol a written sentence states one way (form F3) is injective in every
+                    // model.
+                    !attributes.declares_constructor()
+                        && !attributes.declares_injective()
+                        && !attributes.stated_facts().one_way()
                 })
         };
         let members_below = |sort: &kore::Sort| match closed_kore_sort(sort) {
@@ -5157,6 +5439,12 @@ impl BackendDefinition {
             .filter(|(_, symbol)| !symbol.attributes.algebraic_axioms().is_empty())
             .filter_map(|(name, _)| overloads.family_index(name))
             .collect::<BTreeSet<_>>();
+        // The axioms the clean check reads, read once `equated` is complete (which symbols are
+        // injective in every reading rests on it), and for each symbol the positions of those
+        // that apply it and are no rewrite axiom (a rewrite relates states and gives no symbol a
+        // value), for [`left_inverse_equation`].
+        let mut clean_check = Vec::<(&kore::Pattern, &kore::Attributes)>::new();
+        let mut applying_sentences = BTreeMap::<Name, Vec<usize>>::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
                 let position: SentenceKey = (Name::from(module.name.as_str()), index);
@@ -5170,14 +5458,27 @@ impl BackendDefinition {
                 } = sentence
                     && !attributes.has(KoreAttribute::Simplification)
                 {
-                    overload_unclean_by(
-                        pattern,
-                        attributes,
-                        &member_family,
-                        &opaque,
-                        &members_below,
-                        &mut unclean_families,
-                    );
+                    let mut body = &**pattern;
+                    while let kore::Pattern::Forall { body: inner, .. } = body {
+                        body = inner;
+                    }
+                    if !matches!(body, kore::Pattern::Rewrites { .. }) {
+                        let mut applied = BTreeSet::new();
+                        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+                            if let kore::Pattern::Application { symbol, .. }
+                            | kore::Pattern::AssociativeApplication { symbol, .. } = node
+                            {
+                                applied.insert(Name::from(symbol.name.as_str()));
+                            }
+                        });
+                        for name in applied {
+                            applying_sentences
+                                .entry(name)
+                                .or_default()
+                                .push(clean_check.len());
+                        }
+                    }
+                    clean_check.push((&**pattern, attributes));
                     equation_left_heads(pattern, &mut equated);
                     variable_side_heads(pattern, &mut variable_equated);
                     if attributes.has(KoreAttribute::Anywhere) {
@@ -5211,6 +5512,147 @@ impl BackendDefinition {
             .into_iter()
             .flat_map(declared_with),
         );
+        // A symbol injective in every reading, through which [`left_inverse_equation`] reads a
+        // premise's pattern: one a written sentence states one way (form F3), which holds in
+        // every model; an injection at a licensed pair, `inj{S1,S2}` with `S1` a proper subsort
+        // of `S2` (kk:t399-inj-coherence-convention (1), (3), closed transitively as
+        // kk:t298-inj-triangle-chains reads the chains); or a declared constructor of which
+        // every reading of kk:t396-ctor-attribute-alone states injectivity: no overload member
+        // (no reading states a member's no confusion, its [ruling.kore] (4)), no algebraic or
+        // `unit{}()` law, no hook or collection, heading no equation's left side and equated
+        // with no variable (where the readings part, its [ruling] reason (4)). `kseq` is such a constructor in
+        // every kompiled text. An equation that heads the injection or the symbol counts against
+        // either.
+        let sort_injections = declared_with(KoreAttribute::SortInjection);
+        let injective = |symbol: &kore::Symbol| {
+            let name = Name::from(symbol.name.as_str());
+            let declared = symbols.get(&name);
+            if declared.is_some_and(|declared| declared.attributes.stated_facts().one_way()) {
+                return true;
+            }
+            if equated.contains(&name) || variable_equated.contains(&name) {
+                return false;
+            }
+            if sort_injections.contains(&name) {
+                return match symbol.sort_parameters.as_slice() {
+                    [from, to] => match (closed_kore_sort(from), closed_kore_sort(to)) {
+                        (Some(from), Some(to)) => {
+                            from != to && sort_graph.check_subsort(&from, &to).unwrap_or(false)
+                        }
+                        _ => false,
+                    },
+                    _ => false,
+                };
+            }
+            declared.is_some_and(|declared| {
+                let attributes = &declared.attributes;
+                attributes.declares_constructor()
+                    && attributes.is_constructed()
+                    && overloads.family_index(&name).is_none()
+                    && attributes.algebraic_axioms().is_empty()
+                    && !unit_declared.contains(&name)
+                    && attributes.hook.is_none()
+                    && attributes.collection.is_none()
+            })
+        };
+        // The sort of a no-junk sentence, a `constructor{}()` axiom whose pattern is an `\or` of
+        // generators (each under its `\exists` prefix), where they are not complete (KCore's
+        // ruling, 2026-12-04, OVLCLEAN-5). Complete, they list every symbol of the sort that
+        // declares `constructor{}()` or is an overload member; for every proper subsort, an
+        // injection from it or from a sort between it and the sort (an injection from below
+        // reaches the sort through the one listed, kk:t298-inj-triangle-chains); and, at a sort
+        // with a hook or domain values, every element, which only an alternative that is a bare
+        // variable lists. A sort with a sort variable is not checked: counted.
+        let incomplete_no_junk = |pattern: &kore::Pattern| -> Option<kore::Sort> {
+            let mut body = pattern;
+            while let kore::Pattern::Forall { body: inner, .. } = body {
+                body = inner;
+            }
+            let kore::Pattern::Or { sort, .. } = body else {
+                return None;
+            };
+            let Some(closed) = closed_kore_sort(sort) else {
+                return Some(sort.clone());
+            };
+            let mut alternatives = Vec::new();
+            flatten_or(body, &mut alternatives);
+            let mut listed = BTreeSet::new();
+            let mut sources = Vec::new();
+            for alternative in alternatives {
+                let mut generator = alternative;
+                while let kore::Pattern::Exists { body, .. } = generator {
+                    generator = body;
+                }
+                if matches!(generator, kore::Pattern::Variable(_)) {
+                    return None;
+                }
+                if let kore::Pattern::Application { symbol, .. }
+                | kore::Pattern::AssociativeApplication { symbol, .. } = generator
+                {
+                    let name = Name::from(symbol.name.as_str());
+                    if sort_injections.contains(&name) {
+                        if let [from, _] = symbol.sort_parameters.as_slice() {
+                            sources.extend(closed_kore_sort(from));
+                        }
+                    } else {
+                        listed.insert(name);
+                    }
+                }
+            }
+            let kore::Sort::Application { name, .. } = sort else {
+                return Some(sort.clone());
+            };
+            let hooked = sorts
+                .get(&Name::from(name.as_str()))
+                .is_none_or(|info| info.hook.is_some() || info.has_domain_values);
+            let generator_left_out = symbols.iter().any(|(name, symbol)| {
+                symbol.result_sort == closed
+                    && !sort_injections.contains(name)
+                    && (symbol.attributes.declares_constructor()
+                        || overloads.family_index(name).is_some())
+                    && !listed.contains(name)
+            });
+            let below =
+                |sub: &Sort, sup: &Sort| sort_graph.check_subsort(sub, sup).unwrap_or(false);
+            let subsort_left_out = sort_graph
+                .closures()
+                .filter(|(supersort, _)| *supersort.sort() == closed)
+                .flat_map(|(_, subsorts)| subsorts)
+                .map(|sub| *sub.sort())
+                .filter(|sub| *sub != closed)
+                .any(|sub| {
+                    !sources.iter().any(|source| {
+                        *source != closed && below(&sub, source) && below(source, &closed)
+                    })
+                });
+            (hooked || generator_left_out || subsort_left_out).then(|| sort.clone())
+        };
+        for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
+            // A left inverse whose head no other sentence applies but its exact domain.
+            let left_inverse = left_inverse_equation(pattern, &member_family, &injective)
+                .is_some_and(|inverse| {
+                    applying_sentences
+                        .get(&Name::from(inverse.head))
+                        .into_iter()
+                        .flatten()
+                        .filter(|other| **other != position)
+                        .all(|other| inverse.exact_domain(clean_check[*other].0))
+                });
+            if attributes.has(KoreAttribute::Constructor)
+                && let Some(sort) = incomplete_no_junk(pattern)
+            {
+                unclean_families.extend(members_below(&sort));
+            }
+            overload_unclean_by(
+                pattern,
+                attributes,
+                &member_family,
+                &opaque,
+                &members_below,
+                left_inverse,
+                &mut unclean_families,
+            );
+        }
         // Before the anywhere equations' roots are read, which key a clean family's
         // applications apart from an unclean one's (`term::head::ArgumentRoots::Overloaded`).
         for (name, symbol) in &mut symbols {
@@ -5261,6 +5703,17 @@ impl BackendDefinition {
                 if symbol.attributes.declares_constructor() {
                     Arc::make_mut(symbol).attributes.functional_constructor = true;
                 }
+            }
+        }
+        // `function{}()` beside `total{}()` states exactly one value at every argument
+        // (kk:t465-total-with-function): the fact a contradicted one value's record names
+        // (`SymbolAttributes::total_declared_with_function`).
+        for name in &totals {
+            if let Some(symbol) = symbols.get_mut(name)
+                && !symbol.attributes.is_constructed()
+                && symbol.attributes.declaration().declared_function
+            {
+                Arc::make_mut(symbol).attributes.total_with_function = true;
             }
         }
         // Once each symbol's class is final, and before the sides' arguments are read: each
@@ -5467,12 +5920,21 @@ impl BackendDefinition {
                         rule.computed_attributes.left_side_key =
                             crate::matching::LeftSideKey::of(&result, &rule.lhs);
                     }
+                    // A symbol whose one value rests on `functional{}()` alone claims it in the
+                    // reading `functional-axiom` of kk:t397-functional-attribute-alone: the claim
+                    // is checked, and the check asks the reading where it uses the one value
+                    // (`simplify::is_total_application`), so a strict run stops there rather
+                    // than give the application's `\bottom` as if no claim were made.
                     result.declares_claims |=
                         matches!(kind, RuleKind::Function | RuleKind::Simplification)
                             && matches!(
                                 rule.lhs.kind(),
                                 TermKind::Application { symbol, .. }
                                     if symbol.attributes.is_total_function()
+                                        || (symbol.attributes.is_computed()
+                                            && symbol
+                                                .attributes
+                                                .one_value_rests_on_functional_axiom())
                             );
                     let theory = match kind {
                         RuleKind::Function => &mut result.function_theory,
@@ -5501,9 +5963,15 @@ impl BackendDefinition {
             .collect();
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
         // A hooked symbol declared `total`: its hook's stated `\bottom` refutes the claim
-        // (`simplify::ContradictingAxiom::Hook`).
+        // (`simplify::ContradictingAxiom::Hook`). So does the hook of a symbol whose one value
+        // rests on `functional{}()` alone refute its claim in the reading `functional-axiom` of
+        // kk:t397-functional-attribute-alone, which the check asks where the hook states the
+        // application empty (`simplify::claimed_one_value`), as for an equation above.
         result.declares_claims |= result.symbols.values().any(|symbol| {
-            symbol.attributes.hook.is_some() && symbol.attributes.is_total_function()
+            symbol.attributes.hook.is_some()
+                && (symbol.attributes.is_total_function()
+                    || (symbol.attributes.is_computed()
+                        && symbol.attributes.one_value_rests_on_functional_axiom()))
         });
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
@@ -6024,7 +6492,9 @@ impl BackendDefinition {
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
     /// an equation of a symbol declared `total` or a hooked symbol declared `total` (an
     /// equation's result and the hook's stated `\bottom` are the only places a `total` claim can
-    /// be refuted), or a ceil equation that may state an application it matches defined
+    /// be refuted), either one at a symbol whose one value rests on `functional{}()` alone
+    /// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), whose claim is the
+    /// reading `functional-axiom` of kk:t397-functional-attribute-alone, or a ceil equation that may state an application it matches defined
     /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
     /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {
@@ -8219,6 +8689,47 @@ fn attach_cell_collections(
     }
 }
 
+/// Marks the constructor of K's `Array` ([`crate::term::SymbolAttributes::array_constructor`]).
+/// kk:t764-array-sort rules about the arrays of the sort K's `ARRAY` module declares, which no
+/// hook identifies: arr sits over the `LIST` and `INT` hooks and the sort `Array` carries none.
+/// So the sort is read by its declared name, `SortArray{}` (the entry's `[rules]`), and arr by
+/// its declaration (domains.md:166): a symbol carrying `constructor{}()` and no hook, with no
+/// sort variable, of result `SortArray{}` and arguments a sort hooked `LIST.List`, a sort hooked
+/// `INT.Int` and `SortKItem{}`. Both are required: a structural twin under another sort name
+/// keeps its constructor's no confusion at every pair, and a sort merely named `SortArray{}`
+/// without that constructor is no array of the entry's. No symbol's name is read. Runs before
+/// any term is built from these symbols.
+fn attach_array_constructor(
+    sorts: &BTreeMap<Name, SortInfo>,
+    symbols: &mut BTreeMap<Name, Arc<Symbol>>,
+) {
+    let hooked = |sort: &Sort, hook: &str| {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return false;
+        };
+        arguments.is_empty()
+            && sorts
+                .get(name)
+                .is_some_and(|info| info.hook.as_deref() == Some(hook))
+    };
+    for symbol in symbols.values_mut() {
+        let attributes = &symbol.attributes;
+        let array = attributes.declares_constructor()
+            && attributes.hook.is_none()
+            && symbol.sort_variables.is_empty()
+            && symbol.result_sort == Sort::simple("SortArray")
+            && matches!(
+                symbol.argument_sorts.as_slice(),
+                [list, int, item] if hooked(list, "LIST.List")
+                    && hooked(int, "INT.Int")
+                    && *item == Sort::simple("SortKItem")
+            );
+        if array {
+            Arc::make_mut(symbol).attributes.array_constructor = true;
+        }
+    }
+}
+
 /// Rejects an element, key or value sort with a sort variable: the collection sort has no sort
 /// parameters, so nothing would instantiate the variable, and a collection's elements need one
 /// sort that every element of the collection is compared and converted at. A closed sort, however
@@ -8552,6 +9063,24 @@ fn t400_scope(
         }
     }
     scope
+}
+
+/// The number of symbol sentences, hooked or not, of `ordered` whose attributes as written carry
+/// `sortInjection{}()`. Each names its own symbol (names are unique in a definition), so this is
+/// the number of symbols the text declares with the attribute; above one, which of them K's
+/// account of subsorts is about is unstated (`SortGraph::several_sort_injections`).
+fn sort_injection_declarations(ordered: &[&kore::Module]) -> usize {
+    ordered
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| {
+            matches!(
+                sentence,
+                kore::Sentence::SymbolDeclaration { attributes, .. }
+                    if attributes.has(KoreAttribute::SortInjection)
+            )
+        })
+        .count()
 }
 
 fn build_sort_graph(

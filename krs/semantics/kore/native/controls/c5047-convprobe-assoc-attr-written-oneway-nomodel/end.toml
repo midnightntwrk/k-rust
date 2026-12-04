@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c5047-convprobe-assoc-attr-written-oneway-nomodel
+# (README.md, "Controls"; CONVPROBE P3): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5047-CONVPROBE-ASSOC-ATTR-WRITTEN-ONEWAY-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5047-convprobe-assoc-attr-written-oneway-nomodel.kore): as
+c5002-krustport-written-assoc-meets-noconf-nomodel's, with c's associativity stated by assoc{}() on
+its declaration in place of a written axiom. So: one sort S; constants a and b with constructor{}()
+and functional{}() (:4, :5); c : S, S -> S with functional{}() and assoc{}() (:6); one-value sentences
+of a, b and every c-term (:7, :8, :9); a and b written apart (:10); c written one way (:11); a => b
+(:12). No associativity axiom is written, and no sentence sets a constant apart from c. The start is a.
+What assoc{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+attribute alone, at a declaration c : S, S -> S, adds c(c(K1, K2), K3) = c(K1, c(K2, K3)) as a
+sentence of the theory, whatever axioms the text writes.
+The theory has no model: c5002's argument, with the convention's law in place of its :9, using only the
+at-least part of each one-value sentence. First, x is in c(x, y) for all elements x, y of S: c(x, y)
+has an element w (:9) and c(w, y) one, s, so s is in c(c(x, y), y), which by the law is c(x, c(y, y));
+so s is in c(w', y) for a w' of c(x, y) and in c(x, t) for a t of c(y, y), and by :11 s is in
+c(w' and x, y and t), so that set is not empty and w' is x. Likewise y is in c(x, y): an element of
+c(c(x, x), y) is by the law in c(x, c(x, y)), so it is in c(w'', y) for a w'' of c(x, x) and in
+c(x, t') for a t' of c(x, y), and :11 makes t' y. Now take u of a and v of b (:7, :8), different by
+:10. u is in c(u, v) and in c(v, u), so by :11 u is in c(u and v, v and u), c applied to the empty
+set, which is empty (introduction-to-matching-logic.tex:704-713).
+Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+written sentences alone have a model (the ground terms over a, b, c: c one way and total on terms, a
+and b different). t406's convention law is an ingredient no named clause admits, and with the rest of
+the text it suffices, so the end names t406 alone. Only at-least parts are used, so both readings of
+kk:t400-ctor-functional keep it; the one way and the apartness are written, and every other point
+reaching the text (kk:t396-ctor-attribute-alone at a and b, kk:t397-functional-attribute-alone) only
+adds sentences. The end is nomodel {t406}.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute"]

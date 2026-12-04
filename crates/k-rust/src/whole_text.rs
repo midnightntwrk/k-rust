@@ -108,6 +108,10 @@
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
 //!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
 //!   is a generator's and no generator's ([`no_junk_false`]).
+//! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
+//!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
+//!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
+//!   ([`no_junk_injection_sentences`], [`UndecidedForm::NoJunkInjectionApart`]).
 //! - An equation at a symbol whose existence sentence is written whose evaluation, at a ground
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
@@ -124,6 +128,18 @@
 //!   argument and `s`'s written one-value sentence (entry kk:t836-written-facts-no-denotation,
 //!   its clause (f)): the one set is not empty and shares no element with itself
 //!   ([`written_equality_sentences`], [`UndecidedForm::WrittenEqualityApart`]).
+//! - An equation axiom that applies at every valuation and equates an application of a symbol
+//!   kk:t401-inj-ctor-distinct's convention holds apart from an injection, its one-value sentence
+//!   written, with an element of that injection (entry kk:t401-inj-ctor-distinct, its (7)): the
+//!   element is the injection's and not ([`equated_injection_sentences`],
+//!   [`UndecidedForm::EquatedInjectionApart`]).
+//! - Two equation axioms of one function symbol, of one number with no equation axiom of the
+//!   symbol of a smaller one, that both apply at one argument by written memberships and state
+//!   there two values written one element each and written apart (entry
+//!   kk:t836-written-facts-no-denotation, its clause (a); with kk:t210-eq-several-owise where
+//!   both are `owise` equations): the application is two sets that are one, wherever the tie
+//!   sits, applied by the run or not, and whether a member carries `non-executable{}()` or not
+//!   ([`equation_tie_sentences`], [`UndecidedForm::EquationTieApart`]).
 //! - A written equality with no premise, `k(T1, .., Tn) = R` as an overload axiom, beside `k`'s
 //!   written injectivity sentence, where two valuations of its variables at literals give `R` one
 //!   value with an element, by the text's equations and the hooks' values, while some `Ti` takes
@@ -156,8 +172,11 @@ use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust_kore::kore::stated_facts::{StatedFacts, stated_facts_of};
 use k_rust_kore::kore::unit_law;
-use k_rust_kore::names::{KoreAttribute, WellKnownSymbol};
+use k_rust_kore::names::{
+    DEFAULT_RULE_PRIORITY, KoreAttribute, OWISE_RULE_PRIORITY, WellKnownSymbol,
+};
 
+mod finite_carrier;
 mod never_paired;
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
@@ -168,6 +187,11 @@ const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 /// sort denotes an element apart from every generator's: a disjunction denotes the union of its
 /// operands, and every carrier is nonempty (settled, its (1)-(3)).
 const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+
+/// The entry whose convention holds a symbol its scope test selects apart from an injection into
+/// the symbol's result sort ([ruling.kore] (6)), and by whose (7) a written sentence that
+/// contradicts the convention's sentence leaves the text no model (settled).
+const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
 
 /// The entry whose ruling an equation giving no value to an application of a symbol whose
 /// existence sentence is written leaves the text no model by (settled, form no-model).
@@ -254,6 +278,12 @@ pub enum UndecidedForm {
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
+    /// A no-junk sentence at a sort `S`, at least one of whose generators is the text's one sort
+    /// injection at `{S', S}`, beside a symbol at `S` whose one-value sentence is written and which
+    /// is apart from every generator: from each injection by kk:t401-inj-ctor-distinct's
+    /// convention ([ruling.kore] (6)), from each other generator by a written sentence
+    /// ([`no_junk_injection_sentences`]). Found only where decided false: no refusal names it.
+    NoJunkInjectionApart,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -283,6 +313,21 @@ pub enum UndecidedForm {
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
+    /// An equation axiom that applies at every valuation, `c(X1, .., Xk) = inj{S', S}(T)`, of a
+    /// symbol `c` whose one-value sentence is written and which kk:t401-inj-ctor-distinct's
+    /// convention holds apart from the text's one sort injection at `S'` ([ruling.kore] (6)), `T`
+    /// one element by written sentences: `c`'s element is the injection's and not, so the text
+    /// has no model by t401's (7) ([`equated_injection_sentences`]). Found only where decided
+    /// false: no refusal names it.
+    EquatedInjectionApart,
+    /// Two equation axioms of one function symbol, of one number and none of its equation axioms
+    /// of a smaller one, that both apply at one argument by written sentences and state there two
+    /// values written one element each and written apart (kk:t836-written-facts-no-denotation,
+    /// its clause (a); [`equation_tie_sentences`]), wherever the tie sits: the run need not apply
+    /// the symbol. A member carrying `non-executable{}()` is a sentence of the theory like the
+    /// other. Found only where decided false: a pair not decided says nothing of the model. So
+    /// no refusal names it.
+    EquationTieApart,
     /// A written equality with no premise, `k(T1, .., Tn) = R` as an overload axiom, beside `k`'s
     /// written injectivity sentence, where two valuations of its variables at literals give `R`
     /// one value with an element while some `Ti` takes two values apart
@@ -334,6 +379,15 @@ pub enum UndecidedForm {
     /// of a symbol whose assoc, comm or idem law it writes (kk:t406 [ruling.kore] (1)-(2)), so
     /// only written KORE holds it.
     WrittenLawMeetsNoConfusion(ConventionLaw),
+    /// Constants of no argument at a sort hooked `BOOL.Bool`, each written one element, written
+    /// apart from one another (`finite_carrier`): the sort is exactly true and false
+    /// (kk:t405-hook-attribute D), so where the apart pairs close a cycle of odd length no two
+    /// values meet them and the text has no model (decided false, naming t405). Where a pair
+    /// written apart is merged by a written equality, or a constant of a 2-colourable component
+    /// heads a sentence of the shapes read that is not read, krust does not establish that a
+    /// model exists, and every answer that presumes one refuses (k-rust-a8's ruling, lane
+    /// FINCARRIER: a sound fallback, not a complete solver). Last in form order.
+    FiniteCarrierApart,
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -416,15 +470,19 @@ impl UndecidedForm {
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
-            | Self::WrittenLawMeetsNoConfusion(_) => true,
+            | Self::WrittenLawMeetsNoConfusion(_)
+            | Self::FiniteCarrierApart => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
+            | Self::NoJunkInjectionApart
             | Self::ExistenceNoValue
             | Self::CeilAxiomRefuted
             | Self::UnitLaw
             | Self::WrittenEqualityApart
+            | Self::EquatedInjectionApart
+            | Self::EquationTieApart
             | Self::WrittenInjectivityShared => false,
         }
     }
@@ -454,6 +512,9 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+            // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
+            // it; the ticket of its family is the no-junk count's.
+            Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
             // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
             // and it has no ticket of its own yet.
             Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
@@ -466,6 +527,12 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenEqualityApart`]): no refusal names
             // it, and it has no ticket of its own.
             Self::WrittenEqualityApart => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::EquatedInjectionApart`]): no refusal names
+            // it, and it has no ticket of its own.
+            Self::EquatedInjectionApart => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::EquationTieApart`]): no refusal names it,
+            // and it has no ticket of its own.
+            Self::EquationTieApart => crate::direct_answer::tickets::UNDECIDED,
             // Found only where decided false ([`Self::WrittenInjectivityShared`]): no refusal
             // names it, and it has no ticket of its own.
             Self::WrittenInjectivityShared => crate::direct_answer::tickets::UNDECIDED,
@@ -475,6 +542,7 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsNoConfusion(_) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
+            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_CARRIER_APART,
         }
     }
 
@@ -494,15 +562,19 @@ impl UndecidedForm {
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
+            Self::NoJunkInjectionApart => "nojunk-injection-apart",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
             Self::WrittenEqualityApart => "written-equality-apart",
+            Self::EquatedInjectionApart => "equated-injection-apart",
+            Self::EquationTieApart => "equation-tie-apart",
             Self::WrittenInjectivityShared => "written-injectivity-shared",
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
             Self::ConventionLawUnread(_) => "convention-law-unread",
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
+            Self::FiniteCarrierApart => "finite-carrier-apart",
         }
     }
 }
@@ -727,9 +799,22 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
+        .chain(no_junk_injection_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+            &declarations,
+        ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
+        .chain(equated_injection_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+            &declarations,
+        ))
+        .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(written_injectivity_sentences(
             &errata_declarations,
             loaded,
@@ -741,6 +826,10 @@ pub fn read_sentences(
             &errata_declarations,
             &modules,
             &declarations,
+        ))
+        .chain(finite_carrier::finite_carrier_sentences(
+            &errata_declarations,
+            &modules,
         ))
     {
         match verdict {
@@ -3120,6 +3209,184 @@ fn no_junk_false(
         })
 }
 
+/// The no-junk sentences onto an injection's image that leave the text no model beside a symbol
+/// kk:t401-inj-ctor-distinct's convention holds apart from that injection
+/// ([`UndecidedForm::NoJunkInjectionApart`]), each decided false.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{S}(g1, .., gn, \bottom{S}())` with each `gi` an application
+/// under existential binders. Beside it, a symbol `c` declared at `S`, no generator, with:
+/// - `c`'s one-value sentence written ([`written_existence`]);
+/// - each generator either an application of the text's one symbol declared `sortInjection{}()`
+///   at `{S', S}`, where the load holds `c` apart from `inj{S', S}` at `S'`
+///   (`SymbolAttributes::apart_from_injection`: t401 [ruling.kore] (4)'s scope test, read from the
+///   written text alone), or an application of a symbol without sort parameters written apart
+///   from `c` at every argument ([`apart_everywhere`]);
+/// - at least one generator of the first kind (with none, the form is [`no_junk_false`]'s).
+///
+/// The sentences have no common model. t401 [ruling.kore] (6) puts in the theory, at `c` and
+/// each such `S' < S`, `\not(\and(c(X1, .., Xk), inj{S', S}(Y0)))`, its variables ranging over
+/// every element: no element is both among those `c` gives at any argument and `inj{S', S}`'s at
+/// any element of `S'`, with no premise on how many elements `c` gives. Every carrier is
+/// non-empty, so `c` has an argument, and its one-value sentence gives it an element `e` of `S`
+/// there. The no-junk sentence holds only where it denotes the whole carrier of `S`: an `\or` is
+/// the union of its operands, an existential the union over its variables' elements, `\bottom`
+/// nothing (kk:t192-sort-no-constructor (3)), and an injection applied to a set the union of its
+/// applications to the set's elements; so `e` is a generator's element at some argument. Each
+/// generator is apart from `c` at every argument, by the convention's sentence or a written one:
+/// `e` is no generator's. No model, and that is t401's (7): a written sentence contradicting the
+/// convention's leaves the text no model, the convention's sentence staying in the theory.
+///
+/// No reading takes part: the convention is settled and read from the written text alone, and the
+/// other sentences are written. So the answer is `nomodel` in both modes, and it records nothing.
+/// Narrowed to one `sortInjection{}()` symbol in the text: with several, which of them the
+/// convention and the no-junk sentence name is kk:t841-several-sort-injections's matter, and the
+/// form is not read.
+fn no_junk_injection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    /// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
+    /// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
+    /// binders, at least one of them.
+    fn generators(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+        fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
+            match pattern {
+                Pattern::Or {
+                    sort: own,
+                    arguments,
+                } if own == sort => {
+                    for argument in arguments {
+                        operands(argument, sort, output);
+                    }
+                }
+                other => output.push(other),
+            }
+        }
+        let Pattern::Or { sort, .. } = pattern else {
+            return None;
+        };
+        let mut flat = Vec::new();
+        operands(pattern, sort, &mut flat);
+        let mut bottom = false;
+        let mut heads = Vec::new();
+        for operand in flat {
+            let mut body = operand;
+            while let Pattern::Exists { body: inner, .. } = body {
+                body = inner;
+            }
+            match body {
+                Pattern::Bottom { sort: own } if own == sort => bottom = true,
+                Pattern::Application { symbol, .. } => heads.push(symbol),
+                _ => return None,
+            }
+        }
+        (bottom && !heads.is_empty()).then_some((sort, heads))
+    }
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    let [injection] = injections.as_slice() else {
+        return Vec::new();
+    };
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, heads)) = generators(pattern) else {
+                continue;
+            };
+            for (&name, declared) in declarations {
+                if declared.result_sort != sort
+                    || heads.iter().any(|head| head.name == name)
+                    || !theory.iter().any(|axiom| written_existence(axiom, name))
+                {
+                    continue;
+                }
+                let Some(symbol) = loaded.symbols().get(name) else {
+                    continue;
+                };
+                let apart_sources: BTreeSet<Sort> = symbol
+                    .attributes
+                    .injection_sources_apart()
+                    .iter()
+                    .map(k_rust_backend::externalize::sort)
+                    .collect();
+                let mut by_convention = BTreeSet::new();
+                let mut written = BTreeSet::new();
+                let apart = heads.iter().all(|head| {
+                    if head.name == *injection {
+                        match head.sort_parameters.as_slice() {
+                            [source, target]
+                                if target == sort && apart_sources.contains(source) =>
+                            {
+                                by_convention.insert(source.to_string());
+                                true
+                            }
+                            _ => false,
+                        }
+                    } else {
+                        let apart = head.sort_parameters.is_empty()
+                            && theory
+                                .iter()
+                                .any(|axiom| apart_everywhere(axiom, name, &head.name));
+                        written.insert(head.name.as_str());
+                        apart
+                    }
+                });
+                if !apart || by_convention.is_empty() {
+                    continue;
+                }
+                let written = if written.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        ", and which it writes apart from {} at every argument",
+                        written.into_iter().collect::<Vec<_>>().join(", ")
+                    )
+                };
+                found.push((
+                    UndecidedSentence {
+                        form: UndecidedForm::NoJunkInjectionApart,
+                        sentence: format!(
+                            "the no-junk axiom {} of the module {}, beside {name}",
+                            Printer::compact().print_pattern(pattern),
+                            module.name
+                        ),
+                    },
+                    Some((
+                        INJECTION_APART_ENTRY,
+                        format!(
+                            "at {name}'s element, which its existence sentence states, which \
+                             kk:t401-inj-ctor-distinct's convention holds apart from {injection} \
+                             at every element of {}{written}",
+                            by_convention.into_iter().collect::<Vec<_>>().join(", ")
+                        ),
+                    )),
+                ));
+            }
+        }
+    }
+    found
+}
+
 /// The written equalities of two applications that leave the text no model beside a written
 /// no-confusion and a written one-value sentence ([`UndecidedForm::WrittenEqualityApart`]), each
 /// decided false (kk:t836-written-facts-no-denotation (f)).
@@ -3251,6 +3518,482 @@ fn written_equality_sentences(
                 },
                 Some((WRITTEN_FACTS_ENTRY, reason)),
             ));
+        }
+    }
+    found
+}
+
+/// The equation axioms that equate an application of a symbol kk:t401-inj-ctor-distinct's
+/// convention holds apart from an injection with an element of that injection, which leave the
+/// text no model ([`UndecidedForm::EquatedInjectionApart`]), each decided false.
+///
+/// The sentence is an equation axiom of the theory ([`EquationAxiom`]), `\implies(P, \equals(c(X1,
+/// .., Xk), Q))`, with:
+/// - `c` declared without sort parameters, its one-value sentence written ([`written_existence`]),
+///   and the load holding `c` apart from `inj{S', S}` at some `S'`
+///   (`SymbolAttributes::injection_sources_apart`: t401 [ruling.kore] (4)'s scope test, read from
+///   the written text alone, which reads no equation of `c`, this one included: its (7));
+/// - the `Xi` pairwise distinct element variables, and `P` a conjunction of `\top`s, so the
+///   axiom applies at every valuation;
+/// - `Q`, alone or as `\and(Q, \top)`, `inj{S', S}(T)` at such an `S'` and `c`'s result sort
+///   `S`, applying the text's one symbol declared `sortInjection{}()`, with `T` one element by
+///   written one-value sentences ([`written_one_element`]);
+/// - no `concrete` or `symbolic` attribute, and no equation axiom of `c` of a smaller number or
+///   of a number not read ([`EquationAxiom::number`]): by kk:t12-eq-priority-owise [ruling.kore]
+///   the sentence of an equation holds where no equation of a smaller number applies, so this one
+///   holds at every valuation.
+///
+/// The sentences have no common model. Every carrier is non-empty, so the axiom has a valuation,
+/// and there `c(X1, .., Xk)` is one element `e` of `S` by its one-value sentence and `T` one
+/// element `t` of `S'`. The equation makes `e` the one element of `inj{S', S}(t)`. t401
+/// [ruling.kore] (6) puts in the theory `\not(\and(c(X1, .., Xk), inj{S', S}(Y0)))`, its
+/// variables ranging over every element, with no premise: no element is both `c`'s at any
+/// argument and `inj{S', S}`'s at any element of `S'`, and `e` is both. No model, and that is
+/// t401's (7): a written sentence contradicting the convention's leaves the text no model, the
+/// convention's sentence staying in the theory.
+///
+/// No reading takes part: the convention is settled and read from the written text alone, and the
+/// other sentences are written (kk:t836-written-facts-no-denotation takes written facts only, so
+/// it is not the entry). So the answer is `nomodel` in both modes, and it records nothing.
+///
+/// Narrowed to one `sortInjection{}()` symbol in the text: with several, which of them the
+/// convention names is kk:t841-several-sort-injections's matter, and the form is not read. Only
+/// the form the load reads as an equation of `c` is reached here: a bare `\equals` of the two, or
+/// an equation whose left side is the injection's, is a sentence the load refuses before the
+/// whole text is read.
+fn equated_injection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    /// Whether `premise` is `\top` or a conjunction (`\and`, nested) of `\top`s.
+    fn always(premise: &Pattern) -> bool {
+        match premise {
+            Pattern::Top { .. } => true,
+            Pattern::And { arguments, .. } => arguments.iter().all(always),
+            _ => false,
+        }
+    }
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    let [injection] = injections.as_slice() else {
+        return Vec::new();
+    };
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for (name, equations) in equation_axioms(errata_declarations, modules) {
+        let (Some(declared), Some(symbol)) = (declarations.get(name), loaded.symbols().get(name))
+        else {
+            continue;
+        };
+        let apart_sources: BTreeSet<Sort> = symbol
+            .attributes
+            .injection_sources_apart()
+            .iter()
+            .map(k_rust_backend::externalize::sort)
+            .collect();
+        if declared.parametric
+            || apart_sources.is_empty()
+            || !theory.iter().any(|axiom| written_existence(axiom, name))
+        {
+            continue;
+        }
+        let Some(numbers) = equations
+            .iter()
+            .map(EquationAxiom::number)
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let Some(&least) = numbers.iter().min() else {
+            continue;
+        };
+        for (equation, number) in equations.iter().zip(&numbers) {
+            if *number != least
+                || has_attribute(equation.attributes, "concrete")
+                || has_attribute(equation.attributes, "symbolic")
+                || !equation.head.sort_parameters.is_empty()
+                || !distinct_variables(equation.arguments, &mut BTreeSet::new())
+                || !always(equation.premise)
+            {
+                continue;
+            }
+            let value = match equation.value {
+                Pattern::And { arguments, .. } => match arguments.as_slice() {
+                    [value, Pattern::Top { .. }] => value,
+                    _ => continue,
+                },
+                value => value,
+            };
+            let Pattern::Application {
+                symbol: head,
+                arguments,
+            } = value
+            else {
+                continue;
+            };
+            let ([source, target], [argument]) =
+                (head.sort_parameters.as_slice(), arguments.as_slice())
+            else {
+                continue;
+            };
+            if head.name != *injection
+                || target != declared.result_sort
+                || !apart_sources.contains(source)
+                || !written_one_element(&theory, argument)
+            {
+                continue;
+            }
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::EquatedInjectionApart,
+                    sentence: format!(
+                        "the equation {} of the module {}",
+                        Printer::compact().print_pattern(equation.pattern),
+                        equation.module
+                    ),
+                },
+                Some((
+                    INJECTION_APART_ENTRY,
+                    format!(
+                        "at every valuation, where {name}'s one-value sentence gives its side one \
+                         element, which the equation makes {injection}'s at an element of \
+                         {source} and kk:t401-inj-ctor-distinct's convention holds apart from \
+                         {injection} at every element of {source}"
+                    ),
+                )),
+            ));
+        }
+    }
+    found
+}
+
+/// An equation axiom of a function symbol, by kk:t12-eq-priority-owise [ruling.kore]'s key (the
+/// form as written): `\implies(P, \equals(f(T1, .., Tn), Q))` with no `simplification`
+/// attribute, no erratum. `non-executable{}()` takes no axiom out of the theory.
+struct EquationAxiom<'m> {
+    pattern: &'m Pattern,
+    module: &'m str,
+    attributes: &'m Attributes,
+    premise: &'m Pattern,
+    head: &'m k_rust_kore::kore::ast::Symbol,
+    arguments: &'m [Pattern],
+    value: &'m Pattern,
+}
+
+impl EquationAxiom<'_> {
+    /// The number its marks state, as kk:t12-eq-priority-owise [ruling.kore] reads it: N for a
+    /// `priority{}("N")` of decimal digits only, [`OWISE_RULE_PRIORITY`] for `owise{}()`,
+    /// [`DEFAULT_RULE_PRIORITY`] for neither. `None` where the number is not read so: both marks
+    /// (the number is open, kk:t425-eq-owise-beside-another-priority), several priority marks,
+    /// or a string of another form (kk:t409-priority-not-numeral's point).
+    fn number(&self) -> Option<u64> {
+        let priorities = self
+            .attributes
+            .0
+            .iter()
+            .filter(|attribute| {
+                matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "priority")
+            })
+            .count();
+        let owise = has_attribute(self.attributes, "owise");
+        match (priorities, owise) {
+            (0, false) => Some(DEFAULT_RULE_PRIORITY),
+            (0, true) => Some(OWISE_RULE_PRIORITY),
+            (1, false) => attribute_string(self.attributes, "priority")
+                .filter(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
+                .and_then(|text| text.parse().ok()),
+            _ => None,
+        }
+    }
+
+    /// Where the axiom applies by written sentences alone, in the narrow form
+    /// [`equation_tie_sentences`] reads: for each argument position, the ground pattern of one
+    /// element its premise puts the argument in, or `None` where the premise leaves it free;
+    /// with what the right side states there ([`TieValue`]). `None` where the axiom is not of
+    /// that form.
+    ///
+    /// The form: no `concrete` or `symbolic` attribute; `f` without sort parameters; the `Ti`
+    /// pairwise distinct element variables; `P` a conjunction (`\and`, nested) of `\top` and of
+    /// memberships `\in(Ti, Pi)`, one at most for each `Ti`, each `Pi` variable-free and one
+    /// element by written one-value sentences ([`written_one_element`]); `Q` alone or as
+    /// `\and(Q, \top)`, an application one element at every valuation, or `\bottom`.
+    fn point(&self, theory: &[&Pattern]) -> Option<(Vec<Option<&Pattern>>, TieValue<'_>)> {
+        if has_attribute(self.attributes, "concrete")
+            || has_attribute(self.attributes, "symbolic")
+            || !self.head.sort_parameters.is_empty()
+        {
+            return None;
+        }
+        let mut bound = BTreeSet::new();
+        if !distinct_variables(self.arguments, &mut bound) {
+            return None;
+        }
+        let mut at: Vec<Option<&Pattern>> = vec![None; self.arguments.len()];
+        let mut conjuncts = vec![self.premise];
+        while let Some(conjunct) = conjuncts.pop() {
+            match conjunct {
+                Pattern::Top { .. } => {}
+                Pattern::And {
+                    arguments: inner, ..
+                } => conjuncts.extend(inner),
+                Pattern::In { left, right, .. } => {
+                    let position = self.arguments.iter().position(
+                        |argument| matches!((argument, left.as_ref()), (Pattern::Variable(argument), Pattern::Variable(member)) if argument == member),
+                    )?;
+                    if at[position].is_some()
+                        || !ground(right)
+                        || !written_one_element(theory, right)
+                    {
+                        return None;
+                    }
+                    at[position] = Some(right.as_ref());
+                }
+                _ => return None,
+            }
+        }
+        let value = match self.value {
+            Pattern::And {
+                arguments: parts, ..
+            } => match parts.as_slice() {
+                [value, Pattern::Top { .. }] => value,
+                _ => return None,
+            },
+            value => value,
+        };
+        match value {
+            Pattern::Bottom { .. } => Some((at, TieValue::Empty)),
+            Pattern::Application { .. } if written_one_element(theory, value) => {
+                Some((at, TieValue::Element(value)))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// What an equation axiom of [`EquationAxiom::point`]'s form states its application at every
+/// valuation where its premise holds.
+#[derive(Clone, Copy)]
+enum TieValue<'p> {
+    /// The set of this application, one element at every valuation by written one-value
+    /// sentences ([`written_one_element`]).
+    Element(&'p Pattern),
+    /// The empty set: the right side is `\bottom`, which denotes nothing by its form
+    /// (kk:t128-eq-rhs-bottom).
+    Empty,
+}
+
+/// Whether `pattern` is an application with no variable at any depth.
+fn ground(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Application { arguments, .. } => arguments.iter().all(ground),
+        _ => false,
+    }
+}
+
+/// The equation axioms of the theory of `modules`, by kk:t12-eq-priority-owise [ruling.kore]'s
+/// key ([`EquationAxiom`]), grouped by their function symbol, in the order written.
+fn equation_axioms<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeMap<&'m str, Vec<EquationAxiom<'m>>> {
+    let mut found: BTreeMap<&str, Vec<EquationAxiom<'_>>> = BTreeMap::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if has_attribute(attributes, "simplification")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Pattern::Implies {
+                left: premise,
+                right,
+                ..
+            } = pattern.as_ref()
+            else {
+                continue;
+            };
+            let Pattern::Equals {
+                left: applied,
+                right: value,
+                ..
+            } = right.as_ref()
+            else {
+                continue;
+            };
+            let Pattern::Application {
+                symbol: head,
+                arguments,
+            } = applied.as_ref()
+            else {
+                continue;
+            };
+            found
+                .entry(head.name.as_str())
+                .or_default()
+                .push(EquationAxiom {
+                    pattern,
+                    module: &module.name,
+                    attributes,
+                    premise,
+                    head,
+                    arguments,
+                    value,
+                });
+        }
+    }
+    found
+}
+
+/// Two equation axioms of one function symbol `f` that no model satisfies together
+/// ([`UndecidedForm::EquationTieApart`]), wherever they sit: whether a run applies `f` or not,
+/// and whether a member carries `non-executable{}()` or not.
+///
+/// The sentences, all written:
+/// - two equation axioms of `f` of one number `p`, read from their marks, and no equation axiom
+///   of `f` of a smaller number or of a number not read ([`EquationAxiom::number`]). So by
+///   kk:t12-eq-priority-owise [ruling.kore] the disjunction `A_p` that would restrict them is
+///   `\bottom`, and each enters the theory as written. A sibling of a smaller number, whether
+///   it carries `non-executable{}()` or not, leaves the pair undecided here, so kk:t214's point
+///   (whether a non-executable equation restricts) is never read. A member's own
+///   `non-executable{}()` is an attribute about a backend's use, and no sentence gives it
+///   meaning in the theory (kore-syntax.md:223-228): the axiom is a sentence of the theory
+///   (k-rust-a8's ruling NOMODELSET2 of 2026-12-01).
+/// - each of the narrow form [`EquationAxiom::point`] reads, and at each argument position at
+///   which both premises put the argument in a pattern, the same pattern;
+/// - their right sides applications of two different symbols `h1` and `h2`, each one element at
+///   every valuation by written one-value sentences, and the no-confusion of `h1` and `h2` at
+///   every argument written ([`apart_everywhere`]); or one right side `\bottom` (alone or as
+///   `\and(\bottom, \top)`), empty at every valuation by its form (kk:t128-eq-rhs-bottom), and
+///   the other such an application `h1`.
+///
+/// The derivation. Every carrier is non-empty, and each `Pi` is one element, so there is a
+/// tuple `u` of elements that is, at every position, the element of the `Pi` either premise
+/// names there, and any element where neither names one. Each axiom holds at every valuation
+/// (k-rust-a8's ruling 1 of 2026-12-04: every written axiom is a sentence of the theory, reached
+/// or not); at its arguments valued at `u` its premise holds, so `f(u)` is its right side's set
+/// there (kk:t11-eq-applies; an equality holds exactly where its two sides denote one set,
+/// introduction-to-matching-logic.tex:880-885). So `f(u)` is a one-element set of `h1`'s and a
+/// one-element set of `h2`'s, which share no element: no interpretation satisfies the sentences
+/// and the text has no model, kk:t836-written-facts-no-denotation's clause (a), two equations of
+/// one priority that both apply at an argument and state two values the text makes apart.
+/// With an empty side, `f(u)` is the empty set and a one-element set of `h1`'s: no set is both,
+/// clause (a') of the same entry (one equation states the application empty by its right
+/// side's form, the other a set a written one-value sentence gives an element). Two empty sides
+/// state one set, and are not read. Where both are `owise` equations, kk:t210-eq-several-owise [ruling] rules it too: "a text
+/// whose [owise] equations disagree where both apply has no model there"; the answer names both
+/// entries (k-rust-a8's ruling SINGLESB3 of 2026-12-02).
+///
+/// Narrowed to what is written: a premise with a `requires`, a membership in a pattern with
+/// variables, two different patterns at one position, and an apartness that rests on a
+/// convention or a reading rather than a written sentence are not read here.
+fn equation_tie_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for (symbol, equations) in equation_axioms(errata_declarations, modules) {
+        let Some(numbers) = equations
+            .iter()
+            .map(EquationAxiom::number)
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let Some(&least) = numbers.iter().min() else {
+            continue;
+        };
+        let tied: Vec<_> = equations
+            .iter()
+            .zip(&numbers)
+            .filter(|(_, number)| **number == least)
+            .filter_map(|(equation, _)| {
+                equation
+                    .point(&theory)
+                    .map(|(at, value)| (equation, at, value))
+            })
+            .collect();
+        for (index, (first, first_at, first_value)) in tied.iter().enumerate() {
+            for (second, second_at, second_value) in &tied[index + 1..] {
+                let meet = first_at.iter().zip(second_at).all(|pair| match pair {
+                    (Some(one), Some(other)) => one == other,
+                    _ => true,
+                });
+                if !meet {
+                    continue;
+                }
+                let reason = match (first_value, second_value) {
+                    (
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                        TieValue::Element(Pattern::Application { symbol: other, .. }),
+                    ) if one.name != other.name
+                        && theory
+                            .iter()
+                            .any(|axiom| apart_everywhere(axiom, &one.name, &other.name)) =>
+                    {
+                        format!(
+                            "at an argument where both premises hold, where they make {symbol}'s \
+                             application {}'s one element and {}'s, which the written \
+                             no-confusion of the two at every argument makes apart",
+                            one.name, other.name
+                        )
+                    }
+                    (
+                        TieValue::Empty,
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                    )
+                    | (
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                        TieValue::Empty,
+                    ) => {
+                        format!(
+                            "at an argument where both premises hold, where they make {symbol}'s \
+                             application the empty set, by one right side's form, and {}'s one \
+                             element",
+                            one.name
+                        )
+                    }
+                    _ => continue,
+                };
+                let print = |equation: &EquationAxiom<'_>| {
+                    format!(
+                        "{} of the module {}",
+                        Printer::compact().print_pattern(equation.pattern),
+                        equation.module
+                    )
+                };
+                let sentence = UndecidedSentence {
+                    form: UndecidedForm::EquationTieApart,
+                    sentence: format!(
+                        "the written equation axioms {} and {} of {symbol}, of the number {least}",
+                        print(first),
+                        print(second)
+                    ),
+                };
+                let owise = [first, second]
+                    .iter()
+                    .all(|equation| has_attribute(equation.attributes, "owise"));
+                if owise {
+                    found.push((
+                        sentence.clone(),
+                        Some((crate::direct_answer::OWISE_TIE, reason.clone())),
+                    ));
+                }
+                found.push((sentence, Some((crate::direct_answer::EQUATION_TIE, reason))));
+            }
         }
     }
     found
@@ -3959,4 +4702,333 @@ fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
         .collect();
     heads.len() == 2
         && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
+}
+
+/// The entry that states a symbol's one value at every argument from `function{}()` together
+/// with `total{}()` at a symbol with no sort parameter (settled, form means; its statement and
+/// reason (5): a fact giving the symbol no value at some argument leaves the text no model).
+const TOTAL_FUNCTION_ENTRY: &str = "kk:t465-total-with-function";
+
+/// The most instances of a `KEQUAL.ite` symbol's sort parameters at the text's sorts
+/// [`hook_silence`] reads; a symbol with more is not read, and so never found.
+const ITE_INSTANCES: usize = 1 << 16;
+
+/// A hooked symbol of the text's own whose one-value fact its hook contradicts at some argument
+/// under the reading `hook-carries` of hook-at-declared-sort ([`hook_silence`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HookSilence {
+    /// The symbol, by its KORE name.
+    pub symbol: String,
+    /// Its hook.
+    pub hook: String,
+    /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
+    /// (its clause (c)), and kk:t465-total-with-function's where the one-value fact is
+    /// `function{}()` with `total{}()`.
+    pub entries: BTreeSet<&'static str>,
+    /// Where the hook's operation gives the symbol no value.
+    pub silence: String,
+    /// What gives the symbol exactly one value at every argument.
+    pub one_value: String,
+}
+
+impl fmt::Display for HookSilence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "the symbol {} is hooked {}, whose operation at the declared sorts gives it no value \
+             {}, while {} gives it exactly one value at every argument",
+            self.symbol, self.hook, self.silence, self.one_value
+        )
+    }
+}
+
+/// The first hooked symbol of the theory of `module` in `definition` whose hook gives it no value
+/// at some argument under the reading `hook-carries` of hook-at-declared-sort, while a fact of
+/// the text gives it exactly one value at every argument: under that reading the text has no
+/// model (kk:t207-hook-result-sort (7); the fact's entry and kk:t836-written-facts-no-denotation
+/// (c)). `None` where none is found.
+///
+/// Under `hook-carries` a hooked symbol is its hook's operation at its declared sorts: its value
+/// at an argument is the operation's value there where that is an element of its result sort,
+/// and it has none where the operation is undefined or its value lies outside the result sort.
+/// Every carrier is nonempty (introduction-to-matching-logic.tex:704-707), so a sort of
+/// arguments at which the operation is silent holds one. Two silences are read, from the
+/// declaration and the written sorts alone, never from a run, so they hold whether or not a
+/// sentence applies the symbol:
+///
+/// - an argument position the operation is defined only at builtin values
+///   (`k_rust_backend::builtin::defined_only_at_builtin_values`), declared at a sort with no sort
+///   hook that lies in no written subsort pair: no element of it is a builtin value;
+/// - `KEQUAL.ite`, at an instance of its sort parameters at the text's sorts whose condition sort
+///   carries `BOOL.Bool`'s hook, with a branch at a sort that is not its result sort and is in no
+///   subsort order with it: at that branch's condition the operation's value is the branch's
+///   argument, no element of the result sort.
+///
+/// Each such argument fails kk:t405-hook-attribute [ruling.kore] (2)'s test (at the instance,
+/// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
+/// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
+/// one-value fact is the symbol's written one-value sentence covering every instance
+/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter and
+/// no `functional{}()`, `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and
+/// t836); `total{}()` alone or `functional{}()` with no written sentence is not read (their
+/// meanings are kk:t464's and kk:t397's points).
+#[must_use]
+pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let sorts = WrittenSorts::of(&modules);
+    let mut found = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            let hook = attribute_string(attributes, "hook")?;
+            let silence = argument_outside_domain(hook, argument_sorts, &sorts).or_else(|| {
+                branch_outside_result(hook, symbol, argument_sorts, result_sort, &sorts)
+            })?;
+            let (entries, one_value) = one_value_fact(&theory, symbol, attributes)?;
+            Some(HookSilence {
+                symbol: symbol.name.clone(),
+                hook: hook.to_owned(),
+                entries,
+                silence,
+                one_value,
+            })
+        });
+    // Every entry whose statement denies the model at some found symbol names the no model, so
+    // the first symbol's account carries the union of all the found symbols' entries.
+    let mut first = found.next()?;
+    for other in found {
+        first.entries.extend(other.entries);
+    }
+    Some(first)
+}
+
+/// The entries that each, by itself, state the no model beside a silence of `symbol`'s hook, and
+/// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
+/// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
+/// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
+/// `total{}()` at a symbol with no sort parameter, no written one-value sentence and no
+/// `functional{}()` is [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+fn one_value_fact(
+    theory: &[&Pattern],
+    symbol: &Symbol,
+    attributes: &Attributes,
+) -> Option<(BTreeSet<&'static str>, String)> {
+    let every_instance = |parameters: &[Sort]| {
+        let mut seen = BTreeSet::new();
+        parameters
+            .iter()
+            .all(|parameter| matches!(parameter, Sort::Variable(name) if seen.insert(name)))
+    };
+    if theory.iter().any(|axiom| {
+        existence_head(axiom)
+            .is_some_and(|head| head.name == symbol.name && every_instance(&head.sort_parameters))
+    }) {
+        return Some((
+            BTreeSet::from([WRITTEN_FACTS_ENTRY]),
+            "its written one-value sentence".to_owned(),
+        ));
+    }
+    let bare = |key: &str| {
+        attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, arguments }
+                if symbol.name == key && arguments.is_empty())
+        })
+    };
+    (symbol.sort_parameters.is_empty() && bare("function") && bare("total") && !bare("functional"))
+        .then(|| {
+            (
+                BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+                "function{}() together with total{}()".to_owned(),
+            )
+        })
+}
+
+/// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort
+/// parameter, with its sort hook if it carries one, and the written subsort pairs between such
+/// sorts.
+struct WrittenSorts<'a> {
+    declared: BTreeMap<&'a str, Option<&'a str>>,
+    pairs: BTreeSet<(&'a str, &'a str)>,
+}
+
+impl<'a> WrittenSorts<'a> {
+    fn of(modules: &[&'a Module]) -> Self {
+        let mut sorts = WrittenSorts {
+            declared: BTreeMap::new(),
+            pairs: BTreeSet::new(),
+        };
+        for sentence in modules.iter().flat_map(|module| &module.sentences) {
+            match sentence {
+                Sentence::SortDeclaration {
+                    name,
+                    parameters,
+                    attributes,
+                    ..
+                } if parameters.is_empty() => {
+                    sorts
+                        .declared
+                        .insert(name.as_str(), attribute_string(attributes, "hook"));
+                }
+                Sentence::Axiom { attributes, .. } => {
+                    for attribute in &attributes.0 {
+                        if let Pattern::Application { symbol, arguments } = attribute
+                            && symbol.name == KoreAttribute::Subsort.as_str()
+                            && arguments.is_empty()
+                            && let [lesser, greater] = symbol.sort_parameters.as_slice()
+                            && let (Some(lesser), Some(greater)) =
+                                (nullary_sort(lesser), nullary_sort(greater))
+                        {
+                            sorts.pairs.insert((lesser, greater));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        sorts
+    }
+
+    /// Whether `sort` is declared with no sort hook and lies in no written subsort pair.
+    fn unhooked_alone(&self, sort: &str) -> bool {
+        self.declared.get(sort) == Some(&None)
+            && !self
+                .pairs
+                .iter()
+                .any(|(lesser, greater)| *lesser == sort || *greater == sort)
+    }
+
+    /// Whether `lesser` is below `greater` by a chain of written subsort pairs.
+    fn below(&self, lesser: &str, greater: &str) -> bool {
+        let mut reached = BTreeSet::from([lesser]);
+        let mut pending = vec![lesser];
+        while let Some(sort) = pending.pop() {
+            for (from, to) in &self.pairs {
+                if *from == sort && reached.insert(*to) {
+                    if *to == greater {
+                        return true;
+                    }
+                    pending.push(*to);
+                }
+            }
+        }
+        false
+    }
+}
+
+/// The name of `sort` where it is a sort with no argument.
+fn nullary_sort(sort: &Sort) -> Option<&str> {
+    match sort {
+        Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
+        _ => None,
+    }
+}
+
+/// Where `hook`'s operation is silent at an argument position declared at a sort that holds no
+/// builtin value ([`hook_silence`]'s first form).
+fn argument_outside_domain(
+    hook: &str,
+    argument_sorts: &[Sort],
+    sorts: &WrittenSorts<'_>,
+) -> Option<String> {
+    argument_sorts
+        .iter()
+        .enumerate()
+        .find_map(|(position, sort)| {
+            let sort = nullary_sort(sort)?;
+            (sorts.unhooked_alone(sort)
+                && k_rust_backend::builtin::defined_only_at_builtin_values(
+                    hook,
+                    argument_sorts.len(),
+                    position,
+                ))
+            .then(|| {
+                format!(
+                    "at any argument whose argument {} is an element of {sort}, which carries no \
+                     sort hook and lies in no subsort pair, so that it is no builtin value, the \
+                     only arguments {hook} is defined at there",
+                    position + 1
+                )
+            })
+        })
+}
+
+/// Where `KEQUAL.ite`, the hook of `symbol` declared at `argument_sorts` and `result_sort`, is
+/// silent at an instance of the symbol's sort parameters at the text's sorts, its value a branch
+/// outside the result sort ([`hook_silence`]'s second form).
+fn branch_outside_result<'s>(
+    hook: &str,
+    symbol: &'s Symbol,
+    argument_sorts: &'s [Sort],
+    result_sort: &'s Sort,
+    sorts: &WrittenSorts<'s>,
+) -> Option<String> {
+    let [condition, then_branch, else_branch] = argument_sorts else {
+        return None;
+    };
+    if hook != "KEQUAL.ite" {
+        return None;
+    }
+    let parameters: Vec<&str> = symbol
+        .sort_parameters
+        .iter()
+        .filter_map(|parameter| match parameter {
+            Sort::Variable(name) => Some(name.as_str()),
+            Sort::Application { .. } => None,
+        })
+        .collect();
+    let candidates: Vec<&str> = sorts.declared.keys().copied().collect();
+    let instances = candidates
+        .len()
+        .checked_pow(u32::try_from(parameters.len()).ok()?)?;
+    if instances > ITE_INSTANCES {
+        return None;
+    }
+    (0..instances).find_map(|index| {
+        let mut assignment = BTreeMap::new();
+        let mut rest = index;
+        for parameter in &parameters {
+            assignment.insert(*parameter, candidates[rest % candidates.len()]);
+            rest /= candidates.len();
+        }
+        let at = |sort: &'s Sort| -> Option<&'s str> {
+            match sort {
+                Sort::Variable(name) => assignment.get(name.as_str()).copied(),
+                Sort::Application { .. } => nullary_sort(sort),
+            }
+        };
+        let (condition, then_sort, else_sort, result) = (
+            at(condition)?,
+            at(then_branch)?,
+            at(else_branch)?,
+            at(result_sort)?,
+        );
+        if sorts.declared.get(condition) != Some(&Some("BOOL.Bool")) {
+            return None;
+        }
+        [(then_sort, "true", 2), (else_sort, "false", 3)]
+            .into_iter()
+            .find(|(branch, _, _)| {
+                *branch != result && !sorts.below(branch, result) && !sorts.below(result, branch)
+            })
+            .map(|(branch, value, position)| {
+                format!(
+                    "at its instance ({condition}, {then_sort}, {else_sort}) : {result} and a \
+                     condition {value}, where the operation's value is its argument {position}, \
+                     an element of {branch}, a sort that is not {result} and is in no subsort \
+                     order with it"
+                )
+            })
+    })
 }

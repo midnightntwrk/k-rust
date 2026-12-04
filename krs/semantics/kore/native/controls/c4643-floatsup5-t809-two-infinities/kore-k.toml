@@ -15,8 +15,18 @@
 #   infinite-dividend, t809 (5)) and an infinite divisor (point infinite-divisor, t809 (6)). t809 (8)
 #   gives two infinities to infinite-dividend (Infinity %Float -Infinity is its own example, t809's
 #   subject): its argument holds whatever the divisor, while infinite-divisor's speaks of a finite
-#   dividend. So the readings are infinite-dividend's: no value under infinite-dividend-no-value (no
-#   finals), a NaN of binary64 under infinite-dividend-nan. The strict end is open on t809.
+#   dividend. So the readings are infinite-dividend's: a NaN of binary64 under infinite-dividend-nan, go
+#   stepping to that c-term, {c(rem(Infinity, -Infinity))}; no value under infinite-dividend-no-value, where
+#   go's right side denotes nothing (kk:t10-fn-innermost) and kk:t03-applied-rule-blocks's readings part:
+#   no finals under applied-blocks, {go} under undefined-rhs-does-not-block.
+#   The strict end is open on t809, on t03 (which bears under infinite-dividend-no-value), and on
+#   kk:t144-float-comparisons: t809's infinite rows are stated under t144's reading ends (the tokens are
+#   the ends of the order); under its rest each token names a value the interpretation gives, and the point
+#   does not arise as stated (as t809 (5)), so the end there is not this one. This is the open set of c4522
+#   and c4523, which pass through the same infinite rows. (FLOATRELABEL, 2026-12-04, a8 via the KRS
+#   orchestrator: until then the open set named t809 alone, an incomplete record of what the end rests on,
+#   while default_end already named t144's and t03's defaults; KCore's FLOATROWS item (10): an end decided
+#   through t809's infinite rows records float-infinity-token-order's ends. The finals do not move.)
 #   The registry decides infinite-dividend-nan (parameter float-rem-infinite-dividend): the unnamed
 #   application rem(Infinity, -Infinity) (kore.k rule t809-infinite-dividend-nan, tested before the
 #   infinite divisor).

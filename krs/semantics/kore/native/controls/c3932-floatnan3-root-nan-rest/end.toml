@@ -10,20 +10,29 @@ hook{}("FLOAT.root") at (F, I) : F, function{}() and no total{}(), as K's text d
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 Absence read: the text writes the one-value axioms of go, of every c-term and of d, and none of rt.
 The value of rt(NaN, 2). kk:t522-float-root (6) lists a NaN operand as not ruled, and "the Nth root"
-names nothing at what is no number (1541); no decided row reads rootFloat at a NaN. So only the
-declaration's attributes constrain the application (k-rust-a8's ruling (a) of 2026-12-01; t405 reason
-(14)): rt is a function and not total, so rt(NaN, 2) is one Float or nothing, and whether it has a
-value is kk:t468-rand-uuid-results's point.
-The steps and the end: as at c3683. Under any-member {d}; under closure-none {}, or {go}. Under the
-registry's decided defaults the one conditioned final below, d not holding the application (../SCHEMA.md
-2.3, CONDNF); t400 joins the open set for the count of d, decided one-value.
+names nothing at what is no number (1541). A NaN operand and an index N = 2 >= 1 is the point
+nan-operand of kk:t844-float-root-special-operands, whose registry row float-root-nan-operand decides
+nan-propagates: rt(NaN, 2) is a NaN of binary64, which datum not said, so go steps to that c-term and
+c(X) => d gives d: {d}. Its other reading, nan-no-value, gives the application no value: {} under
+kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block.
+kk:t468-rand-uuid-results is not this point: KCore's ruling of 2026-12-04 (FLOATROWS scope) takes t468
+only at a hook no sentence describes, and rootFloat's sentence describes it.
+The strict end is open on t844 and t03, which bears under nan-no-value; t400 joins the open set for the
+count of d. Under the registry's decided defaults, nan-propagates and one-value: {d}, the
+[default_end] below.
+kore.k today. It reads the point by the declaration (rule t522-root-nan-declared into section 9's
+declSilentEv, no one-value fact written: rule t468-declared-none-rest), so it answers the conditioned
+final \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblrt{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("2")))):
+true under the row, but it withholds what the row decides. Imprecise, never a wrong value, held by a
+FLOW.toml expectation waiver (precision) until kore.k reads t844's row (FLOATRELABEL, 2026-12-04; until
+then this end was that conditioned final, read at t468's rest).
 What this control tells. Before lane FLOATNAN3 kore.k answered KK-WAVE0-S2-FLOAT-NAN here. Under
-t468-any-member-taken-root the run gives {d}.
+t468-any-member-taken-root the run gives {d}, this end's finals (a precision-only survivor here).
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
+open = ["kk:t844-float-root-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblrt{}(\dv{SortF{}}("NaN"), \dv{SortI{}}("2"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value" }
+finals = ['Lbld{}()']
+defaults = { float-root-nan-operand = "nan-propagates", constructor-term-value-count = "one-value" }

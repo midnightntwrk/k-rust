@@ -238,7 +238,7 @@ const DOMAIN_EQUALITIES: [(&str, &str); 3] = [
 ///   That side condition holds by construction of `loaded`, not by a check here: the load
 ///   refuses a sentence that equates two terms headed by a constructor, as a function equation
 ///   at the constructor (the verifier's "Expected function symbol, but found constructor
-///   symbol") or as `X = c(..)` under `\forall` (`AxiomError::Unexpected`); an equation the load
+///   symbol") or as `X = c(..)` under `\forall` (`AxiomError::TheorySentence`); an equation the load
 ///   keeps at a constructor is read by the evaluation as the equation it is (an `assoc`, `comm`,
 ///   `idem` or `unit` tag denies the symbol's structural freeness; an `overload` makes the
 ///   difference a ruled overload family's row; an `anywhere` equation headed by the symbol puts

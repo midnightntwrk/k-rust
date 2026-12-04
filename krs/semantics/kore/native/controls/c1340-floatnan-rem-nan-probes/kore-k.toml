@@ -23,12 +23,15 @@
 #   NaN datum, whichever (kk:t141-float-thin-formats (4)).
 #   (c) A NaN compares unequal to all values, itself included (domains.md:1636-1638;
 #   kk:t144-float-comparisons (2)): X ==Float X is false at every NaN datum X.
-#   (d) signFloat is the sign bit of the datum (kk:t727-float-sign (1)). At a NaN no sentence states that
-#   bit or tells two NaN data apart by it (t727 (4)), and t809's nan-operand-nan leaves the datum unnamed.
-#   sign is declared total, and its functional axiom states one Bool at every element of F, so at a NaN it
-#   is one value no sentence names (kk:t296-total-silent-hook (1), (3); its scope, (5), is such an
-#   argument): both Bools are possible, a NaN of
-#   either sign being a NaN of the format.
+#   (d) signFloat is the sign bit of the datum (kk:t727-float-sign (1)). rm(NaN, 3.0) is an operation's
+#   result, not a literal, so kk:t90-float-literal-forms's point nan-literal-sign does not reach it:
+#   t809's nan-operand-nan gives a NaN of the format and names no datum, and no sentence states its sign
+#   bit. sign is declared total in this text (its total{}() and the functional axiom kompile writes), and
+#   that axiom states one Bool at every element of F, so at that NaN it is one value no sentence names
+#   (kk:t296-total-silent-hook (1), (3); its scope, (5), is such an argument): both Bools are possible, a
+#   NaN of either sign being a NaN of the format. The value is withheld and no reading is recorded there
+#   (KCore, 2026-12-04: the t296 form at a NaN result where signFloat is total in the text's own
+#   declaration).
 #   The derivation and the end per reading.
 #   Under nan-operand-nan: rm(NaN, 3.0) is one NaN datum. isNaN of it is true (b); eq of it with itself is
 #   false (c); sign of it is one Bool no sentence names (d), and no rule inspects it, so it is written as
