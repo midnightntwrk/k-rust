@@ -393,6 +393,14 @@ each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\
 string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
 literal that does not unquote, throws.
 
+`koreSections(path)` returns the section headers of the K file at `path` (kore.k, for one) as
+`{ path, blob, sections: [{ name, firstLine, ruleDashes }] }`, read by k-rust's outer parser
+(`k_rust::outer::source_sections`): each `//` comment the parse reads as layout outside every
+bubble, beginning its line, whose own body is whitespace, a rule of at least 4 dashes, whitespace
+and a name (trailing whitespace and a whitespace-led run of 3 or more dashes trimmed). `blob` is the
+git blob id of the bytes read. `koreSectionsOfText(path, text)` reads a text instead. An unreadable
+file, or one the outer parser refuses, throws.
+
 `replaceKoreAttributes(definitionText, edits)` returns the KORE definition text with the attribute
 lists the edits name replaced, and every other byte (comments, whitespace, other sentences, other
 lists) as written (`kore::splice`). An edit names the definition's own list (no `module`), a
