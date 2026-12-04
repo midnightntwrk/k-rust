@@ -6786,10 +6786,11 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
 ///   (`kore::no_base::no_base_sort`) now counts the members g and m among the generators
 ///   (kk:t396-ctor-attribute-alone [ruling.kore] (4)), so once the load reads such an axiom the
 ///   run does not answer nomodel(kk:t710-ctor-terms-finite) here.
-/// - c5325 (strict open on t396; default nomodel{t396, t836}): {go} in both modes, no reading
-///   recorded. WRONG VALUE in both modes: krust reads t396's no junk only from a written no-junk
-///   sentence (`UndecidedForm::NoJunkApart`'s reader), never the no junk the default reading
-///   states at S, where f's element must be c's and is written apart from it.
+/// - c5325 (strict open on t396; default nomodel{t396, t836}): refused in both modes by the
+///   no-junk count's bound of t396's default no junk at S beside f (nojunk-default-bound).
+///   SOUND-IMPRECISE. Was {go} in both modes (WRONG VALUE): krust read t396's no junk only from a
+///   written no-junk sentence, never the no junk the default reading states at S, where f's
+///   element must be c's and is written apart from it.
 /// - c5326 (nomodel{t396, t836}, both modes): {a} in both modes. WRONG VALUE: n carries
 ///   `constructor{}()` and has no `\bottom` operand, so the load sets it aside by its attribute
 ///   and no whole-text reader reads it (both no-junk readers ask for a `\bottom`); with one, the
@@ -6824,14 +6825,32 @@ fn probec3_controls_answer_as_measured() {
             );
         }
     }
-    // The wrong values: the start's own term, which end.toml's end is not in either mode.
-    for (control, start) in [
-        ("c5325-probec3-t396-nojunk-fn-apart-nomodel", "Lblgo{}()"),
-        (
-            "c5326-probec3-nojunk-diagonal-generator-nomodel",
-            "Lbla{}()",
-        ),
-    ] {
+    // Re-pinned (NJCOV-2d, on NJCOV-2b's branch): c5325 is refused in both modes where it
+    // answered {go}; f carries no constructor{}(), so it is no generator at S. t396's default no
+    // junk confines S to c's element, and f, no generator, is demanded a value by its written
+    // one-value sentence: the no-junk count's bound (nojunk-default-bound). Was WRONG VALUE, now
+    // SOUND-IMPRECISE (end.toml: default nomodel{t396, t836}, strict open on t396).
+    let control = "c5325-probec3-t396-nojunk-fn-apart-nomodel";
+    for mode in both {
+        let context = format!("{control} {mode:?}");
+        match &control_record(control, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{context}: {cause}");
+                assert!(
+                    cause.contains("kk:t396-ctor-attribute-alone's default no junk at SortS{}")
+                        && cause.contains("beside Lblf at SortS{}")
+                        && cause.contains("(nojunk-default-bound)"),
+                    "{context}: {cause}"
+                );
+            }
+            other => panic!("{context}: {other:?}"),
+        }
+    }
+    // The wrong value: the start's own term, which end.toml's end is not in either mode.
+    for (control, start) in [(
+        "c5326-probec3-nojunk-diagonal-generator-nomodel",
+        "Lbla{}()",
+    )] {
         for mode in both {
             let context = format!("{control} {mode:?}");
             assert_eq!(control_end_in(control, mode), None, "{context}");
