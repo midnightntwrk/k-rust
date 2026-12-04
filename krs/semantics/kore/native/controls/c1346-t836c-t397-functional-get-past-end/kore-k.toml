@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1346-t836c-t397-functional-get-past-end.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4242-h2none3-t177-bytes-get-past-end-written-one-value's, with get's
+#   one-value sentence not written and get declared with function{}(), hook{}("BYTES.get") and
+#   functional{}(), no total{}(). B a sort hooked BYTES.Bytes, N one hooked INT.Int, E a plain sort with
+#   the one constructor bigEndianBytes; i2b declared total with hook{}("BYTES.int2bytes") and its one-value
+#   sentence; go and c(N) constructors, each one element by a written sentence, apart. go's one rewrite
+#   axiom is go => c(get(i2b(2, 0, bigEndianBytes), 5)). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The no value. i2b(2, 0, bigEndianBytes) is two bytes, each 0. get is BYTES.get
+#   (kk:t405-hook-attribute [ruling] (A)), and K's text states that a Bytes is read only at a valid index,
+#   0 up to its length less one (kk:t177-bytes-valid-index, settled), and 5 is past a length of 2, so the
+#   application has no value there (t405 [ruling] (B)): it is the empty set.
+#   The one value. No sentence of get's one value is written. Under kk:t397-functional-attribute-alone's
+#   functional-axiom (the registry's decided default, row functional-attribute-meaning) get's
+#   functional{}() states \exists Val. Val = get(K0, K1) at every argument, as though that sentence were
+#   written, and get's application is exactly one element of N. No subset of N's carrier is both empty and
+#   one element, so the text has no model: kk:t836-written-facts-no-denotation's clause (c) in its hook
+#   form, the one value the one functional{}() states (its reason (6), "Through functional{}()"). That is
+#   the default end, named by t836. get carries no total{}(), so kk:t465-total-with-function does not state
+#   the one value.
+#   Under stated-laws-only functional{}() adds nothing, no other sentence gives get's application an
+#   element, and the application is empty with no contradiction: the text has a model, and go's rule
+#   applied has no successor under kk:t03-applied-rule-blocks's decided default applied-blocks ({}), or go
+#   is final under undefined-rhs-does-not-block ({go}). So the strict end is open on t397 and t03; t177 is
+#   settled and parts nothing.
+
+[inputs]
+DEF = { "$file" = "c1346-t836c-t397-functional-get-past-end.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1346-T836C-T397-FUNCTIONAL-GET-PAST-END"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

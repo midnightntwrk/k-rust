@@ -12742,44 +12742,60 @@ module CHOICEREQ
 endmodule
 "#;
 
-/// kk:t451-collection-member-order: which item `choice` gives of a collection of two or more
-/// items differs between the models of the definition, and the application itself denotes it in
-/// each, so an execution ends with it unevaluated (ruling a8, 2026-11-30). The fold over a map's
-/// values through `choice` is 60 in every model, but its steps read `M[choice(M)]` and remove
-/// `choice(M)`, which stay unevaluated, so the run ends on the residual sum under the condition
-/// that the chosen key is in the map: the expected loss of leaving the member open. (Moved: an
-/// execution took the item k-rust's listing order puts first, 1 of the keys 3, 1 and 2, and 1 of
-/// the set, and summed the fold to 60.)
+/// The text of [`CHOICE_OF_SEVERAL`] states `sumValues(.Map) = 0` beside the `requires` equation
+/// `sumValues(M) = ...` of the same number. `.Map` is a hooked function, tied by the map's unit
+/// law, so the unit equation's argument pattern applies no free generator: whether another map
+/// term equals `.Map`, and so whether the two equations meet at one argument with values the text
+/// does not show equal, is an overlap the whole-text step does not decide. Every run of the text
+/// is refused at the load (form equation-argument-equated), whatever the program, and prints no
+/// value.
+///
+/// Moved (cause: OVLAP-2, a8 2026-12-05): the equated-argument refusal now fires when an
+/// equation's argument pattern applies a function or a tied symbol beside a sibling equation, a
+/// sound refusal whose precision cost a8 ruled acceptable. Earlier, under kk:t451-collection-
+/// member-order (ruling a8, 2026-11-30), each run ended with `choice` of several items
+/// unevaluated (`res(choice(...))` for the map and the set, and the fold's residual sum, not
+/// 60); that open member stays pinned for `choice` of a set in `implementation_chosen.rs` and of a
+/// map in [`krun_decides_no_condition_on_an_open_member_or_order`]. This test was
+/// `krun_leaves_choice_of_several_items_unevaluated`.
 #[test]
-fn krun_leaves_choice_of_several_items_unevaluated() {
-    for (program, application) in [
-        ("mchoice", "LblMap'Coln'choice"),
-        ("schoice", "LblSet'Coln'choice"),
-        ("sum", "LblMap'Coln'choice"),
-    ] {
-        let output = krun_sorted_program(CHOICE_OF_SEVERAL, "CHOICES", "Op", program, &[]);
-        assert!(
-            output.contains("Lblres") && output.contains(application),
-            "{program}: {output}"
+fn krun_refuses_choice_of_several_items_beside_an_equation_at_the_map_unit() {
+    for program in ["mchoice", "schoice", "sum"] {
+        let output = krun_sorted_output(CHOICE_OF_SEVERAL, "CHOICES", "Op", program, &[]);
+        assert_whole_text_refusal(
+            &(
+                output.status.code(),
+                String::from_utf8(output.stdout).unwrap(),
+                String::from_utf8(output.stderr).unwrap(),
+            ),
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
+            "equation-argument-equated",
+            program,
         );
-        if program == "sum" {
-            assert!(
-                output.contains("LblsumValues") && !output.contains(r#"\dv{SortInt{}}("60")"#),
-                "{output}"
-            );
-        }
     }
 }
 
 /// `krun` of `source` (main and syntax module `main`, `$PGM` of sort Int) on `program`, with the
 /// `extra` arguments: the process's output, whether or not it succeeded.
 fn krun_int_output(source: &str, main: &str, program: &str, extra: &[&str]) -> Output {
+    krun_sorted_output(source, main, "Int", program, extra)
+}
+
+/// `krun` of `source` (main and syntax module `main`, `$PGM` of sort `sort`) on `program`, with
+/// the `extra` arguments: the process's output, whether or not it succeeded.
+fn krun_sorted_output(
+    source: &str,
+    main: &str,
+    sort: &str,
+    program: &str,
+    extra: &[&str],
+) -> Output {
     let (root, definition) = fixture();
     fs::write(&definition, source).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args(["krun", definition.to_str().unwrap()])
         .args(["--main-module", main, "--syntax-module", main])
-        .args(["--sort", "Int", "--expression", program, "--io", "off"])
+        .args(["--sort", sort, "--expression", program, "--io", "off"])
         .args(extra)
         .stdin(Stdio::null())
         .output()
@@ -13155,8 +13171,22 @@ fn krun_search_final_withholds_result_predicates_for_ground_overloaded_lists() {
     );
 }
 
+/// `selectAux(.Exps, .Vals) = 1` and `selectAux((_, .Exps), (_, .Vals)) = 1` sit beside the
+/// `[owise]` equation of the same number. `.Vals` is a member of the `exps` overload family, tied
+/// to the other members' units by the overload axioms, so the unit equation's argument
+/// pattern applies no free generator: whether another argument equals it, and so whether the
+/// equations meet at one argument, is an overlap the whole-text step does not decide. Every run
+/// of the text is refused at the load (form equation-argument-equated) and prints no value.
+///
+/// Moved (cause: OVLAP-2, a8 2026-12-05): the equated-argument refusal now fires when an
+/// equation's argument pattern applies a function or a tied symbol (laws, overload) beside a
+/// sibling equation, a sound refusal whose precision cost a8 ruled acceptable. Earlier (cause:
+/// OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10) every overload family of this text was unclean and
+/// each run withheld its answer at kk:t407's point (overload-uncovered-arguments), no value
+/// printed either; before that, nil-cons and one-cons gave 2, cons-nil 1. This test was
+/// `krun_owise_withholds_ground_overloaded_list_shapes_at_t407`.
 #[test]
-fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
+fn krun_refuses_ground_overloaded_list_shapes_at_an_equation_on_a_tied_unit() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/execution/overloaded-list-owise");
     let (root, _) = fixture();
@@ -13178,17 +13208,6 @@ fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
-    // so Q-O13 alone does not restore it; open precision questions below): a counted
-    // side is read per position, and every overload family of this text is unclean, so each
-    // run withholds its answer at kk:t407's point (overload-uncovered-arguments), no value
-    // printed. Sides now counted, each at `KItem`, which every member's sort is below: the
-    // prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash with
-    // `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
-    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domain of `project:Pgm`
-    // (`inj{SortPgm, SortKItem}(K)`), no left inverse's as `initKCell` applies `project:Pgm`
-    // too; the anywhere `pipe(.Exps ; E) = E` counts them as well. Earlier: nil-cons and
-    // one-cons 2, cons-nil 1.
     for expression in ["nil-cons", "one-cons", "cons-nil"] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
@@ -13210,13 +13229,15 @@ fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
             ])
             .output()
             .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            !output.status.success()
-                && output.stdout.is_empty()
-                && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
-            "{expression}: {:?}, {stderr}",
-            output.status
+        assert_whole_text_refusal(
+            &(
+                output.status.code(),
+                String::from_utf8(output.stdout).unwrap(),
+                String::from_utf8(output.stderr).unwrap(),
+            ),
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
+            "equation-argument-equated",
+            expression,
         );
     }
 
@@ -21546,7 +21567,7 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
                 String::from_utf8(output.stdout).unwrap(),
                 String::from_utf8(output.stderr).unwrap(),
             ),
-            k_rust::direct_answer::tickets::UNDECIDED,
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
             "equation-argument-equated",
             expression,
         );
@@ -21653,7 +21674,7 @@ fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_o
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
         ),
-        k_rust::direct_answer::tickets::UNDECIDED,
+        k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
         "equation-argument-equated",
         "(b ; c) ; d",
     );
@@ -21700,7 +21721,7 @@ fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
                 String::from_utf8(output.stdout).unwrap(),
                 String::from_utf8(output.stderr).unwrap(),
             ),
-            k_rust::direct_answer::tickets::UNDECIDED,
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
             "equation-argument-equated",
             context,
         );
@@ -34563,7 +34584,7 @@ endmodule []
     for search in [false, true] {
         assert_whole_text_refusal(
             &kore_exec_files(&text, "P1", &start, search),
-            k_rust::direct_answer::tickets::UNDECIDED,
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
             "equation-argument-equated",
             &format!("P1, search {search}"),
         );
