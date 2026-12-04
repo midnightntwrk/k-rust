@@ -28,15 +28,21 @@
 //! has no model, by t405 D's carrier (exactly two elements) and written sentences alone, under
 //! every reading: the answer is `nomodel` naming kk:t405-hook-attribute, in both modes.
 //!
-//! What refuses. A class with an edge to itself (two vertices merged and written apart, or a
-//! vertex written apart from itself) has no model either, by written sentences and literal
-//! distinctness rather than the carrier's size: no entry is named for it here, so it refuses
-//! with the form's ticket. So does a 2-colourable component one of whose constants heads a
+//! A class written apart from itself. Two vertices merged and written apart, or a vertex written
+//! apart from itself, leave the text no model at any sort, by written sentences alone and not
+//! the carrier's size: kk:t836-written-facts-no-denotation (f), decided by
+//! [`written_class_apart_sentences`], which reads the same shapes among every constant of any
+//! sort (KCore, 2026-12-04, lane FINCARRIER-2). The colouring leaves such a component to it.
+//!
+//! What refuses. A component whose class holds the two literals with no written apartness inside
+//! it (true and false merged), and a 2-colourable component one of whose constants heads a
 //! sentence of these shapes that is not read (an equation axiom with a premise or a rank, an
 //! apartness from or an equality with a pattern that is no vertex): the colouring found need not
 //! meet it, and krust does not establish that a model exists (k-rust-a8's ruling, lane
-//! FINCARRIER: a sound fallback, not a complete solver). A 2-colourable component with nothing
-//! unread is a model of the sentences read, and the run stands.
+//! FINCARRIER: a sound fallback, not a complete solver), with the ticket
+//! `KK-KRUST-L3-FINITE-APART` (kore.k's KK-NOMODEL-FINITE-APART,
+//! krs/semantics/kore/native/TICKETS.toml). A 2-colourable component with nothing unread is a
+//! model of the sentences read, and the run stands.
 //!
 //! Narrowed to what is written. `\not(\equals(x, y))` is not read as apartness (no form of this
 //! module reads it). Other finite carriers are not read: MINT.MInt's carrier is settled at a width
@@ -50,7 +56,12 @@ use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::attribute_string;
 
-use super::{Found, UndecidedForm, UndecidedSentence, has_attribute, written_existence};
+use k_rust_backend::definition::BackendDefinition;
+
+use super::{
+    FalseSentence, Found, UndecidedForm, UndecidedSentence, VALUE_COUNT_ENTRY, WRITTEN_FACTS_ENTRY,
+    has_attribute, written_existence,
+};
 
 /// The entry whose carrier the written sentences meet: a sort hooked `BOOL.Bool` is exactly true
 /// and false (its D, settled, form no-model).
@@ -136,46 +147,11 @@ pub(super) fn finite_carrier_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
 ) -> Vec<Found> {
-    let axioms: Vec<Axiom<'_>> = modules
-        .iter()
-        .flat_map(|module| {
-            module
-                .sentences
-                .iter()
-                .filter_map(|sentence| match sentence {
-                    Sentence::Axiom {
-                        pattern,
-                        attributes,
-                        ..
-                    } if !has_attribute(attributes, "simplification")
-                        && errata::matching_in(errata_declarations, sentence).is_none() =>
-                    {
-                        Some((pattern.as_ref(), attributes, module.name.as_str()))
-                    }
-                    _ => None,
-                })
-        })
-        .collect();
-    let sorts: BTreeSet<&str> = modules
-        .iter()
-        .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
-            Sentence::SortDeclaration {
-                name,
-                parameters,
-                attributes,
-                ..
-            } if parameters.is_empty()
-                && attribute_string(attributes, "hook") == Some(BOOL_DOMAIN) =>
-            {
-                Some(name.as_str())
-            }
-            _ => None,
-        })
-        .collect();
+    let sorts = bool_sorts(modules);
     if sorts.is_empty() {
         return Vec::new();
     }
+    let axioms = theory(errata_declarations, modules);
     let constants: BTreeMap<&str, &str> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -211,6 +187,259 @@ pub(super) fn finite_carrier_sentences(
         found.extend(decide(sort, graph, &axioms));
     }
     found
+}
+
+/// The axioms of the theory of `modules`: each written axiom no erratum's ruling leaves out,
+/// carrying no `simplification` (which marks a claim rather than an axiom).
+fn theory<'a>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'a Module],
+) -> Vec<Axiom<'a>> {
+    modules
+        .iter()
+        .flat_map(|module| {
+            module
+                .sentences
+                .iter()
+                .filter_map(|sentence| match sentence {
+                    Sentence::Axiom {
+                        pattern,
+                        attributes,
+                        ..
+                    } if !has_attribute(attributes, "simplification")
+                        && errata::matching_in(errata_declarations, sentence).is_none() =>
+                    {
+                        Some((pattern.as_ref(), attributes, module.name.as_str()))
+                    }
+                    _ => None,
+                })
+        })
+        .collect()
+}
+
+/// The sorts of `modules` declared with no sort parameter and hooked [`BOOL_DOMAIN`].
+fn bool_sorts<'a>(modules: &[&'a Module]) -> BTreeSet<&'a str> {
+    modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                name,
+                parameters,
+                attributes,
+                ..
+            } if parameters.is_empty()
+                && attribute_string(attributes, "hook") == Some(BOOL_DOMAIN) =>
+            {
+                Some(name.as_str())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// What gives a class of constants an element ([`written_class_apart_sentences`]): the member
+/// whose element it is, the entry beside kk:t836-written-facts-no-denotation that states it, if
+/// any (ruling a8 NOMODELSET (ii)), and the phrase naming it in a witness.
+type ClassElement = (String, Option<&'static str>, &'static str);
+
+/// The classes of constants written equal and written apart that leave the text no model, at
+/// any sort, each decided false by kk:t836-written-facts-no-denotation (f)
+/// ([`UndecidedForm::WrittenEqualityApart`]).
+///
+/// The constants are the symbols declared with no argument and no sort parameter, at a sort with
+/// no argument, and at a sort hooked `BOOL.Bool` its two literals too. The written sentences
+/// read are those of the Bool graph's shapes ([`read_graphs`]): `\not(\and(x, y))` (an apartness)
+/// and `\equals(x, y)` under any `\forall` prefix, or an unranked equation axiom of `x` whose
+/// premise is `\top` (a merge), between constants of one sort. A class is a set of constants
+/// joined by merges.
+///
+/// Where a written apartness has both sides `x` and `y` in one class (`x` and `y` may be one
+/// constant), and some member of the class has an element, the text has no model. The merges hold
+/// at every valuation (the constants have no argument, so an equation axiom with a premise of
+/// `\top`s and no rank among its symbol's equations holds as a bare equality, kk:t12-eq-priority-
+/// owise [ruling.kore]), so the class's members denote one set (introduction-to-matching-logic.tex
+/// :880-885). The apartness states that `x`'s set and `y`'s share no element (tex:732-736): that
+/// one set shares none with itself, and is empty. The member's element is in it: no model. That
+/// is t836's (f), two applications made one set and apart, with every sentence written.
+///
+/// The member's element, in this order:
+/// - a written one-value sentence of a member constant ([`written_existence`]), its at-least part
+///   (tex:960-964): t836 alone;
+/// - a literal `\dv{S}("true")` or `\dv{S}("false")` at a sort hooked `BOOL.Bool`, one value by
+///   kk:t405-hook-attribute D (settled): t405 named beside t836, an ingredient no clause of t836
+///   admits;
+/// - a member constant kk:t400-ctor-functional's reader's test selects, each of whose readings
+///   states an element (its [ruling.kore] (4), as [`super::element_by`] reads it): t400 named
+///   beside t836.
+///
+/// Where nothing states an element the members may all denote the empty set, which meets both
+/// the merges and the apartness. Narrowed to what is read: an element that rests on
+/// `functional{}()` alone is kk:t397-functional-attribute-alone's point (t836 (6f): the strict
+/// end is open on t397), and one stated by `function{}()` beside `total{}()` is not read here
+/// (which ids its no model names is not settled here); in both cases nothing is found. Nor is an
+/// apartness written as `\not(\equals(x, y))` read.
+pub(super) fn written_class_apart_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+) -> Vec<FalseSentence> {
+    let constants: BTreeMap<&str, &str> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort: Sort::Application { name, arguments },
+                ..
+            } if argument_sorts.is_empty()
+                && symbol.sort_parameters.is_empty()
+                && arguments.is_empty() =>
+            {
+                Some((symbol.name.as_str(), name.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    if constants.is_empty() {
+        return Vec::new();
+    }
+    let axioms = theory(errata_declarations, modules);
+    let vertices = Vertices {
+        sorts: bool_sorts(modules),
+        constants,
+    };
+    let print = |index: &usize| {
+        let (pattern, _, module) = axioms[*index];
+        format!(
+            "{} of the module {module}",
+            Printer::compact().print_pattern(pattern)
+        )
+    };
+    let element = |members: &[Node<'_>], sort: &str| -> Option<ClassElement> {
+        fn constant<'a>(node: &Node<'a>) -> Option<&'a str> {
+            match node {
+                Node::Constant(name) => Some(name),
+                Node::Value(_) => None,
+            }
+        }
+        if let Some(name) = members.iter().filter_map(constant).find(|name| {
+            axioms
+                .iter()
+                .any(|(axiom, _, _)| written_existence(axiom, name))
+        }) {
+            return Some((
+                name.to_owned(),
+                None,
+                "its written one-value sentence states",
+            ));
+        }
+        if let Some(literal) = members.iter().find(|node| matches!(node, Node::Value(_))) {
+            return Some((
+                literal.name(sort),
+                Some(BOOL_CARRIER_ENTRY),
+                "kk:t405-hook-attribute D states, a literal of a sort hooked BOOL.Bool being \
+                 its one value",
+            ));
+        }
+        members
+            .iter()
+            .filter_map(constant)
+            .find(|name| {
+                loaded
+                    .symbols()
+                    .get(*name)
+                    .is_some_and(|symbol| symbol.attributes.value_count_reader_selects())
+            })
+            .map(|name| {
+                (
+                    name.to_owned(),
+                    Some(VALUE_COUNT_ENTRY),
+                    "kk:t400-ctor-functional's readings each state, no sentence of it written",
+                )
+            })
+    };
+    let mut found = Vec::new();
+    for (sort, graph) in read_graphs(&vertices, &axioms) {
+        if graph.apart.is_empty() {
+            continue;
+        }
+        let (parent, nodes) = merged(&graph);
+        // The written apartnesses inside one class, by the class.
+        let mut apart_classes: BTreeMap<Node<'_>, Vec<(Node<'_>, Node<'_>, usize)>> =
+            BTreeMap::new();
+        for &(one, other, printed) in &graph.apart {
+            let class = find(&parent, one);
+            if class == find(&parent, other) {
+                apart_classes
+                    .entry(class)
+                    .or_default()
+                    .push((one, other, printed));
+            }
+        }
+        for (class, aparts) in apart_classes {
+            let members: Vec<Node<'_>> = nodes
+                .iter()
+                .copied()
+                .filter(|node| find(&parent, *node) == class)
+                .collect();
+            let Some((member, ingredient, stated)) = element(&members, sort) else {
+                continue;
+            };
+            let merges = graph
+                .equal
+                .iter()
+                .filter(|(one, _, _)| find(&parent, *one) == class)
+                .map(|(_, _, printed)| *printed);
+            let written: BTreeSet<usize> = aparts
+                .iter()
+                .map(|(_, _, printed)| *printed)
+                .chain(merges)
+                .collect();
+            let names: Vec<String> = members.iter().map(|node| node.name(sort)).collect();
+            let (one, other, _) = aparts[0];
+            found.push(FalseSentence {
+                form: UndecidedForm::WrittenEqualityApart,
+                entry: WRITTEN_FACTS_ENTRY,
+                ingredient,
+                sentence: format!(
+                    "the written sentences {} of the constants {} at the sort {sort}",
+                    written.iter().map(print).collect::<Vec<_>>().join(", "),
+                    names.join(", ")
+                ),
+                witness: format!(
+                    "at every valuation: {member}'s set has an element, which {stated}; the \
+                     written equalities make {} one set, and the written apartness of {} and {} \
+                     makes that set share no element with itself, so it is empty",
+                    names.join(" = "),
+                    one.name(sort),
+                    other.name(sort)
+                ),
+            });
+        }
+    }
+    found
+}
+
+/// The nodes of `graph` (the literals, where its sort is hooked `BOOL.Bool`, among them) and the
+/// union-find parent of each under its merges.
+#[allow(clippy::type_complexity)]
+fn merged<'a>(graph: &SortGraph<'a>) -> (BTreeMap<Node<'a>, Node<'a>>, BTreeSet<Node<'a>>) {
+    let mut nodes: BTreeSet<Node<'a>> = BTreeSet::new();
+    for (one, other, _) in graph.apart.iter().chain(&graph.equal) {
+        nodes.insert(*one);
+        nodes.insert(*other);
+    }
+    let mut parent: BTreeMap<Node<'a>, Node<'a>> =
+        nodes.iter().map(|node| (*node, *node)).collect();
+    for (one, other, _) in &graph.equal {
+        let (one, other) = (find(&parent, *one), find(&parent, *other));
+        if one != other {
+            parent.insert(one.max(other), one.min(other));
+        }
+    }
+    (parent, nodes)
 }
 
 /// The written sentences of the read shapes at each sort, by sort.
@@ -463,7 +692,17 @@ fn decide<'a>(sort: &'a str, graph: &SortGraph<'a>, axioms: &[Axiom<'a>]) -> Vec
             }
         };
         if self_edge {
-            found.push((sentence(&unread), None));
+            // A written apartness inside a class is decided false at every sort, naming
+            // kk:t836-written-facts-no-denotation ([`written_class_apart_sentences`], which reads
+            // these merges and apartnesses among more constants, each of this graph's having an
+            // element). Only the literals' own apartness inside a class (true and false merged) is
+            // left to the ticket.
+            let written_inside = graph.apart.iter().any(|(one, other, _)| {
+                in_component(one) && find(&parent, *one) == find(&parent, *other)
+            });
+            if !written_inside {
+                found.push((sentence(&unread), None));
+            }
             continue;
         }
         if let Some((one, other)) = conflict {
