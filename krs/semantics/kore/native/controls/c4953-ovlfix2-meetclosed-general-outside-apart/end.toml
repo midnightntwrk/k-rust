@@ -22,8 +22,13 @@ g heads the overload axiom and no other equation or claim, and that axiom makes 
 covered argument p's, which overload-equal keeps apart from c: it makes no g-term c's element.
 Under overload-equal-covered-only nothing is stated of the members against c: a model with g and p
 equal to c's element everywhere satisfies every written sentence and has r applying (the end holds
-fin); one with them apart from c has the end {start}. So the strict end is open on
-kk:t407-overload-uncovered; in default mode it is the finals top(c()).
+fin); one with them apart from c has the end {start}.
+kk:t197-overload-ctor bears too (KCore, 2026-12-05): no no-confusion of g and p is written, so the
+text is in its scope, and under its distinct the text has no model, as c4952 argues (the written
+overload axiom makes g(inj{Int,Exp}(one)) the set p(one), which has an element under every reading by
+kk:t400-ctor-functional's test and both its readings). So the strict end is open on
+kk:t197-overload-ctor and kk:t407-overload-uncovered; in default mode, under t197's overload-equal at
+covered arguments and meet-closed-family's pick overload-equal, it is the finals top(c()).
 What kore.k reached before OVLFIX2: the conditioned finals list. ovlOutside (rule
 [t407-overload-equal-outside]) excluded g because g heads an equation (equatedSym), the family's
 overload axiom, though that axiom is its only equation; kore.k's own argument there (every member's
@@ -31,8 +36,8 @@ term in a meet-closed family is apart from such a constructor) holds of g.
 '''
 
 [[end]]
-open = "kk:t407-overload-uncovered"
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''top{}(c{}())''']
-defaults = { overload-uncovered-arguments = "overload-equal" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

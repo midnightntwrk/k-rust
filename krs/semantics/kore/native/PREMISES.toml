@@ -289,6 +289,7 @@ cycinj-ctor-injections-unparted = ["defaults"]
 cycinj-inj-target-unparted = ["defaults"]
 cycinj-token-dv-uncounted = ["defaults"]
 cycmid-mid-sorts-unparted = ["defaults"]
+cycsib-sibling-sorts-unparted = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -1085,6 +1086,10 @@ t710-generated-no-base-family-dropped = ["defaults"]
 # constructor-attribute-meaning) states no junk with overload members among the generators
 # ([ruling.kore] (4), reason (14)).
 t396-nojunk-member-generator-dropped = ["defaults"]
+# PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric constructor among the generators ((14),
+# "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
+t396-ctor-instance-at-sort-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
@@ -1502,6 +1507,8 @@ setaudit-cond-split-seen-concat = ["ml-meaning"]
 setaudit-condnf-final-concat = ["ml-meaning"]
 # NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a no-junk disjunct \exists X. f(X, X) read as listing f whole, as if \exists of a repeated variable ranged over every argument tuple (against \exists's matching-logic meaning: f's diagonal only).
 njdiag-nojunk-whole-distinct-dropped = ["ml-meaning"]
+# NJINST (kore.k section 5b, rule [njinst-nojunk-lists-instance]): a no-junk disjunct \exists X:A. h{A}(X) of a sort-parametric h read as listing h by its id, as if h{A}'s image were every instance's (against one symbol per instance, kk:t396-ctor-attribute-alone (14), and t396 (4)'s distinctness of h{A} and h{B}).
+njinst-nojunk-lists-instance-dropped = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
