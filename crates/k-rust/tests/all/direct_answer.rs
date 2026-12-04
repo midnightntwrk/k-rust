@@ -6134,7 +6134,8 @@ endmodule []
 /// asks, though its cause names the end count's points and not the withheld application.
 #[test]
 fn lawprobe7_c1345_total_declared_withholds_in_both_modes() {
-    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");    match &default.answer {
+    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
+    match &default.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(*ticket, tickets::HOOK, "default: {cause}");
             assert!(
@@ -6866,3 +6867,115 @@ endmodule []
 const PROBEC_PARTED_MODULE: &str = "PROBEC-PARTED";
 /// The start of c5320, c5321 and their contrast: `check(Y, s(Y))`.
 const PROBEC_START: &str = "Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{}))";
+
+/// APARTSTEP's text: a sort A below T (written with `inj`), constructors `a` of A, `z` and
+/// `s(T)` of T, and of P `get(T)`, `check(T, T)`, `yes`, `no`, `found` and `other`, each with a
+/// written one-value sentence; r1 `get(inj{A, T}(a)) => yes` of priority 40, r2 `get(Z) => no`,
+/// r3 `check(X, X) => found` of priority 40, r4 `check(X, Z) => other`. With `several`, the text
+/// also declares `inj2` with `sortInjection{}()`.
+fn apartstep_text(several: bool) -> String {
+    let second = if several {
+        "  symbol inj2{From, To}(From) : To [sortInjection{}()]\n"
+    } else {
+        ""
+    };
+    format!(
+        r#"[]
+module APARTSTEP
+  sort SortA{{}} []
+  sort SortT{{}} []
+  sort SortP{{}} []
+{second}  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lbla{{}}() : SortA{{}} [constructor{{}}()]
+  symbol Lblz{{}}() : SortT{{}} [constructor{{}}()]
+  symbol Lbls{{}}(SortT{{}}) : SortT{{}} [constructor{{}}()]
+  symbol Lblget{{}}(SortT{{}}) : SortP{{}} [constructor{{}}()]
+  symbol Lblcheck{{}}(SortT{{}}, SortT{{}}) : SortP{{}} [constructor{{}}()]
+  symbol Lblyes{{}}() : SortP{{}} [constructor{{}}()]
+  symbol Lblno{{}}() : SortP{{}} [constructor{{}}()]
+  symbol Lblfound{{}}() : SortP{{}} [constructor{{}}()]
+  symbol Lblother{{}}() : SortP{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
+  axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblz{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lbls{{}}(K0:SortT{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblget{{}}(K0:SortT{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblcheck{{}}(K0:SortT{{}}, K1:SortT{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblyes{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblno{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblfound{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblother{{}}())) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblget{{}}(inj{{SortA{{}}, SortT{{}}}}(Lbla{{}}())), Lblyes{{}}()) [priority{{}}("40")]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblget{{}}(Z:SortT{{}}), Lblno{{}}()) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblcheck{{}}(X:SortT{{}}, X:SortT{{}}), Lblfound{{}}()) [priority{{}}("40")]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblcheck{{}}(X:SortT{{}}, Z:SortT{{}}), Lblother{{}}()) []
+endmodule []
+"#
+    )
+}
+
+/// APARTSTEP's starts: `get(s(z))` (r1's injection against `s`'s application) and
+/// `check(s(z), inj{A, T}(a))` (r3's two occurrences of X bound to the two).
+const APARTSTEP_STARTS: [&str; 2] = [
+    "Lblget{}(Lbls{}(Lblz{}()))",
+    "Lblcheck{}(Lbls{}(Lblz{}()), inj{SortA{}, SortT{}}(Lbla{}()))",
+];
+
+/// APARTSTEP (soundness): an application and an injection are apart by their roots only where
+/// kk:t401-inj-ctor-distinct's convention parts them. With two `sortInjection{}()` symbols the
+/// convention adds no sentence (kk:t841-several-sort-injections (4)), and nothing else states
+/// `s(z)` apart from `inj{A, T}(a)`: one interpretation has `s(z) = inj(a)`, so r1 and r3 may
+/// apply. Before the fix both starts answered the lower rule's one final in default mode
+/// (`{no}`, `{other}`, recording only t400's one-value): a WRONG VALUE, the matcher, the rule
+/// index and the apartness search each parting the pair by its root kinds. Now neither answers
+/// that one final, and a strict run stops. The contrast, one injection, is parted by the
+/// convention (settled, recording nothing of its own) and keeps its answers.
+#[test]
+fn apartstep_application_against_injection_rests_on_the_convention() {
+    let several = apartstep_text(true);
+    for (start, parted) in APARTSTEP_STARTS
+        .into_iter()
+        .zip(["Lblno{}()", "Lblother{}()"])
+    {
+        let record = direct_record(
+            &several,
+            "APARTSTEP",
+            start,
+            BUDGET,
+            ReadingModeArg::Default,
+        )
+        .unwrap();
+        if let DirectAnswer::Finals(finals) = &record.answer {
+            assert_ne!(
+                printed(finals),
+                [parted],
+                "several {start}: {:?}",
+                record.readings
+            );
+        }
+        let strict =
+            direct_record(&several, "APARTSTEP", start, BUDGET, ReadingModeArg::Strict).unwrap();
+        assert!(
+            matches!(strict.answer, DirectAnswer::Unsupported { .. }),
+            "several {start} strict: {:?}",
+            strict.answer
+        );
+    }
+    let one = apartstep_text(false);
+    for (start, parted) in APARTSTEP_STARTS
+        .into_iter()
+        .zip(["Lblno{}()", "Lblother{}()"])
+    {
+        let record =
+            direct_record(&one, "APARTSTEP", start, BUDGET, ReadingModeArg::Default).unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [parted], "{start}"),
+            other => panic!("one {start}: {other:?}"),
+        }
+        assert_eq!(
+            record.readings,
+            ["kk:t400-ctor-functional#one-value"],
+            "{start}"
+        );
+    }
+}
