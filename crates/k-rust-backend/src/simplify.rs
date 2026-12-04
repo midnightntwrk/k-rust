@@ -2428,6 +2428,9 @@ fn evaluate_equation_condition(
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
     crate::coverage::note_matched(rule_id);
+    // The equations the decision applies are the children of this one, a memo's verdict
+    // included (`coverage::RunCoverage::equation_edges`).
+    let _parent = crate::coverage::EquationScope::open(rule_id);
     let (requires, matched) = instance.into_requires();
     let guard = if crate::coverage::records_guards() {
         crate::coverage::enter_equation_condition(
@@ -5591,6 +5594,13 @@ fn apply_ceil_theory(
     );
     for (_, rules) in selection.groups() {
         match scan_group(rules, indeterminate, |rule| {
+            // A withheld ceil claim (`definedness::ceil_claim_gate`: a claim at an unhooked head,
+            // or at a hooked head no row decides) is no sentence of the theory: it does not apply,
+            // and the rows below are read as without it. It is set aside before anything of it is
+            // read, so a literal it holds opens no point (kk:t217-simp-ens).
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                return Ok(EquationAttempt::NotApplicable(()));
+            }
             // A ceil equation holding an out-of-range machine-integer literal
             // (`crate::literal::answer_where`): refuted by its left-hand side as any other, taken
             // with the reading `residue` in a default-mode run, `open(mint-literal-out-of-range)`
@@ -5614,12 +5624,6 @@ fn apply_ceil_theory(
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // (`definedness::ceil_claim_gate`): it does not apply, and the rows below are read
-            // as without it.
-            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
-                return Ok(EquationAttempt::NotApplicable(()));
             }
             apply_ceil_equation(
                 definition,
@@ -8142,6 +8146,7 @@ fn simplify_lineage(
 ) -> SimplifyResult<Simplification> {
     let mut term = term.clone();
     let mut lineage = Lineage {
+        parent: None,
         values: None,
         retry: None,
         frames: Vec::new(),
@@ -8234,6 +8239,9 @@ fn simplify_lineage(
 /// `values` and each frame's `evaluation` leaves thread-local stacks (`UnspecifiedValues`,
 /// `UnspecifiedEvaluation`).
 struct Lineage {
+    /// From the first round whose root step applied an equation on, the scope of the last such
+    /// equation, whose result the rounds after it simplify (`coverage::EquationScope::follow`).
+    parent: Option<crate::coverage::EquationScope>,
     /// The values this lineage's nested lineages computed for `Unspecified` applications, open
     /// from the first such step on (`UnspecifiedValues`).
     values: Option<UnspecifiedValues>,
@@ -8417,6 +8425,10 @@ impl Lineage {
         execution: Option<&mut ExecutionEvaluationContext>,
     ) -> SimplifyResult<ControlFlow<Term, Term>> {
         let (root, root_step, root_equation, unspecified) = root?;
+        // The rounds after this one simplify the result of the equation it applied.
+        if let Some(rule) = &root_equation {
+            crate::coverage::EquationScope::follow(&mut self.parent, &rule.attributes.unique_id);
+        }
         // Nothing in the lineage was `\bottom` before this round: the ceil equations of the
         // applications it rewrote are refuted if this round finds it (`CeilStep`).
         let defined_before =
@@ -10418,6 +10430,9 @@ fn unspecified_function_scan(
         (None, Some((RecordedOutcome::Value(result, rule, facts), reads))) => {
             UnspecifiedEvaluation::reach(&reads);
             crate::path_facts::replay(&facts);
+            // The served application is the work of the scope open here, which the record's key
+            // does not hold (`coverage::RunCoverage::equation_edges`).
+            crate::coverage::note_served(&rule.attributes.unique_id);
             let step = if term.attributes().variables.is_empty() && result.is_unconditional() {
                 RootStep::DeterminedFunctionStep
             } else {
@@ -13643,14 +13658,14 @@ mod tests {
                         \ceil{SortS{}, Q}(f{}(X:SortS{})),
                         \and{Q}(\top{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-first"), simplification{}()]
+                ) [label{}("ceil-first")]
                 axiom{R, Q} \implies{R}(
                     \top{R}(),
                     \equals{Q, R}(
                         \ceil{SortS{}, Q}(f{}(X:SortS{})),
                         \and{Q}(\bottom{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-second"), simplification{}()]
+                ) [label{}("ceil-second")]
             endmodule []"#,
         )
         .expect("ceil definition should parse");
@@ -13825,7 +13840,7 @@ mod tests {
         let pad = ceil_equation(&axioms, "pad-ceil");
         assert!(matches!(
             crate::definedness::ceil_claim_gate(&axioms, &pad),
-            crate::definedness::CeilClaimGate::NotAHookedClaim
+            crate::definedness::CeilClaimGate::Axiom
         ));
         assert!(
             apply(&axioms, padded, std::slice::from_ref(&length_nonnegative)).is_some(),
@@ -14175,7 +14190,8 @@ mod tests {
     }
 
     /// `f`, `h`, and `partial` are partial functions; `\ceil(f(X))` rewrites to `X = "ok"`
-    /// unconditionally and `\ceil(h(X))` to `\top` when `X = "expected"`.
+    /// unconditionally and `\ceil(h(X))` to `\top` when `X = "expected"`. Both are axioms of the
+    /// text: a ceil claim at a head no hook carries is withheld (`definedness::ceil_claim_gate`).
     fn conditional_ceil_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -14193,7 +14209,7 @@ mod tests {
                             \top{Q}()
                         )
                     )
-                ) [label{}("ceil-f"), simplification{}()]
+                ) [label{}("ceil-f")]
                 axiom{R, Q} \implies{R}(
                     \and{R}(
                         \equals{SortS{}, R}(X:SortS{}, \dv{SortS{}}("expected")),
@@ -14203,7 +14219,7 @@ mod tests {
                         \ceil{SortS{}, Q}(h{}(X:SortS{})),
                         \and{Q}(\top{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-h"), simplification{}()]
+                ) [label{}("ceil-h")]
             endmodule []"#,
         )
         .expect("conditional ceil definition should parse");

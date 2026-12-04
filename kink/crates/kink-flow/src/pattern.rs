@@ -3563,10 +3563,10 @@ fn decided(found: &SearchMatchOutput<Pattern>) -> Result<(), String> {
     {
         return Err(undecided_reading_note(reading));
     }
-    if !found.diagnostics.is_empty() {
+    if kink_native::execution::any_bearing(&found.diagnostics) {
         return Err("matching it emitted a backend diagnostic".to_owned());
     }
-    if !found.state.diagnostics.is_empty() {
+    if kink_native::execution::any_bearing(&found.state.diagnostics) {
         return Err(
             "its path emitted a backend diagnostic (the state may not be the normal form, a \
              condition on the path was left undecided, or a hook was refused)"
@@ -3853,6 +3853,7 @@ fn incomplete_cause(
                     SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind,
                         ..
                     },
                 ..
@@ -3862,13 +3863,17 @@ fn incomplete_cause(
                     SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind,
                         ..
                     },
                 ..
             } => format!(
                 "a step depending on {}, taking no reading of it (open-point)",
-                k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
-                    .join(", ")
+                kink_native::execution::open_point_names(
+                    parameter.as_ref(),
+                    parameters.as_ref(),
+                    *points_kind,
+                )
             ),
             I::Indeterminate { .. } => "a step k-rust could not decide (indeterminate)".to_owned(),
             I::Simplification {

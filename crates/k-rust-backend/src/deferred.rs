@@ -1497,12 +1497,16 @@ fn set_items_decision_in_scope(
 /// and its keys and values are defined (kk:t36-map-concat [ruling.kore] (3), the row
 /// `DisjointMapKeys` of `builtin::HOST_HOOK_DOMAINS`); a set likewise where its elements are
 /// pairwise distinct and defined (kk:t35-set-concat-overlap, the row `DisjointSetOperands`),
-/// at the library's `SET.Set` sort, or at another whose element symbol has a value at every
-/// element (`SetSortKind::element_open_point`). At a cell Map or Set collection's sort
-/// kk:t405-hook-attribute [ruling.kore] (5) states the same at the collection's own sorts, the
-/// element one element with no reading; there, as at another set sort, a repeated element is no
-/// value only under the reading `hook-carries` (kk:t207-hook-result-sort (5), (7);
-/// `SetSortKind::repeat_open_point`). The keys' and values' own definedness is not
+/// at the library's sorts. At a cell Map or Set collection's sort kk:t405-hook-attribute
+/// [ruling] A and [ruling.kore] (5) state the same at the collection's own sorts, the element
+/// one element and the concatenation of collections with no instance or key in common their
+/// union, with no reading; a shared Map key has no value there, and a repeated Set instance is
+/// no value only under the reading `hook-carries` (kk:t207-hook-result-sort (5);
+/// `SetSortKind::repeat_open_point`). At another Map or Set sort K's text states neither the
+/// element (where no F1 sentence is written) nor the concatenation (t207 (7)): the decision
+/// rests on the reading `hook-carries` (`term::element_open_point`), asked as the walk asks it
+/// (`definedness::repeat_reading_stated`), and work that does not take it leaves the decision
+/// open. The keys' and values' own definedness is not
 /// this decision's: the caller states them as their own atoms. Only the distinctness is decided
 /// here, by [`set_items_decision`] over the keys (elements): a repeated key that denotes at most
 /// one element refutes, pairwise apart keys establish, each pair through the apartness that
@@ -1528,17 +1532,17 @@ pub(crate) fn ground_collection_defined(
             definition: set,
             elements,
             rest: None,
-        } => {
-            if !elements.is_empty() && set.set_kind.element_open_point().is_some() {
-                return None;
-            }
-            (
-                elements.iter().cloned().collect(),
-                set.set_kind.repeat_open_point(),
-            )
-        }
+        } => (
+            elements.iter().cloned().collect(),
+            set.set_kind.repeat_open_point(),
+        ),
         _ => return None,
     };
+    if let Some(point) = crate::term::element_open_point(term.kind())
+        && !crate::definedness::repeat_reading_stated(point)
+    {
+        return None;
+    }
     match set_items_decision(definition, &keys)? {
         DeferredDecision::Established => Some(true),
         // A repeated element at a set sort other than the library's is no value only under the
@@ -1611,6 +1615,13 @@ fn ceil_equation(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
+            // A withheld ceil claim (`definedness::ceil_claim_gate`: a claim at an unhooked head,
+            // or at a hooked head no row decides) is no sentence of the theory: it decides
+            // nothing. It is set aside before anything of it is read, so a literal it holds takes
+            // no reading (kk:t217-simp-ens).
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                continue;
+            }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
             // reading `residue` in a default-mode run, which records it, and not used otherwise
             // (`crate::literal`): the definedness stays a condition of the state, which states
@@ -1621,11 +1632,6 @@ fn ceil_equation(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
-                continue;
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // (`definedness::ceil_claim_gate`): it decides nothing.
-            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             if let Some(decision) = ceil_equation_decision(definition, term, arguments, rule)? {
@@ -2318,11 +2324,16 @@ mod tests {
     /// takes `hook-carries` of hook-at-declared-sort and refutes, recording it; a strict scope
     /// leaves the decision open. The set of `1` and `2` at a cell collection's sort is
     /// established in every mode with no reading: its element is stated one element (t405
-    /// [ruling] A, [ruling.kore] (2), (5)), the contrast that differs only in the elements.
+    /// [ruling] A, [ruling.kore] (2), (5)), the contrast that differs only in the elements; at
+    /// another `SET.Set` sort it is established only under `hook-carries` (t207 (7): no
+    /// concatenation is stated there, of distinct elements either). Maps alike: a shared key is
+    /// refuted and apart keys established with no reading at the library's and a cell
+    /// collection's Map sort (kk:t36-map-concat; t405 [ruling] A), and only under
+    /// `hook-carries` at another.
     #[test]
     fn a_ground_set_holding_an_element_twice_is_refuted_only_where_the_text_states_it() {
         use crate::open_point::{ReadingMode, ReadingScope};
-        use crate::term::{CollectionSortKind, CollectionSymbols, ListDefinition};
+        use crate::term::{CollectionSortKind, CollectionSymbols, ListDefinition, MapDefinition};
         let definition =
             BackendDefinition::internalize(&parse_definition(MAIN_ONLY).unwrap(), "MAIN").unwrap();
         let set = |kind: CollectionSortKind, values: &[&str]| {
@@ -2378,6 +2389,78 @@ mod tests {
         let apart = set(CollectionSortKind::CellCollection, &["1", "2"]);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(decided(&apart, mode), (Some(true), vec![]), "{mode:?}");
+        }
+        // At another `SET.Set` sort K's text states no concatenation of distinct elements
+        // either (kk:t207-hook-result-sort (7)), the element's F1 sentence written or not: the
+        // set of `1` and `2` is established only under `hook-carries`.
+        let other = CollectionSortKind::Other {
+            element_value_written: true,
+        };
+        let other_apart = set(other, &["1", "2"]);
+        assert_eq!(
+            decided(&other_apart, ReadingMode::Default),
+            (Some(true), carried.clone())
+        );
+        assert_eq!(decided(&other_apart, ReadingMode::Strict), (None, vec![]));
+
+        // Maps keyed on the integers. A shared key has no value at the library's Map
+        // (kk:t36-map-concat) and at a cell Map collection's sort (kk:t405-hook-attribute
+        // [ruling] A, [ruling.kore] (5)), and apart keys give a value there: no reading in
+        // either mode. At another `MAP.Map` sort neither is stated (t207 (7)): both rest on
+        // `hook-carries`, which a default-mode scope takes and records and a strict one leaves
+        // open.
+        let map = |kind: CollectionSortKind, keys: &[&str]| {
+            let shape = Arc::new(MapDefinition {
+                symbols: CollectionSymbols {
+                    unit: "unit".into(),
+                    element: "element".into(),
+                    concat: "concat".into(),
+                },
+                key_sort: Sort::simple("SortInt"),
+                value_sort: Sort::simple("SortInt"),
+                map_sort: "SortM".into(),
+                map_kind: kind,
+            });
+            let entries = keys
+                .iter()
+                .map(|key| {
+                    (
+                        Term::raw_domain_value(Sort::simple("SortInt"), *key),
+                        Term::raw_domain_value(Sort::simple("SortInt"), "0"),
+                    )
+                })
+                .collect();
+            Term::map(shape, entries, None)
+        };
+        for kind in [
+            CollectionSortKind::Library,
+            CollectionSortKind::CellCollection,
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    decided(&map(kind, &["1", "1"]), mode),
+                    (Some(false), vec![]),
+                    "{kind:?} {mode:?}"
+                );
+                assert_eq!(
+                    decided(&map(kind, &["1", "2"]), mode),
+                    (Some(true), vec![]),
+                    "{kind:?} {mode:?}"
+                );
+            }
+        }
+        for (keys, value) in [(["1", "1"], false), (["1", "2"], true)] {
+            let other_map = map(other, &keys);
+            assert_eq!(
+                decided(&other_map, ReadingMode::Default),
+                (Some(value), carried.clone()),
+                "{keys:?}"
+            );
+            assert_eq!(
+                decided(&other_map, ReadingMode::Strict),
+                (None, vec![]),
+                "{keys:?}"
+            );
         }
     }
 
@@ -2453,6 +2536,30 @@ mod tests {
                     ),
                     weakAlwaysFinally{SortState{}}(done{}())
                 ) [label{}("loop")]
+            endmodule []"#,
+        )
+        .expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// The library's Map (keys and values at `KItem`, `Int`s injected) and its `choice`.
+    fn library_choice_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-symbol choice{}(SortMap{}) : SortKItem{} [function{}(), hook{}("MAP.choice")]
             endmodule []"#,
         )
         .expect("the definition parses");
@@ -2622,13 +2729,19 @@ mod tests {
     /// (`crate::path_facts::suspend`) and a later read of its value get the same outcome, the
     /// application left unevaluated as defined, taking no reading. (Moved: a definedness read
     /// got the evaluator's member, and counted as answering the point so that the later read of
-    /// the value was evaluated again rather than served it.)
+    /// the value was evaluated again rather than served it. Moved again: the map is the
+    /// library's, [`library_choice_definition`]; at [`definition`]'s `SortMap`, keys at `SortInt`,
+    /// K's text states no concatenation (kk:t207-hook-result-sort (7)), so the two-binding
+    /// argument is no longer known defined with no reading.)
     #[test]
     fn a_definedness_read_at_collection_member_order_reads_the_unevaluated_application() {
         use crate::builtin::UnsupportedHookReason;
         use crate::open_point::{ReadingMode, ReadingScope};
-        let definition = definition();
-        let application = choice(&definition);
+        let definition = library_choice_definition();
+        let application = term(
+            &definition,
+            r#"choice{}(mapConcat{}(mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10"))), mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("20")))))"#,
+        );
         let _scope = HookValueScope::enter(&definition);
         let unevaluated = |value: &BuiltinResult| {
             matches!(

@@ -5,7 +5,6 @@
 use super::{FIELD_VALUE, HEATING, PRODUCTION, REACHED, UNREACHED, WAIVED, at_of, ids, measure};
 use super::{FIRED, MATCHED, UNMATCHED, position, without};
 use crate::results::ProgramRow;
-use kink_corpus::admission::AdmissionRefusal;
 use kink_native::coverage::GrammarGraph;
 use kink_patch::SentenceRef;
 use serde_json::{Map, Value, json};
@@ -17,113 +16,188 @@ pub const PATH: &str = "path";
 pub const FIELD_VALUES: &str = "field-values";
 
 /// A path: its symbols by KORE name and the 0-based argument positions between them.
-type Path = (Vec<String>, Vec<usize>);
+pub(super) type Path = (Vec<String>, Vec<usize>);
 
 /// The universe of the syntax paths family of depth `depth`: the grammar graph of the syntax
-/// family's productions (kink-native `coverage::grammar_graph`), and the number of its paths of
-/// each length `2..=depth`. Both are functions of the definition and the front end's selection,
-/// computed before any program runs.
+/// family's productions (kink-native `coverage::grammar_graph`), the productions a path of the
+/// family may start at (its roots: those the family's own `scope` selects, every production
+/// without one), and the number of its paths of each length `2..=depth`. All are functions of
+/// the definition, the front end's selection and the manifest, computed before any program runs;
+/// the paths are counted, never enumerated.
 pub(super) struct Universe {
     graph: GrammarGraph,
     /// The productions' symbols, in the syntax family's order.
     order: Vec<String>,
+    /// The symbols of the roots.
+    roots: BTreeSet<String>,
     /// The number of paths of each length from 2, saturating.
     by_length: Vec<u64>,
 }
 
 impl Universe {
-    /// The universe of `spec` under `manifest`'s syntax selection at `depth`, or why the
-    /// definition could not be read.
+    /// The universe of `spec` under `manifest`'s syntax selection at `depth`, its roots the
+    /// productions `root` selects, or why the definition could not be read.
     pub(super) fn of(
         spec: &crate::admit::AdmittedSpec,
         manifest: &crate::manifest::FlowManifest,
         depth: usize,
+        root: impl Fn(&super::UniverseProduction) -> bool,
     ) -> Result<Self, String> {
         let definition = spec.definition.as_ref().map_err(Clone::clone)?;
         let facts = spec.syntax.as_ref().map_err(Clone::clone)?;
-        let order = super::productions(spec, manifest, facts)
+        let productions = super::productions(spec, manifest, facts);
+        let roots = productions
+            .iter()
+            .filter(|production| root(production))
+            .map(|production| production.symbol.clone())
+            .collect::<BTreeSet<_>>();
+        let order = productions
             .into_iter()
             .map(|production| production.symbol)
             .collect::<Vec<_>>();
         let graph =
             kink_native::coverage::grammar_graph(definition, &order.iter().cloned().collect());
-        // The paths of `k` symbols from each symbol, for k = 1, 2, ...
-        let mut from = order
-            .iter()
-            .map(|symbol| (symbol.as_str(), 1_u64))
-            .collect::<BTreeMap<_, _>>();
-        let mut by_length = Vec::new();
-        for _ in 2..=depth {
-            from = order
-                .iter()
-                .map(|symbol| {
-                    let paths = graph
-                        .arguments(symbol)
-                        .iter()
-                        .flatten()
-                        .filter_map(|next| from.get(next.as_str()))
-                        .fold(0_u64, |sum, paths| sum.saturating_add(*paths));
-                    (symbol.as_str(), paths)
-                })
-                .collect();
-            by_length.push(
-                from.values()
-                    .fold(0_u64, |sum, paths| sum.saturating_add(*paths)),
-            );
-        }
+        let nodes = order.iter().collect::<Vec<_>>();
+        // A path continues at each argument position on its own, so a symbol that may stand at
+        // two positions is two successors.
+        let by_length = super::windows::walks_by_length(
+            &nodes,
+            |symbol: &String| {
+                graph
+                    .arguments(symbol)
+                    .iter()
+                    .flat_map(|successors| order.iter().filter(|next| successors.contains(*next)))
+                    .collect()
+            },
+            |symbol| roots.contains(symbol),
+            depth,
+        );
         Ok(Self {
             graph,
             order,
+            roots,
             by_length,
         })
     }
 
-    /// The number of obligations, saturating.
-    pub(super) fn obligations(&self) -> u64 {
-        self.by_length
-            .iter()
-            .fold(0, |sum, count| sum.saturating_add(*count))
+    /// The number of roots: the productions the family's scope selects.
+    pub(super) fn roots(&self) -> usize {
+        self.roots.len()
     }
 
-    /// The refusal of a universe larger than `max` (`[coverage] max_obligations`), with its
-    /// counts, or `None`.
-    pub(super) fn refusal(&self, max: u64) -> Option<AdmissionRefusal> {
-        let obligations = self.obligations();
-        let counted = self
-            .by_length
-            .iter()
-            .enumerate()
-            .map(|(index, count)| format!("length {}: {count}", index + 2))
-            .collect::<Vec<_>>()
-            .join(", ");
-        (obligations > max).then(|| AdmissionRefusal {
-            stage: "coverage".into(),
-            reason: "max-obligations".into(),
-            detail: format!(
-                "the syntax paths family has {obligations} obligations ({counted}; the grammar \
-                 graph has {} productions and {} edges), more than [coverage] max_obligations = \
-                 {max}: lower the depth, or raise max_obligations to count them",
-                self.order.len(),
-                self.graph.edges(),
-            ),
-        })
+    /// Whether `path` is a path of the universe of depth `depth`: of length `2..=depth`, at a
+    /// root, each production one that may stand at the argument position before it of the one
+    /// before.
+    fn holds(&self, path: &Path, depth: usize) -> bool {
+        let (symbols, positions) = path;
+        (2..=depth).contains(&symbols.len())
+            && positions.len() + 1 == symbols.len()
+            && self.roots.contains(&symbols[0])
+            && symbols.iter().all(|symbol| self.order.contains(symbol))
+            && positions.iter().enumerate().all(|(index, position)| {
+                self.graph
+                    .arguments(&symbols[index])
+                    .get(*position)
+                    .is_some_and(|successors| successors.contains(&symbols[index + 1]))
+            })
+    }
+
+    /// The path of the universe of depth `depth` an item id names
+    /// (`path:<production>/<position>/<production>...`, each production by its name in `names`,
+    /// by symbol), or `None`. The id is read by walking the graph from each root whose name
+    /// starts it, so a name holding a `/` is read as the walk allows.
+    pub(super) fn resolve(
+        &self,
+        id: &str,
+        names: &BTreeMap<String, String>,
+        depth: usize,
+    ) -> Option<Path> {
+        fn walk(
+            universe: &Universe,
+            names: &BTreeMap<String, String>,
+            rest: &str,
+            path: &mut Path,
+            depth: usize,
+        ) -> bool {
+            // The candidates: the roots first, then the productions at the position the id
+            // names next.
+            let (candidates, rest, position) = match path.0.last() {
+                None => (universe.roots.iter().collect::<Vec<_>>(), rest, None),
+                Some(last) => {
+                    let Some(after) = rest.strip_prefix('/') else {
+                        return false;
+                    };
+                    let digits =
+                        after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+                    let (Ok(position), Some(after)) = (
+                        after[..digits].parse::<usize>(),
+                        after[digits..].strip_prefix('/'),
+                    ) else {
+                        return false;
+                    };
+                    let Some(successors) = universe.graph.arguments(last).get(position) else {
+                        return false;
+                    };
+                    (
+                        universe
+                            .order
+                            .iter()
+                            .filter(|symbol| successors.contains(*symbol))
+                            .collect(),
+                        after,
+                        Some(position),
+                    )
+                }
+            };
+            for symbol in candidates {
+                let Some(after) = names
+                    .get(symbol)
+                    .and_then(|name| rest.strip_prefix(name.as_str()))
+                else {
+                    continue;
+                };
+                path.0.push(symbol.clone());
+                path.1.extend(position);
+                if after.is_empty() && path.0.len() >= 2 {
+                    return true;
+                }
+                if path.0.len() < depth && walk(universe, names, after, path, depth) {
+                    return true;
+                }
+                path.0.pop();
+                if position.is_some() {
+                    path.1.pop();
+                }
+            }
+            false
+        }
+        let rest = id.strip_prefix("path:")?;
+        let mut path = (Vec::new(), Vec::new());
+        walk(self, names, rest, &mut path, depth).then_some(path)
     }
 }
 
 /// The syntax paths family before [`derive`] (module documentation of [`crate::coverage`],
 /// "Syntax paths"), from `universe`, the comparable programs' records (`rows`, in manifest
 /// order), the rules family's items (`rules`, whose sentences of the rules universe count, as
-/// for the syntax family) and the syntax family's items (`syntax`, which say which productions
-/// are reached, a path of length 1).
+/// for the syntax family), the syntax family's items (`syntax`, which say which productions
+/// are reached, a path of length 1), the paths the manifest's waivers and their cites name
+/// (`named`, each a path of the universe) and the most items the family lists (`max`, the
+/// family's `max_obligations`).
 ///
-/// Each item is a path of the universe, by length then in the productions' order, each path's
-/// extensions in argument then production order: its `symbols`, its 0-based argument `positions`,
+/// The universe is counted, not listed (`obligations_by_length`). The items are the paths of the
+/// universe that are reached, those on the frontier (not reached, while the path of its first
+/// `length - 1` symbols is, a single production being reached when the syntax family says so),
+/// and those `named` lists, each once, by length then in the productions' order, each path's
+/// extensions in argument then production order: every one is bounded by the records or the
+/// manifest, not by the universe. Each item has its `symbols`, its 0-based argument `positions`,
 /// its `length`, the comparable programs whose record holds it (`covered_by`) and the others
-/// (`uncounted`), and whether it is on the frontier (`frontier`: not reached, while the path of
-/// its first `length - 1` symbols is, a single production being reached when the syntax family
-/// says so). `outside_universe` lists the paths of the productions a comparable program's record
-/// holds that the graph does not: the graph is an over-approximation, so the list is empty
-/// unless it failed, and its paths are not counted.
+/// (`uncounted`), and whether it is on the frontier (`frontier`). `outside_universe` lists the
+/// paths of the roots a comparable program's record holds that the graph does not: the graph is
+/// an over-approximation, so the list is empty unless it failed, and its paths are not counted.
+/// A path whose first production is no root is out of the family's scope, and neither listed
+/// nor counted.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn family(
     universe: &Universe,
     depth: usize,
@@ -131,6 +205,9 @@ pub(super) fn family(
     programs: &[crate::manifest::Program],
     rules: &[Value],
     syntax: &[Value],
+    named: &BTreeSet<Path>,
+    parts: &super::windows::Parts,
+    max: u64,
 ) -> Value {
     let counted = rules
         .iter()
@@ -138,7 +215,12 @@ pub(super) fn family(
         .filter(|rule| matches!(rule["status"].as_str(), Some(FIRED | MATCHED | UNMATCHED)))
         .filter_map(at_of)
         .collect::<BTreeSet<SentenceRef>>();
-    let nodes = universe.order.iter().cloned().collect::<BTreeSet<_>>();
+    let position_of = universe
+        .order
+        .iter()
+        .enumerate()
+        .map(|(index, symbol)| (symbol.as_str(), index))
+        .collect::<BTreeMap<_, _>>();
     // Per path the records hold, the comparable programs and then the others.
     let mut taken = BTreeMap::<Path, [Vec<&str>; 2]>::new();
     for (program, row) in programs.iter().zip(rows) {
@@ -183,73 +265,189 @@ pub(super) fn family(
         .filter(|item| item["kind"] == PRODUCTION && item["status"] == REACHED)
         .filter_map(|item| item["symbol"].as_str())
         .collect::<BTreeSet<_>>();
-    let mut items = Vec::new();
-    let mut level = universe
+    let covered = |path: &Path| {
+        if path.0.len() == 1 {
+            reached.contains(path.0[0].as_str())
+        } else {
+            taken.get(path).is_some_and(|lists| !lists[0].is_empty())
+        }
+    };
+    // The listed paths by their key, the length then each symbol's position in the order and
+    // each argument position between them: the order in which the universe's paths would be
+    // walked, a path's extensions after it.
+    let key = |path: &Path| {
+        let mut key = Vec::new();
+        for (index, symbol) in path.0.iter().enumerate() {
+            key.push(*position_of.get(symbol.as_str())?);
+            if let Some(position) = path.1.get(index) {
+                key.push(*position);
+            }
+        }
+        Some((path.0.len(), key))
+    };
+    let mut listed = BTreeMap::<(usize, Vec<usize>), Path>::new();
+    let mut list = |path: Path| {
+        if let Some(key) = key(&path) {
+            listed.entry(key).or_insert(path);
+        }
+    };
+    let held = taken
+        .iter()
+        .filter(|(path, lists)| !lists[0].is_empty() && universe.holds(path, depth))
+        .map(|(path, _)| path.clone())
+        .collect::<Vec<_>>();
+    // The frontier: each reached prefix shorter than the depth (a reached root, or a reached
+    // path) extended at each argument position by each production that may stand there, where
+    // the extension is not reached.
+    let prefixes = universe
         .order
         .iter()
+        .filter(|symbol| universe.roots.contains(*symbol) && reached.contains(symbol.as_str()))
         .map(|symbol| (vec![symbol.clone()], Vec::new()))
+        .chain(held.iter().filter(|path| path.0.len() < depth).cloned())
         .collect::<Vec<Path>>();
-    let mut covered_paths = universe
-        .order
-        .iter()
-        .filter(|symbol| reached.contains(symbol.as_str()))
-        .map(|symbol| (vec![symbol.clone()], Vec::new()))
-        .collect::<BTreeSet<Path>>();
-    let mut universe_paths = BTreeSet::new();
-    for _ in 2..=depth {
-        let mut next = Vec::new();
-        let mut covered_here = BTreeSet::new();
-        for prefix in &level {
-            let last = prefix.0.last().expect("a path has a symbol");
-            for (position, successors) in universe.graph.arguments(last).iter().enumerate() {
-                for successor in universe
-                    .order
-                    .iter()
-                    .filter(|symbol| successors.contains(*symbol))
-                {
-                    let mut path = prefix.clone();
-                    path.0.push(successor.clone());
-                    path.1.push(position);
-                    let [covered_by, uncounted] = taken.get(&path).cloned().unwrap_or_default();
-                    let covered = !covered_by.is_empty();
-                    let frontier = !covered && covered_paths.contains(prefix);
-                    if covered {
-                        covered_here.insert(path.clone());
-                    }
-                    items.push(json!({
-                        "kind": PATH,
-                        "length": path.0.len(),
-                        "symbols": path.0,
-                        "positions": path.1,
-                        "status": if covered { REACHED } else { UNREACHED },
-                        "covered_by": covered_by,
-                        "uncounted": uncounted,
-                        "frontier": frontier,
-                    }));
-                    universe_paths.insert(path.clone());
-                    next.push(path);
+    for prefix in &prefixes {
+        let last = prefix.0.last().expect("a path has a symbol");
+        for (position, successors) in universe.graph.arguments(last).iter().enumerate() {
+            for successor in universe
+                .order
+                .iter()
+                .filter(|symbol| successors.contains(*symbol))
+            {
+                let mut path = prefix.clone();
+                path.0.push(successor.clone());
+                path.1.push(position);
+                if !covered(&path) {
+                    list(path);
                 }
             }
         }
-        covered_paths = covered_here;
-        level = next;
     }
+    for path in held {
+        list(path);
+    }
+    for path in named {
+        list(path.clone());
+    }
+    let items = listed
+        .into_values()
+        .map(|path| {
+            let [covered_by, uncounted] = taken.get(&path).cloned().unwrap_or_default();
+            let prefix = (
+                path.0[..path.0.len() - 1].to_vec(),
+                path.1[..path.1.len() - 1].to_vec(),
+            );
+            let reached_here = !covered_by.is_empty();
+            let frontier = !reached_here && covered(&prefix);
+            json!({
+                "kind": PATH,
+                "length": path.0.len(),
+                "symbols": path.0,
+                "positions": path.1,
+                "status": if reached_here { REACHED } else { UNREACHED },
+                "covered_by": covered_by,
+                "uncounted": uncounted,
+                "frontier": frontier,
+            })
+        })
+        .collect::<Vec<_>>();
     let outside = taken
         .iter()
         .filter(|(path, lists)| {
             !lists[0].is_empty()
-                && path.0.iter().all(|symbol| nodes.contains(symbol))
-                && !universe_paths.contains(*path)
+                && universe.roots.contains(&path.0[0])
+                && path.0.iter().all(|symbol| universe.order.contains(symbol))
+                && !universe.holds(path, depth)
         })
         .map(|((symbols, positions), lists)| {
             json!({"symbols": symbols, "positions": positions, "covered_by": lists[0]})
         })
         .collect::<Vec<_>>();
+    // The paths a waived part waives, over the whole universe: an instance records a path only
+    // with each of its prefixes, so a path is waived by a part when it starts at a production a
+    // waiver names that no step reached, or has as a prefix a path a waiver names that no program
+    // covers. Each such part waives its extensions, counted from the walks from its last symbol;
+    // a part with a waived part of its own is counted with that one, and the covered paths are
+    // taken out, since no waiver waives them.
+    let mut part_ids = Vec::new();
+    let mut patterns = Vec::<Path>::new();
+    for (id, symbol) in &parts.productions {
+        if universe.roots.contains(symbol) && !reached.contains(symbol.as_str()) {
+            part_ids.push(id.clone());
+            patterns.push((vec![symbol.clone()], Vec::new()));
+        }
+    }
+    for (id, path) in &parts.paths {
+        if universe.holds(path, depth) && !covered(path) {
+            part_ids.push(id.clone());
+            patterns.push(path.clone());
+        }
+    }
+    let prefixed = |path: &Path, pattern: &Path, proper: bool| {
+        pattern.0.len() <= path.0.len()
+            && (!proper || pattern.0.len() < path.0.len())
+            && path.0[..pattern.0.len()] == pattern.0[..]
+            && path.1[..pattern.1.len()] == pattern.1[..]
+    };
+    let nodes = universe.order.iter().collect::<Vec<_>>();
+    let from = super::windows::walks_from(
+        &nodes,
+        |symbol: &String| {
+            universe
+                .graph
+                .arguments(symbol)
+                .iter()
+                .flat_map(|successors| {
+                    universe
+                        .order
+                        .iter()
+                        .filter(|next| successors.contains(*next))
+                })
+                .collect()
+        },
+        depth,
+    );
+    let mut waived_by_length = vec![0_u64; depth.saturating_sub(1)];
+    for pattern in &patterns {
+        if patterns.iter().any(|other| prefixed(pattern, other, true)) {
+            continue;
+        }
+        let last = pattern.0.last().expect("a part has a symbol");
+        for length in pattern.0.len().max(2)..=depth {
+            let extensions = from
+                .get(length - pattern.0.len())
+                .and_then(|walks| walks.get(last))
+                .copied()
+                .unwrap_or(0);
+            let count = &mut waived_by_length[length - 2];
+            *count = count.saturating_add(extensions);
+        }
+    }
+    for path in taken
+        .iter()
+        .filter(|(path, lists)| !lists[0].is_empty() && universe.holds(path, depth))
+        .map(|(path, _)| path)
+    {
+        if patterns
+            .iter()
+            .any(|pattern| prefixed(path, pattern, false))
+            && let Some(count) = waived_by_length.get_mut(path.0.len() - 2)
+        {
+            *count = count.saturating_sub(1);
+        }
+    }
+    let (by_length, saturated) = super::windows::universe_counts(&universe.by_length);
     json!({
         "tier": 1,
         "depth": depth,
+        "waived_parts": part_ids,
+        "waived_by_length": super::windows::length_counts(&waived_by_length),
         "productions": universe.order.len(),
+        "roots": universe.roots.len(),
         "edges": universe.graph.edges(),
+        "obligations_by_length": by_length,
+        "saturated": saturated,
+        "listing": {"max": max, "unlisted_frontier": 0},
         "items": items,
         "outside_universe": outside,
     })
@@ -266,6 +464,9 @@ pub(super) fn unread(depth: usize, reason: &str) -> Value {
 pub(super) struct Derived {
     pub(super) counts: Option<(usize, usize)>,
     pub(super) targets: Vec<Value>,
+    /// The open frontier paths the listing leaves out ([`super::truncate`]): each an open
+    /// target of the family that the document does not list.
+    pub(super) unlisted: usize,
 }
 
 /// Fill the derived part of the syntax paths family `family` ([`family`]): each item's `id`,
@@ -290,10 +491,12 @@ pub(super) fn derive(
     syntax: &[Value],
     waived: &BTreeMap<String, Value>,
     open: &std::collections::BTreeSet<String>,
+    named: &BTreeSet<String>,
 ) -> Derived {
     let none = Derived {
         counts: None,
         targets: Vec::new(),
+        unlisted: 0,
     };
     if !family.is_object() {
         return none;
@@ -320,6 +523,8 @@ pub(super) fn derive(
             |(id, _)| id.strip_prefix("syntax:").unwrap_or(id).to_owned(),
         )
     };
+    let listing = family["listing"].clone();
+    let family_lengths = family["obligations_by_length"].clone();
     let Some(items) = family.get_mut("items").and_then(Value::as_array_mut) else {
         return none;
     };
@@ -515,10 +720,25 @@ pub(super) fn derive(
             "fuzz": null,
         }));
     }
-    let obligations = items.len();
+    let truncated = super::truncate(items, targets, named, &listing);
+    let targets = truncated.targets;
+    // The frontier items this derivation counted, those it left out included, and those an
+    // earlier one left out.
+    let frontier_count = frontier_count + truncated.prior;
     let waived_count = items.iter().filter(|item| item["status"] == WAIVED).count();
+    // The universe: the graph's paths, counted, and the front end's joint field values, listed.
+    let mut universe = super::universe_lengths(&family_lengths);
+    for item in items.iter().filter(|item| item["kind"] == FIELD_VALUES) {
+        let length = item["length"].as_u64().unwrap_or(0);
+        let count = universe.entry(length).or_default();
+        *count = count.saturating_add(1);
+    }
+    let obligations = universe
+        .values()
+        .fold(0_usize, |sum, n| sum.saturating_add(*n));
     let mut lengths = Map::new();
-    for (length, [obligations, covered]) in by_length {
+    for (length, obligations) in &universe {
+        let covered = by_length.get(length).map_or(0, |counts| counts[1]);
         lengths.insert(
             length.to_string(),
             json!({"obligations": obligations, "covered": covered}),
@@ -534,15 +754,22 @@ pub(super) fn derive(
             "covered": of_kind.iter().filter(|item| item["covered"] == true).count(),
         })
     };
-    let (paths, field_values) = (kind(PATH), kind(FIELD_VALUES));
+    let (mut paths, field_values) = (kind(PATH), kind(FIELD_VALUES));
+    let field_value_count = field_values["obligations"].as_u64().unwrap_or(0);
+    paths["obligations"] = json!((obligations as u64).saturating_sub(field_value_count));
+    let listed = items.len();
+    family["listing"]["unlisted_frontier"] = json!(truncated.unlisted);
+    family["listing"]["listed"] = json!(listed);
+    super::listing_warning(family, "syntax paths", "path");
     family["obligations"] = json!(obligations);
     family["covered"] = json!(covered_count);
     family["measure"] = measure(covered_count, obligations);
     family["counts"] = json!({
         "reached": covered_count,
-        "unreached": obligations - covered_count - waived_count,
+        "unreached": obligations.saturating_sub(covered_count + waived_count),
         "waived": waived_count,
         "frontier": frontier_count,
+        "unlisted_frontier": truncated.unlisted,
         "by_length": lengths,
         "paths": paths,
         "field_values": field_values,
@@ -554,5 +781,6 @@ pub(super) fn derive(
             Some((covered_count, obligations))
         },
         targets,
+        unlisted: truncated.unlisted,
     }
 }
