@@ -3837,11 +3837,12 @@ module KORE-NATIVE
   // one element, does so at every a and b) makes them meet, so f(a and b) is not empty, so a and b
   // meet: being elements, a = b. So an equality at T forces one at A, and through A at the member's
   // terms: with g(inj{Int,Exp}(X)) = p(X), c2 a constructor from Exp into T with its one way written,
-  // and X:T = Y:T, T is one element, c2's values meet, so Exp is one element and p(i) is
-  // inj{Int,Exp}(one())'s element in every model, which overload-equal denies
-  // (native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel, whose default end is
-  // nomodel{t407}; main at 1735bc7efa read T outside g's cone, the family clean, and answered the
-  // start's finals there, a wrong value). The direction matters: the map runs from the reached sort A
+  // and X:T \in Y:T (every two elements of T one), T is one element, c2's values meet, so Exp is one
+  // element and p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal denies
+  // (native/controls/c5298-reach-membership-collapse-nomodel, whose default end is nomodel{t407}; main
+  // at 1735bc7efa read T outside g's cone, the family clean, and answered the start's finals there, a
+  // wrong value; c5232, the same with X:T = Y:T, answered them at 7b1de56910, and since LAWGUARD2 that
+  // equation ties the pair). The direction matters: the map runs from the reached sort A
   // into T. A map h from A into T that is not one way carries nothing back: T one element makes h
   // constant, which every A allows (native/controls/c5297-reach-non-injective-map-value, whose end is
   // the start's finals); and a
