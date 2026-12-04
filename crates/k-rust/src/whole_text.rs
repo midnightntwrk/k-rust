@@ -408,6 +408,33 @@ pub struct TextSentences {
     pub decided_false: Vec<FalseSentence>,
     /// The sentences found and not decided false, in form order.
     pub undecided: Vec<UndecidedSentence>,
+    /// The collection sorts declared with no `unit{}()` key, in the sorts' order
+    /// ([`UnitKeyAbsent`]). No sentence: a declaration the routes do not run.
+    pub unit_key_absent: Vec<UnitKeyAbsent>,
+}
+
+/// A `LIST.List`, `SET.Set` or `MAP.Map` collection sort whose declaration names its element and
+/// concatenation and carries no `unit{}()` key, read from the loaded declarations
+/// (`BackendDefinition::collection_sorts_without_unit_key`). The text is valid and loads, the
+/// unit taken by its hook (kk:t794-collection-sort-keys: the key states nothing); krust does not
+/// yet answer a run over it, which it refuses naming [`crate::direct_answer::tickets::COLLECTION_UNIT`]
+/// (k-rust-a8's ruling A(i) of 2026-12-04). Not a sentence that could leave the text no model.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnitKeyAbsent {
+    /// The collection sort, by its KORE name.
+    pub sort: String,
+    /// The symbol hooked with the sort's unit hook, which plays the unit.
+    pub unit: String,
+}
+
+impl fmt::Display for UnitKeyAbsent {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "the collection sort {} names its element and concatenation and no unit{{}}() (its unit by the hook is {})",
+            self.sort, self.unit
+        )
+    }
 }
 
 impl TextSentences {
@@ -513,7 +540,17 @@ pub fn read_sentences(
     let declarations = declarations(&modules);
     let laws = CollectionLaws::of(definition);
     let errata_declarations = errata::Declarations::indexed(definition);
-    let mut sentences = TextSentences::default();
+    let mut sentences = TextSentences {
+        unit_key_absent: loaded
+            .collection_sorts_without_unit_key()
+            .into_iter()
+            .map(|(sort, unit)| UnitKeyAbsent {
+                sort: sort.to_string(),
+                unit: unit.to_string(),
+            })
+            .collect(),
+        ..TextSentences::default()
+    };
     for (found, verdict) in hook_sentences(loaded, &declarations)
         .into_iter()
         .chain(algebraic_sentences(

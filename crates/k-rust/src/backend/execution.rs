@@ -572,6 +572,44 @@ impl fmt::Display for UndecidedText {
 
 impl Error for UndecidedText {}
 
+/// The refusal of a request whose answer presumes a model, over a text with a collection sort
+/// declared with no `unit{}()` key (`crate::whole_text::UnitKeyAbsent`): the text is valid and
+/// loads, and krust answers no final over it, naming
+/// [`crate::direct_answer::tickets::COLLECTION_UNIT`] (k-rust-a8's ruling A(i), 2026-12-04).
+/// It is krust's unsupported case, so `krun` exits `1`, as at its other unsupported texts.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnitKeyUnsupported {
+    /// The first such sort, in the sorts' order.
+    pub found: crate::whole_text::UnitKeyAbsent,
+    /// The request's own refusal this refusal stands over, kept as secondary information
+    /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
+    pub over: Option<String>,
+}
+
+impl UnitKeyUnsupported {
+    /// The ticket the refusal names.
+    pub const fn ticket(&self) -> &'static str {
+        crate::direct_answer::tickets::COLLECTION_UNIT
+    }
+}
+
+impl fmt::Display for UnitKeyUnsupported {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "unsupported: {}; krust does not run a collection sort whose declaration names no unit, so no final state is established and none is reported ({})",
+            self.found,
+            self.ticket()
+        )?;
+        match &self.over {
+            Some(over) => write!(formatter, "; {}", OverRefusal(over)),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Error for UnitKeyUnsupported {}
+
 /// What the whole text answers of a request whose answer presumes a model (a final state, a
 /// countermodel, a model of a predicate): read once per definition from the sentences
 /// `crate::whole_text::read_sentences` finds. A sentence decided false of every model leaves the
@@ -585,6 +623,9 @@ pub struct TextAnswer {
     pub no_model: Vec<crate::whole_text::FalseSentence>,
     /// The refusal at the first sentence not decided whose form refuses.
     pub undecided: Option<UndecidedText>,
+    /// The refusal at the first collection sort declared with no `unit{}()` key, which stands
+    /// after the two above.
+    pub unit_key: Option<UnitKeyUnsupported>,
 }
 
 impl TextAnswer {
@@ -593,6 +634,11 @@ impl TextAnswer {
         Self {
             undecided: UndecidedText::of(&sentences.undecided),
             no_model: sentences.decided_false,
+            unit_key: sentences
+                .unit_key_absent
+                .into_iter()
+                .next()
+                .map(|found| UnitKeyUnsupported { found, over: None }),
         }
     }
 
@@ -607,9 +653,10 @@ impl TextAnswer {
         if let Some(no_model) = self.no_model_with(Vec::new(), &[]) {
             return Err(no_model.into());
         }
-        match &self.undecided {
-            Some(undecided) => Err(undecided.clone().into()),
-            None => Ok(()),
+        match (&self.undecided, &self.unit_key) {
+            (Some(undecided), _) => Err(undecided.clone().into()),
+            (None, Some(unit_key)) => Err(unit_key.clone().into()),
+            (None, None) => Ok(()),
         }
     }
 
@@ -624,13 +671,18 @@ impl TextAnswer {
             no_model.over = Some(refusal);
             return no_model.into();
         }
-        match &self.undecided {
-            Some(undecided) => UndecidedText {
+        match (&self.undecided, &self.unit_key) {
+            (Some(undecided), _) => UndecidedText {
                 over: Some(refusal),
                 ..undecided.clone()
             }
             .into(),
-            None => refusal.into(),
+            (None, Some(unit_key)) => UnitKeyUnsupported {
+                over: Some(refusal),
+                ..unit_key.clone()
+            }
+            .into(),
+            (None, None) => refusal.into(),
         }
     }
 
@@ -662,7 +714,8 @@ impl TextAnswer {
 /// or the text's ([`TextAnswer::no_model`]), is the answer under every reading of any undecided
 /// sentence, so it stands, naming both where both are found; any other answer presumes a model
 /// an undecided sentence may deny, so the refusal at the text comes next, before the other
-/// answers of a contradicted claim, a halted leaf and the finals; then those answers
+/// answers of a contradicted claim, a halted leaf and the finals; after it the refusal at a
+/// collection sort declared with no unit key ([`UnitKeyUnsupported`]); then those answers
 /// ([`NoModel`]). `None` where nothing withholds them.
 ///
 /// A ground record of a ceil axiom on `claims` is a sentence of the text decided false of every
@@ -688,11 +741,14 @@ pub fn withheld(
     ) {
         return Some(text_no_model.into());
     }
-    match (no_model, &text.undecided) {
-        (Some(no_model), _) if no_model.answer == NoModelAnswer::NoModel => Some(no_model.into()),
-        (_, Some(undecided)) => Some(undecided.clone().into()),
-        (Some(no_model), None) => Some(no_model.into()),
-        (None, None) => None,
+    match (no_model, &text.undecided, &text.unit_key) {
+        (Some(no_model), _, _) if no_model.answer == NoModelAnswer::NoModel => {
+            Some(no_model.into())
+        }
+        (_, Some(undecided), _) => Some(undecided.clone().into()),
+        (_, None, Some(unit_key)) => Some(unit_key.clone().into()),
+        (Some(no_model), None, None) => Some(no_model.into()),
+        (None, None, None) => None,
     }
 }
 

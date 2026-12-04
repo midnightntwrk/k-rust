@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4957-ovlfix5-member-heads-equation-closed-nomodel
+# (README.md, "Controls"; OVLFIX5): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4957-OVLFIX5-MEMBER-HEADS-EQUATION-CLOSED-NOMODEL"
+argument = '''
+The text: native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel's (the two-member family
+g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), closed under meets; Key below
+Exp and no member at Key; constants c and done of Exp, constructors outside every family; one-value
+sentences of one, key, c, done, g and p written; the harness top and fin), with the written equation
+at the least member itself, p(Y:Int) = c(), in place of g's. The rewrite axiom r: top(p(X:Int)) =>
+fin. The start is top(c()).
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03). Carriers are non-empty, so take any element i of Int: p(i) is c's set by the written
+equation, and c() is one element, so r applies to the start at X = i, its successor fin is final (no
+rewrite axiom applies to fin; kk:t06-final-configuration), and top(c()) is no final. The written text
+has models: Int = {1}, Key = {k}, Exp = {c, done, i1, k1} with inj(1) = i1 and inj(k) = k1, p(1) = c,
+g every argument to c, Top free over Exp with fin; every written sentence holds there.
+The point. c is a constructor of Exp outside every family that kk:t228-ctor-distinct's scope holds,
+and p is the least member. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no
+element with c at every x, while the written text makes every p(i) c's element: under that reading
+the text has no model. Under overload-equal-covered-only nothing is stated of p against c, and the end
+is the finals fin. The policy meet-closed-family (registry row overload-uncovered-arguments) picks
+overload-equal, the family being closed under meets. So the strict end is open on
+kk:t407-overload-uncovered, and in default mode the theory has no model.
+What kore.k reaches (main at 1727f5ae43 and since OVLFIX5): the ticket KK-WAVE0-L3-UNSTATED, no
+value. p heads an equation, so ovlOutside does not read p apart from c (the member's own guard, as
+before T396MEM, OVLFIX2's ruling) and apartWhy(p, c) is the unstated fact; section 5b does not split
+on it here, so its ticket stands. This control pins that the twin of c4955's case, the member itself
+equated in a closed family, is no value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

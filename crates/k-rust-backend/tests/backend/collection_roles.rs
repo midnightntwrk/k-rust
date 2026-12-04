@@ -296,3 +296,79 @@ fn the_refusal_carries_the_role_symbols_written_position() {
         Err(error) => panic!("the definition was refused for another reason: {error}"),
     }
 }
+
+/// `WELL_SORTED` with each role symbol hooked with its role's hook, and the sort's keys `keys`.
+fn hooked_roles(keys: &str) -> String {
+    WELL_SORTED
+        .replace(
+            "unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())",
+            keys,
+        )
+        .replace(
+            UNIT,
+            r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+        )
+        .replace(
+            ELEMENT,
+            r#"hooked-symbol liItem{}(SortInt{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.element")]"#,
+        )
+        .replace(
+            CONCAT,
+            r#"hooked-symbol liConcat{}(SortLI{}, SortLI{}) : SortLI{} [function{}(), total{}(), hook{}("LIST.concat")]"#,
+        )
+}
+
+/// A list sort whose declaration names its element and concatenation and carries no `unit{}()`
+/// key is a valid text, and the key states no sentence (kk:t794-collection-sort-keys): it loads,
+/// its unit the symbol at the sort hooked `LIST.unit`, which builds the empty list, and the sort
+/// is reported with that symbol. The same sort with the key written loads and is not reported;
+/// the two texts differ in the key alone.
+#[test]
+fn a_collection_sort_without_a_unit_key_loads_its_unit_by_the_hook() {
+    let without = internalize(&hooked_roles(
+        "element{}(liItem{}()), concat{}(liConcat{}())",
+    ))
+    .expect("a list sort without a unit key should load");
+    let unit = internal_term(&without, "dotLI{}()");
+    assert!(
+        matches!(unit.kind(), TermKind::List { .. }),
+        "{:?}",
+        unit.kind()
+    );
+    let reported = without.collection_sorts_without_unit_key();
+    assert_eq!(
+        reported
+            .iter()
+            .map(|(sort, unit)| (&**sort, &**unit))
+            .collect::<Vec<_>>(),
+        [("SortLI", "dotLI")]
+    );
+    assert!(without.unwritten_collection_roles().is_empty());
+
+    let with_key = internalize(&hooked_roles(
+        "unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())",
+    ))
+    .expect("the list sort with its keys should load");
+    assert!(with_key.collection_sorts_without_unit_key().is_empty());
+}
+
+/// Without the key and with no symbol at the sort hooked `LIST.unit`, the sort has no symbol to
+/// build its unit with: the load still refuses it. The contrast differs from the loading text in
+/// the unit symbol's hook alone.
+#[test]
+fn a_collection_sort_without_a_unit_key_or_a_hooked_unit_is_refused() {
+    let source = hooked_roles("element{}(liItem{}()), concat{}(liConcat{}())").replace(
+        r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
+        UNIT,
+    );
+    match internalize(&source) {
+        Err(DefinitionError::MalformedCollection(message)) => {
+            assert!(
+                message.contains("SortLI") && message.contains("LIST.unit"),
+                "{message}"
+            );
+        }
+        Ok(_) => panic!("the definition loaded"),
+        Err(error) => panic!("the definition was refused for another reason: {error}"),
+    }
+}
