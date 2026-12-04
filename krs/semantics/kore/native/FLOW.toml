@@ -1799,13 +1799,10 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: string2json's unnamed value is related by t
 # trace of which conjunct of the check fails). c1065 and c1810 above answered ALONE where their
 # waivers named COUNT; main's OVLINJ waivers at ALONE, kept at the FIXFWD3 merge, now cover them.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c12-t03-false-ensures/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+# c12-t03-false-ensures had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (FIXFWD2: f, a function of result
+# S, not in onto form). Dropped at C10READS3 (2026-12-04): kore.k answers its end done({}) both at main
+# c17bc5d09a and with C10READS3's wtPremOwise (krust 75ce2b3a34 krun, answer.ts --expect: equal), so
+# the waiver had lapsed before this lane; C10READS3 does not move it.
 
 # c1302-io-t740-log-trace-unit had a KK-WHOLETEXT-NOJUNK-ALONE waiver here (FIXFWD2; IOJUNK traced
 # its cause: lf (IO.log), tr and tk (IO.traceTerm) at K, no generator of K's sentence, so K's sentence
@@ -1909,6 +1906,14 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVE
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-family-apart-uncovered]): c640's family Q, L, R, r = L(X, Y) => c, the start R(inj(v), v); L and R are linked by no overload axiom, so the match asks apartWhy at two members and the rule answers the ticket. By the two written overload axioms R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so r applies and the default end (overload-equal-covered-only, the family not meet-closed) is {c}; closed forward by a reading of two unlinked members' meet through the general member's overload axioms"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-outside], apartTicket; OVLCTRL): a family Q(E), L(V), R(W), M(U) with U below V and W, r = M(X) => f, the start d, a constructor outside every family. apartWhy(M, d) reaches ovlOutsideUndecided: every member read, but ovlMeet gives noSorts at V and W, neither below the other, so ovlFamClosed and ovlFamOpen are both false and apartTicket answers the ticket. By meaning V and W meet at U, where M stands, so the family is closed under meets, the pick is overload-equal, M is apart from d and the default end is {d}; closed forward by a meet reader that finds the greatest common lower bound of two unrelated sorts in the written subsort relation"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
