@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5200-lawguard2-closure-third-head-rewrite-lhs-step.kore): sorts S
+#   and P; at S the constants a, c, d and P : S -> S, each with constructor{}() and functional{}() (:5-:8);
+#   at P check : S -> P and the constant found, likewise (:9, :10); one-value sentences of each symbol
+#   (:12-:17); found written apart from every check-term (:19); two equations with no attribute,
+#   d() = P(a()) and d() = c() (:21, :22); one rewrite axiom r, check(P(a())) => found (:24). The start is
+#   check(c()).
+#   The written equations. Each equality holds at every valuation, exactly where its two sides denote one
+#   set (introduction-to-matching-logic.tex:880-885). d() is one term, so P(a())'s set is d()'s and d()'s
+#   is c()'s: P(a()) and c() denote one element.
+#   Every reading of kk:t396-ctor-attribute-alone states P apart from c. Under the default
+#   constructors-unless-equated the criterion withholds the facts at a symbol heading the left side of a
+#   no-claim equation: d only; P and c head no left side, so P is apart from c. Under stated-laws-only
+#   (the pairwise criterion) the equations speak of the pairs (d, P) and (d, c), not of (P, c), so P is
+#   apart from c. Under no-confusion and constructors-for-sort P is apart from c whatever sentences stand.
+#   So under every reading the theory has no model, whatever the start.
+#   The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+#   end). Every route needs a reading of t396, the supplier of the apart fact, and every reading states it;
+#   no route reaches an end with no reading. The fact and the written equations are a written tie of apart
+#   values, which kk:t836-written-facts-no-denotation (f) names. So the ids are {t396, t836} under every
+#   reading: the end is nomodel{t396, t836}, the strict end and the default end alike.
+#   What this probes. kore.k's matcher at r's left side meets P(a()) against the start's c() and asks
+#   apartAt, which rule [t396-apart] decides apart (noWhy). LAWGUARD's pairwise ties (d, P) and (d, c) do
+#   not reach the pair (P, c); LAWGUARD2's closure joins the two equations' sides d() (rule
+#   [lawguard2-tie-closure]) and ties P with c, so the verdict is withheld and kore.k answers
+#   KK-APART-TIED-BY-EQUATION, a precision gap (FLOW.toml waiver). Without the closure the start is final:
+#   the start's finals {check(c())}, a value where the end is no model.
+
+[inputs]
+DEF = { "$file" = "c5200-lawguard2-closure-third-head-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
