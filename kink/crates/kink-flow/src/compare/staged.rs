@@ -1053,9 +1053,7 @@ pub(super) fn answer(
         // stood or the record conversation made on the pool, else the record conversation made
         // now (admitted as on the pool), attributed in this row's turn.
         let walked = walked
-            .filter(|walked| {
-                walked.request_sha256 == request_sha256 && walked.stands(Miss::Record)
-            })
+            .filter(|walked| walked.request_sha256 == request_sha256 && walked.stands(Miss::Record))
             .unwrap_or_else(|| {
                 let (peak_kib, sole) = record_peak(stage.implementation);
                 let _permit = runs.permit_of(peak_kib, sole);
@@ -1070,7 +1068,15 @@ pub(super) fn answer(
             });
         let source = walked.attribute(records, runs.calls(), name, program);
         let Conversed { stdout, calls, .. } = walked.conversed;
-        return noted(stage, records, program, request_sha256, source, stdout, calls);
+        return noted(
+            stage,
+            records,
+            program,
+            request_sha256,
+            source,
+            stdout,
+            calls,
+        );
     }
     let walked = walked
         .filter(|walked| walked.request_sha256 == request_sha256)
@@ -1096,7 +1102,15 @@ pub(super) fn answer(
         }
         _ => converse(stage, stage.miss, records, Some(runs), program, request),
     };
-    noted(stage, records, program, request_sha256, source, stdout, calls)
+    noted(
+        stage,
+        records,
+        program,
+        request_sha256,
+        source,
+        stdout,
+        calls,
+    )
 }
 
 /// [`answer`]'s answer once its conversation is the row's: where the sequence answered, its

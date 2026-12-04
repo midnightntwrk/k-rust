@@ -4417,7 +4417,10 @@ fn a_fill_admits_its_record_conversations_at_their_declared_peak() {
     assert_eq!(sole_most, 1, "{sole:#}");
     for (document, records) in [(two, two_records), (sole, sole_records)] {
         let mut document = document;
-        document.as_object_mut().unwrap().remove(ADMITTED_ON_RESERVE);
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove(ADMITTED_ON_RESERVE);
         assert_eq!(document, serial);
         assert_eq!(records, serial_records);
     }

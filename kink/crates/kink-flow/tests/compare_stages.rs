@@ -914,8 +914,7 @@ echo '{"end":"final","readings":[]}'
 /// Five programs, `p3` the same text as `p1` (so the same request: every call, and the answer
 /// note, shared), the others of distinct lengths, under `ref` declaring a peak for its record
 /// conversations (`calls.memory_mb`), so that they are made at once.
-const SHARED_MANIFEST: &str = concat!(
-    "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\n\
+const SHARED_MANIFEST: &str = "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\n\
     syntax_module = \"ENDS-SYNTAX\"\n\n\
     [[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
     [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n\
@@ -931,8 +930,7 @@ const SHARED_MANIFEST: &str = concat!(
     time_ms = 30000\nviews = [{ projection = \"acc\", required = true }]\n\n\
     [[implementation]]\nname = \"other\"\ncommand = [\"./other\"]\ngiven = \"inputs\"\n\
     identity = { file = \"other\" }\nviews = [{ projection = \"acc\", required = true }]\n\n\
-    [[check]]\nname = \"agree\"\nprojection = \"acc\"\nsubjects = [\"ref\", \"other\"]\n"
-);
+    [[check]]\nname = \"agree\"\nprojection = \"acc\"\nsubjects = [\"ref\", \"other\"]\n";
 
 /// A flow of [`SHARED_MANIFEST`] whose adapter is [`SHARED`].
 fn shared_flow(name: &str) -> PathBuf {
@@ -1022,7 +1020,11 @@ fn a_fill_at_n_jobs_makes_its_record_conversations_at_once_and_keeps_what_one_jo
         .iter()
         .map(|entry| entry["source"].as_str().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(sources, ["fill", "fill", "calls", "fill", "fill"], "{serial:#}");
+    assert_eq!(
+        sources,
+        ["fill", "fill", "calls", "fill", "fill"],
+        "{serial:#}"
+    );
     assert_eq!(most_at_once(&one), 1);
     assert!(most_at_once(&many) >= 2, "{parallel:#}");
     // Every call has its record: a plain compare of either makes none and gives the same rows.
