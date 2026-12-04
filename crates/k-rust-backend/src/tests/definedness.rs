@@ -1203,6 +1203,40 @@ fn text_separated_keys_of_many_skeletons_skip_their_pairs() {
     assert!(made < all);
 }
 
+/// `holds_ruled_overload`, which answers `None` at once where the stored
+/// `may_hold_ruled_overload` is false, returns what its walk over every node returns: on the
+/// text-separation keys (some of which apply a production of an overload family below an
+/// injection), on sets of them, on the grouping keys and on the bridge's terms, which hold every
+/// kind of node at every depth.
+#[test]
+fn holds_ruled_overload_shortcut_returns_the_walk() {
+    use proptest::prelude::*;
+
+    use crate::term::{holds_ruled_overload, holds_ruled_overload_walk};
+    let mut runner = TestRunner::new_with_rng(
+        Config::default(),
+        TestRng::deterministic_rng(RngAlgorithm::ChaCha),
+    );
+    let (_, set_definition, _) = collection_definitions();
+    let separation = text_separation_key();
+    let sets = prop::collection::vec(text_separation_key(), 0..4)
+        .prop_map(move |keys| Term::set(set_definition.clone(), keys, None));
+    let (keys, terms) = (grouping_key(), term_with_ground_keys());
+    let mut held = 0;
+    for case in 0..CASES {
+        let term = match case % 4 {
+            0 => separation.new_tree(&mut runner).expect("a case").current(),
+            1 => sets.new_tree(&mut runner).expect("a case").current(),
+            2 => keys.new_tree(&mut runner).expect("a case").current(),
+            _ => terms.new_tree(&mut runner).expect("a case").current(),
+        };
+        let walked = holds_ruled_overload_walk(&term);
+        assert_eq!(holds_ruled_overload(&term), walked, "case {case}: {term:?}");
+        held += usize::from(walked.is_some());
+    }
+    assert!(held > 0, "no term holds an overload production");
+}
+
 /// R-def: the ceil of a map whose keys are rigid with one skeleton makes no apartness check
 /// beyond its repeated keys, however many keys it has: two distinct keys of one skeleton are
 /// apart. A value that is not `ceil_free` keeps the walk from skipping the map, as the store of
