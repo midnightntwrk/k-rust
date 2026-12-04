@@ -1,5 +1,5 @@
 //! Fixture helpers shared by kink-flow's integration tests (test-gate TG-F), a module of the one
-//! test binary `all` that each test file imports with `use crate::flow_support;`.
+//! test binary `all` (tests/all.rs) that each test file imports with `use crate::flow_support;`.
 //!
 //! [`after_cold`] shares the cold run of a fixture list between the tests of the test binary in
 //! one test run, whichever file they are in (the run is a function of the fixture, manifest and
