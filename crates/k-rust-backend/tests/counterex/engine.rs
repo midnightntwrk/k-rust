@@ -366,17 +366,36 @@ enum Side {
     Other,
 }
 
-/// A side's head: an application's symbol, a variable, or, through `\and` with `\top` operands
-/// (kompile's right side `\and{S}(t, \top{S}())`), the remaining operand's.
+/// A predicate pattern: `\top`, `\bottom`, `\ceil`, `\floor`, `\equals`, `\in`, and the
+/// connectives over predicates.
+fn is_predicate(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Top { .. }
+        | Pattern::Bottom { .. }
+        | Pattern::Ceil { .. }
+        | Pattern::Floor { .. }
+        | Pattern::Equals { .. }
+        | Pattern::In { .. } => true,
+        Pattern::Not { argument, .. } => is_predicate(argument),
+        Pattern::And { arguments, .. } | Pattern::Or { arguments, .. } => {
+            arguments.iter().all(is_predicate)
+        }
+        Pattern::Implies { left, right, .. } | Pattern::Iff { left, right, .. } => {
+            is_predicate(left) && is_predicate(right)
+        }
+        _ => false,
+    }
+}
+
+/// A side's head: an application's symbol, a variable, or, through `\and` with predicate
+/// operands (kompile's right side `\and{S}(t, \top{S}())`, or `\and(t, P)`), the remaining
+/// operand's (KCore's ruling 6 on ENDCHECK, 2026-12-05).
 fn side_of(pattern: &Pattern) -> Side {
     match pattern {
         Pattern::Application { symbol, .. } => Side::Sym(symbol.name.clone()),
         Pattern::Variable(_) => Side::Var,
         Pattern::And { arguments, .. } => {
-            let rest: Vec<&Pattern> = arguments
-                .iter()
-                .filter(|a| !matches!(a, Pattern::Top { .. }))
-                .collect();
+            let rest: Vec<&Pattern> = arguments.iter().filter(|a| !is_predicate(a)).collect();
             match rest.as_slice() {
                 [one] => side_of(one),
                 _ => Side::Other,
@@ -707,6 +726,109 @@ impl Text {
                 && d.attrs.unit.is_none()
                 && !self.in_family(name)
         })
+    }
+
+    /// The constructor{}() symbols whose terms a written sentence gives no value, for
+    /// stated-laws-only (KCore's ruling 2 on ENDCHECK, 2026-12-05): `\not\ceil(t)`,
+    /// `\equals(t, \bottom)` or `\equals(\bottom, t)`, or a bare `\not(t)`, each possibly under
+    /// `\implies(\top, ·)`, with `t` headed by a constructor{}() symbol. Another written sentence
+    /// that puts a constructor term under `\not` or in an `\implies` premise may deny its value
+    /// as well: the text is then NOT CHECKABLE under stated-laws-only, except at the two shapes
+    /// that deny an overlap only, `\not(\and(c(…), d(…)))` with two different heads and the
+    /// one way `\implies(\and(c(…), c(…)), c(…))`.
+    fn no_value_heads(&self) -> Res<BTreeSet<String>> {
+        let ctor_head = |p: &Pattern| match p {
+            Pattern::Application { symbol, .. } if self.is_ctor(&symbol.name) => {
+                Some(symbol.name.clone())
+            }
+            _ => None,
+        };
+        let mut out = BTreeSet::new();
+        for (_, pattern, _) in &self.axioms {
+            let body = match pattern {
+                Pattern::Implies { left, right, .. }
+                    if matches!(left.as_ref(), Pattern::Top { .. }) =>
+                {
+                    right.as_ref()
+                }
+                p => p,
+            };
+            let denied = match body {
+                Pattern::Not { argument, .. } => match argument.as_ref() {
+                    Pattern::Ceil { argument, .. } => ctor_head(argument),
+                    a => ctor_head(a),
+                },
+                Pattern::Equals { left, right, .. } => match (left.as_ref(), right.as_ref()) {
+                    (t, Pattern::Bottom { .. }) | (Pattern::Bottom { .. }, t) => ctor_head(t),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(c) = denied {
+                out.insert(c);
+                continue;
+            }
+            let overlap_only = match body {
+                Pattern::Not { argument, .. } => match argument.as_ref() {
+                    Pattern::And { arguments, .. } => match arguments.as_slice() {
+                        [Pattern::Application { symbol: a, .. }, Pattern::Application { symbol: b, .. }] => {
+                            a.name != b.name
+                        }
+                        _ => false,
+                    },
+                    _ => false,
+                },
+                Pattern::Implies { left, right, .. } => match (left.as_ref(), right.as_ref()) {
+                    (
+                        Pattern::And { arguments, .. },
+                        Pattern::Application { symbol: c, .. },
+                    ) => {
+                        arguments.len() == 2
+                            && arguments.iter().all(|a| {
+                                matches!(a, Pattern::Application { symbol, .. } if symbol.name == c.name)
+                            })
+                    }
+                    _ => false,
+                },
+                _ => false,
+            };
+            if !overlap_only && self.ctor_term_guarded(pattern, false) {
+                return Err(
+                    "NOT CHECKABLE: t396 stated-laws-only: a written sentence puts a constructor term under \\not or in an \\implies premise in a form that may deny its value".into(),
+                );
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether a constructor{}() term occurs under `\not` or in an `\implies` premise.
+    fn ctor_term_guarded(&self, pattern: &Pattern, guarded: bool) -> bool {
+        match pattern {
+            Pattern::Application { symbol, arguments } => {
+                (guarded && self.is_ctor(&symbol.name))
+                    || arguments.iter().any(|a| self.ctor_term_guarded(a, guarded))
+            }
+            Pattern::Not { argument, .. } => self.ctor_term_guarded(argument, true),
+            Pattern::Implies { left, right, .. } => {
+                self.ctor_term_guarded(left, true) || self.ctor_term_guarded(right, guarded)
+            }
+            Pattern::And { arguments, .. } | Pattern::Or { arguments, .. } => {
+                arguments.iter().any(|a| self.ctor_term_guarded(a, guarded))
+            }
+            Pattern::Iff { left, right, .. } => {
+                self.ctor_term_guarded(left, true) || self.ctor_term_guarded(right, true)
+            }
+            Pattern::Ceil { argument, .. } | Pattern::Floor { argument, .. } => {
+                self.ctor_term_guarded(argument, guarded)
+            }
+            Pattern::Equals { left, right, .. } | Pattern::In { left, right, .. } => {
+                self.ctor_term_guarded(left, guarded) || self.ctor_term_guarded(right, guarded)
+            }
+            Pattern::Exists { body, .. } | Pattern::Forall { body, .. } => {
+                self.ctor_term_guarded(body, guarded)
+            }
+            _ => false,
+        }
     }
 
     fn sort_injection_count(&self) -> usize {
@@ -1386,17 +1508,23 @@ impl<'t> Theory<'t> {
         }
         // Value counts. kk:t397-functional-attribute-alone at functional{}();
         // kk:t400-ctor-functional at its reader's test (it does not read constructor{}());
-        // kk:t396-ctor-attribute-alone (5): at least one value at every constructor{}() symbol
-        // without anywhere{}(), under every reading (stated-laws-only excepted where a written
-        // no-claim equation gives its term no value, `c(…) = \bottom`).
-        let bottom_heads: BTreeSet<String> = text
-            .equations
+        // kk:t396-ctor-attribute-alone (5): at least one value at every constructor{}() symbol,
+        // under every reading (stated-laws-only excepted where a written sentence gives its term
+        // no value, [`Text::no_value_heads`]). A hand-written symbol carrying both
+        // constructor{}() and anywhere{}() is kk:t816's (KCore's ruling 4 on ENDCHECK).
+        if let Some(n) = names
             .iter()
-            .filter_map(|(l, _, bottom)| match l {
-                Side::Sym(n) if *bottom => Some(n.clone()),
-                _ => None,
-            })
-            .collect();
+            .find(|n| text.decls[*n].attrs.constructor && text.decls[*n].attrs.anywhere)
+        {
+            return Err(format!(
+                "NOT CHECKABLE: {n} carries constructor{{}}() and anywhere{{}}() (t396 does not rule it; t816)"
+            ));
+        }
+        let bottom_heads: BTreeSet<String> = if reading.ctor == CtorMeaning::StatedLawsOnly {
+            text.no_value_heads()?
+        } else {
+            BTreeSet::new()
+        };
         let mut one = BTreeSet::new();
         let mut at_least = BTreeSet::new();
         for key in self.keys_where(&|_| true) {
@@ -1404,7 +1532,9 @@ impl<'t> Theory<'t> {
             let selected = text.t400_selected(&key.0);
             if (attrs.functional && reading.functional == FunctionalMeaning::FunctionalAxiom)
                 || (selected && reading.value_count == ValueCount::OneValue)
-                || (attrs.injective && reading.injective == InjectiveMeaning::UniqueOutput)
+                || (attrs.injective
+                    && !attrs.function
+                    && reading.injective == InjectiveMeaning::UniqueOutput)
             {
                 one.insert(key);
             } else if (selected && reading.value_count == ValueCount::AtLeastOne)
@@ -1575,13 +1705,16 @@ impl<'t> Theory<'t> {
         let mut injective = vec![];
         for key in self.keys_where(&|n| text.decls[n].attrs.injective) {
             let attrs = &text.decls[&key.0].attrs;
-            let states = match reading.injective {
-                InjectiveMeaning::InjectivityUnlessEquated => {
-                    (!attrs.function || attrs.anywhere) && !text.equation_head(&key.0, &reading)
-                }
-                InjectiveMeaning::InjectivityAxiom => true,
-                _ => false,
-            };
+            // t493 (9): its readings apply at a symbol that carries injective{}() and not
+            // function{}(); a function's injective is another entry's.
+            let states = !attrs.function
+                && match reading.injective {
+                    InjectiveMeaning::InjectivityUnlessEquated => {
+                        !text.equation_head(&key.0, &reading)
+                    }
+                    InjectiveMeaning::InjectivityAxiom => true,
+                    _ => false,
+                };
             if states {
                 out.push(self.apart(&key, &key, &truth, &truth));
                 injective.push(key);
@@ -1591,8 +1724,11 @@ impl<'t> Theory<'t> {
             "t493 {:?}: injective {injective:?}",
             reading.injective
         ));
-        // kk:t401-inj-ctor-distinct (1), (2) and kk:t399-inj-coherence-convention's injectivity,
-        // only where exactly one symbol carries sortInjection{}() (kk:t841 (4)).
+        // kk:t401-inj-ctor-distinct (1), (2), and kk:t399-inj-coherence-convention
+        // [ruling.kore] (3): "along that relation the injectivity of each injection", the written
+        // subsort relation closed under transitivity (texts with chains are refused, so the
+        // written pairs are the closure); only where exactly one symbol carries sortInjection{}()
+        // (kk:t841 (4)).
         if reading.injection_conventions && text.sort_injection_count() == 1 {
             for inj in &injections {
                 out.push(self.apart(inj, inj, &truth, &truth));
