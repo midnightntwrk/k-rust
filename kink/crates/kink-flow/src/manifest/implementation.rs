@@ -2,8 +2,8 @@
 //! every program and compares with the definition under each of its views ([`crate::compare`]).
 //!
 //! kink-flow reads the declaration's shape and its own keys (`name`, `command`,
-//! `given`, `omits`, `identity`, `answers`, `time_ms`, `memory_mb`, each view's `name`, `required` and
-//! `channels`); a
+//! `given`, `omits`, `identity`, `answers`, `calls`, `time_ms`, `memory_mb`, each view's `name`,
+//! `required` and `channels`); a
 //! view's `compare`, `views` and `observer` are the front end's, which only a front end that
 //! reads the definition's values resolves (`crate::compare::Vocabulary::check`). An
 //! implementation is no input of the definition's runs, so the declaration is in no digest or
@@ -125,13 +125,26 @@ impl DifferenceSection {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CallsSection {
     pub identity: IdentitySection,
+    /// `memory_mb`: the declared peak memory, in MiB, of one conversation that may make calls
+    /// live (`compare --fill`): the adapter's whole process tree with every backend it starts,
+    /// which `compare --fill --jobs` charges each such conversation in flight instead of the
+    /// implementation's `memory_mb` (`crate::compare::staged`, "The schedule"). `None`:
+    /// undeclared, and such conversations are made one at a time, each charged `memory_mb`. As
+    /// `memory_mb`, a declaration, never measured by kink, in no key, digest or record: it
+    /// changes when a conversation starts, never what it gives.
+    pub memory_mb: Option<u64>,
 }
 
 impl CallsSection {
-    /// The section as documents name it: `{identity}`.
+    /// The section as documents name it: `{identity}`, with `memory_mb` where declared.
     #[must_use]
     pub fn value(&self) -> serde_json::Value {
-        serde_json::json!({"identity": self.identity.value()})
+        let mut value = serde_json::json!({"identity": self.identity.value()});
+        // Absent where undeclared, so a declaration without it has the value it had.
+        if let Some(memory_mb) = self.memory_mb {
+            value["memory_mb"] = serde_json::json!(memory_mb);
+        }
+        value
     }
 }
 
@@ -629,15 +642,36 @@ fn command_words(words: Option<&Value>, key: &str) -> Result<Vec<String>, Manife
     })
 }
 
-/// `calls` at `key` ([`CallsSection`]): its `identity`, required.
+/// `calls` at `key` ([`CallsSection`]): its `identity`, required, and its `memory_mb`, a positive
+/// integer where written.
 fn calls_section(value: &Value, key: &str) -> Result<CallsSection, ManifestError> {
     let section = table(value, key)?;
-    known_keys(section, key, &["identity"])?;
+    known_keys(section, key, &["identity", "memory_mb"])?;
     let identity = match section.get("identity") {
         None => return Err(missing(&join(key, "identity"))),
         Some(value) => identity_section(value, &join(key, "identity"))?,
     };
-    Ok(CallsSection { identity })
+    let memory_mb = match section.get("memory_mb") {
+        None => None,
+        Some(Value::Integer(value)) if *value > 0 => Some(u64::try_from(*value).expect("positive")),
+        Some(Value::Integer(_)) => {
+            return Err(ManifestError::new(
+                join(key, "memory_mb"),
+                "must be positive: the peak memory of one conversation that makes calls, its \
+                 backends included, in MiB (leave it out where unknown)",
+            ));
+        }
+        Some(_) => {
+            return Err(ManifestError::new(
+                join(key, "memory_mb"),
+                "expected an integer, the peak memory of one conversation that makes calls in MiB",
+            ));
+        }
+    };
+    Ok(CallsSection {
+        identity,
+        memory_mb,
+    })
 }
 
 /// `identity.env`: the variables, as [`IdentitySection::env`] reads them; empty when absent. A
@@ -1008,6 +1042,44 @@ mod tests {
                 decoded(&x(keys, end)).unwrap_err().to_string(),
                 refusal,
                 "{keys}"
+            );
+        }
+    }
+
+    /// `calls.memory_mb` is a positive integer, in the declared `calls` value as written and
+    /// absent from it where undeclared, so a declaration without it has the value it had.
+    #[test]
+    fn calls_memory_mb_is_a_positive_integer_in_the_value_where_written() {
+        let end = "{ name = \"end\" }";
+        let calls = |extra: &str| {
+            format!(
+                "identity = {{ file = \"x\" }}\nanswers = \"a\"\ncalls = {{ identity = {{ file = \
+                 \"p\" }}{extra} }}\n"
+            )
+        };
+        let absent = one(&x(&calls(""), end));
+        assert_eq!(absent.calls.as_ref().unwrap().memory_mb, None);
+        assert!(absent.value()["calls"].get("memory_mb").is_none());
+        let set = one(&x(&calls(", memory_mb = 2048"), end));
+        assert_eq!(set.calls.as_ref().unwrap().memory_mb, Some(2048));
+        assert_eq!(set.value()["calls"]["memory_mb"], json!(2048));
+        for (extra, refusal) in [
+            (
+                ", memory_mb = 0",
+                "implementation[0].calls.memory_mb: must be positive: the peak memory of one \
+                 conversation that makes calls, its backends included, in MiB (leave it out \
+                 where unknown)",
+            ),
+            (
+                ", memory_mb = \"2G\"",
+                "implementation[0].calls.memory_mb: expected an integer, the peak memory of one \
+                 conversation that makes calls in MiB",
+            ),
+        ] {
+            assert_eq!(
+                decoded(&x(&calls(extra), end)).unwrap_err().to_string(),
+                refusal,
+                "{extra}"
             );
         }
     }

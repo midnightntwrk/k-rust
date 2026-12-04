@@ -14,7 +14,7 @@
 //!   ([`crate::query::hit_cells`]); every pattern is an obligation of the corpus, with or without
 //!   `programs` ([`crate::query`], "The obligation");
 //! - each coverage family's items (`rules`, `requirements`, `syntax`, `rule_windows`,
-//!   `syntax_paths`, `flips`), discharged by the cases the item's covering list names
+//!   `syntax_paths`, `equation_windows`, `flips`), discharged by the cases the item's covering list names
 //!   ([`crate::coverage::cover_cells`]). Each is covered by one case's own run or record: a
 //!   rule's firing, an outcome class of a condition or of an operand, a production or a field
 //!   value a fired instance touched, a window one path took as consecutive steps, a syntax path
@@ -359,7 +359,7 @@ pub const LAZY: &str = "lazy";
 pub const FULL: &str = "full";
 
 /// The obligation families, in the order the document lists them.
-pub const PRUNE_FAMILIES: [&str; 9] = [
+pub const PRUNE_FAMILIES: [&str; 10] = [
     "mutations",
     "patterns",
     "rules",
@@ -367,6 +367,7 @@ pub const PRUNE_FAMILIES: [&str; 9] = [
     "syntax",
     "rule_windows",
     "syntax_paths",
+    "equation_windows",
     "flips",
     "waiver_arguments",
 ];

@@ -102,11 +102,13 @@
 //      (llvm-kompile exits 0 and wrote it). The matching step's exit status is recorded and never
 //      read as acceptance (kink's bisection: matching exits 0 on texts codegen then fails on).
 //      A refusal is the backend's own report that it does not take the text, given as an ordinary
-//      exit status (1 to 127); a death by a signal is no refusal (a8's ruling, 2026-11-29, on
-//      c712). A codegen that exits with an ordinary status and one of the signatures
-//      CODEGEN_REFUSALS names (the linker's report of an undefined hook function, c751-c758: the
-//      text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose function the backend's
-//      runtime library does not define, so no interpreter of the text can be linked) is
+//      exit status (any nonzero status no signal's death gives, ordinaryFailure); a death by a
+//      signal is no refusal (a8's ruling, 2026-11-29, on c712). A codegen that exits with an
+//      ordinary status and one of the signatures CODEGEN_REFUSALS names (the linker's report of an
+//      undefined hook function, c751-c758: the text declares a symbol with a hook, e.g.
+//      BYTES.decodeBytes, whose function the backend's runtime library does not define, so no
+//      interpreter of the text can be linked; the KORE scanner's report of a character outside its
+//      lexicon, n33 and c1332: a raw character in a string literal, status 255) is
 //      could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where the matching
 //      step exited 0 and the log names no std::bad_alloc (codegenRefused). A codegen that dies by
 //      SIGABRT or SIGSEGV (llvm-kompile's wrapper passes on its child's death as 128 + the signal,
@@ -239,7 +241,7 @@
 //
 // Memoized calls (kink's `calls`, calls.mts; FLOW.toml): the backend's two calls, `build` and
 // `run`, are one session started from the text built under this host's guard and stack limit
-// (MemoBackend: `{backend, definition_sha256, guard, stack}`), each recorded by kink under
+// (MemoBackend: `{backend, definition_sha256, syntax_sha256, guard, stack}`), each recorded by kink under
 // that session, the earlier request and its own bytes, and the leg's `calls.identity`: the run
 // side (llvm-direct-run.mts: the tools and the live backend) and llvm-direct.pin. Everything else
 // (the binding's step 0 rewrites, the reading of the end, the answer) runs live on every compare,
@@ -280,9 +282,21 @@ export const HYPOTHESIS: readonly string[] = [];
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
 
 // Codegen failures read as the backend's refusal of the text (step 2), each with an ordinary exit
-// status: the linker's report of a hook function the runtime library does not define (ld.lld,
-// c751-c758: hook_BYTES_decodeBytes).
-export const CODEGEN_REFUSALS = ["undefined symbol: hook_"];
+// status; a signature is the fragments its log holds, all of them:
+// - the linker's report of a hook function the runtime library does not define (ld.lld,
+//   c751-c758: hook_BYTES_decodeBytes);
+// - the KORE scanner's report of a character its lexicon has no token for. llvm-kompile-codegen
+//   reads the text with that scanner, whose last rule takes any character no other rule takes,
+//   `<*>. { error(*loc, std::string("Unknown token \"") + yytext + std::string("\"\n")); }`, and
+//   whose error() writes `"Scanner error at " << loc << ": " << err_message` and calls exit(-1),
+//   status 255 (k/llvm-backend/src/main/native/llvm-backend/lib/parser/KOREScanner.l:109, :126-129,
+//   at the pinned K's commit). It is the backend's statement of the limit of what it reads, made
+//   by the process itself, never a death. n33 (a raw non-ASCII character in a string literal) and
+//   c1332 (a raw tab in one). The scanner's other error() reports are unobserved and unlisted.
+export const CODEGEN_REFUSALS: readonly (readonly string[])[] = [
+  ["undefined symbol: hook_"],
+  ["Scanner error at ", ": Unknown token \""],
+];
 // Codegen's deaths by a signal (step 2), read as its abort on the text (`aborted`): the
 // status llvm-kompile's wrapper passes on (128 + the signal) and the reports of that death its log
 // holds, each observed: kink's bisection on c320's text (v1, v3, v4-noK: an uncaught
@@ -292,9 +306,15 @@ export const CODEGEN_DEATHS: Record<number, { signal: string; reports: readonly 
   134: { signal: "SIGABRT", reports: ["terminate called after throwing an instance of", "Aborted"] },
   139: { signal: "SIGSEGV", reports: ["Segmentation fault"] },
 };
-// An ordinary exit status: a process that ended by itself, with a failure; 128 and above is
-// a shell's report of a death by a signal (128 + the signal).
-export const ordinaryFailure = (exit: number) => exit > 0 && exit < 128;
+// The largest signal number on this host (Linux: SIGRTMAX, 64, as `kill -l SIGRTMAX` prints it;
+// os.constants.signals lists no realtime signal, so it cannot give the bound).
+export const SIGNAL_MAX = 64;
+// An ordinary exit status: a process that ended by itself, with a failure. The guard's shell
+// records a death by signal n as 128 + n (`wait`), and `timeout` and llvm-kompile's wrapper pass
+// a child's status on unchanged, so 129 to 128 + SIGNAL_MAX is a signal's death and no ordinary
+// status. Any other nonzero status is one no signal gives: a process's own exit(n), taken mod
+// 256, as the KORE scanner's exit(-1) is 255.
+export const ordinaryFailure = (exit: number) => exit > 0 && !(exit > 128 && exit <= 128 + SIGNAL_MAX);
 
 
 // ---------------------------------------------------------------------------------------------
@@ -540,6 +560,55 @@ export function markSkips(binding: Binding, text: string, prelude: SentenceAdded
   return { text: edits.length === 0 ? text : binding.replaceKoreAttributesNative(text, edits), skipped, unmarked };
 }
 
+// The interpreter's printer (IO.traceTerm's hook prints its term to stderr with it: logTerm.cpp:33) reads
+// <kompiled dir>/syntaxDefinition.kore (printer.cpp:215) for the declaration of every symbol of the
+// term it prints, and prints a symbol by its declaration's `format` attribute, with `terminals`
+// marking which items of that format are terminals (printer.cpp:260-265, addBrackets.cpp:31-56):
+// a symbol whose declaration has no format, outside the few names the printer formats by itself
+// (kseq, dotk, inj and the matching logic's connectives, printer.cpp:39-67), is printed by no
+// rule, and the printer calls abort() (AST.cpp:815-816, kore_composite_pattern::pretty_print), so
+// the interpreter dies by SIGABRT on the run of a text whose rewrite reaches IO.traceTerm (c1302).
+// A format is a presentation (K's concrete syntax) that a KORE text need not state, and the
+// interpreter's value does not depend on it: what it prints is an effect beside the value (t740
+// (2)). The printer's syntax for a text is the text built, each symbol declaration that lacks a
+// format or terminals given its KORE application notation, `name{}(%1, ..., %n)` with terminals
+// "1" followed by "01" n times (the head and open parenthesis, then each argument followed by a
+// comma or the closing parenthesis): a term prints as the run made it, in KORE, as macros.kore's
+// emptiness keeps it (llvm-direct-run.mts). A declaration that states format and terminals keeps
+// them. A symbol with sort parameters gets its application notation without the sort list,
+// `name(%1, ..., %n)`, terminals as above (a8's ruling (b), 2026-12-05): its application names the
+// instance's sorts, which a format cannot write (a format is given the arguments only, AST.cpp
+// kore_composite_pattern::pretty_print), and without a format a traced term holding it reaches the
+// abort. The missing brace says the sorts are left out: `name{}(..)` would be the application at
+// no sorts, which the symbol does not have. The prelude's inj gets `inj(%1)` too, in place of the
+// printer's own rule (`%1`, printer.cpp:47; a declared format replaces it, printer.cpp:260), as
+// kseq and dotk already print as `kseq{}(..)` and `dotk{}()`: a traced term prints whole, every
+// symbol named. Only the printer reads this syntax; the text compiled is unchanged.
+export function printerSyntax(binding: Binding, text: string): string {
+  const json = JSON.parse(binding.parseKoreDefinitionNative(text).toJson()) as {
+    definition: { modules: { name: string; sentences: { tag: string; name?: string; sortParameters?: unknown[]; argumentSorts?: unknown[]; attributes: { tag: string; name?: string }[] }[] }[] };
+  };
+  const str = (value: string) => ({ tag: "String", value });
+  const edits: { module: string; index: number; attributes: string }[] = [];
+  for (const module of json.definition.modules) {
+    module.sentences.forEach((s, index) => {
+      if (s.tag !== "Symbol") return;
+      const stated = (key: string) => s.attributes.some((a) => a.tag === "App" && a.name === key);
+      if (stated("format") && stated("terminals")) return;
+      const n = (s.argumentSorts ?? []).length;
+      const sorts = (s.sortParameters ?? []).length > 0 ? "" : "{}";
+      const format = `${s.name}${sorts}(${Array.from({ length: n }, (_, i) => `%${i + 1}`).join(", ")})`;
+      const kept = s.attributes.filter((a) => !(a.tag === "App" && (a.name === "format" || a.name === "terminals")));
+      const given = [
+        { tag: "App", name: "format", sorts: [], args: [str(format)] },
+        { tag: "App", name: "terminals", sorts: [], args: [str("1" + "01".repeat(n))] },
+      ];
+      edits.push({ module: module.name, index, attributes: JSON.stringify([...kept, ...given]) });
+    });
+  }
+  return edits.length === 0 ? text : binding.replaceKoreAttributesNative(text, edits);
+}
+
 function recordForm(a: Answer, form: Form | undefined): Answer {
   if (!form || a.end === "unavailable") return a;
   const counts = formMetrics(form);
@@ -605,8 +674,8 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //                           no site the adapter can read (no core is kept), and an uncaught
 //                           exception's report names the exception, not that the fault lies in
 //                           the backend's own logic rather than in what it was given (c1302's
-//                           abort is the runtime printer's, reached because the kompiled
-//                           directory the adapter assembles lacks what the printer reads);
+//                           abort was the printer's, reached because the kompiled directory the
+//                           adapter assembled gave its symbols no format);
 //   backend-internal-error: an abort at a site known to lie in the backend's own logic, added
 //                           only with its source-read justification, as MATCHING_REFUSALS names
 //                           its arms. One site is known (a8 2026-12-04): the built interpreter's
@@ -649,7 +718,7 @@ const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).di
 // that run gives no answer).
 export function codegenRefused(b: BuildReply): boolean {
   return !b.built && b.matching.exit === 0 && ordinaryFailure(b.codegen.exit) && !b.codegen.log.includes("bad_alloc")
-    && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
+    && CODEGEN_REFUSALS.some((signature) => signature.every((s) => b.codegen.log.includes(s)));
 }
 
 // Codegen's death by a signal on the text (step 2), read as its abort (`aborted`): after the
@@ -1033,12 +1102,12 @@ async function runOnForm(r: Run): Promise<Answer> {
 // made (`start`, which finds the tools then): a host with every call recorded needs no LLVM tool.
 export class MemoBackend implements Backend {
   private live?: LiveBackend;
-  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private limits: Limits) {}
+  constructor(private calls: Calls, private start: () => LiveBackend, private definitionSha256: string, private syntaxSha256: string, private limits: Limits) {}
   private backend(): LiveBackend {
     return (this.live ??= this.start());
   }
   private session(): string {
-    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256, guard: this.limits.guard, stack: this.limits.stack });
+    return JSON.stringify({ backend: "llvm", definition_sha256: this.definitionSha256, syntax_sha256: this.syntaxSha256, guard: this.limits.guard, stack: this.limits.stack });
   }
   build() {
     return this.calls.call(this.session(), JSON.stringify({ call: "build" }), () => this.backend().build());
@@ -1143,10 +1212,17 @@ async function respond(stdin: string, lines: Lines): Promise<Answer> {
     if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
     throw e;
   }
+  let syntax: string;
+  try {
+    syntax = printerSyntax(binding, form.text);
+  } catch (e) {
+    return couldNotApply(`${ADAPTER_REFUSED} the printer's syntaxDefinition.kore could not be written from the text built: ${message(e)}`, HYPOTHESIS);
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-"));
   fs.writeFileSync(path.join(dir, "definition.kore"), form.text);
+  fs.writeFileSync(path.join(dir, "syntaxDefinition.kore"), syntax);
   const start = () => new LiveBackend(found ?? tools(), dir);
-  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8")), limits()) : start();
+  const used = calls ? new MemoBackend(new Calls(lines), start, sha256(Buffer.from(form.text, "utf8")), sha256(Buffer.from(syntax, "utf8")), limits()) : start();
   const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(used) : used;
   let stopped = false;
   let answer: Answer | undefined;

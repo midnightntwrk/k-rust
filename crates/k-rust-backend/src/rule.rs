@@ -6960,6 +6960,80 @@ mod tests {
         )
     }
 
+    /// The rule index's roots read a clash where a root is an overload member as resting on a
+    /// reading (kk:t407-overload-uncovered's, `ConstructorGround::OverloadMember`), never as
+    /// written or reading-free: a conjunction of `p` and `s`, or of `p` and `e`, is not empty,
+    /// and a separation of such roots is left to the matcher. The contrast differs only in the
+    /// roots: `c` and `e`, constructors outside every family no sentence equates, make an empty
+    /// conjunction and a separation that reads nothing. A ruled member keys `Anything` on both
+    /// sides, so the index reaches these roots only through another key.
+    #[test]
+    fn an_overload_member_root_is_kept_for_the_matcher() {
+        for (name, text) in [
+            (
+                "not_closed",
+                include_str!("../tests/fixtures/overload-lift-arguments.kore"),
+            ),
+            (
+                "closed",
+                include_str!("../tests/fixtures/overload-lift-arguments-meet-closed.kore"),
+            ),
+        ] {
+            let syntax = parse_definition(text).expect("the definition parses");
+            let definition =
+                BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+            let term = |source: &str| {
+                definition
+                    .internalize_term(
+                        &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                        &[],
+                    )
+                    .expect("the term internalizes")
+            };
+            let p = term("p{}(X:SortInt{}, c{}(), a{}())");
+            let s = term("s{}(Y:SortKey{}, c{}(), a{}())");
+            let e = term("e{}()");
+            let c = term("c{}()");
+            let [p_root, s_root, e_root, c_root] = [&p, &s, &e, &c].map(HeadRoot::of);
+            let (p_root, s_root, e_root, c_root) = (
+                p_root.as_ref(),
+                s_root.as_ref(),
+                e_root.as_ref(),
+                c_root.as_ref(),
+            );
+            assert_eq!(HeadRoot::of_conjunction(p_root, s_root), None, "{name}");
+            assert_eq!(HeadRoot::of_conjunction(p_root, e_root), None, "{name}");
+            assert_eq!(
+                HeadRoot::of_conjunction(c_root, e_root),
+                Some(HeadRoot::Empty),
+                "{name}"
+            );
+            assert!(
+                HeadRoot::separation_reads_the_attribute(p_root, s_root),
+                "{name}"
+            );
+            assert!(
+                HeadRoot::separation_reads_the_attribute(e_root, p_root),
+                "{name}"
+            );
+            assert!(
+                HeadRoot::separation_reads_the_attribute(p_root, e_root),
+                "{name}"
+            );
+            assert!(
+                !HeadRoot::separation_reads_the_attribute(c_root, e_root),
+                "{name}"
+            );
+            for side in [KeySide::Rule, KeySide::Subject] {
+                assert_eq!(cell_entry(&definition, &p, side).0, CellIndex::Anything);
+                assert_eq!(
+                    cell_entry(&definition, &e, side).0,
+                    CellIndex::Constructor("e".into())
+                );
+            }
+        }
+    }
+
     #[test]
     fn overload_classification_precedes_algebraic_tags() {
         for overload in ["overload", "symbol-overload"] {

@@ -36,7 +36,15 @@ Why it is an NJCOUNT control. The whole-text check admits a world hook at a coll
 only where no sentence but its one-value sentence applies it (kore.k rule [njcount-kept-hook],
 wtOneValOnly): restricting KItem to a's image re-chooses w's values within the restricted Lists, which
 keeps a sentence only where that sentence does not mention w. Here p's equations mention w, so w stays
-an over-count of KItem and kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (it does not derive the no model).
+an over-count of KItem and KK-WHOLETEXT-NOJUNK-COUNT stands (kore.k's answer when measured at NJCOUNT2;
+it does not derive the no model). Since FNMEETPAIRS (measured at main 4e9c55f13e) kore.k answers
+KK-WHOLETEXT-FN-MEET-UNDECIDED, the least name of its open set, with KK-WHOLETEXT-NOJUNK-COUNT still
+open beneath it: p's two equations, of one number, are the pair FNMEET's read leaves undecided (cat
+has no written one-value sentence, so neither \in argument names a point), and rightly, since their
+meeting is this text's very no model, which only the no-junk carrier argument shows. So a mutant that
+drops only the count's sentence condition (MUTATIONS.toml njcount-kept-sentences-unasked) leaves
+FN-MEET open and ends at that ticket, no kill; its recorded kill here, measured before FNMEET, is kept
+as recorded. native/controls/c4960-njkill-count-world-apart-nomodel is that rule's unmasked killer.
 '''
 
 [[end]]

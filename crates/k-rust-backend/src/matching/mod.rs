@@ -1568,6 +1568,20 @@ enum LiftedComparison {
     Other,
 }
 
+/// How the written route through two overload lifts decides their pair
+/// ([`Matcher::written_lifts_apart`]), ordered from most apart to least, so that the lifts are
+/// as apart as their most apart argument pair.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum WrittenLifts {
+    /// Apart in every reading, through written sentences, settled conventions, and what every
+    /// reading of kk:t396-ctor-attribute-alone states.
+    Apart,
+    /// Apart only under kk:t396's `constructors-unless-equated`, which the refutation rests on.
+    ByConstructorReading,
+    /// The route decides nothing.
+    Open,
+}
+
 /// How the bindings of a successful match relate to its subject.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Bindings {
@@ -2900,7 +2914,13 @@ impl<'a> Matcher<'a> {
                 self.anywhere_clash
                     .get_or_insert((reason, crate::term::ValueReadings::default()));
             }
-            Some(ConstructorGround::Unstated) => self.unstated_clash = true,
+            // A clash with a member root of a ruled overload family is separated by that row
+            // before it is grounded ([`Self::separated_by_overload_row`], whose leaf is `None`),
+            // and no decomposition grounds on it. Were one held here, it would refute nothing
+            // and ask nothing, which holds in every reading.
+            Some(ConstructorGround::Unstated | ConstructorGround::OverloadMember { .. }) => {
+                self.unstated_clash = true;
+            }
             None | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
                 return Err(reason);
             }
@@ -3052,8 +3072,9 @@ impl<'a> Matcher<'a> {
     /// reading gives it (recording it, or under strict naming the point and deferring), so the
     /// refutation already rests on that row; or before the row, by a written no-confusion
     /// sentence of the two members (`HeadClash::stated_symbols`) or through their written lifts
-    /// (`HeadClash::written_lifts`), which rest on no reading at all. Either way the leaf asks
-    /// nothing more: the
+    /// (`HeadClash::written_lifts`). Those rest on no reading of the row; a written-lifts clash
+    /// that rests on kk:t396's reading is held back by match_one itself, with that ground, and
+    /// never reaches here. Either way the leaf asks nothing more: the
     /// family's own sentences govern the production's value at uncovered arguments (at covered
     /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
     /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
@@ -3262,19 +3283,49 @@ impl<'a> Matcher<'a> {
             // The route through written sentences comes before any reading of the family's
             // separation: where each lift is a written overload axiom's instance and the common
             // production's one way is written (form F3), the two sides are apart wherever a pair
-            // of the lifts' arguments is apart by the settled kk:t401-inj-ctor-distinct (1) or
-            // (2) ([`Self::written_lifts_apart`]). The answer then rests on no reading, so none is
-            // asked or recorded, in every scope (k-rust-a8's ruling Q-O2 of 2026-12-04). Where
-            // the route leaves the pair undecided, kk:t407-overload-uncovered's separation below
-            // is the fallback. Past a tentative decomposition a refutation refutes nothing
-            // ([`Matcher::tentative_arguments`]).
-            if !self.tentative_arguments
-                && lifts_written
-                && self.written_lifts_apart(&lifted_pattern, &lifted_subject)
-            {
-                return Err(FailReason::DifferentSymbols(HeadClash::written_lifts(
-                    pattern, subject,
-                )));
+            // of the lifts' arguments is apart ([`Self::written_lifts_apart`]). Where some pair
+            // is apart in every reading (the settled kk:t401-inj-ctor-distinct (1) or (2), a
+            // written no-confusion sentence, or two free constructors no sentence equates), the
+            // answer rests on no reading, so none is asked or recorded, in every scope
+            // (k-rust-a8's rulings Q-O2 and Q-O3 (a) of 2026-12-04). Where the most apart pair is
+            // apart only by kk:t396's `constructors-unless-equated`, the refutation rests on
+            // that reading alone and is held back to the end of the match, which asks it
+            // ([`Self::hold_back`]: recorded in a default scope, one stop in a strict one). The
+            // weakest ground among the free-constructor decompositions above this pair counts
+            // too (k-rust-a8's ruling Q-O3 (b)). Where the route leaves the pair undecided,
+            // kk:t407-overload-uncovered's separation below is the fallback. Past a tentative
+            // decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]).
+            if !self.tentative_arguments && lifts_written {
+                match self.written_lifts_apart(&lifted_pattern, &lifted_subject) {
+                    WrittenLifts::Apart => {
+                        return Err(FailReason::DifferentSymbols(HeadClash::written_lifts(
+                            pattern, subject,
+                        )));
+                    }
+                    WrittenLifts::ByConstructorReading => {
+                        // Only this route's reading is recorded, not kk:t407-overload-uncovered's
+                        // beside it, because t407 never decides this pair under another reading
+                        // ([`Self::written_lifts_apart`]; k-rust-a8 accepted the argument on
+                        // 2026-12-04). Where the two members share no covered argument,
+                        // kk:t401-inj-ctor-distinct (2) settles the route first
+                        // ([`WrittenLifts::Apart`] above). Where they share one, t407 needs the
+                        // same t396 fact. If a change ever lets two routes decide one pair under
+                        // DIFFERENT readings, they must be recorded as alternatives
+                        // (`open_point::answer_either`), never just one: recording one alone
+                        // would be a silent pick of the other route's parameter.
+                        let ground = ConstructorGround::weakest(
+                            Some(ConstructorGround::AttributeOnly),
+                            self.constructor_decomposed,
+                        );
+                        return self.hold_back(
+                            FailReason::DifferentSymbols(HeadClash::written_lifts(
+                                pattern, subject,
+                            )),
+                            ground,
+                        );
+                    }
+                    WrittenLifts::Open => {}
+                }
             }
             // The lift is the overload equations' own statement, so a match of the lifted pair is
             // one in every reading of kk:t407-overload-uncovered. Its refutation separates two
@@ -4014,36 +4065,120 @@ impl<'a> Matcher<'a> {
             && self.sorts.known_overlap(pattern_source, subject_source) == Some(false)
     }
 
-    /// Whether two overload lifts, each the instance of a written overload axiom
-    /// ([`Matcher::resolve_overloads`]), share no element by written sentences and settled
-    /// conventions alone: both are applications of one production that a written sentence
-    /// states one way (form F3, [`crate::term::head::SameApplication::of_stated_one_way`]: its
-    /// applications are disjoint wherever a pair of their arguments is), and some pair of their
-    /// arguments is disjoint by kk:t401-inj-ctor-distinct, settled
-    /// (krs/semantics/kore/texts/t401-inj-ctor-distinct/entry.toml:14-16):
+    /// How two overload lifts, each the instance of a written overload axiom
+    /// ([`Matcher::resolve_overloads`]), are apart through written sentences: both must be
+    /// applications of one production that a written sentence states one way (form F3,
+    /// [`crate::term::head::SameApplication::of_stated_one_way`]: its applications are disjoint
+    /// wherever a pair of their arguments is), and then they are as apart as their most apart
+    /// argument pair ([`Self::lift_arguments_apart`]). Each lift equals its side by its written
+    /// axiom, so the sides are as disjoint as the lifts.
     ///
-    /// - (2), two injections from sources with no common lower sort
-    ///   ([`Self::injections_apart_by_sorts`]);
-    /// - (1), an application of a constructor production its scope selects, which carries no
-    ///   overload, against an injection into its result sort
-    ///   ([`crate::term::head::Apart::of_convention_injection`]).
+    /// Only a written one way counts: `constructor{}()` states nothing of a production that
+    /// heads an overload axiom's left side, and `injective{}()` there is kk:t493's reading, so
+    /// neither is read here (k-rust-a8's ruling Q-O2 of 2026-12-04). A written F3 beside the
+    /// overload axioms may leave the text with no model (kk:t836-written-facts-no-denotation
+    /// (g)); that is the whole text's check, not this one.
     ///
-    /// Where the injections' sources share a lower sort, (3), the images meet and the route
-    /// decides nothing. Each lift equals its side by its written axiom, so the sides are as
-    /// disjoint as the lifts. Only a written one way counts: `constructor{}()` states nothing of
-    /// a production that heads an overload axiom's left side, and `injective{}()` there is
-    /// kk:t493's reading, so neither is read here (k-rust-a8's ruling Q-O2 of 2026-12-04). A
-    /// written F3 beside the overload axioms may leave the text with no model
-    /// (kk:t836-written-facts-no-denotation (g)); that is the whole text's check, not this one.
-    fn written_lifts_apart(&self, pattern: &Term, subject: &Term) -> bool {
-        crate::term::head::SameApplication::of_stated_one_way(pattern, subject).is_some_and(
-            |same| {
-                same.pairs().any(|(left, right)| {
-                    self.injections_apart_by_sorts(left, right)
-                        || crate::term::head::Apart::of_convention_injection(left, right).is_some()
-                })
+    /// Where the route is apart only by kk:t396's reading ([`WrittenLifts::ByConstructorReading`]),
+    /// the answer rests on that reading alone, and kk:t407-overload-uncovered's separation is no
+    /// alternative to it, because t407 never decides such a pair without the same reading
+    /// (krs/semantics/kore/texts/t407-overload-uncovered/entry.toml:64, `overload-equal`). The
+    /// two lifted members are different productions P and Q of one family:
+    ///
+    /// - Where their argument sorts share no lower bound, which is the only case where t407
+    ///   separates them at every argument (no argument is covered by both), some position has
+    ///   two argument sorts with no common lower sort. Neither of those sorts is the common
+    ///   production's sort at that position, which is above both, so both lifted arguments there
+    ///   are injections from sources with no common lower sort. kk:t401-inj-ctor-distinct (2)
+    ///   (settled) holds them apart, the route is [`WrittenLifts::Apart`], and no reading is
+    ///   asked.
+    /// - Where their argument sorts share a lower bound (the family then has a production R at
+    ///   their meet if it is closed under meets), at arguments both cover the two sides are R's
+    ///   terms. `overload-equal` says nothing of R against R ("P = Q is out"), so separating them
+    ///   there rests on R's injectivity and on the argument pair's own distinctness. For a pair
+    ///   of free roots that distinctness is kk:t396's reading, the route's own.
+    ///
+    /// So either t396 is not needed at all, or t407 needs it too, and the reading is recorded
+    /// alone (k-rust-a8's ruling Q-O3 (b) of 2026-12-04: one route deciding records that one
+    /// alone; k-rust-a8 accepted this argument the same day, superseding Q-O3 (b)'s
+    /// alternatives).
+    fn written_lifts_apart(&self, pattern: &Term, subject: &Term) -> WrittenLifts {
+        let Some(same) = crate::term::head::SameApplication::of_stated_one_way(pattern, subject)
+        else {
+            return WrittenLifts::Open;
+        };
+        same.pairs()
+            .map(|(left, right)| self.lift_arguments_apart(left, right))
+            .min()
+            .unwrap_or(WrittenLifts::Open)
+    }
+
+    /// How a pair of two overload lifts' arguments, `left` and `right`, is apart for
+    /// [`Self::written_lifts_apart`]. The pair is [`WrittenLifts::Apart`], in every reading,
+    /// when one of these holds:
+    ///
+    /// - kk:t401-inj-ctor-distinct (2), settled
+    ///   (krs/semantics/kore/texts/t401-inj-ctor-distinct/entry.toml:15): two injections from
+    ///   sources with no common lower sort ([`Self::injections_apart_by_sorts`]);
+    /// - t401 (1), settled (entry.toml:14): an application of a constructor production its scope
+    ///   selects, which carries no overload, against an injection into its result sort
+    ///   ([`crate::term::head::Apart::of_convention_injection`]);
+    /// - a written no-confusion sentence of the two roots' symbols, form F2
+    ///   ([`crate::term::head::Apart::of_stated_symbols`]), which the text states in every
+    ///   reading (k-rust-a8's ruling Q-O3 (a) of 2026-12-04);
+    /// - two different free constructors that every reading of kk:t396-ctor-attribute-alone
+    ///   holds apart (`ConstructorGround::ReadingFree`;
+    ///   krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml:24, "Where no sentence
+    ///   stands against it, it holds"). That takes three things, each checked: both carry
+    ///   `constructor{}()` and their terms are of one sort (`ConstructorGround::of_clash`'s
+    ///   `carries`, `of_constructor_clash`'s sort test; a bare `assoc{}()`/`comm{}()` production
+    ///   carries none, t396 (6)); neither is a member of an overload family (the
+    ///   `overloaded_application` test here); and no equation of the theory, written or added by
+    ///   a convention, heads either or equates it with a variable of its sort
+    ///   (`SymbolAttributes::constructor_equated`, `unit_law` for kk:t100-ctor-unit's unit law,
+    ///   `equated_with_variable`; a simplification equates nothing, kk:t217-simp-ens).
+    ///
+    /// Two such roots that only t396's `constructors-unless-equated` holds apart
+    /// (`ConstructorGround::AttributeOnly`: a written sentence equates one of them with a
+    /// variable of its sort) are [`WrittenLifts::ByConstructorReading`]. When the injections'
+    /// sources share a lower sort (t401 (3)), the images meet. A member of an overload family is
+    /// governed by kk:t407-overload-uncovered, not by kk:t396. Any other root t396 says nothing
+    /// of, or says nothing of under its default (`ConstructorGround::DefaultStatesNothing`,
+    /// `Unstated`, `AnywhereCongruence`), decides nothing. Those pairs are [`WrittenLifts::Open`].
+    fn lift_arguments_apart(&self, left: &Term, right: &Term) -> WrittenLifts {
+        use crate::term::head::{Apart, ConstructorGround};
+        if self.injections_apart_by_sorts(left, right)
+            || Apart::of_convention_injection(left, right).is_some()
+            || Apart::of_stated_symbols(left, right).is_some()
+        {
+            return WrittenLifts::Apart;
+        }
+        let (
+            TermKind::Application {
+                symbol: left_symbol,
+                ..
             },
-        )
+            TermKind::Application {
+                symbol: right_symbol,
+                ..
+            },
+        ) = (left.kind(), right.kind())
+        else {
+            return WrittenLifts::Open;
+        };
+        if left_symbol.name == right_symbol.name
+            || self.overloaded_application(left)
+            || self.overloaded_application(right)
+        {
+            return WrittenLifts::Open;
+        }
+        match ConstructorGround::of_differing_roots(left, right) {
+            Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
+                WrittenLifts::Apart
+            }
+            Some(ConstructorGround::AttributeOnly) => WrittenLifts::ByConstructorReading,
+            _ => WrittenLifts::Open,
+        }
     }
 
     fn match_differing_injections(
@@ -5659,7 +5794,9 @@ impl<'a> Matcher<'a> {
                             self.element_clash.get_or_insert(reason.clone());
                         }
                         Some(
-                            ConstructorGround::Unstated | ConstructorGround::DefaultStatesNothing,
+                            ConstructorGround::Unstated
+                            | ConstructorGround::DefaultStatesNothing
+                            | ConstructorGround::OverloadMember { .. },
                         ) => {}
                     }
                 }

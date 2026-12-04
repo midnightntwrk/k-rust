@@ -2436,7 +2436,9 @@ fn stored_sentence(spec: &AdmittedSpec, at: &SentenceRef) -> Value {
 /// it collected (kink-native `TestCoverage::depth`), 1 for a run that asked for neither; and
 /// `windows` (result schema v23) the rule windows it took, every window up to `depth`, each a
 /// list of `{module, index}` in step order (kink-native `TestCoverage::windows`), null for a run
-/// that asked for none.
+/// that asked for none; and `equation_edges` (result schema v30) the equation edges it reported,
+/// each a pair `[parent, child]` of `{module, index}` (kink-native
+/// `TestCoverage::equation_edges`), collected at every depth.
 fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
     let sentences = |sentences: &BTreeSet<SentenceRef>| {
         sentences
@@ -2473,6 +2475,16 @@ fn coverage_value(spec: &AdmittedSpec, coverage: &TestCoverage) -> Value {
                     .collect::<Vec<_>>()
             )
         }),
+        "equation_edges": coverage
+            .equation_edges
+            .iter()
+            .map(|(parent, child)| {
+                json!([
+                    {"module": parent.module, "index": parent.index},
+                    {"module": child.module, "index": child.index},
+                ])
+            })
+            .collect::<Vec<_>>(),
     })
 }
 

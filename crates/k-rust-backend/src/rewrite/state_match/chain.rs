@@ -562,8 +562,7 @@ impl<'s> StateFacts<'s> {
     fn new(pattern: &'s Pattern, reading_mode: ReadingMode) -> Self {
         Self {
             pattern,
-            decided: pattern.constraints.is_empty()
-                && pattern.term.attributes().variables.is_empty(),
+            decided: super::decided_state(pattern),
             reading_mode,
             defined: RefCell::new(None),
             conjunction: Cell::new(None),

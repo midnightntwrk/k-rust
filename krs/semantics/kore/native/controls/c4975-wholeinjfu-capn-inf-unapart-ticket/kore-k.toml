@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4975-wholeinjfu-capn-inf-unapart-ticket.kore):
+#   native/controls/c1811-kdoverload-t330-capn-not-redefined's sentences without capGas's apart sentence
+#   from inf (c1811's :17); nothing else changes but capN's equation written without its UNIQUE'Unds'ID
+#   attribute, as at c4970 (an attribute no reading gives a sentence). Sorts Gas and N (:4, :5); inj (:6); capGas with
+#   anywhere{}(), functional{}() and injective{}() (:7); capN a total function (:8); inf and z with
+#   constructor{}() (:9, :10); inj{N, Gas}'s subsort axiom (:12); capGas's one-value sentence (:14) and
+#   its injectivity (:15); the one-value sentences of capN, inf and z (:17-19); the no-junk axioms of Gas
+#   (capGas-terms, inf, injected N's) and of N (z) (:21, :22); the overload axiom capGas(inj(K0)) =
+#   capN(K0) (:24); capN(z) = inf in kompile's form (:26). No rewrite axiom stands. The start is capN(z).
+#   The theory has a model, M. N's carrier is {z}. Gas's is iz and the terms s^n(inf), n >= 0, over the
+#   atom inf under one unary successor s, all different. inf denotes {inf}, z {z}, inj{N, Gas}(z) {iz},
+#   capGas(iz) {inf} and capGas(s^n(inf)) {s^(n+1)(inf)}, capN(z) {inf}. Every sentence holds: each
+#   symbol is one-valued (:12, :14, :17-19); capGas is one-to-one (its values inf and s^(n+1)(inf) are all
+#   different), so :15 holds at every pair of elements; every element of Gas is iz (inj(z)'s), inf, or
+#   s^(n+1)(inf) = capGas(s^n(inf)), and N's is z, so :21 and :22 hold; at K0 = z, the one element of N,
+#   capGas(inj(z)) = {inf} = capN(z), so :24 holds; and :26 holds at X0 = z. Every written axiom holds at
+#   every valuation (k-rust-a8's ruling of 2026-12-03), and M satisfies each one as written. In M, inf is
+#   a capGas-term (capGas(iz)), which c1811's apart sentence denied; without it nothing keeps them apart.
+#   The end. In every model capN(z) is inf's set by :26, its premise holding at z's one element (:19),
+#   and inf has exactly one element (:18); no rewrite axiom stands, so the start's finals are {inf}.
+#   No open point bears.
+#   - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Neither reading removes or
+#     narrows a written sentence (c1811's argument), and M satisfies every written sentence, so neither
+#     reading takes M away; the finals are read from :26 and :18 alone.
+#   - kk:t400-ctor-functional, kk:t397-functional-attribute-alone and kk:t493-injective-attribute-alone:
+#     a reading adds a one-value sentence of a symbol or capGas's injectivity, each of which M satisfies
+#     (every symbol one-valued, capGas one-to-one).
+#   - kk:t396-ctor-attribute-alone: each reading speaks of symbols carrying constructor{}(), here inf
+#     (the one such symbol of result Gas) and z (of N): their injectivity (nullary, so nothing), their
+#     distinctness from another constructor of the same result sort (none), and a value of their term
+#     (M gives each one). capGas carries no constructor{}(), so no reading makes inf apart from capGas.
+#   - kk:t401-inj-ctor-distinct: iz is apart from every constructor term of M (inf).
+#   - The derivation of the finals uses no other unsettled entry.
+#   What kore.k answers. The whole-text check (kore.k section 5, WHOLEINJ-BC) probes the overload axiom
+#   (:24) at K0 = z, the one constant of N whose one-value sentence is written; there capN(z)'s value in
+#   the rest is inf, valued by :18, and capGas is not written apart from inf, so the probe finds no form B
+#   witness (and with one valuation no form C collision): no no model, the sentence keeps (iv)'s ticket,
+#   and the run's value end {inf} becomes KK-WHOLETEXT-INJ-EQ-UNDECIDED, a ticket, never a value, under a
+#   FLOW waiver. This is c4970's question at a value the probe reaches (c4970's run and probe stop at
+#   capN(z) with KK-EQ-OFF-FORM first).
+#   What this control kills. Mutation wholeinj-ovl-apart-ignored (form B's apartness unchecked) takes
+#   inf as apart from capGas and answers nomodel(kk:t836-written-facts-no-denotation) here, against the
+#   value end {inf}.
+
+[inputs]
+DEF = { "$file" = "c4975-wholeinjfu-capn-inf-unapart-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4975-WHOLEINJFU-CAPN-INF-UNAPART-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblinf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

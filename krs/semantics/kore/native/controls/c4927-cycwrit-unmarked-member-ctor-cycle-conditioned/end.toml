@@ -1,0 +1,70 @@
+# The end the native kore.k must give the control c4927-cycwrit-unmarked-member-ctor-cycle-conditioned
+# (README.md, "Controls"; CYCWRIT2, from CYCWRIT's scratch text cx-res): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4927-CYCWRIT-UNMARKED-MEMBER-CTOR-CYCLE-CONDITIONED"
+argument = '''
+The text: sorts T, E, V and P, V below E (inj{SortV{}, SortE{}}, the subsort axiom), nothing below T.
+v of V, w of E and z of T, constants carrying constructor{}(); c at (T) to T, carrying constructor{}()
+and named by no overload attribute; Q at (E, E), L at (V, E) and R at (E, V), each of result T,
+declared with anywhere{}() and no constructor{}(); check(T, T), found and other of P, carrying
+constructor{}(). Each symbol has one value at every argument by a written sentence. Q, L and R are one
+overload family of result sort T by their attributes alone: two axioms \top carry
+symbol-overload{}(Q, L) and symbol-overload{}(Q, R), and no overload equation is written, so no
+argument of any member is covered (kk:t407-overload-uncovered [ruling.kore] (2)). No other sentence is
+written: no member's no confusion with itself or with any other symbol. No symbol heads an equation.
+r1 check(X, X) => found of priority 40, r2 check(X, Z) => other. The start is check(Y, c(Y)), Y an
+element variable of T.
+The point. r2 matches the start at every valuation; r1 where y = c(y) (check one way, and found and
+other apart from check's terms, under every reading of kk:t396-ctor-attribute-alone: check, found and
+other are no members and head no equation). Under t396's default constructors-unless-equated c is
+one way and apart from z (c and z are no members and head no equation), and T's no junk is stated;
+it counts members among the sort's generators whatever they carry (kk:t396-ctor-attribute-alone
+[ruling.kore], on members: "The no junk, where a reading states it, still counts members among the
+sort's generators"), so under kk:t710-ctor-terms-finite's default generated every element of T is the
+value of a finite term of z, c, Q, L and R. And y = c(y) has no solution exactly where c's terms share
+no element with any other generator's: a least such y would be c(y') with y' = y smaller (c one way),
+or z (apart by t396), or a Q-, L- or R-term. c apart from the members' terms is stated by no t396
+reading (rule [t396-members-left-out]: t396 separates two non-members only), by no written sentence,
+and not by kk:t401-inj-ctor-distinct (no injection into T).
+The default pick. The family is not closed under meets on its sorts: L's argument sorts (V, E) and
+R's (E, V) meet at (V, V), where no member stands. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal-covered-only, which states nothing of uncovered
+terms (t407's statement of that reading: the distinctness "does not reach overloaded productions at
+all"), and every argument is uncovered. So y = c(y) is excluded by no fact: T the elements z, a and
+c1, c2, ..., c(z) = c1, c(c_n) = c_n+1, c(a) = a, Q, L and R the constant a (E the elements w and
+inj(v), V the element v), keeps every written sentence (one value of each symbol), t396's facts (c one
+way, its images a, c1, c2, ... being distinct; c apart from z, which is no image of c; check one way,
+found and other apart from it), t396's no junk (z, a = Q(w, w), c_n = c(... c(z))) and t710's
+generated (each a finite term), and has y = a a solution; the free model has none.
+The end's form. Whether the start meets \exists X. check(X, X) is a fact the decided theory does not
+state, of kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)); every other fact the
+step uses is written (one value of each symbol) or stated by t396 (check's one way, found and other
+apart from it), so t423's limit (7) is not met. The finals at every valuation are the list: found
+under the predicate that the start meets \exists X. check(X, X), and other under its \not, as at
+native/controls/c4926-cycwrit-member-open-family-cycle-conditioned.
+The readings. Under t407's overload-equal ("P(x) shares none with a constructor d of S outside every
+family", every argument uncovered) or distinct, c is apart from Q's, L's and R's terms, y = c(y) has
+no solution under t396's default and t710's generated, and the end is {other}; under t710's one-step,
+or t396's stated-laws-only or no-confusion (no no junk, so no finiteness, kk:t710-ctor-terms-finite
+(5)), an element e = c(e) beside the finite terms is a model, and the end is the list. So the strict
+end is open on t407, t396 and t710, and the default end is the list.
+What kore.k reaches. Before CYCWRIT2 the cycle reader (cycleIn, rule [t710-generated-acyclic]) took c
+as a constructor of the family by cycFam, T clean by cycSortClean, which read only the symbols of T
+carrying constructor{}() (z and c, neither a member nor equated): check(X, X) did not match and the run
+ended {other}, a value the default theory does not give. Since CYCWRIT2, rule
+[t710-member-generator-apart] reads a member of result T that carries no constructor{}() and is a
+non-function head (ctorSym) as a generator of T too, which keeps T clean only where it is written
+apart from every symbol of T carrying constructor{}() and from every other generator
+(cycOthersApart). Q, L and R are written apart from nothing, so T is not clean, the cycle reader
+decides nothing, and section 5b splits on the unstated fact. kore.k does not read this family's
+closure (its members are named by attributes alone): it abstains under every pick. The mutant
+t710-member-generator-apart-dropped gives {other} again, a kill by value.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered", "kk:t710-ctor-terms-finite"]
+
+[default_end]
+finals = ['\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))', '\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lblc{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated", overload-uncovered-arguments = "overload-equal-covered-only" }

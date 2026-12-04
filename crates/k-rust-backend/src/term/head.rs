@@ -1061,9 +1061,12 @@ impl HeadClash {
 
     /// A clash between applications of two productions of one overload family whose lifts,
     /// each through a written overload axiom, are applications of one production a written
-    /// sentence states one way, at a pair of arguments that kk:t401-inj-ctor-distinct (1) or
-    /// (2) holds apart: written sentences and a settled convention alone, so the clash holds in
-    /// every reading (k-rust-a8's ruling Q-O2 of 2026-12-04).
+    /// sentence states one way, at a pair of arguments that is apart (the matcher's
+    /// `written_lifts_apart`). By a settled kk:t401-inj-ctor-distinct (1) or (2), a written
+    /// no-confusion sentence, or two free constructors no sentence equates, the clash holds in
+    /// every reading. Where the pair is apart only by kk:t396's `constructors-unless-equated`,
+    /// the matcher holds the clash back on that reading (k-rust-a8's rulings Q-O2 and Q-O3 of
+    /// 2026-12-04).
     #[must_use]
     pub(crate) fn written_lifts(left: Term, right: Term) -> Self {
         Self { left, right }
@@ -1357,6 +1360,30 @@ pub(crate) enum ConstructorGround {
     /// also bounds the symbols of those equations' sides (no function symbol, no
     /// assoc/comm/idem/unit or overload); that check is not made here yet.
     AnywhereCongruence,
+    /// Not kk:t396's: a clash of two symbols that carry `constructor{}()`, of one sort, where a
+    /// root is a member of an overload family that kk:t407-overload-uncovered rules
+    /// (constructor productions only), named among the arguments of a `symbol-overload{}()`
+    /// attribute, and no written sentence states the two apart. No reading of kk:t396 states a
+    /// member's no confusion (krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml,
+    /// the reason "No reading states the no confusion of a member of an overload family",
+    /// k-rust-a8 2026-12-04): a member's distinctness from the family's other members and from
+    /// the sort's other constructors is kk:t407's point. Its reading `overload-equal`, the pick
+    /// where every family crossed is closed under meets (`not_meet_closed` false), separates
+    /// the pair: a default run records it and a strict run stops there.
+    /// `overload-equal-covered-only`, the pick elsewhere, states nothing of the pair, so it is
+    /// undecided ([`crate::open_point::separates_overload_family`], asked by
+    /// [`Self::separates`]). A route that also rests on another row's reading
+    /// ([`Self::AttributeOnly`], [`Self::AnywhereCongruence`]) would need both, which one
+    /// ground cannot ask, so [`Self::weakest`] reads it as [`Self::Unstated`]. A member of a
+    /// family no reading of kk:t407 rules (one with a production declared `function{}()`) is
+    /// [`Self::Unstated`], and so is a member against a symbol that does not carry
+    /// `constructor{}()`, as before.
+    OverloadMember {
+        /// Whether some family a member root of the pair belongs to is not closed under meets
+        /// ([`crate::definition::FamilyClosure::NotMeetClosed`]), so the weaker of two such
+        /// grounds is the greater, as [`Self`]'s order puts every weaker step.
+        not_meet_closed: bool,
+    },
     /// The readings of kk:t396 part, and the default `constructors-unless-equated` states
     /// nothing: the clash or the decomposition of a constructor that heads the left side of a
     /// sentence that is no claim, the unit law a convention adds at `unit{}()` included
@@ -1404,6 +1431,12 @@ impl ConstructorGround {
             None | Some(Self::WrittenAxiom | Self::ReadingFree) => true,
             Some(Self::AttributeOnly) => crate::open_point::rests_on_constructors_unless_equated(),
             Some(Self::AnywhereCongruence) => crate::open_point::rests_on_congruence_apart(),
+            Some(Self::OverloadMember { not_meet_closed }) => {
+                crate::open_point::separates_overload_family(crate::open_point::OverloadSteps {
+                    meet_closed: !not_meet_closed,
+                    written_decomposition: false,
+                })
+            }
             Some(Self::DefaultStatesNothing) => {
                 crate::open_point::constructors_unless_equated_states_nothing();
                 false
@@ -1413,14 +1446,24 @@ impl ConstructorGround {
     }
 
     /// The ground of a decision that rests on both `left` and `right`: the weaker, except that
-    /// [`Self::AttributeOnly`] beside [`Self::AnywhereCongruence`] rests on two rows' readings,
-    /// which one ground cannot ask, so it is [`Self::Unstated`]: undecided, which holds in
-    /// every reading.
+    /// two different rows' readings ([`Self::AttributeOnly`], [`Self::AnywhereCongruence`],
+    /// [`Self::OverloadMember`], each beside another of them) are more than one ground can ask,
+    /// so they are [`Self::Unstated`]: undecided, which holds in every reading. Two member
+    /// clashes rest on one row, closed under meets only where both are (the greater payload).
     pub(crate) fn weakest(left: Option<Self>, right: Option<Self>) -> Option<Self> {
-        match (left, right) {
-            (Some(Self::AttributeOnly), Some(Self::AnywhereCongruence))
-            | (Some(Self::AnywhereCongruence), Some(Self::AttributeOnly)) => Some(Self::Unstated),
-            _ => left.max(right),
+        let row = |ground: Option<Self>| match ground {
+            Some(Self::AttributeOnly) => Some(0),
+            Some(Self::AnywhereCongruence) => Some(1),
+            Some(Self::OverloadMember { .. }) => Some(2),
+            _ => None,
+        };
+        if row(left)
+            .zip(row(right))
+            .is_some_and(|(left, right)| left != right)
+        {
+            Some(Self::Unstated)
+        } else {
+            left.max(right)
         }
     }
 
@@ -1457,6 +1500,8 @@ impl ConstructorGround {
             } else {
                 Self::Unstated
             }
+        } else if let Some(member) = Self::of_member_clash(left, right) {
+            member
         } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
             Self::DefaultStatesNothing
         } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
@@ -1466,6 +1511,30 @@ impl ConstructorGround {
         } else {
             Self::AttributeOnly
         }
+    }
+
+    /// The ground of a clash of two symbols that carry `constructor{}()`, no written sentence
+    /// stating them apart, where `left` or `right` is a member of an overload family
+    /// (`SymbolAttributes::overload_family`, read from the arguments of the text's
+    /// `symbol-overload{}()` attributes): kk:t407-overload-uncovered's
+    /// ([`Self::OverloadMember`]) where every member root's family is one that row rules, and
+    /// [`Self::Unstated`] where one is not (a family with a production declared `function{}()`:
+    /// no reading of kk:t396 states a member's no confusion, and kk:t407 rules constructor
+    /// productions only). `None` where neither is a member.
+    fn of_member_clash(left: &super::Symbol, right: &super::Symbol) -> Option<Self> {
+        use crate::definition::FamilyClosure;
+        let mut not_meet_closed = None;
+        for symbol in [left, right] {
+            match symbol.attributes.overload_family {
+                None => {}
+                Some(FamilyClosure::Unruled) => return Some(Self::Unstated),
+                Some(FamilyClosure::MeetClosed) => {
+                    not_meet_closed = Some(not_meet_closed.unwrap_or(false));
+                }
+                Some(FamilyClosure::NotMeetClosed) => not_meet_closed = Some(true),
+            }
+        }
+        not_meet_closed.map(|not_meet_closed| Self::OverloadMember { not_meet_closed })
     }
 
     /// The ground of the separation of two fixed roots [`compare_roots`] found distinct, as

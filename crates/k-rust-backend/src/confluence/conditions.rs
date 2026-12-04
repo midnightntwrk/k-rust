@@ -903,8 +903,15 @@ fn implied_by_integers_flat(
             let literal = definition.domain_value(term.sort(), value).ok()?;
             Some(Predicate::Equals(term, literal))
         })
-        .unwrap_or_else(|| Predicate::Not(Arc::new(obligation.clone())));
-    conjuncts.insert(negation);
+        .unwrap_or_else(|| match obligation {
+            // A predicate is `\top` or `\bottom`, so `\not(\not(P))` is `P`: the negation of a
+            // `\not` obligation is what it negates, read as known conjuncts (the span outside
+            // which `builtin::DomainAtom::OutsideOpenSpan` holds, `low <= x < high`, is refuted
+            // beside the facts as its two bounds).
+            Predicate::Not(negated) => (**negated).clone(),
+            _ => Predicate::Not(Arc::new(obligation.clone())),
+        });
+    super::flatten(negation, &mut conjuncts);
     let conjuncts = conjuncts.into_iter().collect::<Vec<_>>();
     refuted_by_integers_flat(definition, &conjuncts)
 }

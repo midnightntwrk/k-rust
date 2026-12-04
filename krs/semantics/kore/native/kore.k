@@ -6148,7 +6148,8 @@ module KORE-NATIVE
   // one-way Set, factOf's form) and whose apart sentence against every other symbol of S that
   // carries constructor{}() is written (dpair, recorded both ways), and whose terms no other
   // generator of S may meet (cycOthersApart, below), is free as the sort's other constructors are,
-  // and keeps the sort clean.
+  // and keeps the sort clean. A member of result S carrying no constructor{}() is read too
+  // (cycMemberOpen, rule [t710-member-generator-apart], below).
   // The other generators (CYCWRIT, from OVLCTRL's finding, 2026-12-04). Acyclicity at a member G
   // (t710 (1)) rests on G's terms sharing no element with any other generator's: a least y with
   // y = G(.., y, ..) is the value of a finite term, whose head is G (then G's one way gives a
@@ -6184,11 +6185,45 @@ module KORE-NATIVE
                 | cycWrittenApart(Set, Map, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycWrittenApart)]
                 | cycOthersApart(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycOthersApart)]   // Fu, Di, At, Sy, G, S
                 | cycMembersApart(Set, Set, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycMembersApart)]  // Fu, Di, Sy, G, S, ..
+                | cycMemberOpen(Facts, KoreSymbolId, KoreSort)                      [function, total, symbol(cycMemberOpen)]    // .., G, S
   rule cycSortClean(.List, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
-    => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
-                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
+    => (notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
+                 andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
+        andBool notBool cycMemberOpen(facts(Fu, Di, In, At, Sy), G, S))
        andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
+  // A member that carries no constructor{}() (CYCWRIT2). The test above reads only symbols carrying
+  // constructor{}(), but the no junk counts every member of an overload family of result S among S's
+  // generators, whatever it carries (kk:t396-ctor-attribute-alone [ruling.kore], on members: "The no
+  // junk, where a reading states it, still counts members among the sort's generators"; kompile
+  // writes the less specific member with anywhere{}() and no constructor{}(), texts/t197-overload-
+  // ctor/kore.txt:8). A generator is a non-function head (ctorSym: no function{}(), no hook, a plain
+  // declaration). Acyclicity at a constructor c of S (t710 (1)) rests on a least y with y = c(.., y,
+  // ..) being the value of a finite term whose head is c, which needs c's terms apart from such a
+  // member's: no t396 fact separates a member from anything (rule [t396-members-left-out]), and
+  // kk:t401-inj-ctor-distinct (1) leaves overloaded productions out. In native/controls/c4927-cycwrit-
+  // unmarked-member-ctor-cycle-conditioned (c of T outside every family, Q, L and R of result T with
+  // no constructor{}(), a family by attributes alone with no member at L's and R's meet, nothing
+  // written of them) T the elements z, a and c1, c2, .., c(z) = c1, c(c_n) = c_n+1, c(a) = a, Q, L and
+  // R the constant a, keeps every written sentence, t396's facts, the no junk and generated, and has
+  // y = a. So such a member keeps S clean only where it is written apart from every symbol of S
+  // carrying constructor{}() (cycWrittenApart) and from every other generator (cycOthersApart: no
+  // sort below S, every other member of result S written apart), the written facts cycWrittenFree
+  // reads at a member carrying constructor{}(), its one way aside (a member with no constructor{}()
+  // is on no cycle's path: cycFam reads only symbols carrying it). Acyclicity at a constructor outside
+  // every family needs only the first; asking the second too is sound and may leave S unclean where
+  // the first alone would keep it clean (not ruled). Elsewhere S is not clean, the cycle reader
+  // decides nothing, and section 5b splits on the unstated fact. t407's overload-equal at a family
+  // kore.k reads meet-closed (ovlFamClosed) would state the member apart from the outside
+  // constructors and the injections, but is not read here: in a read family the general member heads
+  // its overload axiom's left side, equated by it with a more specific member, so it is written apart
+  // from that member in no text with a model and leaves S unclean (cycMembersApart; in CYCWRIT2's
+  // probe px-closed, read, closed, no member apart from anything: the conditioned list). A family whose members are
+  // named by attributes alone is not read at all, as at c4927 and native/controls/c4923-ovlctrl-
+  // member-written-free-acyclic.
+  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, _, At, Sy), G:KoreSymbolId, S:KoreSort)
+    => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)
+       andBool notBool (cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
   rule cycWrittenFree(Fu, Di, In, At, Sy, G:KoreSymbolId, S:KoreSort)
     => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S)
@@ -6649,7 +6684,7 @@ module KORE-NATIVE
        <rules> Hs:List </rules>
        <attrs> At:Map </attrs>
        <symbols> Sy:Map </symbols>
-       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set fnMeetOpen(Cx) |Set wiePtOpen(Cx, St, Hs, At, Sy) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
+       <wholeOpen> _ => wtOpenOf(Cx) |Set ovlConfOpen(cxFa(Cx), St) |Set fnMeetOpen(Cx) |Set wiePtOpen(Cx, St, Hs, At, Sy) |Set wbcOpen(Cx, St, Hs, At, Sy) |Set injEqOpen(cxFa(Cx), St) |Set w836Open(Cx) </wholeOpen>
   // Every check, each by its own rule, one ListItem per line (WJLIST, k-rust-a8's ruling of
   // 2026-12-03 15:00 (2)); each item is a Set: wholeIf(condition, entry), or a check's own Set
   // (unitIdsIf). The answer is the union of the items (wholeUnion, through wholeJoin's union), so
@@ -6687,6 +6722,7 @@ module KORE-NATIVE
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wiePtNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))     // WHOLEINJ-PREC: a point's equality against f's applying equation, t836 (e)
+         ListItem(wholeIf(wbcNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))       // WHOLEINJ-BC: an overload axiom at ground valuations against Q's written no-confusion, t836 (f), (g)
          .List
        )
   // The fold: each item once, in one walk of the List, as the nested chain read each operand
@@ -7293,7 +7329,10 @@ module KORE-NATIVE
   //           no-confusion is on its right side's head only (WHOLEINJ-AE form E, rule
   //           [wholeinj-ovl-rhs-noconf], below), likewise, and one whose left side's head is
   //           written apart from symbols its right side's head is apart from, with no written
-  //           injectivity (WHOLEINJ-A form A, rule [wholeinj-ovl-rhs-apart], below).
+  //           injectivity (WHOLEINJ-A form A, rule [wholeinj-ovl-rhs-apart], below). An overload
+  //           axiom of forms B and C (WHOLEINJ-BC, rule [wholeinj-ovl-probe]) is probed at ground
+  //           valuations through the run's evaluator instead (c4511's (1, 2) and (2, 1) among
+  //           them): a witness there is a no model, and a miss keeps this ticket.
   // Written facts and decided readings (WHOLEINJ-AE, k-rust-a8's ruling of 2026-12-04). "What is
   // read" above was a scope choice, not a soundness bound: a "consistent" may rest on a registry
   // default kore.k computes in every run (README.md (a), KDEFAULTS), where its argument names the
@@ -7388,6 +7427,21 @@ module KORE-NATIVE
   // The last conjunct restates eqDefines: wieGround of an application holds only through ctorSym of
   // its head, which requires notBool fnAttr(At, F). It is the decided form's guard negated, so the
   // pair with that rule is refuted as written.
+  // An overload axiom probed at ground valuations (WHOLEINJ-BC, below; k-rust-a8's ruling of
+  // 2026-12-04 on forms B and C): bare, its left side Q(A1..An) with Q a non-function symbol a written
+  // no-confusion names (wieTrig) and each Ai a variable or an injection of one, facing a right side
+  // that applies a function symbol (form B, g(..)) or injects one under Q's written injectivity
+  // (form C, inj{S1, S2}(g(..))), every variable of the right side one of the left's. Kept with its
+  // place for the probe (wbcVerdicts), not for the pairs (wiePairs skips it), and not open here: the
+  // probe answers its no model or the ticket, never "consistent". Disjoint from the rules above: the
+  // left side holds a variable, so wieGround fails of it (the decided form and the point), and Q
+  // carries no function attribute (the first rule). The last two conjuncts restate wbcForm's (Q no
+  // function symbol) and its variable (wieGround fails of a side holding one): they are the other
+  // rules' guards negated, so each pair is refuted as written.
+  rule [wholeinj-ovl-probe]: wieEq(facts(Fu, Di, In, At, Sy), I:Int, true, `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), Y:KorePattern, wieAcc(L, V))
+    => wieAcc(L ListItem(wbcOv(I, `kore'App`(Q, .KoreSorts, As), Y)), V)
+    requires wbcForm(facts(Fu, Di, In, At, Sy), `kore'App`(Q, .KoreSorts, As), Y)
+             andBool notBool fnAttr(At, Q) andBool notBool wieGround(Sy, At, `kore'App`(Q, .KoreSorts, As))
   // Any other form: open where a side applies a symbol with a written no-confusion sentence ((iv)).
   rule wieEq(Fa, _, _, X:KorePattern, Y:KorePattern, wieAcc(L, V))
     => wieAcc(L, V |Set #if wieTrig(Fa, X) orBool wieTrig(Fa, Y) #then SetItem(wieUnd) #else .Set #fi) [owise]
@@ -7493,8 +7547,8 @@ module KORE-NATIVE
   // The four controls this answers, each of the class: native/controls/c1881-kdjsoninj-t332-even-
   // inverts, c1940-kdv2-t332-odd-terms-only, c2136-t332fix-q-at-unnamed-int (g() there an integer
   // no equation names, which the model leaves any value) and c2137-t332fix-odd-rest-splits. Outside
-  // the class (c4511's and c4543's plusExp through INT.add, which this check does not evaluate) the
-  // sentence stays (iv)'s. The c = 0 text is no model by t836 (g)
+  // the class (c4511's and c4543's plusExp through INT.add) the sentence is WHOLEINJ-BC's probe's
+  // (below), which this rule's mark keeps from a class sentence. The c = 0 text is no model by t836 (g)
   // (native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel), so the nonzero test bears:
   // dropped, mutation wholeinj-ovl-zero-taken.
   // How it is read: before wieRead, wovMark puts the item wovOk in the sentence's place, which
@@ -7904,6 +7958,250 @@ module KORE-NATIVE
     => #if R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)
        #else #if U ==K vals(ListItem(C)) #then .Set
        #else SetItem(wieUnd) #fi #fi
+  // WHOLEINJ-BC (k-rust-a8's ruling of 2026-12-04 on forms B and C): an overload axiom beside a
+  // written no-confusion of Q, probed at ground valuations. Before it every such sentence was open by
+  // (iv): neither decided form nor a point, nothing compared. The sentence E (rule
+  // [wholeinj-ovl-probe]) is \equals(Q(A1..An), R), each Ai a variable K or inj{S1, S2}(K). E is
+  // written, so it holds at every valuation (k-rust-a8's ruling 2 of 2026-12-04): where each variable
+  // is sent to an element, Q's side and R denote one set. The probe instantiates E at valuations whose
+  // terms each denote exactly one element, evaluates R there, and looks for a written no-confusion of
+  // Q that one valuation (form B) or two (form C) contradict. A witness gives the text no model; where
+  // none is found the sentence keeps (iv)'s ticket. A miss proves nothing, so the probe never answers
+  // "consistent".
+  // The valuations (wbcVals): every choice of one term per variable K:S of Q's side, the terms
+  //   - at an INT.Int sort S: the literals 0, 1, 2 and every integer literal of S written in <stated>,
+  //     each its integer and no other element (kk:t405-hook-attribute (D));
+  //   - at any other S: the constants c of S (no argument, ctorSym) whose one-value sentence is
+  //     written (c in the one-value Set), each exactly one element by that sentence alone (wieValued's
+  //     reading; z's at c1811).
+  //   They are read only where they number at most 64; else none is read and the ticket stays. The
+  //   bound limits the probe's work; no answer rests on it.
+  // The value (wbcProbe): ev(Rx, R) at the valuation (ev's Th), Rx the rest's context, <stated> less E
+  //   and less every point (wieRestCx of wieDrop, as the point check builds its rest, by the points'
+  //   places and E's). It is a consequence of the text under the point check's two conditions (Q63):
+  //   (1) ev applies an equation only under its premise shown at the valuation (t12; jdgEq, walk,
+  //   levelDone, applyBy), so where it gives vals(V), R at the valuation denotes V's set in every model
+  //   of the rest, hence of the text, which holds every sentence of the rest; (2) E and the points are
+  //   in no reader of Rx, so the value does not rest on the sentence it is set against. Leaving
+  //   sentences out only weakens what ev derives.
+  // The verdicts (rule [wholeinj-ovl-verdict]):
+  //   - nomodel by form B (wbcApartHit): at one valuation ev gives exactly vals(V), V has an element by
+  //     written one-value sentences (wbcValued), and Q is written apart from V's head G (an apart
+  //     sentence \not(\and(Q(..), G(..))) in the apart pairs, never an overload pair; rule
+  //     [wholeinj-ovl-apart]). E at the valuation puts V's element i into Q applied to the instance's
+  //     sets, so into Q(y..) for some elements y (introduction-to-matching-logic.tex:728-730, the
+  //     pointwise extension), and i is in G(w..) for some elements w, V being a G-term; the apart
+  //     sentence says no element is both: kk:t836-written-facts-no-denotation clause (f).
+  //     native/controls/c1811-kdoverload-t330-capn-not-redefined: capGas(inj(K0)) = capN(K0) at
+  //     K0 = z, capN(z) = inf in the rest, capGas written apart from inf, z and inf one-valued.
+  //   - nomodel by form C (wbcCollide): Q's injectivity is written (Q in the one-way Set), two
+  //     valuations give one value vals(V) with V valued, and their instances of Q's side are apart at
+  //     some argument (wbcApart): two different integer literals (t405 [ruling.kore] (3)), the text's
+  //     one injection at a pair of its relation applied to apart terms (one-to-one along the written
+  //     subsort, kk:t399-inj-coherence-convention [ruling] (3); injRelAt), or two constants written
+  //     apart. The values are the hooks' (INT.add's sum and INT.mul's product at every pair of
+  //     integers, t405 [ruling.kore] (2), kk:t237-hook-eq-owed [ruling.kore] and reason (3)), applied
+  //     by ev through g's equation. V's element v (inj{S1, S2}'s one-value sentence written at those
+  //     sorts, injAt, over a literal, t405 (D)) is in Q(a..) and in Q(b..), a and b the two instances
+  //     (E at each valuation); the injectivity at those elements puts v into Q applied to the meet at
+  //     the apart argument, the empty set, which is empty: t836 clause (g). native/controls/c4543-
+  //     wholeinj-plusexp-injective-unreached-nomodel: plusExp(inj(0), inj(1)) and plusExp(inj(1),
+  //     inj(0)) both inj(1) through INT.add; c4895: dblExp(inj(0)) and dblExp(inj(1)) both inj(0)
+  //     through INT.mul at the factor 0.
+  //   - the ticket otherwise (KK-WHOLETEXT-INJ-EQ-UNDECIDED, (iv)'s; rule [wholeinj-ovl-miss]): no
+  //     witness among the valuations read. A collision outside them is not found (K *Int K at 1 and
+  //     -1, native/controls/c4971-wholeinjbc-square-out-of-probe-ticket), and there the text has no
+  //     model, so the value is held. Mutation wholeinj-ovl-miss-silent takes a miss as consistent:
+  //     c4971 then answers its value against its no model. Mutation wholeinj-ovl-apart-ignored takes
+  //     every value as apart from Q: native/controls/c4970-wholeinjbc-capn-unapart-ticket (capN(z) = d,
+  //     d not written apart from capGas, a text with a model) then answers a no model against its value.
+  // Read through wovMark, as wieVerdicts reads: an overload axiom of T332OVL2's class, decided
+  // consistent by rule [wholeinj-ovl-consistent], is no item and is not probed. The places are the
+  // unmarked List's (wovMark puts one item for one item). Its own List item (wbcNoModel, beside
+  // wiePtNoModel) and its own open reader (wbcOpen at rule [nomodelset-whole-model]); wieVerdicts and
+  // wiePtVerdicts skip its items, as they skip each other's.
+  syntax WbcOv  ::= wbcOv(Int, KorePattern, KorePattern)            [symbol(wbcOv)]    // the place in <stated>, Q's side, R
+  syntax WbcRes ::= wbcRes(Map, EvRes)                              [symbol(wbcRes)]   // a valuation, R's value there
+  syntax WbcDom ::= wbcDom(KorePattern, List)                       [symbol(wbcDom)]   // a variable, its terms
+  syntax Bool   ::= wbcForm(Facts, KorePattern, KorePattern)        [function, total, symbol(wbcForm)]
+                  | wbcArgsForm(Facts, KorePatterns)                [function, total, symbol(wbcArgsForm)]
+                  | wbcRight(Facts, KoreSymbolId, KorePattern)      [function, total, symbol(wbcRight)]   // .., Q, R
+                  | wbcNoModel(Ctx, List, List, Map, Map)           [function, total, symbol(wbcNoModel)]
+                  | wbcApartHit(Facts, KorePattern, List)           [function, total, symbol(wbcApartHit)]
+                  | wbcApartQ(Facts, KorePattern, KorePattern)      [function, total, symbol(wbcApartQ)]
+                  | wbcCollide(Facts, KorePattern, List)            [function, total, symbol(wbcCollide)]
+                  | wbcCollideIn(Facts, KorePatterns, List)         [function, total, symbol(wbcCollideIn)]
+                  | wbcCollideWith(Facts, KorePatterns, WbcRes, List) [function, total, symbol(wbcCollideWith)]
+                  | wbcArgsApart(Facts, KorePatterns, KorePatterns) [function, total, symbol(wbcArgsApart)]
+                  | wbcApart(Facts, KorePattern, KorePattern)       [function, total, symbol(wbcApart)]
+                  | wbcValued(Facts, KorePattern)                   [function, total, symbol(wbcValued)]
+                  | wbcValuedAll(Facts, KorePatterns)               [function, total, symbol(wbcValuedAll)]
+                  | wbcIntsDiffer(DvLit, DvLit)                     [function, total, symbol(wbcIntsDiffer)]
+                  | wbcIsInt(DvLit)                                 [function, total, symbol(wbcIsInt)]
+  syntax Set    ::= wbcVerdicts(Ctx, List, List, Map, Map)          [function, total, symbol(wbcVerdicts)]   // the context, the stated List, the rules, attributes, symbols
+                  | wbcOf(Ctx, List, List, Map, Map, WieAcc)        [function, total, symbol(wbcOf)]
+                  | wbcAll(Ctx, List, List, Map, Map, Set, List)    [function, total, symbol(wbcAll)]   // .., the points' places, the items
+                  | wbcAt(Facts, KorePattern, List)                 [function, total, symbol(wbcAt)]    // the facts, Q's side, the WbcRes items
+                  | wbcOpen(Ctx, List, List, Map, Map)              [function, total, symbol(wbcOpen)]
+                  | wbcMiss()                                       [function, total, symbol(wbcMiss)]
+  syntax List   ::= wbcVals(Facts, List, KorePattern)               [function, total, symbol(wbcVals)]    // the facts, the stated List, Q's side
+                  | wbcValsD(List)                                  [function, total, symbol(wbcValsD)]   // the WbcDom items
+                  | wbcValsBy(Bool, List)                           [function, total, symbol(wbcValsBy)]
+                  | wbcProd(List, List)                             [function, total, symbol(wbcProd)]    // the WbcDom items, the valuations so far
+                  | wbcExt(List, KorePattern, List)                 [function, total, symbol(wbcExt)]
+                  | wbcExtOne(Map, KorePattern, List)               [function, total, symbol(wbcExtOne)]
+                  | wbcProbe(Ctx, KorePattern, List)                [function, total, symbol(wbcProbe)]   // Rx, R, the valuations
+                  | wbcVarsOf(KorePatterns)                         [function, total, symbol(wbcVarsOf)]
+                  | wbcDedup(List, Set)                             [function, total, symbol(wbcDedup)]
+                  | wbcDoms(Facts, List, List)                      [function, total, symbol(wbcDoms)]    // the facts, the stated List, the variables
+                  | wbcCands(Facts, List, KoreSort)                 [function, total, symbol(wbcCands)]
+                  | wbcConsts(Facts, KoreSort, List)                [function, total, symbol(wbcConsts)]  // .., the symbols
+                  | wbcIntDvs(KoreSort, List)                       [function, total, symbol(wbcIntDvs)]
+                  | wbcPats(List)                                   [function, total, symbol(wbcPats)]
+                  | wbcLitsAll(Map, KoreSort, List)                 [function, total, symbol(wbcLitsAll)] // attributes, S, the patterns to visit
+                  | wbcLitOf(Bool, DvLit)                           [function, total, symbol(wbcLitOf)]
+  syntax KorePatterns ::= wbcInst(Map, KorePatterns)                [function, total, symbol(wbcInst)]
+  syntax KorePattern  ::= wbcPickOr(KItem, KorePattern)             [function, total, symbol(wbcPickOr)]
+  // The form (rule [wholeinj-ovl-probe]).
+  rule wbcForm(facts(Fu, Di, In, At, Sy), `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), Y:KorePattern)
+    => ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool notBool fnAttr(At, Q)
+       andBool wbcArgsForm(facts(Fu, Di, In, At, Sy), As) andBool wbcVarsOf(As) =/=K .List
+       andBool freeVars(Y, .Set) <=Set freeVars(`kore'App`(Q, .KoreSorts, As), .Set)
+       andBool wbcRight(facts(Fu, Di, In, At, Sy), Q, Y)
+  rule wbcForm(_, _, _) => false [owise]
+  rule wbcArgsForm(_, .KorePatterns) => true
+  rule wbcArgsForm(Fa, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), As:KorePatterns)) => wbcArgsForm(Fa, As)
+  rule wbcArgsForm(Fa, `kore'Patterns`(`kore'App`(F:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), .KorePatterns)), As:KorePatterns))
+    => injIs(Fa, F) andBool wbcArgsForm(Fa, As)
+  rule wbcArgsForm(_, _) => false [owise]
+  // Form B: R applies a function symbol. Form C: R injects a function symbol's application, under
+  // Q's written injectivity.
+  rule wbcRight(facts(_, _, _, At, _), _, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns)) => fnAttr(At, G)
+  rule wbcRight(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, `kore'App`(I:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns)))
+    => Q in In andBool injIs(facts(Fu, Di, In, At, Sy), I) andBool fnAttr(At, G)
+  rule wbcRight(_, _, _) => false [owise]
+  // The readers.
+  rule wbcNoModel(Cx, St, Hs, At, Sy) => wieNm in wbcVerdicts(Cx, St, Hs, At, Sy)
+  rule wbcOpen(Cx, St, Hs, At, Sy) => #if wieUnd in wbcVerdicts(Cx, St, Hs, At, Sy) #then SetItem(ticketWtInjEq()) #else .Set #fi
+  rule wbcVerdicts(Cx, St, Hs, At, Sy) => wbcOf(Cx, St, Hs, At, Sy, wieRead(cxFa(Cx), wovMark(cxFa(Cx), St, St), 0, wieAcc(.List, .Set)))
+  rule wbcOf(Cx, St, Hs, At, Sy, wieAcc(L, _)) => wbcAll(Cx, St, Hs, At, Sy, wiePlaces(L), L)
+  rule wbcOf(_, _, _, _, _, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
+  rule wbcAll(_, _, _, _, _, _, .List) => .Set
+  rule wbcAll(Cx, St, Hs, At, Sy, Ps, ListItem(wbcOv(I:Int, X:KorePattern, Y:KorePattern)) L)
+    => wbcAt(cxFa(Cx), X, wbcProbe(wieRestCx(wieDrop(St, Ps |Set SetItem(I), 0), Hs, At, Sy), Y, wbcVals(cxFa(Cx), St, X)))
+       |Set wbcAll(Cx, St, Hs, At, Sy, Ps, L)
+  rule wbcAll(Cx, St, Hs, At, Sy, Ps, ListItem(_) L) => wbcAll(Cx, St, Hs, At, Sy, Ps, L) [owise]
+  rule [wholeinj-ovl-verdict]: wbcAt(Fa, X, Rs)
+    => #if wbcApartHit(Fa, X, Rs) orBool wbcCollide(Fa, X, Rs) #then SetItem(wieNm) #else wbcMiss() #fi
+  rule [wholeinj-ovl-miss]: wbcMiss() => SetItem(wieUnd)
+  // The valuations.
+  rule wbcVals(Fa, St, `kore'App`(_:KoreSymbolId, .KoreSorts, As:KorePatterns)) => wbcValsD(wbcDoms(Fa, St, wbcVarsOf(As)))
+  rule wbcVals(_, _, _) => .List [owise]
+  rule wbcValsD(Ds) => wbcValsBy(wbcCount(Ds) <=Int 64, Ds)
+  rule wbcValsBy(true, Ds) => wbcProd(Ds, ListItem(.Map))
+  rule wbcValsBy(false, _) => .List
+  syntax Int ::= wbcCount(List) [function, total, symbol(wbcCount)]
+  rule wbcCount(.List) => 1
+  rule wbcCount(ListItem(wbcDom(_, Cs:List)) Ds) => size(Cs) *Int wbcCount(Ds)
+  rule wbcCount(ListItem(_) Ds) => wbcCount(Ds) [owise]
+  rule wbcProd(.List, Ths) => Ths
+  rule wbcProd(ListItem(wbcDom(V:KorePattern, Cs:List)) Ds, Ths) => wbcProd(Ds, wbcExt(Ths, V, Cs))
+  rule wbcProd(ListItem(_) Ds, Ths) => wbcProd(Ds, Ths) [owise]
+  rule wbcExt(.List, _, _) => .List
+  rule wbcExt(ListItem(Th:Map) Ths, V, Cs) => wbcExtOne(Th, V, Cs) wbcExt(Ths, V, Cs)
+  rule wbcExt(ListItem(_) Ths, V, Cs) => wbcExt(Ths, V, Cs) [owise]
+  rule wbcExtOne(_, _, .List) => .List
+  rule wbcExtOne(Th, V, ListItem(C:KorePattern) Cs) => ListItem(Th:Map [ V <- C ]) wbcExtOne(Th, V, Cs)
+  rule wbcExtOne(Th, V, ListItem(_) Cs) => wbcExtOne(Th, V, Cs) [owise]
+  // The variables of Q's side, in their order, each once.
+  rule wbcVarsOf(As) => wbcDedup(wbcVarList(As), .Set)
+  syntax List ::= wbcVarList(KorePatterns) [function, total, symbol(wbcVarList)]
+  rule wbcVarList(.KorePatterns) => .List
+  rule wbcVarList(`kore'Patterns`(`kore'ElemVar`(N:KoreId, S:KoreSort), As:KorePatterns)) => ListItem(`kore'ElemVar`(N, S)) wbcVarList(As)
+  rule wbcVarList(`kore'Patterns`(`kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(V:KorePattern, .KorePatterns)), As:KorePatterns)) => wbcVarList(`kore'Patterns`(V, As))
+  rule wbcVarList(`kore'Patterns`(_:KorePattern, As:KorePatterns)) => wbcVarList(As) [owise]
+  rule wbcDedup(.List, _) => .List
+  rule wbcDedup(ListItem(X) L, Sn) => #if X in Sn #then wbcDedup(L, Sn) #else ListItem(X) wbcDedup(L, Sn |Set SetItem(X)) #fi
+  rule wbcDoms(_, _, .List) => .List
+  rule wbcDoms(Fa, St, ListItem(`kore'ElemVar`(N:KoreId, S:KoreSort)) Vs) => ListItem(wbcDom(`kore'ElemVar`(N, S), wbcCands(Fa, St, S))) wbcDoms(Fa, St, Vs)
+  rule wbcDoms(Fa, St, ListItem(_) Vs) => wbcDoms(Fa, St, Vs) [owise]
+  rule wbcCands(facts(Fu, Di, In, At, Sy), St, S:KoreSort)
+    => #if domainSort(At, S, "INT.Int")
+       #then wbcIntDvs(S, wbcDedup(ListItem(0) ListItem(1) ListItem(2) wbcLitsAll(At, S, wbcPats(St)), .Set))
+       #else wbcConsts(facts(Fu, Di, In, At, Sy), S, symIds(At)) #fi
+  rule wbcCands(_, _, _) => .List [owise]
+  rule wbcConsts(_, _, .List) => .List
+  rule wbcConsts(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(F:KoreSymbolId) L)
+    => #if (Sy:Map [ F ] orDefault F) ==K sym(.KoreSortVars, .KoreSorts, S, false) andBool ctorSym(Sy, At, F) andBool F in Fu
+       #then ListItem(`kore'App`(F, .KoreSorts, .KorePatterns)) #else .List #fi
+       wbcConsts(facts(Fu, Di, In, At, Sy), S, L)
+  rule wbcConsts(Fa, S:KoreSort, ListItem(_) L) => wbcConsts(Fa, S, L) [owise]
+  rule wbcIntDvs(_, .List) => .List
+  rule wbcIntDvs(S:KoreSort, ListItem(N:Int) L) => ListItem(intDv(S, N)) wbcIntDvs(S, L)
+  rule wbcIntDvs(S:KoreSort, ListItem(_) L) => wbcIntDvs(S, L) [owise]
+  rule wbcPats(.List) => .List
+  rule wbcPats(ListItem(stated(_, P:KorePattern, _)) L) => ListItem(P) wbcPats(L)
+  rule wbcPats(ListItem(_) L) => wbcPats(L) [owise]
+  // The integer literals of S, each \dv{S}(L) of the patterns visited (subPatterns, section 1).
+  rule wbcLitsAll(_, _, .List) => .List
+  rule wbcLitsAll(At, S:KoreSort, ListItem(\dv { S2:KoreSort } ( L:KoreString )) Ps) => wbcLitOf(S ==K S2, litOf(At, S2, L)) wbcLitsAll(At, S, Ps)
+  rule wbcLitsAll(At, S:KoreSort, ListItem(P:KorePattern) Ps) => wbcLitsAll(At, S, subPatterns(P) Ps) [owise]
+  rule wbcLitOf(true, dvLitInt(N:Int)) => ListItem(N)
+  rule wbcLitOf(_, _) => .List [owise]
+  // The values: R at each valuation, in the rest's context.
+  rule wbcProbe(_, _, .List) => .List
+  rule wbcProbe(Rx, R, ListItem(Th:Map) Ths) => ListItem(wbcRes(Th, ev(Rx, .Map, .List, Th, R))) wbcProbe(Rx, R, Ths)
+  rule wbcProbe(Rx, R, ListItem(_) Ths) => wbcProbe(Rx, R, Ths) [owise]
+  // Form B's witness: one valued value whose head Q is written apart from.
+  rule wbcApartHit(_, _, .List) => false
+  rule wbcApartHit(Fa, X, ListItem(wbcRes(_, vals(ListItem(V:KorePattern)))) Rs) => (wbcValued(Fa, V) andBool wbcApartQ(Fa, X, V)) orBool wbcApartHit(Fa, X, Rs)
+  rule wbcApartHit(Fa, X, ListItem(_) Rs) => wbcApartHit(Fa, X, Rs) [owise]
+  rule [wholeinj-ovl-apart]: wbcApartQ(facts(_, Di, _, _, _), `kore'App`(Q:KoreSymbolId, .KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => wieApartW(Di, `kore'App`(Q, .KoreSorts, .KorePatterns), `kore'App`(G, .KoreSorts, .KorePatterns))
+  rule wbcApartQ(_, _, _) => false [owise]
+  // Form C's witness: two valuations of one valued value at instances of Q's side apart somewhere.
+  rule wbcCollide(facts(Fu, Di, In, At, Sy), `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), Rs) => Q in In andBool wbcCollideIn(facts(Fu, Di, In, At, Sy), As, Rs)
+  rule wbcCollide(_, _, _) => false [owise]
+  rule wbcCollideIn(_, _, .List) => false
+  rule wbcCollideIn(Fa, As, ListItem(R:WbcRes) Rs) => wbcCollideWith(Fa, As, R, Rs) orBool wbcCollideIn(Fa, As, Rs)
+  rule wbcCollideIn(Fa, As, ListItem(_) Rs) => wbcCollideIn(Fa, As, Rs) [owise]
+  rule wbcCollideWith(_, _, _, .List) => false
+  rule wbcCollideWith(Fa, As, wbcRes(Th1:Map, vals(ListItem(V1:KorePattern))), ListItem(wbcRes(Th2:Map, vals(ListItem(V2:KorePattern)))) Rs)
+    => (V1 ==K V2 andBool wbcValued(Fa, V1) andBool wbcArgsApart(Fa, wbcInst(Th1, As), wbcInst(Th2, As)))
+       orBool wbcCollideWith(Fa, As, wbcRes(Th1, vals(ListItem(V1))), Rs)
+  rule wbcCollideWith(Fa, As, R, ListItem(_) Rs) => wbcCollideWith(Fa, As, R, Rs) [owise]
+  rule wbcInst(_, .KorePatterns) => .KorePatterns
+  rule wbcInst(Th, `kore'Patterns`(`kore'ElemVar`(N:KoreId, S:KoreSort), As:KorePatterns))
+    => `kore'Patterns`(wbcPickOr(Th [ `kore'ElemVar`(N, S) ] orDefault `kore'ElemVar`(N, S), `kore'ElemVar`(N, S)), wbcInst(Th, As))
+  rule wbcInst(Th, `kore'Patterns`(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(V:KorePattern, .KorePatterns)), As:KorePatterns))
+    => `kore'Patterns`(`kore'App`(F, Ss, wbcInst(Th, `kore'Patterns`(V, .KorePatterns))), wbcInst(Th, As))
+  rule wbcInst(Th, `kore'Patterns`(P:KorePattern, As:KorePatterns)) => `kore'Patterns`(P, wbcInst(Th, As)) [owise]
+  rule wbcPickOr(P:KorePattern, _) => P
+  rule wbcPickOr(_, D) => D [owise]
+  rule wbcArgsApart(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns)) => wbcApart(Fa, A, B) orBool wbcArgsApart(Fa, As, Bs)
+  rule wbcArgsApart(_, _, _) => false [owise]
+  rule wbcApart(facts(_, _, _, At, _), \dv { S:KoreSort } ( L1:KoreString ), \dv { S2:KoreSort } ( L2:KoreString ))
+    => S ==K S2 andBool domainSort(At, S, "INT.Int") andBool wbcIntsDiffer(litOf(At, S, L1), litOf(At, S2, L2))
+  rule wbcApart(Fa, `kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), `kore'Patterns`(A:KorePattern, .KorePatterns)),
+                    `kore'App`(I2:KoreSymbolId, `kore'Sorts`(T1:KoreSort, Ts:KoreSorts), `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => I ==K I2 andBool S1 ==K T1 andBool Ss ==K Ts andBool injRelAt(Fa, I, `kore'Sorts`(S1, Ss)) andBool wbcApart(Fa, A, B)
+  rule wbcApart(facts(_, Di, _, _, _), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, Qs:KorePatterns))
+    => wieApartW(Di, `kore'App`(F, .KoreSorts, Ps), `kore'App`(G, .KoreSorts, Qs))
+  rule wbcApart(_, _, _) => false [owise]
+  rule wbcIntsDiffer(dvLitInt(M:Int), dvLitInt(N:Int)) => M =/=Int N
+  rule wbcIntsDiffer(_, _) => false [owise]
+  // An element by written one-value sentences: an integer literal (t405 (D)), a symbol applied bare
+  // in the one-value Set at valued arguments (wieValued's reading), or the injection at sorts where
+  // its one-value sentence is written (injAt) at a valued argument.
+  rule wbcValued(facts(_, _, _, At, _), \dv { S:KoreSort } ( L:KoreString )) => domainSort(At, S, "INT.Int") andBool wbcIsInt(litOf(At, S, L))
+  rule wbcValued(facts(Fu, Di, In, At, Sy), `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => F in Fu andBool wbcValuedAll(facts(Fu, Di, In, At, Sy), Ps)
+  rule wbcValued(Fa, `kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, Ss:KoreSorts), `kore'Patterns`(P:KorePattern, .KorePatterns)))
+    => injAt(Fa, I, `kore'Sorts`(S1, Ss)) andBool wbcValued(Fa, P)
+  rule wbcValued(_, _) => false [owise]
+  rule wbcValuedAll(_, .KorePatterns) => true
+  rule wbcValuedAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => wbcValued(Fa, P) andBool wbcValuedAll(Fa, Ps)
+  rule wbcIsInt(dvLitInt(_)) => true
+  rule wbcIsInt(_) => false [owise]
   // The whole-text forms left undecided (WHOLETEXT; k-rust-a8's ruling of 2026-12-02 on HOOKSUP2,
   // binding). A value end (done, open, unwritable, undetermined) claims the finals in every model of
   // the text, so it presumes a model. A sentence whose only possible effect is to deny the text a

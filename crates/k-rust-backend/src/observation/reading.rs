@@ -370,9 +370,11 @@ impl<'a> Builder<'a> {
 /// The apartness is taken only where it rests on no reading: the search reads no hookless
 /// literal pair (`definedness::terms_apart_reading_free`), and a route through the no confusion
 /// of free constructors rests on written sentences or on none
-/// ([`ConstructorGround::AttributeOnly`] excluded). Two constructors apart by
-/// `constructor{}()` alone are apart only under kk:t396-ctor-attribute-alone's
-/// `constructors-unless-equated`; that verdict depends on a reading, so the counts stay owed.
+/// ([`ConstructorGround::every_reading`]). Two constructors apart by `constructor{}()` alone
+/// are apart only under kk:t396-ctor-attribute-alone's `constructors-unless-equated`, and a
+/// member of a ruled overload family is apart from another root only under
+/// kk:t407-overload-uncovered's `overload-equal` ([`ConstructorGround::OverloadMember`]); such
+/// a verdict depends on a reading, so the counts stay owed.
 /// No sort graph is passed: two injections from different sources are then undecided, which
 /// keeps the counts owed and holds in every reading.
 fn equality_of_apart_operands(term: &Term) -> bool {
@@ -388,7 +390,7 @@ fn equality_of_apart_operands(term: &Term) -> bool {
         return false;
     };
     crate::definedness::terms_apart_reading_free(None, left, right).is_some_and(|apart| {
-        apart.constructor_ground() != Some(crate::term::head::ConstructorGround::AttributeOnly)
+        crate::term::head::ConstructorGround::every_reading(apart.constructor_ground())
     })
 }
 
