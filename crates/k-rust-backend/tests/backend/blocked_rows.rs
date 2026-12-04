@@ -1238,6 +1238,26 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             "variables at a sort embedding members",
             kseq_ceil(r"\equals{SortK{}, SortExp{}}(I:SortK{}, J:SortK{})"),
         ),
+        // OVLTOP-4b (KCore's ruling (d)): `\exists K. I = kseq(inj(K), dotk)`, `I` universal at
+        // `K`, a member-reached sort: the pair `I`/`kseq(..)` counts `I` (and the `\exists`-bound
+        // `K` at `Exp`). Unclean before too: no exemption reached it.
+        (
+            "exists kseq",
+            kseq_ceil(
+                r"\exists{SortExp{}}(K:SortExp{}, \equals{SortK{}, SortExp{}}(I:SortK{}, kseq{}(inj{SortExp{}, SortKItem{}}(K:SortExp{}), dotk{}())))",
+            ),
+        ),
+        // KCore's ruling (d): the one-value form `\exists V. V = t` is exempt only where `t` is a
+        // head over pairwise different element variables. `\exists V. V = go(\and(Z, done()))`
+        // states that `Z` and `done()` share an element; `V` now counts at `Exp`. Was clean
+        // (any application `t` was exempt, and only `t`'s nested equalities read): a wrong
+        // value. Contrast: "ceil one value" (`\exists V. V = done()`, clean).
+        (
+            "exists one value over an and",
+            ceil(
+                r"\exists{SortExp{}}(V:SortExp{}, \equals{SortExp{}, SortExp{}}(V:SortExp{}, go{}(\and{SortExp{}}(Z:SortExp{}, done{}()))))",
+            ),
+        ),
         // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `kb() = c2(Y)` holds at every `Y` only where
         // `Exp` is one element (`c2` injective), equating the members' terms, though `Away`, the
         // side's top sort, reaches no member: `Y` counts at its own sort. Was clean, the match

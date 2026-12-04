@@ -2325,12 +2325,16 @@ fn kompile_no_junk(pattern: &kore::Pattern) -> bool {
         })
 }
 
-/// The operand `t` of `\exists V. body` where `body` is `V = t` (or `t = V`), `V` is not free in
-/// `t`, and `t` is a term: an application, a domain value or a variable ([`asserted_pairs`]). The
-/// sentence then states only that `t` has exactly one value, a count, not an equality of `t` with
-/// another term (KCore's ruling Q-O1..3 of 2026-12-04: exempt by form, or every member's own
-/// one-value sentence would count). A `t` of another shape is not taken: `\exists V. V = \top{S}()`
-/// states that `S` has one element, every member's term at `S` equal to it.
+/// The operand `t` of `\exists V. body` where `body` is `V = t` (or `t = V`) in the
+/// functional-axiom form: `t` an application of a head over pairwise different element
+/// variables, `V` not among them ([`asserted_pairs`]; KCore's ruling (d) of 2026-12-04,
+/// OVLTOP-4b, exemption (i)). The sentence then states only that `t` has exactly one value, a
+/// count, not an equality of `t` with another term (KCore's ruling Q-O1..3 of 2026-12-04: exempt
+/// by form, or every member's own one-value sentence would count). Every other `\exists`-bound
+/// variable counts per position as a universal one does: `\exists V. V = t1 ∧ V = t2` gives
+/// `t1 = t2`, `\exists V. V = \top{S}()` states that `S` has one element, and
+/// `\exists V. V = g(\and(a, b))` that `a` and `b` share an element, which reading only `t`'s
+/// nested equalities would miss.
 fn one_value_operand<'p>(
     variable: &kore::Variable,
     body: &'p kore::Pattern,
@@ -2346,14 +2350,25 @@ fn one_value_operand<'p>(
         }
         _ => return None,
     };
-    (matches!(
-        value,
-        kore::Pattern::Application { .. }
-            | kore::Pattern::AssociativeApplication { .. }
-            | kore::Pattern::DomainValue { .. }
-            | kore::Pattern::Variable(_)
-    ) && !value.free_variables().contains(variable))
-    .then_some(value)
+    let (kore::Pattern::Application { arguments, .. }
+    | kore::Pattern::AssociativeApplication { arguments, .. }) = value
+    else {
+        return None;
+    };
+    let mut seen = Vec::<&kore::Variable>::new();
+    for argument in arguments {
+        let kore::Pattern::Variable(argument) = argument else {
+            return None;
+        };
+        if argument.kind != kore::VariableKind::Element
+            || argument == variable
+            || seen.contains(&argument)
+        {
+            return None;
+        }
+        seen.push(argument);
+    }
+    Some(value)
 }
 
 /// The sort a side of an asserted equality or membership ranges at ([`side_ranging_sort`]): a
