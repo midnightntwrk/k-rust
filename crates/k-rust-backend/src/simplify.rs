@@ -8783,7 +8783,7 @@ impl Lineage {
                     before_root,
                     self.total_step.as_ref(),
                     assumptions,
-                ));
+                )?);
             }
         }
         if self.checks && defined_before {
@@ -9022,7 +9022,14 @@ fn found_bottom(
 /// record names `subject` as the undefined term (for a refuted `ensures` the term the equation
 /// built is not undefined); otherwise the last `total` step's result reached it
 /// ([`found_bottom`]). The step's work began at `before_root`, and an `ensures` is refuted
-/// under the lineage's `assumptions`: the record's groundness is asked of both.
+/// under the lineage's `assumptions`: the record's groundness is asked of both, before the
+/// claim's own value count is ([`claimed_one_value`]), so that a reading the one value rests on
+/// is recorded on the path and the record holds under it.
+///
+/// Where that one value rests on `functional{}()` alone and the run stops at
+/// kk:t397-functional-attribute-alone (a strict run), the point is raised: under the reading
+/// `functional-axiom` the text has no model, under the other the application is only empty, so
+/// the end rests on the point, though the `\bottom` itself holds in every reading.
 #[inline(never)]
 fn found_root_bottom(
     subject: &Term,
@@ -9030,24 +9037,58 @@ fn found_root_bottom(
     before_root: crate::path_facts::Marker,
     total_step: Option<&TotalStep>,
     assumptions: &TermAssumptions<'_>,
-) -> Box<FoundBottom> {
+) -> SimplifyResult<Box<FoundBottom>> {
     let found = FoundBottom {
         term: subject.clone(),
         named: Vec::new(),
     };
-    match equation {
-        Some(rule) if is_total_application(subject) => {
-            crate::path_facts::note_contradicted_total(
-                &ContradictedTotal::new(subject.clone(), rule, subject.clone()),
-                assumptions.unconditional(),
-                before_root,
-            );
-            Box::new(FoundBottom {
-                named: vec![subject.clone()],
-                ..found
-            })
+    let Some(rule) = equation else {
+        return Ok(found_bottom(&found, total_step, assumptions));
+    };
+    let depends = crate::path_facts::depends_since(before_root);
+    if !claimed_one_value(subject)? {
+        return Ok(found_bottom(&found, total_step, assumptions));
+    }
+    crate::path_facts::note_contradicted_total_depending(
+        &ContradictedTotal::new(subject.clone(), rule, subject.clone()),
+        assumptions.unconditional(),
+        depends,
+    );
+    Ok(Box::new(FoundBottom {
+        named: vec![subject.clone()],
+        ..found
+    }))
+}
+
+/// [`is_total_application`], where a step finds the application's own value empty: where the
+/// one value rests on `functional{}()` alone (kk:t397-functional-attribute-alone) and the run
+/// stops at that point (`open_point::functional_axiom_answer`), the point is raised rather than
+/// answered no, since a stop recorded inside work that refutes would be withdrawn
+/// (`open_point::polled`) and leave the end's kind decided silently.
+fn claimed_one_value(term: &Term) -> SimplifyResult<bool> {
+    let TermKind::Application {
+        symbol,
+        sort_arguments,
+        ..
+    } = term.kind()
+    else {
+        return Ok(false);
+    };
+    if !symbol.attributes.is_computed()
+        || !symbol
+            .attributes
+            .one_value_rests_on_functional_axiom_at(sort_arguments)
+    {
+        return Ok(is_total_application(term));
+    }
+    match crate::open_point::functional_axiom_answer() {
+        crate::open_point::Answer::Read => Ok(true),
+        crate::open_point::Answer::Withhold => Ok(false),
+        crate::open_point::Answer::Open => Err(SimplificationError::OpenPoint {
+            points: crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into(),
+            term: term.clone(),
         }
-        _ => found_bottom(&found, total_step, assumptions),
+        .into()),
     }
 }
 

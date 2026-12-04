@@ -4095,3 +4095,86 @@ fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
         );
     }
 }
+
+/// c4464: `f` carries `function{}()` and `functional{}()` and no sentence states its one value;
+/// its one equation states `f(a)` the empty set (kk:t128-eq-rhs-bottom). Under the default
+/// reading `functional-axiom` of kk:t397-functional-attribute-alone, `f(a)` is one element too,
+/// and no set is both: a default run records the reading and answers no model; under the other
+/// reading `f(a)` is only empty, so the end is open on t397 and a strict run stops at its
+/// parameter (end.toml's `[[end]] open`). Before, the claim was not checked at a symbol whose
+/// one value rests on `functional{}()` alone, and both modes gave the empty finals, the strict
+/// one deciding t397 silently. The cause: the same text without `functional{}()` claims no one
+/// value, and keeps the empty finals in both modes, with no reading.
+///
+/// The entry is not pinned: the claim answers by `claim_reason`'s kk:t190-eq-ens-total, while
+/// end.toml's `[default_end]` names t836 alone; which fact gave the one value is not carried on
+/// the record yet.
+#[test]
+fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
+    const CONTROL: &str = "c4464-singlesb2-t836-c-functional-attribute";
+    const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+    let inputs = control(CONTROL);
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::NoModel { .. }),
+        "{:?}",
+        default.answer
+    );
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == FUNCTIONAL_AXIOM),
+        "{:?}",
+        default.readings
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("functional-attribute-meaning"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let unclaimed = edited(CONTROL, |definition| {
+        for module in &mut definition.modules {
+            for sentence in &mut module.sentences {
+                if let Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } = sentence
+                    && symbol.name == "Lblf"
+                {
+                    attributes.0.retain(|attribute| {
+                        !matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "functional")
+                    });
+                }
+            }
+        }
+    });
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&unclaimed, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if finals.is_empty())
+                && record.readings.is_empty(),
+            "without functional{{}}() in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with
+/// `\bottom` as its right side and the other `b`, which a written one-value sentence makes one
+/// element: `f(a)` is the empty set and one element, which no set is, so the text has no model in
+/// both modes, by kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation (a')
+/// (end.toml's set). c180 is the same tie of two unmarked equations, whose end names t836 alone.
+/// Before, an empty side was no tie the whole-text step read, and both gave the empty finals.
+/// The cause ([`answers_no_model`]): without the whole-text step the runs give their finals.
+#[test]
+fn an_equation_tie_with_one_empty_side_has_no_model() {
+    control_answers_no_model(
+        "c4465-singlesb2-t210-owise-empty-tie",
+        UndecidedForm::EquationTieApart,
+    );
+    control_answers_no_model(
+        "c180-tie-empty-beside-value",
+        UndecidedForm::EquationTieApart,
+    );
+}

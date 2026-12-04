@@ -1256,8 +1256,23 @@ pub(crate) fn note_contradicted_total(
     if !checking_claims() {
         return;
     }
-    let (rule, depends) =
-        STATE.with_borrow(|state| (state.innermost_rule(), state.depends_since(from)));
+    note_contradicted_total_depending(total, unconditional, depends_since(from));
+}
+
+/// [`note_contradicted_total`] where whether the work depended on something that may differ
+/// between models (`depends`) was read before the claim's own value count was asked: a reading
+/// the one value rests on (kk:t397's `functional-axiom`) is recorded on the path, and the record
+/// holds under it, as a tie's record holds under the readings its decision rests on
+/// ([`note_equation_tie`]).
+pub(crate) fn note_contradicted_total_depending(
+    total: &ContradictedTotal,
+    unconditional: bool,
+    depends: bool,
+) {
+    if !checking_claims() {
+        return;
+    }
+    let rule = STATE.with_borrow(State::innermost_rule);
     note(PathFact::ContradictedClaim(Box::new(ContradictedClaim {
         ground: ground(&total.application, unconditional, depends),
         claim: Claim::Total(Box::new(total.clone())),
