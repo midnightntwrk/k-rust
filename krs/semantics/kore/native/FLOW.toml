@@ -244,6 +244,18 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
+# T841 (2026-12-04; kk:t841-several-sort-injections (4) beside kk:t399-inj-coherence-convention's
+# one way): c5060's end is t423's conditioned list by meaning; kore.k answers ticketInj where the one
+# way of inj{A,T} would decide the apart. `reaches` by krust krun of this branch's kore.k plus
+# answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5060-t841-one-way-two-injections/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t841-several-sort-injections"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t399's one-way convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a1) and inj{A,T}(a2) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a1), and c under their meet; end.toml's argument); kore.k's oneWayAt reads no link at the written pair (rule t841-inj-link-unstated) and answers injUnread's KK-WAVE0-S2-INJ without writing the split"
+
 # T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-03): c4537's text writes a constructor overload
 # family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
 # element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
