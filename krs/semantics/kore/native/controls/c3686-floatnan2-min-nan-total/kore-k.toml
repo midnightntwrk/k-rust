@@ -22,11 +22,16 @@
 #       stand for theirs: c is a constructor and nothing applies to c-terms, {c(mn(2.0, NaN))}.
 #     - number-operand: mn(2.0, NaN) is the operand 2.0, the datum itself: {c(2.0)}.
 #     - nan-no-value: minFloat has no value at (2.0, NaN), while mn's written one-value fact states one
-#       there; no interpretation of the hook meets both, and the text has no model.
-#   So the strict end is open on t846 as well, and the end under the defaults below is
+#       there; no interpretation of the hook meets both, and the text has no model
+#       (kk:t296-total-silent-hook (4), settled).
+#   So the strict end is open on t846 as well, and the end under the row and the defaults below is
 #   {c(mn(2.0, NaN))}, 2.0 written as kore.k spells its datum of binary64 (c1560's convention). kore.k
 #   today reaches it by the declaration (rule t523-nan-declared, decided by section 9's declSilentEv at
-#   the written fact): the same finals, read without the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD).
+#   the written fact): the same finals, read without the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD). The
+#   row is not listed in the defaults below: a listed parameter needs a mutant that takes another
+#   reading at its point (tools/check.py, END_DEFAULTS), and none takes one at t846's nan-operand until
+#   kore.k reads the row (the ticket's target); this control would kill number-operand by value,
+#   c(2.0p53x11), and lists float-max-min-nan-operand once that mutant exists.
 #   kk:t468-rand-uuid-results's point is not met: KCore's ruling of 2026-12-04 (FLOATROWS scope) takes
 #   it only at a hook no sentence describes.
 #   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
