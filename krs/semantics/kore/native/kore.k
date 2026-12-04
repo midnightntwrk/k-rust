@@ -5216,9 +5216,10 @@ module KORE-NATIVE
   //       RANGEMAP's element one way ([t469-element-apart-argument], rule [lawguard2-rm-tied]),
   //       t401 (2)'s two injections apart (matchOther, rule [lawguard2-inj-inj-tied]) and an
   //       application against a literal (dvMatch, rule [lawguard2-dv-tied]). lawHeads and
-  //       lawOneWay (section 13, ACFIX) stay unguarded: their apart verdict decides a no model
-  //       (two law-equal values apart), which a tie only strengthens, since the stated fact and
-  //       the tie then cannot both hold; ccDeclOk and ccClashPair likewise.
+  //       lawOneWay (ACFIX) stay unguarded: their apart verdict decides a no model (two law-equal
+  //       values apart), and their facts are written ones or t396's default, whose unless-equated
+  //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
+  //       lawHeads); ccDeclOk and ccClashPair likewise.
   // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
   // c(Z)), two \dv literals equated, a premise's disjointness.
   // The edit of mutation lawguard-tied-sides-dropped (rule [lawguard-tied-sides] gives no item) is
@@ -17867,6 +17868,22 @@ module KORE-NATIVE
   rule lawApartArgs(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
     => lawMin(lawApart(Fa, A, B), lawApartArgs(Fa, As, Bs))
   rule lawApartArgs(_, _, _) => 0 [owise]
+  // Not under LAWGUARD's tie guard (section 3), by the sources of the facts read here. lawHeads reads
+  // (level 1) dpair(F, G) in Di and lawOneWay F in In: factOf (section 3) records them from a stated
+  // apart sentence \not(\and(F(..), G(..))) and a stated one-way sentence, which hold at every
+  // valuation, so no equation withdraws them; a tie beside them leaves the text no model, and the
+  // no model decided here is right. They read (level 2) ctorApartAt and ctorOneWayAt, the facts of
+  // kk:t396-ctor-attribute-alone's decided default constructors-unless-equated (rules [t396-apart],
+  // [t396-one-way]), whose unless-equated clause is the one that a tie could withdraw: by the
+  // reading's own words a fact is withdrawn at a symbol heading the LEFT side of a no-claim equation
+  // (or under the unit law's and t406 (5)'s conventions), which is equatedSym (equatedOf,
+  // [t493-unless-equated-equation]), and both rules already require notBool equatedSym. Any other
+  // tie (a right side, a third term of the closure, a variable or connective side) is no equation
+  // the reading counts, so the default still states the fact and the no model is the default's
+  // (as at native/controls/c5184, default end nomodel{t396}). No other reading's fact is read here:
+  // lawOneWay reads no injective{}() one way (t493's injectivity-unless-equated, injectiveOneWay)
+  // and no t801 one way, and stated-laws-only is a mutant reading (t396-stated-laws-only-taken), not
+  // a decided one. Were a reading with a wider clause decided, its ties would have to guard here.
   rule lawHeads(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId)
     => #if ovlBoth(Di, F, G) orBool ovlFnHead(F) in Di orBool ovlFnHead(G) in Di #then 0
        #else #if dpair(F, G) in Di orBool dpair(G, F) in Di #then 1
