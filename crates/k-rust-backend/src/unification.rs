@@ -1563,18 +1563,34 @@ mod tests {
     /// states and `X = v` solves `X = g(X)`: a default run withholds the refutation, recording
     /// nothing, where it refuted before. The contrast: `SortS` with neither keeps the refutation
     /// (`a_cycle_through_a_free_constructor_reads_constructor_terms_finite`).
+    ///
+    /// The loader refuses a `constructor{}()` symbol whose result sort is hooked or declares
+    /// `hasDomainValues{}()`, so no loaded text reaches that withholding through a declared
+    /// attribute today; the guard stays as the decision's side of the rule, and this pins the
+    /// refusal it rests on beside the contrast. A domain value written at a plain sort is
+    /// CYCINJ-K's case.
     #[test]
-    fn a_cycle_at_a_sort_with_domain_values_is_withheld() {
+    fn a_cycle_constructor_at_a_sort_with_domain_values_is_refused_at_load() {
         use crate::open_point::{ReadingMode, ReadingScope};
-        let text = |attributes: &str| {
-            let syntax = parse_definition(&format!(
+        // A sort hook is declared by `hooked-sort`; a plain `sort` takes no `hook{}()`.
+        let syntax_of = |attributes: &str| {
+            let keyword = if attributes.starts_with("hook{}") {
+                "hooked-sort"
+            } else {
+                "sort"
+            };
+            parse_definition(&format!(
                 r#"[]
                 module MAIN
-                    sort SortS{{}} [{attributes}]
+                    {keyword} SortS{{}} [{attributes}]
+                    symbol g{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
                 endmodule []"#
             ))
-            .expect("definition should parse");
-            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+            .expect("definition should parse")
+        };
+        let text = |attributes: &str| {
+            BackendDefinition::internalize(&syntax_of(attributes), "MAIN")
+                .expect("definition should internalize")
         };
         let refuted = |definition: &BackendDefinition| {
             matches!(
@@ -1587,13 +1603,17 @@ mod tests {
             )
         };
         for attributes in [r#"hook{}("INT.Int")"#, "hasDomainValues{}()"] {
-            let definition = text(attributes);
-            let default = ReadingScope::enter(ReadingMode::Default);
-            assert!(!refuted(&definition), "{attributes}");
-            assert!(default.readings().is_empty(), "{attributes}");
-            drop(default);
+            let refused = BackendDefinition::internalize(&syntax_of(attributes), "MAIN")
+                .err()
+                .map(|error| format!("{error:?}"));
+            assert!(
+                refused
+                    .as_deref()
+                    .is_some_and(|error| error.contains("must not be hooked or have domain values")),
+                "{attributes}: {refused:?}"
+            );
         }
-        let default = ReadingScope::enter(ReadingMode::Default);
+        let _default = ReadingScope::enter(ReadingMode::Default);
         assert!(refuted(&text("")));
     }
 
