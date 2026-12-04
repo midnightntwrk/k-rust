@@ -28,10 +28,13 @@ L for inj{S,T}(a). Where c(d, d)'s element is not L's, no rule applies and c(d, 
 L, its operands in A4's order), r steps it to d's element, which is apart from L, so no rule applies
 there and d is final, with no cut: the apart fact is written by the convention. So the end is these
 two finals, one list in every model.
-What idem{}() states. The text writes no idempotency axiom, and no entry rules what the attribute
-alone states (kk:t406-ctor-algebraic-attribute (3) finds the law carried by a written axiom). The
-end does not turn on it: were c(d, d) = d stated, c(d, d)'s element would be d's, apart from L, and
-the list above would denote it by its first final and nothing by its second, which is the end of
+What idem{}() states. The text writes no idempotency axiom. What the attribute alone states is
+ruled by kk:t406-ctor-algebraic-attribute [ruling.kore] (5) (KCore, landed on main at fcee6e5202): a
+convention keyed on the attribute alone, at c : T, T -> T, adds the conditional law
+\ceil(c(K, K)) -> c(K, K) = K (as assoc{}() and comm{}() would add c(c(K1, K2), K3) =
+c(K1, c(K2, K3)) and c(K1, K2) = c(K2, K1)). The end does not turn on it: where that law holds,
+c(d, d) is non-empty, so its \ceil holds and c(d, d) = d; c(d, d)'s element is then d's, apart from
+L, and the list above would denote it by its first final and nothing by its second, which is the end of
 those models too. So no reading of the attribute parts the end.
 t400's point bears (as at c14-t14-silent). Under at-least-one the at-most part of d's one-value
 axiom is set aside, so d may be two elements; take two models alike in every symbol's
