@@ -14874,6 +14874,365 @@ mod tests {
         assert_eq!(fresh, expected);
     }
 
+    /// The equation of `tchr`'s attempt tests below: `lhs = rhs requires condition`, at sort
+    /// `sort` (`condition` a `SortBool` term).
+    fn attempt_equation(sort: &str, lhs: &str, condition: &str, rhs: &str, label: &str) -> String {
+        format!(
+            r#"
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(
+                        \top{{R}}(),
+                        \and{{R}}(
+                            \equals{{SortBool{{}}, R}}({condition}, \dv{{SortBool{{}}}}("true")),
+                            \top{{R}}()
+                        )
+                    ),
+                    \equals{{{sort}{{}}, R}}({lhs}, \and{{{sort}{{}}}}({rhs}, \top{{{sort}{{}}}}()))
+                ) [label{{}}("{label}")]"#
+        )
+    }
+
+    /// `tchr{}(I)` holding `I` equal to `number`, the condition of an attempt equation.
+    fn tchr_at(number: &str) -> String {
+        format!(r#"eqInt{{}}(I:SortInt{{}}, \dv{{SortInt{{}}}}("{number}"))"#)
+    }
+
+    /// `tchr{}(\dv{SortInt{}}("<number>"))`.
+    fn tchr_of(number: &str) -> String {
+        format!(r#"tchr{{}}(\dv{{SortInt{{}}}}("{number}"))"#)
+    }
+
+    /// The text of the attempt tests below, with `equations` at its end. `tchr` is a `total`
+    /// symbol of the text's own hooked `STRING.chr`. At a surrogate's number (55296 to 57343) the
+    /// registry row string-surrogate-code-points' default `scalar-values-only` gives the hook no
+    /// value, which the `total` declaration excludes, so the hook declines with a defined value it
+    /// does not compute, and the equations run: an application with an `Unspecified` value. The
+    /// console hooks are the library's (`IO.write`, `IO.getc`, `IO.read`); `keepK`, `keepI` and
+    /// `keepS` are the second argument once the first, a console effect or a value, is
+    /// evaluated; `code` gives an integer read as its decimal string, and `rd` a string read.
+    fn attempt_definition(equations: &str) -> BackendDefinition {
+        let keep = |name: &str, first: &str| {
+            format!(
+                r#"symbol {name}{{}}({first}{{}}, SortString{{}}) : SortString{{}} [function{{}}(), total{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(
+                        \top{{R}}(),
+                        \and{{R}}(
+                            \in{{{first}{{}}, R}}(X0:{first}{{}}, X:{first}{{}}),
+                            \and{{R}}(\in{{SortString{{}}, R}}(X1:SortString{{}}, Y:SortString{{}}), \top{{R}}())
+                        )
+                    ),
+                    \equals{{SortString{{}}, R}}(
+                        {name}{{}}(X0:{first}{{}}, X1:SortString{{}}),
+                        \and{{SortString{{}}}}(Y:SortString{{}}, \top{{SortString{{}}}}())
+                    )
+                ) [label{{}}("{name}")]"#
+            )
+        };
+        let source = format!(
+            r#"[]
+            module MAIN
+                hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+                hooked-sort SortString{{}} [hook{{}}("STRING.String"), hasDomainValues{{}}()]
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                sort SortIOError{{}} []
+                sort SortIOInt{{}} []
+                sort SortIOString{{}} []
+                sort SortK{{}} []
+                symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortIOInt{{}}, \equals{{SortIOInt{{}}, R}}(V:SortIOInt{{}}, inj{{SortInt{{}}, SortIOInt{{}}}}(F:SortInt{{}}))) [subsort{{SortInt{{}}, SortIOInt{{}}}}()]
+                axiom{{R}} \exists{{R}}(V:SortIOString{{}}, \equals{{SortIOString{{}}, R}}(V:SortIOString{{}}, inj{{SortString{{}}, SortIOString{{}}}}(F:SortString{{}}))) [subsort{{SortString{{}}, SortIOString{{}}}}()]
+                symbol dotk{{}}() : SortK{{}} [constructor{{}}(), total{{}}()]
+                symbol Lbl'Hash'EOF{{}}() : SortIOError{{}} [constructor{{}}(), total{{}}()]
+                hooked-symbol tchr{{}}(SortInt{{}}) : SortString{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("STRING.chr")]
+                hooked-symbol int2string{{}}(SortInt{{}}) : SortString{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("STRING.int2string")]
+                hooked-symbol lengthString{{}}(SortString{{}}) : SortInt{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("STRING.length")]
+                hooked-symbol concatString{{}}(SortString{{}}, SortString{{}}) : SortString{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("STRING.concat")]
+                hooked-symbol eqString{{}}(SortString{{}}, SortString{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("STRING.eq")]
+                hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.eq")]
+                hooked-symbol leInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.le")]
+                hooked-symbol andBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("BOOL.and")]
+                hooked-symbol getc{{}}(SortInt{{}}) : SortIOInt{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("IO.getc")]
+                hooked-symbol read{{}}(SortInt{{}}, SortInt{{}}) : SortIOString{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("IO.read")]
+                hooked-symbol write{{}}(SortInt{{}}, SortString{{}}) : SortK{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("IO.write")]
+                {keep_k}
+                {keep_i}
+                {keep_s}
+                symbol code{{}}(SortIOInt{{}}) : SortString{{}} [function{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortIOInt{{}}, R}}(X0:SortIOInt{{}}, inj{{SortInt{{}}, SortIOInt{{}}}}(N:SortInt{{}})), \top{{R}}())),
+                    \equals{{SortString{{}}, R}}(
+                        code{{}}(X0:SortIOInt{{}}),
+                        \and{{SortString{{}}}}(int2string{{}}(N:SortInt{{}}), \top{{SortString{{}}}}())
+                    )
+                ) [label{{}}("code")]
+                symbol rd{{}}(SortIOString{{}}) : SortString{{}} [function{{}}()]
+                axiom{{R}} \implies{{R}}(
+                    \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortIOString{{}}, R}}(X0:SortIOString{{}}, inj{{SortString{{}}, SortIOString{{}}}}(S:SortString{{}})), \top{{R}}())),
+                    \equals{{SortString{{}}, R}}(
+                        rd{{}}(X0:SortIOString{{}}),
+                        \and{{SortString{{}}}}(S:SortString{{}}, \top{{SortString{{}}}}())
+                    )
+                ) [label{{}}("rd")]
+                symbol g{{}}(SortString{{}}) : SortString{{}} [function{{}}()]
+                {equations}
+            endmodule []"#,
+            keep_k = keep("keepK", "SortK"),
+            keep_i = keep("keepI", "SortIOInt"),
+            keep_s = keep("keepS", "SortString"),
+        );
+        let syntax = parse_definition(&source).expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// `subject` simplified in an execution whose standard input is `input`, with no solver: its
+    /// result, the diagnostics the simplification gave, and the console the evaluation committed.
+    fn run_attempt(
+        definition: &BackendDefinition,
+        subject: &str,
+        input: &[u8],
+    ) -> (
+        Term,
+        Vec<diagnostic::BackendDiagnostic>,
+        crate::transition::ExecutionIoState,
+    ) {
+        let subject = term(definition, subject);
+        let mut execution =
+            crate::transition::ExecutionIoState::new(input.to_vec()).begin_evaluation();
+        let (result, diagnostics) = diagnostic::collect(|| {
+            simplify_in_execution_with_solver(
+                definition,
+                &subject,
+                &[],
+                SimplificationOptions::default(),
+                &NoSolver,
+                &mut execution,
+            )
+        });
+        (
+            unstopped(result).expect("no error").term,
+            diagnostics,
+            execution.commit(),
+        )
+    }
+
+    /// An equation attempt on an `Unspecified` application that fails is undone entirely, its
+    /// console effects included: what it read is unread and what it wrote unwritten. The first
+    /// equation of `tchr(55296)` writes, reads a byte, then needs the application's own value;
+    /// the second reads a byte and gives its code. Whichever is listed first, the evaluation reads
+    /// `A` once (`B` is left), gives `"65"`, and writes nothing, the one outcome an evaluation of
+    /// the text has; the hook declines without a diagnostic. (Moved from `cli.rs`, where `krun`
+    /// now refuses the text at the whole text: the equations at the hooked `tchr` are sentences
+    /// about `STRING.chr`'s values that krust does not decide. The `krun` version's condition
+    /// `I >=Int 55296` also held at the code points from 57344, where the equations state values
+    /// chr gives otherwise, a theory that contradicts the hook's meaning; the condition is bounded
+    /// to the surrogates, 55296 to 57343, here.)
+    #[test]
+    fn a_failed_unspecified_attempt_undoes_its_console_effects() {
+        let surrogate = r#"andBool{}(leInt{}(\dv{SortInt{}}("55296"), I:SortInt{}), leInt{}(I:SortInt{}, \dv{SortInt{}}("57343")))"#;
+        let recurring = attempt_equation(
+            "SortString",
+            "tchr{}(I:SortInt{})",
+            surrogate,
+            r#"keepK{}(write{}(\dv{SortInt{}}("2"), \dv{SortString{}}("E1 wrote\n")), keepI{}(getc{}(\dv{SortInt{}}("0")), tchr{}(I:SortInt{})))"#,
+            "recurring",
+        );
+        let reading = attempt_equation(
+            "SortString",
+            "tchr{}(I:SortInt{})",
+            surrogate,
+            r#"code{}(getc{}(\dv{SortInt{}}("0")))"#,
+            "reading",
+        );
+        for (order, equations) in [
+            ("recurring first", format!("{recurring}\n{reading}")),
+            ("reading first", format!("{reading}\n{recurring}")),
+        ] {
+            let definition = attempt_definition(&equations);
+            let (result, diagnostics, console) = run_attempt(&definition, &tchr_of("55296"), b"AB");
+            assert_eq!(
+                result,
+                term(&definition, r#"\dv{SortString{}}("65")"#),
+                "{order}"
+            );
+            assert_eq!(console.remaining_input(), b"B", "{order}");
+            assert!(console.transcript().is_empty(), "{order}: {console:?}");
+            assert!(diagnostics.is_empty(), "{order}: {diagnostics:?}");
+        }
+    }
+
+    /// A value an attempt computed with a console effect is computed again, effect included, when
+    /// the next equation needs it: the failed attempt's effect was undone, so reusing the value
+    /// without the effect would lose it. `T = tchr(55299)` writes `T wrote` and is `"t"`; `A =
+    /// tchr(55297)` first tries `keepS(T, A)`, which fails, then `keepS(T, "v")`. The evaluation
+    /// ends with `"v"` and `T wrote` written once. (Moved from `cli.rs`, where `krun` now refuses
+    /// the text at the whole text, as for
+    /// [`a_failed_unspecified_attempt_undoes_its_console_effects`].)
+    #[test]
+    fn a_value_a_failed_attempt_computed_repeats_its_effects() {
+        let equations = [
+            attempt_equation(
+                "SortString",
+                "tchr{}(I:SortInt{})",
+                &tchr_at("55299"),
+                r#"keepK{}(write{}(\dv{SortInt{}}("2"), \dv{SortString{}}("T wrote\n")), \dv{SortString{}}("t"))"#,
+                "t",
+            ),
+            attempt_equation(
+                "SortString",
+                "tchr{}(I:SortInt{})",
+                &tchr_at("55297"),
+                &format!("keepS{{}}({}, tchr{{}}(I:SortInt{{}}))", tchr_of("55299")),
+                "a-recurring",
+            ),
+            attempt_equation(
+                "SortString",
+                "tchr{}(I:SortInt{})",
+                &tchr_at("55297"),
+                &format!(r#"keepS{{}}({}, \dv{{SortString{{}}}}("v"))"#, tchr_of("55299")),
+                "a-v",
+            ),
+        ]
+        .join("\n");
+        let definition = attempt_definition(&equations);
+        let (result, _, console) = run_attempt(&definition, &tchr_of("55297"), b"");
+        assert_eq!(result, term(&definition, r#"\dv{SortString{}}("v")"#));
+        assert_eq!(
+            console.transcript(),
+            [crate::transition::DescriptorTranscriptEntry {
+                hook: "IO.write",
+                descriptor: 2,
+                bytes: b"T wrote\n".as_slice().into(),
+            }]
+        );
+    }
+
+    /// A rule condition's verdict does not depend on whether the execution happened to compute a
+    /// value it reads before. `T = tchr(55299)` reads standard input; `g`'s condition asks for
+    /// `T`. Whether `A = tchr(55297)` computes `T` before `g` (`g(T)`) or not (`g("")`), the
+    /// condition is the same and `g` stays unevaluated: the two results are one term, and neither
+    /// is `"seen"`. The console's own checks are pinned by
+    /// `a_value_read_from_the_console_is_not_reused_without_it` and
+    /// [`a_failed_evaluation_that_read_stdin_is_not_reused_after_the_console_moved_on`]; this
+    /// test holds with either removed, since a record is also refused on its simplification
+    /// options (`Record::holds`). (Moved from `cli.rs`, where `krun` now refuses the text at the
+    /// whole text, as for [`a_failed_unspecified_attempt_undoes_its_console_effects`].)
+    #[test]
+    fn a_condition_is_decided_alike_whether_its_value_was_computed_before() {
+        let results = [
+            format!("g{{}}({})", tchr_of("55299")),
+            r#"g{}(\dv{SortString{}}(""))"#.to_owned(),
+        ]
+        .map(|a| {
+            let equations = [
+                attempt_equation(
+                    "SortString",
+                    "g{}(Z:SortString{})",
+                    &format!(
+                        r#"eqInt{{}}(lengthString{{}}({}), \dv{{SortInt{{}}}}("0"))"#,
+                        tchr_of("55299")
+                    ),
+                    r#"\dv{SortString{}}("seen")"#,
+                    "g",
+                ),
+                attempt_equation(
+                    "SortString",
+                    "tchr{}(I:SortInt{})",
+                    &tchr_at("55299"),
+                    r#"rd{}(read{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))"#,
+                    "t",
+                ),
+                attempt_equation(
+                    "SortString",
+                    "tchr{}(I:SortInt{})",
+                    &tchr_at("55297"),
+                    &a,
+                    "a",
+                ),
+            ]
+            .join("\n");
+            let definition = attempt_definition(&equations);
+            let (result, _, _) = run_attempt(&definition, &tchr_of("55297"), b"");
+            assert_ne!(
+                result,
+                term(&definition, r#"\dv{SortString{}}("seen")"#),
+                "{a}"
+            );
+            result
+        });
+        assert_eq!(results[0], results[1]);
+    }
+
+    /// A failed evaluation that read standard input is not reused once the console has moved on:
+    /// its attempts read input that a later evaluation reads differently. `F = tchr(55299)` is
+    /// `g` of one byte read, with `g("x") = F ++ ""` (no value: `F` is open) and `g("y") = "v"`;
+    /// `A = tchr(55297)` is `F ++ (read ++ F)` on the input `"xy"`. The first `F` reads `"x"` and
+    /// fails, its read undone; the read in `A` takes `"x"`; the second `F` reads `"y"` and is
+    /// `"v"`, so `A` is `F ++ "xv"`. Both evaluations of `F` are made by the one simplification,
+    /// under the same options, solver and assumptions, so only the console's checks tell them
+    /// apart: the test fails when the console position is not compared, or when a console hook
+    /// is not noted as read. (Moved from `cli.rs`, where `krun` now refuses the text at the whole
+    /// text, as for [`a_failed_unspecified_attempt_undoes_its_console_effects`].)
+    #[test]
+    fn a_failed_evaluation_that_read_stdin_is_not_reused_after_the_console_moved_on() {
+        let read = r#"rd{}(read{}(\dv{SortInt{}}("0"), \dv{SortInt{}}("1")))"#;
+        let f = tchr_of("55299");
+        let is = |value: &str| {
+            format!(r#"eqString{{}}(Z:SortString{{}}, \dv{{SortString{{}}}}("{value}"))"#)
+        };
+        let equations = [
+            attempt_equation(
+                "SortString",
+                "g{}(Z:SortString{})",
+                &is("x"),
+                &format!(r#"concatString{{}}({f}, \dv{{SortString{{}}}}(""))"#),
+                "g-x",
+            ),
+            attempt_equation(
+                "SortString",
+                "g{}(Z:SortString{})",
+                &is("y"),
+                r#"\dv{SortString{}}("v")"#,
+                "g-y",
+            ),
+            attempt_equation(
+                "SortString",
+                "tchr{}(I:SortInt{})",
+                &tchr_at("55299"),
+                &format!("g{{}}({read})"),
+                "f",
+            ),
+            attempt_equation(
+                "SortString",
+                "tchr{}(I:SortInt{})",
+                &tchr_at("55297"),
+                &format!("concatString{{}}({f}, concatString{{}}({read}, {f}))"),
+                "a",
+            ),
+        ]
+        .join("\n");
+        let definition = attempt_definition(&equations);
+        let (result, _, _) = run_attempt(&definition, &tchr_of("55297"), b"xy");
+        assert_eq!(
+            result,
+            term(
+                &definition,
+                &format!(r#"concatString{{}}({f}, \dv{{SortString{{}}}}("xv"))"#)
+            )
+        );
+    }
+
     /// A value recorded under one solver is not reused under another, which may decide fewer of
     /// its conditions. `U = substr("abc", 4, 1)` is `"a"` if `g(3) > 0` (first priority), else
     /// `"v"`, with `g` given no equation: a solver that refutes every condition gives `"v"`; with
