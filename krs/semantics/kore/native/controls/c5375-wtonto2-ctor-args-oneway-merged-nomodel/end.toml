@@ -37,7 +37,9 @@ What this tells (WTONTO2). No apart fact parts d from the listed generator, so n
 check holds; the whole-text count's wtOnto (rule [wt-nojunk-count-onto]) lets d through as defined
 onto a (its one sentence is its one-value sentence at an element variable) and rebuilds d at each
 argument within a's carrier, giving the one element of C to two arguments, which t396's one-way fact
-denies.
+denies. Measured done({a}) on 4e499769c5's def, a value at a text with no model; rule
+[wtonto2-ctor-oneway-refused] (WTONTO2) refuses that pass, and kore.k answers
+KK-WTONTO-CTOR-APART-UNREAD (waived).
 '''
 
 [[end]]

@@ -33,7 +33,9 @@
 #   What this tells (WTONTO2). The whole-text check rule [wtonto2-nojunk-default-apart-term] reads a d
 #   whose element a written one-value sentence states, so it does not hold here; the whole-text count's
 #   wtOnto (rule [wt-nojunk-count-onto]) lets d through vacuously (no sentence applies d) and rebuilds d's
-#   value within a's carrier, which keeps nothing of t396's facts of d.
+#   value within a's carrier, which keeps nothing of t396's facts of d. Measured done({a}) on
+#   4e499769c5's def, a value at a text with no model; rule [wtonto2-ctor-oneway-refused] (WTONTO2)
+#   refuses that pass, and kore.k answers KK-WTONTO-CTOR-APART-UNREAD (waived).
 
 [inputs]
 DEF = { "$file" = "c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel.kore" }

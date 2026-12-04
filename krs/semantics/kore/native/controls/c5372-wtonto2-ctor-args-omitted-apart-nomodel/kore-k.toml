@@ -30,7 +30,9 @@
 #   nullary unlisted symbol only, so it does not hold here; the whole-text count's wtOnto (rule
 #   [wt-nojunk-count-onto]) lets d through as defined onto a (its one sentence is its one-value sentence
 #   at an element variable) and rebuilds d's values within a's carrier, which keeps d's written sentences
-#   and drops t396's apart fact.
+#   and drops t396's apart fact. Measured done({a}) on 4e499769c5's def, a value at a text with no
+#   model; rule [wtonto2-ctor-oneway-refused] (WTONTO2) refuses that pass, d carrying t396's facts, and
+#   kore.k answers KK-WTONTO-CTOR-APART-UNREAD (waived; mutation wtonto2-ctor-oneway-unread's killer).
 
 [inputs]
 DEF = { "$file" = "c5372-wtonto2-ctor-args-omitted-apart-nomodel.kore" }

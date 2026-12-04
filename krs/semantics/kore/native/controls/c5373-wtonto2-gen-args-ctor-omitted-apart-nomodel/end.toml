@@ -31,7 +31,9 @@ What this tells (WTONTO2). The whole-text check rule [wtonto2-nojunk-default-apa
 no-junk sentence of nullary generators only, so it does not hold here; the whole-text count's wtOnto
 (rule [wt-nojunk-count-onto]) lets d through as defined onto a and g (its one sentence is its
 one-value sentence) and rebuilds d's value within their carrier, which keeps d's written sentence and
-drops t396's apart facts.
+drops t396's apart facts. Measured done({a}) on 4e499769c5's def, a value at a text with no model;
+rule [wtonto2-ctor-oneway-refused] (WTONTO2) refuses that pass, and kore.k answers
+KK-WTONTO-CTOR-APART-UNREAD (waived).
 '''
 
 [[end]]

@@ -28,7 +28,9 @@
 #   What this tells (WTONTO2). Neither d is apart from the listed generator, so no whole-text no-junk check
 #   holds; the whole-text count's wtOnto (rule [wt-nojunk-count-onto]) lets each d through as defined onto
 #   a (its one sentence is its one-value sentence) and rebuilds each within a's carrier, one d at a time,
-#   which drops t396's apart fact of the two.
+#   which drops t396's apart fact of the two. Measured done({a}) on 4e499769c5's def, a value at a text
+#   with no model; rule [wtonto2-ctor-oneway-refused] (WTONTO2) refuses that pass, and kore.k answers
+#   KK-WTONTO-CTOR-APART-UNREAD (waived).
 
 [inputs]
 DEF = { "$file" = "c5376-wtonto2-two-ctors-omitted-one-gen-nomodel.kore" }
