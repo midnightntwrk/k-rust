@@ -9007,6 +9007,7 @@ fn exp_rule(label: &str, left: &str, right: &str) -> String {
 ///   same pairs below `go`: never stuck reading nothing, never stepped. A rule left out by the
 ///   index's head filtering without the row asked would leave the default run stuck reading
 ///   nothing.
+///
 /// A negative control only: it shows no silent decision, and no site asking. At `g(c())` on the
 /// bare family (main 16cdd73343) the matcher defers, the unifier keeps a constraint, `==K` leaves
 /// the application and the run ends `Indeterminate` (no solver), none recording the reading or
