@@ -3558,6 +3558,21 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
                 !matches!(answer, DirectAnswer::NoModel { .. }),
                 "{context} in {mode:?}: {answer:?}"
             );
+            // Moved (FREEGEN-3b, Layer 1): capGas is an overload member, out of t396 (4)'s
+            // clash (its last bullets), so its terms are not kept apart in every model and
+            // Gas's no-junk point is open (nojunk-unfree), which a strict run does not take:
+            // the strict run now stops there (a refusal, sound) instead of keeping capN(z).
+            if context.starts_with("c1810") && matches!(mode, ReadingModeArg::Strict) {
+                match &answer {
+                    DirectAnswer::Unsupported { cause, .. } => assert!(
+                        cause.contains("constructor-attribute-meaning")
+                            && cause.contains("nojunk-unfree"),
+                        "{context} in {mode:?}: {cause}"
+                    ),
+                    other => panic!("{context} in {mode:?}: {other:?}"),
+                }
+                continue;
+            }
             let unrefused =
                 direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
                     .unwrap();
@@ -8837,19 +8852,17 @@ fn an_equation_overlap_through_an_equated_argument_refuses() {
         UndecidedForm::EquationArgumentEquated,
         tickets::EQ_ARG_EQUATED,
     );
+    // Moved (FREEGEN-3b): `a() = b()` is a function-value equation (`a` a function heads it),
+    // which equates no constructor terms (t396 (4); k-rust-a8's ruling 1), so Layer 1 keeps `b`
+    // apart and the tie class, which reads Layer 1, no longer holds it. The equation applying
+    // `a` is still found and the text still refuses.
     let found = found(&inputs.0, &inputs.2);
     assert_eq!(
         found.iter().map(|found| found.form).collect::<Vec<_>>(),
-        [
-            UndecidedForm::EquationArgumentEquated,
-            UndecidedForm::EquationArgumentEquated
-        ],
+        [UndecidedForm::EquationArgumentEquated],
         "{found:?}"
     );
-    assert!(
-        found[0].sentence.contains("applies Lbla") && found[1].sentence.contains("applies Lblb"),
-        "{found:?}"
-    );
+    assert!(found[0].sentence.contains("applies Lbla"), "{found:?}");
 }
 
 /// Contrasts of [`an_equation_overlap_through_an_equated_argument_refuses`]: `a` a free
