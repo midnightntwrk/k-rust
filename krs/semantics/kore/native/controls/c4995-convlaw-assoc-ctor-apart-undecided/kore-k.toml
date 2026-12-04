@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4995-convlaw-assoc-ctor-apart-undecided.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4995-convlaw-assoc-ctor-apart-undecided.kore): one sort S; nullary
+#   d and z (:4, :5) and c : S, S -> S (:7), each carrying constructor{}() and functional{}(), c also
+#   assoc{}(); the one-value sentence of d, z and every c-term (:9-:11); no associativity axiom, and no
+#   no-confusion or no-junk sentence, is written; r = d => z (:13). The start is c(d, d).
+#   What assoc{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on
+#   the attribute alone, at c : S, S -> S, adds c(c(K1, K2), K3) = c(K1, c(K2, K3)), a sentence of the
+#   theory, no claim, whose left side c heads. Its two sides are c-terms; it relates c to no other
+#   symbol.
+#   The step at c(d, d). c(d, d) and d are one element each (:9, :11). r applies at c(d, d) exactly
+#   where that element is d's (kk:t02-step-successors [ruling.kore] (1), (2)), so the end turns on
+#   whether c's terms and d share an element, which no written sentence states. Both carry
+#   constructor{}(): it is kk:t396-ctor-attribute-alone's point.
+#   The default end. Under t396's default constructors-unless-equated the attribute states neither of
+#   c's facts where a sentence of the theory heads an equation with c, written or added by a
+#   convention; (5)'s law is such a sentence, as the unit law is (kk:t100-ctor-unit [ruling.kore] (2)),
+#   so the sentences alone say whether c's terms share an element with d's (k-rust-a8's ruling of
+#   2026-12-04, CONVLAW: an assoc constructor against another constructor is undecided under the
+#   default). They do not. In the model {d, z} with c(x, y) = x, c is associative, d and z are apart,
+#   every element is d's or z's (no junk, and every element the value of a finite term of the
+#   generators: kk:t710-ctor-terms-finite's generated), and c(d, d) is d, which steps to z. In the free
+#   semigroup over {d, z} (the words of length one or more, c concatenation) the law and the same facts
+#   hold, and c(d, d), the word dd, is not d: no rule applies and it is final. z is apart from d (both
+#   constructors that head no equation, t396's default), so z is final, with no cut. So the theory is
+#   fixed and does not decide whether c(d, d)'s element is d's: kk:t423-unstated-fact-conditional-end
+#   (6)(ii)'s kind, whose end (5) is one conditioned list (../SCHEMA.md 2.3, W1 and W2): where c(d, d)
+#   shares no element with d, c(d, d) cut by d is final; where it is d's element (W2's predicate), it
+#   steps to z, final. These two finals are the end in every model of the default.
+#   Main's answer before CONVLAW: kore.k's criterion (equatedOf) counted the unit law and written
+#   equations only, so c, heading no written equation, was read apart from d and one way, r did not
+#   apply, and the run answered the finals {c(d, d)}: a value valid only where c(d, d) is not d, which
+#   the stepping model above refutes under the default (rule [t406-conv-law-equated] now counts the law).
+#   The strict end. Under stated-laws-only the law's sides are two c-terms, equatedPair(c, c): it
+#   withholds c's one way only, c stays apart from d, and the end is the finals {c(d, d)}. Under
+#   constructors-for-sort (and no-confusion) c is one way and apart from d whatever sentences stand:
+#   c(c(d, d), z) = c(d, c(d, z)), both sides one element, so by c's one way c(d, d) meets d, which the
+#   apart fact denies, and the theory has no model. The three readings give three ends, so the strict end
+#   is open on t396. Every symbol carries functional{}() beside its written one-value sentence, so its
+#   one value holds under kk:t397-functional-attribute-alone's default whatever kk:t400-ctor-functional
+#   reads, and under t400's default whatever t397 reads: neither point alone moves the end.
+
+[inputs]
+DEF = { "$file" = "c4995-convlaw-assoc-ctor-apart-undecided.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4995-CONVLAW-ASSOC-CTOR-APART-UNDECIDED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblz\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
