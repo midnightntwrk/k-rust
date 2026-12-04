@@ -77,7 +77,7 @@ use std::{path::Path, sync::OnceLock};
 /// what a result record holds. It lives here so the identity can name it; kink-flow re-exports it
 /// as `results::RESULT_SCHEMA_VERSION`. Bump it whenever kink-flow changes what counts as a
 /// comparable result or what a record holds. Its history is in git.
-pub const RESULT_SCHEMA_VERSION: &str = "kink-flow/result/v29";
+pub const RESULT_SCHEMA_VERSION: &str = "kink-flow/result/v30";
 
 /// One component of [`KINK_IDENTITY`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

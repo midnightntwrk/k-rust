@@ -632,6 +632,12 @@ pub struct RunCoverage {
     /// rewrite rules, by `UNIQUE_ID`, that some path committed to as consecutive steps, each in
     /// step order (k-rust `coverage.windows`); `None` when the run did not ask.
     pub windows: Option<Vec<Vec<String>>>,
+    /// The equation edges of the run (k-rust `coverage.equationEdges`): each pair `(parent,
+    /// child)` of equations, by `UNIQUE_ID`, where the run reported `child` applied while it
+    /// evaluated the `requires` or the right-hand side of an instance of `parent`, each once.
+    /// Every run that collects coverage reports them, whatever its depth; empty where it holds
+    /// none. Defined by the reports the run made, so it can miss an edge and never invents one.
+    pub equation_edges: BTreeSet<(String, String)>,
 }
 
 impl RunCoverage {
@@ -652,6 +658,11 @@ impl RunCoverage {
             bindings: output.bindings,
             depth: depth.unwrap_or(NonZeroUsize::MIN),
             windows: depth.and(output.windows),
+            equation_edges: output
+                .equation_edges
+                .into_iter()
+                .map(|edge| (edge.parent, edge.child))
+                .collect(),
         }
     }
 }
@@ -806,6 +817,20 @@ impl RunFacts {
 /// `contradicted-claim` exclusion; every other record is one.
 pub fn contradicts_a_claim(records: &[ContradictedClaimOutput<Pattern>]) -> bool {
     records.iter().any(|record| !record.withheld_claim)
+}
+
+/// Whether a backend diagnostic bears on the leaf or match it is on: every one does but a
+/// withheld claim's contradicted record ([`contradicts_a_claim`]), which k-rust also lists on the
+/// leaf whose path observed it. No step of the path rests on that claim, so the leaf's state is
+/// the normal form and its conditions are decided as if the record were absent; the record is a
+/// specification diagnostic of the run, never a reason to leave the leaf undecided.
+pub fn bears_on_its_leaf(diagnostic: &BackendDiagnosticOutput<Pattern>) -> bool {
+    !matches!(diagnostic, BackendDiagnosticOutput::ContradictedClaim(record) if record.withheld_claim)
+}
+
+/// Whether any of `diagnostics` bears on its leaf ([`bears_on_its_leaf`]).
+pub fn any_bearing(diagnostics: &[BackendDiagnosticOutput<Pattern>]) -> bool {
+    diagnostics.iter().any(bears_on_its_leaf)
 }
 
 /// One execution leaf with its typed halt class, diagnostics, adapted branch, and state

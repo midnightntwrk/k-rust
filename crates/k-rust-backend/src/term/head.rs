@@ -1061,9 +1061,12 @@ impl HeadClash {
 
     /// A clash between applications of two productions of one overload family whose lifts,
     /// each through a written overload axiom, are applications of one production a written
-    /// sentence states one way, at a pair of arguments that kk:t401-inj-ctor-distinct (1) or
-    /// (2) holds apart: written sentences and a settled convention alone, so the clash holds in
-    /// every reading (k-rust-a8's ruling Q-O2 of 2026-12-04).
+    /// sentence states one way, at a pair of arguments that is apart (the matcher's
+    /// `written_lifts_apart`). By a settled kk:t401-inj-ctor-distinct (1) or (2), a written
+    /// no-confusion sentence, or two free constructors no sentence equates, the clash holds in
+    /// every reading. Where the pair is apart only by kk:t396's `constructors-unless-equated`,
+    /// the matcher holds the clash back on that reading (k-rust-a8's rulings Q-O2 and Q-O3 of
+    /// 2026-12-04).
     #[must_use]
     pub(crate) fn written_lifts(left: Term, right: Term) -> Self {
         Self { left, right }

@@ -5578,9 +5578,11 @@ fn apply_ceil_theory(
     let Predicate::Ceil(term) = predicate else {
         return Ok(None);
     };
-    // A power whose ceil equations are k-rust's own alone, at an exponent that may be negative:
-    // its `\ceil` is what every reading gives, whose open part the deferred atom's arm decides
-    // with the path condition (`definedness::power_domain_in_every_reading`, `defined_arm`).
+    // A symbolic power whose ceil equations are k-rust's own alone, at an exponent that may be
+    // negative: its `\ceil` is what every reading gives, whose open part the deferred atom's arm
+    // decides with the path condition (`definedness::power_domain_in_every_reading`,
+    // `defined_arm`). A ground power goes on to the ceil equations, read where the scope takes
+    // the point's reading (`builtin::ceil_equation_may_state`), as `open_region` leaves it.
     if let Some(domain) = crate::definedness::power_domain_in_every_reading(definition, term) {
         return Ok(Some(Predicate::And(domain.into())));
     }
