@@ -5016,6 +5016,10 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING,
         OpenPoint::FLOAT_ROOT_NAN_OPERAND,
         OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ARITH_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ARITH_INFINITE_DIVISOR,
+        OpenPoint::FLOAT_ZERO_TIMES_INFINITY,
+        OpenPoint::FLOAT_ARITH_INDETERMINATE,
         OpenPoint::ATAN2_ARGUMENT_ORDER,
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
@@ -8858,7 +8862,7 @@ mod tests {
     /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
     /// result without asking the row). Moved: `Infinityf *Float 0.0f` was IEEE 754's NaN token,
     /// a datum no sentence names (kk:t849's float-zero-times-infinity states only some NaN of
-    /// the format); it is withheld now (`float::tests`, FLOATROWS-4 item 0).
+    /// the format); it is that row's NaN now, the application kept (`float::tests`, FLOATINF).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
         {
