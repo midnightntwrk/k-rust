@@ -392,15 +392,7 @@ impl Selectors {
         effects: &std::collections::BTreeSet<String>,
         candidates: &InverseCandidates<'_>,
     ) -> Option<Selector> {
-        // A domain row carrying `simplification` at the (unhooked, below) projection is a ceil
-        // claim: no sentence of the theory, and withheld at every site unless proved
-        // (`definedness::ceil_claim_gate`, a8 Q-M3; the validator proves only `\top` claims, so
-        // never this `\exists` row). Set aside before any of it is read, so no contract, and no
-        // definedness decided from one (`selector_domain`), rests on a withheld claim.
-        if crate::definedness::ceil_claim_gate(definition, domain_rule).withheld()
-            || !plain(domain_rule)
-            || !domain_rule.requires.is_empty()
-        {
+        if !plain(domain_rule) || !domain_rule.requires.is_empty() {
             return None;
         }
         let TermKind::Application {
@@ -453,6 +445,17 @@ impl Selectors {
         let [Predicate::Exists(value, image)] = predicates.as_slice() else {
             return None;
         };
+        // A domain row carrying `simplification` at the (unhooked, above) projection is a ceil
+        // claim: no sentence of the theory, and withheld at every site unless proved
+        // (`definedness::ceil_claim_gate`, a8 Q-M3). Set aside before its image and embedding
+        // are read, so no contract, and no definedness decided from one (`selector_domain`),
+        // rests on a withheld claim. Asked only once the row has the `\exists` shape: the
+        // validator proves only `\top` claims and declines this one at its shape, before any walk.
+        // A walk here, inside the selector catalog's one-time initialization, could reach
+        // `selector_domain` and so this catalog again.
+        if crate::definedness::ceil_claim_gate(definition, domain_rule).withheld() {
+            return None;
+        }
         let Predicate::Equals(image_input, embedding) = image.as_ref() else {
             return None;
         };

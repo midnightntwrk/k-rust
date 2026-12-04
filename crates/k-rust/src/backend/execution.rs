@@ -278,9 +278,9 @@ pub const NO_MODEL_EXIT: u8 = 3;
 pub const POSSIBLY_NO_MODEL_EXIT: u8 = 4;
 
 /// The process status of a `krun` or `kore-exec` run whose answer is "a ceil lemma is
-/// contradicted" ([`NoModelAnswer::ContradictedCeilLemma`]): distinct from [`NO_MODEL_EXIT`] and
-/// [`POSSIBLY_NO_MODEL_EXIT`], since it says nothing of whether the definition has a model, and
-/// from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
+/// contradicted" ([`NoModelAnswer::ContradictedCeilLemma`]): distinct from [`POSSIBLY_NO_MODEL_EXIT`],
+/// and for now from [`NO_MODEL_EXIT`] too, though on its one live path it means the same (below),
+/// and from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
 /// together with an empty standard output and the `error: contradicted ceil lemma` line.
 ///
 /// Its one live path is a ceil axiom, a ceil sentence without `simplification` (a claim carrying
