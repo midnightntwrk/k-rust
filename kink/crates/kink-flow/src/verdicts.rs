@@ -699,10 +699,14 @@ fn coverage(text: &mut String, document: &Value) {
         if let Some(factor) = settings["work_factor"].as_u64() {
             line(text, "work_factor", &factor.to_string());
         }
-        // A deep family's own depth and scope, where the manifest sets one apart: they decide
-        // its universe, so a lock names them.
-        for (family, value) in settings["families"].as_object().into_iter().flatten() {
-            let scope = value["scope"]
+        // Each deep family the document computed: its depth and scope decide its universe, and
+        // its bound which open items its `open` lists, so a lock names all three.
+        for family in ["rule_windows", "syntax_paths"] {
+            let value = &document["families"][family];
+            if !value.is_object() {
+                continue;
+            }
+            let scope = settings["families"][family]["scope"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -713,7 +717,14 @@ fn coverage(text: &mut String, document: &Value) {
             line(
                 text,
                 family,
-                &format!("{{ depth = {}, scope = [{scope}] }}", value["depth"]),
+                &match value["listing"]["max"].as_u64() {
+                    Some(max) => format!(
+                        "{{ depth = {}, max_obligations = {max}, scope = [{scope}] }}",
+                        value["depth"]
+                    ),
+                    // A family whose definition could not be read lists nothing.
+                    None => format!("{{ depth = {}, scope = [{scope}] }}", value["depth"]),
+                },
             );
         }
     }

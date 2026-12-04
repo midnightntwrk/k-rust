@@ -348,10 +348,14 @@ mod kink_tier {
             .iter()
             .filter(|item| item["status"] == "waived")
             .count();
-        assert_eq!(family["counts"]["waived"], waived, "{family:#}");
+        // Counted over the whole universe: the listed waived items and the unlisted ones.
+        assert!(
+            family["counts"]["waived"].as_u64().unwrap() >= waived as u64,
+            "{family:#}"
+        );
         assert_eq!(
             document["summary"]["per_family"]["syntax_paths"]["waived"],
-            waived
+            family["counts"]["waived"]
         );
     }
 

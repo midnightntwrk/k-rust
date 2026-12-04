@@ -80,6 +80,11 @@ impl Universe {
         })
     }
 
+    /// The number of roots: the productions the family's scope selects.
+    pub(super) fn roots(&self) -> usize {
+        self.roots.len()
+    }
+
     /// Whether `path` is a path of the universe of depth `depth`: of length `2..=depth`, at a
     /// root, each production one that may stand at the argument position before it of the one
     /// before.
@@ -201,6 +206,7 @@ pub(super) fn family(
     rules: &[Value],
     syntax: &[Value],
     named: &BTreeSet<Path>,
+    parts: &super::windows::Parts,
     max: u64,
 ) -> Value {
     let counted = rules
@@ -357,10 +363,85 @@ pub(super) fn family(
             json!({"symbols": symbols, "positions": positions, "covered_by": lists[0]})
         })
         .collect::<Vec<_>>();
+    // The paths a waived part waives, over the whole universe: an instance records a path only
+    // with each of its prefixes, so a path is waived by a part when it starts at a production a
+    // waiver names that no step reached, or has as a prefix a path a waiver names that no program
+    // covers. Each such part waives its extensions, counted from the walks from its last symbol;
+    // a part with a waived part of its own is counted with that one, and the covered paths are
+    // taken out, since no waiver waives them.
+    let mut part_ids = Vec::new();
+    let mut patterns = Vec::<Path>::new();
+    for (id, symbol) in &parts.productions {
+        if universe.roots.contains(symbol) && !reached.contains(symbol.as_str()) {
+            part_ids.push(id.clone());
+            patterns.push((vec![symbol.clone()], Vec::new()));
+        }
+    }
+    for (id, path) in &parts.paths {
+        if universe.holds(path, depth) && !covered(path) {
+            part_ids.push(id.clone());
+            patterns.push(path.clone());
+        }
+    }
+    let prefixed = |path: &Path, pattern: &Path, proper: bool| {
+        pattern.0.len() <= path.0.len()
+            && (!proper || pattern.0.len() < path.0.len())
+            && path.0[..pattern.0.len()] == pattern.0[..]
+            && path.1[..pattern.1.len()] == pattern.1[..]
+    };
+    let nodes = universe.order.iter().collect::<Vec<_>>();
+    let from = super::windows::walks_from(
+        &nodes,
+        |symbol: &String| {
+            universe
+                .graph
+                .arguments(symbol)
+                .iter()
+                .flat_map(|successors| {
+                    universe
+                        .order
+                        .iter()
+                        .filter(|next| successors.contains(*next))
+                })
+                .collect()
+        },
+        depth,
+    );
+    let mut waived_by_length = vec![0_u64; depth.saturating_sub(1)];
+    for pattern in &patterns {
+        if patterns.iter().any(|other| prefixed(pattern, other, true)) {
+            continue;
+        }
+        let last = pattern.0.last().expect("a part has a symbol");
+        for length in pattern.0.len().max(2)..=depth {
+            let extensions = from
+                .get(length - pattern.0.len())
+                .and_then(|walks| walks.get(last))
+                .copied()
+                .unwrap_or(0);
+            let count = &mut waived_by_length[length - 2];
+            *count = count.saturating_add(extensions);
+        }
+    }
+    for path in taken
+        .iter()
+        .filter(|(path, lists)| !lists[0].is_empty() && universe.holds(path, depth))
+        .map(|(path, _)| path)
+    {
+        if patterns
+            .iter()
+            .any(|pattern| prefixed(path, pattern, false))
+            && let Some(count) = waived_by_length.get_mut(path.0.len() - 2)
+        {
+            *count = count.saturating_sub(1);
+        }
+    }
     let (by_length, saturated) = super::windows::universe_counts(&universe.by_length);
     json!({
         "tier": 1,
         "depth": depth,
+        "waived_parts": part_ids,
+        "waived_by_length": super::windows::length_counts(&waived_by_length),
         "productions": universe.order.len(),
         "roots": universe.roots.len(),
         "edges": universe.graph.edges(),

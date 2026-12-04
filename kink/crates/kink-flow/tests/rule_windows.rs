@@ -357,9 +357,13 @@ mod kink_tier {
     #[test]
     #[ignore = "kink"]
     fn a_listing_above_max_obligations_is_measured_with_a_warning() {
+        // A waived rule no program fires waives the windows that contain it, counted over the
+        // whole universe whatever the bound.
+        const LONE: &str = "\n[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:WIN.lone\"\n\
+                            cites = \"the fixture\"\nreason = \"no program holds lone\"\n";
         let manifest = corpus(
             "bounded",
-            "[coverage]\ndepth = 2\nmax_obligations = 5\n",
+            &format!("[coverage]\ndepth = 2\nmax_obligations = 5\n{LONE}"),
             &[("diamond", "start()")],
         );
         let (document, status) = run(&manifest, &CoverageOptions::default());
@@ -377,7 +381,7 @@ mod kink_tier {
         // frontier window listed.
         let unbounded = corpus(
             "unbounded",
-            "[coverage]\ndepth = 2\n",
+            &format!("[coverage]\ndepth = 2\n{LONE}"),
             &[("diamond", "start()")],
         );
         let (whole, whole_status) = run(&unbounded, &CoverageOptions::default());
@@ -386,7 +390,17 @@ mod kink_tier {
         for key in ["obligations", "covered", "measure"] {
             assert_eq!(family[key], all[key], "{key}: {family:#}");
         }
-        assert_eq!(family["counts"]["frontier"], all["counts"]["frontier"]);
+        let counts = |family: &Value| {
+            let mut counts = family["counts"].clone();
+            counts.as_object_mut().unwrap().remove("unlisted_frontier");
+            counts
+        };
+        assert_eq!(counts(family), counts(all), "{family:#}");
+        assert!(
+            family["counts"]["waived"].as_u64().unwrap() > 0,
+            "{family:#}"
+        );
+        assert_eq!(document["summary"], whole["summary"]);
         assert_eq!(all["counts"]["unlisted_frontier"], 0, "{all:#}");
         assert_eq!(
             all["items"].as_array().unwrap().len(),
@@ -444,7 +458,9 @@ mod kink_tier {
         );
         let verdicts = kink_flow::verdicts::verdicts(&document).unwrap();
         assert!(
-            verdicts.contains("rule_windows = { depth = 2, scope = [\"label:a?\"] }"),
+            verdicts.contains(
+                "rule_windows = { depth = 2, max_obligations = 100000, scope = [\"label:a?\"] }"
+            ),
             "{verdicts}"
         );
     }
@@ -540,10 +556,14 @@ mod kink_tier {
             .iter()
             .filter(|item| item["status"] == "waived")
             .count();
-        assert_eq!(family["counts"]["waived"], waived_items, "{family:#}");
+        // Counted over the whole universe: the listed waived items and the unlisted ones.
+        assert!(
+            family["counts"]["waived"].as_u64().unwrap() >= waived_items as u64,
+            "{family:#}"
+        );
         assert_eq!(
             document["summary"]["per_family"]["rule_windows"]["waived"],
-            waived_items
+            family["counts"]["waived"]
         );
         // The verdicts rendering lists them as waived, not open.
         let verdicts = kink_flow::verdicts::verdicts(&document).unwrap();

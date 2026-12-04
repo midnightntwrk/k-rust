@@ -82,6 +82,11 @@ impl Universe {
         })
     }
 
+    /// The number of roots: the rules the family's scope selects.
+    pub(super) fn roots(&self) -> usize {
+        self.roots.len()
+    }
+
     /// The edges between nodes.
     fn edges(&self) -> usize {
         self.nodes
@@ -94,6 +99,71 @@ impl Universe {
                     .count()
             })
             .sum()
+    }
+
+    /// The number of windows of each length `2..=depth` that contain some window of `patterns`
+    /// (each a rule, or a window, as consecutive rules), saturating: every window of the universe
+    /// less those that avoid every pattern, counted by walking the graph with, at each node, the
+    /// longest end of the walk that begins a pattern (the patterns' automaton), so in time linear
+    /// in the depth, the edges and the patterns' length, whatever the number of windows.
+    fn containing_by_length(&self, depth: usize, patterns: &[Vec<SentenceRef>]) -> Vec<u64> {
+        if patterns.is_empty() {
+            return vec![0; depth.saturating_sub(1)];
+        }
+        // The automaton's states: every proper beginning of a pattern, the empty one first.
+        let mut states = vec![Vec::<SentenceRef>::new()];
+        for pattern in patterns {
+            for end in 1..pattern.len() {
+                if !states.iter().any(|state| state[..] == pattern[..end]) {
+                    states.push(pattern[..end].to_vec());
+                }
+            }
+        }
+        let in_patterns = patterns.iter().flatten().collect::<BTreeSet<_>>();
+        // The state after `node`, or `None` where the walk now ends with a pattern.
+        let step = |state: usize, node: &SentenceRef| -> Option<usize> {
+            if !in_patterns.contains(node) {
+                return Some(0);
+            }
+            let mut walk = states[state].clone();
+            walk.push(node.clone());
+            if patterns.iter().any(|pattern| walk.ends_with(pattern)) {
+                return None;
+            }
+            (0..=walk.len())
+                .find_map(|cut| states.iter().position(|state| state[..] == walk[cut..]))
+        };
+        let mut level = BTreeMap::<(&SentenceRef, usize), u64>::new();
+        for root in &self.roots {
+            if let Some(state) = step(0, root) {
+                let count = level.entry((root, state)).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
+        let mut by_length = Vec::new();
+        for index in 0..depth.saturating_sub(1) {
+            let mut next = BTreeMap::<(&SentenceRef, usize), u64>::new();
+            for ((node, state), walks) in &level {
+                for successor in self
+                    .graph
+                    .successors(node)
+                    .iter()
+                    .filter(|next| self.nodes.contains(*next))
+                {
+                    if let Some(state) = step(*state, successor) {
+                        let count = next.entry((successor, state)).or_default();
+                        *count = count.saturating_add(*walks);
+                    }
+                }
+            }
+            let avoiding = next
+                .values()
+                .fold(0_u64, |sum, walks| sum.saturating_add(*walks));
+            let total = self.by_length.get(index).copied().unwrap_or(0);
+            by_length.push(total.saturating_sub(avoiding));
+            level = next;
+        }
+        by_length
     }
 
     /// Whether `window` is a window of the universe of depth `depth`: of length `2..=depth`, at a
@@ -169,30 +239,56 @@ pub(super) fn walks_by_length<'n, N: Ord>(
     root: impl Fn(&N) -> bool,
     depth: usize,
 ) -> Vec<u64> {
-    // The walks of `k` nodes from each node, for k = 1, 2, ...
-    let mut from = nodes
+    walks_from(nodes, successors, depth)
         .iter()
-        .map(|node| (*node, 1_u64))
-        .collect::<BTreeMap<_, _>>();
-    let mut by_length = Vec::new();
+        .skip(1)
+        .map(|from| {
+            from.iter()
+                .filter(|(node, _)| root(node))
+                .fold(0_u64, |sum, (_, walks)| sum.saturating_add(*walks))
+        })
+        .collect()
+}
+
+/// Per node, the number of walks of `k` nodes that start at it, for `k` = 1 to `depth` (index
+/// `k - 1`), saturating, the edges being those `successors` gives (each once per edge).
+pub(super) fn walks_from<'n, N: Ord>(
+    nodes: &[&'n N],
+    successors: impl Fn(&N) -> Vec<&'n N>,
+    depth: usize,
+) -> Vec<BTreeMap<&'n N, u64>> {
+    let mut from = vec![
+        nodes
+            .iter()
+            .map(|node| (*node, 1_u64))
+            .collect::<BTreeMap<_, _>>(),
+    ];
     for _ in 2..=depth {
-        from = nodes
+        let last = from.last().expect("walks of one node");
+        let next = nodes
             .iter()
             .map(|node| {
                 let walks = successors(node)
                     .into_iter()
-                    .filter_map(|next| from.get(next))
+                    .filter_map(|next| last.get(next))
                     .fold(0_u64, |sum, walks| sum.saturating_add(*walks));
                 (*node, walks)
             })
             .collect();
-        by_length.push(
-            from.iter()
-                .filter(|(node, _)| root(node))
-                .fold(0_u64, |sum, (_, walks)| sum.saturating_add(*walks)),
-        );
+        from.push(next);
     }
-    by_length
+    from
+}
+
+/// A deep family's `waived_by_length` member (`{"2": n, ...}`), from its counts by length from 2.
+pub(super) fn length_counts(by_length: &[u64]) -> Value {
+    Value::Object(
+        by_length
+            .iter()
+            .enumerate()
+            .map(|(index, count)| ((index + 2).to_string(), json!(count)))
+            .collect(),
+    )
 }
 
 /// A deep family's `obligations_by_length` and `saturated` members: the universe's number of
@@ -208,6 +304,18 @@ pub(super) fn universe_counts(by_length: &[u64]) -> (Value, bool) {
         .iter()
         .fold(0_u64, |sum, count| sum.saturating_add(*count));
     (Value::Object(counts), total == u64::MAX)
+}
+
+/// The parts a waiver names that can waive a deep family's items, each by the waiver's item id:
+/// for the rule windows, its rules and its windows; for the syntax paths, its productions (in
+/// `rules`'s place, by symbol) and its paths. Resolved from the waivers' items alone; whether a
+/// part is open is the family's to read.
+#[derive(Default)]
+pub(super) struct Parts {
+    pub(super) rules: Vec<(String, SentenceRef)>,
+    pub(super) windows: Vec<(String, Vec<SentenceRef>)>,
+    pub(super) productions: Vec<(String, String)>,
+    pub(super) paths: Vec<(String, super::paths::Path)>,
 }
 
 /// The value of a sentence a window item names: `{module, index}`.
@@ -244,6 +352,7 @@ pub(super) fn family(
     rules: &[Value],
     runner: &BaselineRunner<'_>,
     named: &BTreeSet<Vec<SentenceRef>>,
+    parts: &Parts,
     max: u64,
 ) -> Value {
     let order = rules
@@ -392,10 +501,44 @@ pub(super) fn family(
             })
         })
         .collect::<Vec<_>>();
+    // The windows a waived part waives, over the whole universe: those containing a rule a
+    // waiver names that did not fire, or a window a waiver names that no program covers, less the
+    // covered ones, which no waiver waives.
+    let mut part_ids = Vec::new();
+    let mut patterns = Vec::new();
+    for (id, at) in &parts.rules {
+        if universe.nodes.contains(at) && !fired.contains(at) {
+            part_ids.push(id.clone());
+            patterns.push(vec![at.clone()]);
+        }
+    }
+    for (id, window) in &parts.windows {
+        if universe.holds(window, depth) && !covered(window) {
+            part_ids.push(id.clone());
+            patterns.push(window.clone());
+        }
+    }
+    let mut waived_by_length = universe.containing_by_length(depth, &patterns);
+    for window in taken
+        .iter()
+        .filter(|(window, lists)| !lists[0].is_empty() && universe.holds(window, depth))
+        .map(|(window, _)| window)
+    {
+        let contains = patterns.iter().any(|pattern| {
+            window
+                .windows(pattern.len())
+                .any(|part| part == pattern.as_slice())
+        });
+        if contains && let Some(count) = waived_by_length.get_mut(window.len() - 2) {
+            *count = count.saturating_sub(1);
+        }
+    }
     let (by_length, saturated) = universe_counts(&universe.by_length);
     json!({
         "tier": 1,
         "depth": depth,
+        "waived_parts": part_ids,
+        "waived_by_length": length_counts(&waived_by_length),
         "nodes": universe.nodes.len(),
         "roots": universe.roots.len(),
         "edges": universe.edges(),
