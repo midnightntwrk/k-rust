@@ -7985,7 +7985,7 @@ module KORE-NATIVE
                        false))
        wclWrLaws(facts(Fu, Di, In, At, Sy), St, L, X)
   rule wclWrLaws(Fa, St, ListItem(_) L, X) => wclWrLaws(Fa, St, L, X) [owise]
-  rule wclConvAt(Sy, At, F, N) => convLawAt(Sy, At, F) andBool symHasNamed(At, F, N)
+  rule wclConvAt(Sy, At, F:KoreSymbolId, N:KoreId) => convLawAt(Sy, At, F) andBool symHasNamed(At, F, N)
   rule wclRead(_, .List, _, A) => A
   rule wclRead(Fa, ListItem(P:KorePattern) L, I, A) => wclRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
   rule wclRead(Fa, ListItem(wclOpen(F:KoreSymbolId)) L, I, wieAcc(Es, V))
