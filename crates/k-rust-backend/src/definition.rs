@@ -2373,8 +2373,11 @@ fn flatten_and<'p>(pattern: &'p kore::Pattern, output: &mut Vec<&'p kore::Patter
 }
 
 /// The addresses of the conjuncts of `premise` (the premise of an `\implies` on an axiom's
-/// spine) that only bind a variable: a membership `V \in W` of two distinct element variables, the
-/// first such of `V` among the premise's conjuncts. Below the axiom's `\forall` prefix both are
+/// spine) that only bind a variable: a membership `V \in W` of two distinct bare element
+/// variables (neither under any symbol), the first such of `V` among the premise's conjuncts
+/// (a8's answer (a) of 2026-12-05, OVLTOP-4d: it holds on the diagonal under every reading of
+/// kk:t407, binds `V` and asserts no pair; a symbol on either side and the membership is read
+/// as a pair). Below the axiom's `\forall` prefix both are
 /// universally quantified, and `V \in W` holds exactly where `V = W`, so
 /// `∀V W. (V \in W ∧ R) → Q` states what `∀W. (R → Q)[W/V]` states: the membership asserts
 /// nothing of its own, whatever `Q` is, and `R` and `Q` are read as they stand, a renaming of a
@@ -2382,8 +2385,7 @@ fn flatten_and<'p>(pattern: &'p kore::Pattern, output: &mut Vec<&'p kore::Patter
 /// reading them apart is over-unclean, the sound direction). A second membership of `V`, `V \in
 /// W2`, is `W \in W2` after the first is taken, and is read. Kompile writes such a binding for
 /// each variable argument of a function's equation (`X0 \in VarX`); read as a pair it is two
-/// variables at the argument's sort, whole-sort sides (OVLTOP-4d, a lane's addition: no ruling
-/// names it, it follows from what the sentence states).
+/// variables at the argument's sort, whole-sort sides.
 /// `bound` holds the variables an earlier premise of the same spine bound
 /// (`\implies(P1, \implies(P2, Q))` is `\implies(P1 ∧ P2, Q)`), and gains this premise's.
 fn variable_bindings<'p>(
@@ -3449,14 +3451,19 @@ struct UseHeads {
 ///   restriction (KCore's binding whitelist (d)), so no two of them speak of one argument;
 /// - each equation's arguments are nonempty at every valuation ([`surely_nonempty`]), so that
 ///   `f(args)` is one application wherever the premise holds;
-/// - (2) where a fact gives `f` one value at every argument (a total function, a written
-///   one-value sentence, or `functional{}()`, whose one value alone is kk:t397's reading), each
-///   equation's right side proper (kompile's `\top` conjuncts dropped) denotes exactly one
-///   element at every valuation by its form ([`one_element_by_form`]): `f(args) = t` with `t`
-///   empty or several elements contradicts that fact, so it is false and would force `\not P`.
-///   With no such fact, any `t` (KCore's rule: "with no one-value fact on f, any t"). Where
-///   `f`'s fact is `functional{}()` alone, its other reading gives it none, so the exemption
-///   holds in both and rests only on what `t`'s one element rests on.
+/// - (2) by the fact that gives `f` a value count at every argument (a8's answer (b) of
+///   2026-12-05, OVLTOP-4d), each equation's right side proper (kompile's `\top` conjuncts
+///   dropped) denotes, at every valuation by its form ([`elements_by_form`]):
+///   - exactly one element, where the fact is exactly one value (a total function, a written
+///     one-value sentence, or `functional{}()`, whose one value alone is kk:t397's reading):
+///     `f(args) = t` with `t` empty or several elements contradicts it, so it is false and would
+///     force `\not P`. Where `f`'s fact is `functional{}()` alone, its other reading gives it
+///     none, so the exemption holds in both and rests only on what `t`'s one element rests on;
+///   - at most one element, where the fact is at most one value (`function{}()`'s convention,
+///     kk:t244-eq-many-valued-no-functional): `t` of several elements contradicts it, while an
+///     empty `t` is a value `f` may have;
+///   - any `t` where no fact counts `f`'s values (KCore's rule: "with no one-value fact on f,
+///     any t"). Every head of `ranked` is a declared function, so this case is not met today.
 fn premise_exempt_heads<'a>(
     ranked: &BTreeSet<Name>,
     naming: &BTreeMap<Name, Vec<&kore::Pattern>>,
@@ -3465,8 +3472,14 @@ fn premise_exempt_heads<'a>(
 ) -> BTreeMap<Name, WrittenSelectedCount> {
     let mut heads = BTreeMap::new();
     'heads: for head in ranked {
-        let one_value = attributes(head).is_some_and(|symbol| {
-            symbol.exactly_one_value() || symbol.one_value_rests_on_functional_axiom()
+        let count = attributes(head).and_then(|symbol| {
+            if symbol.exactly_one_value() || symbol.one_value_rests_on_functional_axiom() {
+                Some(crate::term::OneValue::Exactly)
+            } else {
+                symbol
+                    .at_most_one_value()
+                    .then_some(crate::term::OneValue::AtMost)
+            }
         });
         let mut rests = WrittenSelectedCount::default();
         for &sentence in naming.get(head).into_iter().flatten() {
@@ -3499,10 +3512,10 @@ fn premise_exempt_heads<'a>(
             {
                 continue 'heads;
             }
-            if !one_value {
+            let Some(count) = count else {
                 continue;
-            }
-            let Some(found) = one_element_by_form(right, attributes) else {
+            };
+            let Some(found) = elements_by_form(right, count, attributes) else {
                 continue 'heads;
             };
             rests = rests.or(found);
@@ -3568,31 +3581,42 @@ fn one_value_form_head(pattern: &kore::Pattern) -> Option<&str> {
     }
 }
 
-/// Whether `pattern` denotes exactly one element at every valuation in every model by its form,
-/// and the readings of kk:t400 that rests on (`None` where it does not): an element variable, a
-/// domain value, an application over such arguments of a symbol whose attributes state at least
-/// one value under every reading ([`SymbolAttributes::exactly_one_value`]: a constructor, a total
-/// function, a written one-value sentence; not a partial function or a hooked partial one) and
-/// at most one ([`SymbolAttributes::at_most_one_value`]), the latter resting on kk:t400's
-/// reading at a constructor where it does
-/// ([`SymbolAttributes::one_value_rests_on_constructor_reading`]), and both on kk:t397's
+/// Whether `pattern` denotes `count` elements (exactly one, or at most one) at every valuation
+/// in every model by its form, and the readings of kk:t400 that rests on (`None` where it does
+/// not): an element variable, a domain value, at most one only `\bottom`, an application over
+/// such arguments of a symbol whose attributes state that count under every reading: for
+/// exactly one, at least one value ([`SymbolAttributes::exactly_one_value`]: a constructor, a
+/// total function, a written one-value sentence; not a partial function or a hooked partial
+/// one) and at most one ([`SymbolAttributes::at_most_one_value`]); for at most one, the latter
+/// alone (a partial function too, by `function{}()`'s convention, kk:t244), as the image of at
+/// most one argument under at most one value is at most one element. The at most one value
+/// rests on kk:t400's reading at a constructor where it does
+/// ([`SymbolAttributes::one_value_rests_on_constructor_reading`]), and the count on kk:t397's
 /// `functional-axiom` at a symbol written `functional{}()` alone; or an `\and` of one such
 /// pattern with `\top`s. Not `\or`, `\top` at a sort, `\exists`, or any other connective.
-fn one_element_by_form<'a>(
+fn elements_by_form<'a>(
     pattern: &kore::Pattern,
+    count: crate::term::OneValue,
     attributes: &dyn Fn(&str) -> Option<&'a SymbolAttributes>,
 ) -> Option<WrittenSelectedCount> {
+    use crate::term::OneValue;
     match pattern {
         kore::Pattern::Variable(variable) => {
             (variable.kind == kore::VariableKind::Element).then(WrittenSelectedCount::default)
         }
         kore::Pattern::DomainValue { .. } => Some(WrittenSelectedCount::default()),
+        kore::Pattern::Bottom { .. } if count == OneValue::AtMost => {
+            Some(WrittenSelectedCount::default())
+        }
         kore::Pattern::Application { symbol, arguments }
         | kore::Pattern::AssociativeApplication {
             symbol, arguments, ..
         } => {
             let symbol = attributes(&symbol.name)?;
-            let stated = symbol.exactly_one_value() && symbol.at_most_one_value();
+            let stated = match count {
+                OneValue::Exactly => symbol.exactly_one_value() && symbol.at_most_one_value(),
+                OneValue::AtMost => symbol.at_most_one_value(),
+            };
             // `functional{}()` alone: the one value is kk:t397's `functional-axiom`.
             let functional = symbol.one_value_rests_on_functional_axiom();
             if !(stated || functional) {
@@ -3611,7 +3635,7 @@ fn one_element_by_form<'a>(
                 ));
             }
             for argument in arguments {
-                rests = rests.or(one_element_by_form(argument, attributes)?);
+                rests = rests.or(elements_by_form(argument, count, attributes)?);
             }
             Some(rests)
         }
@@ -3620,7 +3644,7 @@ fn one_element_by_form<'a>(
             flatten_and(pattern, &mut operands);
             operands.retain(|operand| !matches!(operand, kore::Pattern::Top { .. }));
             match operands.as_slice() {
-                [operand] => one_element_by_form(operand, attributes),
+                [operand] => elements_by_form(operand, count, attributes),
                 _ => None,
             }
         }
