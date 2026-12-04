@@ -2280,7 +2280,8 @@ endmodule
 /// sort is not `SortKItem{}`), so it is no sentence of kk:t34-collection-values (2)(b) and is
 /// a sentence of the theory like any other (kk:t398-hooked-algebraic-attribute (1)) that krust
 /// does not decide: `krun` answers the undecided text (`UNDECIDED_TEXT_EXIT`) naming it, form
-/// hook-algebraic. The two texts differ in the element sort alone. (Moved: the `MInt{64}`
+/// hook-algebraic. The two texts differ in the element sort alone, and in the sorts that follow
+/// from it: `get`'s result and `done`'s second argument. (Moved: the `MInt{64}`
 /// element list ran and printed `done(2, 5p64, 7p64)`; the whole-text check now refuses at the
 /// unit sentence, and the run moved to the `KItem` element list.)
 #[test]
@@ -17785,6 +17786,37 @@ fn krun_leaves_float_arithmetic_over_two_formats_unevaluated() {
             "{extra:?}: {readings:?}"
         );
     }
+    // The contrast, which differs only in what the conditions apply to the quotient: `opq`, a
+    // partial function of the definition with no equation, whose definedness at the quotient
+    // nothing states. There the `false` state keeps `\ceil(opq(Q))` beside `\not(\equals(true,
+    // opq(Q)))`, and the third state, `pick` under `\not(\ceil(opq(Q)))`, is kept: so the
+    // comparison's definedness, not the quotient's, is what empties that state above.
+    let opaque = r#"
+module MIXED
+  imports DOMAINS
+  imports FLOAT
+  syntax Pgm ::= pick(Float, Float)
+  syntax Bool ::= opq(Float) [function]
+  configuration <k> $PGM:Pgm </k>
+  rule pick(X, Y) => true requires opq(X /Float Y)
+  rule pick(X, Y) => false requires notBool opq(X /Float Y)
+endmodule
+"#;
+    let output = krun_sorted_program(opaque, "MIXED", "Pgm", "pick(1.0f, 2.0)", &[]);
+    let count = |needle: &str| output.matches(needle).count();
+    let counts = [
+        count(r#"\dv{SortBool{}}("true")"#),
+        count(r#"\dv{SortBool{}}("false")"#),
+        count("Lblpick'LParUndsCommUndsRParUnds'MIXED'Unds'Pgm'Unds'Float'Unds'Float{}("),
+        count(quotient),
+        count(r#"\ceil{SortBool{}, SortGeneratedTopCell{}}("#),
+        count(r#"\not{SortGeneratedTopCell{}}("#),
+    ];
+    assert_eq!(
+        counts,
+        [3, 1, 1, 4, 2, 2],
+        "opq (true, false, pick, quotient, ceil, not): {output}"
+    );
 }
 
 /// The definition does not fix the format of a Float operation's result over a binary32 and a
