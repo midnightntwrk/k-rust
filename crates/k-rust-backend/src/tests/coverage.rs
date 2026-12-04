@@ -10,9 +10,10 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::{
     coverage::{
-        ConditionAtom, ConditionCollection, ConditionNode, ConditionRecord, RecordedValue,
-        RuleConditions, RunCoverage, Truth, Verdict, collect, collect_offering, collect_recording,
-        note_applied, note_matched, note_offered, offer, replay, suspend,
+        ConditionAtom, ConditionCollection, ConditionNode, ConditionRecord, EquationScope,
+        RecordedValue, RuleConditions, RunCoverage, Truth, Verdict, collect, collect_offering,
+        collect_recording, note_applied, note_matched, note_offered, note_served, offer, replay,
+        suspend,
     },
     definition::BackendDefinition,
     rewrite::{
@@ -2198,4 +2199,78 @@ fn a_run_without_nested_equations_records_no_edge() {
     assert!(top.equation_edges.is_empty());
     let (_, nested) = covered(&definition, &format!("mid{{}}({})", int(1)));
     assert_eq!(nested.equation_edges, edges(&[("eF", "eG"), ("eG", "eH")]));
+}
+
+/// The work of a stored evaluation: `top` applied with no parent of its own, and `deep` applied
+/// under `mid`'s scope.
+fn stored_evaluation() {
+    note_applied("top");
+    let _mid = EquationScope::open("mid").expect("a collection is open");
+    note_applied("deep");
+}
+
+/// A collection opened inside another one is work of the evaluation the outer one is in: an
+/// application it reports with no parent of its own becomes a child of the outer scope's
+/// equation when it closes, and its own edges are kept. Contrast, differing only in the outer
+/// scope: with none open, `top` is a root and no edge names it.
+#[test]
+fn a_nested_collection_gives_its_parentless_applications_the_outer_scope() {
+    let ((), under) = collect(|| {
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        let ((), inner) = collect(stored_evaluation);
+        assert_eq!(inner.equation_edges, edges(&[("mid", "deep")]));
+        assert_eq!(inner.roots, ids(&["top"]));
+    });
+    assert_eq!(
+        under.equation_edges,
+        edges(&[("outer", "top"), ("mid", "deep")])
+    );
+    assert!(under.roots.is_empty());
+    let ((), bare) = collect(|| collect(stored_evaluation));
+    assert_eq!(bare.equation_edges, edges(&[("mid", "deep")]));
+    assert_eq!(bare.roots, ids(&["top"]));
+}
+
+/// A stored coverage reported again (`replay`) keeps its own edges and gives the applications it
+/// reported with no parent the scope open where it is replayed, here a coverage collected
+/// apart from the run (`suspend`). Contrast, differing only in that scope: replayed with none
+/// open, `top` stays a root.
+#[test]
+fn a_replayed_coverage_gives_its_parentless_applications_the_scope_it_is_replayed_under() {
+    let ((), stored) = suspend(|| collect(stored_evaluation));
+    assert_eq!(stored.equation_edges, edges(&[("mid", "deep")]));
+    assert_eq!(stored.roots, ids(&["top"]));
+    let ((), under) = collect(|| {
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        replay(&stored);
+    });
+    assert_eq!(under.applied, ids(&["top", "deep"]));
+    assert_eq!(
+        under.equation_edges,
+        edges(&[("outer", "top"), ("mid", "deep")])
+    );
+    let ((), bare) = collect(|| replay(&stored));
+    assert_eq!(bare.equation_edges, edges(&[("mid", "deep")]));
+    assert_eq!(bare.roots, ids(&["top"]));
+}
+
+/// A served evaluation (`note_served`) makes its equation a child of the scope open at the serve
+/// where the collection holds the equation applied, and leaves `applied` and its counts alone.
+/// Contrast, differing only in the cause: an equation the collection does not hold applied gets
+/// no edge, so no edge names a child the collection lacks.
+#[test]
+fn a_served_equation_becomes_a_child_of_the_scope_open_at_the_serve() {
+    let ((), held) = collect_recording(false, true, false, None, None, || {
+        note_applied("served");
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        note_served("served");
+    });
+    assert_eq!(held.equation_edges, edges(&[("outer", "served")]));
+    assert_eq!(held.applied_counts.expect("counted")["served"], 1);
+    let ((), unheld) = collect(|| {
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        note_served("served");
+    });
+    assert!(unheld.applied.is_empty());
+    assert!(unheld.equation_edges.is_empty());
 }

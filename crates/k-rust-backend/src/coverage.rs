@@ -296,15 +296,41 @@ pub(crate) use windows::{Forward, WindowCollection, WindowPath};
 /// An application with no such parent (one a rewrite rule's own phases, a state's or a
 /// constraint's simplification reached directly) is no edge: no root marker is recorded. The
 /// set is bounded by the pairs of equations of the definition, not by the instances a run met:
-/// each pair is held once. Like `applied` it is defined by the reports made, so it can only
-/// under-observe an edge, never invent one: an evaluation the run is served from a memo or a
-/// cache reports nothing again, and a ground term the simplifier marked `evaluated` (no equation
-/// applies to it, `term::Term::marked_evaluated`) is not simplified again where later work
-/// reads it, so the edges its simplification gave stay under the parent that first produced it.
+/// each pair is held once. Work done inside a collection opened within another one is work of
+/// the evaluation the outer one was in: when the inner one closes, the ids reported in it with
+/// no parent (`roots`) become children of the scope open in the outer one there, and the same
+/// holds of a stored coverage reported again ([`replay`]).
+///
+/// Like `applied` it is defined by the reports made, so it can only under-observe an edge, never
+/// invent one:
+/// - a ground term the simplifier marked `evaluated` (no equation applies to it,
+///   `term::Term::marked_evaluated`) is not simplified again where later work reads it, so the
+///   edges its simplification gave stay under the parent that first produced it;
+/// - an evaluation a memo or a cache serves reports nothing again. Its edges are in the set
+///   when the evaluation that filled the entry reported to the collection the serve reports to
+///   (edges are held once per run, so a second report adds nothing) and its parent at the serve
+///   is the one at the fill. The memo of conditions (`simplify::ConditionMemo`) holds the
+///   equation whose `requires` it decides in its key, under that equation's scope, so its
+///   parent is the same; the refutation memo of rewrite rules (`rewrite::refutation_memo`) and
+///   the sibling memo of the tie check (`simplify::scan`) serve within one run, whose rule-level
+///   work has no parent, and a sibling's attempt reports nothing at all; the memo of normal
+///   forms keeps and serves nothing while a collection is open; the memo of pure hooks
+///   (`deferred`) holds builtin results, whose evaluation applies no equation. The value
+///   recorded for an `Unspecified` application (`simplify::UnspecifiedValues`) is served under
+///   whatever scope is open at the serve, which its key does not hold: the served equation
+///   becomes a child of that scope ([`note_served`]) where the collection holds it applied. An
+///   entry filled where its reports reached no collection the serve reports to (under
+///   `suspend`, or in a nested collection whose coverage was dropped) leaves those edges
+///   unobserved, as it leaves its ids out of `applied`.
+///
 /// The equations a ceil or predicate equation's right-hand side, an `ensures`, or a binding
 /// obligation reached are reported under whatever scope was open there, never under an
 /// equation whose scope had closed. The speculative attempts and isolated evaluations that report
 /// to no collection (`suspend`, `isolated`, `offer`) give no edge either.
+///
+/// `roots`, internal to the backend and not part of a run's report, holds the ids reported to
+/// `applied` with no parent equation in the collection's own work, so that a stored coverage
+/// reported again under an equation's scope gives them that parent ([`replay`]).
 ///
 /// The type is `non_exhaustive` so that further sets of the run can be added beside these.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -320,6 +346,7 @@ pub struct RunCoverage {
     pub bindings: Option<RunBindings>,
     pub windows: Option<BTreeSet<Vec<String>>>,
     pub equation_edges: BTreeSet<(String, String)>,
+    pub(crate) roots: BTreeSet<String>,
 }
 
 /// The ids reported to the open collection, inserted once each; `applied` also counts its
@@ -334,10 +361,30 @@ struct Sink {
     /// The children of each parent ([`RunCoverage::equation_edges`]), by parent: a lookup by two
     /// borrowed ids, so that an edge already held allocates nothing.
     edges: FxHashMap<String, FxHashSet<String>>,
+    /// The ids reported to `applied` with no parent ([`RunCoverage::roots`]).
+    roots: FxHashSet<String>,
 }
 
 impl Sink {
-    fn absorb(&mut self, inner: &Sink) {
+    /// Note `id`, reported to `applied`, as a child of `parent`: an edge where there is one, a
+    /// root where there is none.
+    fn child(&mut self, parent: Option<&str>, id: &str) {
+        match parent {
+            Some(parent) => add_edge(&mut self.edges, parent, id),
+            None => {
+                if !self.roots.contains(id) {
+                    self.roots.insert(id.to_owned());
+                }
+            }
+        }
+    }
+
+    /// Add what `inner`, a collection opened inside this one, received, where `parent` is the
+    /// equation of the scope open in this one now ([`RunCoverage::equation_edges`]).
+    fn absorb(&mut self, inner: &Sink, parent: Option<&str>) {
+        for id in &inner.roots {
+            self.child(parent, id);
+        }
         for (id, count) in &inner.applied {
             add(&mut self.applied, id, *count);
         }
@@ -390,8 +437,15 @@ impl Sink {
             bindings: None,
             windows: None,
             equation_edges,
+            roots: self.roots.into_iter().collect(),
         }
     }
+}
+
+/// The equation of the innermost open scope, if any: the parent of an equation reported applied
+/// now ([`RunCoverage::equation_edges`]).
+fn innermost(parents: &[Option<String>]) -> Option<&str> {
+    parents.last().and_then(Option::as_deref)
 }
 
 /// Add `count` reports of `id` to `counts`.
@@ -558,7 +612,10 @@ pub(crate) fn collect_all<T>(
             let outer = self.outer.take().unwrap_or_default();
             let inner = SINK.replace(outer);
             if self.was_open {
-                SINK.with_borrow_mut(|sink| sink.absorb(&inner));
+                // The collection's root scope is closed: the innermost scope is the outer work's.
+                PARENTS.with_borrow(|parents| {
+                    SINK.with_borrow_mut(|sink| sink.absorb(&inner, innermost(parents)));
+                });
             }
             let inner_conditions = conditions::replace(self.outer_conditions.take().flatten());
             let inner_guards = guards::replace(self.outer_guards.take().flatten());
@@ -625,17 +682,24 @@ pub(crate) fn replay(coverage: &RunCoverage) {
         bindings: _,
         windows: _,
         equation_edges,
+        roots,
     } = coverage;
-    // The stored edges are the evaluation's own; its ids are reported with no parent of the
-    // work it is replayed into, which can only under-observe an edge.
+    // The stored edges are the evaluation's own; the ids it reported with no parent are the
+    // work it is replayed into, children of the scope open here (`RunCoverage::roots`).
     if OPEN.get() {
-        SINK.with_borrow_mut(|sink| {
-            for id in applied {
-                add(&mut sink.applied, id, 1);
-            }
-            for (parent, child) in equation_edges {
-                add_edge(&mut sink.edges, parent, child);
-            }
+        PARENTS.with_borrow(|parents| {
+            SINK.with_borrow_mut(|sink| {
+                for id in applied {
+                    add(&mut sink.applied, id, 1);
+                }
+                for (parent, child) in equation_edges {
+                    add_edge(&mut sink.edges, parent, child);
+                }
+                let parent = innermost(parents);
+                for id in roots {
+                    sink.child(parent, id);
+                }
+            });
         });
     }
     for id in matched {
@@ -676,8 +740,23 @@ pub(crate) fn note_applied(id: &str) {
         PARENTS.with_borrow(|parents| {
             SINK.with_borrow_mut(|sink| {
                 add(&mut sink.applied, id, 1);
-                if let Some(Some(parent)) = parents.last() {
-                    add_edge(&mut sink.edges, parent, id);
+                sink.child(innermost(parents), id);
+            });
+        });
+    }
+}
+
+/// Report that a stored evaluation, whose top-level application was an instance of the
+/// equation `id`, is served here: `id` becomes a child of the innermost open scope's equation,
+/// as an evaluation done anew here would make it ([`RunCoverage::equation_edges`]). Only where
+/// the collection already holds `id` applied, so that no edge names a child the collection does
+/// not hold; `applied` and its counts are left as they are.
+pub(crate) fn note_served(id: &str) {
+    if OPEN.get() {
+        PARENTS.with_borrow(|parents| {
+            SINK.with_borrow_mut(|sink| {
+                if sink.applied.contains_key(id) {
+                    sink.child(innermost(parents), id);
                 }
             });
         });

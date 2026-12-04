@@ -10428,6 +10428,9 @@ fn unspecified_function_scan(
         (None, Some((RecordedOutcome::Value(result, rule, facts), reads))) => {
             UnspecifiedEvaluation::reach(&reads);
             crate::path_facts::replay(&facts);
+            // The served application is the work of the scope open here, which the record's key
+            // does not hold (`coverage::RunCoverage::equation_edges`).
+            crate::coverage::note_served(&rule.attributes.unique_id);
             let step = if term.attributes().variables.is_empty() && result.is_unconditional() {
                 RootStep::DeterminedFunctionStep
             } else {

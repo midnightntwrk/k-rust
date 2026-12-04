@@ -3206,6 +3206,26 @@ A state's set is kept only while the merge table records the state, and holds at
 Asking changes no other field of the result (`collecting_windows_changes_nothing_else` in [tests/windows.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/tests/windows.rs), `rule_windows_change_no_other_field` in [state_matches.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust/tests/state_matches.rs)).
 The Rust structs gain public fields as for the counts above (`collect_windows`, `windows`, `coverage_windows`), with the same consequence for struct literals; the wire and the TypeScript declarations change additively and the backend schema version stays 1.
 
+#### Equation edges
+
+Every run that collects coverage also records `equationEdges` (`RunCoverageOutput::equation_edges`, `RunCoverage::equation_edges`), present exactly when it is not empty, so the output of a run with no nested equation is unchanged.
+Each entry `{parent, child}` names two equations by `UNIQUE_ID`: the run reported `child` applied (a recording site of `applied` other than a rewrite step) while it evaluated the `requires` of an instance of `parent` (its condition evaluation, so `parent` is in `matched`) or the right-hand side of an instance of `parent` (the rounds of the term simplifier that simplify that instance's result, so `parent` is in `applied`).
+An application with no parent equation (one a rewrite rule's own phases or a state's or a constraint's simplification reached directly) is no edge; there is no root marker.
+The list is sorted and holds each pair once, so it is bounded by the pairs of equations of the definition, not by the number of instances the run met.
+Work inside a nested collection, and a stored coverage the backend reports again, are work of the evaluation they are in: the applications they report with no parent of their own become children of the equation whose scope is open there.
+
+Like `applied`, the list is defined by the reports the run made, so it can miss an edge but never invents one.
+A ground term the simplifier marked `evaluated` is not simplified again where later work reads it, so the edges of its simplification stay under the parent that first produced it.
+An evaluation a memo serves reports nothing again; its edges are in the list when the evaluation that filled the entry reported to the same run and its parent there was the parent at the serve.
+The memo of equation conditions holds the equation whose `requires` it decides in its key, the refutation memo of rewrite rules and the sibling memo of the tie check serve within one run, whose rule-level work has no parent, and a sibling's speculative attempt reports nothing in any of the sibling memo's replay modes, so the edges are the same with the memo off, under `KRUST_SIBLING_REPLAY=exact` and under `verify` (`the_sibling_replay_modes_give_the_same_equation_edges` in [scan.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/simplify/scan.rs)).
+The memo of normal forms keeps and serves nothing while coverage is collected, and the memo of pure hooks applies no equation.
+A value recorded for an `Unspecified` application is served under whatever scope is open at the serve, and its equation becomes a child of that scope's equation where the run already holds it applied.
+An entry filled by work that reported to no collection of the run (a speculative or isolated evaluation) leaves its edges unobserved, as it leaves its ids out of `applied`.
+The equations reached by a ceil or predicate equation's right-hand side, an `ensures`, or a binding obligation are reported under whatever scope is open there.
+
+Recording the edges changes no other field of the result: they are not path facts, and no memo keeps or serves differently for them (`an_equation_application_records_its_parent_equation_once` and `a_run_without_nested_equations_records_no_edge` in [tests/coverage.rs](https://github.com/midnightntwrk/k-rust/blob/main/crates/k-rust-backend/src/tests/coverage.rs)).
+`RunCoverage` and `RunCoverageOutput` gain the public field `equation_edges`, with the same consequence for struct literals as above; the wire and the TypeScript declarations change additively and the backend schema version stays 1.
+
 ### Passed stops
 
 A cut-point rule (`cutPointRules`) or a terminal rule (`terminalRules`) stops a run only where its step is the state's one successor: the step built a candidate of the rule, no normalization within the step showed that candidate undefined, and the step has no other successor, neither another such candidate nor a remainder.
