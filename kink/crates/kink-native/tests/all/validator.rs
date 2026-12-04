@@ -152,6 +152,110 @@ fn stale_fingerprint_is_rejected_before_compilation() {
 mod kink_tier {
     use super::*;
 
+    /// KPERF-1: the compiled baseline's equations and its representation check are read once
+    /// per validator and shared after: every later call, and a clone made after, gives the same
+    /// `Arc`, and what is shared is what a fresh read of the compiled baseline gives.
+    #[test]
+    #[ignore = "kink"]
+    fn baseline_equations_and_representation_memos_are_fresh_reads() {
+        use kink_native::consistency::CompiledEquations;
+        use kink_native::representation::validate_representation;
+        use std::sync::Arc;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let fresh = CompiledEquations::of(&compiled).expect("counter.k's equations");
+        let first = validator
+            .baseline_equations()
+            .expect("counter.k's equations");
+        assert_eq!(format!("{first:?}"), format!("{fresh:?}"));
+        let again = validator.baseline_equations().expect("memoised");
+        assert!(Arc::ptr_eq(&first, &again));
+        let cloned = validator.clone().baseline_equations().expect("clone");
+        assert!(Arc::ptr_eq(&first, &cloned));
+        assert_eq!(
+            validator.baseline_representation(),
+            Some(validate_representation(&compiled))
+        );
+        assert_eq!(validator.baseline_representation(), Some(Ok(())));
+        assert_eq!(validator.clone().baseline_representation(), Some(Ok(())));
+    }
+
+    /// KPERF-3: the compiled baseline's KORE reads, and the reads of a load of it that met no
+    /// stack stop, are made once per validator and shared after, on any thread, by a clone made
+    /// after, and by every other load with no stack stop for the same module and solver options;
+    /// and what is shared is what fresh reads of the compiled baseline and of each load give.
+    #[test]
+    #[ignore = "kink"]
+    fn baseline_kore_and_load_reads_memos_are_fresh_reads() {
+        use kink_native::exclusion::DefinitionExclusions;
+        use kink_native::{BACKEND_OPTIONS, KoreReads, LoadReads};
+        use std::sync::Arc;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let fresh = k_rust::kore::parser::parse_definition(&compiled.artifacts().definition_kore)
+            .expect("counter.k's KORE parses");
+        let kore = validator.baseline_kore().expect("counter.k's KORE reads");
+        let expected = KoreReads::of(fresh.clone());
+        assert_eq!(kore.parsed, expected.parsed);
+        assert_eq!(kore.symbol_sorts, expected.symbol_sorts);
+        assert_eq!(kore.functions, expected.functions);
+        let elsewhere = std::thread::scope(|scope| {
+            scope
+                .spawn(|| validator.baseline_kore().expect("memoised"))
+                .join()
+                .expect("the thread")
+        });
+        assert!(Arc::ptr_eq(&kore, &elsewhere));
+        assert!(Arc::ptr_eq(
+            &kore,
+            &validator.clone().baseline_kore().expect("clone")
+        ));
+
+        let module = k_rust::kast::identifier::encode("COUNTER");
+        let load = |solver| {
+            let mut backend = compiled
+                .backend(fresh.clone(), module.clone(), solver)
+                .expect("counter.k loads");
+            backend.select_definition(None).expect("its default module")
+        };
+        let first = load(BACKEND_OPTIONS);
+        assert_eq!(DefinitionExclusions::load_stack_stops(&first), 0);
+        let reads = validator
+            .baseline_load_reads(&module, BACKEND_OPTIONS, &first)
+            .expect("the first load's reads");
+        assert_eq!(*reads, LoadReads::of(&compiled, &fresh, &first));
+        // Another load, on another thread: no stack stop, so the reads are shared, and they are
+        // what that load gives.
+        let (second, shared) = std::thread::scope(|scope| {
+            scope
+                .spawn(|| {
+                    let second = load(BACKEND_OPTIONS);
+                    let shared = validator
+                        .baseline_load_reads(&module, BACKEND_OPTIONS, &second)
+                        .expect("memoised");
+                    (second, shared)
+                })
+                .join()
+                .expect("the thread")
+        });
+        assert_eq!(DefinitionExclusions::load_stack_stops(&second), 0);
+        assert!(Arc::ptr_eq(&reads, &shared));
+        assert_eq!(*shared, LoadReads::of(&compiled, &fresh, &second));
+        assert!(Arc::ptr_eq(
+            &reads,
+            &validator
+                .clone()
+                .baseline_load_reads(&module, BACKEND_OPTIONS, &first)
+                .expect("clone")
+        ));
+        // Other solver options are another key.
+        let units = kink_native::backend_options(std::num::NonZeroU32::new(7).expect("nonzero"));
+        let other = validator
+            .baseline_load_reads(&module, units, &load(units))
+            .expect("another key's reads");
+        assert!(!Arc::ptr_eq(&reads, &other));
+    }
+
     /// F-01: `compile_baseline` memoises its result inside the validator. The memo returns
     /// exactly what a fresh k-rust compile of that validator's own baseline under its own
     /// options returns, never the result of another baseline or of other options, and a

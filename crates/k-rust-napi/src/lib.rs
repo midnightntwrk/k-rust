@@ -28,7 +28,6 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
-use k_rust::backend::execution::TextAnswer;
 use k_rust::k_rust_backend::definition::BackendDefinition;
 
 use k_rust::canonical_term::TermCanonicalizer;
@@ -169,11 +168,17 @@ pub struct NativeCreateBackendOptions {
 #[napi]
 pub struct NativeBackend {
     inner: Mutex<Backend>,
-    /// The whole text's answer of each module definition `textAnswer` was asked of
-    /// ([`text_answer::document`]), read the first time and kept for the session: the read
-    /// covers the whole theory. The definition is held with it, so an entry is never matched
-    /// by a later definition at its address.
-    text_answers: Mutex<Vec<(Arc<BackendDefinition>, String)>>,
+    /// The whole text's answer of each module definition `textAnswer` was asked of, in each
+    /// reading mode ([`text_answer::document`]), read the first time and kept for the session:
+    /// the read covers the whole theory. The definition is held with it, so an entry is never
+    /// matched by a later definition at its address.
+    text_answers: Mutex<
+        Vec<(
+            Arc<BackendDefinition>,
+            k_rust::k_rust_backend::open_point::ReadingMode,
+            String,
+        )>,
+    >,
 }
 
 #[napi]
@@ -293,11 +298,27 @@ impl NativeBackend {
 
     /// The whole text's answer of `module_name` (the backend's main module when absent) to a
     /// request whose answer presumes a model, as `krun`, `kprove` and the RPC server apply it
-    /// (`k_rust::backend::execution::TextAnswer`, [`text_answer::document`]), as JSON. Throws
-    /// where the module cannot be selected and where the backend holds no text of it: its
-    /// sentences are not read, which is not that none stands.
+    /// (`k_rust::backend::execution::TextAnswer`, [`text_answer::document`]), as JSON, in the
+    /// reading mode `reading_mode` (`"default"`, the default, or `"strict"`): the theory's no
+    /// model that rests on a reading is "no model" recording those readings in default mode, and
+    /// a strict request stops at their point (`k_rust::direct_answer::theory_no_model`). Throws
+    /// where the module cannot be selected, where the backend holds no text of it (its
+    /// sentences are not read, which is not that none stands), and at another mode.
     #[napi(js_name = "textAnswer")]
-    pub fn text_answer(&self, module_name: Option<String>) -> Result<String> {
+    pub fn text_answer(
+        &self,
+        module_name: Option<String>,
+        reading_mode: Option<String>,
+    ) -> Result<String> {
+        let mode = match reading_mode.as_deref() {
+            None | Some("default") => k_rust::k_rust_backend::open_point::ReadingMode::Default,
+            Some("strict") => k_rust::k_rust_backend::open_point::ReadingMode::Strict,
+            Some(other) => {
+                return Err(Error::from_reason(format!(
+                    "readingMode is {other:?}, not \"default\" or \"strict\""
+                )));
+            }
+        };
         let mut backend = self.lock()?;
         let definition = backend
             .select_definition(module_name.as_deref())
@@ -306,19 +327,21 @@ impl NativeBackend {
             .text_answers
             .lock()
             .map_err(|_| Error::from_reason("text answer cache lock was poisoned"))?;
-        if let Some((_, found)) = answers
+        if let Some((_, _, found)) = answers
             .iter()
-            .find(|(held, _)| Arc::ptr_eq(held, &definition))
+            .find(|(held, held_mode, _)| Arc::ptr_eq(held, &definition) && *held_mode == mode)
         {
             return Ok(found.clone());
         }
-        let answer = TextAnswer::of(
-            backend
-                .text_sentences(module_name.as_deref())
-                .map_err(napi_error)?,
-        );
-        let found = serialize_native(&text_answer::document(&answer))?;
-        answers.push((definition, found.clone()));
+        // The binding's `textAnswer` takes no named readings and no start, so this is the
+        // answer of the text's own sentences and its theory in `mode`, naming no reading, with
+        // the readings it took (a8 RPCSTART ruling 3): a host must not take it as the answer of
+        // a run (the start's symbols and the bounds the run meets, `execution::met_in`).
+        // Carrying them is an API change the binding's hosts (kink, KRS) have not asked for yet.
+        let found = serialize_native(
+            &text_answer::of_backend(&backend, module_name.as_deref(), mode).map_err(napi_error)?,
+        )?;
+        answers.push((definition, mode, found.clone()));
         Ok(found)
     }
 

@@ -913,6 +913,22 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// selection's inline closure (no `requires`, no unbound right-side variable, a predicate right
 /// side) is replaced by `may_state_defined`, which now reads the same three clauses in the same
 /// order through `ceil_equation_unread`. The same ceil equations are offered; no meaning moves.
+/// Then, over main 13f45dfbbe: `ground_defined`, by ENSURESNC-2 (`26c3cfc682`), whose only change
+/// in the pinned span (the `impl BackendDefinition` block from `ground_defined` on) is
+/// `ground_total_refutations`, which kink does not call: its body moved into
+/// `total_refutations_in_scope(term, false)`, run inside `reading_free` as before (now around the
+/// fact collection rather than inside it, which reads no reading), and its filter still drops the
+/// answer at any fact but a ground contradicted claim (a parameter reading, which the withholding
+/// scope never takes, among them); the new `total_refutations_by_default` beside it is a default-mode
+/// run's, which kink does not call either. `ground_defined`, `ground_defined_in_scope` and the walk
+/// are byte-identical, so kink concludes the same; re-pinned.
+/// Then, over main 9cb1479e4d: `ground_defined`, by AUDIT396 (`33b518aaa1`), whose change in the
+/// pinned span is `sort_constructors`: a sort one of whose `constructor{}()` symbols has sort
+/// variables (`q{S}(S) : E`, or a sort-variable result) now gives no constructor list, so
+/// `constructors_cover` reads no cover by one case per constructor there, and an equation the
+/// walk relied on that cover for stays owed. The change removes a route to `true` (the generator
+/// set without `q` left `q{SortInt{}}(0)` uncovered, a wrong value) and adds none, so
+/// `ground_defined` stays one-sided and kink concludes less, never more; re-pinned.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1194,7 +1210,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "17cc655be8910825442d325be4a54b75bdd06a06f93edbfe311212290df6c5fd"
+                "2c7cf26a06448dc61498b0e1ead5a77011a374b3a6206499612f8b7a504e9114"
             ),
             (
                 "only_top",
@@ -1217,9 +1233,14 @@ fn the_data_judgement_kink_reads_is_pinned() {
             // algebraic_pair) where it stated the pair's disequality, which holds in no model of
             // the law (kk:t35, kk:t36; KCore c5162). A stop discharges nothing, so kink's walk
             // concludes less, never more: the pin is re-recorded.
+            // GROUNDPERF (c7c7850c33): the span's only change is `KeyGroups::new` taking the sort
+            // graph, so it can set apart the text-separated keys; no pair of two different such
+            // keys is asked, because `elements_are_apart` separates them reading nothing in every
+            // scope. Each skipped pair would have given exactly that, so the walk states the same
+            // disequalities and stops at the same pairs: kink concludes the same; re-recorded.
             (
                 "ceil_term_node",
-                "f60e389cadb8fd6588b91a85ea70692738633f5483ce575520abae3d4e3934fa"
+                "4d41b35870001ece76334c1184256dc407928f7a857171f22d9dfb8bba21d86a"
             ),
             (
                 "apply_ceil_equation",

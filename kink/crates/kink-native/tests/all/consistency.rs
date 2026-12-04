@@ -482,7 +482,9 @@ const PREMISE_PASSAGES: [passage::Passage; 4] = [
         anchor: "## Anywhere rules",
         opening: "When a definition is loaded the backend checks",
         lines: 8,
-        digest: "9ff7513045d0b6264269f3d08fe9fb01c38b77a942b002ad26020d83a7422911",
+        // 9ff75130 -> 6d761fc7 at k-rust 7cb1502dd1 (BUILDSPEED-1): only the last line's link to
+        // `definition_checks.rs` moves to the merged test binary (`tests/all/`); no claim changes.
+        digest: "6d761fc7a99aa8211515a116de082026be5a4637a3042562593404ca5cc22088",
     },
     passage::Passage {
         file: "docs/compatibility.md",

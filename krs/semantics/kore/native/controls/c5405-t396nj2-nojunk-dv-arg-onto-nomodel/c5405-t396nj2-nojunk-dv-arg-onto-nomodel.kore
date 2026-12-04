@@ -1,0 +1,24 @@
+[]
+module C5405-T396NJ2-NOJUNK-DV-ARG-ONTO-NOMODEL
+  // S has neither hook{}() nor hasDomainValues{}()
+  sort SortS{} []
+  sort SortP{} []
+  // a and b: S's ground symbols, carrying no constructor{}(); d: a function of S to S
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lbld{}(SortS{}) : SortS{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // a and b each denote exactly one element; d has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K:SortS{}))) []
+  // no element is both a's and b's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // n: every element of S is a's or b's (the no-junk form)
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+  // d at a's and at b's element is b
+  axiom{R} \equals{SortS{}, R} (Lbld{}(Lbla{}()), Lblb{}()) []
+  axiom{R} \equals{SortS{}, R} (Lbld{}(Lblb{}()), Lblb{}()) []
+  // e: d at the domain value "x" of S is a
+  axiom{R} \equals{SortS{}, R} (Lbld{}(\dv{SortS{}}("x")), Lbla{}()) []
+endmodule []

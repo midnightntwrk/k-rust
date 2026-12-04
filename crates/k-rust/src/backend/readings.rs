@@ -13,7 +13,10 @@
 //! runs per process. A command whose answer is "no model" by a sentence of the text's own decided
 //! false of every model (`super::execution::NoModel::sentences`) writes an empty report whatever
 //! it took on the way: that answer holds under every reading, so it consumes none (a8's Ruling 1;
-//! the direct record of the same text lists none either).
+//! the direct record of the same text lists none either). Where that no model uses an element
+//! only kk:t400-ctor-functional's reader's test gives, a default run's report lists that entry's
+//! `one-value`, recorded and not named (t836's naming line, 2026-12-05;
+//! `super::execution::NoModel::recorded`).
 //!
 //! The report is a JSON array, one object per distinct reading, sorted by parameter and then
 //! reading, one object per line:
@@ -130,13 +133,18 @@ pub fn report_target(flag: Option<PathBuf>) -> Option<PathBuf> {
 }
 
 /// The readings the report of a command lists, where its outcome failed with `failure` (`None`
-/// where it succeeded): none where that is the text's own "no model" (module documentation),
-/// otherwise every reading it took ([`taken`]).
+/// where it succeeded): where that is the text's own "no model" (module documentation), only
+/// those it records though it rests on none, kk:t400-ctor-functional's `one-value` where it
+/// records that entry's value count (`super::execution::NoModel::recorded`, t836's naming line
+/// of 2026-12-05); otherwise every reading it took ([`taken`]).
 pub fn reported(failure: Option<&(dyn std::error::Error + 'static)>) -> Vec<ParameterReading> {
-    let text_no_model = failure
+    match failure
         .and_then(|failure| failure.downcast_ref::<super::execution::NoModel>())
-        .is_some_and(|no_model| !no_model.sentences.is_empty());
-    if text_no_model { Vec::new() } else { taken() }
+        .filter(|no_model| !no_model.sentences.is_empty())
+    {
+        Some(no_model) => no_model.recorded.clone(),
+        None => taken(),
+    }
 }
 
 /// Write `readings`, those the command `command` took that its report lists ([`reported`]), to

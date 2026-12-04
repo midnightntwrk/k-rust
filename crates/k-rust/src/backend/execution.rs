@@ -440,6 +440,11 @@ pub struct NoModel {
     /// The request's own refusal this answer stands over, kept as secondary information
     /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
     pub over: Option<String>,
+    /// The readings the text's no model records ([`Self::sentences`]; the readings report,
+    /// `super::readings::reported`): kk:t400-ctor-functional's `one-value` where a sentence's no
+    /// model records that entry's value count and a default run names no reading of its point
+    /// ([`TextAnswer::records_one_value`]); empty elsewhere.
+    pub recorded: Vec<k_rust_backend::open_point::ParameterReading>,
 }
 
 /// A no model of the theory that rests on readings ([`NoModel::theory`]): the entries it names,
@@ -476,6 +481,7 @@ impl NoModel {
             sentences: Vec::new(),
             theory: None,
             over: None,
+            recorded: Vec::new(),
         })
     }
 
@@ -585,6 +591,12 @@ pub struct UndecidedText {
     /// resting on their readings and the request names none of them otherwise
     /// ([`TextAnswer::in_mode`]); `None` elsewhere.
     pub strict_stop: Option<Vec<&'static str>>,
+    /// Where the strict stop is at constructor-term-value-count over sentences decided false
+    /// whose no model records kk:t400-ctor-functional's value count and does not name it
+    /// (`crate::whole_text::FalseSentence::value_count_recorded`), their renderings: the text has
+    /// no model under each reading of the point, but a strict run takes none
+    /// ([`TextAnswer::in_mode`]). Empty elsewhere, where the stop is a count's.
+    pub value_count: Vec<String>,
 }
 
 /// A reading a no-junk bound's count may go through: its open point, its reading, and whether a
@@ -628,6 +640,7 @@ impl UndecidedText {
             sentence: sentence.clone(),
             over: None,
             strict_stop: None,
+            value_count: Vec::new(),
         })
     }
 
@@ -649,6 +662,21 @@ impl UndecidedText {
 
 impl fmt::Display for UndecidedText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.value_count.is_empty() {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: the text has no model by a \
+                 sentence of its own whose no model uses an element only kk:t400-ctor-functional's \
+                 reader's test gives, an entry recorded and not named, whose point \
+                 constructor-term-value-count a strict run does not take (open-point halt \
+                 open(constructor-term-value-count)): {}",
+                self.value_count.join("; ")
+            )?;
+            return match &self.over {
+                Some(over) => write!(formatter, "; {}", OverRefusal(over)),
+                None => Ok(()),
+            };
+        }
         if let Some(points) = &self.strict_stop
             && self.sentence.form == crate::whole_text::UndecidedForm::NoJunkUnfree
         {
@@ -657,6 +685,17 @@ impl fmt::Display for UndecidedText {
                 "in-process backend halted before the run's finals: which elements the sort keeps \
                  rests on the no confusion the readings of {} state at its generators that are \
                  not free, which a strict run does not take (open-point halt open({})): ",
+                points.join(" and "),
+                points.join(", ")
+            )?;
+        } else if let Some(points) = &self.strict_stop
+            && self.sentence.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+        {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: that the sort's elements are \
+                 its constructors' rests on the no junk the reading constructors-unless-equated \
+                 of {} states, which a strict run does not take (open-point halt open({})): ",
                 points.join(" and "),
                 points.join(", ")
             )?;
@@ -730,7 +769,9 @@ impl Error for UnitKeyUnsupported {}
 /// text no model under every reading, so such an answer is "no model" ([`NoModel`]); a sentence
 /// not decided whose form refuses may deny every model, so such an answer is refused
 /// ([`UndecidedText`]). An answer that holds in every model (a valid implication, a proved claim,
-/// a simplification) holds vacuously where there is none, and the text answers nothing of it.
+/// a simplification) holds vacuously where there is none: the undecided refusal answers nothing
+/// of it, and a route that reads the theory's answer answers a sentence decided false "no model"
+/// over it too, for the information ([`Self::decided_no_model`]).
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct TextAnswer {
     /// The sentences of the text's own decided false of every model.
@@ -745,6 +786,11 @@ pub struct TextAnswer {
     /// [`Self::in_mode`] in a strict run naming no reading of its point, or in a run naming
     /// `unique-output`.
     pub strict_open: Option<UndecidedText>,
+    /// Whether the no model of [`Self::no_model`] records kk:t400-ctor-functional's decided
+    /// default `one-value` ([`NoModel::recorded`]): some sentence's no model uses an element
+    /// only that entry's reader's test gives, and the run, in default mode, names no reading of
+    /// its point (`crate::whole_text::FalseSentence::value_count_recorded`, [`Self::in_mode`]).
+    pub records_one_value: bool,
     /// A no-junk sentence at a sort its generators do not confine finitely, some of them not
     /// free (`crate::whole_text::constructor_open_sentence`, NJONE-7): no refusal by default,
     /// opened by [`Self::in_mode`] at kk:t396's `constructor-attribute-meaning` in a strict run
@@ -756,7 +802,28 @@ pub struct TextAnswer {
     /// the symbol and it refuses in the run's mode (the bool: its form refuses, or, a bound
     /// resting on t493's unique-output alone, [`Self::in_mode`] opens it as [`Self::strict_open`]).
     pub run_met: Vec<(String, UndecidedText, bool)>,
+    /// The no-junk coverages that bear on a symbol the run may compute only where the run meets
+    /// an application of it at a covered position (`crate::whole_text::CoverageWatch`,
+    /// NJCOV-2 (1)), each with the strict stop a refusal by it takes and whether it records
+    /// t396's default reading ([`Self::in_mode`]): [`met_in`] refuses with one once the run is
+    /// done.
+    pub coverage_met: Vec<CoverageMet>,
+    /// The readings this answer took where no request named one ([`Self::in_mode`]: t396's
+    /// constructors-unless-equated in a default run), each once, in the order taken; empty as
+    /// read ([`Self::of`]). A route that reports the readings its answer rests on lists these
+    /// beside its own (the RPC server's `readings`, the napi binding's `textAnswer`); a command
+    /// also records them for its report (`super::readings`).
+    pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
+
+/// A no-junk coverage the run may meet ([`TextAnswer::coverage_met`]): the watch, the strict
+/// stop its refusal takes, and whether it records kk:t396-ctor-attribute-alone's
+/// constructors-unless-equated where it refuses.
+pub type CoverageMet = (
+    crate::whole_text::CoverageWatch,
+    Option<Vec<&'static str>>,
+    bool,
+);
 
 /// The strict stop of the refusal `undecided` for a run in `mode` under the named readings
 /// `named` ([`TextAnswer::in_mode`]): where its sentence is a no-junk bound whose count rests on
@@ -799,6 +866,18 @@ fn value_count_stop(
     }
 }
 
+/// kk:t400-ctor-functional's open point, whose reading a no model that records that entry's
+/// value count records (`crate::whole_text::FalseSentence::value_count_recorded`).
+const VALUE_COUNT_POINT: &str = "constructor-term-value-count";
+
+/// kk:t400-ctor-functional's decided default at [`VALUE_COUNT_POINT`], the reading such a no
+/// model records in a default run naming none of the point.
+const ONE_VALUE: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading::at(
+        k_rust_backend::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+        "one-value",
+    );
+
 impl TextAnswer {
     /// The text's answer by its sentences `sentences`.
     pub fn of(sentences: crate::whole_text::TextSentences) -> Self {
@@ -808,15 +887,28 @@ impl TextAnswer {
                     sentence: sentence.clone(),
                     over: None,
                     strict_stop: None,
+                    value_count: Vec::new(),
                 }),
             strict_open: crate::whole_text::strict_open_sentence(&sentences.undecided).map(
                 |sentence| UndecidedText {
                     sentence: sentence.clone(),
                     over: None,
                     strict_stop: None,
+                    value_count: Vec::new(),
                 },
             ),
             undecided: UndecidedText::of(&sentences.undecided),
+            // Beside a sentence decided false that records nothing, one that records t400's
+            // value count ranks below and adds nothing (KCore R3), as the direct record reads
+            // them (`direct_answer::whole_text_record`); alone, it records `one-value` by
+            // default ([`Self::in_mode`]).
+            records_one_value: !sentences.decided_false.is_empty()
+                && sentences.without_value_count().is_empty(),
+            no_model: if sentences.without_value_count().is_empty() {
+                sentences.decided_false
+            } else {
+                sentences.without_value_count()
+            },
             run_met: sentences
                 .run_met
                 .into_iter()
@@ -828,17 +920,23 @@ impl TextAnswer {
                             sentence: met.found,
                             over: None,
                             strict_stop: None,
+                            value_count: Vec::new(),
                         },
                         refuses,
                     )
                 })
                 .collect(),
-            no_model: sentences.decided_false,
+            coverage_met: sentences
+                .coverage_met
+                .into_iter()
+                .map(|watch| (watch, None, false))
+                .collect(),
             unit_key: sentences
                 .unit_key_absent
                 .into_iter()
                 .next()
                 .map(|found| UnitKeyUnsupported { found, over: None }),
+            readings: Vec::new(),
         }
     }
 
@@ -859,6 +957,39 @@ impl TextAnswer {
         mode: k_rust_backend::open_point::ReadingMode,
         named: &k_rust_backend::open_point::NamedReadings,
     ) -> Self {
+        // A sentence decided false whose no model uses an element only kk:t400-ctor-functional's
+        // reader's test gives records that entry and does not name it (t836's naming line,
+        // 2026-12-05; a8's OVLTOP-4d ruling 2), as the direct record does
+        // (`direct_answer::whole_text_record`): a run naming a reading of the point takes it, a
+        // default run takes the decided default `one-value`, recorded, and a strict run naming
+        // none stops open at the point, or, where a sentence not decided refuses resting on no
+        // reading, refuses there first (a8's OVLTOP-4d ruling 2 (c)): the strict run takes no
+        // reading under which the no model would stand over it. Only where every sentence decided
+        // false records it ([`Self::of`]: beside one that records nothing it ranks below).
+        if self.records_one_value && named.reading_of(VALUE_COUNT_POINT).is_some() {
+            self.records_one_value = false;
+        }
+        if self.records_one_value && mode == k_rust_backend::open_point::ReadingMode::Strict {
+            self.records_one_value = false;
+            let recorded = std::mem::take(&mut self.no_model);
+            if self
+                .undecided
+                .as_ref()
+                .is_some_and(|undecided| undecided.sentence.form.value_count_readings().is_none())
+            {
+                return self;
+            }
+            self.undecided = Some(UndecidedText {
+                sentence: crate::whole_text::UndecidedSentence {
+                    form: recorded[0].form,
+                    sentence: recorded[0].sentence.clone(),
+                },
+                over: None,
+                strict_stop: Some(vec![VALUE_COUNT_POINT]),
+                value_count: recorded.iter().map(ToString::to_string).collect(),
+            });
+            return self;
+        }
         // A bound resting on t493's unique-output alone at some generator refuses only where the
         // run takes that reading or, strict, names none of the point (KCore Q2).
         if self.undecided.is_none()
@@ -893,6 +1024,34 @@ impl TextAnswer {
             }
             value_count_stop(met, mode, named, constructor_opened);
         }
+        // A coverage whose no junk is t396's default reading's (NJCOV-2 (2)): a strict run naming
+        // no reading of the point stops open there; a default run refuses recording the reading;
+        // a run naming a reading refuses as named.
+        let by_constructors = |form| {
+            (form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+                && named.reading_of(constructor_point).is_none())
+            .then_some(mode == k_rust_backend::open_point::ReadingMode::Strict)
+        };
+        for (watch, stop, records) in &mut self.coverage_met {
+            match by_constructors(watch.form) {
+                Some(true) => *stop = Some(vec![constructor_point]),
+                Some(false) => *records = true,
+                None => {}
+            }
+        }
+        if let Some(undecided) = &mut self.undecided {
+            match by_constructors(undecided.sentence.form) {
+                Some(true) => undecided.strict_stop = Some(vec![constructor_point]),
+                Some(false) => {
+                    let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+                    super::readings::take(reading);
+                    if !self.readings.contains(&reading) {
+                        self.readings.push(reading);
+                    }
+                }
+                None => {}
+            }
+        }
         // A default run naming no reading of the point answers under the registry's
         // constructors-unless-equated and records it, as the direct record does (k-rust-a8,
         // NJONE-8 (b)); a run naming a reading answers under it, recorded as granted.
@@ -901,7 +1060,11 @@ impl TextAnswer {
             && self.undecided.is_none()
             && named.reading_of(constructor_point).is_none()
         {
-            super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+            let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+            super::readings::take(reading);
+            if !self.readings.contains(&reading) {
+                self.readings.push(reading);
+            }
         }
         if self.undecided.is_none()
             && let Some(open) = constructor_open
@@ -978,6 +1141,23 @@ impl TextAnswer {
         }
     }
 
+    /// "No model" where a sentence of the text's own is decided false of every model, whatever
+    /// the request would answer: the text has no model under every reading and in either mode
+    /// ([`Self::in_mode`] leaves these sentences as read), so a request whose answer holds
+    /// vacuously where there is none (a valid implication, an `Unsat` predicate, a proof)
+    /// answers "no model" too, as one that presumes a model does (k-rust-a8's THEORYROUTES-2
+    /// ruling 1, 2026-12-05). The no model is the information; the vacuous answer is not wrong.
+    ///
+    /// # Errors
+    ///
+    /// The [`NoModel`] of those sentences.
+    pub fn decided_no_model(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        match self.no_model_with(Vec::new(), &[]) {
+            Some(no_model) => Err(no_model.into()),
+            None => Ok(()),
+        }
+    }
+
     /// "No model" by the text's sentences decided false, those the load read and those a run
     /// refuted (`refuted`, `crate::whole_text::refuted_ceil_axiom`), with the run's claims
     /// answering "no model" (`claims`); `None` where no sentence is decided false.
@@ -992,12 +1172,22 @@ impl TextAnswer {
             .chain(refuted)
             .map(ToString::to_string)
             .collect();
-        (!sentences.is_empty()).then_some(NoModel {
+        let records_one_value = self.records_one_value
+            && self
+                .no_model
+                .iter()
+                .any(crate::whole_text::FalseSentence::value_count_recorded);
+        (!sentences.is_empty()).then(|| NoModel {
             answer: NoModelAnswer::NoModel,
             claims,
             sentences,
             theory: None,
             over: None,
+            recorded: if records_one_value {
+                vec![ONE_VALUE]
+            } else {
+                Vec::new()
+            },
         })
     }
 
@@ -1021,9 +1211,7 @@ impl TextAnswer {
         let Some(record) = theory else {
             return Ok(());
         };
-        if let Some(no_model) = self.no_model_with(Vec::new(), &[]) {
-            return Err(no_model.into());
-        }
+        self.decided_no_model()?;
         match record.answer {
             crate::direct_answer::DirectAnswer::NoModel { entries, cause } => {
                 let taken = k_rust_backend::open_point::NamedReadings::from_ids(&record.readings)
@@ -1044,6 +1232,7 @@ impl TextAnswer {
                         cause,
                     }),
                     over: None,
+                    recorded: Vec::new(),
                 }
                 .into())
             }
@@ -2744,8 +2933,48 @@ fn run_backend_with_solver(
 /// only where the run meets it (KCore's demand route, NJONE-9 (2); [`TextAnswer::met_by`]) refuses
 /// where a state holds an application of the symbol, in its term or its constraints, which the
 /// run left unevaluated: nothing determined it there.
+///
+/// A no-junk coverage at a symbol the run may compute ([`TextAnswer::coverage_met`],
+/// NJCOV-2 (1)) refuses likewise where a state holds an application of the symbol at a covered
+/// position, read over the state's term and constraints as KORE patterns.
 pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Pattern>) -> TextAnswer {
-    let text = text.clone();
+    let mut text = text.clone();
+    if text.run_met.is_empty() && (text.coverage_met.is_empty() || text.undecided.is_some()) {
+        return text;
+    }
+    let states: Vec<&Pattern> = states.into_iter().collect();
+    if text.undecided.is_none() && !text.coverage_met.is_empty() {
+        let mut externalized = Vec::new();
+        for state in &states {
+            externalized.push(k_rust_backend::externalize::term(&state.term));
+            for predicate in &state.constraints {
+                predicate.visit_terms(&mut |term| {
+                    externalized.push(k_rust_backend::externalize::term(term));
+                });
+            }
+        }
+        let met = text.coverage_met.iter().find_map(|(watch, stop, records)| {
+            watch
+                .met_in(&externalized)
+                .map(|sentence| (sentence, stop.clone(), *records))
+        });
+        if let Some((sentence, strict_stop, records)) = met {
+            if records {
+                let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+                super::readings::take(reading);
+                if !text.readings.contains(&reading) {
+                    text.readings.push(reading);
+                }
+            }
+            text.undecided = Some(UndecidedText {
+                sentence,
+                over: None,
+                strict_stop,
+                value_count: Vec::new(),
+            });
+            return text;
+        }
+    }
     if text.run_met.is_empty() {
         return text;
     }

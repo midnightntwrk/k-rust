@@ -252,6 +252,8 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
     let answers = Store::new(cache);
     let incomplete = manifest.incomplete_ends();
     let mut runs = Runs::new(options.jobs, options.memory_reserve_kib);
+    // The servers of the legs that declare `serve` (`super::serve`), shared with the walks.
+    let servers = runs.servers();
     let mut document = json!({"schema": FILL_SCHEMA, "format": FILL_FORMAT});
     if runs.ahead() {
         let undeclared = selected
@@ -341,6 +343,7 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                     root,
                     limit,
                     miss: super::staged::Miss::Record,
+                    servers: &servers,
                 });
                 if pass == Pass::Queue
                     && let Some(stage) = &stage
@@ -352,7 +355,11 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                         &request,
                         &request_sha256,
                     );
-                    runs.queue_walk((index, position), implementation.memory_mb, walk);
+                    runs.queue_walk(
+                        (index, position),
+                        super::serve::row_memory_mb(implementation),
+                        walk,
+                    );
                     continue;
                 }
                 let mut staged_note = None;
@@ -390,10 +397,11 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                             &request_sha256,
                             key.as_ref().map(|key| key.name.as_str()),
                             &implementation.command,
+                            implementation.serve.as_deref(),
                             root,
                             bytes,
                             limit,
-                            implementation.memory_mb,
+                            super::serve::row_memory_mb(implementation),
                         );
                     }
                     continue;
@@ -414,10 +422,11 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                             (index, position),
                             &request_sha256,
                             &implementation.command,
+                            implementation.serve.as_deref(),
                             root,
                             bytes,
                             limit,
-                            implementation.memory_mb,
+                            super::serve::row_memory_mb(implementation),
                         )
                         .map(|ran| ran.stdout),
                 };

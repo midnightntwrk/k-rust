@@ -30,12 +30,12 @@
 //! of it runs.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt,
     num::NonZeroUsize,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
-        Mutex, OnceLock, PoisonError,
+        Arc, Mutex, OnceLock, PoisonError,
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
@@ -45,11 +45,17 @@ use k_rust::{
     definition::Definition,
     k_rust_backend::definition::BackendDefinition,
     kompile::{CompileError, CompileOptions, CompiledKoreArtifacts, compile_loaded_definition},
+    kore::ast::Definition as KoreDefinition,
     outer::{LoadError, LoadedDefinition},
 };
 use kink_patch::{Baseline, Mutant, Patch, PatchFailure, SentenceOrigin, SentenceRef, apply};
+use kink_pattern::SymbolSorts;
 
 use crate::HookModules;
+use crate::consistency::CompiledEquations;
+use crate::data::Freezers;
+use crate::exclusion::DefinitionExclusions;
+use crate::representation::{RepresentationError, validate_representation};
 
 /// Typed failure to compile the native baseline. No staged output is published.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -77,7 +83,13 @@ impl std::error::Error for NativeFailure {}
 /// It also holds the memoised result of [`NativeValidator::compile_baseline`]. A clone
 /// carries the result its source already holds, which is the compile of the same
 /// baseline under the same options. It holds the mutants compiled ahead
-/// ([`NativeValidator::compile_ahead`]) too; a clone starts without them.
+/// ([`NativeValidator::compile_ahead`]) too; a clone starts without them. It also memoises two
+/// reads of the compiled baseline that are functions of its KORE texts alone, once each read
+/// succeeded: its equations ([`NativeValidator::baseline_equations`]) and its representation
+/// check ([`NativeValidator::baseline_representation`]); a clone carries what its source holds.
+/// It memoises the reads of the compiled baseline every runtime of it makes, also once each read
+/// succeeded: those of its KORE text ([`NativeValidator::baseline_kore`]) and those of each load
+/// of it that met no stack stop ([`NativeValidator::baseline_load_reads`]); a clone carries them.
 #[derive(Debug)]
 pub struct NativeValidator {
     baseline: Baseline,
@@ -86,6 +98,19 @@ pub struct NativeValidator {
     /// ([`NativeValidator::bind_with_hook_modules`]); `None` for the default table.
     hooks: Option<HookModules>,
     compiled_baseline: OnceLock<Result<ValidatedDefinition, NativeFailure>>,
+    /// The compiled baseline's equations, once read ([`NativeValidator::baseline_equations`]).
+    /// A lock, not a `OnceLock`: the first caller reads them while the others wait, so threads
+    /// that ask at once do not each internalize the baseline again.
+    baseline_equations: Mutex<Option<Arc<CompiledEquations>>>,
+    /// Set once the compiled baseline's representation check passed
+    /// ([`NativeValidator::baseline_representation`]).
+    baseline_representation: OnceLock<()>,
+    /// The compiled baseline's KORE reads, once made ([`NativeValidator::baseline_kore`]). A
+    /// lock for the reason [`Self::baseline_equations`] is one.
+    baseline_kore: Mutex<Option<Arc<KoreReads>>>,
+    /// The reads of the compiled baseline's loads that met no stack stop, by the module and the
+    /// solver options of the load ([`NativeValidator::baseline_load_reads`]).
+    baseline_loads: Mutex<Vec<(String, BackendOptions, Arc<LoadReads>)>>,
     ahead: Mutex<Vec<Ahead>>,
     next_chunk: AtomicU64,
 }
@@ -97,6 +122,25 @@ impl Clone for NativeValidator {
             options: self.options.clone(),
             hooks: self.hooks.clone(),
             compiled_baseline: self.compiled_baseline.clone(),
+            baseline_equations: Mutex::new(
+                self.baseline_equations
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            ),
+            baseline_representation: self.baseline_representation.clone(),
+            baseline_kore: Mutex::new(
+                self.baseline_kore
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            ),
+            baseline_loads: Mutex::new(
+                self.baseline_loads
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            ),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
@@ -175,6 +219,10 @@ impl NativeValidator {
             options,
             hooks: None,
             compiled_baseline: OnceLock::new(),
+            baseline_equations: Mutex::new(None),
+            baseline_representation: OnceLock::new(),
+            baseline_kore: Mutex::new(None),
+            baseline_loads: Mutex::new(Vec::new()),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
@@ -226,6 +274,134 @@ impl NativeValidator {
         self.compiled_baseline
             .get_or_init(|| self.compile_baseline_uncached())
             .clone()
+    }
+
+    /// The equations of the compiled baseline ([`CompiledEquations::of`] of
+    /// [`Self::compile_baseline`]'s side), read once per validator and shared by every caller
+    /// after, on any thread. They are a function of the side's KORE texts alone (k-rust
+    /// internalizes the same text to the same definition), and the side is fixed by the
+    /// validator ([`Self::compile_baseline`]), so the memo needs no key of its own. Only a read
+    /// that succeeded is kept: a failure (a baseline that does not compile, or whose KORE does
+    /// not internalize again) need not be a fact of the definition (a stack stop on the asking
+    /// thread, say), so the next caller reads again.
+    ///
+    /// # Errors
+    ///
+    /// The baseline does not compile, or [`CompiledEquations::of`]'s refusal.
+    pub fn baseline_equations(&self) -> Result<Arc<CompiledEquations>, String> {
+        let mut memo = self
+            .baseline_equations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(equations) = memo.as_ref() {
+            return Ok(Arc::clone(equations));
+        }
+        let compiled = self
+            .compile_baseline()
+            .map_err(|failure| failure.to_string())?;
+        let equations = Arc::new(CompiledEquations::of(&compiled)?);
+        *memo = Some(Arc::clone(&equations));
+        Ok(equations)
+    }
+
+    /// The representation check of the compiled baseline ([`validate_representation`] of
+    /// [`Self::compile_baseline`]'s side), passed once per validator: a pass is a function of the
+    /// side's KORE texts and loaded definition, which the validator fixes, so it is kept and
+    /// every later call passes without checking again. A refusal is not kept (as
+    /// [`Self::baseline_equations`]'s failure is not), so every call that meets one checks
+    /// again. `None` where the baseline does not compile, which has no side to check.
+    pub fn baseline_representation(&self) -> Option<Result<(), RepresentationError>> {
+        if self.baseline_representation.get().is_some() {
+            return Some(Ok(()));
+        }
+        let compiled = self.compile_baseline().ok()?;
+        let checked = validate_representation(&compiled);
+        if checked.is_ok() {
+            let _ = self.baseline_representation.set(());
+        }
+        Some(checked)
+    }
+
+    /// The reads of the compiled baseline's KORE text ([`KoreReads::of`] of
+    /// [`Self::compile_baseline`]'s `definition_kore`), made once per validator and shared by
+    /// every caller after, on any thread. Each is a function of that text alone (the parse, and
+    /// scans of the parsed declarations), and the text is fixed by the validator
+    /// ([`Self::compile_baseline`]), so the memo needs no key of its own. Only reads that
+    /// succeeded are kept: a parse that failed (a baseline that does not compile, or a refusal
+    /// on the asking thread) is made again by the next caller, on its own thread, as every
+    /// caller made it before the memo. The first caller reads while the others wait.
+    ///
+    /// # Errors
+    ///
+    /// The baseline does not compile, or its KORE does not parse.
+    pub fn baseline_kore(&self) -> Result<Arc<KoreReads>, String> {
+        let mut memo = self
+            .baseline_kore
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(kore) = memo.as_ref() {
+            return Ok(Arc::clone(kore));
+        }
+        let compiled = self
+            .compiled_baseline
+            .get_or_init(|| self.compile_baseline_uncached())
+            .as_ref()
+            .map_err(ToString::to_string)?;
+        let parsed = k_rust::kore::parser::parse_definition(&compiled.artifacts.definition_kore)
+            .map_err(|error| error.to_string())?;
+        let kore = Arc::new(KoreReads::of(parsed));
+        *memo = Some(Arc::clone(&kore));
+        Ok(kore)
+    }
+
+    /// The reads of a load of the compiled baseline ([`LoadReads::of`]) whose selected
+    /// definition is `selected`: the definition the backend built from the compiled baseline's
+    /// KORE ([`ValidatedDefinition::backend`], so with the validator's hook table) for `module`
+    /// under `solver` selected for the default module.
+    ///
+    /// Where that load met no stack stop ([`DefinitionExclusions::load_stack_stops`] of
+    /// `selected` is zero), the loaded definition is a function of the KORE text, `module` and
+    /// `solver` alone, and so are the reads, which read only it, the parsed text
+    /// ([`Self::baseline_kore`]) and the compiled baseline's execution definition and compile
+    /// options, fixed by the validator. They are then made once per `module` and `solver` and
+    /// shared by every caller after: every load with no stack stop has the definition the first
+    /// one read. A load that met a stack stop has a definition of its own thread: its reads are
+    /// made from it and neither kept nor taken from the memo.
+    ///
+    /// # Errors
+    ///
+    /// [`Self::baseline_kore`]'s.
+    pub fn baseline_load_reads(
+        &self,
+        module: &str,
+        solver: BackendOptions,
+        selected: &BackendDefinition,
+    ) -> Result<Arc<LoadReads>, String> {
+        let read = || -> Result<LoadReads, String> {
+            let kore = self.baseline_kore()?;
+            let compiled = self
+                .compiled_baseline
+                .get_or_init(|| self.compile_baseline_uncached())
+                .as_ref()
+                .map_err(ToString::to_string)?;
+            Ok(LoadReads::of(compiled, &kore.parsed, selected))
+        };
+        if DefinitionExclusions::load_stack_stops(selected) != 0 {
+            return read().map(Arc::new);
+        }
+        let mut memo = self
+            .baseline_loads
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, _, reads)) = memo
+            .iter()
+            .find(|(read_module, read_solver, _)| read_module == module && *read_solver == solver)
+        {
+            return Ok(Arc::clone(reads));
+        }
+        let reads = Arc::new(read()?);
+        memo.push((module.to_owned(), solver, Arc::clone(&reads)));
+        Ok(reads)
     }
 
     /// How many threads [`NativeValidator::compile_ahead`] uses when `requested` are asked
@@ -488,6 +664,79 @@ impl fmt::Display for MutantRejection {
 }
 
 impl std::error::Error for MutantRejection {}
+
+/// The reads every runtime of a compiled side makes of its KORE text alone
+/// (`artifacts().definition_kore`): the text parsed, its symbols' sorts and its defined functions.
+/// [`NativeValidator::baseline_kore`] keeps the compiled baseline's.
+#[derive(Debug)]
+pub struct KoreReads {
+    /// The text, parsed.
+    pub parsed: KoreDefinition,
+    /// Every non-parametric symbol declaration's sorts ([`SymbolSorts::from_definition`]).
+    pub symbol_sorts: SymbolSorts,
+    /// The KORE symbols declared `function` without a hook: the symbols equations define.
+    pub functions: BTreeSet<String>,
+}
+
+impl KoreReads {
+    /// The reads of `parsed`, a side's compiled KORE.
+    #[must_use]
+    pub fn of(parsed: KoreDefinition) -> Self {
+        let functions = parsed
+            .modules
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter_map(|sentence| match sentence {
+                k_rust::kore::ast::Sentence::SymbolDeclaration {
+                    hooked,
+                    symbol,
+                    attributes,
+                    ..
+                } if !hooked
+                    && attributes.has(k_rust::names::KoreAttribute::Function)
+                    && !attributes.has(k_rust::names::KoreAttribute::Hook) =>
+                {
+                    Some(symbol.name.clone())
+                }
+                _ => None,
+            })
+            .collect();
+        Self {
+            symbol_sorts: SymbolSorts::from_definition(&parsed),
+            functions,
+            parsed,
+        }
+    }
+}
+
+/// The reads every runtime of a compiled side makes of one load of it: what the definition
+/// contributes to its runs' exclusions ([`DefinitionExclusions::of`]) and its context freezers
+/// ([`Freezers::of`]). [`NativeValidator::baseline_load_reads`] keeps the compiled baseline's.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LoadReads {
+    pub exclusions: DefinitionExclusions,
+    pub freezers: Freezers,
+}
+
+impl LoadReads {
+    /// The reads of `side`'s load whose selected definition is `selected` (the definition its
+    /// backend selected for the default module), `kore` being `side`'s compiled KORE, parsed.
+    #[must_use]
+    pub fn of(
+        side: &ValidatedDefinition,
+        kore: &KoreDefinition,
+        selected: &BackendDefinition,
+    ) -> Self {
+        Self {
+            exclusions: DefinitionExclusions::of(
+                kore,
+                selected,
+                &side.options.builtin_source_prefixes,
+            ),
+            freezers: Freezers::of(&side.artifacts.execution_definition, selected),
+        }
+    }
+}
 
 /// A compiled baseline or mutant. It is only built after compilation succeeded.
 #[derive(Clone, Debug, Eq, PartialEq)]
