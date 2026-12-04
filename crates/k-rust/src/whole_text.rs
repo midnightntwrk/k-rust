@@ -53,9 +53,10 @@
 //!   generator's element; written apart from every generator, it denotes none, and the text has
 //!   no model. The narrow form names a symbol written apart from each generator
 //!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
-//!   ([`UndecidedForm::NoJunkUnlisted`]), but for a constructor beside generators that are all
-//!   constructors, which kk:t396-ctor-attribute-alone may part from each of them where no
-//!   written sentence does: refused ([`UndecidedForm::NoJunkUnlistedConstructor`], WTONTO-K).
+//!   ([`UndecidedForm::NoJunkUnlisted`]), but for a constructor, which kk:t396-ctor-attribute-alone
+//!   may part from each listed constructor and each other constructor of the sort, and
+//!   kk:t401-inj-ctor-distinct from a listed injection, where no written sentence does: refused
+//!   ([`UndecidedForm::NoJunkUnlistedConstructor`], WTONTO-K; NJMIXED for mixed generators).
 //!   A function symbol is read only where its written
 //!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
 //!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
@@ -440,10 +441,11 @@ pub enum UndecidedForm {
     /// A no-junk sentence at a sort with a symbol that is no generator and no function, where
     /// [`Self::NoJunkUnlistedConstructor`] is not the form.
     NoJunkUnlisted,
-    /// A no-junk sentence, in the theory, at a sort all of whose generators carry
-    /// `constructor{}()`, beside a symbol at the sort that carries `constructor{}()` too (not
-    /// `anywhere{}()`), is no generator and no function, and is not written apart from every
-    /// generator (lane WTONTO-K, k-rust-a8's ruling of 2026-12-05). The no-junk sentence states
+    /// A no-junk sentence, in the theory, at a sort, beside a symbol at the sort that carries
+    /// `constructor{}()` (not `anywhere{}()`), is no generator and no function, and is not
+    /// written apart from every generator (lane WTONTO-K, k-rust-a8's ruling of 2026-12-05, for
+    /// generators that all carry `constructor{}()`; lane NJMIXED, a8's ruling (1) of 2026-12-05,
+    /// whatever the generators carry). The no-junk sentence states
     /// that every element of the sort is a generator's (introduction-to-matching-logic.tex:732-741).
     /// kk:t396-ctor-attribute-alone states, under every reading, that the symbol's term has at
     /// least one element at its arguments ((5)'s lower bound, beside a written sentence that
@@ -452,12 +454,18 @@ pub enum UndecidedForm {
     /// does, its readings part (stated-laws-only states no distinctness of that pair). So
     /// wherever t396 parts the symbol from every generator its element is a generator's and no
     /// generator's, and the text has no model, while a reading that leaves a pair unparted may
-    /// keep one. t396 states nothing of a symbol that does not carry the attribute ((6)), so a
-    /// generator without it may hold the symbol's element under every reading: that sentence
-    /// stays [`Self::NoJunkUnlisted`]. krust reads no apartness t396 supplies at the no-junk
+    /// keep one. A generator without the attribute is one t396 states nothing of ((6)), and a
+    /// listed injection is apart from the symbol only by kk:t401-inj-ctor-distinct's convention,
+    /// where its scope covers the symbol; yet t396 still parts the symbol from every other
+    /// constructor of the sort, listed or not (c5376: two unlisted constructors beside a listed
+    /// symbol without the attribute leave no model), so whether a model keeps the run's finals is
+    /// not shown under every reading either way (a8's NJMIXED ruling (1): refuse whether or not
+    /// t401's scope covers the symbol). krust reads no apartness t396 supplies at the no-junk
     /// sentence, so it can neither answer the run's finals nor the no model: refused in both
-    /// modes. Deciding the no model where every reading parts the pairs is a later precision
-    /// step.
+    /// modes. Where t401's convention and written sentences part the symbol from every generator,
+    /// the no model is decided ([`Self::NoJunkInjectionApart`]) and this form is not found. A
+    /// symbol without the attribute stays [`Self::NoJunkUnlisted`]. Deciding the no model where
+    /// every reading parts the pairs is a later precision step.
     NoJunkUnlistedConstructor,
     /// A no-junk sentence at a sort `S`, at least one of whose generators is the text's one sort
     /// injection at `{S', S}`, beside a symbol at `S` with an element at every argument (its
@@ -909,9 +917,10 @@ impl UndecidedForm {
     /// lift lands only with these forms). So is a written law at another symbol beside written
     /// no-confusion sentences it meets ([`Self::WrittenLawMeetsNoConfusion`], lane T406CONV-3,
     /// a8 2026-12-04: the run alone answered a final no model supports). So is a no-junk
-    /// sentence of constructors beside an unlisted constructor no written sentence parts from
-    /// every generator ([`Self::NoJunkUnlistedConstructor`], a8's ruling of 2026-12-05, lane
-    /// WTONTO-K: where kk:t396-ctor-attribute-alone parts them the text has no model).
+    /// sentence beside an unlisted constructor no written sentence parts from every generator
+    /// ([`Self::NoJunkUnlistedConstructor`], a8's rulings of 2026-12-05, lanes WTONTO-K and
+    /// NJMIXED: where kk:t396-ctor-attribute-alone and kk:t401-inj-ctor-distinct part it from
+    /// what may hold its element the text has no model).
     ///
     /// The others are found and measured, each for its own reason: a simplification or ceil
     /// equation at a hooked symbol and the broad no-junk form (beside a symbol t396 states
@@ -4453,9 +4462,11 @@ type NoJunkVerdict = (String, Option<&'static str>);
 /// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
 /// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
 /// kk:t465-total-with-function's `total{}()` state it. A symbol written apart from every
-/// generator is found as [`UndecidedForm::NoJunkApart`]; else a constructor beside generators
-/// that are all constructors, at a sentence no erratum leaves out, as
-/// [`UndecidedForm::NoJunkUnlistedConstructor`]; else as [`UndecidedForm::NoJunkUnlisted`].
+/// generator is found as [`UndecidedForm::NoJunkApart`]; else a constructor, at a sentence no
+/// erratum leaves out, whatever the generators carry, as
+/// [`UndecidedForm::NoJunkUnlistedConstructor`], but where [`injection_apart`] decides the pair
+/// ([`UndecidedForm::NoJunkInjectionApart`]'s, which answers); else as
+/// [`UndecidedForm::NoJunkUnlisted`].
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -4482,6 +4493,13 @@ fn no_junk_sentences(
             }
             _ => None,
         })
+        .collect();
+    // The text's `sortInjection{}()` symbols: [`injection_apart`] reads the one, as
+    // [`no_junk_injection_sentences`] does.
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
         .collect();
     let mut found = Vec::new();
     for module in modules {
@@ -4533,19 +4551,27 @@ fn no_junk_sentences(
                 if function && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))) {
                     continue;
                 }
-                // An unlisted constructor beside a no-junk sentence of the theory whose
-                // generators are all constructors: kk:t396-ctor-attribute-alone gives it an
-                // element and may part it from every generator, so the text may have no model
-                // (WTONTO-K). A symbol or a generator without the attribute is one t396 states
-                // nothing of ((6)), and an erratum's sentence is out of the theory.
-                let constructor = |symbol: &str| {
-                    declarations
-                        .get(symbol)
-                        .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
+                // An unlisted constructor beside a no-junk sentence of the theory, whatever its
+                // generators carry: kk:t396-ctor-attribute-alone gives it an element and may part
+                // it from every listed constructor and every other constructor of the sort, and
+                // kk:t401-inj-ctor-distinct's convention may part it from a listed injection, so
+                // the text may have no model, and a final is not shown to hold in every model
+                // (WTONTO-K for generators that are all constructors; a8's NJMIXED ruling (1) for
+                // an injection or a generator without the attribute among them). An erratum's
+                // sentence is out of the theory. Where the convention and written sentences part
+                // it from every generator the no model is decided ([`injection_apart`]), and that
+                // decided form answers, not this refusal. A symbol without the attribute is one
+                // t396 states nothing of ((6)): it stays [`UndecidedForm::NoJunkUnlisted`].
+                let decided_by_injection = match (injections.as_slice(), no_junk_heads(pattern)) {
+                    ([injection], Some((_, heads))) => {
+                        injection_apart(&theory, loaded, injection, sort, &heads, name, declared)
+                            .is_some()
+                    }
+                    _ => false,
                 };
                 let unlisted_constructor = !function
-                    && constructor(name)
-                    && generators.iter().all(|&generator| constructor(generator))
+                    && has_attribute(declared.attributes, "constructor")
+                    && !decided_by_injection
                     && errata::matching_in(errata_declarations, sentence).is_none();
                 found.push((
                     UndecidedSentence {
@@ -4882,51 +4908,14 @@ fn no_junk_injection_sentences(
                 continue;
             };
             for (&name, declared) in declarations {
-                if declared.result_sort != sort || heads.iter().any(|head| head.name == name) {
-                    continue;
-                }
-                let Some(symbol) = loaded.symbols().get(name) else {
-                    continue;
-                };
-                let Some(ingredient) = element_by(
-                    &theory,
-                    name,
-                    declared.parametric,
-                    symbol.attributes.value_count_reader_selects(),
-                ) else {
+                let Some(InjectionApart {
+                    ingredient,
+                    by_convention,
+                    written,
+                }) = injection_apart(&theory, loaded, injection, sort, &heads, name, declared)
+                else {
                     continue;
                 };
-                let apart_sources: BTreeSet<Sort> = symbol
-                    .attributes
-                    .injection_sources_apart()
-                    .iter()
-                    .map(k_rust_backend::externalize::sort)
-                    .collect();
-                let mut by_convention = BTreeSet::new();
-                let mut written = BTreeSet::new();
-                let apart = heads.iter().all(|head| {
-                    if head.name == *injection {
-                        match head.sort_parameters.as_slice() {
-                            [source, target]
-                                if target == sort && apart_sources.contains(source) =>
-                            {
-                                by_convention.insert(source.to_string());
-                                true
-                            }
-                            _ => false,
-                        }
-                    } else {
-                        let apart = head.sort_parameters.is_empty()
-                            && theory
-                                .iter()
-                                .any(|axiom| apart_everywhere(axiom, name, &head.name));
-                        written.insert(head.name.as_str());
-                        apart
-                    }
-                });
-                if !apart || by_convention.is_empty() {
-                    continue;
-                }
                 let written = if written.is_empty() {
                     String::new()
                 } else {
@@ -4956,6 +4945,75 @@ fn no_junk_injection_sentences(
         }
     }
     found
+}
+
+/// What [`injection_apart`] finds of a symbol beside a no-junk sentence's heads.
+struct InjectionApart<'a> {
+    /// What gives the symbol its element ([`element_by`]).
+    ingredient: Option<&'static str>,
+    /// The sources of the listed injections the convention holds the symbol apart from.
+    by_convention: BTreeSet<String>,
+    /// The listed heads, no injection, the text writes apart from the symbol at every argument.
+    written: BTreeSet<&'a str>,
+}
+
+/// Where [`no_junk_injection_sentences`] decides the no-junk sentence of the heads `heads` at
+/// `sort` false by the symbol `name`, declared `declared` and no head: `name` has an element
+/// ([`element_by`]), each head is an application of `injection` at `{S', sort}` with the load
+/// holding `name` apart from `inj{S', sort}` at `S'` (kk:t401-inj-ctor-distinct's convention), or
+/// an application of a symbol without sort parameters written apart from `name` at every argument
+/// ([`apart_everywhere`]), and at least one head is of the first kind. Read by
+/// [`no_junk_sentences`] too, which leaves such a pair to this decided form (NJMIXED).
+fn injection_apart<'a>(
+    theory: &[&Pattern],
+    loaded: &BackendDefinition,
+    injection: &str,
+    sort: &Sort,
+    heads: &[&'a Symbol],
+    name: &str,
+    declared: &Declared<'_>,
+) -> Option<InjectionApart<'a>> {
+    if declared.result_sort != sort || heads.iter().any(|head| head.name == name) {
+        return None;
+    }
+    let symbol = loaded.symbols().get(name)?;
+    let ingredient = element_by(
+        theory,
+        name,
+        declared.parametric,
+        symbol.attributes.value_count_reader_selects(),
+    )?;
+    let apart_sources: BTreeSet<Sort> = symbol
+        .attributes
+        .injection_sources_apart()
+        .iter()
+        .map(k_rust_backend::externalize::sort)
+        .collect();
+    let mut by_convention = BTreeSet::new();
+    let mut written = BTreeSet::new();
+    let apart = heads.iter().all(|head| {
+        if head.name == injection {
+            match head.sort_parameters.as_slice() {
+                [source, target] if target == sort && apart_sources.contains(source) => {
+                    by_convention.insert(source.to_string());
+                    true
+                }
+                _ => false,
+            }
+        } else {
+            let apart = head.sort_parameters.is_empty()
+                && theory
+                    .iter()
+                    .any(|axiom| apart_everywhere(axiom, name, &head.name));
+            written.insert(head.name.as_str());
+            apart
+        }
+    });
+    (apart && !by_convention.is_empty()).then_some(InjectionApart {
+        ingredient,
+        by_convention,
+        written,
+    })
 }
 
 /// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`

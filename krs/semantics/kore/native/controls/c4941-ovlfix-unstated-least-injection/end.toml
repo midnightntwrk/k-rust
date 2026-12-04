@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4941-ovlfix-unstated-least-injection
+# (README.md, "Controls"; OVLREC: e1's OVERREC fixtures, committed unrecorded by OVLFIX): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4941-OVLFIX-UNSTATED-LEAST-INJECTION"
+argument = '''
+The text: c4940-ovlfix-unstated-least-members-written's (e1's unstated fixture, its sentences
+verbatim, with the same harness), the rule r = top(p(X:Int)) => fin; the start is
+top(inj{Key,Exp}(key())). The family is closed under meets (c4940), so the policy meet-closed-family
+(registry row overload-uncovered-arguments) picks overload-equal.
+The point. r applies where inj{Key,Exp}(key)'s element is some p(x). No written sentence relates p's
+terms to an injection (g's one way relates g-terms only), and kk:t401-inj-ctor-distinct (1) leaves
+overloaded productions out (kk:t407-overload-uncovered (3)). p is the least member of its branch, so
+every argument of p is uncovered, and t407's overload-equal states that p(x) there shares no element
+with inj{S',Exp}(v) for S' below Exp and Exp not below or equal to S' (its statement; t407 (5)): Key
+is such an S'. So under the pick r does not apply, and the start is final
+(kk:t06-final-configuration): the finals top(inj{Key,Exp}(key)), as at
+c4950-ovlfix2-unstated-noway-least-injection-apart, the same text without the member one ways, which
+do not bear here. No step is taken, so no value count enters the end. c4940's model is a model under
+the defaults.
+Under overload-equal-covered-only nothing is stated of p against the injection: c4940's model with
+g(inj(one)) taken as the element inj(key) keeps every written sentence and has the start's subject a
+p-term (r applies), and c4940's model has it none, so that reading gives the conditioned list.
+The strict end. Under either distinct (kk:t197-overload-ctor, kk:t407-overload-uncovered) the text has
+no model, as c4940 argues (s(key) has an element by kk:t400-ctor-functional's two readings, and the
+written overload axiom makes it g(inj(key))'s). So the strict end is open on t197 and t407; the
+default end is under overload-equal at covered arguments and meet-closed-family's pick overload-equal.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''top{}(inj{SortKey{}, SortExp{}}(key{}()))''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

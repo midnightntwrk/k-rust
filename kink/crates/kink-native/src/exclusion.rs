@@ -1364,9 +1364,7 @@ impl DefinitionExclusions {
         definition: &BackendDefinition,
         builtin_prefixes: &[String],
     ) -> Self {
-        let counts = definition.value_claims().counts();
-        let load_stack_stops =
-            definition.discharge_counts().stack_stops + counts.condition_stack_stops;
+        let load_stack_stops = Self::load_stack_stops(definition);
         let hooked = definition
             .symbols()
             .values()
@@ -1573,6 +1571,19 @@ impl DefinitionExclusions {
             equals_conditions: equals_conditions.into_iter().collect(),
             sentences,
         }
+    }
+
+    /// The stack stops the load of `definition` met, as [`Self::of`] records them (its field
+    /// `load_stack_stops`): `discharge_counts().stack_stops +
+    /// value_claims().counts().condition_stack_stops`. The stack the load's simplifier may use
+    /// depends on the loading thread and on what other threads hold, so the loaded definition is
+    /// a function of its KORE text (with the module, the hook table and the solver options given)
+    /// only where this is zero (k-rust `DischargeCounts::stack_stops`,
+    /// `CheckCounts::condition_stack_stops`).
+    #[must_use]
+    pub fn load_stack_stops(definition: &BackendDefinition) -> usize {
+        definition.discharge_counts().stack_stops
+            + definition.value_claims().counts().condition_stack_stops
     }
 
     /// The exclusions of a compiled side loaded for `module` (its encoded KORE name) on this

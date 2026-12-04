@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4944-ovlfix-unstated-outside-written.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4940-ovlfix-unstated-least-members-written's (e1's unstated fixture, its sentences
+#   verbatim, with the same harness), the rule r = top(c()) => fin; the start is top(done()).
+#   The point. r applies where top(done) shares an element with top(c). c and done are written apart, and
+#   top's written one way puts any common element of top(c) and top(done) in top(c and done), the
+#   application to the empty set, which is empty. So r does not apply, by written sentences alone, and the
+#   start is final (kk:t06-final-configuration): the finals top(done). No member enters the run, no step
+#   is taken, and no value count enters the end. c4940's model is a model under the defaults.
+#   The strict end. The family enters only through whether the text has a model: under either distinct
+#   (kk:t197-overload-ctor, kk:t407-overload-uncovered) it has none, as c4940 argues, while under the
+#   registry's readings it has c4940's model. So the strict end is open on t197 and t407 (the whole text's
+#   no model, not the run's, as at c381-ovl-uncovered-ticket's argument); the default end is under
+#   overload-equal at covered arguments and meet-closed-family's pick overload-equal.
+
+[inputs]
+DEF = { "$file" = "c4944-ovlfix-unstated-outside-written.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4944-OVLFIX-UNSTATED-OUTSIDE-WRITTEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"done\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
