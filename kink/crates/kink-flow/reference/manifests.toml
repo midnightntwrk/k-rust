@@ -128,14 +128,56 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "coverage"
-meaning = "What coverage reads: the depth of its families, MC/DC guards, the cap of obligations, and invariants."
-keys = ["depth", "mcdc", "max_obligations", "invariant"]
+meaning = "What coverage reads: the depth of its deep families (the shorthand for each), MC/DC guards, the bound of a deep family's listing, invariants, and each deep family's own settings."
+keys = ["depth", "mcdc", "max_obligations", "invariant", "rule_windows", "syntax_paths", "equation_windows"]
 refused_at = "coverage.zz_unknown"
 probe = '''
 [spec]
 entry = "calc.k"
 main_module = "CALC"
 [coverage]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage.rule_windows"
+meaning = "The rule windows family's own depth, listing bound and scope (the first rule's module or label), each overriding the [coverage] shorthand."
+keys = ["depth", "max_obligations", "scope"]
+refused_at = "coverage.rule_windows.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[coverage.rule_windows]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage.syntax_paths"
+meaning = "The syntax paths family's own depth, listing bound and scope (the outermost production's module, sort or label), each overriding the [coverage] shorthand."
+keys = ["depth", "max_obligations", "scope"]
+refused_at = "coverage.syntax_paths.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[coverage.syntax_paths]
+zz_unknown = 1
+'''
+
+[[table]]
+file = "FLOW.toml"
+path = "coverage.equation_windows"
+meaning = "The equation windows family's settings: decoded, and refused by coverage until k-rust records equation applications."
+keys = ["depth", "max_obligations", "scope"]
+refused_at = "coverage.equation_windows.zz_unknown"
+probe = '''
+[spec]
+entry = "calc.k"
+main_module = "CALC"
+[coverage.equation_windows]
 zz_unknown = 1
 '''
 

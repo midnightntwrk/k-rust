@@ -1285,19 +1285,27 @@ pub enum HostSort {
     /// A sort of the machine integers of one width (`MINT.MInt`); every `MInt` operand and result
     /// of one signature is the same sort.
     MInt,
-    /// The library's Set sort (kk:t405-hook-attribute [ruling.kore] (2)), as the symbol's
-    /// collection names it ([`crate::term::SetSortKind::Library`]); a sort of sets has no domain
-    /// values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
+    /// A Set sort at which K's text states the SET hooks, as the symbol's collection names it:
+    /// the library's (kk:t405-hook-attribute [ruling.kore] (2),
+    /// [`crate::term::SetSortKind::Library`]) and a Set cell collection's
+    /// ([`crate::term::SetSortKind::CellCollection`]), where t405 [ruling] A and [ruling.kore]
+    /// (5) state the concatenation of two collections with no instance in common, the
+    /// collection of the instances of both. A shared instance there is not stated
+    /// (kk:t207-hook-result-sort (5)), so a row of this sort states only what its evaluator
+    /// shows at both kinds ([`DomainEvaluator::DisjointSetOperands`]). A sort of sets has no
+    /// domain values, so it is read from the symbol, not from [`BackendDefinition::domain_kind`].
+    /// Not read at another Set sort (t207 (7)).
     Set,
-    /// The library's Map sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its
-    /// element declared at `KItem, KItem`), the sort kk:t36-map-concat speaks of, as the symbol's
-    /// collection names it ([`crate::term::CollectionSortKind::Library`], the kind every reader
-    /// of a map's sort takes). A row of this sort is not read at another Map sort, whose element
-    /// takes other sorts and at which K's text does not state the MAP hooks
-    /// (kk:t207-hook-result-sort (7)). At a cell Map collection's sort kk:t405-hook-attribute
-    /// [ruling.kore] (5) states kk:t36's sentences with the key cell's and the instance's sorts
-    /// in place of `KItem`; the row is not read there yet (the term builder and the walk decide
-    /// such maps).
+    /// A Map sort at which K's text states the MAP hooks, as the symbol's collection names it:
+    /// the library's (kk:t405-hook-attribute [ruling.kore] (2): hooked `MAP.Map`, its element
+    /// declared at `KItem, KItem`), the sort kk:t36-map-concat speaks of
+    /// ([`crate::term::CollectionSortKind::Library`]), and a Map cell collection's
+    /// ([`crate::term::CollectionSortKind::CellCollection`]), where t405 [ruling] A and
+    /// [ruling.kore] (5) state t36's sentences with the key cell's and the instance's sorts in
+    /// place of `KItem`: the concatenation of two collections with no key in common is the
+    /// collection of both, and at a key in common there is none. A row of this sort is not read
+    /// at another Map sort, whose element takes other sorts and at which K's text does not
+    /// state the MAP hooks (kk:t207-hook-result-sort (7)).
     Map,
 }
 
@@ -1325,9 +1333,10 @@ impl HostSort {
         )
     }
 
-    /// Whether `sort`, a sort of `symbol`'s signature, is of this builtin sort: [`Self::Set`] where
-    /// `symbol` is of the library's Set collection and `sort` is that collection's sort; every
-    /// other one as [`Self::declares`] reads it.
+    /// Whether `sort`, a sort of `symbol`'s signature, is of this builtin sort: [`Self::Set`]
+    /// ([`Self::Map`]) where `symbol` is of the library's or a cell collection's Set (Map)
+    /// collection and `sort` is that collection's sort; every other one as [`Self::declares`]
+    /// reads it.
     fn declared_at(
         self,
         definition: &BackendDefinition,
@@ -1338,14 +1347,19 @@ impl HostSort {
             Self::Set => matches!(
                 &symbol.attributes.collection,
                 Some(crate::term::CollectionMetadata::Set(set))
-                    if set.set_kind == crate::term::SetSortKind::Library
-                        && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
+                    if matches!(
+                        set.set_kind,
+                        crate::term::SetSortKind::Library | crate::term::SetSortKind::CellCollection
+                    ) && matches!(sort.node(), crate::term::SortNode::Application { name, .. } if *name == set.list_sort)
             ),
             Self::Map => matches!(
                 &symbol.attributes.collection,
                 Some(crate::term::CollectionMetadata::Map(map))
-                    if map.map_kind == crate::term::CollectionSortKind::Library
-                        && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
+                    if matches!(
+                        map.map_kind,
+                        crate::term::CollectionSortKind::Library
+                            | crate::term::CollectionSortKind::CellCollection
+                    ) && matches!(sort.node(), crate::term::SortNode::Application { name, arguments } if *name == map.map_sort && arguments.is_empty())
             ),
             _ => self.declares(definition, sort),
         }
@@ -1371,15 +1385,18 @@ pub enum DomainAtom {
 /// A named evaluator of a [`DomainAtom::Evaluated`] condition.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DomainEvaluator {
-    /// The two operands of a concatenation of the library's Set share no item, shown where one
-    /// is a difference whose subtrahend is the other (`definedness::disjoint_set_concatenation`:
-    /// `Y -Set X` shares no item with `X`, kk:t503-set-difference-intersection).
-    /// Also shown where both operands list their items and every item of one is apart from every
-    /// item of the other (`definedness::keys_disjoint`).
+    /// The two operands of a concatenation of sets share no item, shown at the library's Set
+    /// where one is a difference whose subtrahend is the other
+    /// (`definedness::disjoint_set_concatenation`: `Y -Set X` shares no item with `X`,
+    /// kk:t503-set-difference-intersection), and at the library's Set and a Set cell
+    /// collection's sort where both operands list their items and every item of one is apart
+    /// from every item of the other (`definedness::keys_disjoint`; kk:t405-hook-attribute
+    /// [ruling] A at the cell collection).
     DisjointSetOperands,
-    /// The two operands of a concatenation of the library's Map have no key in common, shown
-    /// where both list their keys and every key of one is apart from every key of the other
-    /// (`definedness::disjoint_map_concatenation`, `definedness::keys_disjoint`).
+    /// The two operands of a concatenation of maps have no key in common, at the library's Map
+    /// (kk:t36-map-concat) or a Map cell collection's sort (kk:t405-hook-attribute [ruling] A),
+    /// shown where both list their keys and every key of one is apart from every key of the
+    /// other (`definedness::disjoint_map_concatenation`, `definedness::keys_disjoint`).
     DisjointMapKeys,
 }
 
@@ -1630,7 +1647,9 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
                 DomainEvaluator::DisjointSetOperands,
             )]),
             entry: "kk:t35-set-concat-overlap (1), (2): a value where the two sets share no \
-                item, none where they share one",
+                item, none where they share one; at a Set cell collection's sort \
+                kk:t405-hook-attribute [ruling] A: the collection of both where no instance is \
+                shared (a shared one is kk:t207-hook-result-sort (5)'s, never shown here)",
         },
         HookDomainRow {
             hook: "MAP.concat",
@@ -1638,7 +1657,8 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
             result: Map,
             domain: HookDomain::Exactly(&[DomainAtom::Evaluated(DomainEvaluator::DisjointMapKeys)]),
             entry: "kk:t36-map-concat [ruling] and [ruling.kore] (2), (3): a value where the two \
-                maps have no key in common, none where they have one",
+                maps have no key in common, none where they have one; at a Map cell \
+                collection's sort the same, by kk:t405-hook-attribute [ruling] A",
         },
     ]
 };
@@ -1686,8 +1706,8 @@ pub fn host_hook_row(
 /// [`TableDomain::Exactly`] for the rows of [`HookDomain::Every`] (no predicate) and
 /// [`HookDomain::Exactly`], [`TableDomain::Includes`] for those of [`HookDomain::Includes`].
 /// `None` for every other term, and where an atom cannot be stated in `definition`: an
-/// `AtLeast` needs a total `INT.ge` of `smt-hook` `>=` over the argument's sort
-/// (`definedness::int_at_least`), a `Below` a total `INT.lt` of `smt-hook` `<`
+/// `AtLeast` needs a total `INT.ge` of `smt-hook` `>=`, or else `INT.le` of `<=`, over the
+/// argument's sort (`definedness::int_at_least`), a `Below` a total `INT.lt` of `smt-hook` `<`
 /// (`definedness::int_below`), and a `NonZero` the zero of the argument's sort.
 pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<TableDomain> {
     let TermKind::Application {
@@ -2081,8 +2101,10 @@ fn evaluate_composed(
         None => crate::hook_table::context_free(),
     };
     // Declared defined where every argument is defined and the symbol is total; the totality is
-    // read only at the exit whose recording depends on it (`Evaluation::exit`).
-    let declared_defined = if arguments_defined() {
+    // read only at the exit whose recording depends on it (`Evaluation::exit`). The arguments'
+    // definedness is read asking nothing (`arguments_defined_as_asked`): the record decides no
+    // outcome.
+    let declared_defined = if arguments_defined_as_asked() {
         total
     } else {
         Totality::Stated(false)
@@ -3545,8 +3567,51 @@ thread_local! {
     static DECLARED_TOTAL: std::cell::Cell<Totality> =
         const { std::cell::Cell::new(Totality::Stated(false)) };
     /// Whether every argument of the innermost hook application under evaluation on this thread
-    /// is defined by its own construction ([`Application`]).
-    static ARGUMENTS_DEFINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// is defined by its own construction ([`Application`]), its reading asked once where it is
+    /// read ([`arguments_defined`]).
+    static ARGUMENTS_DEFINED: std::cell::Cell<ArgumentsDefined> =
+        const { std::cell::Cell::new(ArgumentsDefined::Stated(false)) };
+}
+
+/// Whether every argument of a hook application is defined by its own construction, read from
+/// the arguments without asking anything ([`Application::enter`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ArgumentsDefined {
+    /// Every argument is `ceil_free` (`true`), or some argument owes a definedness no reading
+    /// below states (`false`: unknown, not undefined).
+    Stated(bool),
+    /// Every argument is defined under kk:t207-hook-result-sort's reading `hook-carries` of
+    /// hook-at-declared-sort (`Term::ceil_free_under_hook_carries`) and some argument only
+    /// under it: it holds a collection at a sort where K's text does not state the hook, a map
+    /// with two bindings of a text's own `MAP.Map` sort for instance.
+    RestsOnHookCarries,
+}
+
+impl ArgumentsDefined {
+    fn of(arguments: &[Term]) -> Self {
+        if arguments
+            .iter()
+            .all(|argument| argument.attributes().ceil_free())
+        {
+            Self::Stated(true)
+        } else if arguments.iter().all(Term::ceil_free_under_hook_carries) {
+            Self::RestsOnHookCarries
+        } else {
+            Self::Stated(false)
+        }
+    }
+
+    /// Whether every argument is defined, asking the reading `hook-carries` where it rests on
+    /// it (`definedness::element_value_stated`, as the definedness walk asks it at the same
+    /// collections): a default-mode scope takes and records it; strict work and work that takes
+    /// no reading withhold it, and the arguments' definedness stays unknown (`false` asserts
+    /// nothing, never that an argument is undefined).
+    fn read(self) -> bool {
+        match self {
+            Self::Stated(defined) => defined,
+            Self::RestsOnHookCarries => crate::definedness::element_value_stated(),
+        }
+    }
 }
 
 /// The evaluation of one hook application, whose symbol is declared `total` exactly when `total`
@@ -3561,7 +3626,7 @@ thread_local! {
 /// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: (Totality, bool),
+    enclosing: (Totality, ArgumentsDefined),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
@@ -3571,10 +3636,10 @@ impl Application {
         // `ceil_free`: no node of the argument owes definedness (its constructors, total
         // functions, domain values and element variables each denote exactly one element), so
         // it has a value in every model, whatever the path condition. An argument defined only
-        // under a path fact is not counted: the evaluator reads no path condition.
-        let defined = arguments
-            .iter()
-            .all(|argument| argument.attributes().ceil_free());
+        // under a path fact is not counted: the evaluator reads no path condition. An argument
+        // defined only under the reading `hook-carries` is counted where that reading is taken,
+        // asked where the definedness is read ([`arguments_defined`]).
+        let defined = ArgumentsDefined::of(arguments);
         Self {
             enclosing: (
                 DECLARED_TOTAL.replace(total),
@@ -3662,9 +3727,27 @@ pub(crate) fn declared_total_as_asked() -> Option<bool> {
 /// its own construction (`ceil_free`, [`Application`]); `false` outside one, where no argument
 /// is read. Application is pointwise: an argument that denotes nothing makes the application
 /// denote nothing, whatever the symbol's declaration, so an application left unevaluated is
-/// known defined only where this holds.
+/// known defined only where this holds. `false` asserts nothing: the arguments' definedness is
+/// unknown.
+///
+/// Where an argument is defined only under kk:t207-hook-result-sort's reading `hook-carries`
+/// (a collection of a text's own collection sort), the reading is asked here, at the first site
+/// of the application that reads it, and its answer kept for the application's other sites: a
+/// default-mode scope takes and records it, so the application over such a map is defined as
+/// over the library's; strict work and work that takes no reading leave it unknown.
 pub(crate) fn arguments_defined() -> bool {
-    ARGUMENTS_DEFINED.get()
+    let defined = ARGUMENTS_DEFINED.get().read();
+    ARGUMENTS_DEFINED.set(ArgumentsDefined::Stated(defined));
+    defined
+}
+
+/// Whether every argument of the hook application under evaluation on this thread is defined,
+/// read as [`arguments_defined`] reads it but asking nothing: `false` where it rests on the
+/// reading `hook-carries` and no site of the application asked it. For a record that asks
+/// nothing (`provided_hooks::Evaluation`), which takes the arguments' definedness as unknown
+/// there and so over-reports at most (sound, as `provided_hooks::records` says).
+fn arguments_defined_as_asked() -> bool {
+    matches!(ARGUMENTS_DEFINED.get(), ArgumentsDefined::Stated(true))
 }
 
 /// Whether an application left unevaluated at an open point is defined in every reading that

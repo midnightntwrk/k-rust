@@ -1042,6 +1042,13 @@ export interface RunCoverage {
    * length 1 are `committed`, and no equation or cut-point rule's proposed step is in one.
    */
   windows?: string[][]
+  /**
+   * Present exactly when not empty: each pair of equations, by id, where the run applied `child`
+   * while it evaluated the `requires` or the right-hand side of an instance of `parent`, sorted,
+   * each once. An application with no parent equation is no edge; like `applied`, the list can
+   * miss an edge but never invents one (docs/compatibility.md, "Equation edges").
+   */
+  equationEdges?: { parent: string; child: string }[]
 }
 
 /** What an execute request records of its run's fired instances (`collectBindings`). */
