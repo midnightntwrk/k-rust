@@ -11009,7 +11009,7 @@ mod tests {
         }
 
         /// The clock (`time_ms`) bounds a mutant's run, which is its chain of requests (A2), not
-        /// each request. discard.k with its lemma deleted: the mutant's request ends at the
+        /// each request. discard.k with `fundef` deleted: the mutant's request ends at the
         /// difference of `finished` after `finish`, in a state that holds `⌈f(20)⌉`, which
         /// nothing decides, so it is made again, latching it, and goes on to the depth bound: two
         /// requests, the mutant `unknown`. With a pause before the second request that takes the
@@ -11037,7 +11037,7 @@ mod tests {
                     module,
                     program,
                     cells,
-                    &["DISCARD.fceil"],
+                    &["DISCARD.fundef"],
                     FINISHED,
                     None,
                     time,
@@ -11077,7 +11077,7 @@ mod tests {
         }
 
         /// A kill at a mark holds whatever later ends the request, the clock included, also where
-        /// the clock stops the chain of requests. chain.k with `bump` and the lemma deleted, under
+        /// the clock stops the chain of requests. chain.k with `bump` and `fundef` deleted, under
         /// the stop set `finished`: the mutant's `started` (`<m>` after `ready`) is 0
         /// where the baseline's is 1, a decided difference outside the set, which the request
         /// latches at its mark 0 and goes on; it ends at the difference of `finished` after
@@ -11106,7 +11106,7 @@ mod tests {
                     "CHAIN",
                     "Lblbegin",
                     &["m", "n", "junk"],
-                    &["CHAIN.bump", "CHAIN.fceil"],
+                    &["CHAIN.bump", "CHAIN.fundef"],
                     CLASSES,
                     Some(&["finished"]),
                     time,
@@ -11200,7 +11200,7 @@ mod tests {
                     "CHAIN",
                     "Lblbegin",
                     &["m", "n", "junk"],
-                    &["CHAIN.bump", "CHAIN.fceil"],
+                    &["CHAIN.bump", "CHAIN.fundef"],
                     CLASSES,
                     Some(&["finished"]),
                     time,
@@ -11372,7 +11372,7 @@ mod tests {
 
         /// Scouting makes the chain's last request a chain made one latch at a time ends with
         /// ([`Runtime::run_keeping`], [`Runtime::scout`]), in at most three requests: the first,
-        /// the scout and that last one. scout.k with `bump` and the lemma deleted, its classes
+        /// the scout and that last one. scout.k with `bump` and `fundef` deleted, its classes
         /// `p1` to `p4` reading `<c1>` to `<c4>` after `one` to `four` on the left path, and `q`
         /// reading `<m>` after `ready` on the right one: each of `p1` to `p4` differs where
         /// `⌈f(20)⌉` leaves it undecided, and `q` where it is decided. Under a stop set of `j` of
@@ -11398,7 +11398,7 @@ mod tests {
                     "SCOUT",
                     "Lblbegin",
                     &["m", "c1", "c2", "c3", "c4", "n", "junk"],
-                    &["SCOUT.bump", "SCOUT.fceil"],
+                    &["SCOUT.bump", "SCOUT.fundef"],
                     CLASSES,
                     Some(stops),
                     std::time::Duration::from_secs(600),
@@ -11480,7 +11480,7 @@ mod tests {
                     "SCOUT",
                     "Lblbegin",
                     &["m", "c1", "c2", "c3", "c4", "n", "junk"],
-                    &["SCOUT.bump", "SCOUT.fceil"],
+                    &["SCOUT.bump", "SCOUT.fundef"],
                     CLASSES,
                     Some(stops),
                     std::time::Duration::from_secs(600),
@@ -11547,7 +11547,7 @@ mod tests {
 
         /// A scout the clock stopped, taken as the chain's last request, is that request stopped
         /// by the clock right after the mark at its end: nothing the scout met past the point is
-        /// read ([`Runtime::scout`]). scout.k with `bump` and the lemma deleted, its classes `p1`
+        /// read ([`Runtime::scout`]). scout.k with `bump` and `fundef` deleted, its classes `p1`
         /// and `p2` reading `<c1>` and `<c2>` after `one` and `two` on the left path (undecided
         /// differences), `s` reading `<m>` after `skip`, which only the mutant takes, on the right
         /// path, and `q` reading `<m>` after `ready` there (decided differences), under the stop
@@ -11572,7 +11572,7 @@ mod tests {
                     "SCOUT",
                     "Lblbegin",
                     &["m", "c1", "c2", "c3", "c4", "n", "junk"],
-                    &["SCOUT.bump", "SCOUT.fceil"],
+                    &["SCOUT.bump", "SCOUT.fundef"],
                     CLASSES,
                     Some(&["p1", "p2", "s"]),
                     std::time::Duration::from_secs(600),

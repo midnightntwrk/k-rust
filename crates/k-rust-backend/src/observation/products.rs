@@ -48,7 +48,9 @@ impl Field {
 #[derive(Debug, Default)]
 struct Instance {
     rows: Vec<Arc<RewriteRule>>,
-    /// Some ceil row offers a domain at this instantiation.
+    /// Some ceil row offers a domain at this instantiation. It over-counts: a withheld ceil claim
+    /// (`definedness::ceil_claim_gate`), which no site applies, sets it too, so beside one the
+    /// field is declined, the weaker answer, never a wrong field.
     domain: bool,
 }
 

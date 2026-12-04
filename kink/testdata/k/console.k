@@ -15,10 +15,11 @@
 // tick), 999999 or 1000001; stall's bound becomes 2 (the count stops and the phase runs on
 // unobserved); jump's -1 becomes 1 (the second tick has a sibling); idle's -1000 becomes 3 (the run
 // idles forever after its third tick); tick is deleted; an `anywhere` rule heading `done` is
-// inserted. `f` is partial, defined below 10 by its `#Ceil`
-// lemma, and no run of `run` reads `f` or `h`; a test that starts with `f(h(0))` in `<phase>` and
-// `h(0)` in `<out>` runs as from a count of 0 with the log's first item 1, until h's step 1 becomes
-// 20: the initial configuration then holds `f(20)`, which has no instance, and the run is vacuous.
+// inserted. `f` is partial: `f` gives a value below 10, and `fundef` equates it with `X /Int 0`
+// from 10 on, a division by zero, which has no value. No run of `run` reads `f` or `h`; a test that
+// starts with `f(h(0))` in `<phase>` and `h(0)` in `<out>` runs as from a count of 0 with the log's
+// first item 1, until h's step 1 becomes 20: the initial configuration then holds `f(20)`, which
+// is `20 /Int 0` and has no instance, and the run is vacuous.
 module CONSOLE-SYNTAX
   imports INT-SYNTAX
   syntax Cmd ::= "run" [symbol(run)]
@@ -36,7 +37,7 @@ module CONSOLE
   syntax Int ::= f(Int) [function, symbol(f)]
                | h(Int) [function, symbol(h)]
   rule [f]: f(X) => X -Int 1 requires X <Int 10
-  rule [fceil]: #Ceil(f(X)) => {(X <Int 10) #Equals true} [simplification]
+  rule [fundef]: f(X) => X /Int 0 requires X >=Int 10
   rule [h]: h(X) => X +Int 1
   rule [tick]: <k> run </k> <n> N => N +Int 1 </n> <phase> P => P +Int 1 </phase> requires P <Int 2
   rule [emit]: <k> run </k> <n> N </n> <phase> 2 => 0 </phase> <out> L => L ListItem(show(N)) </out>

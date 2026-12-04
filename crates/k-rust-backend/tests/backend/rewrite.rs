@@ -836,20 +836,25 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
             r#"[]
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                sort SortKItem{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortInt{}, SortKItem{}}(V:SortInt{})
+                )) [subsort{SortInt{}, SortKItem{}}()]
                 hooked-sort SortList{}
                     [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
                 sort SortState{} []
                 hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
-                hooked-symbol listItem{}(SortInt{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listItem{}(SortKItem{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
                 hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
                     [function{}(), hook{}("LIST.concat"), assoc{}()]
-                hooked-symbol update{}(SortList{}, SortInt{}, SortInt{}) : SortList{}
+                hooked-symbol update{}(SortList{}, SortInt{}, SortKItem{}) : SortList{}
                     [function{}(), hook{}("LIST.update")]
                 symbol state{}(SortInt{}, SortInt{}, SortList{}) : SortState{} [constructor{}()]
                 symbol done{}() : SortState{} [constructor{}()]
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
-                        state{}(I:SortInt{}, V:SortInt{}, update{}(L:SortList{}, I:SortInt{}, V:SortInt{})),
+                        state{}(I:SortInt{}, V:SortInt{}, update{}(L:SortList{}, I:SortInt{}, inj{SortInt{}, SortKItem{}}(V:SortInt{}))),
                         \top{SortState{}}()
                     ),
                     done{}()
@@ -857,7 +862,11 @@ fn list_update_patterns_rewrite_only_when_the_selected_element_agrees() {
             endmodule []"#,
         ).unwrap();
     let definition = BackendDefinition::internalize(&syntax, "MAIN").unwrap();
-    let list = r#"listConcat{}(listItem{}(\dv{SortInt{}}("0")), listConcat{}(listItem{}(\dv{SortInt{}}("1")), listItem{}(\dv{SortInt{}}("2"))))"#;
+    // The library List (its element declared at `KItem`), its elements injected: at a List sort
+    // of the text's own an item's value would rest on the reading `hook-carries` of
+    // hook-at-declared-sort (kk:t207-hook-result-sort (6), (7)), which list-off-range is not
+    // about.
+    let list = r#"listConcat{}(listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))), listConcat{}(listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), listItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))))"#;
 
     // The update is a pattern, not a mutation: the three agreeing values match. A different
     // value or an invalid index is the update of no base list at one of its indices, and an
@@ -1191,7 +1200,9 @@ fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
 /// With the rigid `heat`, the literal `heat(expA, expB)` selects its thread, and the other
 /// thread's injected integer is refuted. Re-expected for the fixture's plain `heat` under the
 /// never-rigid ruling (`kk:t490`): the injected integer is not refuted against
-/// `heat(HOLE, K1)`, so the step stays open at the heating rule.
+/// `heat(HOLE, K1)`, so the step stays open at the heating rule. The rigid selection is
+/// re-recorded in a default-mode step taking `hook-carries` (a8 Q74 (2)): the fixture's map is
+/// of a sort of its own.
 #[test]
 fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
     let state = |definition: &BackendDefinition| {
@@ -1213,7 +1224,20 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 
     let definition = rigid_cell_map_coverage_definition();
     let (subject, other) = state(&definition);
-    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    // The fixture's thread map is a Map sort of the text's own (no `cell{}()` symbol makes it a
+    // cell collection, kk:t405-hook-attribute [ruling.kore] (5)): the value of the selected
+    // entry beside the other one rests on the reading `hook-carries` of hook-at-declared-sort
+    // (kk:t207-hook-result-sort (6), (7)). Work taking no reading leaves the step undecided; a
+    // default-mode step takes that reading, records it, and selects the entry (a8 Q74 (2)).
+    assert!(
+        matches!(
+            rewrite_step(&definition, &subject, &mut FreshCounter::default()),
+            RewriteResult::Indeterminate { .. }
+        ),
+        "the selection rests on hook-carries"
+    );
+    let result =
+        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
     let RewriteResult::Finished(applied) = result else {
         panic!("the literal heating head should select exactly one cell: {result:?}");
     };
@@ -5946,34 +5970,46 @@ fn opaque_set_narrowing_definition() -> BackendDefinition {
 
 /// The key and value sorts carry a hook the backend does not know: their literals are distinct
 /// values.
+/// The library Map (key and value declared at `KItem`, kk:t405-hook-attribute [ruling.kore]
+/// (2)), its keys and values injected: at a Map sort of the text's own the value of an item and
+/// of a concatenation would rest on the reading `hook-carries` of hook-at-declared-sort
+/// (kk:t207-hook-result-sort (6), (7)), which the selection tests over it are not about.
 fn map_selection_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
                 hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                sort SortKItem{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortKey{}, SortKItem{}}(V:SortKey{})
+                )) [subsort{SortKey{}, SortKItem{}}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortValue{}, SortKItem{}}(V:SortValue{})
+                )) [subsort{SortValue{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
                 hooked-symbol mapUnit{}() : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortKey{}, SortValue{}) : SortMap{}
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
                 symbol mapState{}(SortMap{}) : SortState{} [constructor{}()]
-                symbol mapPicked{}(SortKey{}, SortValue{}, SortMap{}) : SortState{} [constructor{}()]
+                symbol mapPicked{}(SortKItem{}, SortKItem{}, SortMap{}) : SortState{} [constructor{}()]
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
                         mapState{}(
                             mapConcat{}(
-                                mapItem{}(KEY:SortKey{}, VALUE:SortValue{}),
+                                mapItem{}(KEY:SortKItem{}, VALUE:SortKItem{}),
                                 REST:SortMap{}
                             )
                         ),
                         \top{SortState{}}()
                     ),
-                    mapPicked{}(KEY:SortKey{}, VALUE:SortValue{}, REST:SortMap{})
+                    mapPicked{}(KEY:SortKItem{}, VALUE:SortKItem{}, REST:SortMap{})
                 ) [label{}("map-select")]
             endmodule []"#,
         )
@@ -6050,35 +6086,43 @@ fn closed_map_narrowing_definition() -> BackendDefinition {
 
 #[cfg(feature = "z3")]
 /// The key and value sorts carry a hook the backend does not know: their literals are distinct
-/// values.
+/// values. The map is the library Map, as in [`map_selection_definition`].
 fn symbolic_map_key_definition() -> BackendDefinition {
     let syntax = parse_definition(
             r#"[]
             module MAIN
                 hooked-sort SortKey{} [hook{}("BOX.Box"), hasDomainValues{}()]
                 hooked-sort SortValue{} [hook{}("BOX.Box"), hasDomainValues{}()]
+                sort SortKItem{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortKey{}, SortKItem{}}(V:SortKey{})
+                )) [subsort{SortKey{}, SortKItem{}}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortValue{}, SortKItem{}}(V:SortValue{})
+                )) [subsort{SortValue{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
                 hooked-symbol mapUnit{}() : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortKey{}, SortValue{}) : SortMap{}
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
                 symbol mapState{}(SortMap{}) : SortState{} [constructor{}()]
-                symbol mapPicked{}(SortValue{}, SortMap{}) : SortState{} [constructor{}()]
+                symbol mapPicked{}(SortKItem{}, SortMap{}) : SortState{} [constructor{}()]
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
                         mapState{}(
                             mapConcat{}(
-                                mapItem{}(\dv{SortKey{}}("wanted"), VALUE:SortValue{}),
+                                mapItem{}(inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("wanted")), VALUE:SortKItem{}),
                                 REST:SortMap{}
                             )
                         ),
                         \top{SortState{}}()
                     ),
-                    mapPicked{}(VALUE:SortValue{}, REST:SortMap{})
+                    mapPicked{}(VALUE:SortKItem{}, REST:SortMap{})
                 ) [label{}("select-wanted")]
             endmodule []"#,
         )
@@ -6144,6 +6188,7 @@ fn shared_symbolic_map_key_definition() -> BackendDefinition {
         .expect("shared symbolic map-key definition should internalize")
 }
 
+/// The library Map, its keys and values injected, as in [`map_selection_definition`].
 #[cfg(feature = "z3")]
 fn map_not_in_keys_rewrite_definition() -> BackendDefinition {
     let syntax = parse_definition(
@@ -6152,16 +6197,24 @@ fn map_not_in_keys_rewrite_definition() -> BackendDefinition {
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortKey{} []
                 sort SortValue{} []
+                sort SortKItem{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortKey{}, SortKItem{}}(V:SortKey{})
+                )) [subsort{SortKey{}, SortKItem{}}()]
+                axiom{R} \exists{R}(K:SortKItem{}, \equals{SortKItem{}, R}(
+                    K:SortKItem{}, inj{SortValue{}, SortKItem{}}(V:SortValue{})
+                )) [subsort{SortValue{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortState{} []
                 hooked-symbol mapUnit{}() : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortKey{}, SortValue{}) : SortMap{}
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
-                hooked-symbol inKeys{}(SortKey{}, SortMap{}) : SortBool{}
+                hooked-symbol inKeys{}(SortKItem{}, SortMap{}) : SortBool{}
                     [function{}(), total{}(), hook{}("MAP.in_keys")]
                 symbol state{}(SortBool{}, SortKey{}) : SortState{} [constructor{}()]
                 symbol done{}() : SortState{} [constructor{}()]
@@ -6169,9 +6222,12 @@ fn map_not_in_keys_rewrite_definition() -> BackendDefinition {
                     \and{SortState{}}(
                         state{}(
                             inKeys{}(
-                                KEY:SortKey{},
+                                inj{SortKey{}, SortKItem{}}(KEY:SortKey{}),
                                 mapConcat{}(
-                                    mapItem{}(ENTRY:SortKey{}, VALUE:SortValue{}),
+                                    mapItem{}(
+                                        inj{SortKey{}, SortKItem{}}(ENTRY:SortKey{}),
+                                        inj{SortValue{}, SortKItem{}}(VALUE:SortValue{})
+                                    ),
                                     REST:SortMap{}
                                 )
                             ),
@@ -15296,10 +15352,10 @@ fn rewrites_after_cancelling_common_opaque_set_chunks() {
 #[test]
 fn branches_for_every_concrete_map_key_selection() {
     let definition = map_selection_definition();
-    let first_key = r#"\dv{SortKey{}}("first")"#;
-    let first_value = r#"\dv{SortValue{}}("first-value")"#;
-    let second_key = r#"\dv{SortKey{}}("second")"#;
-    let second_value = r#"\dv{SortValue{}}("second-value")"#;
+    let first_key = r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("first"))"#;
+    let first_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("first-value"))"#;
+    let second_key = r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("second"))"#;
+    let second_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("second-value"))"#;
     let subject = Pattern {
         term: internal_term(
             &definition,
@@ -15477,14 +15533,14 @@ fn composes_function_and_collection_unification_before_rewriting() {
 fn narrows_concrete_rule_map_keys_against_symbolic_configuration_keys() {
     let definition = symbolic_map_key_definition();
     let wanted = r#"\dv{SortKey{}}("wanted")"#;
-    let selected_value = r#"\dv{SortValue{}}("selected")"#;
-    let other_key = r#"\dv{SortKey{}}("other")"#;
-    let other_value = r#"\dv{SortValue{}}("other-value")"#;
+    let selected_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("selected"))"#;
+    let other_key = r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("other"))"#;
+    let other_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("other-value"))"#;
     let subject = Pattern {
         term: internal_term(
             &definition,
             &format!(
-                "mapState{{}}(mapConcat{{}}(mapItem{{}}(KEY:SortKey{{}}, {selected_value}), mapItem{{}}({other_key}, {other_value})))"
+                "mapState{{}}(mapConcat{{}}(mapItem{{}}(inj{{SortKey{{}}, SortKItem{{}}}}(KEY:SortKey{{}}), {selected_value}), mapItem{{}}({other_key}, {other_value})))"
             ),
         ),
         constraints: Vec::new(),
@@ -15565,10 +15621,10 @@ fn does_not_rebind_configuration_variables_during_map_matching() {
 #[test]
 fn branches_for_map_keys_while_preserving_an_open_subject_frame() {
     let definition = map_selection_definition();
-    let first_key = r#"\dv{SortKey{}}("first")"#;
-    let first_value = r#"\dv{SortValue{}}("first-value")"#;
-    let second_key = r#"\dv{SortKey{}}("second")"#;
-    let second_value = r#"\dv{SortValue{}}("second-value")"#;
+    let first_key = r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("first"))"#;
+    let first_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("first-value"))"#;
+    let second_key = r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("second"))"#;
+    let second_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("second-value"))"#;
     let subject = Pattern {
         term: internal_term(
             &definition,
@@ -15612,19 +15668,19 @@ fn branches_for_map_keys_while_preserving_an_open_subject_frame() {
         ),
     ];
     let fresh_frame = Variable::new("Ex#Frame!0", Sort::simple("SortMap"));
-    let fresh_key = Variable::new("Ex#KEY!1", Sort::simple("SortKey"));
-    let fresh_value = Variable::new("Ex#VALUE!2", Sort::simple("SortValue"));
+    let fresh_key = Variable::new("Ex#KEY!1", Sort::simple("SortKItem"));
+    let fresh_value = Variable::new("Ex#VALUE!2", Sort::simple("SortKItem"));
     let fresh_terms = Substitution::from([
         (
             Variable::new("FRAME", Sort::simple("SortMap")),
             Term::variable(fresh_frame.clone()),
         ),
         (
-            Variable::new("RULEKEY", Sort::simple("SortKey")),
+            Variable::new("RULEKEY", Sort::simple("SortKItem")),
             Term::variable(fresh_key.clone()),
         ),
         (
-            Variable::new("RULEVALUE", Sort::simple("SortValue")),
+            Variable::new("RULEVALUE", Sort::simple("SortKItem")),
             Term::variable(fresh_value.clone()),
         ),
     ]);
@@ -15632,7 +15688,7 @@ fn branches_for_map_keys_while_preserving_an_open_subject_frame() {
             &internal_term(
                 &definition,
                 &format!(
-                    "mapPicked{{}}(RULEKEY:SortKey{{}}, RULEVALUE:SortValue{{}}, mapConcat{{}}(mapConcat{{}}(mapItem{{}}({first_key}, {first_value}), mapItem{{}}({second_key}, {second_value})), FRAME:SortMap{{}}))"
+                    "mapPicked{{}}(RULEKEY:SortKItem{{}}, RULEVALUE:SortKItem{{}}, mapConcat{{}}(mapConcat{{}}(mapItem{{}}({first_key}, {first_value}), mapItem{{}}({second_key}, {second_value})), FRAME:SortMap{{}}))"
                 ),
             ),
             &fresh_terms,
@@ -15659,7 +15715,7 @@ fn branches_for_map_keys_while_preserving_an_open_subject_frame() {
     let assigned_frame = substitute(
         &internal_term(
             &definition,
-            "mapConcat{}(mapItem{}(RULEKEY:SortKey{}, RULEVALUE:SortValue{}), FRAME:SortMap{})",
+            "mapConcat{}(mapItem{}(RULEKEY:SortKItem{}, RULEVALUE:SortKItem{}), FRAME:SortMap{})",
         ),
         &fresh_terms,
     );
@@ -15688,7 +15744,7 @@ fn branches_for_map_keys_while_preserving_an_open_subject_frame() {
     for (key, value) in [
         (first_key, first_value),
         (second_key, second_value),
-        ("RULEKEY:SortKey{}", "RULEVALUE:SortValue{}"),
+        ("RULEKEY:SortKItem{}", "RULEVALUE:SortKItem{}"),
     ] {
         let joined = substitute(
             &internal_term(
@@ -15734,8 +15790,8 @@ fn branches_for_map_keys_while_preserving_an_open_subject_frame() {
 #[test]
 fn emits_frame_definedness_on_the_single_entry_path() {
     let definition = map_selection_definition();
-    let first_key = r#"\dv{SortKey{}}("first")"#;
-    let first_value = r#"\dv{SortValue{}}("first-value")"#;
+    let first_key = r#"inj{SortKey{}, SortKItem{}}(\dv{SortKey{}}("first"))"#;
+    let first_value = r#"inj{SortValue{}, SortKItem{}}(\dv{SortValue{}}("first-value"))"#;
     let subject = Pattern {
         term: internal_term(
             &definition,
