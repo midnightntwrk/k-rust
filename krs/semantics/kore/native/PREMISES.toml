@@ -1327,3 +1327,5 @@ wholeinj-ae-alone-dropped = ["ml-meaning"]
 wholeinj-ae2-bare-dropped = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
 wholeinj-a-partners-dropped = ["ml-meaning"]
+# WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
+wholeinj-a-p-alone-dropped = ["ml-meaning"]

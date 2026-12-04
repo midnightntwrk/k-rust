@@ -7730,7 +7730,15 @@ module KORE-NATIVE
   //     would make Q's self no-confusion under t396's or t493's alternatives, the case the unary
   //     test leaves out);
   //   - E is Q's only sentence besides Q's one-value sentences and its no-confusion sentences in
-  //     factOf's forms (wieRhsAlone with wieRhsConf, the shared condition adapted).
+  //     factOf's forms (wieRhsAlone with wieRhsConf, the shared condition adapted), and P's
+  //     likewise (wieRhsAlone(P, ..)). The second is what keeps the partner test's facts the
+  //     text's: the partner test reads t407's outside apartness, whose guard (equatedSym) reads a
+  //     bare equality's left side's head only, so d = P(a, v) beside d = c leaves P unmarked and
+  //     apart from c by the reading while the text joins P(a, v) with c; with E and Q apart from c,
+  //     that text has no model, and without this conjunct the rule took it (measured, WHOLEINJ-A,
+  //     control native/controls/c4983-wholeinja-rhs-apart-partner-chain-nomodel; mutation
+  //     wholeinj-a-p-alone-dropped). With P in no other sentence, nothing written joins P's terms
+  //     with another symbol's.
   // Why E then leaves the sentences a model wherever the text without E has one. Take a model M of
   // every sentence but E and let M' be M with Q re-valued at the covered tuples only, Q(.., inj(k),
   // ..) := P(k..), as form E's construction (well defined by the injections' one value and
@@ -7753,8 +7761,12 @@ module KORE-NATIVE
   // injective{}(): the value end {c}); c4981 (the same with sumEE's injectivity written: the
   // ticket); c4982-wholeinja-rhs-apart-partner-equated-nomodel (P(a, v) = c written, so sumEE(a,
   // inj(v)) is c, which sumEE is apart from: no model by written sentences; the partner test fails,
-  // sumEI heading an equation, and the ticket stays). The alternative, the partner test dropped
-  // (mutation wholeinj-a-partners-dropped), answers a value there.
+  // sumEI heading an equation, and so does P's alone test: the ticket stays); c4983 (the same join
+  // through d = sumEI(a, v) and d = c, sumEI unmarked: only P's alone test fails, and the ticket
+  // stays). The alternative, P's alone test dropped (mutation wholeinj-a-p-alone-dropped),
+  // answers the value {w} at c4983. The partner test dropped (wholeinj-a-partners-dropped) has no
+  // killer: c4982 meets P's alone test too, and with P alone a text the partner test alone refuses
+  // needs a partner the run's readings do not part from P with P's terms still forced to meet it.
   // c4531, c4534, c4535 and c4536 stay (iv)'s: their sumEE carries injective{}() (wieRhsBare), the
   // self no-confusion t493's alternative states.
   rule [wholeinj-ovl-rhs-apart]: wieRhsApart(facts(Fu, Di, In, At, Sy), St, E:KorePattern,
@@ -7762,6 +7774,7 @@ module KORE-NATIVE
     => ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool notBool Q in In
        andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, symIds(At))
        andBool P in Fu andBool wieRhsInjs(Fu, St, As) andBool wieRhsBare(At, Q) andBool wieRhsAlone(Q, E, St)
+       andBool wieRhsAlone(P, E, St)
   rule wieRhsApart(_, _, _, _, _) => false [owise]
   rule wieRhsPartners(_, _, _, .List) => true
   rule wieRhsPartners(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, P:KoreSymbolId, ListItem(G:KoreSymbolId) Gs)

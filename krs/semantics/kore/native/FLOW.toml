@@ -789,6 +789,33 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "measured (WHOLEINJ-AE2, 6a283c99d2 desk-kc): the start Q(inj(v), e) is inj(v) by the unit law of Q's unit{}(e()) (t100 (2)) and L(v, e) by the overload axiom (:22); kore.k answers KK-WAVE0-L3-UNSTATED, a missing fact, never a value; the default end nomodel (t407's overload-equal holds L's terms apart from inj{SortV{}, SortT{}}'s) is reached once the no-model check reads the unit law against t407's clause at the injection; closed forward"
 
+# WHOLEINJ-A form A's negatives (rule [wholeinj-ovl-rhs-apart]): Q's self no-confusion written (the unary
+# test, k-rust-a8's refinement (a)), and the partner joined with P by written equalities (the alone test at
+# P, with the partner test at c4982).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4981-wholeinja-rhs-apart-selfnoconf-ticket/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (WHOLEINJ-A, e79d51dfef desk-kc, answer.ts --expect): sumEE's written injectivity (:23) is not unary in sumEE, so form A's construction (re-valuing sumEE at covered tuples) may break it at a covered tuple against an uncovered one; rule [wholeinj-ovl-rhs-apart] does not take the overload axiom (:25), which stays open ((iv)), and the run's value {c} becomes the ticket, never a value where the text has none (the text is consistent: end.toml's model); closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4982-wholeinja-rhs-apart-partner-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (WHOLEINJ-A, e79d51dfef desk-kc): sumEI(a, v) = c (:26) with the overload axiom (:28) makes sumEE(a, inj(v)) the element c, which sumEE is written apart from (:24): no model (t836 (f)); form A's partner test fails (sumEI heads :26, so t407's outside reading gives it no fact against c) and its alone test at P too, the axiom stays open ((iv)), and the ticket stands, never a value; the end nomodel is reached once a check joins :26 with :28 against :24; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4983-wholeinja-rhs-apart-partner-chain-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "d = sumEI(a, v) (:28) and d = c (:29) with the overload axiom (:31) make sumEE(a, inj(v)) the element c, which sumEE is written apart from (:26): no model (t836 (f)); sumEI heads neither equation, so the partner test passes on t407's outside reading, but sumEI is in other sentences and form A's alone test at P fails: the axiom stays open ((iv)) and the ticket stands, never a value (the rule without that test answered done({w}), e79d51dfef desk-kc); the end nomodel is reached once a check joins :28, :29 and :31 against :26; closed forward"
+
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
 # (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there

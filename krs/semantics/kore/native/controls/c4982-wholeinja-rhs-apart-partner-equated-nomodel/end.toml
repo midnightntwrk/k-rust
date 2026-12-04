@@ -17,10 +17,10 @@ written; no reading bears.
 How kore.k reads it. Rule [wholeinj-ovl-rhs-apart] asks that sumEI be apart from sumEE's partner c by a
 fact the run reads; sumEI heads :26, a no-claim equation, so t407's outside reading gives it no fact
 ([t407-overload-equal-outside]'s guard, equatedSym), and no apart sentence of sumEI and c is written:
-the partner test fails, :28 stays case (iv)'s, and the run answers the ticket
-KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value. The alternative,
-the partner test dropped (mutation wholeinj-a-partners-dropped), marks :28 consistent and the run goes
-on to the value {w}.
+the partner test fails; sumEI being in :26, the rule's alone test at P fails too. :28 stays case
+(iv)'s, and the run answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation
+waiver), never a value. With both tests failing, neither one dropped alone changes the answer here
+(c4983 tells the alone test apart).
 '''
 
 [[end]]
