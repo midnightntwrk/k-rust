@@ -249,7 +249,10 @@ pub struct ContradictedClaim {
     pub rule: Option<ObservingRule>,
     /// Whether the record refutes the claim at a ground input (`ground`): the contradicted
     /// application is variable-free, the work that found it `\bottom` noted no path fact of any
-    /// kind but ground records, and it assumed nothing but `\top`. For a `total` claim, and for a
+    /// kind but ground records, and it assumed nothing but `\top`; a reading the record itself
+    /// rests on (a tie's apartness, a refuted `ensures`' clash under kk:t396's
+    /// `constructors-unless-equated`, [`depends_since_beside`]) is recorded on the path and the
+    /// record holds under it. For a `total` claim, and for a
     /// ceil-equation claim, that work is the evaluation of the application from its equation's
     /// selection on, under no known predicate and no path condition but `\top`. For a
     /// `preserves-definedness` claim it is the

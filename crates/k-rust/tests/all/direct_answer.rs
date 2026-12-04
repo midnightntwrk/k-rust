@@ -6168,3 +6168,55 @@ fn an_ensures_refuted_by_a_clash_only_the_attribute_states_rests_on_its_reading(
         assert!(record.readings.is_empty(), "{mode}: {:?}", record.readings);
     }
 }
+
+/// ENSURESNC, open: two forms of [`ENSURES_AGAINST_CONSTRUCTORS`]'s text (no apartness written)
+/// whose answer still takes no reading. (a) The start `g1()`, which evaluates no `h()`: the no
+/// model is found only by the whole-text existence check (`whole_text::existence_sentences`),
+/// which evaluates outside every run's scope and withholds a reading, so both modes answer the
+/// finals `g1()`; under the default the text has no model, so a default run owes nomodel
+/// recording `constructors-unless-equated` and a strict run a stop. (b) The `ensures` spelled
+/// `\equals(d1(), d())` with `d1() = g1()`: the same meaning, but no constructor heads a side,
+/// so `definition::ensures_side_heads` marks nothing and, by reading (not measured: (a) fails
+/// first), a strict run from `h()` answers the no model recording nothing. The fix's place is the
+/// refutation itself, in the run's mode.
+#[test]
+#[ignore = "ENSURESNC open: the whole-text existence check and an ensures with no constructor side"]
+fn ensures_against_constructors_at_other_starts_and_spellings_takes_the_reading() {
+    let unwritten = ENSURES_AGAINST_CONSTRUCTORS.replace("APART\n", "");
+    let through_d1 = ENSURES_AGAINST_CONSTRUCTORS
+        .replace(
+            "APART\n",
+            "  symbol Lbld1{}() : SortS{} [function{}(), functional{}()]\n  \
+             axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lbld1{}())) [functional{}()]\n  \
+             axiom{R} \\implies{R} (\\and{R} (\\top{R} (), \\top{R} ()), \\equals{SortS{}, R} (Lbld1{}(), \\and{SortS{}} (Lblg1{}(), \\top{SortS{}} ()))) []\n",
+        )
+        .replace(
+            "(Lblg1{}(), Lbld{}())))) []",
+            "(Lbld1{}(), Lbld{}())))) []",
+        );
+    for (text, start, context) in [
+        (&unwritten, "Lblg1{}()", "start g1()"),
+        (&through_d1, "Lblh{}()", "ensures d1() = d()"),
+    ] {
+        let (strict, default) = strict_and_default(text, "M", start);
+        eprintln!(
+            "{context}\n strict {:?} {:?}\n default {:?} {:?}",
+            strict.answer, strict.readings, default.answer, default.readings
+        );
+        assert!(
+            matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
+            "{context}, strict: {:?}",
+            strict.answer
+        );
+        assert!(
+            matches!(&default.answer, DirectAnswer::NoModel { .. }),
+            "{context}, default: {:?}",
+            default.answer
+        );
+        assert_eq!(
+            default.readings,
+            ["kk:t396-ctor-attribute-alone#constructors-unless-equated"],
+            "{context}"
+        );
+    }
+}

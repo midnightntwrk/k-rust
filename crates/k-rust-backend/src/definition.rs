@@ -11138,9 +11138,9 @@ mod tests {
             both
         );
         assert_eq!(
-            ensures_sides(&format!(
-                r"\equals{{SortS{{}}, R}}(h{{}}(), \and{{SortS{{}}}}(g2{{}}(), \equals{{SortS{{}}, SortS{{}}}}(X:SortS{{}}, g1{{}}())))"
-            )),
+            ensures_sides(
+                r"\equals{SortS{}, R}(h{}(), \and{SortS{}}(g2{}(), \equals{SortS{}, SortS{}}(X:SortS{}, g1{}())))"
+            ),
             BTreeSet::from([Name::from("g1")])
         );
         for unmarked in [
