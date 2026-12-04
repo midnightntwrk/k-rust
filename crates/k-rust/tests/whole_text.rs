@@ -22,8 +22,8 @@ use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
-    ConventionLaw, ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census,
-    existence_decision, read_sentences, reading_id, undecided_existence_causes,
+    ConventionLaw, ExistenceDecision, LawSpelling, UndecidedForm, UndecidedSentence,
+    existence_census, existence_decision, read_sentences, reading_id, undecided_existence_causes,
     undecided_sentences, unread_ceil_axiom,
 };
 
@@ -4710,9 +4710,10 @@ fn constructors_apart_by_their_attribute_meet_a_written_law() {
 ///   holds of a kompiled production. Adding the one sentence kompile never writes (`c` one way,
 ///   or `c` apart from `a`) finds the form.
 /// - `c` one way with no pair written apart: models exist (one element, every symbol denoting
-///   it), so no form, and the final stands; with the pair written apart the form is found. `a`
-///   and `b` carry no `constructor{}()` here, so no reading of that attribute holds them apart
-///   either.
+///   it), so not this form; with the pair written apart the form is found. `a` and `b` carry no
+///   `constructor{}()` here, so no reading of that attribute holds them apart either. The text
+///   refuses all the same, by `written-law-meets-spelling` (lane ACNOMODEL): one way beside the
+///   law meets it wherever two operands are apart, which no check asks.
 #[test]
 fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
     for (law, attributes, kompiled, meets, _) in written_law_cases() {
@@ -4745,10 +4746,15 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
         let alone = format!("{written}\n{C_ONE_VALUE}\n{C_ONE_WAY}");
         let inputs = convention_inputs_with("functional{}()", "functional{}()", &alone);
         assert!(law_forms(&inputs).is_empty(), "{key}");
-        let answer = record(&inputs, ReadingModeArg::Default).answer;
-        assert!(
-            matches!(answer, DirectAnswer::Finals(_)),
-            "{key}: {answer:?}"
+        // Moved: the final stood here (cause: ACNOMODEL). The meeting above is not found, but `c`
+        // one way beside its law is a sentence read as written that the law's other spellings
+        // may contradict (`written-law-meets-spelling`): no check establishes the model, so the
+        // answer refuses, in both modes.
+        refuses_inputs(
+            key,
+            &inputs,
+            UndecidedForm::WrittenLawMeetsSpelling(law, LawSpelling::OneWay),
+            tickets::UNREAD_CONVENTION_LAW,
         );
         let apart = convention_inputs_with(
             "functional{}()",
@@ -4764,6 +4770,174 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
             "{key}"
         );
     }
+}
+
+/// `first : S -> S`, a function, with the equation `first(c(X, B)) = X` written as kompile writes
+/// a function rule's: its argument bound by a membership.
+const FIRST_OF_C: &str = r"  symbol first{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, c{}(X:SortS{}, B:SortS{})), \top{R}())), \equals{SortS{}, R} (first{}(X0:SortS{}), \and{SortS{}} (X:SortS{}, \top{SortS{}}()))) []";
+
+/// The forms `written-law-meets-spelling` of the text's sentences.
+fn spelling_forms(inputs: &(String, String, String)) -> Vec<UndecidedSentence> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| matches!(found.form, UndecidedForm::WrittenLawMeetsSpelling(..)))
+        .collect()
+}
+
+/// The control of lane ACNOMODEL (KCore's ruling of 2026-12-04): an equation over a written comm
+/// law. `first(c(X, B)) = X` beside `c(X, Y) = c(Y, X)`, `c` one element at every argument and
+/// `a`, `b` one element each and written apart: `first(c(a, b))` is `a` by the equation's instance
+/// at `c(a, b)` and `b` by its instance at `c(b, a)`, one element, so `a = b`, and the text has no
+/// model under every reading. The backend matches the equation by identity, at `c(a, b)` alone:
+/// without the whole-text step the run from `first(c(a, b))` evaluates it to `a` and answers its
+/// final `b` (`refuses_inputs`'s cause), a value no model supports. The law's other spelling
+/// meets the equation by no check, so every answer refuses, in both modes, naming the law and the
+/// equation. The same for the written assoc law, at which `first(c(c(a, b), a))` is `c(a, b)` by
+/// one spelling and `a` by the other (not shown to leave no model: the form refuses where the
+/// meeting may, an AC-invariance check being the precision ticket).
+#[test]
+fn an_equation_over_a_written_algebraic_law_answers_its_ticket() {
+    for law in [ConventionLaw::Assoc, ConventionLaw::Comm] {
+        for spelling in [
+            LawSpelling::Injective,
+            LawSpelling::OneWay,
+            LawSpelling::Equation,
+        ] {
+            let form = UndecidedForm::WrittenLawMeetsSpelling(law, spelling);
+            assert!(form.refuses(), "{law:?} {spelling:?}");
+            assert_eq!(form.ticket(), tickets::UNREAD_CONVENTION_LAW);
+            assert_eq!(form.name(), "written-law-meets-spelling");
+        }
+    }
+    for (law, written) in [
+        (ConventionLaw::Comm, WRITTEN_COMM),
+        (ConventionLaw::Assoc, WRITTEN_ASSOC),
+    ] {
+        let key = law.key();
+        let mut inputs = convention_inputs(
+            "functional{}()",
+            &format!("{written}\n{C_ONE_VALUE}\n{A_B_APART}\n{FIRST_OF_C}"),
+        );
+        inputs.1 = "first{}(c{}(a{}(), b{}()))\n".to_owned();
+        refuses_inputs(
+            key,
+            &inputs,
+            UndecidedForm::WrittenLawMeetsSpelling(law, LawSpelling::Equation),
+            tickets::UNREAD_CONVENTION_LAW,
+        );
+        let laws = spelling_forms(&inputs);
+        assert_eq!(laws.len(), 1, "{key}: {laws:?}");
+        assert!(
+            laws[0].sentence.starts_with(&format!(
+                "the written {key} law of c, which gives an application of it other spellings, \
+                 met by no check with the equation "
+            )) && laws[0]
+                .sentence
+                .ends_with(" whose left side applies c, read as written"),
+            "{key}: {laws:?}"
+        );
+        assert!(law_forms(&inputs).is_empty(), "{key}");
+    }
+    // An equation headed by the symbol itself: `c(X0, X1) = X0` at `c` declared `function{}()`
+    // gives `c(a, b)` the value `a` and `c(b, a)` the value `b`, one element by the comm law.
+    let headed = r"  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (c{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V0:SortS{}, \top{SortS{}}()))) []";
+    let mut inputs = convention_inputs(
+        "function{}()",
+        &format!("{WRITTEN_COMM}\n{A_B_APART}\n{headed}"),
+    );
+    inputs.1 = "c{}(a{}(), b{}())\n".to_owned();
+    refuses_inputs(
+        "headed by c",
+        &inputs,
+        UndecidedForm::WrittenLawMeetsSpelling(ConventionLaw::Comm, LawSpelling::Equation),
+        tickets::UNREAD_CONVENTION_LAW,
+    );
+}
+
+/// The other two sentences of `written-law-meets-spelling`, each beside the written comm law
+/// (with `c` one element at every argument, as kompile writes for a functional production, and
+/// no pair written apart, so `written-law-meets-no-confusion` is not found): `injective{}()` at
+/// `c`, which kk:t493-injective-attribute-alone's reading injectivity-axiom reads as `c` one way
+/// (its readings part whether the text has a model, and the whole-text forms record none); and
+/// a written sentence stating `c` one way. Each refuses in both modes; without the whole-text
+/// step the run answers the final `b`.
+#[test]
+fn injectivity_beside_a_written_algebraic_law_answers_its_ticket() {
+    for (spelling, attributes, extra) in [
+        (
+            LawSpelling::Injective,
+            "functional{}(), injective{}()",
+            String::new(),
+        ),
+        (LawSpelling::OneWay, "functional{}()", C_ONE_WAY.to_owned()),
+    ] {
+        let inputs = convention_inputs_with(
+            "functional{}()",
+            attributes,
+            &format!("{WRITTEN_COMM}\n{C_ONE_VALUE}\n{extra}"),
+        );
+        let form = UndecidedForm::WrittenLawMeetsSpelling(ConventionLaw::Comm, spelling);
+        refuses_inputs(
+            spelling.name(),
+            &inputs,
+            form,
+            tickets::UNREAD_CONVENTION_LAW,
+        );
+        assert_eq!(
+            spelling_forms(&inputs)
+                .into_iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [form],
+            "{spelling:?}"
+        );
+    }
+}
+
+/// The contrasts of [`an_equation_over_a_written_algebraic_law_answers_its_ticket`], each beside
+/// the written comm law, where the backend's identity reading of `c`'s pairs is sound: a rewrite
+/// rule whose left side applies `c` (an undecided match there halts or branches the run, never
+/// fails), an equation whose right side alone applies it (it states a value of its left side,
+/// whatever term spells it), and a written no-confusion sentence between `c` and `a` (the law
+/// relates `c`'s applications to applications of `c` alone). No form is found and the run's
+/// final stands. The idem law, which equates an application with an operand, is not this
+/// form's.
+#[test]
+fn an_algebraic_law_beside_sentences_it_does_not_meet_keeps_the_run() {
+    let rule = r"  axiom{} \rewrites{SortS{}}(c{}(X:SortS{}, Y:SortS{}), X:SortS{}) []";
+    let right = r"  symbol twice{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, X:SortS{}), \top{R}())), \equals{SortS{}, R} (twice{}(X0:SortS{}), \and{SortS{}} (c{}(X:SortS{}, X:SortS{}), \top{SortS{}}()))) []";
+    for (context, extra) in [
+        ("rewrite rule", rule),
+        ("right side", right),
+        ("apart from a", C_A_APART),
+    ] {
+        let inputs = convention_inputs_with(
+            "functional{}()",
+            "functional{}()",
+            &format!("{WRITTEN_COMM}\n{C_ONE_VALUE}\n{extra}"),
+        );
+        let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{context}: {refused:?}");
+        // The rule meets the final `b` undecided (`b` is no application of `c` by any written
+        // sentence), so that run may halt; the text is not refused.
+        if context != "rewrite rule" {
+            let answer = record(&inputs, ReadingModeArg::Default).answer;
+            assert!(
+                matches!(answer, DirectAnswer::Finals(_)),
+                "{context}: {answer:?}"
+            );
+        }
+    }
+    let idem = convention_inputs(
+        "functional{}(), idem{}()",
+        &format!("{WRITTEN_IDEM}\n{C_ONE_VALUE}\n{FIRST_OF_C}"),
+    );
+    assert!(spelling_forms(&idem).is_empty());
 }
 
 /// A map binding one key twice is the application of its concatenation symbol to two maps that
@@ -5650,5 +5824,189 @@ endmodule []
             "kk:t405-hook-attribute".to_owned(),
             "kk:t836-written-facts-no-denotation".to_owned(),
         ]),
+    );
+}
+
+/// The set a no model names where two literals' values (kk:t405-hook-attribute D) take part.
+fn t405_t836() -> BTreeSet<String> {
+    BTreeSet::from([
+        "kk:t405-hook-attribute".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ])
+}
+
+/// A text whose constant `a`, declared `function{}()` at a sort hooked `hook`, is given the
+/// literals `one` and `other` by two unconditional equation axioms, which make the three one set;
+/// no apartness is written. The start is `go`, of another sort, which no rewrite axiom moves.
+fn literal_class_text(hook: &str, one: &str, other: &str) -> (String, String, String) {
+    let equation = |literal: &str| {
+        format!(
+            r#"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{SortX{{}}, R}}(Lbla{{}}(), \and{{SortX{{}}}}(\dv{{SortX{{}}}}("{literal}"), \top{{SortX{{}}}}()))) []"#
+        )
+    };
+    (
+        format!(
+            r#"[]
+module LITERAL-CLASS
+  hooked-sort SortX{{}} [hook{{}}("{hook}")]
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortX{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}()]
+  {}
+  {}
+endmodule []
+"#,
+            equation(one),
+            equation(other)
+        ),
+        "Lblgo{}()".to_owned(),
+        "LITERAL-CLASS".to_owned(),
+    )
+}
+
+/// Two literals that kk:t405-hook-attribute D gives different values, made one set by written
+/// equation axioms, leave the text no model with no written apartness: D states each literal one
+/// element and the two apart, so `nomodel{t405, t836}` in both modes (KCore, 2026-12-04, lane
+/// FINCARRIER-3), at Int, String, Bytes, Bool and a Float pair whose values K's text states.
+/// Before, these texts answered go's finals. The cause ([`answers_no_model`]): without the
+/// whole-text step the runs give their finals; and `7` with `07` at Int, one integer by D, keep
+/// the run.
+#[test]
+fn literals_of_different_values_made_one_set_are_apart_with_no_model() {
+    for (hook, one, other) in [
+        ("INT.Int", "1", "2"),
+        ("STRING.String", "ab", "ac"),
+        ("BYTES.Bytes", "ab", "ac"),
+        ("BOOL.Bool", "true", "false"),
+        ("FLOAT.Float", "1.0", "2.0"),
+    ] {
+        answers_no_model(
+            &format!("{hook}: a = {one}, a = {other}"),
+            &literal_class_text(hook, one, other),
+            UndecidedForm::WrittenEqualityApart,
+            &t405_t836(),
+        );
+    }
+    carrier_finals_stand(
+        "INT.Int: a = 7, a = 07",
+        &literal_class_text("INT.Int", "7", "07"),
+    );
+}
+
+/// FINCARRIER-2's refusal of true and false merged moves: on the cycle of four, `a` written
+/// apart from `b` and `d`, `a = true` and `a = false` by equation axioms make the two literals one
+/// set, which kk:t405-hook-attribute D states are two elements: `nomodel{t405, t836}` in both
+/// modes, not the carrier's ticket (before, it refused with `KK-KRUST-L3-FINITE-APART`).
+#[test]
+fn bool_literals_merged_on_an_apart_cycle_have_no_model() {
+    answers_no_model(
+        "a = true, a = false on the cycle of four",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("false"), \top{SortB{}}())))"#,
+        ]),
+        UndecidedForm::WrittenEqualityApart,
+        &t405_t836(),
+    );
+}
+
+/// A class written equal and apart whose members are declared `function{}()` beside `total{}()`,
+/// with no one-value sentence written: kk:t465-total-with-function states each one value at every
+/// argument, so the class has an element and the text no model, `nomodel{t465, t836}` in both
+/// modes (KCore, 2026-12-04, lane FINCARRIER-3). Before, it answered go's finals. The cause:
+/// `function{}()` alone states no element and keeps the run
+/// ([`a_class_written_equal_and_apart_with_no_element_keeps_its_run`]).
+#[test]
+fn a_class_written_equal_and_apart_of_total_functions_names_t465() {
+    answers_no_model(
+        "a = b, a apart from b, function and total",
+        &apart_class_text(
+            "function{}(), total{}()",
+            false,
+            A_EQUATION_B,
+            ("Lbla", "Lblb"),
+        ),
+        UndecidedForm::WrittenEqualityApart,
+        &BTreeSet::from([
+            "kk:t465-total-with-function".to_owned(),
+            "kk:t836-written-facts-no-denotation".to_owned(),
+        ]),
+    );
+}
+
+/// `inputs`' no model rests on the reading `reading` (its id holds `reading_name`) and no other:
+/// no sentence of the text is decided false under every reading; a default run answers
+/// `nomodel(entries)` recording the reading, and a strict run stops at its point.
+fn no_model_rests_on(
+    context: &str,
+    inputs: &(String, String, String),
+    entries: &BTreeSet<String>,
+    reading_name: &str,
+) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "{context}: {sentences:?}"
+    );
+    let default = record(inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::NoModel { entries: given, .. } => {
+            let given: BTreeSet<String> = given.iter().map(|entry| (*entry).to_owned()).collect();
+            assert_eq!(&given, entries, "{context}");
+        }
+        other => panic!("{context} in default mode: {other:?}"),
+    }
+    assert!(
+        default.readings.iter().any(|id| id.ends_with(reading_name)),
+        "{context}: {default:?}"
+    );
+    match record(inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{context}: {cause}");
+        }
+        other => panic!("{context} in strict mode: {other:?}"),
+    }
+}
+
+/// A class written equal and apart whose members are declared `function{}()` and
+/// `functional{}()`, with no one-value sentence written: their element rests on
+/// kk:t397-functional-attribute-alone's `functional-axiom` (unsettled), so a default run answers
+/// `nomodel{t836}` recording that reading, and a strict run stops at
+/// functional-attribute-meaning (KCore, 2026-12-04, lane FINCARRIER-3). Before, both modes
+/// answered go's finals. The cause: `function{}()` alone keeps the run
+/// ([`a_class_written_equal_and_apart_with_no_element_keeps_its_run`]).
+#[test]
+fn a_class_written_equal_and_apart_of_functional_alone_rests_on_t397() {
+    no_model_rests_on(
+        "a = b, a apart from b, function and functional",
+        &apart_class_text(
+            "function{}(), functional{}()",
+            false,
+            A_EQUATION_B,
+            ("Lbla", "Lblb"),
+        ),
+        &BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]),
+        "functional-axiom",
+    );
+}
+
+/// The two zero tokens of binary64 made one set: two elements only under `written-sign` of
+/// float-zero-literal-sign (kk:t290-float-literal-neg-zero), so a default run answers
+/// `nomodel{t405, t836}` recording it and a strict run stops at the point (KCore, 2026-12-04,
+/// lane FINCARRIER-3). The cause: two NaN literals of two formats, whose identity
+/// kk:t90-float-literal-forms leaves unruled, state nothing and keep the run.
+#[test]
+fn float_zeros_made_one_set_are_apart_under_written_sign() {
+    no_model_rests_on(
+        "FLOAT.Float: a = 0.0, a = -0.0",
+        &literal_class_text("FLOAT.Float", "0.0", "-0.0"),
+        &t405_t836(),
+        "written-sign",
+    );
+    carrier_finals_stand(
+        "FLOAT.Float: a = NaN, a = NaNf",
+        &literal_class_text("FLOAT.Float", "NaN", "NaNf"),
     );
 }
