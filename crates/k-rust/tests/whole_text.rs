@@ -23,8 +23,8 @@ use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
     ConventionLaw, ExistenceDecision, LawSpelling, UndecidedForm, UndecidedSentence,
-    existence_census, existence_decision, read_sentences, reading_id, undecided_existence_causes,
-    undecided_sentences, unread_ceil_axiom,
+    existence_census, existence_decision, hook_silence, read_sentences, reading_id,
+    undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
 };
 
 const BUDGET: Budget = Budget {
@@ -6079,18 +6079,33 @@ fn t405_t836() -> BTreeSet<String> {
 /// literals `one` and `other` by two unconditional equation axioms, which make the three one set;
 /// no apartness is written. The start is `go`, of another sort, which no rewrite axiom moves.
 fn literal_class_text(hook: &str, one: &str, other: &str) -> (String, String, String) {
+    literal_class_text_at(
+        &format!(r#"hooked-sort SortX{{}} [hook{{}}("{hook}")]"#),
+        "SortX{}",
+        one,
+        other,
+    )
+}
+
+/// [`literal_class_text`] at the sort `sort`, which the sort declarations `declarations` declare.
+fn literal_class_text_at(
+    declarations: &str,
+    sort: &str,
+    one: &str,
+    other: &str,
+) -> (String, String, String) {
     let equation = |literal: &str| {
         format!(
-            r#"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{SortX{{}}, R}}(Lbla{{}}(), \and{{SortX{{}}}}(\dv{{SortX{{}}}}("{literal}"), \top{{SortX{{}}}}()))) []"#
+            r#"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{{sort}, R}}(Lbla{{}}(), \and{{{sort}}}(\dv{{{sort}}}("{literal}"), \top{{{sort}}}()))) []"#
         )
     };
     (
         format!(
             r#"[]
 module LITERAL-CLASS
-  hooked-sort SortX{{}} [hook{{}}("{hook}")]
+  {declarations}
   sort SortP{{}} []
-  symbol Lbla{{}}() : SortX{{}} [function{{}}()]
+  symbol Lbla{{}}() : {sort} [function{{}}()]
   symbol Lblgo{{}}() : SortP{{}} [constructor{{}}()]
   {}
   {}
@@ -6111,6 +6126,12 @@ endmodule []
 /// Before, these texts answered go's finals. The cause ([`answers_no_model`]): without the
 /// whole-text step the runs give their finals; and `7` with `07` at Int, one integer by D, keep
 /// the run.
+///
+/// A NaN literal against a number of its own format, an infinity included, is such a pair (KCore,
+/// 2026-12-04, lane FINCARRIER-4, Q-F2): the token NaN writes a NaN datum of its format
+/// (domains.md:1497, 1541), which is no number, so whichever NaN it names it is not 1.0's
+/// element. Before, these answered go's finals, a NaN side stating nothing; two NaNs and a NaN
+/// of another format refuse ([`literal_classes_whose_apartness_is_unruled_refuse`]).
 #[test]
 fn literals_of_different_values_made_one_set_are_apart_with_no_model() {
     for (hook, one, other) in [
@@ -6119,6 +6140,8 @@ fn literals_of_different_values_made_one_set_are_apart_with_no_model() {
         ("BYTES.Bytes", "ab", "ac"),
         ("BOOL.Bool", "true", "false"),
         ("FLOAT.Float", "1.0", "2.0"),
+        ("FLOAT.Float", "NaN", "1.0"),
+        ("FLOAT.Float", "NaNf", "-Infinityf"),
     ] {
         answers_no_model(
             &format!("{hook}: a = {one}, a = {other}"),
@@ -6235,8 +6258,7 @@ fn a_class_written_equal_and_apart_of_functional_alone_rests_on_t397() {
 /// The two zero tokens of binary64 made one set: two elements only under `written-sign` of
 /// float-zero-literal-sign (kk:t290-float-literal-neg-zero), so a default run answers
 /// `nomodel{t405, t836}` recording it and a strict run stops at the point (KCore, 2026-12-04,
-/// lane FINCARRIER-3). The cause: two NaN literals of two formats, whose identity
-/// kk:t90-float-literal-forms leaves unruled, state nothing and keep the run.
+/// lane FINCARRIER-3). The cause: `0.0` with `0.00`, one zero of one sign, keeps the run.
 #[test]
 fn float_zeros_made_one_set_are_apart_under_written_sign() {
     no_model_rests_on(
@@ -6246,7 +6268,115 @@ fn float_zeros_made_one_set_are_apart_under_written_sign() {
         "written-sign",
     );
     carrier_finals_stand(
-        "FLOAT.Float: a = NaN, a = NaNf",
-        &literal_class_text("FLOAT.Float", "NaN", "NaNf"),
+        "FLOAT.Float: a = 0.0, a = 0.00",
+        &literal_class_text("FLOAT.Float", "0.0", "0.00"),
     );
+}
+
+/// A class merging two literals whose identity K's text does not state in every reading refuses
+/// with `KK-KRUST-L3-FINITE-APART` in both modes (KCore, 2026-12-04, lane FINCARRIER-4, Q-F1): a
+/// run treats the two as one element or as two, and either may be false. Two NaN literals of one
+/// format (`NaN` and `NaNd`, one stored text: which NaN each names kk:t90-float-literal-forms
+/// leaves open), two NaNs of two formats (`NaN` and `NaNf`), a NaN against another format's
+/// number (`NaNf` and `1.0`), an above-range Float
+/// (`1.0e400` and `2.0`), an MInt pair at a width, and a sort with no builtin hook's `\dv`s.
+/// Before, every one of these answered go's finals (FINCARRIER-3's contrast "NaN and NaNf, the
+/// run stands" among them). The cause ([`refuses_inputs`]): without the refusal the runs give
+/// their finals; and `7` with `07` at Int keeps the run
+/// ([`literals_of_different_values_made_one_set_are_apart_with_no_model`]).
+#[test]
+fn literal_classes_whose_apartness_is_unruled_refuse() {
+    for (context, inputs) in [
+        (
+            "FLOAT.Float: a = NaN, a = NaNd",
+            literal_class_text("FLOAT.Float", "NaN", "NaNd"),
+        ),
+        (
+            "FLOAT.Float: a = NaN, a = NaNf",
+            literal_class_text("FLOAT.Float", "NaN", "NaNf"),
+        ),
+        (
+            "FLOAT.Float: a = NaNf, a = 1.0",
+            literal_class_text("FLOAT.Float", "NaNf", "1.0"),
+        ),
+        (
+            "FLOAT.Float: a = 1.0e400, a = 2.0",
+            literal_class_text("FLOAT.Float", "1.0e400", "2.0"),
+        ),
+        (
+            "MINT.MInt at width 8: a = 1p8, a = 2p8",
+            literal_class_text_at(
+                r#"hooked-sort SortMInt{S} [hook{}("MINT.MInt"), hasDomainValues{}()]
+  sort Sort8{} []"#,
+                "SortMInt{Sort8{}}",
+                "1p8",
+                "2p8",
+            ),
+        ),
+        (
+            "a sort with no hook: a = x, a = y",
+            literal_class_text_at("sort SortX{} [hasDomainValues{}()]", "SortX{}", "x", "y"),
+        ),
+    ] {
+        refuses_inputs(
+            context,
+            &inputs,
+            UndecidedForm::FiniteCarrierApart,
+            tickets::FINITE_APART,
+        );
+    }
+}
+
+/// A hooked `INT.add` declared at `(L, L) : N`, `L` with no hook, so the hook gives it no value
+/// there under `hook-carries`, declared `function{}()`, `total{}()` and `functional{}()`:
+/// kk:t465-total-with-function states its one value at every argument with `functional{}()`
+/// present (function's at-most part and total's at-least part hold verbatim beside it; KCore,
+/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 beside t836, a
+/// default run answers that no model recording `hook-carries` alone (no t397 reading), and a
+/// strict run stops at hook-at-declared-sort, not at t397's point. Before, `functional{}()` set
+/// the t465 fact aside.
+#[test]
+fn a_hook_silence_beside_function_total_and_functional_names_t465() {
+    let text = r#"[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortL{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  hooked-symbol Lblplus{}(SortL{}, SortL{}) : SortN{} [function{}(), total{}(), functional{}(), hook{}("INT.add")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []
+"#;
+    let parsed = parse_definition(text).unwrap();
+    let found = hook_silence(&parsed, "M").expect("plus's hook is silent at (L, L)");
+    assert_eq!(
+        found.entries,
+        BTreeSet::from([
+            "kk:t465-total-with-function",
+            "kk:t836-written-facts-no-denotation"
+        ]),
+        "{found:?}"
+    );
+    let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "M".to_owned());
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(&default.answer, DirectAnswer::NoModel { .. })
+            && !default.readings.is_empty()
+            && default
+                .readings
+                .iter()
+                .all(|id| id.ends_with("hook-carries")),
+        "{default:?}"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("hook-at-declared-sort"), "{cause}");
+        }
+        other => panic!("strict: {other:?}"),
+    }
 }

@@ -449,7 +449,10 @@ pub enum UndecidedForm {
     /// sentence of the shapes read that is not read, krust does not establish that a model
     /// exists, and every answer that presumes one refuses with
     /// [`crate::direct_answer::tickets::FINITE_APART`] (k-rust-a8's ruling, lane FINCARRIER: a
-    /// sound fallback, not a complete solver). Last in form order.
+    /// sound fallback, not a complete solver). So does a class, at any sort, that merges two
+    /// literals whose identity K's text does not state in every reading (two NaNs, an
+    /// above-range Float, MInt literals, a sort with no builtin hook's `\dv`s; KCore,
+    /// 2026-12-04, lane FINCARRIER-4). Last in form order.
     FiniteCarrierApart,
     /// A unit law, `c(K, e()) = K = c(e(), K)` at an unhooked symbol declared with `unit{}(e())`
     /// (kk:t100-ctor-unit [ruling.kore] (2)), or an unhooked `unit{}(..)` in no law's shape (an
@@ -973,6 +976,11 @@ pub fn read_sentences(
         ))
         .chain(finite_carrier::finite_carrier_sentences(
             &errata_declarations,
+            &modules,
+        ))
+        .chain(finite_carrier::merged_literal_sentences(
+            &errata_declarations,
+            loaded,
             &modules,
         ))
         .chain(unit_law_unread(definition, module))
@@ -5423,10 +5431,11 @@ impl fmt::Display for HookSilence {
 /// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
 /// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
 /// one-value fact is the symbol's written one-value sentence covering every instance
-/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter and
-/// no `functional{}()`, `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and
-/// t836); `total{}()` alone or `functional{}()` with no written sentence is not read (their
-/// meanings are kk:t464's and kk:t397's points).
+/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter,
+/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and t836), whether or not
+/// `functional{}()` is declared too; `total{}()` alone or `functional{}()` with no written
+/// sentence and no `function{}()` beside `total{}()` is not read (their meanings are kk:t464's
+/// and kk:t397's points).
 #[must_use]
 pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
     let modules = closure(definition, module);
@@ -5473,8 +5482,14 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 /// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
 /// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
 /// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
-/// `total{}()` at a symbol with no sort parameter, no written one-value sentence and no
-/// `functional{}()` is [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+/// `total{}()` at a symbol with no sort parameter and no written one-value sentence is
+/// [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+///
+/// That holds with `functional{}()` declared too (KCore, 2026-12-04, lane FINCARRIER-4, Q-F3):
+/// function's at-most part (kk:t244-eq-many-valued-no-functional) and total's at-least part
+/// (user_manual.md:546-551) hold verbatim with `functional{}()` present, and no reading of
+/// kk:t397-functional-attribute-alone sets either sentence aside, so the fact rests on no t397
+/// reading.
 fn one_value_fact(
     theory: &[&Pattern],
     symbol: &Symbol,
@@ -5501,13 +5516,12 @@ fn one_value_fact(
                 if symbol.name == key && arguments.is_empty())
         })
     };
-    (symbol.sort_parameters.is_empty() && bare("function") && bare("total") && !bare("functional"))
-        .then(|| {
-            (
-                BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
-                "function{}() together with total{}()".to_owned(),
-            )
-        })
+    (symbol.sort_parameters.is_empty() && bare("function") && bare("total")).then(|| {
+        (
+            BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+            "function{}() together with total{}()".to_owned(),
+        )
+    })
 }
 
 /// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort
