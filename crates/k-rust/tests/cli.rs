@@ -34823,6 +34823,65 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
     }
 }
 
+/// UNITCONTRA-3 (KCore R3, 2026-12-04): `kore-exec` names the same-rank union of the unit-law
+/// meetings, as the direct record does (`whole_text`'s
+/// `both_routes_answer_the_same_rank_union_of_unit_law_meetings`). `c` is written one way beside
+/// `y`, written one value and apart from `e`: meeting (b) on the written facts alone, t100. `d` is
+/// written one way and declared `function{}()`, beside `z1` and `z2` written one value and apart,
+/// so its own meeting (c) reads `e2` one element by kk:t400's `one-value` alone, a reading, which
+/// ranks below `c`'s. So the no model names `c`'s law and kk:t100-ctor-unit, and neither `d`'s law
+/// nor kk:t400-ctor-functional. The case where `d`'s meeting rests on no reading and names t400
+/// ([`kore_exec_reads_every_unit_law_by_its_own_meeting`]'s `both`) answers the union of both.
+#[test]
+fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
+    let (root, _) = fixture();
+    let one_way = |symbol: &str, sort: &str| {
+        format!(
+            r"axiom{{}} \implies{{{sort}}} (\and{{{sort}}} ({symbol}{{}}(X0:{sort}, X1:{sort}), {symbol}{{}}(Y0:{sort}, Y1:{sort})), {symbol}{{}}(\and{{{sort}}} (X0:{sort}, Y0:{sort}), \and{{{sort}}} (Y1:{sort}, X1:{sort}))) [constructor{{}}()]"
+        )
+    };
+    let one_value = |symbol: &str, sort: &str| {
+        format!(
+            r"axiom{{R}} \exists{{R}} (Val:{sort}, \equals{{{sort}, R}} (Val:{sort}, {symbol}{{}}())) [functional{{}}()]"
+        )
+    };
+    let ranked = format!(
+        "[]\nmodule M\n  sort SortS{{}} []\n  sort SortT{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+         symbol Lbly{{}}() : SortS{{}} []\n  \
+         symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+         symbol Lble2{{}}() : SortT{{}} []\n  symbol Lblz1{{}}() : SortT{{}} []\n  \
+         symbol Lblz2{{}}() : SortT{{}} []\n  \
+         symbol Lbld{{}}(SortT{{}}, SortT{{}}) : SortT{{}} [function{{}}(), unit{{}}(Lble2{{}}())]\n  \
+         {}\n  {}\n  {}\n  {}\n  {}\n  \
+         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lbly{{}}())) []\n  \
+         axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblz1{{}}(), Lblz2{{}}())) []\n\
+         endmodule []\n",
+        one_way("Lblc", "SortS{}"),
+        one_way("Lbld", "SortT{}"),
+        one_value("Lbly", "SortS{}"),
+        one_value("Lblz1", "SortT{}"),
+        one_value("Lblz2", "SortT{}"),
+    );
+    let start = root.join("ranked-start.kore");
+    fs::write(&start, "Lblc{}(Lbly{}(), Lble{}())").unwrap();
+    let definition = root.join("ranked.kore");
+    fs::write(&definition, ranked).unwrap();
+    for search in [false, true] {
+        let answer = kore_exec_files(&definition, "M", &start, search);
+        let context = format!("ranked, search {search}");
+        assert_no_model(
+            &answer,
+            &["the unit law of Lblc with Lble", "kk:t100-ctor-unit"],
+            &context,
+        );
+        assert!(
+            !answer.2.contains("kk:t400-ctor-functional") && !answer.2.contains("Lbld"),
+            "{context}: {}",
+            answer.2
+        );
+    }
+}
+
 /// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
 /// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
 fn answers_the_text_over_a_load_conflict(kprove: bool) {

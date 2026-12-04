@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c5174-lawprobe-comm-written-rewrite-lhs-step
+# (README.md, "Controls"; LAWPROBE (3), its written variant: c5173's law written as an axiom, at a
+# symbol without the attribute): the module whose theory is read, the end, and the argument for it from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5174-LAWPROBE-COMM-WRITTEN-REWRITE-LHS-STEP"
+argument = '''
+The text (a bare :N is a line of c5174-lawprobe-comm-written-rewrite-lhs-step.kore):
+c5173-lawprobe-comm-attr-rewrite-lhs-step's, with c's comm{}() removed and its commutativity written.
+One sort S; constants a, b and done with constructor{}() and functional{}() (:4-:6); c : S, S -> S with
+no attribute (:8); one-value sentences of a, b, done and every c-term (:10-:13); a and b written apart
+(:15); done written apart from every c-term (:16); c's commutativity written, c(K1, K2) = c(K2, K1), an
+\equals with no attribute (:18); one rewrite axiom r, c(a, b) => done, of the default priority (:20). No
+function symbol and no other equation. The start is c(b, a).
+No convention adds a sentence at c (no comm{}(), assoc{}(), idem{}() or unit{}()), and no reading of
+kk:t396-ctor-attribute-alone states anything of c (no constructor{}()). :18 is a written sentence of the
+theory at every valuation of K1 and K2.
+The step, by c5173's argument with :18 in place of t406's law. a has an element u and b an element v
+(:10, :11), c(v, u) an element w (:13), the start's element. :18 at K1 := v, K2 := u gives
+c(v, u) = c(u, v), so w is in c(a, b), r's left side: the start steps to done
+(kk:t02-step-successors [ruling.kore] (2), (3)), its only successor. done is final: its element is in no
+c-term (:16), so no left side holds it (kk:t06-final-configuration). The finals are {done}, in every
+model. A model: S = {u, v, d, w}, a = {u}, b = {v}, done = {d}, c = {w} at every argument.
+No reading parts the end, as at c5173: t396's readings speak of a, b and done only and add sentences
+the step does not use (under no junk the model becomes S = {u, v, d}, c = {u} everywhere);
+kk:t710-ctor-terms-finite's generated has a, b and done as finite generators; only at-least parts of
+the one-value sentences are used (kk:t400-ctor-functional). The end is the finals {done}, decided under
+every reading, the strict end and the default one alike.
+What this probes. The step's matcher at a rewrite axiom's left side applying a symbol whose
+commutativity is a written sentence, not an attribute. A matcher reading the term written fails r at
+c(b, a) and answers c(b, a) final: a missing successor, a wrong step answer. A ticket or a conditioned
+answer is a precision gap.
+'''
+
+[[end]]
+finals = ['Lbldone{}()']
