@@ -2237,6 +2237,24 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-EQ-OFF-FORM"
 reason = "precision; the default end is nomodel (end.toml): the projection's written domain is narrower than its image, so a member's term outside it is forced into it. A sentence of the text is of a form no equation reader reads, and the run answers the off-form ticket before the overload question: a ticket, no value"
 
+# OVLFIX8V (2026-12-04): measured at kdovlfix8 f9103dcbf1, main merged (krust 75ce2b3a34 desk-kc of its
+# kore.k, answer.ts --expect); c5120 answers a ticket, no value, so item 1b's no-junk reading stands.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5093-ovlfix8-projection-initkcell-use-clean/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (ovlLinvRecord's other-sentence test, then rule [t407-overload-equal-injection-unclean]; OVLFIX8): c5090's text with kompile's initializers in small, initK's equation applying projectExp on its right side. kore.k reads no equation as a use (linvUse is called by nothing: no reader of KCore's 2026-12-04 use ruling, conditions (i), (ii), (b) and (c), yet; TOPSIDEFIX-2), so that sentence counts against the left inverse, projectExp's variable side at Exp counts, the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning initK and initTop are defined by their one equation each and extend every model of the other sentences, narrowing nothing projectExp gives, so the projection is a left inverse, the family clean, and the default end is the start's finals (end.toml), the strict end open; a ticket where that value is, no value. Closed forward by a reader of the use ruling"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5120-ovlfix8-nojunk-incomplete-member-unlisted-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-nojunk-complete] false, ovlNjCounts in ovlAllClean, then ovlOutsideUndecided; OVLFIX8 item 1b): the hand-written no-junk of Exp lists c, done, both injections and p but not g, so its generators are not complete and it counts through its symbols (ovlNjCounts): it applies the member p, so the family is not clean, and, closed (the pick overload-equal), the pair p against c at the start top(c()) is the ticket. By meaning the no-junk makes g(p(one())) one of the listed generators' elements while overload-equal states it apart from each, so the default end is nomodel (end.toml), the strict end open; a ticket, no value (the start's finals top(c()), the family read clean, would be a wrong value). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
 # USEAUDIT (KCore's ruling of 2026-12-04 via a8: an equation's right side is a use only under (i), (ii),
 # (b) and (c)). Measured at main 9daf0b4e40 (krust 75ce2b3a34 krun of batch3's kcompile of 58fe636085,
 # whose kore.k is 9daf0b4e40's; answer.ts --expect).
