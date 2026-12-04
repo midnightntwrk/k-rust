@@ -63,6 +63,8 @@ use crate::{
     },
 };
 
+mod claim_validation;
+
 pub(crate) fn rule_is_defined(definition: &BackendDefinition, rule: &RewriteRule) -> bool {
     if rule.computed_attributes.undefined_symbols.is_empty() {
         return true;
@@ -1024,8 +1026,18 @@ impl BackendDefinition {
                         TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
                     )
                 });
-                if !hooked {
+                // A claim at a head no hook carries that its head's equations prove
+                // (`CeilClaimGate::Validated`) rests on those equations, axioms of the text; the
+                // site that applied it asked what its induction rests on there.
+                if !hooked
+                    && !ceil.iter().all(|rule| {
+                        matches!(ceil_claim_gate(self, rule), CeilClaimGate::Validated(_))
+                    })
+                {
                     return Some(ValueNotShown::UnhookedCeilEquation(id.clone()));
+                }
+                if !hooked {
+                    continue;
                 }
                 if ceil.iter().any(|rule| rule.attributes.simplification)
                     && self.ceil_claim_row(id).is_none()
@@ -1422,6 +1434,23 @@ impl BackendDefinition {
         scope: &crate::term::Variables,
         facts: &[Predicate],
     ) -> Option<(Vec<EquationCase>, bool)> {
+        self.equation_cases_covered(application, scope, facts)
+            .map(|(cases, cover)| (cases, cover.attribute_no_junk()))
+    }
+
+    /// [`Self::equation_cases`], with how the cases cover every instance ([`CaseCover`]). Beside
+    /// the covers that function names, the cases cover every instance where, at a variable of
+    /// the case of a library list sort, one case binds it to the empty list and one to a list of
+    /// one fresh element followed by a fresh list ([`list_narrowing`], [`list_shapes_cover`]):
+    /// every list is the empty one or an element followed by a list, which rests on the list
+    /// sort's values being the finite sequences of its elements (kk:t405-hook-attribute (D),
+    /// kk:t34-collection-values), and on no reading.
+    fn equation_cases_covered(
+        &self,
+        application: &Term,
+        scope: &crate::term::Variables,
+        facts: &[Predicate],
+    ) -> Option<(Vec<EquationCase>, CaseCover)> {
         let TermKind::Application {
             symbol, arguments, ..
         } = application.kind()
@@ -1451,6 +1480,7 @@ impl BackendDefinition {
         // binds them otherwise.
         let mut guards: Vec<Vec<Predicate>> = Vec::new();
         let mut narrowed: Vec<(Variable, crate::definition::ConstructorHead)> = Vec::new();
+        let mut listed: Vec<(Variable, ListShape)> = Vec::new();
         let mut narrowed_elsewhere = false;
         for rules in groups.values() {
             let rules: Vec<Arc<RewriteRule>> = rules
@@ -1535,6 +1565,11 @@ impl BackendDefinition {
                                 constructor_narrowing(&unified.substitution, scope)
                         {
                             narrowed.push((variable, constructor));
+                        } else if !matches
+                            && implied
+                            && let Some(shape) = list_narrowing(&unified.substitution, scope)
+                        {
+                            listed.push(shape);
                         } else if !matches {
                             narrowed_elsewhere = true;
                         }
@@ -1553,13 +1588,19 @@ impl BackendDefinition {
             higher.extend(rules);
         }
         if covered || self.guards_cover(facts, &guards) {
-            return Some((cases, false));
+            return Some((cases, CaseCover::Applies));
         }
         if narrowed_elsewhere {
             return None;
         }
+        if narrowed.is_empty() {
+            return list_shapes_cover(&listed).then_some((cases, CaseCover::ListShapes));
+        }
+        if !listed.is_empty() {
+            return None;
+        }
         let attribute_no_junk = self.constructors_cover(&narrowed)?;
-        Some((cases, attribute_no_junk))
+        Some((cases, CaseCover::Constructors { attribute_no_junk }))
     }
 
     /// Whether the `requires` of the equations whose left sides match an application outright
@@ -2307,6 +2348,101 @@ fn constructor_narrowing(
             },
         )
     })
+}
+
+/// How the cases of [`BackendDefinition::equation_cases_covered`] cover every instance.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CaseCover {
+    /// An equation applies at every instance: a catch-all one, one that matches the application
+    /// with an implied `requires`, or guards over hooked sorts whose disjunction the facts imply.
+    Applies,
+    /// One case per constructor of a variable's sort ([`BackendDefinition::constructors_cover`]),
+    /// with whether that rests on the attribute `constructor{}()` alone.
+    Constructors { attribute_no_junk: bool },
+    /// The empty list and one element followed by a list, at a variable of a library list sort
+    /// ([`list_shapes_cover`]).
+    ListShapes,
+}
+
+impl CaseCover {
+    /// Whether the cover rests on the one-step no junk `constructor{}()` states
+    /// (kk:t396-ctor-attribute-alone).
+    fn attribute_no_junk(self) -> bool {
+        matches!(
+            self,
+            Self::Constructors {
+                attribute_no_junk: true
+            }
+        )
+    }
+}
+
+/// The shape a case's unifier binds a list variable of the case to ([`list_narrowing`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ListShape {
+    /// The empty list.
+    Empty,
+    /// One element followed by a list, both fresh variables.
+    Item,
+}
+
+/// The one binding a case's unifier `substitution` makes of a variable of the case (`scope`),
+/// where it binds exactly one, the variable is of a sort hooked `LIST.List`, and it is bound to
+/// the empty list or to a list of one head element followed by a rest, the head and the rest
+/// distinct element variables, none of the case's and none bound by the unifier: the variable
+/// and the shape. `None` otherwise ([`list_shapes_cover`]).
+fn list_narrowing(
+    substitution: &crate::substitution::Substitution,
+    scope: &crate::term::Variables,
+) -> Option<(Variable, ListShape)> {
+    let mut bound = substitution
+        .iter()
+        .filter(|(variable, _)| scope.contains(variable));
+    let (Some((variable, value)), None) = (bound.next(), bound.next()) else {
+        return None;
+    };
+    let TermKind::List {
+        definition: list,
+        heads,
+        rest,
+    } = value.kind()
+    else {
+        return None;
+    };
+    if variable.kind != VariableKind::Element
+        || !matches!(variable.sort.node(), SortNode::Application { name, .. } if *name == list.list_sort)
+    {
+        return None;
+    }
+    let fresh = |term: &Term| {
+        matches!(term.kind(), TermKind::Variable(fresh)
+            if fresh.kind == VariableKind::Element
+                && !scope.contains(fresh)
+                && !substitution.contains_key(fresh))
+    };
+    match (heads.len(), heads.first(), rest) {
+        (0, _, None) => Some((variable.clone(), ListShape::Empty)),
+        (1, Some(head), Some((rest, tails)))
+            if tails.is_empty() && fresh(head) && fresh(rest) && head != rest =>
+        {
+            Some((variable.clone(), ListShape::Item))
+        }
+        _ => None,
+    }
+}
+
+/// Whether the list narrowings `listed` ([`list_narrowing`]) bind one variable to the empty list
+/// and to one element followed by a list. They then cover every instance: the values of a
+/// library list sort are the finite sequences of its elements (kk:t405-hook-attribute (D),
+/// kk:t34-collection-values), and every finite sequence is empty or an element followed by a
+/// finite sequence, its first element and the rest. That rests on no reading.
+fn list_shapes_cover(listed: &[(Variable, ListShape)]) -> bool {
+    let Some((variable, _)) = listed.first() else {
+        return false;
+    };
+    listed.iter().all(|(other, _)| other == variable)
+        && listed.iter().any(|(_, shape)| *shape == ListShape::Empty)
+        && listed.iter().any(|(_, shape)| *shape == ListShape::Item)
 }
 
 /// `term[from := to]` at every occurrence of `from` reached through application arguments.
@@ -4262,6 +4398,12 @@ pub(crate) fn apply_ceil_equation(
 /// beyond its arguments' ([`apply_ceil_equation`]), and the simplifier reads a known `\ceil` of
 /// the application as it (`simplify`'s `with_stated_comparisons`): the row is an equivalence, so
 /// the obligation and the known fact are one predicate, in one form.
+///
+/// A conjunct holding the deferred definedness `Predicate::Defined` of the application (a span
+/// of an open point, `builtin::DomainAtom::OutsideOpenSpan`) is given as it is: simplified here,
+/// with no path condition, its open span would be met feasible and a default-mode run would take
+/// the point's reading for a step that may not rest on it. The predicate simplifier decides it
+/// where the condition is read, with the path's facts (`simplify::defined_arm`).
 pub(crate) fn exact_hook_domain(
     definition: &BackendDefinition,
     term: &Term,
@@ -4271,10 +4413,14 @@ pub(crate) fn exact_hook_domain(
     else {
         return None;
     };
+    let (deferred, stated): (Vec<Predicate>, Vec<Predicate>) = condition
+        .into_iter()
+        .partition(|predicate| matches!(predicate, Predicate::Or(disjuncts) if disjuncts.iter().any(|disjunct| matches!(disjunct, Predicate::Defined(_)))));
     Some(
-        simplified_ceil_condition(definition, condition)
+        simplified_ceil_condition(definition, stated)
             .into_iter()
             .filter(|predicate| predicate != &Predicate::True)
+            .chain(deferred)
             .collect(),
     )
 }
@@ -4563,16 +4709,36 @@ pub(crate) enum CeilClaimGate {
     /// A claim at a hooked head that this row of `builtin::HOST_HOOK_DOMAINS` decides true
     /// ([`ceil_equation_row`]): applying it gives the row's condition, and rests on the row.
     DecidedBy(&'static crate::builtin::HookDomainRow),
+    /// A claim at a head no hook carries, `\ceil(f(X1, ..., Xn)) = \top`, that the head's own
+    /// equations prove (`claim_validation::validated`): applying it rests on those equations,
+    /// axioms of the text, and on what the proof's cover and induction rest on, which the site
+    /// that applies it asks in its scope ([`Self::withheld_in_scope`]).
+    Validated(claim_validation::Proof),
     /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
-    /// carries every claim ([`ceil_claim_gate`]). No sentence of the theory, so it is not
-    /// applied, and the definedness stays what the axioms and the rows state.
+    /// carries one its equations are not shown to prove ([`ceil_claim_gate`]). No sentence of
+    /// the theory, so it is not applied, and the definedness stays what the axioms and the rows
+    /// state.
     Withheld,
 }
 
 impl CeilClaimGate {
-    /// Whether the site does not apply the equation.
+    /// Whether no site applies the equation in any scope. A site that only inspects the ceil
+    /// theory asks this; a site that applies the equation asks [`Self::withheld_in_scope`].
     pub(crate) fn withheld(self) -> bool {
         matches!(self, Self::Withheld)
+    }
+
+    /// Whether the site that would apply the equation now leaves it unapplied: where it is
+    /// [`Self::withheld`], and where it is [`Self::Validated`] by a proof whose readings the
+    /// work's scope does not take, asked here together (`claim_validation::Proof::read`: a
+    /// default-mode run records them, a strict run stops once at them, work no run answers
+    /// withholds). Asked once per application, where the equation is applied, and nowhere else.
+    pub(crate) fn withheld_in_scope(self) -> bool {
+        match self {
+            Self::Withheld => true,
+            Self::Validated(proof) => !proof.read(),
+            Self::Axiom | Self::OpenPointReading | Self::DecidedBy(_) => false,
+        }
     }
 }
 
@@ -4587,20 +4753,20 @@ impl CeilClaimGate {
 /// is its concatenation symbol where it has a rest or several items, its element symbol at one
 /// item, its unit at none.
 ///
-/// A claim at a head no hook carries passes only where an existing decider proves it (ruling a8
-/// Q49, Q-M1), and none does: no row speaks of such a head, and the simplification deciders
-/// ([`BackendDefinition::simplification_proved`]) read term and predicate simplifications, not
-/// ceil equations. The claim states which arguments the head's equations give a value at, a
-/// lemma about their models: `\ceil(len(X)) = \top` for a recursive `len` holds only where its
-/// equations cover every integer and its recursion ends, which needs an induction no decider
-/// makes (the walk's unfolding stops at a recursive head, [`unfolding_loop`]). So every such
-/// claim is withheld, and the sites read the head's equations and axioms as without it.
+/// A claim at a head no hook carries passes only where a validator proves it (ruling a8 Q49,
+/// Q-M1, Q-M3): no row speaks of such a head. The claim states which arguments the head's
+/// equations give a value at, a lemma about their models: `\ceil(len(L)) = \top` for a `len`
+/// recursive over a list holds because its equations cover every list and its recursion ends,
+/// an induction over the list's length. `claim_validation::validated` makes that proof, from
+/// the head's equations alone and with no claim, this one included; where it does not, the claim
+/// is withheld, and the sites read the head's equations and axioms as without it.
 pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule) -> CeilClaimGate {
     if !rule.attributes.simplification {
         return CeilClaimGate::Axiom;
     }
     if !written_head_hooked(definition, &rule.lhs) {
-        return CeilClaimGate::Withheld;
+        return claim_validation::validated(definition, rule)
+            .map_or(CeilClaimGate::Withheld, CeilClaimGate::Validated);
     }
     if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
         return CeilClaimGate::OpenPointReading;
@@ -5008,14 +5174,24 @@ pub(crate) struct OpenRegion {
 /// The open region of `term`, a symbolic application at an open point: an application of `^Int`
 /// or `^%Int` at an exponent that may be negative whose head's ceil equations are k-rust's own
 /// alone (AM-12, [`power_region`]), or `L[i]` or `range(L, k, 0)` that may be past the end of
-/// `L` (`observation::lists::open_region`). `None` for every other term, a ground one included,
+/// `L` (`observation::lists::open_region`), or an application of a backend hook whose row states
+/// a span of an open point (`builtin::open_span_region`: `chrChar(N)` where `N` may be a
+/// surrogate's number). `None` for every other term, a ground one included,
 /// whose evaluation answers the point.
 pub(crate) fn open_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegion> {
-    if term.attributes().variables.is_empty() {
+    if is_ground(term) {
         return None;
     }
     power_region(definition, term)
         .or_else(|| crate::observation::lists::open_region(definition, term))
+        .or_else(|| crate::builtin::open_span_region(definition, term))
+}
+
+/// Whether `term` holds no variable: a ground term, which the evaluator answers at an open point
+/// by the reading it takes and records, so no region of it is stated ([`open_region`],
+/// [`power_domain_in_every_reading`]).
+fn is_ground(term: &Term) -> bool {
+    term.attributes().variables.is_empty()
 }
 
 /// Whether the ceil equations at `term`'s head that a site may apply are k-rust's own ceil
@@ -5264,10 +5440,22 @@ fn required_true(definition: &BackendDefinition, comparison: Term) -> Option<Pre
 /// path condition (`simplify::defined_arm`): exactly where the solver excludes the open region,
 /// by the parameter's choice, recorded, where a default-mode run meets it feasible, and not at
 /// all elsewhere.
+///
+/// `None` for a ground power, as [`open_region`] gives: its arguments are integers, so whether
+/// its exponent is negative is no fact a path condition decides, and its definedness is the
+/// evaluator's answer by the reading it takes at the point (`builtin::int_pow_within`). Where a
+/// `\ceil` of it is still asked, the callers go on to the ceil equations, k-rust's own read only
+/// where the scope takes the point's reading and records it (`builtin::ceil_equation_may_state`),
+/// the opaque `\ceil` elsewhere. Stated as `E >=Int 0` or `Defined(t)`, a ground power at a
+/// negative exponent would leave the solver an atom it cannot decide where that answer is at
+/// hand.
 pub(crate) fn power_domain_in_every_reading(
     definition: &BackendDefinition,
     term: &Term,
 ) -> Option<Vec<Predicate>> {
+    if is_ground(term) {
+        return None;
+    }
     let region = power_region(definition, term)?;
     Some(vec![Predicate::Or(
         vec![region.stated, Predicate::Defined(term.clone())].into(),
@@ -5301,8 +5489,9 @@ fn value_production_ceil_equations(
         // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
         // hooked head no row decides) is no sentence of the theory: it is not offered. It is set
         // aside before anything of it is read, so a literal it holds opens no point and takes no
-        // reading (kk:t217-simp-ens).
-        if ceil_claim_gate(definition, rule).withheld() {
+        // reading (kk:t217-simp-ens). A validated claim is offered as an axiom is, where the
+        // scope takes what its induction rests on ([`CeilClaimGate::withheld_in_scope`]).
+        if ceil_claim_gate(definition, rule).withheld_in_scope() {
             continue;
         }
         // A ceil equation holding an out-of-range machine-integer literal is taken with the
@@ -5512,8 +5701,9 @@ fn ceil_theory_instance(
             // hooked head no row decides) is no sentence of the theory: not used, and the walk
             // reads the rows as without it (`exact_hook_domain`). It is set aside before
             // anything of it is read, so a literal it holds takes no reading
-            // (kk:t217-simp-ens).
-            if ceil_claim_gate(definition, rule).withheld() {
+            // (kk:t217-simp-ens). A validated claim is used as an axiom is, where the scope
+            // takes what its induction rests on ([`CeilClaimGate::withheld_in_scope`]).
+            if ceil_claim_gate(definition, rule).withheld_in_scope() {
                 continue;
             }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
@@ -8388,6 +8578,751 @@ mod tests {
         }
     }
 
+    /// The String hooks of [`HOOK_DOMAIN_TEXT`]'s companions: `chrChar`, `ordChar` and
+    /// `Base2String`, none `total`, with the total `lengthString` and `<Int` their rows' conditions
+    /// are read by.
+    const STRING_HOOKS: &str = r#"
+        hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+        hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+            [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+        hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+            [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+        hooked-symbol chrChar{}(SortInt{}) : SortString{}
+            [function{}(), hook{}("STRING.chr")]
+        hooked-symbol ordChar{}(SortString{}) : SortInt{}
+            [function{}(), hook{}("STRING.ord")]
+        hooked-symbol base2String{}(SortInt{}, SortInt{}) : SortString{}
+            [function{}(), hook{}("STRING.base2string")]
+        hooked-symbol lengthString{}(SortString{}) : SortInt{}
+            [function{}(), total{}(), hook{}("STRING.length")]"#;
+
+    /// What [`BackendDefinition::equation_value_not_shown`] reports of `rule`: `-` for nothing,
+    /// each obligation's symbol, hook and why its `requires` does not show it, or the reason's
+    /// name.
+    fn not_shown_report(definition: &BackendDefinition, rule: &RewriteRule) -> String {
+        match definition.equation_value_not_shown(rule) {
+            None => "-".to_owned(),
+            Some(ValueNotShown::Owed(owed)) => owed
+                .iter()
+                .map(|owed| {
+                    let (symbol, hook) = owed.owed_by.clone().unwrap_or_default();
+                    format!(
+                        "owed {symbol} {} {}",
+                        hook.unwrap_or_default(),
+                        owed.requires.name()
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; "),
+            Some(other) => other.name().to_owned(),
+        }
+    }
+
+    /// The rows of `STRING.chr`, `STRING.ord` and `STRING.base2string` are read by the existence
+    /// walk. `chrChar(X)` has a value at every code point's number, 0 to 1114111, and none
+    /// elsewhere (kk:t174-chr-off-range), with a surrogate's number, 55296 to 57343, open
+    /// (kk:t712-chrchar-surrogate): under `0 <= X < 128` it owes nothing, and no reading is taken,
+    /// the path being off the surrogates; under `X >= 0` alone it stays owed, as it does under
+    /// `0 <= X < 1114112`, which reaches the surrogates. `chrChar(65)` owes nothing, and
+    /// `chrChar(-1)`, a number that is no code point's, has no value. `ordChar(S)` has a value
+    /// exactly at a string of length 1 (t174 (4), kk:t713-string-code-point-above-255): owed with
+    /// no `requires`, shown under `lengthString(S) ==Int 1`, nothing owed at `"a"` and no value
+    /// at `"ab"`. `Base2String(I, N)` has a value at every `I`, a negative one included, exactly
+    /// at a radix `2 <= N < 37` (kk:t466-string-int-conversions-off-syntax (6), (7)): shown
+    /// under that bound, owed under `N >= 2` alone, no value at radix 1 and none owed at radix 2.
+    /// Each verdict is the same in a default-mode run and in a strict one, and neither takes or
+    /// stops at a reading.
+    #[test]
+    fn the_string_conversion_rows_are_read_by_the_existence_walk() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let both = |left: String, right: String| format!(r"\and{{R}}({left}, {right})");
+        let top = r"\top{R}()".to_owned();
+        let x_from = |low: &str| holds(&format!("geInt{{}}(X:SortInt{{}}, {})", int(low)));
+        let x_below = |high: &str| holds(&format!("ltInt{{}}(X:SortInt{{}}, {})", int(high)));
+        let y_from = holds(&format!("geInt{{}}(Y:SortInt{{}}, {})", int("2")));
+        let y_below = holds(&format!("ltInt{{}}(Y:SortInt{{}}, {})", int("37")));
+        let one_long = holds(&format!(
+            "eqInt{{}}(lengthString{{}}(X:SortString{{}}), {})",
+            int("1")
+        ));
+        let chr = |requires: &str, rhs: &str, gives: bool, why: &'static str| {
+            (
+                sorted_equation("HEAD", "SortInt", "SortString", requires, rhs),
+                gives,
+                why,
+            )
+        };
+        let ord = |requires: &str, rhs: &str, gives: bool, why: &'static str| {
+            (
+                sorted_equation("HEAD", "SortString", "SortInt", requires, rhs),
+                gives,
+                why,
+            )
+        };
+        let x_chr = "chrChar{}(X:SortInt{})";
+        let x_ord = "ordChar{}(X:SortString{})";
+        let radix = |n: &str| format!("base2String{{}}(X:SortInt{{}}, {n})");
+        let cases = [
+            (
+                "ca",
+                chr(&both(x_from("0"), x_below("128")), x_chr, true, "-"),
+            ),
+            (
+                "cb",
+                chr(
+                    &x_from("0"),
+                    x_chr,
+                    false,
+                    // Two obligations: the bound `X < 1114112` and the span conjunct
+                    // `\not(55296 <= X < 57344) \/ defined`, neither implied by `X >= 0`.
+                    "owed chrChar STRING.chr requires-does-not-imply; \
+                     owed chrChar STRING.chr requires-does-not-imply",
+                ),
+            ),
+            (
+                "cc",
+                chr(
+                    &both(x_from("0"), x_below("1114112")),
+                    x_chr,
+                    false,
+                    "owed chrChar STRING.chr requires-does-not-imply",
+                ),
+            ),
+            (
+                "cd",
+                chr(&top, &format!("chrChar{{}}({})", int("65")), true, "-"),
+            ),
+            (
+                "ce",
+                chr(
+                    &top,
+                    &format!("chrChar{{}}({})", int("-1")),
+                    false,
+                    // The one conjunct `-1 >= 0`, false: no value.
+                    "owed chrChar STRING.chr no-requires",
+                ),
+            ),
+            ("oa", ord(&one_long, x_ord, true, "-")),
+            (
+                "ob",
+                // The two bounds `1 <= lengthString(S)` and `lengthString(S) < 2`.
+                ord(
+                    &top,
+                    x_ord,
+                    false,
+                    "owed ordChar STRING.ord no-requires; owed ordChar STRING.ord no-requires",
+                ),
+            ),
+            (
+                "oc",
+                ord(&top, r#"ordChar{}(\dv{SortString{}}("a"))"#, true, "-"),
+            ),
+            (
+                "od",
+                ord(
+                    &top,
+                    r#"ordChar{}(\dv{SortString{}}("ab"))"#,
+                    false,
+                    // The one conjunct `lengthString("ab") < 2`, false: no value.
+                    "owed ordChar STRING.ord no-requires",
+                ),
+            ),
+            (
+                "ba",
+                chr(
+                    &both(y_from.clone(), y_below),
+                    &radix("Y:SortInt{}"),
+                    true,
+                    "-",
+                ),
+            ),
+            (
+                "bb",
+                chr(
+                    &y_from,
+                    &radix("Y:SortInt{}"),
+                    false,
+                    "owed base2String STRING.base2string requires-does-not-imply",
+                ),
+            ),
+            // The one conjunct `1 >= 2`, false: no value.
+            (
+                "bc",
+                chr(
+                    &top,
+                    &radix(&int("1")),
+                    false,
+                    "owed base2String STRING.base2string no-requires",
+                ),
+            ),
+            ("bd", chr(&top, &radix(&int("2")), true, "-")),
+        ];
+        let equations = cases
+            .iter()
+            .map(|(head, (equation, _, _))| equation.replace("HEAD", head))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &format!("{STRING_HOOKS}\n{equations}"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let mut wrong = Vec::new();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            for (head, (_, gives, why)) in &cases {
+                let rule = definition
+                    .function_theory()
+                    .values()
+                    .flat_map(std::collections::BTreeMap::values)
+                    .flatten()
+                    .find(|rule| {
+                        matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == *head)
+                    })
+                    .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+                let seen = (
+                    definition.equation_gives_a_value(rule),
+                    not_shown_report(&definition, rule),
+                );
+                if seen != (*gives, (*why).to_owned()) {
+                    wrong.push(format!("{head} {mode:?}: {seen:?}"));
+                }
+            }
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        let owed_of = |head: &str| {
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+            let Some(ValueNotShown::Owed(owed)) = definition.equation_value_not_shown(rule) else {
+                panic!("{head} owes its obligations");
+            };
+            owed
+        };
+        // At a literal outside a row's domain the one obligation owed is the false conjunct: no
+        // value, decided by the row.
+        for head in ["ce", "od", "bc"] {
+            let owed = owed_of(head);
+            assert_eq!(owed.len(), 1, "{head}");
+            assert_eq!(owed[0].obligation, Predicate::False, "{head}");
+        }
+        // `cb`'s two obligations are the bound above the code points and the span conjunct.
+        let owed = owed_of("cb");
+        // `ltInt(_, 1114112)`, the bound, over the equation's own variable.
+        let bound = |predicate: &Predicate| {
+            matches!(predicate, Predicate::Term(term) if matches!(term.kind(),
+                TermKind::Application { symbol, arguments, .. }
+                    if symbol.attributes.hook.as_deref() == Some("INT.lt")
+                        && matches!(arguments[1].kind(), TermKind::DomainValue { value, .. }
+                            if value.as_utf8() == Ok("1114112"))))
+        };
+        let span = |predicate: &Predicate| {
+            matches!(predicate, Predicate::Or(disjuncts)
+                if disjuncts.iter().any(|disjunct| matches!(disjunct, Predicate::Defined(_))))
+        };
+        assert_eq!(owed.len(), 2);
+        assert!(owed.iter().any(|owed| bound(&owed.obligation)));
+        assert!(owed.iter().any(|owed| span(&owed.obligation)));
+    }
+
+    /// The rows of `BYTES.get`, `BYTES.update` and `BYTES.substr` are read by the existence walk,
+    /// with no reading in either mode. `B[I]` has a value exactly at a valid index,
+    /// `0 <= I < lengthBytes(B)` (domains.md 2114-2115, kk:t177-bytes-valid-index); `B[I <- V]`
+    /// exactly there with `0 <= V < 256` (domains.md 2101-2105: no value at 256, no truncation);
+    /// `substrBytes(B, S, E)` exactly at `0 <= S <= E <= lengthBytes(B)` (kk:t520-bytes-substr),
+    /// the empty range at the end included. Each row is shown by a `requires` stating it, owed
+    /// under one that states part of it, and decided at literals, in range and out of it. A split
+    /// leaf `B[I]` under the guard `0 <= I < lengthBytes(B)` is decided by the row (`h1`), and
+    /// stays owed under `0 <= I` alone (`h2`); so are the leaves `B[I <- 7]` under the same guard
+    /// (`h3`) and `substrBytes(B, 0, I)` under `0 <= I <= lengthBytes(B)` (`h4`).
+    #[test]
+    fn the_bytes_rows_are_read_by_the_existence_walk() {
+        const BYTES_HOOKS: &str = r#"
+            hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+            hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+            hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+            hooked-symbol lengthBytes{}(SortBytes{}) : SortInt{}
+                [function{}(), total{}(), hook{}("BYTES.length")]
+            hooked-symbol getBytes{}(SortBytes{}, SortInt{}) : SortInt{}
+                [function{}(), hook{}("BYTES.get")]
+            hooked-symbol updateBytes{}(SortBytes{}, SortInt{}, SortInt{}) : SortBytes{}
+                [function{}(), hook{}("BYTES.update")]
+            hooked-symbol substrBytes{}(SortBytes{}, SortInt{}, SortInt{}) : SortBytes{}
+                [function{}(), hook{}("BYTES.substr")]"#;
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let bytes = |value: &str| format!(r#"\dv{{SortBytes{{}}}}("{value}")"#);
+        let both = |left: String, right: String| format!(r"\and{{R}}({left}, {right})");
+        let top = r"\top{R}()".to_owned();
+        let y_from = holds(&format!("geInt{{}}(Y:SortInt{{}}, {})", int("0")));
+        let y_below_length = holds("ltInt{}(Y:SortInt{}, lengthBytes{}(X:SortBytes{}))");
+        let y_at_most_length = holds("leInt{}(Y:SortInt{}, lengthBytes{}(X:SortBytes{}))");
+        let valid = both(y_from.clone(), y_below_length);
+        // `head(X0, Y0) = rhs` under `requires`, X0 of `SortBytes` and Y0 of `SortInt`.
+        let equation = |head: &str, requires: &str, rhs: &str, result: &str, attributes: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortBytes{{}}, R}}(X0:SortBytes{{}}, X:SortBytes{{}}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}}()))),
+                    \equals{{{result}{{}}, R}}(
+                        {head}{{}}(X0:SortBytes{{}}, Y0:SortInt{{}}),
+                        \and{{{result}{{}}}}({rhs}, \top{{{result}{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{head}-{}"){attributes}]"#,
+                if attributes.is_empty() { "eq" } else { "owise" }
+            )
+        };
+        let get = |b: &str, i: &str| format!("getBytes{{}}({b}, {i})");
+        let update = |b: &str, i: &str, v: &str| format!("updateBytes{{}}({b}, {i}, {v})");
+        let substr = |b: &str, s: &str, e: &str| format!("substrBytes{{}}({b}, {s}, {e})");
+        let (x, y) = ("X:SortBytes{}", "Y:SortInt{}");
+        let owed =
+            |symbol: &str, hook: &str| format!("owed {symbol} {hook} requires-does-not-imply");
+        // (head, result, requires, rhs, gives, why)
+        let cases: Vec<(&str, &str, String, String, bool, String)> = vec![
+            ("ga", "SortInt", valid.clone(), get(x, y), true, "-".into()),
+            (
+                "gb",
+                "SortInt",
+                y_from.clone(),
+                get(x, y),
+                false,
+                owed("getBytes", "BYTES.get"),
+            ),
+            (
+                "gc",
+                "SortInt",
+                top.clone(),
+                get(&bytes("ab"), &int("1")),
+                true,
+                "-".into(),
+            ),
+            (
+                "gd",
+                "SortInt",
+                top.clone(),
+                get(&bytes("ab"), &int("2")),
+                false,
+                "owed getBytes BYTES.get no-requires".into(),
+            ),
+            (
+                "ua",
+                "SortBytes",
+                valid.clone(),
+                update(x, y, &int("255")),
+                true,
+                "-".into(),
+            ),
+            (
+                "ub",
+                "SortBytes",
+                valid.clone(),
+                update(x, y, &int("256")),
+                false,
+                owed("updateBytes", "BYTES.update"),
+            ),
+            (
+                "uc",
+                "SortBytes",
+                top.clone(),
+                update(&bytes("ab"), &int("0"), &int("7")),
+                true,
+                "-".into(),
+            ),
+            (
+                "ud",
+                "SortBytes",
+                top.clone(),
+                update(&bytes("ab"), &int("2"), &int("7")),
+                false,
+                "owed updateBytes BYTES.update no-requires".into(),
+            ),
+            (
+                "sa",
+                "SortBytes",
+                both(y_from.clone(), y_at_most_length.clone()),
+                substr(x, &int("0"), y),
+                true,
+                "-".into(),
+            ),
+            (
+                "sb",
+                "SortBytes",
+                y_from.clone(),
+                substr(x, &int("0"), y),
+                false,
+                owed("substrBytes", "BYTES.substr"),
+            ),
+            (
+                "sc",
+                "SortBytes",
+                top.clone(),
+                substr(&bytes("abc"), &int("3"), &int("3")),
+                true,
+                "-".into(),
+            ),
+            (
+                "sd",
+                "SortBytes",
+                top.clone(),
+                substr(&bytes("abc"), &int("2"), &int("1")),
+                false,
+                "owed substrBytes BYTES.substr no-requires".into(),
+            ),
+        ];
+        let mut text = vec![BYTES_HOOKS.to_owned()];
+        for (head, result, requires, rhs, _, _) in &cases {
+            text.push(format!(
+                "symbol {head}{{}}(SortBytes{{}}, SortInt{{}}) : {result}{{}} [function{{}}(), total{{}}()]"
+            ));
+            text.push(equation(head, requires, rhs, result, ""));
+        }
+        // The split: `fN(B, I)` is `B[I]` under its guard and 0 otherwise (`owise`), and the total
+        // `hN(B, I) = fN(B, I)` owes `fN`'s definedness.
+        // `f3` and `f4` split `B[I <- 7]` and `substrBytes(B, 0, I)` the same way, `B` otherwise.
+        let splits = [
+            ("1", "SortInt", valid.clone(), get(x, y), int("0")),
+            ("2", "SortInt", y_from.clone(), get(x, y), int("0")),
+            (
+                "3",
+                "SortBytes",
+                valid.clone(),
+                update(x, y, &int("7")),
+                x.to_owned(),
+            ),
+            (
+                "4",
+                "SortBytes",
+                both(y_from.clone(), y_at_most_length.clone()),
+                substr(x, &int("0"), y),
+                x.to_owned(),
+            ),
+        ];
+        for (n, result, guard, leaf, otherwise) in &splits {
+            text.push(format!(
+                "symbol f{n}{{}}(SortBytes{{}}, SortInt{{}}) : {result}{{}} [function{{}}()]
+                symbol h{n}{{}}(SortBytes{{}}, SortInt{{}}) : {result}{{}} [function{{}}(), total{{}}()]"
+            ));
+            text.push(equation(&format!("f{n}"), guard, leaf, result, ""));
+            text.push(equation(
+                &format!("f{n}"),
+                &top,
+                otherwise,
+                result,
+                ", owise{}()",
+            ));
+            text.push(equation(
+                &format!("h{n}"),
+                &top,
+                &format!("f{n}{{}}({x}, {y})"),
+                result,
+                "",
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &text.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let checks = cases
+            .iter()
+            .map(|(head, _, _, _, gives, why)| (head.to_string(), *gives, why.clone()))
+            .chain([
+                ("h1".to_owned(), true, "-".to_owned()),
+                ("h2".to_owned(), false, "owed f2  no-requires".to_owned()),
+                ("h3".to_owned(), true, "-".to_owned()),
+                ("h4".to_owned(), true, "-".to_owned()),
+            ])
+            .collect::<Vec<_>>();
+        let mut wrong = Vec::new();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            for (head, gives, why) in &checks {
+                let id = format!("{head}-eq");
+                let rule = definition
+                    .function_theory()
+                    .values()
+                    .flat_map(std::collections::BTreeMap::values)
+                    .flatten()
+                    .find(|rule| rule.attributes.unique_id == id.as_str())
+                    .unwrap_or_else(|| panic!("{id} is loaded"));
+                let seen = (
+                    definition.equation_gives_a_value(rule),
+                    not_shown_report(&definition, rule),
+                );
+                if seen != (*gives, why.clone()) {
+                    wrong.push(format!("{head} {mode:?}: {seen:?}"));
+                }
+            }
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // Outside a row's domain the one obligation owed is the false conjunct (index 2 of "ab",
+        // value 256, index 2 of "ab", 2 > 1): no value, decided by the row.
+        for head in ["gd", "ub", "ud", "sd"] {
+            let id = format!("{head}-eq");
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id.as_str())
+                .unwrap_or_else(|| panic!("{id} is loaded"));
+            let Some(ValueNotShown::Owed(owed)) = definition.equation_value_not_shown(rule) else {
+                panic!("{head} owes its obligation");
+            };
+            assert_eq!(owed.len(), 1, "{head}");
+            assert_eq!(owed[0].obligation, Predicate::False, "{head}");
+        }
+    }
+
+    /// An obligation splits over the equations of its function down to a leaf whose `chrChar`
+    /// the row decides. `f1(X)` is `chrChar(X)` where `0 <= X < 128` and `"a"` otherwise
+    /// (`owise`): in the guarded case the row's condition holds, off the surrogates, so
+    /// `h1(X) = f1(X)` gives a value. `f2`, its twin, guards by `X >= 0` alone: its leaf
+    /// `chrChar(X)` may be above 1114111 or at a surrogate's number, and `h2`'s obligation stays
+    /// owed.
+    #[test]
+    fn a_split_leaf_at_a_code_point_is_decided_by_the_chr_row() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let from = holds(&format!("geInt{{}}(X0:SortInt{{}}, {})", int("0")));
+        let below = holds(&format!("ltInt{{}}(X0:SortInt{{}}, {})", int("128")));
+        let case = |head: &str, requires: &str, rhs: &str, id: &str, attributes: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}), \top{{R}}())),
+                    \equals{{SortString{{}}, R}}(
+                        {head}{{}}(X0:SortInt{{}}),
+                        \and{{SortString{{}}}}({rhs}, \top{{SortString{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{id}"){attributes}]"#
+            )
+        };
+        let mut extra = vec![STRING_HOOKS.to_owned()];
+        for (n, guard) in [
+            ("1", format!(r"\and{{R}}({from}, {below})")),
+            ("2", from.clone()),
+        ] {
+            extra.push(format!(
+                "symbol f{n}{{}}(SortInt{{}}) : SortString{{}} [function{{}}()]
+                symbol h{n}{{}}(SortInt{{}}) : SortString{{}} [function{{}}(), total{{}}()]"
+            ));
+            extra.push(case(
+                &format!("f{n}"),
+                &guard,
+                "chrChar{}(X0:SortInt{})",
+                &format!("f{n}-chr"),
+                "",
+            ));
+            extra.push(case(
+                &format!("f{n}"),
+                r"\top{R}()",
+                r#"\dv{SortString{}}("a")"#,
+                &format!("f{n}-owise"),
+                ", owise{}()",
+            ));
+            extra.push(case(
+                &format!("h{n}"),
+                r"\top{R}()",
+                &format!("f{n}{{}}(X0:SortInt{{}})"),
+                &format!("h{n}-eq"),
+                "",
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let h1 = row("h1-eq");
+        assert_eq!(not_shown_report(&definition, &h1), "-");
+        assert!(definition.equation_gives_a_value(&h1));
+        let h2 = row("h2-eq");
+        // The split does not discharge `f2`'s leaf, so `h2`'s obligation is `\ceil(f2(X))`
+        // itself, owed with no `requires` (`f2` has no hook).
+        assert_eq!(not_shown_report(&definition, &h2), "owed f2  no-requires");
+        assert!(!definition.equation_gives_a_value(&h2));
+    }
+
+    /// The deferred definedness of `chrChar(X)` at a surrogate's number is the point
+    /// string-surrogate-code-points' (kk:t712-chrchar-surrogate, kk:t802-string-surrogate-characters),
+    /// asked only where the path reaches the surrogates. Under `0 <= X < 128` its `\ceil` is
+    /// decided in both modes, no reading taken: what is left is the integer bounds the facts
+    /// imply, which the predicate simplifier does not discharge from integer facts. Under `55296 <= X < 57344` a default-mode run takes
+    /// `scalar-values-only`, records it, and the `\ceil` is `\bottom`; a strict run takes none
+    /// and keeps the definedness undecided. A literal at a surrogate's number gives the row no
+    /// domain: the evaluator answers the point there.
+    #[cfg(feature = "z3")]
+    #[test]
+    fn a_symbolic_code_point_asks_the_surrogate_point_only_where_its_path_reaches_it() {
+        use crate::simplify::{SimplificationOptions, simplify_predicates_with_solver};
+        // Whether a predicate holds a `\ceil` or a deferred definedness.
+        fn opaque(predicate: &Predicate) -> bool {
+            match predicate {
+                Predicate::Ceil(_) | Predicate::Defined(_) => true,
+                Predicate::Not(inner) => opaque(inner),
+                Predicate::And(inner) | Predicate::Or(inner) => inner.iter().any(opaque),
+                _ => false,
+            }
+        }
+        // A residue's connectives and atoms' heads, for a readable failure.
+        fn shape(predicate: &Predicate) -> String {
+            let term = |term: &Term| match term.kind() {
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => format!(
+                    "{}({})",
+                    symbol.name,
+                    arguments
+                        .iter()
+                        .map(|argument| match argument.kind() {
+                            TermKind::DomainValue { value, .. } => format!("{value:?}"),
+                            TermKind::Variable(variable) => variable.name.to_string(),
+                            _ => "_".to_owned(),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+                _ => "_".to_owned(),
+            };
+            let all = |predicates: &[Predicate]| {
+                predicates.iter().map(shape).collect::<Vec<_>>().join(", ")
+            };
+            match predicate {
+                Predicate::True => "true".to_owned(),
+                Predicate::False => "false".to_owned(),
+                Predicate::Term(t) => term(t),
+                Predicate::Ceil(t) => format!("ceil {}", term(t)),
+                Predicate::Defined(t) => format!("defined {}", term(t)),
+                Predicate::Not(inner) => format!("not[{}]", shape(inner)),
+                Predicate::And(inner) => format!("and[{}]", all(inner)),
+                Predicate::Or(inner) => format!("or[{}]", all(inner)),
+                _ => "other".to_owned(),
+            }
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", STRING_HOOKS);
+        let syntax = parse_definition(&source).expect("the text parses");
+        let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads");
+        let term = |text: &str| {
+            definition
+                .internalize_term(&parse_pattern(text).unwrap(), &[])
+                .unwrap()
+        };
+        let x = term("X:SortInt{}");
+        let chr = term("chrChar{}(X:SortInt{})");
+        let solver = crate::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+        let within = |low: &str, high: &str| {
+            vec![
+                int_at_least(&definition, &x, low).unwrap(),
+                int_below(&definition, &x, high).unwrap(),
+            ]
+        };
+        let ceil = vec![Predicate::Ceil(chr.clone())];
+        let surrogate = ParameterReading::at(
+            OpenPoint::STRING_SURROGATE_CODE_POINTS,
+            crate::open_point::SCALAR_VALUES_ONLY,
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("0", "128"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            // What is left holds no opaque definedness, and the facts imply each of it: the
+            // integer bounds `X < 1114112` and `\not(55296 <= X < 57344)`, which the predicate
+            // simplifier does not discharge from integer facts (of no row, this one included).
+            let shown = format!(
+                "{mode:?}: {:?}",
+                simplified.as_ref().map(|left| left
+                    .as_ref()
+                    .map(|left| left.iter().map(shape).collect::<Vec<_>>()))
+            );
+            let Ok(Ok(left)) = &simplified else {
+                panic!("{shown}");
+            };
+            assert!(left.iter().all(|left| !opaque(left)), "{shown}");
+            assert!(
+                left.iter().all(|left| {
+                    crate::confluence::conditions::implied_by_integers(
+                        &definition,
+                        &within("0", "128"),
+                        left,
+                    )
+                }),
+                "{shown}"
+            );
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("55296", "57344"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            assert!(
+                matches!(&simplified, Ok(Ok(left)) if left == &[Predicate::False]),
+                "{simplified:?}"
+            );
+            assert_eq!(run.readings(), vec![surrogate]);
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            let simplified = simplify_predicates_with_solver(
+                &definition,
+                &ceil,
+                &within("55296", "57344"),
+                SimplificationOptions::default(),
+                &solver,
+            );
+            assert!(
+                matches!(&simplified, Ok(Ok(left)) if !left.is_empty() && left != &[Predicate::False]),
+                "{simplified:?}"
+            );
+            assert_eq!(run.readings(), Vec::new());
+            assert_eq!(run.opened(), None);
+        }
+        let at_surrogate = term(r#"chrChar{}(\dv{SortInt{}}("55296"))"#);
+        assert_eq!(
+            crate::builtin::host_hook_domain(&definition, &at_surrogate),
+            None
+        );
+        let at_a = term(r#"chrChar{}(\dv{SortInt{}}("65"))"#);
+        assert!(crate::builtin::host_hook_domain(&definition, &at_a).is_some());
+    }
+
     /// An equation `head(A, B) = rhs` of a head of `result` over `SortInt`, `total` where
     /// `total` holds, with the id `id` and `attributes` beside it (a `simplification{}()`, or
     /// nothing).
@@ -9863,6 +10798,218 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// The validator of ceil claims at heads no hook carries (`claim_validation`), one accepting
+    /// and one rejecting pin per obligation, each claim `\ceil(sN(X)) = \top` over `SortCD`, built
+    /// from `c` and `d(_)` with its no junk written, or over `SortAB`, whose no junk is the
+    /// attribute's alone. `f` is partial, defined at `1` and `2`; `g(c) = 1`, `g(d(Y)) = 2`.
+    ///
+    /// - Cover: `s1(c) = 1`, `s1(d(Y)) = s1(Y)` is validated; `s2`, without the `d` case, is
+    ///   withheld. `sab`, `s1`'s twin over `SortAB`, is validated with its cover resting on the
+    ///   attribute `constructor{}()` alone, kk:t396's `constructors-unless-equated` (ruling a8
+    ///   Q-CV3): a default-mode scope records it beside `generated`, and a strict one stops once,
+    ///   at both points together.
+    /// - Shrink: `s1`'s call is at `Y`, a proper subterm the case binds under `d`, an induction
+    ///   on finite constructor terms, which rests on kk:t710-ctor-terms-finite's `generated` and
+    ///   on no constructor's no confusion. The gate carries that (`Proof::generated`) and asks it
+    ///   where the claim is applied (`CeilClaimGate::withheld_in_scope`): a default-mode scope
+    ///   applies it and records `generated` alone, a strict one stops at the point, work no run
+    ///   answers withholds it. `s3(d(Y)) = s3(d(Y))` does not shrink, and is withheld.
+    /// - Other partial calls: `s5(d(Y)) = f(g(Y))` is validated, the call of `f` shown by a split
+    ///   over `g`'s equations, with no recursion and so no reading: applied in every scope.
+    ///   `s4(d(Y)) = f(s4(Y))` is withheld: `f` at `s4(Y)`'s unknown value is not shown.
+    /// - Self-discharge: no claim is used in its own proof. `s6(X) = s6(X)`'s claim would
+    ///   discharge the call its walk leaves; it is withheld, its call at the same argument. `s1`'s
+    ///   walk leaves its call to the induction, not to its claim.
+    #[test]
+    fn a_ceil_claim_at_an_unhooked_head_is_validated_by_each_obligation() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode,
+            ReadingScope,
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let claim = |head: &str, sort: &str| {
+            format!(
+                r#"axiom{{R, Q0}} \implies{{R}}(\top{{R}}(), \equals{{Q0, R}}(
+                    \ceil{{SortInt{{}}, Q0}}({head}{{}}(X:{sort}{{}})), \top{{Q0}}()))
+                    [UNIQUE'Unds'ID{{}}("{head}-ceil"), simplification{{}}()]"#
+            )
+        };
+        let mut extra = vec![
+            r#"sort SortAB{} []
+                symbol a{}() : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                symbol b{}(SortAB{}) : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                sort SortCD{} []
+                symbol c{}() : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                symbol d{}(SortCD{}) : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                axiom{} \or{SortCD{}}(c{}(), \or{SortCD{}}(
+                    \exists{SortCD{}}(Y:SortCD{}, d{}(Y:SortCD{})), \bottom{SortCD{}}()))
+                    [constructor{}()]
+                symbol f{}(SortInt{}) : SortInt{} [function{}()]
+                symbol g{}(SortCD{}) : SortInt{} [function{}()]"#
+                .to_owned(),
+        ];
+        for d in ["1", "2"] {
+            extra.push(int_case(
+                "f",
+                &int(d),
+                r"\top{R}()",
+                &int("0"),
+                &format!("f-{d}"),
+                "",
+            ));
+        }
+        for (case, pattern, value) in [("c", "c{}()", "1"), ("d", "d{}(Y:SortCD{})", "2")] {
+            extra.push(sorted_case(
+                "g",
+                "SortCD",
+                "SortInt",
+                pattern,
+                r"\top{R}()",
+                &int(value),
+                &format!("g-{case}"),
+            ));
+        }
+        let one = int("1");
+        let one = one.as_str();
+        let functions: [(&str, &str, &[(&str, &str, &str)]); 7] = [
+            (
+                "s1",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "s1{}(Y:SortCD{})"),
+                ],
+            ),
+            ("s2", "SortCD", &[("c", "c{}()", one)]),
+            (
+                "s3",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "s3{}(d{}(Y:SortCD{}))"),
+                ],
+            ),
+            (
+                "s4",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "f{}(s4{}(Y:SortCD{}))"),
+                ],
+            ),
+            (
+                "s5",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "f{}(g{}(Y:SortCD{}))"),
+                ],
+            ),
+            ("s6", "SortCD", &[("x", "X:SortCD{}", "s6{}(X0:SortCD{})")]),
+            (
+                "sab",
+                "SortAB",
+                &[
+                    ("a", "a{}()", one),
+                    ("b", "b{}(Y:SortAB{})", "sab{}(Y:SortAB{})"),
+                ],
+            ),
+        ];
+        for (head, sort, cases) in functions {
+            extra.push(format!(
+                "symbol {head}{{}}({sort}{{}}) : SortInt{{}} [function{{}}()]"
+            ));
+            for (case, pattern, rhs) in cases {
+                extra.push(sorted_case(
+                    head,
+                    sort,
+                    "SortInt",
+                    pattern,
+                    r"\top{R}()",
+                    rhs,
+                    &format!("{head}-{case}"),
+                ));
+            }
+            extra.push(claim(head, sort));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the claims' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads");
+        let gate = |head: &str| {
+            ceil_claim_gate(
+                &definition,
+                &ceil_claim(&definition, &format!("{head}-ceil")),
+            )
+        };
+
+        // Cover, shrink and self-discharge accepted: an induction on finite constructor terms.
+        let CeilClaimGate::Validated(proof) = gate("s1") else {
+            panic!("{:?}", gate("s1"));
+        };
+        assert!(proof.generated && !proof.no_junk_attribute, "{proof:?}");
+        // Asked where it is applied: withheld outside a run, applied and recorded in a
+        // default-mode run, a stop in a strict one.
+        assert!(gate("s1").withheld_in_scope());
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(!gate("s1").withheld_in_scope());
+        assert_eq!(default.readings(), [CONSTRUCTOR_TERMS_GENERATED]);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(gate("s1").withheld_in_scope());
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE.into())
+        );
+        drop(strict);
+
+        // Other partial calls accepted, with no recursion: no reading, applied in every scope.
+        let CeilClaimGate::Validated(proof) = gate("s5") else {
+            panic!("{:?}", gate("s5"));
+        };
+        assert!(!proof.generated && !proof.no_junk_attribute, "{proof:?}");
+        assert!(!gate("s5").withheld_in_scope());
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert!(!gate("s5").withheld_in_scope(), "{mode:?}");
+            assert!(scope.readings().is_empty(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+
+        // The attribute's cover accepted with kk:t396's reading, asked with t710's together:
+        // both recorded in a default-mode run, one joint stop in a strict one.
+        let CeilClaimGate::Validated(proof) = gate("sab") else {
+            panic!("{:?}", gate("sab"));
+        };
+        assert!(proof.generated && proof.no_junk_attribute, "{proof:?}");
+        assert!(gate("sab").withheld_in_scope());
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(!gate("sab").withheld_in_scope());
+        let mut readings = default.readings();
+        readings.sort();
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(readings, both);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(gate("sab").withheld_in_scope());
+        assert_eq!(
+            strict.opened(),
+            crate::open_point::OpenPoints::joint([
+                OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+            ])
+        );
+        assert!(strict.readings().is_empty());
+        drop(strict);
+
+        // Each rejection, by its cause: no `d` case (s2), a call that does not shrink (s3), a
+        // partial call not shown (s4), a call its own claim would discharge (s6).
+        for head in ["s2", "s3", "s4", "s6"] {
+            assert!(gate(head).withheld(), "{head}: {:?}", gate(head));
+        }
     }
 
     /// Guards over hooked sorts cover by their Boolean structure (`guard_cases_cover`): each

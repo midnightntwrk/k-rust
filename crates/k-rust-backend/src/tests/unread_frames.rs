@@ -2,6 +2,12 @@
 //! (`rule::unread_map_frames`) is not built by the match when the subject map is `ceil_free`
 //! (`matching::match_equation_in_definition`): the instance is the same whatever the frame is
 //! bound to, so the rest of the subject is not copied to bind it.
+//!
+//! The map is the library's Map, its element at `(KItem, KItem)` (kk:t405-hook-attribute
+//! [ruling.kore] (2)), whose binding and concatenation K's text states (kk:t36-map-concat): a
+//! ground map of distinct keys is `ceil_free` there, which these tests are about. At a `MAP.Map`
+//! sort of the text's own its value rests on the reading `hook-carries`
+//! (kk:t207-hook-result-sort (7)), so no such map is `ceil_free`.
 
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -14,26 +20,30 @@ use crate::{
 };
 
 const PRELUDE: &str = r#"
+    sort SortKItem{} []
     hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+    symbol inj{From, To}(From) : To [sortInjection{}()]
+    axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+        [subsort{SortInt{}, SortKItem{}}()]
     hooked-sort SortC{} [hook{}("MAP.Map"), unit{}(cUnit{}()), element{}(cItem{}()), concat{}(cConcat{}())]
     hooked-symbol cUnit{}() : SortC{} [function{}(), total{}(), hook{}("MAP.unit")]
-    hooked-symbol cItem{}(SortInt{}, SortInt{}) : SortC{} [function{}(), total{}(), hook{}("MAP.element")]
+    hooked-symbol cItem{}(SortKItem{}, SortKItem{}) : SortC{} [function{}(), total{}(), hook{}("MAP.element")]
     hooked-symbol cConcat{}(SortC{}, SortC{}) : SortC{}
         [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(cUnit{}())]
-    symbol lookup{}(SortC{}, SortInt{}) : SortInt{} [function{}()]
-    symbol pinned{}(SortC{}, SortInt{}) : SortInt{} [function{}()]
-    symbol rest{}(SortC{}, SortInt{}) : SortC{} [function{}()]
-    symbol both{}(SortC{}, SortC{}) : SortInt{} [function{}()]
+    symbol lookup{}(SortC{}, SortKItem{}) : SortKItem{} [function{}()]
+    symbol pinned{}(SortC{}, SortKItem{}) : SortKItem{} [function{}()]
+    symbol rest{}(SortC{}, SortKItem{}) : SortC{} [function{}()]
+    symbol both{}(SortC{}, SortC{}) : SortKItem{} [function{}()]
 "#;
 
-const ENTRY: &str = r"cConcat{}(cItem{}(VarK:SortInt{}, VarV:SortInt{}), VarM:SortC{})";
+const ENTRY: &str = r"cConcat{}(cItem{}(VarK:SortKItem{}, VarV:SortKItem{}), VarM:SortC{})";
 
 /// `head(ENTRY, second) = result`, an equation of two arguments.
 fn equation(head: &str, second: &str, sort: &str, result: &str, attributes: &str) -> String {
     let second_sort = if second.ends_with("SortC{}") {
         "SortC"
     } else {
-        "SortInt"
+        "SortKItem"
     };
     format!(
         r"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortC{{}}, R}}(X0:SortC{{}}, {ENTRY}), \and{{R}}(\in{{{second_sort}{{}}, R}}(X1:{second_sort}{{}}, {second}), \top{{R}}()))), \equals{{{sort}{{}}, R}}({head}{{}}(X0:SortC{{}}, X1:{second_sort}{{}}), \and{{{sort}{{}}}}({result}, \top{{{sort}{{}}}}()))) [{attributes}]"
@@ -42,16 +52,22 @@ fn equation(head: &str, second: &str, sort: &str, result: &str, attributes: &str
 
 fn load() -> BackendDefinition {
     let axioms = [
-        equation("lookup", "VarK:SortInt{}", "SortInt", "VarV:SortInt{}", ""),
+        equation(
+            "lookup",
+            "VarK:SortKItem{}",
+            "SortKItem",
+            "VarV:SortKItem{}",
+            "",
+        ),
         equation(
             "pinned",
-            "VarK:SortInt{}",
-            "SortInt",
-            "VarV:SortInt{}",
+            "VarK:SortKItem{}",
+            "SortKItem",
+            "VarV:SortKItem{}",
             "concrete{}(VarM:SortC{})",
         ),
-        equation("rest", "VarK:SortInt{}", "SortC", "VarM:SortC{}", ""),
-        equation("both", "VarM:SortC{}", "SortInt", "VarV:SortInt{}", ""),
+        equation("rest", "VarK:SortKItem{}", "SortC", "VarM:SortC{}", ""),
+        equation("both", "VarM:SortC{}", "SortKItem", "VarV:SortKItem{}", ""),
     ];
     let source = format!(
         "[] module MAIN {PRELUDE} {} endmodule []",
@@ -67,8 +83,9 @@ fn term(definition: &BackendDefinition, source: &str) -> Term {
         .expect("the term internalizes")
 }
 
+/// The integer `value` injected into `KItem`.
 fn int(value: i64) -> String {
-    format!(r#"\dv{{SortInt{{}}}}("{value}")"#)
+    format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#)
 }
 
 /// The map `{key |-> 10 * key, ...}` over the given keys, each written as a pattern.
@@ -152,7 +169,7 @@ fn an_unread_frame_is_bound_only_where_the_subject_has_obligations() {
         term(&definition, &int(20))
     );
 
-    let symbolic_map = map(&["VarX:SortInt{}".to_owned(), int(2)]);
+    let symbolic_map = map(&["VarX:SortKItem{}".to_owned(), int(2)]);
     assert!(!term(&definition, &symbolic_map).attributes().ceil_free());
     let symbolic = term(&definition, &format!("lookup{{}}({symbolic_map}, {key})"));
     let (kept, _) = match_equation_in_definition(&definition, &rule.lhs, &symbolic, frames);

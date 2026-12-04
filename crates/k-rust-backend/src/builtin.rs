@@ -1375,11 +1375,61 @@ pub enum DomainAtom {
     AtLeast(usize, i64),
     /// The argument, an integer, is less than the integer given.
     Below(usize, i64),
+    /// One integer stands in the comparison given to another: `left <= right` or `left < right`,
+    /// each an argument, the length of one, or an integer ([`DomainOperand`]).
+    Compare(DomainOperand, DomainComparison, DomainOperand),
+    /// The argument, an integer, lies outside `[low, high)`, a span where the application's
+    /// definedness is the open point `point`'s, whose reading `absent` gives no value there: a
+    /// row holding it states its domain in every reading only outside the span. A literal
+    /// argument outside the span adds no predicate, and one inside it leaves the domain not given
+    /// ([`host_hook_domain`] gives `None`; the hook's evaluator answers the point there). At a
+    /// symbolic argument it is the condition `\not(low <= x < high)` or the deferred definedness
+    /// `Predicate::Defined` of the application, which the predicate simplifier decides with the
+    /// path condition ([`open_span_region`], `simplify::defined_arm`): where the solver excludes
+    /// the span, by the condition alone, with no reading taken; elsewhere a default-mode run takes
+    /// the parameter's choice where it is `absent` and records it, and no other work decides it.
+    /// The point is never asked where the row is read: a decision outside the span rests on no
+    /// reading.
+    OutsideOpenSpan {
+        /// The argument's position.
+        position: usize,
+        /// The least integer of the span.
+        low: i64,
+        /// The least integer above the span.
+        high: i64,
+        /// The point the definedness in the span is.
+        point: crate::open_point::OpenPoint,
+        /// The reading of `point` under which the application has no value in the span.
+        absent: &'static str,
+    },
     /// A condition no integer comparison states, decided of the whole application by its named
     /// evaluator: where the evaluator shows it, it adds no predicate; elsewhere the condition is
     /// not stated, and the application's definedness stays open ([`host_hook_domain`] gives
     /// `None`), never false.
     Evaluated(DomainEvaluator),
+}
+
+/// An integer a [`DomainAtom::Compare`] speaks of, over the application's arguments by position.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DomainOperand {
+    /// The argument, an integer.
+    Arg(usize),
+    /// The length of the argument, a string or a byte array: the application of the
+    /// definition's total `STRING.length` or `BYTES.length` over the argument's sort, picked by
+    /// the sort's host kind ([`length_of`]). A string's length is the number of its code points
+    /// (kk:t713-string-code-point-above-255), a byte array's the number of its bytes.
+    LengthOf(usize),
+    /// The integer given.
+    Int(i64),
+}
+
+/// The comparison of a [`DomainAtom::Compare`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DomainComparison {
+    /// The left integer is at most the right one.
+    Le,
+    /// The left integer is less than the right one.
+    Lt,
 }
 
 /// A named evaluator of a [`DomainAtom::Evaluated`] condition.
@@ -1454,7 +1504,8 @@ pub struct HookDomainRow {
 ///
 /// `INT.pow` and `INT.powmod` have no row: their domain at a negative exponent is
 /// int-pow-negative's open point (kk:t202-int-pow-negative), stated where it is read
-/// (`definedness::power_domain_in_every_reading`). `FLOAT.round`, `FLOAT.int2float`,
+/// (`definedness::power_domain_in_every_reading` at a symbolic power; a ground one is the
+/// evaluator's, [`int_pow_within`]). `FLOAT.round`, `FLOAT.int2float`,
 /// `FLOAT.maxValue` and `FLOAT.minValue` have none: at a non-positive field the unsettled
 /// kk:t442-float-nonpositive-format-field states neither a value nor its absence. Nor have
 /// `MINT.udiv` and `MINT.urem`, whose zero divisor is the unsettled kk:t441-mint-division-by-zero
@@ -1464,7 +1515,17 @@ pub struct HookDomainRow {
 /// An unsettled entry backs a row where its domain is the same under every one of its readings:
 /// such a fact rests on no reading, so a decision by the row records none. `BYTES.padLeft` and
 /// `BYTES.padRight` are so read from kk:t181-pad-at-least, whose readings part only on how many
-/// bytes the padding adds.
+/// bytes the padding adds, and `STRING.base2string` from
+/// kk:t466-string-int-conversions-off-syntax, whose readings part only on the letters' case.
+///
+/// A row whose domain rests on an open point only in a span of one integer argument states the
+/// span by [`DomainAtom::OutsideOpenSpan`]: the domain every reading gives outside it, and the
+/// point's definedness inside it, asked only where a step's path does not exclude the span.
+/// `STRING.chr`'s row is so read: kk:t174-chr-off-range (settled) gives a value at every code
+/// point's number, 0 to 1114111, and none elsewhere, and at a surrogate's number, 55296 to 57343,
+/// its value is kk:t712-chrchar-surrogate's point, whose readings are those of
+/// string-surrogate-code-points (kk:t802-string-surrogate-characters): its default
+/// `scalar-values-only` gives no value there.
 ///
 /// `SET.concat`'s row states disjointness of its operands, a condition no integer comparison
 /// states: its named evaluator shows it of a set and a difference by that set
@@ -1476,6 +1537,8 @@ pub struct HookDomainRow {
 /// rest), so an application the row meets holds two operands of unlisted keys, and the row gives
 /// it no domain: such a concatenation's definedness stays open, never assumed.
 pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
+    use DomainComparison::{Le, Lt};
+    use DomainOperand::{Arg, Int as Number, LengthOf};
     use HostSort::{Bool, Bytes, Float, Int, MInt, Map, Set, String};
     const FLOAT_COMPARISON: &[HostSort] = &[Float, Float];
     const FLOAT_COMPARISONS: &str = "kk:t144-float-comparisons (1)-(4), under both readings: \
@@ -1660,6 +1723,91 @@ pub const HOST_HOOK_DOMAINS: &[HookDomainRow] = {
                 maps have no key in common, none where they have one; at a Map cell \
                 collection's sort the same, by kk:t405-hook-attribute [ruling] A",
         },
+        HookDomainRow {
+            hook: "STRING.chr",
+            parameters: &[Int],
+            result: String,
+            domain: HookDomain::Exactly(&[
+                DomainAtom::AtLeast(0, 0),
+                DomainAtom::Below(0, 1_114_112),
+                DomainAtom::OutsideOpenSpan {
+                    position: 0,
+                    low: 55_296,
+                    high: 57_344,
+                    point: crate::open_point::OpenPoint::STRING_SURROGATE_CODE_POINTS,
+                    absent: crate::open_point::SCALAR_VALUES_ONLY,
+                },
+            ]),
+            entry: "kk:t174-chr-off-range (2), (5): a value at every code point's number, 0 to \
+                1114111 (kk:t713-string-code-point-above-255 above 255), none elsewhere; at a \
+                surrogate's number, 55296 to 57343, kk:t712-chrchar-surrogate, whose readings are \
+                kk:t802-string-surrogate-characters': none under scalar-values-only",
+        },
+        HookDomainRow {
+            hook: "STRING.ord",
+            parameters: &[String],
+            result: Int,
+            domain: HookDomain::Exactly(&[
+                DomainAtom::Compare(Number(1), Le, LengthOf(0)),
+                DomainAtom::Compare(LengthOf(0), Lt, Number(2)),
+            ]),
+            entry: "kk:t174-chr-off-range (4): a value exactly at a string of one code point, \
+                whose length is 1 (kk:t713-string-code-point-above-255), under both readings of \
+                kk:t802-string-surrogate-characters",
+        },
+        // The three BYTES rows rest on no reading: each states, in every mode, a value exactly
+        // inside the bounds and none outside (kk:t405-hook-attribute A, and (B) at the #False or
+        // #Bottom the text writes). `BYTES.getMInt` and `BYTES.updateMInt` have none
+        // (kk:t538-bytes-mint-signedness).
+        HookDomainRow {
+            hook: "BYTES.get",
+            parameters: &[Bytes, Int],
+            result: Int,
+            domain: HookDomain::Exactly(&[
+                DomainAtom::Compare(Number(0), Le, Arg(1)),
+                DomainAtom::Compare(Arg(1), Lt, LengthOf(0)),
+            ]),
+            entry: "domains.md 2114-2115 (#False at an index that is not valid) with \
+                kk:t177-bytes-valid-index (settled): a valid index of one byte is 0 <= I < \
+                lengthBytes(B); a value there, the byte, and none elsewhere \
+                (kk:t405-hook-attribute A, (B))",
+        },
+        HookDomainRow {
+            hook: "BYTES.update",
+            parameters: &[Bytes, Int, Int],
+            result: Bytes,
+            domain: HookDomain::Exactly(&[
+                DomainAtom::Compare(Number(0), Le, Arg(1)),
+                DomainAtom::Compare(Arg(1), Lt, LengthOf(0)),
+                DomainAtom::Compare(Number(0), Le, Arg(2)),
+                DomainAtom::Compare(Arg(2), Lt, Number(256)),
+            ]),
+            entry: "domains.md 2101-2105: #False where the value is not in [0..255] or the index \
+                is not valid, 0 <= I < lengthBytes(B) (kk:t177-bytes-valid-index); a value \
+                elsewhere, with no truncation of the value (kk:t405-hook-attribute A, (B))",
+        },
+        HookDomainRow {
+            hook: "BYTES.substr",
+            parameters: &[Bytes, Int, Int],
+            result: Bytes,
+            domain: HookDomain::Exactly(&[
+                DomainAtom::Compare(Number(0), Le, Arg(1)),
+                DomainAtom::Compare(Arg(1), Le, Arg(2)),
+                DomainAtom::Compare(Arg(2), Le, LengthOf(0)),
+            ]),
+            entry: "kk:t520-bytes-substr (settled): #Bottom where START < 0, END < START or \
+                lengthBytes(B) < END, a value elsewhere, the empty Bytes at START == END == \
+                lengthBytes(B) included (kk:t405-hook-attribute A, (B))",
+        },
+        HookDomainRow {
+            hook: "STRING.base2string",
+            parameters: &[Int, Int],
+            result: String,
+            domain: HookDomain::Exactly(&[DomainAtom::AtLeast(1, 2), DomainAtom::Below(1, 37)]),
+            entry: "kk:t466-string-int-conversions-off-syntax (6), (7), domain identical under \
+                every reading: a value at every integer, a negative one included, at a radix 2 to \
+                36, none at another radix; its readings part only on the letters' case",
+        },
     ]
 };
 
@@ -1732,41 +1880,248 @@ pub fn host_hook_domain(definition: &BackendDefinition, term: &Term) -> Option<T
             .filter(
                 |atom| !matches!(atom, DomainAtom::Evaluated(evaluator) if evaluator.shows(definition, term)),
             )
-            .map(|atom| match *atom {
-                // Not shown: the condition is not stated, and the domain is not given.
-                DomainAtom::Evaluated(_) => None,
-                DomainAtom::NonZero(position) => {
-                    let argument = arguments.get(position)?;
-                    let sort = argument.sort();
-                    let zero = match definition.domain_kind(&sort)? {
-                        DomainKind::Int => "0".to_owned(),
-                        DomainKind::MInt(crate::term::MIntWidth::Bits(width)) => {
-                            format!("0p{width}")
-                        }
-                        _ => return None,
-                    };
-                    let zero = definition.domain_value(sort, zero).ok()?;
-                    Some(crate::rule::Predicate::Not(Arc::new(
-                        crate::rule::Predicate::Equals(argument.clone(), zero),
-                    )))
-                }
-                DomainAtom::AtLeast(position, bound) => crate::definedness::int_at_least(
-                    definition,
-                    arguments.get(position)?,
-                    &bound.to_string(),
-                ),
-                DomainAtom::Below(position, bound) => crate::definedness::int_below(
-                    definition,
-                    arguments.get(position)?,
-                    &bound.to_string(),
-                ),
-            })
+            .map(|atom| domain_atom_condition(definition, term, arguments, *atom))
             .collect()
     };
     Some(match row.domain {
         HookDomain::Every => TableDomain::Exactly(Vec::new()),
         HookDomain::Exactly(atoms) => TableDomain::Exactly(state(atoms)?),
         HookDomain::Includes(atoms) => TableDomain::Includes(state(atoms)?),
+    })
+}
+
+/// The condition `atom` of a row states of `term`, the application of its hook to `arguments`
+/// ([`host_hook_domain`]); `None` where it cannot be stated in `definition`, and at an
+/// [`DomainAtom::Evaluated`] atom (one its evaluator shows adds none and is not passed here).
+fn domain_atom_condition(
+    definition: &BackendDefinition,
+    term: &Term,
+    arguments: &[Term],
+    atom: DomainAtom,
+) -> Option<crate::rule::Predicate> {
+    use crate::rule::Predicate;
+    match atom {
+        // Not shown: the condition is not stated, and the domain is not given.
+        DomainAtom::Evaluated(_) => None,
+        DomainAtom::NonZero(position) => {
+            let argument = arguments.get(position)?;
+            let sort = argument.sort();
+            let zero = match definition.domain_kind(&sort)? {
+                DomainKind::Int => "0".to_owned(),
+                DomainKind::MInt(crate::term::MIntWidth::Bits(width)) => {
+                    format!("0p{width}")
+                }
+                _ => return None,
+            };
+            let zero = definition.domain_value(sort, zero).ok()?;
+            Some(Predicate::Not(Arc::new(Predicate::Equals(
+                argument.clone(),
+                zero,
+            ))))
+        }
+        DomainAtom::AtLeast(position, bound) => crate::definedness::int_at_least(
+            definition,
+            arguments.get(position)?,
+            &bound.to_string(),
+        ),
+        DomainAtom::Below(position, bound) => {
+            crate::definedness::int_below(definition, arguments.get(position)?, &bound.to_string())
+        }
+        DomainAtom::Compare(left, comparison, right) => {
+            compare_condition(definition, arguments, left, comparison, right)
+        }
+        DomainAtom::OutsideOpenSpan {
+            position,
+            low,
+            high,
+            ..
+        } => {
+            let argument = arguments.get(position)?;
+            if let Some(value) = read_int(argument) {
+                // A literal: outside the span the atom holds; inside it the point is the
+                // evaluator's to answer, and the row gives no domain.
+                return (value < BigInt::from(low) || value >= BigInt::from(high))
+                    .then_some(Predicate::True);
+            }
+            Some(Predicate::Or(
+                vec![
+                    Predicate::Not(Arc::new(open_span(definition, argument, low, high)?)),
+                    Predicate::Defined(term.clone()),
+                ]
+                .into(),
+            ))
+        }
+    }
+}
+
+/// `low <= argument < high` as a predicate of `definition` ([`DomainAtom::OutsideOpenSpan`]).
+fn open_span(
+    definition: &BackendDefinition,
+    argument: &Term,
+    low: i64,
+    high: i64,
+) -> Option<crate::rule::Predicate> {
+    Some(crate::rule::Predicate::And(
+        vec![
+            crate::definedness::int_at_least(definition, argument, &low.to_string())?,
+            crate::definedness::int_below(definition, argument, &high.to_string())?,
+        ]
+        .into(),
+    ))
+}
+
+/// The condition `left comparison right` of a [`DomainAtom::Compare`] over `arguments`, stated
+/// by the definition's integer comparisons: where one side is an integer, as a bound of the
+/// other (`int_at_least`, `int_below`; `x <= n` is `x < n + 1` and `n < x` is `n + 1 <= x` over
+/// the integers), and otherwise by the comparison itself (`int_comparison`, `INT.le` or
+/// `INT.lt`). An argument that is an integer literal is that integer, so the condition at it is
+/// the same bound a row's [`DomainAtom::AtLeast`] or [`DomainAtom::Below`] states. A comparison of
+/// two integers is decided here. `None` where the definition cannot state it.
+fn compare_condition(
+    definition: &BackendDefinition,
+    arguments: &[Term],
+    left: DomainOperand,
+    comparison: DomainComparison,
+    right: DomainOperand,
+) -> Option<crate::rule::Predicate> {
+    use crate::definedness::{int_at_least, int_below, int_comparison};
+    // An operand as an integer (`Ok`) or as a term of the integers (`Err`).
+    let operand = |operand: DomainOperand| -> Option<Result<BigInt, Term>> {
+        Some(match operand {
+            DomainOperand::Int(value) => Ok(BigInt::from(value)),
+            DomainOperand::Arg(position) => {
+                let argument = arguments.get(position)?;
+                read_int(argument).ok_or_else(|| argument.clone())
+            }
+            DomainOperand::LengthOf(position) => {
+                Err(length_of(definition, arguments.get(position)?)?)
+            }
+        })
+    };
+    let strict = comparison == DomainComparison::Lt;
+    Some(match (operand(left)?, operand(right)?) {
+        (Ok(left), Ok(right)) => {
+            if (strict && left < right) || (!strict && left <= right) {
+                crate::rule::Predicate::True
+            } else {
+                crate::rule::Predicate::False
+            }
+        }
+        // `n <= x`, or `n < x` as `n + 1 <= x`.
+        (Ok(bound), Err(other)) => {
+            let bound = if strict { bound + 1 } else { bound };
+            int_at_least(definition, &other, &bound.to_string())?
+        }
+        // `x < n`, or `x <= n` as `x < n + 1`.
+        (Err(other), Ok(bound)) => {
+            let bound = if strict { bound } else { bound + 1 };
+            int_below(definition, &other, &bound.to_string())?
+        }
+        (Err(left), Err(right)) => int_comparison(
+            definition,
+            if strict { "INT.lt" } else { "INT.le" },
+            &left,
+            &right,
+        )?,
+    })
+}
+
+/// The length of `argument`, a string or a byte array ([`DomainOperand::LengthOf`]): the
+/// application of the definition's `STRING.length` or `BYTES.length` symbol, by the host kind of
+/// the argument's sort, over that sort: one without sort parameters, declared at one argument of
+/// that sort and a result of an Int sort, with exactly one value at every argument (`total`), so
+/// that the comparisons over it state the argument's length. `None` where the argument's sort is
+/// neither, or the definition declares no such symbol.
+fn length_of(definition: &BackendDefinition, argument: &Term) -> Option<Term> {
+    let sort = argument.sort();
+    let hook = match definition.domain_kind(&sort)? {
+        DomainKind::String => "STRING.length",
+        DomainKind::Bytes => "BYTES.length",
+        _ => return None,
+    };
+    let symbol = definition.symbols().values().find(|candidate| {
+        candidate.sort_variables.is_empty()
+            && candidate.attributes.hook.as_deref() == Some(hook)
+            && candidate
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly)
+            && candidate.argument_sorts == [sort]
+            && definition.domain_kind(&candidate.result_sort) == Some(DomainKind::Int)
+    })?;
+    Some(Term::application(
+        symbol.clone(),
+        Vec::new(),
+        vec![argument.clone()],
+    ))
+}
+
+/// The open region of `term`, a symbolic application of a backend hook whose row states its
+/// domain with a span [`DomainAtom::OutsideOpenSpan`] (`STRING.chr`'s, at a surrogate's
+/// number): the span, where the definedness is the point's; the stated region, the row's other
+/// conditions outside the span, where every reading gives a value; and under the reading
+/// `absent` the stated region as the definedness it picks (no value in the span). A reading
+/// that states nothing there (`rest`) picks none, and the opaque `\ceil` is its answer; under
+/// another reading none is picked either, and the definedness in the span stays opaque.
+/// `None` for every other term, and where a condition cannot be stated in `definition`.
+pub(crate) fn open_span_region(
+    definition: &BackendDefinition,
+    term: &Term,
+) -> Option<crate::definedness::OpenRegion> {
+    use crate::rule::Predicate;
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return None;
+    };
+    let host = symbol
+        .attributes
+        .hook
+        .as_deref()
+        .and_then(HookName::parse)
+        .is_some_and(|name| !matches!(name.kind(), HookNamespace::Plugin | HookNamespace::Other));
+    if !host {
+        return None;
+    }
+    let HookDomain::Exactly(atoms) = host_hook_row(definition, symbol)?.domain else {
+        return None;
+    };
+    let (position, low, high, point, absent) = atoms.iter().find_map(|atom| match *atom {
+        DomainAtom::OutsideOpenSpan {
+            position,
+            low,
+            high,
+            point,
+            absent,
+        } => Some((position, low, high, point, absent)),
+        _ => None,
+    })?;
+    let argument = arguments.get(position)?;
+    if read_int(argument).is_some() {
+        return None;
+    }
+    let span = open_span(definition, argument, low, high)?;
+    let within = atoms
+        .iter()
+        .filter(|atom| !matches!(atom, DomainAtom::OutsideOpenSpan { .. }))
+        .map(|atom| domain_atom_condition(definition, term, arguments, *atom))
+        .collect::<Option<Vec<_>>>()?;
+    let stated = Predicate::And(
+        within
+            .iter()
+            .cloned()
+            .chain([Predicate::Not(Arc::new(span.clone()))])
+            .collect(),
+    );
+    let open = Predicate::And(within.into_iter().chain([span]).collect());
+    let reading = crate::open_point::chosen_reading(point, false);
+    Some(crate::definedness::OpenRegion {
+        point,
+        readings: vec![reading],
+        open,
+        picked: (reading == Some(absent)).then(|| stated.clone()),
+        stated,
+        unstated: reading == Some(crate::open_point::REST),
     })
 }
 
@@ -4560,7 +4915,9 @@ pub(crate) fn power_point(
 /// negative ([`power_point`]) are read only where a symbolic decider takes the policy's readings
 /// at the base (`open_point::decides_symbolically`: a default-mode scope, which records them);
 /// elsewhere that equation is not read, and the definedness every reading gives stands
-/// (`definedness::power_domain_in_every_reading`). Every other ceil equation, a definition's own
+/// (`definedness::power_domain_in_every_reading` at a symbolic power; at a ground one, which
+/// that function leaves to the evaluator, the opaque `\ceil`, which holds in every reading).
+/// Every other ceil equation, a definition's own
 /// for those symbols included, may be read in every mode, and so may that equation where the
 /// application is at no point (an argument of a sort not read as the integers included).
 pub(crate) fn ceil_equation_may_state(

@@ -1,0 +1,23 @@
+[]
+module C4930-WHOLEINJAE-RHS-NOCONF-COVERED-VALUE
+  sort SortT{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblz{}() : SortT{} [constructor{}(), functional{}()]
+  // Q, the general production of the overload family; L its more specific overload at (SortV, SortT)
+  symbol LblQ{}(SortT{}, SortT{}) : SortT{} [anywhere{}(), functional{}()]
+  symbol LblL{}(SortV{}, SortT{}) : SortT{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortV{}, SortT{}} (From:SortV{}))) [subsort{SortV{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblQ{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, LblL{}(K0:SortV{}, K1:SortT{}))) [functional{}()]
+  // L's written injectivity and L apart from z (kompile's forms); none of Q
+  axiom{}\implies{SortT{}} (\and{SortT{}} (LblL{}(X0:SortV{}, X1:SortT{}), LblL{}(Y0:SortV{}, Y1:SortT{})), LblL{}(\and{SortV{}} (X0:SortV{}, Y0:SortV{}), \and{SortT{}} (X1:SortT{}, Y1:SortT{}))) [constructor{}()]
+  axiom{} \not{SortT{}} (\and{SortT{}} (LblL{}(X0:SortV{}, X1:SortT{}), Lblz{}())) [constructor{}()]
+  // the overload axiom
+  axiom{R} \equals{SortT{}, R} (LblQ{}(inj{SortV{}, SortT{}} (K0:SortV{}), K1:SortT{}), LblL{}(K0:SortV{}, K1:SortT{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  // r: L(X, Y) => z
+  axiom{} \rewrites{SortT{}} (LblL{}(X:SortV{}, Y:SortT{}), Lblz{}()) []
+endmodule []
