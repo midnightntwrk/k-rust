@@ -37,6 +37,9 @@
 //! A value that is not the linked release makes the build describe another Z3 than it links, so
 //! when this script finds the archive and the release it holds, a different `Z3_SYS_Z3_VERSION`
 //! fails the build. A dynamic link, or an archive this script does not see, is not checked here.
+//!
+//! The archive found on the environment route is read once per state of the file, not once per
+//! run of this script: [`remembered_identity`] keeps its identity in `OUT_DIR`.
 
 use std::path::{Path, PathBuf};
 
@@ -115,7 +118,8 @@ pub fn z3_archive() -> Option<(String, String)> {
             continue;
         }
         if has_archive && (static_link || !has_shared) {
-            let identity = archive_identity(&archive);
+            let memo = std::env::var_os("OUT_DIR").map(|out| PathBuf::from(out).join(MEMO));
+            let identity = remembered_identity(&archive, memo.as_deref());
             if let (Some((_, release)), Ok(declared)) =
                 (&identity, std::env::var("Z3_SYS_Z3_VERSION"))
             {
@@ -136,10 +140,91 @@ pub fn z3_archive() -> Option<(String, String)> {
     None
 }
 
+/// The file in the build script's `OUT_DIR` that remembers the identity of the archive it last read.
+const MEMO: &str = "z3-archive-identity";
+
+/// [`archive_identity`] of `archive`, remembered in the file `memo` from one run of this script to
+/// the next.
+///
+/// Every edit of a k-rust source reruns this script (`build/source_digest.rs` makes each one a
+/// trigger), and reading and hashing the archive (about 140 MB for Z3 5.3.3) is most of what a
+/// rerun costs. The memo holds the identity together with the archive's canonical path (symbolic
+/// links resolved), size and modification time as they were before the archive was read, and is
+/// reused only when all three are unchanged, which is how Cargo itself tells that a file has
+/// changed. So a reused identity is the one reading the archive would give now, unless the file
+/// was rewritten in place to the same size without its modification time moving. Z3 archives are
+/// installed, not edited: a Nix store archive has the fixed modification time the store gives
+/// every file, but its path names its content, and a profile or other link that is pointed at
+/// another archive changes the canonical path. A memo that cannot be read, that another archive or
+/// another state of this one wrote, or that cannot be written is ignored, and an identity that
+/// cannot be computed is not remembered.
+pub fn remembered_identity(archive: &Path, memo: Option<&Path>) -> Option<(String, String)> {
+    let Some((memo, archive)) = memo.zip(std::fs::canonicalize(archive).ok()) else {
+        return archive_identity(archive);
+    };
+    // The key is taken before the archive is read, and the file read is the one the key names: a
+    // change while it is read then leaves a key that no longer matches, never an old identity
+    // under the new key.
+    let key = archive_key(&archive);
+    if let Some(key) = &key
+        && let Some(identity) = read_memo(memo, key)
+    {
+        return Some(identity);
+    }
+    let identity = archive_identity(&archive)?;
+    if let Some(key) = key {
+        let mut bytes = format!("{}\n{}\n", identity.0, identity.1).into_bytes();
+        bytes.extend_from_slice(&key);
+        let _ = std::fs::write(memo, bytes);
+    }
+    Some(identity)
+}
+
+/// What names the state of the archive at the canonical `path`: its size and modification time,
+/// then the path as the operating system spells it.
+fn archive_key(path: &Path) -> Option<Vec<u8>> {
+    let metadata = std::fs::metadata(path).ok()?;
+    let modified = metadata
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let mut key = format!(
+        "{} {}.{:09}\n",
+        metadata.len(),
+        modified.as_secs(),
+        modified.subsec_nanos()
+    )
+    .into_bytes();
+    key.extend_from_slice(path.as_os_str().as_encoded_bytes());
+    Some(key)
+}
+
+/// The identity a memo remembers when it was written for `key`: the digest line, the release
+/// line, then the key, which comes last so that a memo cut short never matches.
+fn read_memo(memo: &Path, key: &[u8]) -> Option<(String, String)> {
+    let bytes = std::fs::read(memo).ok()?;
+    let mut parts = bytes.splitn(3, |byte| *byte == b'\n');
+    let (digest, release, written_for) = (parts.next()?, parts.next()?, parts.next()?);
+    let hex = |byte: &u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte);
+    let version = |byte: &u8| byte.is_ascii_digit() || *byte == b'.';
+    (written_for == key
+        && digest.len() == 64
+        && digest.iter().all(hex)
+        && !release.is_empty()
+        && release.iter().all(version))
+    .then(|| {
+        (
+            String::from_utf8_lossy(digest).into_owned(),
+            String::from_utf8_lossy(release).into_owned(),
+        )
+    })
+}
+
 /// The SHA-256 of the archive at `path`, as lowercase hexadecimal, and the one Z3 release whose
 /// full-version literal (the string `Z3_get_full_version` returns) it holds; `None` when it cannot
 /// be read or holds no such literal or several.
-fn archive_identity(path: &Path) -> Option<(String, String)> {
+pub fn archive_identity(path: &Path) -> Option<(String, String)> {
     use sha2::{Digest, Sha256};
     let bytes = std::fs::read(path).ok()?;
     let digest = Sha256::digest(&bytes)

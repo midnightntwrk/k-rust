@@ -102,10 +102,11 @@
 //! sentence stating it one way, or `injective{}()` at it. Rewrite rules and configurations over
 //! the symbol are no such sentence: the backend decides its pairs by identity, leaving pairs of
 //! two spellings undecided, which a run halts or branches at.
-//! So does an equation whose argument pattern applies a symbol heading an equation of its own,
-//! beside a sibling of its number ([`UndecidedForm::EquationArgumentEquated`], lane OVLAP): the
-//! other equation makes the pattern hold at arguments of other spellings, where the two may
-//! overlap at two values (kk:t836-written-facts-no-denotation (a)), and no check decides it.
+//! So does an equation whose argument pattern applies a symbol that is no free generator (tied
+//! by an equation or a convention law, or a function), beside a sibling of its number
+//! ([`UndecidedForm::EquationArgumentEquated`], lanes OVLAP and OVLAP-2): the pattern holds at
+//! arguments of other spellings, where the two may overlap at two values
+//! (kk:t836-written-facts-no-denotation (a)), and no check decides it.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -532,20 +533,24 @@ pub enum UndecidedForm {
     WrittenLawMeetsSpelling(ConventionLaw, LawSpelling),
     /// An equation axiom of a symbol `f`, no simplification, whose argument patterns (its head's
     /// arguments, and the patterns its memberships `\in(Xi, Pi)` put an argument in) apply a
-    /// symbol `g` that heads an equation axiom of its own, beside another equation axiom of `f`
-    /// of the same number (kk:t12-eq-priority-owise [ruling.kore]'s key; or a number not read)
-    /// ([`equated_argument_sentences`], lane OVLAP).
+    /// symbol `g` that is no free generator, beside another equation axiom of `f` of the same
+    /// number (kk:t12-eq-priority-owise [ruling.kore]'s key; or a number not read)
+    /// ([`equated_argument_sentences`], lanes OVLAP and OVLAP-2). `g` is no free generator where
+    /// it is in the tie class (it heads the left side of an equation, or a convention law
+    /// or an overload names it; [`tie_class`]) or is declared `function{}()`.
     ///
-    /// `g`'s equation makes an application of it one set with another term: `a() = b()` makes
-    /// `\in(X, a())` hold exactly where `\in(X, b())` does. So the axiom applies at arguments its
-    /// pattern does not spell, and there its sibling may apply too and state another value, which
-    /// leaves the text no model (kk:t836-written-facts-no-denotation, its clause (a), the ordinary
-    /// overlap of two equations of one number). The run matches a pattern as written: against an
-    /// argument of another spelling, `g`'s application is neither matched nor refuted, so the
-    /// sibling applies alone and its value is given as if the text had a model. No check meets
-    /// the pattern with `g`'s equation, so the overlap is not decided either way. Refused in both
-    /// modes (k-rust-a8's ruling of 2026-12-04, OVLAP: interim refusal is right). Last in form
-    /// order, so a text with another refusing sentence names that one as before.
+    /// A tie makes an application of `g` one set with another term: `a() = b()` makes
+    /// `\in(X, a())` hold exactly where `\in(X, b())` does. A function's application denotes its
+    /// value, which no sentence need spell: where it is `b`'s, the same. So the axiom applies at
+    /// arguments its pattern does not spell, and there its sibling may apply too and state
+    /// another value, which leaves the text no model (kk:t836-written-facts-no-denotation, its
+    /// clause (a), the ordinary overlap of two equations of one number). The run matches a
+    /// pattern as written: against an argument of another spelling, `g`'s application is neither
+    /// matched nor refuted, so the matched axiom applies alone and its value is given as if the
+    /// text had a model. No check meets the pattern with `g`'s ties or value, so the overlap is
+    /// not decided either way. Refused in both modes (k-rust-a8's rulings of 2026-12-04, OVLAP:
+    /// interim refusal is right; OVLAP-2: trigger by the tie closure and at function roots). Last
+    /// in form order, so a text with another refusing sentence names that one as before.
     EquationArgumentEquated,
     /// A no-junk sentence at a sort `D` beside a symbol at `D` whose application no evaluation
     /// computes (no generator, no hook, no function or one with no equation axiom), where the
@@ -782,8 +787,9 @@ impl UndecidedForm {
             // (`direct_answer::unread_unit_law`), so both refusals of one text name one ticket.
             Self::UnitLawUnread => crate::direct_answer::tickets::DECLARATION,
             // The match of the pattern against an argument of another spelling, which the run
-            // leaves undecided, is the step krust does not decide.
-            Self::EquationArgumentEquated => crate::direct_answer::tickets::UNDECIDED,
+            // leaves undecided, is the step krust does not decide: of the class UNDECIDED, named
+            // on its own so that step is counted apart (OVLAP-2).
+            Self::EquationArgumentEquated => crate::direct_answer::tickets::EQ_ARG_EQUATED,
             Self::NoJunkCoverage => crate::direct_answer::tickets::NOJUNK_COVERAGE,
         }
     }
@@ -5030,33 +5036,46 @@ fn equation_tie_sentences(
     found
 }
 
-/// The equation axioms whose argument patterns apply a symbol that heads an equation axiom of
-/// its own, beside a sibling of the same number ([`UndecidedForm::EquationArgumentEquated`]),
-/// one sentence per axiom, none decided false.
+/// The equation axioms whose argument patterns apply a symbol that is no free generator, beside
+/// a sibling of the same number ([`UndecidedForm::EquationArgumentEquated`]), one sentence per
+/// axiom, none decided false.
 ///
 /// The axioms are [`equation_axioms`]' (no simplification, no erratum). An axiom's argument
 /// patterns are its head's arguments and the right sides of the memberships `\in(Xi, Pi)` among
 /// the conjuncts (`\and`, nested) of its premise, where kompile writes them; a requires is not
-/// one. A pattern applies `g` where an application of `g` stands anywhere in it. `g` heads an
-/// equation axiom of its own where [`equation_axioms`] keys one by it: that axiom states an
-/// application of `g` one set with its right side, so a membership in the pattern holds at
-/// arguments of other spellings too. The sibling is another equation axiom of the same symbol
-/// whose number ([`EquationAxiom::number`]) is the axiom's, or where either number is not read:
-/// of different numbers, the one of the greater is restricted to where the other does not apply
-/// (kk:t12-eq-priority-owise [ruling.kore]), and the run tries the smaller first and never passes
-/// an undecided one, so no overlap of the two gives a value.
+/// one. A pattern applies `g` where an application of `g` stands anywhere in it. `g` is no free
+/// generator where it is in the tie class ([`tie_class`]) or declared `function{}()`:
+/// - tied, an equation or a convention law makes an application of `g` one set with a term of
+///   another spelling (`a() = b()` makes `\in(X, a())` hold exactly where `\in(X, b())` does);
+/// - a function, an application of `g` denotes its value, an element whose spelling no sentence
+///   need give (a function constant with no equation at all, OVLAP-2's item 1), so the run's
+///   match against `b()` is neither made nor refuted, while in a model where the value is `b`'s
+///   both axioms apply.
+///
+/// Either way the membership holds at arguments of other spellings than the pattern's. The
+/// sibling is another equation axiom of the same symbol whose number ([`EquationAxiom::number`])
+/// is the axiom's, or where either number is not read: of different numbers, the one of the
+/// greater is restricted to where the other does not apply (kk:t12-eq-priority-owise
+/// [ruling.kore]), and the run tries the smaller first and never passes an undecided one, so no
+/// overlap of the two gives a value.
 fn equated_argument_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
 ) -> Vec<Found> {
     let axioms = equation_axioms(errata_declarations, modules);
+    let tied = tie_class(errata_declarations, modules);
+    let functions: BTreeSet<&str> = declarations(modules)
+        .into_iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "function"))
+        .map(|(name, _)| name)
+        .collect();
     let applies_equated = |pattern: &Pattern| {
         let mut equated = None;
         k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
             if equated.is_none()
                 && let Pattern::Application { symbol, .. }
                 | Pattern::AssociativeApplication { symbol, .. } = node
-                && axioms.contains_key(symbol.name.as_str())
+                && (tied.contains(symbol.name.as_str()) || functions.contains(symbol.name.as_str()))
             {
                 equated = Some(symbol.name.clone());
             }
@@ -5105,8 +5124,9 @@ fn equated_argument_sentences(
                     form: UndecidedForm::EquationArgumentEquated,
                     sentence: format!(
                         "the equation axiom {} of {symbol}, whose argument pattern applies \
-                         {equated}, which heads an equation axiom of its own, beside {} of the \
-                         same number, an overlap with which no check decides",
+                         {equated}, no free generator (an equation or a convention law ties it, \
+                         or it is a function), beside {} of the same number, an overlap with \
+                         which no check decides",
                         print(equation),
                         print(sibling)
                     ),
@@ -5174,8 +5194,10 @@ fn note_argument_heads<'m>(
 /// kk:t396-ctor-attribute-alone's default reading constructors-unless-equated states at `D`: every
 /// element built by a symbol at `D` carrying `constructor{}()` and heading no equation axiom, those
 /// symbols its generators (c5222, KCore 2026-12-05: there the run's final is the same wrong value,
-/// and a refusal in both modes is sound). The symbol `h` is declared at `D` with no sort
-/// parameter, is no generator, not hooked and no anywhere symbol, and is no function symbol, or
+/// and a refusal in both modes is sound), at a sort whose no-junk sentence is not written. The
+/// symbol `h` is declared at `D` with no sort parameter, is no generator, not hooked, no anywhere,
+/// alias or macro symbol (each rewritten or expanded at its application), no symbol heading a
+/// pattern of the cover (matched as written there), and is no function symbol, or
 /// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
 /// application to a generator's form, so the run leaves it as written. The cover: at one argument
 /// position of one symbol, [`Cover`]'s patterns of one kind written there are headed by every
@@ -5303,12 +5325,16 @@ fn no_junk_coverage_sentences(
     }
     // Then the no junk kk:t396-ctor-attribute-alone's default reading constructors-unless-equated
     // states at every sort: every element is built by a symbol of the sort that carries
-    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222).
+    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222). Not at a sort whose
+    // no-junk sentence is written: that sentence lists the sort's generators, injections among
+    // them, which carry no `constructor{}()` (kompile writes one at every sort it confines).
+    let written: Vec<&Sort> = confinements.iter().map(|(_, sort, _)| *sort).collect();
     let mut attributed: Vec<(&Sort, Vec<&str>)> = Vec::new();
     for (&name, declared) in declarations {
         if !has_attribute(declared.attributes, "constructor")
             || declared.parametric
             || equations.contains_key(name)
+            || written.contains(&declared.result_sort)
         {
             continue;
         }
@@ -5333,25 +5359,41 @@ fn no_junk_coverage_sentences(
     }
     let mut found = Vec::new();
     for (confinement, sort, generators) in &confinements {
-        let Some(((cover, context, position), _)) = heads.iter().find(|(_, written)| {
-            generators.iter().all(|(name, parameters)| {
-                written.iter().any(|head| {
-                    head.name == *name && head.sort_parameters.as_slice() == *parameters
+        let covers: Vec<_> = heads
+            .iter()
+            .filter(|(_, written)| {
+                generators.iter().all(|(name, parameters)| {
+                    written.iter().any(|head| {
+                        head.name == *name && head.sort_parameters.as_slice() == *parameters
+                    })
                 })
             })
-        }) else {
+            .collect();
+        if covers.is_empty() {
             continue;
-        };
+        }
         for (&name, declared) in declarations {
             if declared.result_sort != *sort
                 || declared.parametric
                 || declared.hooked
                 || generators.iter().any(|(generator, _)| *generator == name)
-                || has_attribute(declared.attributes, "anywhere")
+                || ["anywhere", "alias", "alias'Kywd'", "macro", "macro-rec"]
+                    .iter()
+                    .any(|key| has_attribute(declared.attributes, key))
                 || (has_attribute(declared.attributes, "function") && equations.contains_key(name))
             {
                 continue;
             }
+            // A cover where a pattern is headed by the symbol itself is matched as written at its
+            // application: the run applies that pattern's equation or rule there, and whether
+            // another applies too is an overlap ([`UndecidedForm::EquationArgumentEquated`]'s
+            // question), not a value the run leaves open.
+            let Some(((cover, context, position), _)) = covers
+                .iter()
+                .find(|(_, written)| !written.iter().any(|head| head.name == name))
+            else {
+                continue;
+            };
             found.push((
                 UndecidedSentence {
                     form: UndecidedForm::NoJunkCoverage,
@@ -5367,6 +5409,118 @@ fn no_junk_coverage_sentences(
         }
     }
     found
+}
+
+/// The tie class of the theory of `modules`: the symbols whose applications an equation or a
+/// convention law may make one set with a term of another spelling, the complement (among the
+/// declared `constructor{}()` and not `function{}()` symbols) of the free generators. A symbol
+/// is tied where:
+/// - it heads the left side of an equation of the theory not marked `simplification{}()`, no
+///   erratum, whatever the other side (the equation gives its terms another term's element), in
+///   the forms: an `\equals` at the top, under an `\implies` premise whatever the premise, as the
+///   first operand of an `\and` (an ensures beside it), through a top-level `\forall` prefix; a
+///   side read up to its `\top` conjuncts (`\and(x, \top)`);
+/// - its declaration carries a convention law's attribute (`assoc`, `comm`, `idem`, `unit`) or
+///   `overload`/`symbol-overload`, or such an attribute of any sentence names it (a unit law's
+///   unit, an overload's members): the law equates its terms with others.
+///
+/// This is meant to be one notion with NJONE-4's `free_generators` (branch krust-njone2, commit
+/// 386e3f1607), the complement of the tie items KRS's LAWGUARD reads (kore.k section 3,
+/// `tiedBy`), and is written here because that helper is not on this branch: when both land, the
+/// second to land keeps one helper for both. It differs from that set in one clause, pending
+/// k-rust-a8 (OVLAP-2): a symbol heading only the RIGHT side of an equation is not tied here.
+/// With that clause every kompiled text refuses: the prelude's `append(kseq(K, KS), T) =
+/// kseq(K, append(KS, T))` ties `kseq`, which `append`'s own equation applies in its argument
+/// beside `append(dotk(), T) = T`, an overlap the written no-confusion of `kseq` and `dotk`
+/// already rules out.
+fn tie_class<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeSet<&'m str> {
+    const LAWS: [&str; 6] = [
+        "assoc",
+        "comm",
+        "idem",
+        "unit",
+        "overload",
+        "symbol-overload",
+    ];
+    fn sides(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
+        match pattern {
+            Pattern::Equals { left, right, .. } => Some((left, right)),
+            Pattern::Implies { right, .. } => match right.as_ref() {
+                Pattern::Implies { .. } | Pattern::Forall { .. } => None,
+                body => sides(body),
+            },
+            Pattern::Forall { body, .. } => sides(body),
+            Pattern::And { arguments, .. } => match arguments.first() {
+                Some(first @ Pattern::Equals { .. }) => sides(first),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+    fn without_top(side: &Pattern) -> &Pattern {
+        match side {
+            Pattern::And { arguments, .. } => {
+                let mut rest = arguments
+                    .iter()
+                    .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+                match (rest.next(), rest.next()) {
+                    (Some(one), None) => without_top(one),
+                    _ => side,
+                }
+            }
+            _ => side,
+        }
+    }
+    fn head(side: &Pattern) -> Option<&str> {
+        match without_top(side) {
+            Pattern::Application { symbol, .. }
+            | Pattern::AssociativeApplication { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        }
+    }
+    let mut tied: BTreeSet<&str> = BTreeSet::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let attributes = match sentence {
+                Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } => {
+                    if !has_attribute(attributes, "simplification")
+                        && errata::matching_in(errata_declarations, sentence).is_none()
+                        && let Some((left, _)) = sides(pattern)
+                        && let Some(head) = head(left)
+                    {
+                        tied.insert(head);
+                    }
+                    attributes
+                }
+                Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } => {
+                    if LAWS.iter().any(|law| has_attribute(attributes, law)) {
+                        tied.insert(symbol.name.as_str());
+                    }
+                    attributes
+                }
+                _ => continue,
+            };
+            for law in LAWS {
+                if let Some(named) = attribute(attributes, law) {
+                    tied.extend(
+                        applied_symbols(named)
+                            .into_iter()
+                            .filter(|name| *name != law),
+                    );
+                }
+            }
+        }
+    }
+    tied
 }
 
 /// The head `t` of the right side of `symbol`'s one equation axiom, where that axiom applies at
