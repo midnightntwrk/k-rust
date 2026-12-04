@@ -98,6 +98,10 @@
 //! sentence stating it one way, or `injective{}()` at it. Rewrite rules and configurations over
 //! the symbol are no such sentence: the backend decides its pairs by identity, leaving pairs of
 //! two spellings undecided, which a run halts or branches at.
+//! So does an equation whose argument pattern applies a symbol heading an equation of its own,
+//! beside a sibling of its number ([`UndecidedForm::EquationArgumentEquated`], lane OVLAP): the
+//! other equation makes the pattern hold at arguments of other spellings, where the two may
+//! overlap at two values (kk:t836-written-facts-no-denotation (a)), and no check decides it.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -522,6 +526,23 @@ pub enum UndecidedForm {
     /// holds this form. Last in form order, so a text with another refusing sentence names that
     /// one as before.
     WrittenLawMeetsSpelling(ConventionLaw, LawSpelling),
+    /// An equation axiom of a symbol `f`, no simplification, whose argument patterns (its head's
+    /// arguments, and the patterns its memberships `\in(Xi, Pi)` put an argument in) apply a
+    /// symbol `g` that heads an equation axiom of its own, beside another equation axiom of `f`
+    /// of the same number (kk:t12-eq-priority-owise [ruling.kore]'s key; or a number not read)
+    /// ([`equated_argument_sentences`], lane OVLAP).
+    ///
+    /// `g`'s equation makes an application of it one set with another term: `a() = b()` makes
+    /// `\in(X, a())` hold exactly where `\in(X, b())` does. So the axiom applies at arguments its
+    /// pattern does not spell, and there its sibling may apply too and state another value, which
+    /// leaves the text no model (kk:t836-written-facts-no-denotation, its clause (a), the ordinary
+    /// overlap of two equations of one number). The run matches a pattern as written: against an
+    /// argument of another spelling, `g`'s application is neither matched nor refuted, so the
+    /// sibling applies alone and its value is given as if the text had a model. No check meets
+    /// the pattern with `g`'s equation, so the overlap is not decided either way. Refused in both
+    /// modes (k-rust-a8's ruling of 2026-12-04, OVLAP: interim refusal is right). Last in form
+    /// order, so a text with another refusing sentence names that one as before.
+    EquationArgumentEquated,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -648,7 +669,8 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsNoConfusion(_)
             | Self::FiniteCarrierApart
             | Self::UnitLawUnread
-            | Self::WrittenLawMeetsSpelling(..) => true,
+            | Self::WrittenLawMeetsSpelling(..)
+            | Self::EquationArgumentEquated => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -741,6 +763,9 @@ impl UndecidedForm {
             // The ticket a run refusing a unit law it does not read names
             // (`direct_answer::unread_unit_law`), so both refusals of one text name one ticket.
             Self::UnitLawUnread => crate::direct_answer::tickets::DECLARATION,
+            // The match of the pattern against an argument of another spelling, which the run
+            // leaves undecided, is the step krust does not decide.
+            Self::EquationArgumentEquated => crate::direct_answer::tickets::UNDECIDED,
         }
     }
 
@@ -790,6 +815,7 @@ impl UndecidedForm {
             Self::FiniteCarrierApart => "finite-carrier-apart",
             Self::UnitLawUnread => "unit-law-unread",
             Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
+            Self::EquationArgumentEquated => "equation-argument-equated",
         }
     }
 }
@@ -1058,6 +1084,7 @@ pub fn read_sentences(
         ))
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
+        .chain(equated_argument_sentences(&errata_declarations, &modules))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -4973,6 +5000,94 @@ fn equation_tie_sentences(
                 }
                 found.push((sentence, Some((crate::direct_answer::EQUATION_TIE, reason))));
             }
+        }
+    }
+    found
+}
+
+/// The equation axioms whose argument patterns apply a symbol that heads an equation axiom of
+/// its own, beside a sibling of the same number ([`UndecidedForm::EquationArgumentEquated`]),
+/// one sentence per axiom, none decided false.
+///
+/// The axioms are [`equation_axioms`]' (no simplification, no erratum). An axiom's argument
+/// patterns are its head's arguments and the right sides of the memberships `\in(Xi, Pi)` among
+/// the conjuncts (`\and`, nested) of its premise, where kompile writes them; a requires is not
+/// one. A pattern applies `g` where an application of `g` stands anywhere in it. `g` heads an
+/// equation axiom of its own where [`equation_axioms`] keys one by it: that axiom states an
+/// application of `g` one set with its right side, so a membership in the pattern holds at
+/// arguments of other spellings too. The sibling is another equation axiom of the same symbol
+/// whose number ([`EquationAxiom::number`]) is the axiom's, or where either number is not read:
+/// of different numbers, the one of the greater is restricted to where the other does not apply
+/// (kk:t12-eq-priority-owise [ruling.kore]), and the run tries the smaller first and never passes
+/// an undecided one, so no overlap of the two gives a value.
+fn equated_argument_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let axioms = equation_axioms(errata_declarations, modules);
+    let applies_equated = |pattern: &Pattern| {
+        let mut equated = None;
+        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+            if equated.is_none()
+                && let Pattern::Application { symbol, .. }
+                | Pattern::AssociativeApplication { symbol, .. } = node
+                && axioms.contains_key(symbol.name.as_str())
+            {
+                equated = Some(symbol.name.clone());
+            }
+        });
+        equated
+    };
+    let mut found = Vec::new();
+    for (symbol, equations) in &axioms {
+        for (index, equation) in equations.iter().enumerate() {
+            let mut patterns: Vec<&Pattern> = equation.arguments.iter().collect();
+            let mut conjuncts = vec![equation.premise];
+            while let Some(conjunct) = conjuncts.pop() {
+                match conjunct {
+                    Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                    Pattern::In { right, .. } => patterns.push(right),
+                    _ => {}
+                }
+            }
+            let Some(equated) = patterns.into_iter().find_map(applies_equated) else {
+                continue;
+            };
+            let number = equation.number();
+            let Some(sibling) = equations
+                .iter()
+                .enumerate()
+                .find(|(other, sibling)| {
+                    *other != index
+                        && match (number, sibling.number()) {
+                            (Some(one), Some(other)) => one == other,
+                            _ => true,
+                        }
+                })
+                .map(|(_, sibling)| sibling)
+            else {
+                continue;
+            };
+            let print = |equation: &EquationAxiom<'_>| {
+                format!(
+                    "{} of the module {}",
+                    Printer::compact().print_pattern(equation.pattern),
+                    equation.module
+                )
+            };
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::EquationArgumentEquated,
+                    sentence: format!(
+                        "the equation axiom {} of {symbol}, whose argument pattern applies \
+                         {equated}, which heads an equation axiom of its own, beside {} of the \
+                         same number, an overlap with which no check decides",
+                        print(equation),
+                        print(sibling)
+                    ),
+                },
+                None,
+            ));
         }
     }
     found

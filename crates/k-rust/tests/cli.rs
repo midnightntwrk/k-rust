@@ -34606,6 +34606,48 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// OVLAP's P1 through `kore-exec`, run and search: `f`'s two equations of one number at
+/// `\in(X0, a())` and `\in(X0, b())`, beside `a() = b()`, which makes them overlap at `b()` with
+/// the values 1 and 2 (no model, kk:t836-written-facts-no-denotation (a)). The run matched `a()`
+/// as written and printed `box(2)`; the route shares the whole-text step with the direct answer,
+/// so it refuses at the equated argument (`equation-argument-equated`), whatever the run applies.
+#[test]
+fn kore_exec_refuses_an_equation_overlap_through_an_equated_argument() {
+    const P1: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+    let (root, _) = fixture();
+    let text = root.join("overlap.kore");
+    let start = root.join("start.kore");
+    fs::write(&text, P1).unwrap();
+    fs::write(&start, "Lblgo{}()\n").unwrap();
+    for search in [false, true] {
+        assert_whole_text_refusal(
+            &kore_exec_files(&text, "P1", &start, search),
+            k_rust::direct_answer::tickets::UNDECIDED,
+            "equation-argument-equated",
+            &format!("P1, search {search}"),
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A sentence of a valid text that the load neither runs nor reads as a constraint is refused as
 /// unsupported at that sentence, never as an invalid axiom, in both reading modes: each native
 /// control's text is its base's with one such sentence more (c4931: `\exists Y. z \in Q(..)`;
