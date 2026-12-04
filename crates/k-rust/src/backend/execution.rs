@@ -576,7 +576,7 @@ pub const UNDECIDED_TEXT_EXIT: u8 = 6;
 /// otherwise ([`withheld`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UndecidedText {
-    /// The sentence the refusal names: the first, in form order, whose form refuses.
+    /// The sentence the refusal names (`crate::whole_text::refusing_sentence`).
     pub sentence: crate::whole_text::UndecidedSentence,
     /// The request's own refusal this refusal stands over, kept as secondary information
     /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
@@ -587,28 +587,48 @@ pub struct UndecidedText {
     pub strict_stop: Option<Vec<&'static str>>,
 }
 
-/// The readings the count of a form whose no model rests on value counts goes through
-/// (`crate::whole_text::UndecidedForm::rests_on_value_counts`), in the order a strict run's
+/// A reading a no-junk bound's count may go through: its open point, its reading, and whether a
+/// form's readings hold it.
+type ValueCountReading = (
+    &'static str,
+    &'static str,
+    fn(crate::whole_text::ValueCountReadings) -> bool,
+);
+
+/// The readings the count of a form whose no model rests on value counts may go through
+/// (`crate::whole_text::UndecidedForm::value_count_readings`), in the order a strict run's
 /// open set names their points: kk:t397-functional-attribute-alone's `functional-axiom`, then
-/// kk:t400-ctor-functional's `one-value`.
-const VALUE_COUNT_READINGS: [(&str, &str); 2] = [
-    ("functional-attribute-meaning", "functional-axiom"),
-    ("constructor-term-value-count", "one-value"),
+/// kk:t400-ctor-functional's `one-value`; each with whether the form's readings hold it.
+const VALUE_COUNT_READINGS: [ValueCountReading; 2] = [
+    (
+        "functional-attribute-meaning",
+        "functional-axiom",
+        |readings| readings.functional_axiom,
+    ),
+    ("constructor-term-value-count", "one-value", |readings| {
+        readings.one_value
+    }),
 ];
+
+/// kk:t493-injective-attribute-alone's `unique-output`, which states a generator's at-most part
+/// too where it declares `injective{}()` (NJONE-4, KCore): named after
+/// [`VALUE_COUNT_READINGS`]' points in a strict run's open set, and never the ground of a default
+/// run's refusal (its default reading states no value count).
+const STRICT_ONLY_READING: ValueCountReading =
+    ("injective-attribute-meaning", "unique-output", |readings| {
+        readings.unique_output
+    });
 
 impl UndecidedText {
     /// The refusal for a text whose sentences not decided are `found`
     /// (`crate::whole_text::TextSentences::undecided`), or `None` where no form of them refuses
-    /// (`crate::whole_text::UndecidedForm::refuses`).
+    /// (`crate::whole_text::UndecidedForm::refuses`, `crate::whole_text::refusing_sentence`).
     pub fn of(found: &[crate::whole_text::UndecidedSentence]) -> Option<Self> {
-        found
-            .iter()
-            .find(|found| found.form.refuses())
-            .map(|sentence| Self {
-                sentence: sentence.clone(),
-                over: None,
-                strict_stop: None,
-            })
+        crate::whole_text::refusing_sentence(found).map(|sentence| Self {
+            sentence: sentence.clone(),
+            over: None,
+            strict_stop: None,
+        })
     }
 
     /// The ticket the refusal names (`crate::whole_text::UndecidedForm::ticket`).
@@ -709,12 +729,24 @@ pub struct TextAnswer {
     /// The refusal at the first collection sort declared with no `unit{}()` key, which stands
     /// after the two above.
     pub unit_key: Option<UnitKeyUnsupported>,
+    /// A no-junk bound whose only ground at some generator is kk:t493's `unique-output`
+    /// (`crate::whole_text::strict_open_sentence`): no refusal by default, opened by
+    /// [`Self::in_mode`] in a strict run naming no reading of its point, or in a run naming
+    /// `unique-output`.
+    pub strict_open: Option<UndecidedText>,
 }
 
 impl TextAnswer {
     /// The text's answer by its sentences `sentences`.
     pub fn of(sentences: crate::whole_text::TextSentences) -> Self {
         Self {
+            strict_open: crate::whole_text::strict_open_sentence(&sentences.undecided).map(
+                |sentence| UndecidedText {
+                    sentence: sentence.clone(),
+                    over: None,
+                    strict_stop: None,
+                },
+            ),
             undecided: UndecidedText::of(&sentences.undecided),
             no_model: sentences.decided_false,
             unit_key: sentences
@@ -726,26 +758,48 @@ impl TextAnswer {
     }
 
     /// This answer for a run in `mode` under the named readings `named`: where the refusal's
-    /// sentence is a no-junk sentence bounding an element sort of a hooked collection
-    /// (`crate::whole_text::UndecidedForm::NoJunkCollectionCount`), whose no model is a count
-    /// through the at-most parts of kk:t400-ctor-functional's `one-value` and
-    /// kk:t397-functional-attribute-alone's `functional-axiom` (k-rust-a8's NJONE ruling), a
-    /// strict run that names neither at another reading stops at the points it does not name
+    /// sentence is a no-junk sentence that confines its sort finitely
+    /// (`crate::whole_text::UndecidedForm::NoJunkBound`) and whose bound rests on readings, a
+    /// count through the at-most parts of kk:t400-ctor-functional's `one-value` and, where a
+    /// generator declares `functional{}()`, kk:t397-functional-attribute-alone's
+    /// `functional-axiom` (k-rust-a8's NJONE ruling; KCore Q-N2), a strict run that names none of
+    /// them at another reading stops at the points of those it does not name
     /// ([`UndecidedText::strict_stop`]), as the direct record spells it
-    /// (`direct_answer::unlisted_injection_refusal`); a default run, or one naming another
-    /// reading of either, keeps the refusal. Every other answer is as read.
+    /// (`direct_answer::unlisted_injection_refusal`); a default run, one naming another reading
+    /// of one, or one whose bound rests on no reading keeps the refusal. Every other answer is as
+    /// read.
     #[must_use]
     pub fn in_mode(
         mut self,
         mode: k_rust_backend::open_point::ReadingMode,
         named: &k_rust_backend::open_point::NamedReadings,
     ) -> Self {
+        // A bound resting on t493's unique-output alone at some generator refuses only where the
+        // run takes that reading or, strict, names none of the point (KCore Q2).
+        if self.undecided.is_none()
+            && let Some(open) = self.strict_open.take()
+        {
+            let asked = named.reading_of(STRICT_ONLY_READING.0);
+            if asked == Some(STRICT_ONLY_READING.1)
+                || (asked.is_none() && mode == k_rust_backend::open_point::ReadingMode::Strict)
+            {
+                self.undecided = Some(open);
+            }
+        }
         let Some(undecided) = &mut self.undecided else {
             return self;
         };
+        let crate::whole_text::UndecidedForm::NoJunkBound(readings) = undecided.sentence.form
+        else {
+            return self;
+        };
+        let rested_on = || {
+            VALUE_COUNT_READINGS
+                .iter()
+                .filter(move |(_, _, holds)| holds(readings))
+        };
         if mode != k_rust_backend::open_point::ReadingMode::Strict
-            || undecided.sentence.form != crate::whole_text::UndecidedForm::NoJunkCollectionCount
-            || VALUE_COUNT_READINGS.iter().any(|(parameter, reading)| {
+            || rested_on().any(|(parameter, reading, _)| {
                 named
                     .reading_of(parameter)
                     .is_some_and(|asked| asked != *reading)
@@ -753,10 +807,10 @@ impl TextAnswer {
         {
             return self;
         }
-        let unnamed: Vec<&'static str> = VALUE_COUNT_READINGS
-            .iter()
-            .filter(|(parameter, _)| named.reading_of(parameter).is_none())
-            .map(|(parameter, _)| *parameter)
+        let unnamed: Vec<&'static str> = rested_on()
+            .chain(std::iter::once(&STRICT_ONLY_READING).filter(|(_, _, holds)| holds(readings)))
+            .filter(|(parameter, _, _)| named.reading_of(parameter).is_none())
+            .map(|(parameter, _, _)| *parameter)
             .collect();
         if !unnamed.is_empty() {
             undecided.strict_stop = Some(unnamed);
