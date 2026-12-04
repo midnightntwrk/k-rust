@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c4971-wholeinjbc-square-out-of-probe-ticket
+# (README.md, "Controls"; WHOLEINJ-BC, k-rust-a8's ruling of 2026-12-04 on forms B and C: form C's
+# negative, a collision outside the probe): the module whose theory is read, the end, and the argument
+# for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4971-WHOLEINJBC-SQUARE-OUT-OF-PROBE-TICKET"
+argument = '''
+The text (a bare :N is a line of c4971-wholeinjbc-square-out-of-probe-ticket.kore):
+native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel's sentences with sqInt(I) = I *Int I in
+place of dblInt(I) = 0 *Int I, and no integer literal in any sentence. Sorts Exp and Int, Int hooked
+INT.Int (:4, :5); inj (:6); sqExp, sqInt and _*Int_ hooked INT.mul (:7-9); inj{Int, Exp}'s one-value
+sentence along the written subsort (:11); the injections' triangle, a claim (:12, its simplification
+attribute; kk:t217-simp-ens); sqExp's one-value sentence (:13) and its written injectivity (:15);
+sqInt's one-value sentence (:16); the overload axiom sqExp(inj{Int, Exp}(K0)) =
+inj{Int, Exp}(sqInt(K0)) (:18); sqInt(I) = I *Int I in kompile's form,
+\implies(\in(X0, I), sqInt(X0) = I *Int I) (:20). No Pgm, no no-junk sentence and no rewrite axiom:
+the start inj{Int, Exp}(5) applies no sqExp and no sqInt.
+The theory has no model, by kk:t836-written-facts-no-denotation's clause (g) (injectivity against a
+shared value), as at c4895. Int's carrier is the integers and nothing else (kk:t405-hook-attribute
+(D)), and hook{}("INT.mul") gives _*Int_ the product at every pair of integers (kk:t405-hook-attribute
+(A); the settled kk:t237-hook-eq-owed [ruling.kore] and reason (3)), so :20 at X0 = 1 and at X0 = -1
+states sqInt(1) = 1 * 1 = 1 and sqInt(-1) = (-1) * (-1) = 1. The overload axiom (:18) at K0 = 1 and
+at K0 = -1 then states sqExp(inj(1)) and sqExp(inj(-1)) both to be inj(1)'s set, which has an element
+by inj's one-value sentence (:11). inj(1) and inj(-1) differ: 1 and -1 are different integers (t405
+[ruling.kore] (3)), and inj{Int, Exp} is one-to-one along the written subsort of :11
+(kk:t399-inj-coherence-convention [ruling] (1) and (3)). So sqExp's injectivity (:15) at X0 = inj(1),
+Y0 = inj(-1) puts inj(1)'s element into sqExp applied to \and(inj(1), inj(-1)), the empty set, which
+is empty. Every written axiom holds at every valuation whether or not the run reaches it (k-rust-a8's
+ruling 2 of 2026-12-04), and a theory with no model has no final configuration in any model
+(kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start:
+nomodel(kk:t836-written-facts-no-denotation).
+No open point bears: c4895's argument, unchanged (the injectivity is written, kk:t493-injective-
+attribute-alone adds nothing; kk:t330-ovl-fun-ctor's readings cannot remove a written sentence).
+What kore.k answers. The whole-text check (kore.k section 5, WHOLEINJ-BC) probes the overload axiom
+at K0 in {0, 1, 2}, the text writing no integer literal: sqInt gives 0, 1 and 4 there, three
+different values, so form C finds no collision, and the collision at 1 and -1 lies outside the probe.
+The sentence stays open and the check answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, never the
+value done({inj(5)}); the ticket stands against this end under a FLOW waiver. The class rule
+[wholeinj-ovl-consistent] (T332OVL2) does not take the sentence: sqInt's equation is no product with
+a literal.
+What this control kills. Mutation wholeinj-ovl-miss-silent takes a probe that finds no witness as
+consistent: the sentence then adds no verdict and the run's value done({inj(5)}) stands against this
+no model.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]
