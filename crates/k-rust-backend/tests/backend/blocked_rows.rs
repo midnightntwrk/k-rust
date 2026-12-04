@@ -900,6 +900,10 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     ];
     let unclean = [
         ("variable", equation("Z:SortExp{}", "")),
+        (
+            "non-executable variable",
+            equation("Z:SortExp{}", NON_EXECUTABLE),
+        ),
         ("top", equation(TOP, NON_EXECUTABLE)),
         ("not bottom", equation(NOT_BOTTOM, NON_EXECUTABLE)),
         ("exists", equation(EXISTS, NON_EXECUTABLE)),
@@ -935,8 +939,10 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     }
     for (name, extra) in &unclean {
         let (result, readings, opened) = matching(extra, ReadingMode::Default);
-        // An executable equation of `k` whose right side holds a variable its left side does not
-        // bind leaves the match open with no point named; the others name the overload row.
+        // Observed: with the executable equations of `k` whose right side holds a variable its
+        // left side does not bind, the match is left open naming no point (the cause is not
+        // pinned here); with the non-executable ones, the variable side among them, it names the
+        // overload row.
         let executable = matches!(*name, "variable" | "executable or");
         assert!(
             matches!(result, MatchResult::Indeterminate { .. })

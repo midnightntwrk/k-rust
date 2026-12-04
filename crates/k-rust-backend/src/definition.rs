@@ -1768,12 +1768,15 @@ fn overload_unclean_by(
 /// `other`; `None` only where the check shows the side holds no such term (k-rust-a8's direction
 /// of 2026-12-04 on the soundness probe OVLTOP: a side counts unless it is shown not to).
 ///
-/// Shown not to: an application, whose members [`claimed_applications`] counts (an equation of
-/// a symbol no member gives it a value, which is read where a member's term is: on another
-/// sentence's side); and a side that is a predicate (`\ceil`, `\floor`, `\equals`, `\in`, `\top`,
-/// `\bottom`, and connectives and binders of predicates) beside another predicate, such as a
-/// `\ceil` equation's two sides: each is the whole carrier or empty at a valuation, so the
-/// equation states that the two hold together, an equality of no two terms by its sides.
+/// Read here as shown not to (this check's exemptions, wider than that direction, which exempts
+/// only a constructor term apart from every member and a domain value at an unrelated sort; both
+/// are open with k-rust-a8): an application, whose members [`claimed_applications`] counts (an
+/// equation of a symbol no member gives it a value, which is read where a member's term is: on
+/// another sentence's side); and a side that is a predicate (`\ceil`, `\floor`, `\equals`,
+/// `\in`, `\top`, `\bottom`, and connectives and binders of predicates) beside another
+/// predicate, such as a `\ceil` equation's two sides: each is the whole carrier or empty at a
+/// valuation, so the equation states that the two hold together, though a predicate may itself
+/// state an equality of terms (`\equals(Z, d())`), which neither exemption reads.
 ///
 /// Everything else counts at its sort (a sort variable reaching every member's): a bare variable
 /// ranges over every term of its sort; a domain value counts where a member's result sort is at
