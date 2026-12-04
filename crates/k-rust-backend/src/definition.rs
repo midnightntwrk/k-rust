@@ -6709,6 +6709,26 @@ impl BackendDefinition {
         copy
     }
 
+    /// Test builds: this definition with each constructor of `names` marked as heading the left
+    /// side of a written equation that is no claim (`SymbolAttributes::constructor_equated`), as
+    /// the load marks it. The load refuses such an equation at a constructor that carries no
+    /// algebraic or overload attribute (`verify::verify_function_head`), so a written
+    /// `c(a()) = a()` is built here. Only the symbol table is marked, as
+    /// [`Self::with_constructors_equated_with_variable`] marks it.
+    #[cfg(test)]
+    pub(crate) fn with_constructors_equated(&self, names: &[&str]) -> Self {
+        let mut copy = self.clone();
+        for name in names {
+            let symbol = copy
+                .symbols
+                .get_mut(*name)
+                .unwrap_or_else(|| panic!("no symbol {name}"));
+            assert!(symbol.attributes.declares_constructor(), "{name}");
+            Arc::make_mut(symbol).attributes.constructor_equated = true;
+        }
+        copy
+    }
+
     /// The cells of a configuration whose content no step of the definition reads
     /// (`rewrite::unread_cells`), computed once, on first use.
     pub(crate) fn unread_cells(&self) -> &crate::rewrite::unread_cells::UnreadCells {
