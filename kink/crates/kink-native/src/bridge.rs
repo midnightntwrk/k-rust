@@ -460,16 +460,19 @@ pub fn discarded(leaf: &crate::execution::AdaptedLeaf) -> Option<DiscardReason> 
     (!diagnosed(leaf)).then_some(reason)
 }
 
-/// Whether `leaf` carries a backend diagnostic: on its own step, on a candidate (a cut point's
-/// proposed successor included) or on its remainder. A diagnosed leaf keeps its run incomplete.
+/// Whether `leaf` carries a backend diagnostic that bears on it
+/// ([`crate::execution::bears_on_its_leaf`]: any but a withheld claim's record): on its own step,
+/// on a candidate (a cut point's proposed successor included) or on its remainder. A diagnosed
+/// leaf keeps its run incomplete.
 #[must_use]
 pub fn diagnosed(leaf: &crate::execution::AdaptedLeaf) -> bool {
-    !leaf.diagnostics.is_empty()
+    use crate::execution::any_bearing;
+    any_bearing(&leaf.diagnostics)
         || leaf
             .candidate_diagnostics
             .iter()
-            .any(|diagnostics| !diagnostics.is_empty())
-        || !leaf.remainder_diagnostics.is_empty()
+            .any(|diagnostics| any_bearing(diagnostics))
+        || any_bearing(&leaf.remainder_diagnostics)
 }
 
 /// The stop of a leaf with halt class `halt`, before its state is read, or the contract

@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c4961-njkill-reads-exists-apart-nomodel (README.md,
+# "Controls"; NJKILL, 2026-12-04): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. A NOJUNK-READS killer whose no model passes through no two
+# sentences of one function symbol: c4660's text with f's first equation replaced by a written apart
+# axiom of f and e2.
+module = "C4961-NJKILL-READS-EXISTS-APART-NOMODEL"
+argument = '''
+The text. A sort T with the constructor a, a sort E with constructors e1 and e2, and a run sort S with
+constructors go and d, each with the one-value axiom kompile writes for a constructor; the apart axioms
+\not{E}(\and{E}(e1(), e2())) and \not{S}(\and{S}(go(), d())); the no-junk sentences \or{T}(a, \bottom)
+and \or{S}(go, d, \bottom), each [constructor{}()]; h : T -> E and f : E with function{}() and no hook;
+h's one equation axiom in kompile's form, h(X0) = e1 where X0 \in a(); f's one equation axiom, f() = e2
+under the premise \not{R}(\exists{R}(X:T, \equals{E, R}(h(X), e2()))); the written apart axiom
+\not{E}(\and{E}(f(), e2())); and one rewrite axiom, go => d. The start is go.
+The theory has no model. A disjunction denotes the union of what its disjuncts denote
+(kk:t745-propositional-connectives-quantifiers (3)(a), settled), so T's no-junk sentence holds only where
+every element of T is in a's set, which a's one-value axiom makes one element: T's carrier is that
+element. At it h's equation applies (a free variable of an axiom is read at every element,
+introduction-to-matching-logic.tex:960-964) and states h there to be e1's set, which the apart axiom and
+the one-value axioms make other than e2's: so at no element X of T is h(X) e2's set, the \exists is the
+empty set (tex:880-885), and its \not the whole carrier. f's equation, the only one of f (so no priority
+restricts it, kk:t12-eq-priority-owise's classification), then applies and states f() to be e2's set.
+The apart axiom states that f() and e2() share no element, and e2's one-value axiom gives e2() an
+element: two applications that written sentences make one set, beside a written sentence that makes
+them share no element, one of them given an element by a written one-value sentence
+(kk:t836-written-facts-no-denotation, its (f)). The end is nomodel {t745, t836}.
+Without T's no-junk sentence the text has a model: the ground terms with one more element x of T,
+h(x) = e2, so the premise of f's equation is the empty set, the equation holds whatever f() is, and f()
+denotes e1's set (or the empty set), which the apart axiom allows; d is the run's final. So the no-junk
+sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2):
+a value end d here is a wrong end.
+Why it is an NJKILL control (k-rust-a8's NJALONE review, its CONDITION, on the single-sort path; the
+SINGLEWIT rule's killer once FNMEETPAIRS masked c4660). Every sentence is read or a no-junk sentence,
+T's sentence is the only one at T and depth one, and T's one symbol of result T is its generator, so
+the whole-text check's single-sort set-aside (section 5b's njReadForms) is what decides; f's equation
+is of an equation form 5b covers (njFormOk takes \implies(P, \equals(A, B)) whatever P is), but its
+premise's \exists over T sits in positive position and is witnessed by no term (rule
+singlewit-nojunk-read-witnessed: class 0), so kore.k answers KK-WHOLETEXT-NOJUNK-READS. Unlike c4660's,
+the no model passes through no two sentences of one function symbol: f has one equation axiom and no
+equality, and the apart axiom is a fact (factOf's apart form), so FNMEET's pair check meets nothing and
+READS is the one open name. A mutant that takes every read sentence as witnessed (MUTATIONS.toml
+singlewit-nojunk-read-witnessed-dropped) takes the set-aside and reaches the value d where the end is
+nomodel: a kill by value.
+'''
+
+[[end]]
+nomodel = ["kk:t745-propositional-connectives-quantifiers", "kk:t836-written-facts-no-denotation"]

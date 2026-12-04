@@ -474,10 +474,11 @@ mod kink_tier {
         let shorthand = document(&corpus("shorthand", "[coverage]\ndepth = 2\n", &programs));
         let spelled = document(&corpus(
             "spelled",
-            "[coverage.rule_windows]\ndepth = 2\n[coverage.syntax_paths]\ndepth = 2\n",
+            "[coverage.rule_windows]\ndepth = 2\n[coverage.syntax_paths]\ndepth = 2\n\
+             [coverage.equation_windows]\ndepth = 2\n",
             &programs,
         ));
-        for family in ["rule_windows", "syntax_paths"] {
+        for family in ["rule_windows", "syntax_paths", "equation_windows"] {
             assert_eq!(
                 shorthand["families"][family], spelled["families"][family],
                 "{family}"
@@ -485,30 +486,6 @@ mod kink_tier {
         }
         assert_eq!(shorthand["summary"], spelled["summary"]);
         assert_eq!(shorthand["targets"], spelled["targets"]);
-    }
-
-    /// `[coverage.equation_windows]` is decoded and refused by `coverage` before any program
-    /// runs, with its reason: k-rust does not record which equations an evaluation applied.
-    #[test]
-    #[ignore = "kink"]
-    fn equation_windows_are_refused_until_k_rust_records_them() {
-        let manifest = corpus(
-            "equations",
-            "[coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n",
-            &[("diamond", "start()")],
-        );
-        let (document, status) = run(&manifest, &CoverageOptions::default());
-        assert_eq!(status, EXIT_UNASKED, "{document:#}");
-        assert_eq!(document["spec"]["stage"], "coverage");
-        assert_eq!(document["spec"]["reason"], "equation-windows-unavailable");
-        assert!(
-            document["spec"]["detail"]
-                .as_str()
-                .unwrap()
-                .contains("equation windows need k-rust's equation-application recording"),
-            "{document:#}"
-        );
-        assert_eq!(document["programs"], json!([]));
     }
 
     /// A waived window, and a waived open rule, waive every listed window that contains them: a

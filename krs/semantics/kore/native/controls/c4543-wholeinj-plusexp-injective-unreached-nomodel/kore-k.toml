@@ -30,10 +30,12 @@
 #   No open point bears: c4511's argument, unchanged (the injectivity is written, kk:t493-injective-
 #   attribute-alone adds nothing; kk:t330-ovl-fun-ctor's readings cannot remove a written sentence).
 #   What kore.k answers. Before WHOLEINJ, done({inj(5)}) (probe p4511 on main), a value where the text has
-#   no model. The whole-text check (kore.k, section 5) reads the overload axiom as a written equality with
-#   variables a side of which applies plusExp, whose injectivity is written (case (iv)): it does not
-#   evaluate the two valuations through INT.add, so it answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED,
-#   never the value. The ticket stands against this end under a FLOW waiver.
+#   no model; from WHOLEINJ to WHOLEINJ-BC the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (case (iv)). Since
+#   WHOLEINJ-BC (kore.k section 5, rule [wholeinj-ovl-probe], form C) the whole-text check probes the
+#   overload axiom at K0, K1 in {0, 1, 2} through plusInt's equation and INT.add in the rest's context:
+#   (0, 1) and (1, 0) both give inj(1), the arguments inj(0) and inj(1) are apart (t405, t399), and
+#   plusExp's injectivity is written, so it answers this end, nomodel(kk:t836-written-facts-no-denotation),
+#   before any step.
 
 [inputs]
 DEF = { "$file" = "c4543-wholeinj-plusexp-injective-unreached-nomodel.kore" }

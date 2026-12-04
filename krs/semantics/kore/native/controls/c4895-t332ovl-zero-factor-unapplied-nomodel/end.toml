@@ -35,12 +35,15 @@ final configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so the e
 whatever the start: nomodel(kk:t836-written-facts-no-denotation).
 What kore.k answers. The whole-text check (kore.k section 5) reads the overload axiom as a written
 equality with variables a side of which applies dblExp, whose injectivity is written (case (iv)).
-The class rule [wholeinj-ovl-consistent] (T332OVL2) does not take it, since dblInt's factor is 0, so
-the sentence stays open and kore.k answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, never the value
-done({inj(5)}). The ticket stands against this end under a FLOW waiver; closed forward by a check that
-evaluates the overload axiom at two valuations, as at c4543.
+The class rule [wholeinj-ovl-consistent] (T332OVL2) does not take it, since dblInt's factor is 0.
+Since WHOLEINJ-BC (rule [wholeinj-ovl-probe], form C) the check probes the sentence at K0 in {0, 1, 2}
+(0 being also the text's one literal) through dblInt's equation and INT.mul in the rest's context:
+all three give inj(0), the arguments inj(0) and inj(1) are apart (t405, t399), and dblExp's
+injectivity is written, so kore.k answers this end, nomodel(kk:t836-written-facts-no-denotation),
+before any step (before WHOLEINJ-BC, the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED).
 What this control kills. Dropped, the nonzero test (mutation wholeinj-ovl-zero-taken) takes the
-sentence as consistent at c = 0, and the run's value done({inj(5)}) stands against this no model.
+sentence as consistent at c = 0: the class's mark keeps it from the probe, it adds no verdict, and the
+run's value done({inj(5)}) stands against this no model.
 '''
 
 [[end]]
