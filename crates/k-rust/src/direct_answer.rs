@@ -268,12 +268,18 @@ pub mod tickets {
     /// The text writes constants of no argument at a sort hooked `BOOL.Bool`, each one element
     /// by a written sentence, written apart from one another (`crate::whole_text`, the
     /// `finite-carrier-apart` form), where krust does not establish that the sort's two values
-    /// (kk:t405-hook-attribute D) can be shared among them: two of them merged by a written
-    /// equality and written apart, or a sentence of one of them that the check does not read.
-    /// Whether the text has a model krust does not decide, so no answer that presumes one is
-    /// reported beside it (k-rust-a8's ruling, lane FINCARRIER). An odd cycle of apart pairs is
-    /// decided instead: no model. Proposed spelling, for k-rust-a8.
-    pub const FINITE_CARRIER_APART: &str = "KK-KRUST-L3-FINITE-CARRIER-APART";
+    /// (kk:t405-hook-attribute D) can be shared among them: a sentence of one of them that the
+    /// check does not read, or the two literals merged with no written apartness inside their
+    /// class. Whether the text has a model krust does not decide, so no answer that presumes one
+    /// is reported beside it (k-rust-a8's ruling, lane FINCARRIER). Decided instead: an odd cycle
+    /// of apart pairs (no model, kk:t405-hook-attribute), and a class written equal and written
+    /// apart, at any sort (no model, kk:t836-written-facts-no-denotation (f); KCore 2026-12-04,
+    /// lane FINCARRIER-2). The ticket also belongs to other finite carriers (MINT.MInt) and to an
+    /// apartness written as `\not(\equals(x, y))`, which krust does not read yet: such a text is
+    /// not refused today (open, KCore 2026-12-04). kore.k's counterpart is
+    /// KK-NOMODEL-FINITE-APART (krs/semantics/kore/native/TICKETS.toml), which it answers at a
+    /// written apart pair at a Bool or MInt sort it does not decide.
+    pub const FINITE_APART: &str = "KK-KRUST-L3-FINITE-APART";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
@@ -308,7 +314,7 @@ pub mod tickets {
         UNREAD_CEIL_AXIOM,
         UNREAD_CONVENTION_LAW,
         COLLECTION_UNIT,
-        FINITE_CARRIER_APART,
+        FINITE_APART,
     ];
 }
 

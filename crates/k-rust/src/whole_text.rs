@@ -329,7 +329,13 @@ pub enum UndecidedForm {
     /// A written equality of two applications, `g(T1, .., Tn) = s(V1, .., Vk)` with no premise,
     /// beside `s`'s written one-value sentence and the written no-confusion of `g` and `s` at
     /// every argument (kk:t836-written-facts-no-denotation (f); [`written_equality_sentences`]):
-    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both.
+    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both. Also
+    /// a class of constants, at any sort, that written equalities or unranked equation axioms
+    /// with a `\top` premise make one set, two of whose members (or one, with itself) are written
+    /// apart, beside an element of a member: its written one-value sentence, a literal at a sort
+    /// hooked `BOOL.Bool` (kk:t405-hook-attribute D, named beside t836), or
+    /// kk:t400-ctor-functional's reader's (named beside t836)
+    /// (`finite_carrier::written_class_apart_sentences`).
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
@@ -403,11 +409,14 @@ pub enum UndecidedForm {
     /// Constants of no argument at a sort hooked `BOOL.Bool`, each written one element, written
     /// apart from one another (`finite_carrier`): the sort is exactly true and false
     /// (kk:t405-hook-attribute D), so where the apart pairs close a cycle of odd length no two
-    /// values meet them and the text has no model (decided false, naming t405). Where a pair
-    /// written apart is merged by a written equality, or a constant of a 2-colourable component
-    /// heads a sentence of the shapes read that is not read, krust does not establish that a
-    /// model exists, and every answer that presumes one refuses (k-rust-a8's ruling, lane
-    /// FINCARRIER: a sound fallback, not a complete solver). Last in form order.
+    /// values meet them and the text has no model (decided false, naming t405). A pair written
+    /// apart and merged by written equalities is decided at any sort by t836 (f)
+    /// ([`Self::WrittenEqualityApart`]), not here. Where the two literals are merged with no
+    /// written apartness inside their class, or a constant of a 2-colourable component heads a
+    /// sentence of the shapes read that is not read, krust does not establish that a model
+    /// exists, and every answer that presumes one refuses with
+    /// [`crate::direct_answer::tickets::FINITE_APART`] (k-rust-a8's ruling, lane FINCARRIER: a
+    /// sound fallback, not a complete solver). Last in form order.
     FiniteCarrierApart,
 }
 
@@ -563,7 +572,7 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsNoConfusion(_) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
-            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_CARRIER_APART,
+            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_APART,
         }
     }
 
@@ -888,6 +897,13 @@ pub fn read_sentences(
         &modules,
         &declarations,
     ));
+    sentences
+        .decided_false
+        .extend(finite_carrier::written_class_apart_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+        ));
     sentences
         .decided_false
         .sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));

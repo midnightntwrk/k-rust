@@ -1053,6 +1053,10 @@ t764-representations-taken = ["defaults"]
 # taken, against the decided defaults generated and injection-inclusion (registry rows
 # constructor-terms-finite and constructor-cycle-through-injection).
 t710-one-step-taken = ["defaults"]
+# NOBASEFAM: kk:t710-ctor-terms-finite's decided default generated read one sort at a time, the
+# family's no-base fixpoint (rule t710-generated-no-base-family) dropped (registry row
+# constructor-terms-finite).
+t710-generated-no-base-family-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
