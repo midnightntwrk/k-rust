@@ -733,6 +733,8 @@ fn at_the_open_point(
                         ceil.label.as_deref() == Some(lemma)
                             && ceil.application == application
                             && ceil.withheld_claim == withheld
+                            // An axiom carries the mark, a withheld claim never does.
+                            && ceil.axiom != withheld
                     }) && claim
                         .rule
                         .as_ref()
@@ -770,6 +772,7 @@ fn records_the_axiom(rules: &[&str], from: &str, rule_label: &str, axiom: &str, 
             ceil.label.as_deref() == Some(axiom)
                 && ceil.application == application
                 && !ceil.withheld_claim
+                && ceil.axiom
         }) && claim
             .rule
             .as_ref()

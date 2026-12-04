@@ -937,8 +937,8 @@ impl RpcService {
                 );
                 // A contradicted claim on the run's path withholds its finals
                 // (`execution::NoModel`): a ground `total` record leaves the definition no model,
-                // a ceil-equation record shows a lemma the run's work may rest on false, and a
-                // non-ground `total` record may leave the path no model, undecided. Either way
+                // a ground ceil axiom's record is a sentence of the text decided false (below),
+                // and a non-ground record may leave the path no model, undecided. Either way
                 // the request has no answer of the protocol's to give. Every `reason` names a
                 // state the run stands at (`vacuous` asserts that state denotes nothing in a
                 // model), which is no answer here, so the response is the runtime error an
@@ -964,6 +964,7 @@ impl RpcService {
                             result.contradicted_claims.iter().find(|claim| {
                                 k_rust::backend::execution::claim_answer(claim)
                                     == Some(no_model.answer)
+                                    && k_rust::whole_text::refuted_ceil_axiom(claim).is_none()
                             })
                         })
                         .and_then(|claim| {

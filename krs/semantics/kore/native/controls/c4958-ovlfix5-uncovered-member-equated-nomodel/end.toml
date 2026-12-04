@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c4958-ovlfix5-uncovered-member-equated-nomodel
+# (README.md, "Controls"; OVLFIX5): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4958-OVLFIX5-UNCOVERED-MEMBER-EQUATED-NOMODEL"
+argument = '''
+The text: sorts Int, Key and Exp, Int and Key each below Exp (the two subsort axioms), no sort below
+either; constants one of Int, key of Key, c and done of Exp, each with constructor{}() and
+functional{}(). An overload family of result sort Exp (kk:t407-overload-uncovered [ruling.kore] (2))
+of two members: g at Exp and p at Int, each with constructor{}() and functional{}(); the overload
+axiom g(inj{Int,Exp}(X)) = p(X). No member stands at Key. One-value sentences of one, key, c, done, g
+and p written. One more written equation, p(Y:Int) = g(inj{Key,Exp}(key())). The harness: top of Exp
+and fin, of sort Top, written apart and top written one way. One rewrite axiom r: top(p(X:Int)) =>
+fin. The start is top(g(inj{Key,Exp}(key()))).
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03). Carriers are non-empty, so take any element i of Int: p(i) is g(inj{Key,Exp}(key()))'s
+set by the written equation, one element by g's one-value sentence, so r applies to the start at
+X = i, its successor fin is final (no rewrite axiom applies to fin; kk:t06-final-configuration), and
+the start is no final. The written text has models: Int = {1}, Key = {k}, Exp = {c, done, i1, k1, e}
+with inj(1) = i1 and inj(k) = k1, g every argument to e, p(1) = e (so g(inj(1)) = e = p(1)), Top free
+over Exp with fin; every written sentence holds there.
+The point. The family is closed under meets (its one pair meets at Int, where p stands), so the
+policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal. g's
+argument inj{Key,Exp}(key()) is covered by no overload more specific than g: it shares no element
+with any inj{Int,Exp}(y), Int and Key having no sort at or below both (kk:t401-inj-ctor-distinct (2)).
+Under overload-equal g(x) there shares no element with any p(y) (its statement: two members' terms
+share none unless they are one member, each at arguments no more specific overload covers), while the
+written text makes every p(i) g(inj{Key,Exp}(key()))'s element: under that reading the text has no
+model. Under overload-equal-covered-only nothing is stated of g's term there against p's, every model
+is one of the written text's, and the end is the finals fin. So the strict end is open on
+kk:t407-overload-uncovered, and in default mode the theory has no model. In no reading is the start
+the end.
+What kore.k reached before OVLFIX5 (main at 1727f5ae43, krust 75ce2b3a34): the finals
+top(g(inj{Key,Exp}(key()))), a value no reading gives. Rule [t407-overload-equal-uncovered] read the
+P-pattern against the Q-term apart at a meet-closed family without asking whether another sentence
+reaches the members' terms ("the restriction is the only sentence equating them", assumed). Since
+OVLFIX5 the meet-closed reading asks the family clean (rule [t407-overload-equal-uncovered-clean],
+ovlFamClean); p's equation makes it not clean and the verdict is KK-OVL-UNCOVERED, a ticket, no value.
+The mutant ovlfix5-uncovered-clean-unread (MUTATIONS.toml) drops the test and answers the start's
+finals here, a kill by value.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }
