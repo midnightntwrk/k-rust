@@ -1474,6 +1474,187 @@ endmodule []
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
+/// NJONE-4 (C), probe P2 of NJONE-3: D's no-junk sentence lists a, b and c, a a function
+/// generator (`function{}()`, its equation a() = b()), beside q : D -> D with q(a()) = b() and
+/// q(b()) = c(). A function generator is never free, so q's equation at a() applies q: the bound
+/// refuses in both modes, wherever the run goes (go => d). q's values at a() and b() are b's and
+/// c's elements, which the written no-confusion holds apart, and a() is b()'s element: under the
+/// bound the count bears on them.
+#[test]
+fn a_no_junk_bound_counts_an_equation_at_a_function_generator() {
+    let definition = r#"[]
+module P2
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblq{}(SortD{}) : SortD{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortD{}, R} (Lblq{}(X0:SortD{}), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortD{}, R} (Lblq{}(X0:SortD{}), \and{SortD{}} (Lblc{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
+"#;
+    let bounds = no_junk_bounds(&(definition.to_owned(), String::new(), "P2".to_owned()));
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblq ")),
+        "{bounds:?}"
+    );
+    for start in ["Lblgo{}()", "Lblr{}(Lblq{}(Lbla{}()))"] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match direct_record(definition, "P2", start, BUDGET, mode) {
+                Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported { ticket, cause },
+                    ..
+                }) => assert!(
+                    [tickets::NOJUNK_COUNT, tickets::STRICT_STOP].contains(&ticket),
+                    "{start} in {mode:?}: {ticket} {cause}"
+                ),
+                Ok(record) => panic!("{start} in {mode:?}: {:?}", record.answer),
+                Err(failure) => panic!("{start} in {mode:?}: {failure:?}"),
+            }
+        }
+    }
+}
+
+/// NJONE-4 (C): a text in kompile's shape of an enum sort Color, its no-junk sentence listing the
+/// constructors red and green, with a projection-like function get : Box -> Color defined by
+/// get(box(C)) = C (box a constructor) and applied by no other sentence, and f : Color -> Int with
+/// f(red()) = 1 and f(green()) = 2. get's equation is at a free generator's term (box heads no
+/// side of any equation and no law names it), so it does not apply get toward the bound: nothing
+/// is found and go => out(f(red())) answers out(1).
+///
+/// Contrasts, each found and refused: a function wrap with wrap(C) = box(C) puts box at an
+/// equation's side, so box is tied and get's equation counts; a rewrite applying get counts.
+#[test]
+fn an_enum_with_a_function_defined_at_free_generators_answers_its_value() {
+    let module = "NJONE-FOUR-ENUM";
+    let inputs = |extra: &str, rewrite: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortColor{{}} []
+  sort SortBox{{}} []
+  sort SortP{{}} []
+  symbol Lblred{{}}() : SortColor{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblgreen{{}}() : SortColor{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblbox{{}}(SortColor{{}}) : SortBox{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblget{{}}(SortBox{{}}) : SortColor{{}} [function{{}}()]
+  symbol Lblf{{}}(SortColor{{}}) : SortInt{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblout{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblwrap{{}}(SortColor{{}}) : SortBox{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblred{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblgreen{{}}())) [functional{{}}()]
+  axiom{{}} \or{{SortColor{{}}}} (Lblred{{}}(), Lblgreen{{}}(), \bottom{{SortColor{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortBox{{}}, R}} (X0:SortBox{{}}, Lblbox{{}}(C:SortColor{{}})), \top{{R}} ())), \equals{{SortColor{{}}, R}} (Lblget{{}}(X0:SortBox{{}}), \and{{SortColor{{}}}} (C:SortColor{{}}, \top{{SortColor{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortColor{{}}, R}} (X0:SortColor{{}}, Lblred{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortColor{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("1"), \top{{SortInt{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortColor{{}}, R}} (X0:SortColor{{}}, Lblgreen{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortColor{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("2"), \top{{SortInt{{}}}} ()))) []
+{extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), {rewrite}) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let plain = "Lblout{}(Lblf{}(Lblred{}()))";
+    let defined = inputs("", plain);
+    assert!(
+        no_junk_bounds(&defined).is_empty(),
+        "{:?}",
+        no_junk_bounds(&defined)
+    );
+    match record(&defined, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            let printed = format!("{finals:?}");
+            assert!(
+                printed.contains("Lblout") && printed.contains("\"1\""),
+                "{printed}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let wrap = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortColor{}, R} (X0:SortColor{}, C:SortColor{}), \top{R} ())), \equals{SortBox{}, R} (Lblwrap{}(X0:SortColor{}), \and{SortBox{}} (Lblbox{}(C:SortColor{}), \top{SortBox{}} ()))) []";
+    for (name, contrast) in [
+        ("box tied", inputs(wrap, plain)),
+        (
+            "get applied by the rewrite",
+            inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
+        ),
+    ] {
+        let bounds = no_junk_bounds(&contrast);
+        assert!(
+            bounds
+                .iter()
+                .any(|(_, sentence)| sentence.contains("beside Lblget ")),
+            "{name}: {bounds:?}"
+        );
+        match record(&contrast, ReadingModeArg::Default).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name}: {cause}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// NJONE-4 (C): a constructor equated by a written equation is not free. D's no-junk sentence
+/// lists the constructors a, b and c, beside q : D -> D with q(a()) = b() and q(b()) = b(): b
+/// heads the equations' right sides, which ties it, so q's equation at b() applies q, and q is
+/// found. With q(a()) = c() and q(b()) = c(), b heads no side, q's equations are at free
+/// generators' terms, and nothing is found.
+#[test]
+fn a_no_junk_bound_counts_an_equation_at_a_tied_constructor() {
+    let module = "NJONE-FOUR-TIED";
+    let inputs = |value_at_b: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblq{{}}(SortD{{}}) : SortD{{}} [function{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), Lblc{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortD{{}}}} ({value_at_b}, \top{{SortD{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortD{{}}}} ({value_at_b}, \top{{SortD{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let tied = inputs("Lblb{}()");
+    let bounds = no_junk_bounds(&tied);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblq ")),
+        "{bounds:?}"
+    );
+    let free = inputs("Lblc{}()");
+    assert!(
+        no_junk_bounds(&free).is_empty(),
+        "{:?}",
+        no_junk_bounds(&free)
+    );
+}
+
 /// NJONE-3, KCore/a8 (soundness): a rewrite's right side applying a symbol not a generator at a
 /// confined sort counts. D's no-junk sentence lists the functional constructor a alone, h at D is
 /// no generator, f : D -> P is partial with f(a()) = \bottom, and go => f(h()). Under the bound

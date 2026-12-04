@@ -4134,6 +4134,14 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
 ///
 /// A symbol applied by no sentence but its one-value sentence is not found: no sentence tells
 /// its values apart, so it takes them among the few left (c4580's world hook at List).
+///
+/// Nor is one applied only as the left side's head of its own equations at free generators'
+/// terms ([`counted_applications`]; NJONE-4 (C), approved by k-rust-a8 on 2026-12-04): its
+/// arguments are terms of constructors that no equation and no convention law ties to another
+/// term ([`free_generators`]), so the equation only defines the symbol there, and in every model
+/// of the other sentences the symbol may be interpreted by such equations. Its right side and
+/// premise still count, a recursive application of the symbol among them, and so does every
+/// other axiom applying it, rewrites included.
 fn no_junk_bound_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
@@ -4286,13 +4294,15 @@ fn no_junk_bound_sentences(
             Some((name.as_str(), hook, domain, element.argument_sorts))
         })
         .collect();
-    // The symbols an axiom of the theory applies, other than its own one-value sentence; rewrite
-    // axioms included.
+    // The symbols an axiom of the theory applies, other than its own one-value sentence and the
+    // head of an equation defining it at free generators' terms (NJONE-4 (C)); rewrite axioms
+    // included.
+    let free = free_generators(errata_declarations, modules, declarations);
     let applied: BTreeSet<&str> = theory_axioms(errata_declarations, modules)
         .into_iter()
         .flat_map(|axiom| {
             let own = existence_head(axiom).map(|head| head.name.as_str());
-            applied_symbols(axiom)
+            counted_applications(axiom, &free)
                 .into_iter()
                 .filter(move |name| Some(*name) != own)
         })
@@ -4352,6 +4362,204 @@ fn no_junk_bound_sentences(
         }
     }
     found
+}
+
+/// The free generators of the theory of `modules` (NJONE-4 (C)): the symbols declared
+/// `constructor{}()` and not `function{}()` that are in no tie class, the complement of the tie
+/// items KRS's LAWGUARD reads (kore.k section 3, `tiedBy`), one notion for both. A symbol is tied
+/// where:
+/// - it heads a side of an equation of the theory not marked `simplification{}()` (a claim, not
+///   a sentence of the theory, as `tiedBy` reads it), whatever the other side, in the forms
+///   [`equation_sides`] reads: an equation may give its terms another term's element;
+/// - its declaration carries a convention law's attribute (`assoc`, `comm`, `idem`, `unit`) or
+///   `overload`/`symbol-overload`, or such an attribute of any sentence names it (a unit law's
+///   unit, an overload's members): the law equates its terms with others.
+///
+/// A function generator, `function{}()` listed in a no-junk sentence, is never free: its terms
+/// are values of its equations, not elements it builds. A sort injection declares no
+/// `constructor{}()` and is not free.
+fn free_generators<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> BTreeSet<&'m str> {
+    const LAWS: [&str; 6] = [
+        "assoc",
+        "comm",
+        "idem",
+        "unit",
+        "overload",
+        "symbol-overload",
+    ];
+    let mut tied: BTreeSet<&str> = BTreeSet::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let attributes = match sentence {
+                Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } => {
+                    if !has_attribute(attributes, "simplification")
+                        && errata::matching_in(errata_declarations, sentence).is_none()
+                        && let Some((left, right)) = equation_sides(pattern)
+                    {
+                        tied.extend([left, right].into_iter().filter_map(side_head));
+                    }
+                    attributes
+                }
+                Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } => {
+                    if LAWS.iter().any(|law| has_attribute(attributes, law)) {
+                        tied.insert(symbol.name.as_str());
+                    }
+                    attributes
+                }
+                _ => continue,
+            };
+            for law in LAWS {
+                if let Some(named) = attribute(attributes, law) {
+                    tied.extend(
+                        applied_symbols(named)
+                            .into_iter()
+                            .filter(|name| *name != law),
+                    );
+                }
+            }
+        }
+    }
+    declarations
+        .iter()
+        .filter(|(name, declared)| {
+            has_attribute(declared.attributes, "constructor")
+                && !has_attribute(declared.attributes, "function")
+                && !tied.contains(*name)
+        })
+        .map(|(&name, _)| name)
+        .collect()
+}
+
+/// The two sides of an equation axiom, in the forms KRS's `tiedBy` reads: an `\equals` at the
+/// top, under an `\implies` premise whatever the premise, as the first operand of an `\and` (an
+/// ensures beside it), and through a top-level `\forall` prefix.
+fn equation_sides(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
+    match pattern {
+        Pattern::Equals { left, right, .. } => Some((left, right)),
+        Pattern::Implies { right, .. } => match right.as_ref() {
+            Pattern::Implies { .. } | Pattern::Forall { .. } => None,
+            body => equation_sides(body),
+        },
+        Pattern::Forall { body, .. } => equation_sides(body),
+        Pattern::And { arguments, .. } => match arguments.first() {
+            Some(first @ Pattern::Equals { .. }) => equation_sides(first),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A side of an equation with its `\top` conjuncts set aside (`\and(x, \top)`, as kompile writes
+/// a right side): the one operand left.
+fn without_top(side: &Pattern) -> &Pattern {
+    match side {
+        Pattern::And { arguments, .. } => {
+            let mut rest = arguments
+                .iter()
+                .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+            match (rest.next(), rest.next()) {
+                (Some(one), None) => without_top(one),
+                _ => side,
+            }
+        }
+        _ => side,
+    }
+}
+
+/// The head of an equation's side, read up to its `\top` conjuncts ([`without_top`]).
+fn side_head(side: &Pattern) -> Option<&str> {
+    match without_top(side) {
+        Pattern::Application { symbol, .. } | Pattern::AssociativeApplication { symbol, .. } => {
+            Some(symbol.name.as_str())
+        }
+        _ => None,
+    }
+}
+
+/// The symbols `axiom` counts as applying toward a no-junk bound ([`no_junk_bound_sentences`],
+/// NJONE-4 (C)): every application in it, except the head `f` of the left side of an equation
+/// `f(t1, .., tn) = R` (`\equals` at the top, or kompile's `\implies(P, \equals(f(X1, .., Xn),
+/// R))`, an ensures beside it in an `\and`) each of whose arguments is built only from free
+/// generators and element variables at every depth ([`free_built`]). In kompile's shape an
+/// argument `Xi` is the pattern of its membership `\in(Xi, Pi)` among the premise's conjuncts,
+/// each such pattern of it; an `Xi` with none is a variable. The premise, the arguments and the
+/// right side still count, so a recursive application of `f` in them counts `f`.
+fn counted_applications<'p>(axiom: &'p Pattern, free: &BTreeSet<&str>) -> BTreeSet<&'p str> {
+    let (premise, equation) = match axiom {
+        Pattern::Implies { left, right, .. } => (Some(left.as_ref()), right.as_ref()),
+        other => (None, other),
+    };
+    let (equals, ensures) = match equation {
+        Pattern::And { arguments, .. } => match arguments.split_first() {
+            Some((first @ Pattern::Equals { .. }, rest)) => (first, rest),
+            _ => return applied_symbols(axiom),
+        },
+        other => (other, &[][..]),
+    };
+    let Pattern::Equals { left, right, .. } = equals else {
+        return applied_symbols(axiom);
+    };
+    let Pattern::Application { arguments, .. } = left.as_ref() else {
+        return applied_symbols(axiom);
+    };
+    let mut memberships: Vec<(&Variable, &Pattern)> = Vec::new();
+    if let Some(premise) = premise {
+        let mut pending = vec![premise];
+        while let Some(conjunct) = pending.pop() {
+            match conjunct {
+                Pattern::And { arguments, .. } => pending.extend(arguments),
+                Pattern::In { left, right, .. } => {
+                    if let Pattern::Variable(variable) = left.as_ref() {
+                        memberships.push((variable, right));
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let defined = arguments.iter().all(|argument| match argument {
+        Pattern::Variable(variable) => {
+            variable.kind == VariableKind::Element
+                && memberships
+                    .iter()
+                    .filter(|(member, _)| *member == variable)
+                    .all(|(_, pattern)| free_built(pattern, free))
+        }
+        other => free_built(other, free),
+    });
+    if !defined {
+        return applied_symbols(axiom);
+    }
+    premise
+        .into_iter()
+        .chain(arguments)
+        .chain([right.as_ref()])
+        .chain(ensures)
+        .flat_map(applied_symbols)
+        .collect()
+}
+
+/// Whether `pattern` is built only from free generators' applications and element variables at
+/// every depth ([`free_generators`]).
+fn free_built(pattern: &Pattern, free: &BTreeSet<&str>) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+        Pattern::Application { symbol, arguments } => {
+            free.contains(symbol.name.as_str())
+                && arguments.iter().all(|argument| free_built(argument, free))
+        }
+        _ => false,
+    }
 }
 
 /// The no-junk sentences beside a written subsort pair whose injection they do not list
