@@ -13,6 +13,7 @@ mod float_text;
 mod form_rewrites;
 pub mod fuzz;
 mod kompiled_start;
+mod kore_sections;
 mod lexical_census;
 mod llvm_end;
 mod nomodel_term;
@@ -1480,6 +1481,19 @@ pub fn hook_parts_native(hook: String) -> Option<NativeHookParts> {
 #[napi]
 pub fn kore_lexical_census_native(text: String) -> Result<String> {
     lexical_census::census(&text).map_err(napi_error)
+}
+
+/// The section headers of the K file at `path`, as JSON: its path, git blob id and headers
+/// (`kore_sections::of_file`).
+#[napi]
+pub fn kore_sections_native(path: String) -> Result<String> {
+    kore_sections::of_file(&path).map_err(napi_error)
+}
+
+/// The section headers of the K text `text`, named `path`, as JSON (`kore_sections::of_text`).
+#[napi]
+pub fn kore_sections_of_text_native(path: String, text: String) -> Result<String> {
+    kore_sections::of_text(&path, &text).map_err(napi_error)
 }
 
 /// A sentence k-rust-kore's errata matcher (`kore::errata::matching`) names.
