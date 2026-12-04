@@ -16,7 +16,7 @@
 #   rest (an application at a term written with it has no stated value).
 #   The strict end. The text does not choose, and the readings give different ends: the end is open on
 #   kk:t790-hook-constant-recognition, and by the count paragraph below on
-#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional.
+#   kk:t397-functional-attribute-alone, kk:t400-ctor-functional and kk:t493-injective-attribute-alone.
 #   The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
 #   parameter hook-constant-recognition). LblJSONnull is null, so the text's JSON is the unextended sort and
 #   every term is read as at c1530: each of the three applications is one string no sentence names (t475,
@@ -38,11 +38,18 @@
 #   renamed null among them) carries functional{}(). Under t397's functional-axiom (parameter
 #   functional-attribute-meaning) the attribute states c's one value, so the end parts only where both
 #   points take their non-default readings, and each moves the end at some assignment of the other (the
-#   open-set test of native/controls/c126-kdefaults-t397-functional-value). Here the end is already open on
-#   kk:t790-hook-constant-recognition, so t397 and t400 join the open set by the same test: at that point's
-#   decided reading by-id the step reaches c(v1, v2, v3), and the pair parts the finals there under
-#   stated-laws-only and at-least-one. The strict end is open on kk:t790-hook-constant-recognition,
-#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional; under the registry's decided defaults,
+#   open-set test of native/controls/c126-kdefaults-t397-functional-value). c also carries injective{}()
+#   without function{}(), so it is in kk:t493-injective-attribute-alone's scope (its (9)): t493's
+#   unique-output states the functional pattern for c (its (6); introduction-to-matching-logic.tex:960-964),
+#   whose at-most half is c's at-most part, and t493's other readings state an injectivity or nothing, and
+#   no value count, so the pair stands under them. (The count is c's: the sort injections inside j2s's
+#   arguments are no final and carry no injective{}().) Here the end is already open on
+#   kk:t790-hook-constant-recognition, so t397, t400 and t493 join the open set by the same test: at that
+#   point's decided reading by-id the step reaches c(v1, v2, v3), and the pair parts the finals there under
+#   stated-laws-only, at-least-one and a reading of t493 other than unique-output. The strict end is open
+#   on kk:t790-hook-constant-recognition and on {t397, t400, t493}: the at-most part of c stands under
+#   t397's functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8 with
+#   KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here); under the registry's decided defaults,
 #   by-id, functional-axiom and one-value (parameter constructor-term-value-count), the end is the
 #   [default_end] below.
 #   What this control tells. t790-by-kywd-taken-json and t790-rest-taken-json read LblJSONnull as no

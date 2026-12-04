@@ -76,15 +76,21 @@
 #   the same way: one-value states the one value, at-least-one does not. So each point moves the end at
 #   some assignment of the other (the open-set test of
 #   native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
-#   non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
-#   kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value, the
+#   non-default readings. r also carries injective{}() without function{}(), so it is in
+#   kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the functional
+#   pattern for r (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is r's
+#   at-most part, and t493's other readings state an injectivity or nothing, and no value count, so the
+#   pair stands under them. So the strict end is open on {t397, t400, t493}: the at-most part of r stands
+#   under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8
+#   with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). Under the registry's
+#   decided defaults, functional-axiom and one-value, the
 #   end is the [default_end] below. (An earlier reading here held that functional{}() beside a written
 #   one-value axiom is not t397's point; that holds under one-value only, where the written axiom bounds
 #   the count, and not under at-least-one.) This paragraph is the same in every control T400K2 opens on
 #   both points.
-#   Here the end is already open on another point, so t397 and t400 join the open set by the same test:
-#   at that point's decided reading the step reaches the right-side terms above, and the pair parts the
-#   finals there under stated-laws-only and at-least-one.
+#   Here the end is already open on another point, so t397, t400 and t493 join the open set by the same
+#   test: at that point's decided reading the step reaches the right-side terms above, and the pair parts
+#   the finals there under stated-laws-only, at-least-one and a reading of t493 other than unique-output.
 
 [inputs]
 DEF = { "$file" = "c1985-kdcollset2-t38-cell-set-pattern.kore" }

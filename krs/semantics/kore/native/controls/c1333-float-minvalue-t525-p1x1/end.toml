@@ -47,10 +47,15 @@ constructor that kk:t400-ctor-functional's test selects is open on its count). T
 holds. Under at-least-one and stated-laws-only together, d's one-value axiom keeps its at-least part
 alone and no other sentence bounds d: it may denote two elements v1 and v2, and go's step by (2), which
 writes d, reaches v1 alone in one model and both in another (as at
-native/controls/c57-h3-keq-literals-apart), so no pattern list gives the finals in every model. The two
-points part the end only together (a8's ruling, 2026-12-01), so the strict end is open on
-kk:t397-functional-attribute-alone and kk:t400-ctor-functional as well. The count is asked at the end,
-where d is final (C1).
+native/controls/c57-h3-keq-literals-apart), so no pattern list gives the finals in every model. d also
+carries injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope (its
+(9)): t493's unique-output states the functional pattern for d (its (6);
+introduction-to-matching-logic.tex:960-964), whose at-most half is that at-most part, and t493's other
+readings state an injectivity or nothing, and no value count, so the two-element model stands under
+them. The three points part the end only together, so the strict end is open on {t397, t400, t493} as
+well: the at-most part of d stands under t397's functional-axiom, t400's one-value, or t493's
+unique-output (the functional pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400}
+is superseded here). The count is asked at the end, where d is final (C1).
 In default mode the registry decides no-value, and the end is {Lbld{}()}, the [default_end] below:
 kore.k's rule t525-min-no-positive-datum-no-value (native/kore.k, fMinTk, FLOATMIN11) gives it at
 p1x1 under fField's format ticket, which says only that the host is not asked. Before FLOATMIN11
@@ -73,7 +78,7 @@ until SCHEMA next changes; then the strict end becomes {c(mv(1, 1)), d}, beside 
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t525-float-bounds-no-positive-datum"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t525-float-bounds-no-positive-datum", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lbld{}()']
