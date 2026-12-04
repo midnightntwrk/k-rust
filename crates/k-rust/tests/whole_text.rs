@@ -3969,3 +3969,32 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
         );
     }
 }
+
+/// A map binding one key twice is the application of its concatenation symbol to two maps that
+/// share the key, which MAP.concat's hook gives no value (kk:t36-map-concat, settled); where a
+/// written sentence states that concatenation exactly one element at every argument, no subset
+/// of the carrier is both, and the text has no model in either mode
+/// (kk:t836-written-facts-no-denotation (c), its hook form; control c4257). The cause: c62, the
+/// same text without the written sentence, keeps its run's empty finals.
+///
+/// The entries are not pinned here: the contradicted claim answers by `claim_reason`, which names
+/// kk:t190-eq-ens-total for every `total` record, while c4257's end names t836 alone (the one
+/// value is a written sentence, not a `total` declaration). Which fact gave the one value is not
+/// carried on the record yet.
+#[test]
+fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
+    let written = control("c4257-h2none6-t36-map-concat-shared-written-one-value");
+    let unwritten = control("c62-c1-map-concat-shared");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&written, mode).answer;
+        assert!(
+            matches!(answer, DirectAnswer::NoModel { .. }),
+            "c4257 in {mode:?}: {answer:?}"
+        );
+        let answer = record(&unwritten, mode).answer;
+        assert!(
+            matches!(&answer, DirectAnswer::Finals(finals) if finals.is_empty()),
+            "c62 in {mode:?}: {answer:?}"
+        );
+    }
+}
