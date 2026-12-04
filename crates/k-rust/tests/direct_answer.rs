@@ -5676,3 +5676,69 @@ endmodule []
 "#;
 const C5197_MODULE: &str = "C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL";
 const C5197_START: &str = "Lblcheck{}(inj{SortB{}, SortT{}} (Lblb{}()))";
+
+/// KRS's LAWGUARD2 control c5200: the written equations `d() = P(a())` and `d() = c()` make
+/// `P(a())` and `c()` one element in every model, while every reading of
+/// kk:t396-ctor-attribute-alone states `P` apart from `c` (neither heads an equation's left
+/// side), so the theory has no model under any reading: the end is nomodel {t396, t836}, strict
+/// and default alike. The start `check(c())` meets the rule `check(P(a())) => found` only through
+/// the tie through the third head `d`; a run that reads no equation answers `{check(c())}`, a
+/// value where the end has no model. krust answers no value: in both modes the load refuses
+/// sentence 15, the bare `\equals` axiom `d() = P(a())` with no attribute and no `\implies`, as a
+/// theory sentence it neither runs nor reads (KK-KRUST-L3-AXIOM, krust-theory-sentence-unread),
+/// taking no reading. A sound refusal, a precision gap; the pin moves when the load reads either
+/// equation, and the answer must then be the end's nomodel set (or a sound refusal), never the
+/// start's finals.
+#[test]
+fn lawguard2_a_tie_through_a_third_head_is_refused_at_the_load() {
+    let (strict, default) = strict_and_default(C5200_TEXT, C5200_MODULE, C5200_START);
+    for (mode, record) in [("strict", &strict), ("default", &default)] {
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::AXIOM, "c5200 {mode}: {cause}");
+                assert!(
+                    cause.contains("the axiom at sentence 15 of module ")
+                        && cause.contains("krust-theory-sentence-unread"),
+                    "c5200 {mode}: {cause}"
+                );
+            }
+            other => panic!("c5200 {mode}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "c5200 {mode}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// c5200-lawguard2-closure-third-head-rewrite-lhs-step's text, verbatim (KRS, branch
+/// kdlawguard2).
+const C5200_TEXT: &str = r#"[]
+module C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol LblP{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblP{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // d is P(a), and d is c: d heads both left sides, P and c neither
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), LblP{}(Lbla{}())) []
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lblc{}()) []
+  // r: check(P(a)) => found; its left side's P-term is c's element through d
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(LblP{}(Lbla{}())), Lblfound{}()) []
+endmodule []
+"#;
+const C5200_MODULE: &str = "C5200-LAWGUARD2-CLOSURE-THIRD-HEAD-REWRITE-LHS-STEP";
+const C5200_START: &str = "Lblcheck{}(Lblc{}())";
