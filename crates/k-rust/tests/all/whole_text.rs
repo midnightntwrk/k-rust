@@ -2222,7 +2222,9 @@ endmodule []
 ///   run answers r(b);
 /// - the start applies f(c) (r(f(c()))): found before the run, refused (Default at the count,
 ///   Strict at the points the bound rests on);
-/// - a written \not(\and(f(c), a())): a sentence demands it, found before the run and refused;
+/// - a written \not(\and(f(c), a())): a sentence demands it, found before the run; the sentence,
+///   carrying constructor{}() at a ground argument, is read by no reader as what it states, so
+///   `constructor-axiom-unread` refuses first in both modes (NJUNREAD);
 /// - go => r(f(c())): nothing is found before the run; the run reaches r(f(c())), f(c) left
 ///   unevaluated, and refuses there, naming the same form.
 #[test]
@@ -2314,12 +2316,25 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblf ")),
         "{bounds:?}"
     );
-    refused(
-        "a written apartness",
-        &apart,
-        "which a sentence demands a value of",
-        true,
-    );
+    // The apartness is at a ground argument, a shape no reader reads as what it states (NJUNREAD):
+    // the reading-free `constructor-axiom-unread` refusal names it first in both modes, over the
+    // bound, which still finds the demand (above).
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&apart, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(
+                    ticket,
+                    tickets::UNREAD_CONSTRUCTOR_AXIOM,
+                    "{mode:?}: {cause}"
+                );
+                assert!(
+                    cause.contains("(constructor-axiom-unread)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("a written apartness {mode:?}: {other:?}"),
+        }
+    }
     let reached = inputs("", "Lblr{}(Lblf{}(Lblc{}()))", "Lblgo{}()");
     assert!(
         no_junk_bounds(&reached).is_empty(),
@@ -3521,6 +3536,76 @@ fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_mo
     );
 }
 
+/// b's declaration as a constructor, and its one-value sentence.
+const B_CONSTRUCTOR_DECLARED: &str = r"  symbol Lblb{}() : SortT{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []";
+
+/// NJMIXED (a8's ruling (1) of 2026-12-05): c5080's text with c a constructor, written one value,
+/// and T's no-junk sentence listing inj{A,T} and b, c unlisted and not written apart from b.
+/// t401's convention holds c apart from inj{A,T}'s image; where b is a constructor,
+/// kk:t396-ctor-attribute-alone parts c from b under every reading where no sentence equates
+/// their terms, and then c's element is a generator's and none's: no model, which krust does not
+/// decide (it reads no t396 apartness at the no-junk sentence). Where b carries no attribute
+/// t396 states nothing of b ((6)), and with a second `sortInjection{}()` symbol which injection
+/// the convention names is kk:t841-several-sort-injections's matter; either way the run's `{done}`
+/// is not shown to hold in every model. Each refuses in both modes
+/// ([`UndecidedForm::NoJunkUnlistedConstructor`]); before NJMIXED each gave the run's finals
+/// (the measured broad form, a generator without `constructor{}()` beside it).
+#[test]
+fn an_unlisted_constructor_beside_an_injection_and_another_generator_refuses() {
+    let several = format!("{B_CONSTRUCTOR_DECLARED}\n{SECOND_INJECTION}");
+    for (name, extra) in [
+        ("one injection, b a constructor", B_CONSTRUCTOR_DECLARED),
+        ("one injection, b no constructor", B_DECLARED),
+        ("two injections, b a constructor", several.as_str()),
+    ] {
+        refuses_inputs(
+            name,
+            &onto_one_injection(ONTO_B_AND_INJECTION, r"constructor{}()", extra),
+            UndecidedForm::NoJunkUnlistedConstructor,
+            tickets::NOJUNK_COUNT,
+        );
+    }
+}
+
+/// NJMIXED's contrasts. The complete listing (c, b and inj{A,T}) leaves no symbol unlisted: no
+/// refusing sentence is found, and the default run keeps its finals (the strict run stops at its
+/// own step, go's and done's `functional{}()`). c a constructor written apart from b is the decided no model of
+/// [`a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model`] (t401's
+/// convention and the written sentence part c from every generator), which the refusal does not
+/// shadow: `nomodel {t401, t836}` in both modes.
+#[test]
+fn an_unlisted_constructor_contrasts_complete_listing_and_decided_apartness() {
+    let listed = format!(r"Lblc{{}}(), {ONTO_B_AND_INJECTION}");
+    let complete = onto_one_injection(&listed, r"constructor{}()", B_CONSTRUCTOR_DECLARED);
+    let refused: Vec<UndecidedSentence> = found(&complete.0, &complete.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "complete listing: {refused:?}");
+    let answer = record(&complete, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "complete listing Default: {answer:?}"
+    );
+    // The strict run stops at its own step (go's and done's `functional{}()` beside
+    // `constructor{}()`), not at the no-junk count.
+    let answer = record(&complete, ReadingModeArg::Strict).answer;
+    assert!(
+        !matches!(&answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::NOJUNK_COUNT),
+        "complete listing Strict: {answer:?}"
+    );
+    let apart = format!(
+        "{B_CONSTRUCTOR_DECLARED}\n  axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblc{{}}(), Lblb{{}}())) []"
+    );
+    answers_no_model(
+        "c a constructor written apart from b",
+        &onto_one_injection(ONTO_B_AND_INJECTION, r"constructor{}()", &apart),
+        UndecidedForm::NoJunkInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
+    );
+}
+
 /// The contrasts, each differing from c5080 only in the cause: the no-junk sentence also lists c,
 /// so c's element is c's own generator's; or c is declared `function{}()`, which takes it out of
 /// t401's scope test, so its element may be inj{A,T}'s. Either has a model, and the run's finals
@@ -3594,7 +3679,9 @@ fn answers_no_model_of_count_and_injection(
 /// membership alone, t401 named beside it as the entry supplying the apartness, t836 (6i)), t400
 /// recorded and not named (T400UNNAME's ends): default `nomodel{t401, t836}` recording
 /// one-value, strict open on t400. The cause: without the whole-text step the run gives finals
-/// {done}.
+/// {done}. NJMIXED: c5101 with c a constructor answers the same in both modes: the decided no
+/// model is left to this form, and the unlisted-constructor refusal does not answer first in the
+/// strict run open on t400.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
     answers_no_model_of_count_and_injection(
@@ -3602,6 +3689,10 @@ fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_
             ("c5101", onto_one_injection_unvalued("", "")),
             ("c5102", onto_one_injection_unvalued(r"functional{}()", "")),
             ("c5103", onto_one_injection_unvalued(r"total{}()", "")),
+            (
+                "c5101 with c a constructor",
+                onto_one_injection_unvalued(r"constructor{}()", ""),
+            ),
         ],
         UndecidedForm::NoJunkInjectionApart,
         &[T836],
@@ -10891,6 +10982,12 @@ fn f2_examples_hold_no_non_left_linear_sentence() {
 /// module, kompile's main module, loads: how many, and the `equation-non-left-linear` sentences
 /// found in them.
 fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
+    form_hits(roots, UndecidedForm::EquationNonLeftLinear)
+}
+
+/// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
+/// module, kompile's main module, loads: how many, and the sentences of `form` found in them.
+fn form_hits(roots: &[PathBuf], form: UndecidedForm) -> (usize, Vec<String>) {
     let mut documents = Vec::new();
     for root in roots {
         for entry in fs::read_dir(root).unwrap().flatten() {
@@ -10926,11 +11023,186 @@ fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
         hits.extend(
             undecided_sentences(&parsed, &module, &loaded)
                 .into_iter()
-                .filter(|found| found.form == UndecidedForm::EquationNonLeftLinear)
+                .filter(|found| found.form == form)
                 .map(|found| format!("{}: {}", document.display(), found.sentence)),
         );
     }
     (scanned, hits)
+}
+
+/// NJUNREAD: kompile's constructor-attributed sentences (no-junk, with `\top` at a sort with
+/// domain values; no-confusion; injectivity) are each read, so no kompiled text of k2lean's
+/// fixtures holds a `constructor-axiom-unread` sentence.
+#[test]
+fn kompiled_fixtures_hold_no_unread_constructor_axiom() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::ConstructorAxiomUnread);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
+}
+
+/// NJUNREAD (PROBEC3): native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel,
+/// `\or(a, \exists X. f(X, X))` carrying `constructor{}()`, whose end is
+/// nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}. The load sets the
+/// axiom aside and no reader read it (no `\bottom`), so the run's finals {a} were given in both
+/// modes. Now refused in both modes (`constructor-axiom-unread`); a precision answer, the no
+/// model, is a later lane's.
+#[test]
+fn an_unread_constructor_axiom_refuses_c5326() {
+    refuses_inputs(
+        "c5326",
+        &control("c5326-probec3-nojunk-diagonal-generator-nomodel"),
+        UndecidedForm::ConstructorAxiomUnread,
+        tickets::UNREAD_CONSTRUCTOR_AXIOM,
+    );
+}
+
+/// NJUNREAD: c5326's text with the no-junk sentence's `\bottom` written, `n` given as `operand`.
+fn diagonal_text(operand: &str) -> (String, String, String) {
+    let text = format!(
+        r"[]
+module M
+  sort SortS{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblf{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblf{{}}(K0:SortS{{}}, K1:SortS{{}}))) []
+  axiom{{}} \or{{SortS{{}}}} (Lbla{{}}(), {operand}, \bottom{{SortS{{}}}}()) [constructor{{}}()]
+endmodule []
+"
+    );
+    (text, "Lbla{}()".to_owned(), "M".to_owned())
+}
+
+/// NJUNREAD step 2: a no-junk operand lists its head's whole image only where the head's
+/// arguments are distinct variables its own `\exists` binders bind, each once. `\exists X.
+/// f(X, X)` covers f's diagonal alone, so with `\bottom` written the sentence is not read as
+/// listing f, and refuses (`constructor-axiom-unread`) in both modes; so do an operand with a
+/// free argument and one with a binder no argument uses. The contrast `\exists X. \exists Y.
+/// f(X, Y)` is read as before: no unread sentence, and the run's finals stand.
+#[test]
+fn a_no_junk_operand_lists_a_generator_only_at_distinct_bound_variables() {
+    for (name, operand) in [
+        (
+            "diagonal",
+            r"\exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{}, X:SortS{}))",
+        ),
+        (
+            "free",
+            r"\exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{}, Y:SortS{}))",
+        ),
+        (
+            "unused binder",
+            r"\exists{SortS{}} (Z:SortS{}, \exists{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, Lblf{}(X:SortS{}, Y:SortS{}))))",
+        ),
+    ] {
+        refuses_inputs(
+            name,
+            &diagonal_text(operand),
+            UndecidedForm::ConstructorAxiomUnread,
+            tickets::UNREAD_CONSTRUCTOR_AXIOM,
+        );
+    }
+    let inputs = diagonal_text(
+        r"\exists{SortS{}} (X:SortS{}, \exists{SortS{}} (Y:SortS{}, Lblf{}(X:SortS{}, Y:SortS{})))",
+    );
+    let unread: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| found.form == UndecidedForm::ConstructorAxiomUnread)
+        .collect();
+    assert!(unread.is_empty(), "{unread:?}");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&inputs, mode).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{mode:?}: {answer:?}"
+        );
+    }
+}
+
+/// NJUNREAD step 1: each other constructor-attributed shape the load sets aside, read or
+/// refused. Read: a no-junk sentence with `\top` (it holds in every model), a no-confusion
+/// sentence at distinct variables, an injectivity sentence, a `\not(\ceil(..))` (the no-value
+/// form's). Refused in both modes (or decided false): a lone `\bottom`, a `\not` of one symbol's
+/// two applications, a `\not` at a ground argument, an `\implies` of no injectivity shape.
+#[test]
+fn each_set_aside_constructor_shape_is_read_or_refused() {
+    let text = |axiom: &str| {
+        (
+            format!(
+                r"[]
+module M
+  sort SortS{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblb{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblf{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblb{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblf{{}}(K0:SortS{{}}))) []
+  {axiom}
+endmodule []
+"
+            ),
+            "Lbla{}()".to_owned(),
+            "M".to_owned(),
+        )
+    };
+    for (name, axiom) in [
+        (
+            "top",
+            r"axiom{} \or{SortS{}} (\top{SortS{}}(), Lbla{}(), \bottom{SortS{}}()) [constructor{}()]",
+        ),
+        (
+            "apart",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(X0:SortS{}), Lbla{}())) [constructor{}()]",
+        ),
+        (
+            "injectivity",
+            r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblf{}(X0:SortS{}), Lblf{}(Y0:SortS{})), Lblf{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}))) [constructor{}()]",
+        ),
+        (
+            "no value",
+            r"axiom{} \not{SortS{}} (\ceil{SortS{}, SortS{}} (Lblb{}())) [constructor{}()]",
+        ),
+    ] {
+        let inputs = text(axiom);
+        let unread: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form == UndecidedForm::ConstructorAxiomUnread)
+            .collect();
+        assert!(unread.is_empty(), "{name}: {unread:?}");
+    }
+    for (name, axiom) in [
+        ("bottom", r"axiom{} \bottom{SortS{}}() [constructor{}()]"),
+        (
+            "apart of one symbol",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(X0:SortS{}), Lblf{}(Y0:SortS{}))) [constructor{}()]",
+        ),
+        (
+            "apart at a ground argument",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(Lbla{}()), Lblb{}())) [constructor{}()]",
+        ),
+        (
+            "implies",
+            r"axiom{} \implies{SortS{}} (Lbla{}(), Lblb{}()) [constructor{}()]",
+        ),
+    ] {
+        let inputs = text(axiom);
+        let unread = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .any(|found| found.form == UndecidedForm::ConstructorAxiomUnread);
+        assert!(unread, "{name}");
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                matches!(
+                    answer,
+                    DirectAnswer::Unsupported { .. } | DirectAnswer::NoModel { .. }
+                ),
+                "{name} in {mode:?}: {answer:?}"
+            );
+        }
+    }
 }
 
 /// a8's ruling 3 of 2026-12-05 (OVLTOP-4d): the spellings of a sentence giving a term no value

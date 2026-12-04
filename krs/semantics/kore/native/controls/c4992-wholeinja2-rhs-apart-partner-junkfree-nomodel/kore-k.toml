@@ -39,6 +39,16 @@
 #   apart from c, a constructor outside every family that heads no equation. That way's apartness is
 #   t407's pick, not a written sentence. KCore's ruling of 2026-12-04 names the default end {t396,
 #   t836}; whether this way also names kk:t407-overload-uncovered is not ruled.
+#   The records (KCore's RANK rule). The first way needs c's at-most part beside t396's no junk: under
+#   t400's at-least-one and t397's stated-laws-only, SortR = {x, y} = c's set, g = {x} and
+#   q(inj(v)) = p(v) = {y} keep :25, :27 and every at-least part, and only t407's pick then leaves no
+#   model. The second way needs no count of c (p(v) lies in c's set whatever its size) but needs t407's
+#   overload-equal. So the routes of top rank to the no model are {t396, t400}, {t396, t397} and
+#   {t396, t407}, pairwise incomparable, and the default end records constructors-unless-equated,
+#   one-value (constructor-term-value-count), functional-axiom (functional-attribute-meaning, c declaring
+#   functional{}()) and overload-equal (overload-uncovered-arguments). t400 and t397 supply a count and
+#   are recorded, not named (as at native/controls/c5401-t396nj2-nojunk-fn-diseq-functional-nomodel);
+#   t407's naming stays as KCore left it.
 #   The strict end. Under t396's readings whose statement holds no no-junk sentence (stated-laws-only,
 #   no-confusion) no sentence confines SortR, and SortR may hold elements besides c's: take g's element and
 #   p(v)'s, p(w)'s apart from it, q at uncovered arguments a further element apart from g; every written
@@ -46,7 +56,11 @@
 #   and t407's overload-equal, which holds p's terms apart from c, holds as well. s applies to the start
 #   and w is final (no rewrite axiom applies to w; kk:t06-final-configuration): {w}. So t396 moves the
 #   end, and the strict end is open on it; t836's clause (i) states no no model there, having no no-junk
-#   sentence to read.
+#   sentence to read. With t396 at its default, t400's at-least-one, t397's stated-laws-only and t407's
+#   overload-equal-covered-only together keep the model of the records above (q(inj(w)) = p(w) = {y},
+#   q elsewhere {y}), and w is final: {w}; no two of the three move the end, the third's way still
+#   standing. So {t397, t400, t407} is a route of top rank too, and the strict end is open on t396, t397,
+#   t400 and t407.
 #   How kore.k reads it. q is in no sentence but :27 and its apart sentence (:25), and p in none but :27
 #   and its one-value sentence, so form A's alone tests pass at both. g carries no constructor{}(), so
 #   t407's outside reading does not part p from g ([t407-overload-equal-outside] asks the outside symbol

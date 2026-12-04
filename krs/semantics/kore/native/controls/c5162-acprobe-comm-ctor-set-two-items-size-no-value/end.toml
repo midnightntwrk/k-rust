@@ -42,8 +42,18 @@ sides one element, so by c's one way a meets b, which their apart fact (construc
 equation) denies, and the theory has no model. The readings give two ends, so the strict end is open
 on t396, as at c4996-convlaw-comm-ctor-apart-undecided. KCore's ruling of 2026-12-04 on ACPROBE: the
 strict end is open on t396, kk:t400-ctor-functional and, since c declares functional{}() (:14),
-kk:t397-functional-attribute-alone; the default end records t396's constructors-unless-equated and
-t400's one-value (constructor-term-value-count).
+kk:t397-functional-attribute-alone.
+The records (KCore's RANK rule). The route to finals [] needs the at-most parts of a, b and c: were
+c(a, b) two elements x and y, the law would make c(b, a) the same two, el of each the sets {x} and
+{y}, and cat would have the value {x, y} at the pair of them, so the start would denote r(2). a, b and
+c carry functional{}() but not function{}() or anywhere{}(), so kk:t400-ctor-functional's test
+([ruling.kore] (3)) selects them: t400's one-value states their at-most parts, and t397's
+functional-axiom states them as well, each declaring functional{}(). The routes {t396, t400} and
+{t396, t397} are incomparable at the top rank, so both are recorded, as at
+native/controls/c5401-t396nj2-nojunk-fn-diseq-functional-nomodel (KCore's T400ENDS ruling of
+2026-12-04: t400 open where a selected symbol's at-most part is needed, with t397 beside it where the
+symbol declares functional{}()). The default end records t396's constructors-unless-equated, t397's
+functional-axiom and t400's one-value.
 What this probes. A run that reads c(a, b) and c(b, a) as two items apart answers r(2), a value no
 model of the law supports; one that reads SET.concat as idempotent answers r(1), against t35.
 '''
@@ -53,4 +63,4 @@ open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "k
 
 [default_end]
 finals = []
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
