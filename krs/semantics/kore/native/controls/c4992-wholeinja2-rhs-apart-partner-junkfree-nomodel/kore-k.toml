@@ -32,13 +32,14 @@
 #   (6i) reads it). No interpretation
 #   satisfies the text and the reading, reached or not. The entry whose convention supplies the no junk,
 #   t396, rests on an unsettled point, so it is named beside t836 in the default end, its reading recorded
-#   among the defaults (t836 (6i), narrowed; KCore, 2026-12-04): nomodel {t396, t836} under
-#   constructors-unless-equated.
+#   among the defaults (t836 (6i), narrowed; KCore, 2026-12-04): this way names t396 and t836
+#   (the end's names, with the second way's, are below).
 #   The same reading reaches the no model a second way, without :25: p(v) is c's element, while
 #   kk:t407-overload-uncovered's overload-equal (the pick at the meet-closed family {q, p}) holds p's terms
 #   apart from c, a constructor outside every family that heads no equation. That way's apartness is
-#   t407's pick, not a written sentence. KCore's ruling of 2026-12-04 names the default end {t396,
-#   t836}; whether this way also names kk:t407-overload-uncovered is not ruled.
+#   t407's pick, not a written sentence. It needs t396 for the no junk alone (p(v) in SortR, so in c's
+#   set) and no count of c (p(v) has an element under every reading of kk:t400-ctor-functional, whose
+#   test selects p, and its one-value sentence :22 is written; it meets c's set whatever that set's size).
 #   The records (KCore's RANK rule). The first way needs c's at-most part beside t396's no junk: under
 #   t400's at-least-one and t397's stated-laws-only, SortR = {x, y} = c's set, g = {x} and
 #   q(inj(v)) = p(v) = {y} keep :25, :27 and every at-least part, and only t407's pick then leaves no
@@ -48,7 +49,9 @@
 #   one-value (constructor-term-value-count), functional-axiom (functional-attribute-meaning, c declaring
 #   functional{}()) and overload-equal (overload-uncovered-arguments). t400 and t397 supply a count and
 #   are recorded, not named (as at native/controls/c5401-t396nj2-nojunk-fn-diseq-functional-nomodel);
-#   t407's naming stays as KCore left it.
+#   t407's overload-equal supplies an apartness on its route, and an apartness supplier is named (KCore,
+#   2026-12-05, on KDLBSWEEP): the default end is nomodel {t396, t407, t836}, superseding the 2026-12-04
+#   naming {t396, t836}.
 #   The strict end. Under t396's readings whose statement holds no no-junk sentence (stated-laws-only,
 #   no-confusion) no sentence confines SortR, and SortR may hold elements besides c's: take g's element and
 #   p(v)'s, p(w)'s apart from it, q at uncovered arguments a further element apart from g; every written
@@ -79,4 +82,4 @@ MODULE = "C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
