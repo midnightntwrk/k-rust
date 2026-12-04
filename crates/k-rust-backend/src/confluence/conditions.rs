@@ -916,6 +916,27 @@ fn implied_by_integers_flat(
     refuted_by_integers_flat(definition, &conjuncts)
 }
 
+/// Whether `predicate` is built of integer comparisons alone: a comparison the linear integer
+/// arithmetic reads ([`integer_comparison`]: an `Int` hook's comparison required true or false,
+/// or an `\equals` of two `Int` terms), or `\and`, `\or` or `\not` of such predicates. These are
+/// the integer atoms [`implied_by_integers`] can show implied; anything else it is not asked
+/// about by the conjunction simplifier.
+#[must_use]
+pub(crate) fn integer_atoms_only(definition: &BackendDefinition, predicate: &Predicate) -> bool {
+    match predicate {
+        Predicate::And(inner) | Predicate::Or(inner) => {
+            !inner.is_empty()
+                && inner
+                    .iter()
+                    .all(|inner| integer_atoms_only(definition, inner))
+        }
+        Predicate::Not(inner) if matches!(**inner, Predicate::And(_) | Predicate::Or(_)) => {
+            integer_atoms_only(definition, inner)
+        }
+        _ => integer_comparison(definition, predicate).is_some(),
+    }
+}
+
 /// Whether the integer readers alone refute `known`, predicates that hold on every instance
 /// considered, asking nothing, as [`implied_by_integers`] refutes its facts beside an
 /// obligation's negation: no instance satisfies every one of them. `\bottom` among them is
