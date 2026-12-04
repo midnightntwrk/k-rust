@@ -275,6 +275,18 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // symbol of these pins' definitions is Array's constructor, so its unset
                         // line is left out and the digests are the ones taken before the field.
                         | "array_constructor: false,"
+                        // `SymbolAttributes::total_with_function`, added later (NOMODELIDS: a
+                        // contradicted one value names the facts that state it). It is read from
+                        // the declared `function{}()` and `total{}()`, which the rendering shows,
+                        // so it restates them: both lines are left out and the digests are the
+                        // ones taken before the field. `ContradictedTotal::one_value`, added with
+                        // it, is new information, not a restatement: the pins T8, T9, T13 and
+                        // T16, whose results hold contradicted `total{}()` claims, were re-taken
+                        // once with it (each block `total_attribute: true`); with those blocks
+                        // left out each rendering hashes to the digest taken before the field,
+                        // so nothing else moved.
+                        | "total_with_function: false,"
+                        | "total_with_function: true,"
                 )
         })
         .collect::<Vec<_>>()
@@ -4744,7 +4756,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "89417764522668c59c9430bf71d33c75e9b451ee861ce9b116e71b43dcdf1bcd",
+        "29263ba1330c28b4123fe0c995ac6fe4499a7c6091aea380a9aa37966dbfe912",
     );
 }
 
@@ -4814,7 +4826,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "ac2e97b9153a77455fbf0020d2349a43a36bf933633c651b005d6d4a0250c483",
+        "2c481f21b592a32e4332426aa90e0ea672b0068ba2400aa68400aff41f84eb9e",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -5029,7 +5041,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "9b67fc639ac90aebdcecd7c7d3c1a11ab9c7380fabc7c2f5e1304e8295fdb981",
+        "88711a1ae84c09c3223c68bb494e0669d6bc027eb2c163430bef66d57cb1f805",
     );
 }
 
@@ -5158,7 +5170,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "2e9e21bc1c400dab9b151fa025c536a6a66e9e01d4f23a3f78725fbdeb77fccc",
+        "c48eb6bd4b53e5f67e8506900da929d1900d29365e8da1df4d1130ef823af644",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());

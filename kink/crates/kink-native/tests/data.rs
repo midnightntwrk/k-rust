@@ -910,6 +910,10 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// Then, over main e74b80614a: `selector_checked`, by MAINFIX-5 (a8 Q-M5): a projection's domain
 /// contract declines a withheld ceil claim, so a selector's definedness no longer rests on one;
 /// it decides from the projection's own equations and the host rows. The probes answer as before.
+/// Then, over main cf9db8eb49: `ceil_theory_instance`, by CONDAXTICKET-2 (`2c3776141a`): its
+/// selection's inline closure (no `requires`, no unbound right-side variable, a predicate right
+/// side) is replaced by `may_state_defined`, which now reads the same three clauses in the same
+/// order through `ceil_equation_unread`. The same ceil equations are offered; no meaning moves.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1224,7 +1228,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "61e529522f39afe14ef8098bf08eaf1492df86c6db58df75de26307983f393ef"
+                "9c6cc73e077a5aad9a0f447ed0f993bdb6d868f026c845a14fb2012627b5ba9d"
             ),
             (
                 "irreducible_application_is_defined",

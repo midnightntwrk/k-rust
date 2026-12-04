@@ -1433,6 +1433,12 @@ mod kink_tier {
     /// operands are `+0.0` and `-0.0`, list no mark and are not excluded by the list; before,
     /// each listed `signed-zero` and was `implementation-chosen-value`. The application stays
     /// unevaluated in their end, defined, reading nothing, in every mode.
+    /// BUILTINWV item 0 (k-rust `8d8aa795f6`) and T841 (`f9c85d2029`): `rootFloat` of `-4.0` is
+    /// a silence of the text with no reading (t819 (4)). krust withholds it, records nothing, and
+    /// holds the application as a final (`at_a_silence`). So `rt(-4)` lists no mark and is not
+    /// excluded by the list. Before, it listed `FLOAT.root` `outside-domain` and was
+    /// `implementation-chosen-value`. The list's exclusion is still exercised here, by
+    /// `Float2String`'s `float-spelling` below.
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1465,7 +1471,8 @@ mod kink_tier {
                 ("cond", 255, &[]),
                 ("eqn", 255, &[]),
                 ("req", 255, &[]),
-                ("rt", -4, &[("FLOAT.root", "outside-domain")]),
+                // BUILTINWV item 0 and T841: the root off its domain is a silence, withheld.
+                ("rt", -4, &[]),
                 ("keysOne", 1, &[]),
                 ("choiceOne", 1, &[]),
                 ("same", 1, &[]),
@@ -2023,23 +2030,69 @@ mod kink_tier {
     /// so `chr(55296)` records `kk:t802-string-surrogate-characters#scalar-values-only` where it
     /// recorded `kk:t712-chrchar-surrogate#no-value`: the same no value, a decided reading, the
     /// same `Stuck` end.
+    ///
+    /// Re-pin for k-rust T716REST (`d1aba887bb`, merged `ade53e8064`; a8's ruling 2026-12-04):
+    /// `least-first` is no pick any more. `rangemap-choice-which-key` is decided `rest`: in each
+    /// model `choice(M)` is one key `M` binds, and no sentence says which, so the least key was a
+    /// value the models choosing key 1 falsify. A default-mode run now takes the decided `rest`,
+    /// computes no key and holds `choice([0, 2) r|-> 0)` as written, recording `rest` beside
+    /// `choice-key`. Every reading on `pick(0)`'s leaf is decided, so it is a `Stuck` end that
+    /// holds the unevaluated choice, where it was an `Indeterminate` open-point leaf holding `0`.
+    /// The held application denotes, in each model, that model's key, so the end claims no value
+    /// the text leaves open. With that, no case here reaches a krust pick at a `rest` row: k-rust's
+    /// own `proving::krust_picks_at_rest_rows_are_not_decided` names the one left,
+    /// `float-to-int-non-finite`'s `unspecified`. So the fixture gained `f2i`: `f2i(0)` applies
+    /// `Float2Int` to `Infinity`, takes krust's `unspecified`, and is an `Indeterminate` leaf, the
+    /// property's case; `f2i(3)` is its finite control, a `Stuck` end. `pick(0)` stays as a third
+    /// control.
     #[test]
     #[ignore = "kink"]
     fn krusts_picks_at_rest_rows_are_not_decided() {
         on_a_big_stack(|| {
             let (side, module) = fixture("restpicks");
+            // The case: `Float2Int(Infinity)` is at float-to-int-non-finite, decided `rest`, where
+            // krust picks `unspecified`. The pick is no decision, so the leaf is not an end.
+            let f2i = run(&side, &module, call("f2i", 0));
+            let [leaf] = f2i.leaves() else {
+                panic!("f2i(0): one leaf: {f2i:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
+            assert_eq!(
+                leaf.readings,
+                [
+                    END_COUNT[0],
+                    "kk:t143-float-special-operands/float2int-non-finite#unspecified",
+                    END_COUNT[1],
+                ],
+                "{leaf:?}"
+            );
+            // Its control: a finite float's integer reads no row, a decided end.
+            let finite = run(&side, &module, call("f2i", 3));
+            let [leaf] = finite.leaves() else {
+                panic!("f2i(3): one leaf: {finite:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert_eq!(leaf.readings, END_COUNT, "{leaf:?}");
             let pick = run(&side, &module, call("pick", 0));
             let [leaf] = pick.leaves() else {
                 panic!("pick(0): one leaf: {pick:?}")
             };
-            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
-            assert!(
-                leaf.readings
-                    .iter()
-                    .any(|reading| reading == "kk:t716-rangemap-choice-which-key#least-first"),
+            // T716REST: the decided `rest` is taken, no key computed; the choice is held, an end.
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert_eq!(
+                leaf.readings,
+                [
+                    END_COUNT[0],
+                    END_COUNT[1],
+                    "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-key",
+                    "kk:t716-rangemap-choice-which-key#rest",
+                ],
                 "{leaf:?}"
             );
-            assert!(holds(leaf, "Lblgot") && holds_value(leaf, "0"), "{leaf:?}");
+            assert!(
+                holds(leaf, "Lblgot") && holds(leaf, "LblRangeMap'Coln'choice"),
+                "{leaf:?}"
+            );
             // Settled: kk:t184's text gives from-start, 2, and nothing is recorded.
             let find = run(&side, &module, call("find", -1));
             let [leaf] = find.leaves() else {
