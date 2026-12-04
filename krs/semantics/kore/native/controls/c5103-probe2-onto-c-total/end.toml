@@ -19,8 +19,17 @@ The theory has no model, as at c5101: the no-junk sentence puts c's element in i
 t401's sentence denies (t401 [ruling.kore] (7)). The end is nomodel(kk:t400-ctor-functional,
 kk:t401-inj-ctor-distinct), strict. t464 is not named: its point does not bear, t400 admitting c's
 element under every reading.
+T836I (KCore's t836 (i) ruling, 2026-12-04). kk:t836-written-facts-no-denotation's clause (i) states
+this no model too: its (6i) first form, the membership alone. The written no-junk sentence puts every
+element of T in its one disjunct's set, which binds V, so the second form, which counts ground t_i,
+does not reach it and the first needs no count. c is an application of T apart from that disjunct by
+t401's settled convention, which (6i)'s narrowing admits as the apartness, and c has an element (t400's
+at-least part, under every reading): a subset no subset is. (6i)'s narrowing names the entry whose
+convention supplies the apartness beside t836 where it is settled, as at c5080 ({t401, t836}); t400,
+which supplies c's element, stays named as before. So the end is nomodel(kk:t400-ctor-functional,
+kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), strict: no at-most part is used.
 What this control tells: as c5101, with the attribute total{}() that kore.k's t464 rules read.
 '''
 
 [[end]]
-nomodel = ["kk:t400-ctor-functional", "kk:t401-inj-ctor-distinct"]
+nomodel = ["kk:t400-ctor-functional", "kk:t401-inj-ctor-distinct", "kk:t836-written-facts-no-denotation"]

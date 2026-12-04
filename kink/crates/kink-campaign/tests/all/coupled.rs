@@ -3761,6 +3761,18 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 ///   baseline is refused for a run-level exclusion (its `+Float` and `/Float` are k-rust classes,
 ///   judged per run since kink27 R3-CENSUS-RUNLEVEL). It is never killed and never refused by the
 ///   census.
+/// - Re-pin FLOATROWS-4 (k-rust `d15e88a970`): `t12probe.k`'s F8 computes its NaN as
+///   `Int2Float(0, 53, 11) /Float Int2Float(0, 53, 11)`, the point zero-divisor of
+///   `kk:t143-float-special-operands`, whose default `nan-and-negative-zero` gives a NaN there and
+///   names no datum (k-rust states it unnamed since FLOATROWS-4; before, by its commit message
+///   and not measured here, it wrote the token `NaN`). k-rust leaves the quotient unevaluated, so
+///   whether `f8p` applies is undecided: the baseline is refused (`BaselineOracleFailed`) by the
+///   declaration-scoped oracle gate with no run-level exclusion, where the row allowed only a
+///   refusal with one. Every baseline leaf of F8 records that reading, unmarked and incomplete
+///   (measured: two leaves under Z3, each `SolverUnknown`; pinned below). F8 alone is pinned so;
+///   every other `t12probe.k` row keeps the rule above. The refusal is no kill, which is what the
+///   row is for. `census_free_float_spelling_routes_are_not_killed` keeps F8's respelling route on
+///   the literal.
 ///
 /// Every row is measured before the first assertion, so failing-first logs contain the complete
 /// matrix. The kink tier runs every row in Full, the heavy tier in both schedules. The rows of one
@@ -3924,6 +3936,7 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
             "portable"
         };
         let mut rows = Vec::new();
+        let mut f8_paths = None;
         for (id, fixture, module, label, edit, start, arg) in routes {
             let validator = shared_validator(fixture, module);
             let baseline = validator.baseline();
@@ -3944,6 +3957,10 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
                 tests: &tests,
                 budget: BUDGET,
             };
+            if id == "F8" {
+                let compiled = validator.compile_baseline().expect("baseline compiles");
+                f8_paths = Some(kink_tier::fold_baseline_paths(&compiled, module, &tests[0]));
+            }
             for &mode in schedules {
                 let outcome = run_campaign(&campaign, &generation, mode);
                 let result = ViResult::of_outcome(&outcome);
@@ -3956,8 +3973,35 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
                 rows.push((id, fixture, mode, result, exclusion));
             }
         }
+        eprintln!("TB03 {profile} F8 baseline paths {f8_paths:?}");
+        let f8_paths = f8_paths.expect("the F8 row ran");
+        assert!(!f8_paths.is_empty());
+        for (complete, stop, readings, marked) in &f8_paths {
+            assert!(!complete && !marked, "{f8_paths:?}");
+            if cfg!(feature = "z3") {
+                assert_eq!(*stop, kink_pattern::PathStop::SolverUnknown, "{f8_paths:?}");
+            }
+            assert!(
+                readings
+                    .iter()
+                    .any(|r| r
+                        == "kk:t143-float-special-operands/zero-divisor#nan-and-negative-zero"),
+                "{readings:?}"
+            );
+        }
         for (id, fixture, mode, result, exclusion) in rows {
             assert!(!result.killed(), "STOP: {id} {mode:?}: {result:?}");
+            if id == "F8" {
+                assert_eq!(
+                    (result, exclusion),
+                    (
+                        ViResult::Refused(CampaignFailureKind::BaselineOracleFailed),
+                        None
+                    ),
+                    "{id} {mode:?}"
+                );
+                continue;
+            }
             if fixture == "t12probe.k" {
                 assert_ne!(
                     exclusion,
@@ -9005,6 +9049,22 @@ mod kink_tier {
     /// infinity minus itself (one NaN per format), and `negzero` `--Float` of binary64's +0.0,
     /// which `domains.md` 1554 states is `-0.0` (not the recorded point neg-zero), with
     /// `+0.0 *Float -1.0`. Each computation is the element it was, in every model.
+    ///
+    /// Re-pin FLOATROWS-4 / FLOATINF (k-rust `d15e88a970`, `395ad750f9`): the `nan` row's baseline
+    /// is refused (`BaselineOracleFailed`, by the declaration-scoped oracle gate, with no run-level
+    /// exclusion) in both schedules, so its mutant never runs; `square`, `widen` and `negzero` are
+    /// unchanged. Its two NaNs are the points zero-times-infinity (+0.0 times the infinity) and
+    /// indeterminate (the infinity minus itself) of `kk:t849-float-arith-infinite-operand`, whose
+    /// default `indeterminate-nan` gives a NaN of the format and leaves which datum it is open; the
+    /// baseline's one leaf records both rows and `kk:t144-float-comparisons#ends`, which they are
+    /// stated under (measured; pinned below). k-rust leaves each application unevaluated, a NaN it
+    /// does not name, so `alike`'s `==K` is undecided and the end is no compared value. The row
+    /// needs two computations of one element, and none of `+Float`, `-Float`, `*Float` and
+    /// `/Float` names a NaN datum now (a zero divisor, a NaN operand and t849's rows alike), so no
+    /// NaN route keeps it; the expectation moves instead, and the row still shows what the test is
+    /// for: no kill. FLOATROWS-4 withheld both points at a silence (by its commit message, not
+    /// measured here); before it k-rust wrote
+    /// IEEE 754's NaN as the token `NaN` at both, a datum no row names.
     #[test]
     #[ignore = "kink"]
     fn audit_vi_t12_hook_only_computations_agree() {
@@ -9013,6 +9073,7 @@ mod kink_tier {
                 NativeValidator::bind(support::load("t12hook.k"), CompileOptions::default());
             let baseline = validator.baseline();
             let mut rows = Vec::new();
+            let mut nan_paths = None;
             for (head, arg) in [("square", 1), ("widen", 1), ("nan", 0), ("negzero", 0)] {
                 let label = format!("T12HOOK.{head}");
                 let alternative = baseline
@@ -9037,16 +9098,58 @@ mod kink_tier {
                     tests: &tests,
                     budget: BUDGET,
                 };
+                if head == "nan" {
+                    let compiled = validator.compile_baseline().expect("baseline compiles");
+                    nan_paths = Some(fold_baseline_paths(&compiled, "T12HOOK", &tests[0]));
+                }
                 for mode in [ScheduleMode::Full, ScheduleMode::FirstKill] {
                     let outcome = run_campaign(&campaign, &generation, mode);
                     let result = ViResult::of_outcome(&outcome);
+                    let exclusion = outcome
+                        .as_ref()
+                        .err()
+                        .and_then(|failure| failure.exclusion());
                     let detail = outcome.as_ref().err().map(ToString::to_string);
-                    eprintln!("TB03-HOOK {head} {mode:?}: {result:?} {detail:?}");
-                    rows.push((head, mode, result));
+                    eprintln!("TB03-HOOK {head} {mode:?}: {result:?} {exclusion:?} {detail:?}");
+                    rows.push((head, mode, result, exclusion));
                 }
             }
-            for (head, mode, result) in rows {
+            eprintln!("TB03-HOOK nan baseline paths {nan_paths:?}");
+            let nan_paths = nan_paths.expect("the nan row ran");
+            assert!(!nan_paths.is_empty());
+            for (complete, stop, readings, marked) in &nan_paths {
+                assert!(!complete && !marked, "{nan_paths:?}");
+                if cfg!(feature = "z3") {
+                    assert_eq!(
+                        *stop,
+                        kink_pattern::PathStop::SolverUnknown,
+                        "{nan_paths:?}"
+                    );
+                }
+                for reading in [
+                    "kk:t849-float-arith-infinite-operand/zero-times-infinity#indeterminate-nan",
+                    "kk:t849-float-arith-infinite-operand/indeterminate#indeterminate-nan",
+                    "kk:t144-float-comparisons#ends",
+                ] {
+                    assert!(
+                        readings.iter().any(|r| r == reading),
+                        "{reading}: {readings:?}"
+                    );
+                }
+            }
+            for (head, mode, result, exclusion) in rows {
                 assert!(!result.killed(), "STOP: {head} {mode:?}: {result:?}");
+                if head == "nan" {
+                    assert_eq!(
+                        (result, exclusion),
+                        (
+                            ViResult::Refused(CampaignFailureKind::BaselineOracleFailed),
+                            None
+                        ),
+                        "{head} {mode:?}"
+                    );
+                    continue;
+                }
                 assert_eq!(
                     result,
                     ViResult::Ran {
@@ -9790,6 +9893,20 @@ mod kink_tier {
     /// route reached, so every row keeps its verdict, and the F9 control's kill still rests on the
     /// `Infinity` lexeme (and on `fp.mul`'s overflow, not on P-F1's tie rule). Every row is
     /// measured before the first assertion.
+    ///
+    /// Fixture change for FLOATROWS-4 / FLOATINF (k-rust `d15e88a970`, `395ad750f9`): F8's
+    /// computed NaN, +0.0 times the infinity, is the point zero-times-infinity of
+    /// `kk:t849-float-arith-infinite-operand`, whose `indeterminate-nan` leaves which NaN datum it
+    /// is open; k-rust leaves the product unevaluated, so whether `nanp` applies is undecided and
+    /// the F8 and F8-control baselines were refused (`BaselineOracleFailed`, oracle gate, no
+    /// exclusion). None of `+Float`, `-Float`, `*Float` and `/Float` names a NaN datum now, so
+    /// `nans` writes the literal `NaN`, whose
+    /// spellings in one format name one element (`kk:t90-float-literal-forms` (3)). F8 is named
+    /// for that respelling, so both rows keep their verdicts: `NaN -> NaNp53x11` survives and the
+    /// control `NaN -> NaNf` is killed. What F8 no longer shows is that a computed NaN is the
+    /// element the literal names (kink's premise P-F3), which k-rust now leaves open;
+    /// `audit_vi_t12_hook_only_computations_agree` (row `nan`) and kink-campaign
+    /// `two_computed_nans_whose_data_k_rust_does_not_name_kill_nothing` pin that refusal.
     #[test]
     #[ignore = "kink"]
     fn census_free_float_spelling_routes_are_not_killed() {
@@ -9896,7 +10013,7 @@ mod kink_tier {
 
     /// The event-free paths of the baseline's run of `test` on `compiled`, each with its leaf's
     /// readings and whether the leaf carries an `implementation-chosen-value` mark.
-    fn fold_baseline_paths(
+    pub(super) fn fold_baseline_paths(
         compiled: &kink_native::ValidatedDefinition,
         module: &str,
         test: &TestCase,

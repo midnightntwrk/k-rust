@@ -5116,7 +5116,6 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("totalFloor{{}}({})", float("NaN")),
         format!("totalFloor{{}}({})", float("NaNp20x4")),
         format!("totalExp{{}}({})", float("NaNf")),
-        format!("totalMin{{}}({}, {})", float("2.0"), float("NaN")),
         format!("totalAtan2{{}}({}, {})", float("NaN"), float("0.0")),
         format!("totalExp{{}}({})", float("Infinity")),
         format!("totalExp{{}}({})", float("-Infinityf")),
@@ -5141,15 +5140,9 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     let partial = [
         format!("partialFloor{{}}({})", float("NaN")),
         format!("partialExp{{}}({})", float("NaNf")),
-        format!("partialLog{{}}({})", float("NaN")),
-        format!(
-            "partialRound{{}}({}, {}, {})",
-            float("NaN"),
-            int(24),
-            int(8)
-        ),
+        // A target with a field of 1: whether it has a NaN is kk:t141's question, which the
+        // row float-round-nan-operand does not answer (FLOATROWS-5).
         format!("partialRound{{}}({}, {}, {})", float("NaN"), int(1), int(8)),
-        format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
         format!("partialAtan2{{}}({}, {})", float("1.0"), float("NaN")),
         format!("partialExp{{}}({})", float("-Infinity")),
         format!("partialLog{{}}({})", float("-3.0")),
@@ -5192,6 +5185,74 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         ],
         Pick::Value(float("Infinity")),
     );
+    // The nan-operand rows of kk:t846 (maxFloat, minFloat at one format), kk:t847 (roundFloat at
+    // positive fields) and kk:t848 (logFloat at a NaN of binary64), each decided
+    // `nan-propagates`, read as t844's is: the application kept, a NaN, defined, at either
+    // declaration. Moved: `totalMin(2.0, NaN)` ended at `doneF(app)` by the declaration with no
+    // row recorded, and `partialLog(NaN)`, `partialRound(NaN, 24, 8)` and `partialMax(NaN, 1.0)`
+    // were withheld as silences (cause: FLOATROWS-5; KRS DECIDED7).
+    // Declared total: a default-mode run records the row beside the end's count; a strict run
+    // stops at the row, at the application in the end the step wrote, before the count is
+    // asked (as c3686's end, open on t846, says). Moved: both ended at `doneF(app)` by the
+    // declaration, the strict run stopping at the count alone.
+    {
+        let application = format!("totalMin{{}}({}, {})", float("2.0"), float("NaN"));
+        let definition = definition_of(&application);
+        let successor = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneF{{}}({application})"))
+        );
+        for mode in MODES {
+            let expected = match mode {
+                ReadingMode::Strict => (
+                    successor.clone(),
+                    vec![],
+                    Some(OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND.into()),
+                ),
+                _ => ended_at(
+                    successor.clone(),
+                    mode,
+                    &[("float-max-min-nan-operand", "nan-propagates")],
+                ),
+            };
+            assert_eq!(
+                strict_leaves(&run(&definition, "go{}()", mode)),
+                [expected],
+                "{application} {mode:?}"
+            );
+        }
+    }
+    for (application, point, row) in [
+        (
+            format!("partialMax{{}}({}, {})", float("NaN"), float("1.0")),
+            OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND,
+            "float-max-min-nan-operand",
+        ),
+        (
+            format!(
+                "partialRound{{}}({}, {}, {})",
+                float("NaN"),
+                int(24),
+                int(8)
+            ),
+            OpenPoint::FLOAT_ROUND_NAN_OPERAND,
+            "float-round-nan-operand",
+        ),
+        (
+            format!("partialLog{{}}({})", float("NaN")),
+            OpenPoint::FLOAT_TRANSCENDENTAL_NAN_OPERAND,
+            "float-transcendental-nan-operand",
+        ),
+    ] {
+        assert_reads_with_beside(
+            &declarations,
+            "doneF",
+            &application,
+            point,
+            vec![(row, "nan-propagates")],
+            Pick::Value(application.clone()),
+        );
+    }
     // The contrast, differing only in that no reading is taken: work outside every run's scope
     // withholds the point, and the same application is warned.
     let point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
@@ -5876,14 +5937,15 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             "{application}: execution"
         );
     }
-    // Off the points: a nonzero divisor, a nonzero result, binary64's `0.0 -Float 0.0`, which
-    // `domains.md`:1553 states positive zero, and infinite operands, whose result is no zero.
+    // Off the points: a nonzero divisor, a nonzero result, and binary64's `0.0 -Float 0.0`, which
+    // `domains.md`:1553 states positive zero. (Moved, FLOATINF: `Infinity +Float 1.0` was here,
+    // read nowhere; it is kk:t849-float-arith-infinite-operand's point infinite-operand now,
+    // pinned in `builtin::float`'s tests.)
     for (application, value) in [
         (float_binary("divFloat", "1.0", "2.0"), "0.5"),
         (float_binary("subFloat", "2.0", "1.0"), "1.0"),
         (float_binary("subFloat", "0.0", "0.0"), "0.0"),
         (float_binary("addFloat", "1.0f", "2.0f"), "3.0f"),
-        (float_binary("addFloat", "Infinity", "1.0"), "Infinity"),
     ] {
         let definition = definition(&format!(
             "{declarations}\n{}",

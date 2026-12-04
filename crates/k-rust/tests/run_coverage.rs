@@ -176,43 +176,53 @@ type Case<'a> = (
 
 /// (2) Where the backend applied or decided each sentence: a rule's `ensures`, a partial
 /// right-hand side, another equation's `requires`, a refuted higher-priority rule, a refuted
-/// `owise` competitor, an unconditional ceil equation deciding definedness, a ceil equation
-/// that discharged a rule at load, and an equation step deciding the definedness of an operand
-/// `#if` does not evaluate.
+/// `owise` competitor, and an equation step deciding the definedness of an operand `#if` does
+/// not evaluate.
+///
+/// Uncovered (ruling a8 (c)): a ceil equation deciding the definedness of a right-hand side
+/// (`ru`, `rv`) and one discharging a rule at load. The fixture's `puCeil` and `pvCeil` carry
+/// `simplification` at the unhooked heads `pu` and `pv`, so each is a claim, no sentence of the
+/// theory (kk:t217), and the gate withholds it, no decider proving it (MAINFIX-2, 65e48f94df):
+/// no site applies or decides it, the run splits on the right side's definedness (a trivial
+/// leaf for the undefined part, a stuck one for the defined) and records only the rule. No
+/// vehicle with a row reaches these sites yet: precision ticket "a hooked-head ceil vehicle
+/// with a row (run_coverage probes)". The fixture is shared with `offered_inertness.rs` and is
+/// not changed.
 #[test]
 fn every_place_an_equation_is_used_is_covered() {
     let mut backend = backend();
     let catalog = catalog(&backend);
-    let cases: [Case; 9] = [
+    let cases: [Case; 6] = [
         ("ens", 1, &["ens", "normE"], &[], None),
         ("rhsp", 1, &["rhsp", "part"], &[], None),
         ("eqreq", 1, &["eqreq", "outer", "inner"], &[], None),
         ("rej", 5, &["rej", "normR"], &["rejHigh"], None),
         ("ow", 5, &["ow", "owf2", "owg"], &["owf1"], None),
-        (
-            "ru",
-            1,
-            &["ru", "puCeil"],
-            &[],
-            Some(HaltReasonOutput::Stuck),
-        ),
-        (
-            "ru",
-            -1,
-            &["ru", "puCeil"],
-            &[],
-            Some(HaltReasonOutput::Trivial),
-        ),
-        (
-            "rv",
-            -1,
-            &["rv", "pvCeil"],
-            &[],
-            Some(HaltReasonOutput::Stuck),
-        ),
         // `#if` does not evaluate `pd(5)`; one step of `pdEq` decides that it is defined.
         ("d1", 5, &["d1", "pdEq"], &[], Some(HaltReasonOutput::Stuck)),
     ];
+    for (op, argument) in [("ru", 1), ("ru", -1), ("rv", -1)] {
+        let result = run(
+            &mut backend,
+            &seq(op, argument),
+            ResultModalityOutput::PathSet,
+        );
+        let reasons = result
+            .leaves
+            .iter()
+            .map(|leaf| leaf.reason)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            reasons,
+            vec![HaltReasonOutput::Trivial, HaltReasonOutput::Stuck],
+            "{op}({argument})"
+        );
+        assert_eq!(
+            covered(&catalog, &result),
+            (names(&[op]), names(&[op])),
+            "{op}({argument}): the withheld ceil claim is uncovered"
+        );
+    }
     for (op, argument, applied_only, matched_only, reason) in cases {
         let result = run(
             &mut backend,
@@ -984,7 +994,7 @@ mod offered {
 /// The equation selection sites outside the term scans (`fixtures/coverage/probes/`): each one
 /// offers the lower-priority equation it selected and never tried, which is in neither other
 /// list. Each probe is a definition of its own, so that one the compiler refuses does not hide
-/// the others.
+/// the others. The two ceil sites are pinned uncovered while their fixtures' claims are withheld.
 mod probes {
     use std::collections::BTreeSet;
 
@@ -1062,17 +1072,25 @@ mod probes {
         format!("Lblgo{{}}({argument})")
     }
 
-    /// The predicate simplifier's ceil scan of `#Ceil(g(5))` applies `gTop` and never tries
-    /// `gBottom`, at priority 60.
+    /// The labels of `list`.
+    fn names(list: &[&str]) -> BTreeSet<String> {
+        super::names(list)
+    }
+
+    /// The predicate simplifier's ceil scan of `#Ceil(g(5))` is uncovered (ruling a8 (c)):
+    /// `gTop` and `gBottom` carry `simplification` at the unhooked head `g`, so each is a claim
+    /// (kk:t217) the gate withholds, no decider proving it (MAINFIX-2, 65e48f94df). The scan
+    /// selects neither, so neither is applied, matched or offered; `#Ceil(g(5))` is decided by
+    /// `g`'s own equation `gEq`, matched and not applied (`5 >Int 100` is false). No vehicle
+    /// with a row reaches the scan's selection yet: precision ticket "a hooked-head ceil vehicle
+    /// with a row (run_coverage probes)". `ceil.k` is shared with `offered_mutation.rs` and is
+    /// not changed.
     #[test]
-    fn the_ceil_scan_offers_its_lower_equation() {
+    fn the_ceil_scan_is_uncovered_while_its_claims_are_withheld() {
         let (applied, matched, offered) = program_levels(CEIL, "CEIL", &go(&int(5)));
-        assert!(
-            applied.contains("gTop") && applied.contains("go"),
-            "{applied:?}"
-        );
-        assert!(!matched.contains("gBottom"), "{matched:?}");
-        assert!(offered.contains("gBottom"), "{offered:?}");
+        assert_eq!(applied, names(&["go"]));
+        assert_eq!(matched, names(&["gEq", "go"]));
+        assert_eq!(offered, names(&["gEq", "go"]));
     }
 
     /// The predicate scan of `{h(5) #Equals 0}` applies `hTop` and never tries `hBottom`, at
@@ -1107,17 +1125,19 @@ mod probes {
         assert!(offered.contains("tpLow"), "{offered:?}");
     }
 
-    /// The definedness of the right-hand side `done(t(X))` takes the condition of `tCeil` and
-    /// never tries `tBottom`, at priority 60.
+    /// The definedness analysis of the right-hand side `done(t(X))` is uncovered (ruling a8
+    /// (c)): `tCeil` and `tBottom` carry `simplification` at the unhooked head `t`, claims
+    /// (kk:t217) the gate withholds (MAINFIX-2, 65e48f94df), so neither is applied, matched or
+    /// offered; the definedness reads `t`'s own equation `tEq`, matched and not applied. No
+    /// vehicle with a row reaches the analysis's ceil selection yet: precision ticket "a
+    /// hooked-head ceil vehicle with a row (run_coverage probes)". `def.k` is shared with
+    /// `offered_mutation.rs` and is not changed.
     #[test]
-    fn the_definedness_analysis_offers_its_lower_ceil_equation() {
+    fn the_definedness_analysis_is_uncovered_while_its_ceil_claims_are_withheld() {
         let (applied, matched, offered) = program_levels(DEF, "DEF", "Lbldef{}(VarX:SortInt{})");
-        assert!(
-            applied.contains("tCeil") && applied.contains("def"),
-            "{applied:?}"
-        );
-        assert!(!matched.contains("tBottom"), "{matched:?}");
-        assert!(offered.contains("tBottom"), "{offered:?}");
+        assert_eq!(applied, names(&["def"]));
+        assert_eq!(matched, names(&["def", "tEq"]));
+        assert_eq!(offered, names(&["def", "tEq"]));
     }
 }
 

@@ -2344,20 +2344,33 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
 /// both modalities, records `overflow-to-infinity` and, at the end its rule wrote, [`end_pair`],
 /// holds `needle` and is unmarked; a strict run stops at the row.
 fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
+    assert_above_range_pick_beside(source, program, needle, &[]);
+}
+
+/// [`assert_above_range_pick`], where the hook applied at the overflowed infinity reads the rows
+/// `beside` too (each a parameter and its reading), recorded beside the pick.
+fn assert_above_range_pick_beside(
+    source: &str,
+    program: &str,
+    needle: &str,
+    beside: &[(&str, &str)],
+) {
     let (kore, initial) = compile(source, program);
+    let mut expected = vec![(
+        "float-literal-above-range".to_owned(),
+        "overflow-to-infinity".to_owned(),
+    )];
+    expected.extend(
+        beside
+            .iter()
+            .map(|(parameter, reading)| ((*parameter).to_owned(), (*reading).to_owned())),
+    );
     for modality in MODALITIES {
         let result = execute(&kore, &initial, modality);
         let context = format!("{program} under {modality:?}: {result:#}");
         assert!(!leaves(&result).is_empty(), "{context}");
         for leaf in leaves(&result) {
-            assert_eq!(
-                readings(leaf),
-                with_end_pair(&[(
-                    "float-literal-above-range".to_owned(),
-                    "overflow-to-infinity".to_owned()
-                )]),
-                "{context}"
-            );
+            assert_eq!(readings(leaf), with_end_pair(&expected), "{context}");
             assert!(printed(leaf).contains(needle), "{context}");
             assert_ne!(leaf["reason"], "indeterminate", "{context}");
             assert!(marks(leaf).is_empty(), "{context}");
@@ -2385,10 +2398,21 @@ fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
 
 /// krust's pick at float-literal-above-range at a run's start: the initial configuration's
 /// `1.0e400 *Float 0.5` is evaluated in the run's reading scope, which takes the pick, gives
-/// +Infinity and records it on every leaf; a strict run stops at the row there.
+/// +Infinity and records it on every leaf; a strict run stops at the row there. `Infinity *Float
+/// 0.5` is kk:t849-float-arith-infinite-operand's point infinite-operand, so the run records its
+/// default `infinity-limit` and its premise float-infinity-token-order's `ends` beside the pick
+/// (re-pinned, FLOATINF: the product was IEEE 754's, resting on no row).
 #[test]
 fn the_start_takes_and_records_krusts_pick_at_an_above_range_literal() {
-    assert_above_range_pick(LITERALS, "id(1.0e400 *Float 0.5)", "Infinity");
+    assert_above_range_pick_beside(
+        LITERALS,
+        "id(1.0e400 *Float 0.5)",
+        "Infinity",
+        &[
+            ("float-arith-infinite-operand", "infinity-limit"),
+            ("float-infinity-token-order", "ends"),
+        ],
+    );
 }
 
 /// Two Float literals of one stored text are one term and read nothing: `fmiss(1.0e400)` matches

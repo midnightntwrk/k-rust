@@ -83,6 +83,7 @@ t465-no-value-taken = ["silent"]
 t465-hooked-left-out-taken = ["silent"]
 t465-instance-unread = ["silent"]
 t465-hook-no-value-unread = ["hooks"]
+t207-ite-instance-unread = ["hooks"]
 eq-simplification-read = ["equations"]
 t214-outside-order-taken = ["defaults"]
 eq-undefined-premise-holds = ["equations"]
@@ -1108,6 +1109,7 @@ t468-any-member-taken-root = ["defaults"]
 t837-pow-declaration-taken = ["defaults"]
 t837-unit-power-one-taken = ["defaults"]
 t809-nan-operand-nan-operand-no-value-taken = ["defaults"]
+t846-nan-operand-nan-no-value-taken = ["defaults"]
 t471-round-trip-nan-some-nan-taken = ["hooks"]
 t725-nan-builtin-total-taken = ["hooks"]
 # FLOATROUND: t725's unnamed and t532's irrational-angle rest, read through the text's declaration as
@@ -1371,8 +1373,16 @@ ovlfix5-uncovered-clean-unread = ["ml-meaning"]
 ovlfix6-clean-variable-side-unread = ["ml-meaning"]
 # OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-injection-unclean]): the injection pair at a closed family that is not clean read as the unstated fact, as if no pick stated it.
 ovlfix7-injection-unclean-unstated = ["ml-meaning"]
+# OVLFIX8 (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-injective]): every symbol on a projection-shaped equation's path to K read as injective, as if any premise pattern determined K.
+ovlfix8-linv-injective-unread = ["ml-meaning"]
+# OVLFIX8 (kore.k section 3b, rule [t407-overload-equal-clean-nojunk-complete]): every no-junk sentence read as complete, as if one listing only some of a sort's generators equated nothing.
+ovlfix8-nojunk-complete-unread = ["ml-meaning"]
 # OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-clean-variable-side-and-top]): a side \and{S}(V, \top) read as if it were no variable side.
 ovlfix7-and-top-side-unread = ["ml-meaning"]
+# TOPSIDEFIX (kore.k section 3b, rule [t407-overload-equal-clean-whole-side]): a side that is no variable and no application (\top, \not(\bottom), \exists X. X, \not(c()), a domain value) read as if it could not equate member terms.
+topsidefix-whole-side-unread = ["ml-meaning"]
+# TOPSIDEFIX-2 (kore.k section 3b, rule [t407-overload-equal-clean-application-side]): an application side (a constructor's, an injection's, a function's) read by its head's symbols alone, as if a head that is no member kept the side member-free.
+topsidefix2-application-side-unread = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
 wholeinj-a-partners-dropped = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
@@ -1387,6 +1397,10 @@ wholeinj-e2-injective-refused = ["defaults"]
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
 # C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.
 t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
+# NJCOUNT2 (kore.k, wtItemHook beside rule [njcount-kept-hook]): MAP.choice and SET.choice counted as an over-count, against the re-choice every reading of t206 and t451 allows.
+njcount2-choice-dropped = ["ends"]
+# NJCOUNT2 (kore.k, wtAndIn and wtPredP beside rule [wt-nojunk-count-onto]): a predicate conjunct of an unchanged \and refused, against its meaning (the whole carrier or empty) and its truth kept by the premise reader.
+njcount2-and-predicate-refused = ["ends"]
 # CONVLAW3 (kore.k section 5, rule [convlaw3-written-terms]): the convention laws' instances read only at constants, never at the written equalities' terms.
 convlaw3-written-terms-unread = ["conventions", "ml-meaning"]
 # CONVLAW3 item 2 (kore.k section 5, rule [convlaw3-convention-replaces-written]): a law written in the convention's exact form at a symbol carrying its attribute is t836's alone, t406 not named beside it.
@@ -1397,5 +1411,7 @@ convprobe-unread-instances-consistent = ["conventions", "ml-meaning"]
 t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
 # C5101 (kore.k section 5b, rule [t400-nojunk-inj-apart-unvalued]): the same no-junk sentence beside a symbol c with no written one-value sentence, which kk:t400-ctor-functional [ruling.kore] (3)'s test selects, read as if c's term could be empty; against t401 [ruling.kore] (6)-(7)'s convention sentence, the no-junk sentence's matching-logic meaning, and t400's at-least-one value, which both its readings state ([ruling.kore] (4); no READINGS.toml row, DEFAULTS.toml's t400 row one-value not read), so every reading ends in no model.
 t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
+# ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
+acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
 t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]
