@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c5160-acprobe-comm-ctor-function-eq-apart-nomodel
+# (README.md, "Controls"; ACPROBE: a comm{}() constructor under a function equation's left side): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5160-ACPROBE-COMM-CTOR-FUNCTION-EQ-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5160-acprobe-comm-ctor-function-eq-apart-nomodel.kore): one sort S;
+constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S, K's _&_, with
+comm{}(), constructor{}() and functional{}() (:7); first : S -> S with function{}() alone (:9);
+one-value sentences of a, b and every c-term (:11-:13); a and b written apart (:15); the equation e,
+first(X0) = X where X0 is in c(X, Y), X, Y and X0 element variables, in kompile's form (:17). No
+commutativity axiom is written, and no rewrite axiom. The start is first(c(a, b)).
+What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+attribute alone, at a declaration c : S, S -> S, adds c(K1, K2) = c(K2, K1) as a sentence of the
+theory, whatever axioms the text writes. It is ruled, not a reading: READINGS.toml has no t406
+hypothesis, and DEFAULTS.toml names the law only as the label KORE-NATIVE.t406-conv-law-equated of the
+rows kk:t396-ctor-attribute-alone#constructors-unless-equated and
+kk:t493-injective-attribute-alone#injectivity-unless-equated (what the law withholds of c, which this
+end does not use).
+The theory has no model. a has an element u and b an element v (:11, :12, at-least parts), u not v
+(:15). c(u, v) has an element w (:13, at-least part). The law at the elements u and v gives
+c(u, v) = c(v, u), so w is in c(v, u). e holds at every valuation: at X0 = w, X = u, Y = v its premise
+w in c(u, v) holds, so first(w) = {u}; at X0 = w, X = v, Y = u its premise w in c(v, u) holds, so
+first(w) = {v}. So {u} = {v}, and u is in a and in b, against :15.
+Which entries the no model names (KCore's ruling of 2026-12-04 on ACPROBE). The construct is
+kk:t836-written-facts-no-denotation's: an applying equation states two values at one argument, first's
+application at w gets a's set and b's set at the law-equal pair c(a, b), c(b, a), and the text makes a
+and b apart, so the application has no denotation. t406's convention law supplies the sentence that
+makes the two terms one argument, as kk:t396-ctor-attribute-alone's default supplies the apartness at
+c5004-krustport-ctor-apart-written-comm-nomodel's {t396, t836}: the end names t836 and t406. The
+written sentences alone have a model (the free magma over {u, v}, c pairing, first its left projection
+at a pair: :11-:17 hold, c(u, v) and c(v, u) different elements), so t406 is needed beside t836. The
+apartness is written, so no reading of t396 is used (a reading only adds sentences: under
+constructors-for-sort c's one way gives the same no model a second way, through the law alone). Only
+at-least parts of the one-value sentences are used, so both readings of kk:t400-ctor-functional keep it;
+the other points reaching the text only add sentences. The end is nomodel {t406, t836}, decided under
+every reading, the strict end and the default one alike.
+What this probes. e's left side applies c, the comm{}() symbol, under first: matching first(c(a, b))
+against first(c(X, Y)) at X = a, Y = b alone gives the value {a}, a value no model supports. The law
+joins c(a, b) with c(b, a), the other instance of e's left side, whose right side is b.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute", "kk:t836-written-facts-no-denotation"]

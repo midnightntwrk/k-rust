@@ -5016,6 +5016,14 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING,
         OpenPoint::FLOAT_ROOT_NAN_OPERAND,
         OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ROOT_ZERO_SIGN,
+        OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND,
+        OpenPoint::FLOAT_ROUND_NAN_OPERAND,
+        OpenPoint::FLOAT_TRANSCENDENTAL_NAN_OPERAND,
+        OpenPoint::FLOAT_ARITH_INFINITE_OPERAND,
+        OpenPoint::FLOAT_ARITH_INFINITE_DIVISOR,
+        OpenPoint::FLOAT_ZERO_TIMES_INFINITY,
+        OpenPoint::FLOAT_ARITH_INDETERMINATE,
         OpenPoint::ATAN2_ARGUMENT_ORDER,
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
@@ -8858,7 +8866,7 @@ mod tests {
     /// was evaluated in no scope, which now withholds it (cause: the hooks rounded an inexact
     /// result without asking the row). Moved: `Infinityf *Float 0.0f` was IEEE 754's NaN token,
     /// a datum no sentence names (kk:t849's float-zero-times-infinity states only some NaN of
-    /// the format); it is withheld now (`float::tests`, FLOATROWS-4 item 0).
+    /// the format); it is that row's NaN now, the application kept (`float::tests`, FLOATINF).
     #[test]
     fn float_arithmetic_hooks_match_native_ieee_results() {
         {
@@ -8982,15 +8990,13 @@ mod tests {
                 "root({value}, {degree}): {outcome:?}"
             );
         }
-        // The root of a zero token at N >= 1 rests on which zero it names: in an odd degree the
-        // root has the zero's sign; in an even degree +0's root is +0 and -0's is left open
-        // (outside the described domain), so the two zeros have no one datum every model gives.
-        for (value, degree, expected) in [
-            ("0.0", 2, "0e+00p53x11"),
-            ("-0.0f", 2, "0e+00p24x8"),
-            ("-0.0", 2, "0e+00p53x11"),
-            ("-0.0", 3, "-0e+00p53x11"),
-        ] {
+        // The root of a positive zero token at N >= 1 is that zero, resting only on which zero
+        // the token names. Moved: the negative zero's rows (-0.0f and -0.0 at 2, +0 by IEEE
+        // `rootn`; -0.0 at 3) now read row float-root-zero-sign as well, `operand-sign` giving
+        // the operand, and are pinned by
+        // `float::tests::a_root_of_a_zero_is_that_zero_reading_float_root_zero_sign` (cause:
+        // FLOATROOT).
+        for (value, degree, expected) in [("0.0", 2, "0e+00p53x11"), ("0.0", 3, "0e+00p53x11")] {
             assert_written_sign(
                 "FLOAT.root",
                 &[float_term(value), int_term(BigInt::from(degree))],

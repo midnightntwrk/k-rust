@@ -4826,13 +4826,18 @@ module MAIN
 /// and `false`), and the infinities the t143 and t144 points below read were that overflow;
 /// they are now `Infinity *Float 2.0` and `Infinity *Float -2.0`, exact products, so each point
 /// is still the one its comment names (cause: the hooks rounded an inexact result silently).
+///
+/// kk:t849-float-arith-infinite-operand: `+Float`, `-Float`, `*Float` and `/Float` at an
+/// infinite operand are its points, stated under t144's `ends`, which only a run records, so the
+/// fold leaves them as written. Moved (FLOATINF): `Infinity *Float 2.0`,
+/// `signFloat(Infinity *Float -2.0)` and `Infinity *Float 0.5` folded, IEEE 754's products
+/// resting on no row; the contrast for an argument spelled `Infinity` is now
+/// `precisionFloat(Infinity)`, which reads the format alone.
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
     let open = ["m2s(256p8)", "m2s(255p8)"];
     let determined = [
-        "Infinity *Float 2.0",
-        "signFloat(Infinity *Float -2.0)",
-        "Infinity *Float 0.5",
+        "precisionFloat(Infinity)",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
     ];
@@ -4844,6 +4849,10 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "signFloat(1.0e308 *Float 10.0)",
         "0.1 +Float 0.2",
         "1.0 /Float 3.0",
+        // t849 float-arith-infinite-operand, under t144's `ends`: recorded only in a run.
+        "Infinity *Float 2.0",
+        "signFloat(Infinity *Float -2.0)",
+        "Infinity *Float 0.5",
         // t143 float-neg-infinity.
         "--Float (Infinity *Float 2.0)",
         // t143 float-abs-infinity.

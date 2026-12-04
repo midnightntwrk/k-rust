@@ -69,8 +69,10 @@
 //!   without a console and is on `unsupportedHooks` instead). A run
 //!   with an empty list still rests on k-rust's stated readings of the values it does compute:
 //!   since the census no longer refuses Float arithmetic, a kill through `+Float`, `-Float`,
-//!   `*Float` or `/Float` on symbolic operands rests on roundTiesToEven and one NaN per format
-//!   (kink's `trust.md`, premises P-F1, P-F3 and P-F4).
+//!   `*Float` or `/Float` on symbolic operands rests on roundTiesToEven (kink's `trust.md`,
+//!   premises P-F1 and P-F4); since k-rust FLOATROWS-4 and FLOATINF no NaN those hooks compute
+//!   is a datum k-rust names, so a run that needs one is no evidence and no kill rests on the
+//!   computed half of P-F3.
 //! - [`Exclusion::ImplementationChosenHook`]: the definition references a hook for which k-rust
 //!   chooses a value the definition leaves open (re-pin decision 1, findings D-10, E-10, E-11):
 //!   kills are relative to the definition, not to k-rust's model of it. The hooks are k-rust's

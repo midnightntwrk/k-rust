@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c5143-topside-inj-equals-not-bottom-whole-sort-nomodel
+# (README.md, "Controls"; TOPSIDE, a soundness probe of the overload clean test's collector): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5143-TOPSIDE-INJ-EQUALS-NOT-BOTTOM-WHOLE-SORT-NOMODEL"
+argument = '''
+The text: native/controls/c5141-topside-inj-equals-top-whole-sort-nomodel's, its one sentence's right
+side written \not{Exp}(\bottom{Exp}()) in place of \top{Exp}(): inj{Int,Exp}(one()) = \not(\bottom).
+The rest is c5021's text: the two-member family g at Exp, p at Int with the overload axiom
+g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; the constant one of Int; one-value
+sentences of one, g and p written; the harness top and fin; the rewrite axiom r: top(p(X:Int)) => fin.
+The start is top(inj{Int,Exp}(one())). No member and no variable is written in the sentence.
+The written text alone. \bottom{Exp}() denotes the empty set and \not its complement in Exp's carrier
+(introduction-to-matching-logic.tex's semantics of \not and \bottom), so \not{Exp}(\bottom{Exp}())
+denotes all of Exp and the sentence states what c5141's does: inj{Int,Exp}(one()), one element, is all
+of Exp's carrier. As at c5141 and c4997: p(i) is inj{Int,Exp}(one())'s element in every model of the
+written text, r applies to the start, its successor fin is final (kk:t06-final-configuration), and the
+text has models (Int = {1}, Exp = {e}, inj(1) = e, g(e) = e, p(1) = e, Top free over Exp with fin).
+The point, as at c5141. Under kk:t407-overload-uncovered's reading overload-equal p(x) shares no
+element with inj{Int,Exp}(v), while the written text makes p(i) inj{Int,Exp}(one())'s element: under
+that reading the text has no model. Under overload-equal-covered-only the end is the finals fin. The
+policy meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal, {g, p}
+being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
+the theory has no model. No other entry separates two elements of Exp (c5141's argument). In no
+reading is top(inj{Int,Exp}(one())) the end.
+What kore.k reaches (main at 9daf0b4e40, krust 75ce2b3a34): unsupported(KK-EQ-OFF-FORM), as at
+c5141: the unread sentence applies inj and one, which the start's evaluation applies, so the ticket
+stands before the family's clean test is asked.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

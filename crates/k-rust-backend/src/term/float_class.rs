@@ -73,7 +73,8 @@ fn zero_token(text: &str) -> Option<bool> {
     };
     let (body, format) = unsigned.split_once('p')?;
     let (precision, exponent) = format.split_once('x')?;
-    let numeral = |field: &str| !field.is_empty() && field.bytes().all(|byte| byte.is_ascii_digit());
+    let numeral =
+        |field: &str| !field.is_empty() && field.bytes().all(|byte| byte.is_ascii_digit());
     (matches!(body, "0e+00" | "0e0") && numeral(precision) && numeral(exponent)).then_some(negative)
 }
 
@@ -113,7 +114,8 @@ impl FloatPair {
     /// [`Self::of_canonical`] from each side's class and text.
     fn of_classes(left: (FloatLiteralClass, &str), right: (FloatLiteralClass, &str)) -> Self {
         match (left.0, right.0) {
-            (FloatLiteralClass::AboveRange { .. }, _) | (_, FloatLiteralClass::AboveRange { .. }) => {
+            (FloatLiteralClass::AboveRange { .. }, _)
+            | (_, FloatLiteralClass::AboveRange { .. }) => {
                 // The value each side names under `overflow-to-infinity`, as its canonical text:
                 // an above-range side's infinity, and any other side its own value.
                 let overflowed = |(class, text): (FloatLiteralClass, &str)| match class {
@@ -147,6 +149,57 @@ impl FloatPair {
                 FloatLiteralClass::AboveRange { negative: false }.point()
             }
         }
+    }
+}
+
+/// [`crate::definition::BackendDefinition::literal_pair`] of two Float literals of one sort whose
+/// stored canonical texts are `left` and `right`:
+/// - two NaN literals, of one format (one stored text) or two, state nothing: which NaN datum a
+///   NaN literal names is left open by kk:t90-float-literal-forms (3), and so is whether two
+///   formats' NaNs are one element;
+/// - a NaN literal against a number of its own format (an infinity included, and no above-range
+///   literal) is two elements in every reading (KCore, 2026-12-04, lane FINCARRIER-4): the token
+///   `NaN` writes a NaN datum of its format (domains.md:1497, 1541), every NaN datum differs
+///   from every number datum, and kk:t405-hook-attribute D gives Float literals of different
+///   values different elements, so whichever NaN the literal names, it is not the number;
+/// - a NaN literal against a value of another format, or against an above-range literal, states
+///   nothing (the identity across formats and the above-range literal's value are unruled);
+/// - one stored text is one element; otherwise two elements in every reading where K's text
+///   states both values, the zero tokens of one format two elements under `written-sign` alone,
+///   and an above-range side (no value under `rest`) states nothing.
+pub(crate) fn literal_pair(left: &str, right: &str) -> crate::definition::LiteralPair {
+    use crate::definition::LiteralPair;
+    let nan = |text: &str| {
+        matches!(
+            k_rust_domain::float::kore_k_float_text(text),
+            Err(k_rust_domain::float::KoreKFloatRefusal::NaN)
+        )
+    };
+    match (nan(left), nan(right)) {
+        (true, true) => return LiteralPair::Unstated,
+        (true, false) | (false, true) => {
+            let number = if nan(left) { right } else { left };
+            let format = |text: &str| k_rust_domain::float::split_token(text).1;
+            let above_range = matches!(
+                FloatLiteralClass::of_canonical(number),
+                FloatLiteralClass::AboveRange { .. }
+            );
+            return match format(left) {
+                Some(one) if !above_range && format(right).is_some_and(|other| one == other) => {
+                    LiteralPair::Apart
+                }
+                _ => LiteralPair::Unstated,
+            };
+        }
+        (false, false) => {}
+    }
+    if left == right {
+        return LiteralPair::One;
+    }
+    match FloatPair::of_canonical(left, right) {
+        FloatPair::Apart => LiteralPair::Apart,
+        FloatPair::ZeroSigns => LiteralPair::ZeroSigns,
+        FloatPair::AboveRange | FloatPair::AboveRangeOneInfinity => LiteralPair::Unstated,
     }
 }
 
@@ -198,7 +251,12 @@ mod tests {
     fn a_float_pair_is_routed_by_its_classes() {
         let canonical = |literal: &str| k_rust_domain::canonical_float_text(literal).unwrap();
         let (zero, negative_zero) = (canonical("0.0"), canonical("-0.0"));
-        for (left, right) in [("0.0", "-0.0"), ("-0.0", "0.0"), ("0.0f", "-0.0f"), ("-0.0p11x5", "0.0p11x5")] {
+        for (left, right) in [
+            ("0.0", "-0.0"),
+            ("-0.0", "0.0"),
+            ("0.0f", "-0.0f"),
+            ("-0.0p11x5", "0.0p11x5"),
+        ] {
             assert_eq!(
                 FloatPair::of_canonical(&canonical(left), &canonical(right)),
                 FloatPair::ZeroSigns,
@@ -218,14 +276,20 @@ mod tests {
                 "{left} {right}"
             );
         }
-        assert_eq!(FloatPair::ZeroSigns.point(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN));
+        assert_eq!(
+            FloatPair::ZeroSigns.point(),
+            Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN)
+        );
         let above = (FloatLiteralClass::AboveRange { negative: false }, "above");
         for other in [&zero, &negative_zero, &canonical("1.0")] {
             let other = (FloatLiteralClass::of_canonical(other), other.as_str());
             assert_eq!(FloatPair::of_classes(above, other), FloatPair::AboveRange);
             assert_eq!(FloatPair::of_classes(other, above), FloatPair::AboveRange);
         }
-        assert_eq!(FloatPair::AboveRange.point(), Some(OpenPoint::FLOAT_LITERAL_ABOVE_RANGE));
+        assert_eq!(
+            FloatPair::AboveRange.point(),
+            Some(OpenPoint::FLOAT_LITERAL_ABOVE_RANGE)
+        );
         assert_eq!(FloatPair::Apart.point(), None);
         // Under `overflow-to-infinity` an above-range literal is the infinity of its format and
         // sign: one value with that infinity and with another such literal of its format and
@@ -267,5 +331,47 @@ mod tests {
             FloatPair::AboveRangeOneInfinity.point(),
             Some(OpenPoint::FLOAT_LITERAL_ABOVE_RANGE)
         );
+    }
+
+    /// The literal pair of two Float literals (KCore, 2026-12-04, lane FINCARRIER-4): a NaN
+    /// against a number of its format, an infinity included, is two elements; two NaNs (of one
+    /// stored text too), a NaN against another format's value or against an above-range literal,
+    /// and an above-range pair state nothing.
+    #[test]
+    fn literal_pair_reads_a_nan_against_a_number_of_its_format_as_apart() {
+        use crate::definition::LiteralPair;
+        let canonical = |literal: &str| k_rust_domain::canonical_float_text(literal).unwrap();
+        let pair = |left: &str, right: &str| {
+            let (left, right) = (canonical(left), canonical(right));
+            let forward = literal_pair(&left, &right);
+            assert_eq!(forward, literal_pair(&right, &left), "{left} {right}");
+            forward
+        };
+        for (left, right) in [
+            ("NaN", "1.0"),
+            ("NaN", "Infinity"),
+            ("NaN", "-Infinity"),
+            ("NaN", "0.0"),
+            ("NaNf", "1.0f"),
+            ("NaNp11x5", "-2.0p11x5"),
+            ("1.0", "2.0"),
+            ("1.0f", "1.0"),
+        ] {
+            assert_eq!(pair(left, right), LiteralPair::Apart, "{left} {right}");
+        }
+        for (left, right) in [
+            ("NaN", "NaNd"),
+            ("NaN", "NaNf"),
+            ("NaNf", "1.0"),
+            ("NaN", "1.0f"),
+            ("NaN", "1.0e400"),
+            ("1.0e400", "2.0"),
+            ("1.0e400", "Infinity"),
+        ] {
+            assert_eq!(pair(left, right), LiteralPair::Unstated, "{left} {right}");
+        }
+        assert_eq!(pair("1.0", "1.00"), LiteralPair::One);
+        assert_eq!(pair("1.0e400", "10.0e399"), LiteralPair::One);
+        assert_eq!(pair("0.0", "-0.0"), LiteralPair::ZeroSigns);
     }
 }

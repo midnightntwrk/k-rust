@@ -1,0 +1,61 @@
+# The end the native kore.k must give the control c5140-useaudit-function-chain-member-equated-nomodel
+# (README.md, "Controls"; USEAUDIT, KCore's ruling of 2026-12-04 via a8 on when an equation's right
+# side is a use): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C5140-USEAUDIT-FUNCTION-CHAIN-MEMBER-EQUATED-NOMODEL"
+argument = '''
+The text: sorts Int, Key and Exp, Int and Key each below Exp (the two subsort axioms); constants one
+of Int, key of Key, c and done of Exp, each with constructor{}() and functional{}(). An overload
+family of result sort Exp (kk:t407-overload-uncovered [ruling.kore] (2)) of two members: g at Exp and
+p at Int, each with constructor{}() and functional{}(); the overload axiom g(inj{Int,Exp}(X)) = p(X).
+One-value sentences of one, key, c, done, g and p written (\exists V. V = h(K), so each application
+is one element). Two function symbols of Exp, f and d, each with function{}() and functional{}(),
+neither named by an overload attribute, neither injective nor hooked. Three written equations:
+f() = d(), f() = c() and d() = p(one()). No member heads an equation: p occurs on d's right side only.
+The harness: top of Exp and fin, of sort Top, written apart and top written one way. One rewrite axiom
+r: top(p(X:Int)) => fin. The start is top(c()).
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03). By the three equations f()'s set is d()'s, c()'s and so p(one())'s, so p(one()) and c()
+are one set, and c() is one element: r applies to the start at X = one, its successor fin is final (no
+rewrite axiom applies to fin; kk:t06-final-configuration), and top(c()) is no final. The written text
+has models: Int = {1}, Key = {k}, Exp = {c, done, i1, k1} with inj(1) = i1 and inj(k) = k1, f = d = c,
+p(1) = c, g every argument to c (so g(inj(1)) = c = p(1)), Top free over Exp with fin; every written
+sentence holds there.
+The point. c carries constructor{}(), heads no equation and is named by no overload attribute: a
+constructor of Exp outside every family that kk:t228-ctor-distinct's scope holds. p is the least
+member, so no overload more specific than p covers any of its arguments. Under
+kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with c at every x, while
+the written text makes p(one()) c's element: under that reading the text has no model. Under
+overload-equal-covered-only nothing is stated of p against c, every model is one of the written
+text's, and the end is the finals fin. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal, the family {g, p} being closed under meets (Int
+below Exp). So the strict end is open on kk:t407-overload-uncovered, and in default mode the theory
+has no model. In no reading is top(c()) the end.
+Why the family is not clean (KCore's ruling of 2026-12-04, refining "an equation's right side is a
+use"). d() = p(one()) applies the member p on its right side. Its head d is an opaque function
+(condition (i): no overload member, injective in no reading, not hooked); d heads no other equation,
+so every other equation of d clashes with it, vacuously (condition (ii)); d's left side has no
+argument and its right side no variable (condition (b)). So (i), (ii) and (b) all hold of d, and the
+looser reading "a use wherever the left head is no member" reads d's right side as a use, the family
+clean, and p(one()) apart from c: the value top(c()), which no reading gives. Condition (c) closes the
+overlap test over the heads that reach a member through function calls: f reaches p through d, and
+f's two equations, f() = d() and f() = c(), overlap (neither has an argument, nothing makes them
+apart), so they do not clash. So d's right side is a claim, not a use, and the family is not clean:
+the apart verdict p against c may not be read, and the default end is nomodel as above. This control
+is c4956's text with d made a function and the overlap moved one call up to f, so that condition (c)
+alone decides it.
+What kore.k reaches (main at 9daf0b4e40): the family's clean test (ovlFamClean) counts every symbol a
+sentence applies, at any depth of either side, whatever its left head (rule
+[t407-overload-equal-clean-occurs]): p occurs in d() = p(one()), the family is not clean, and the
+closed family's pair answers KK-OVL-UNCOVERED (ovlOutsideUndecided), a ticket, no value. kore.k reads
+no right side as a use, so it is stricter than the ruling here; the control pins that a reader of uses
+written later asks condition (c).
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }
