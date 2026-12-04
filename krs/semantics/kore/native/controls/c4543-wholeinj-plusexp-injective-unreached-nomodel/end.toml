@@ -16,18 +16,19 @@ K0 = 2, K1 = 1, with plusInt's equation (:21) and +Int's sum (INT.add's values, 
 one element by inj's one-value sentence (:13); inj(1) and inj(2) differ (1 and 2 are different integers,
 t405 [ruling.kore] (3), and inj{Int, Exp} is one-to-one along the written subsort,
 kk:t399-inj-coherence-convention [ruling] (3)); so :17 at those elements puts inj(3)'s element into
-plusExp applied with the empty set at the first position, which is empty. t399 and t405 supply the
-clause's premises (the apartness and the values), as at clause (c)'s precedent, and the entry that
-states the no model is t836 (e5's text, t836 at main ce0355c3c7, hash 090141a649, whose reason (6g)
-names c4511 as (g)'s chain instance). The values the chain rests on are stated through a hook as (6g)
-admits them: +Int's equation is decided at 1, 2 and at 2, 1, ground integers at which INT.add is
-defined (its value the sum at every pair of integers, t405 [ruling.kore] (2)), as kk:t340-hook-eq-values
-reads a hook's equation, and the sum rests on no unsettled reading of INT.add; so no reading is named
-beside t836, and no partial hook's undefined argument (clause (c)) is met. Every written axiom holds at every valuation whether or not the run reaches it
-(k-rust-a8's ruling 2 of 2026-12-04), and a theory with no model has no final configuration in any
-model (kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start:
-nomodel(kk:t836-written-facts-no-denotation). (c4511's end.toml still names t399 and t405; its re-end
-to t836 waits on kore.k answering that id set there.)
+plusExp applied with the empty set at the first position, which is empty. t836's reason (6g) names
+c4511 as (g)'s chain instance. The values the chain rests on are stated through a hook as (6g) admits
+them: +Int's equation is decided at 1, 2 and at 2, 1, ground integers at which INT.add is defined (its
+value the sum at every pair of integers, t405 [ruling.kore] (2)), as kk:t340-hook-eq-values reads a
+hook's equation, and the sum rests on no unsettled reading of INT.add; no partial hook's undefined
+argument (clause (c)) is met. Every written axiom holds at every valuation whether or not the run
+reaches it (k-rust-a8's ruling 2 of 2026-12-04), and a theory with no model has no final configuration
+in any model (kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start.
+The ids, by rank, as at c4511 (t836's naming line, KCore with k-rust-a8, 2026-12-05): the route needs
+no reading, so it is the one top rank, and it takes the apartness of plusExp's arguments from
+kk:t399-inj-coherence-convention's one-to-one inj and kk:t405-hook-attribute's two domain values
+apart, neither written, so both are named beside t836: nomodel {kk:t399-inj-coherence-convention,
+kk:t405-hook-attribute, kk:t836-written-facts-no-denotation}, in both modes.
 No open point bears: c4511's argument, unchanged (the injectivity is written, kk:t493-injective-
 attribute-alone adds nothing; kk:t330-ovl-fun-ctor's readings cannot remove a written sentence).
 What kore.k answers. Before WHOLEINJ, done({inj(5)}) (probe p4511 on main), a value where the text has
@@ -35,9 +36,10 @@ no model; from WHOLEINJ to WHOLEINJ-BC the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED 
 WHOLEINJ-BC (kore.k section 5, rule [wholeinj-ovl-probe], form C) the whole-text check probes the
 overload axiom at K0, K1 in {0, 1, 2} through plusInt's equation and INT.add in the rest's context:
 (0, 1) and (1, 0) both give inj(1), the arguments inj(0) and inj(1) are apart (t405, t399), and
-plusExp's injectivity is written, so it answers this end, nomodel(kk:t836-written-facts-no-denotation),
-before any step.
+plusExp's injectivity is written, so it answers nomodel(kk:t836-written-facts-no-denotation) before
+any step: t836 alone, a strict subset of this end's ids, a precision difference, never a value
+(FLOW.toml's expectation waiver, ticket KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED).
 '''
 
 [[end]]
-nomodel = ["kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t405-hook-attribute", "kk:t836-written-facts-no-denotation"]

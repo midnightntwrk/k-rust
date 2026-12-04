@@ -5383,11 +5383,11 @@ fn a_premise_membership_is_claimed_where_its_variable_is() {
 /// undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `g`
 /// listed: complete, the family stays clean and `overload-equal` separates `p(X)` from `c()`.
 ///
-/// Moved (cause: OVLTOP-4, a8's rulings of 2026-12-04/05): the complete contrast now reads the
-/// family unclean too, the run undecided at kk:t407's point. Unclean is the sound direction and
-/// prints no value; clean is right by KCore's OVLCLEAN-5 argument above, so winning it back is a
-/// precision item of OVLTOP-4c (find which OVLTOP-4 rule now counts a pair of the complete
-/// no-junk sentence, and exempt it there).
+/// The fixture writes the `\or` right-nested, `\or(c(), \or(done(), ..))`. Under OVLTOP-4 the
+/// complete contrast read unclean (re-recorded at d02058b700): kompile's exact no-junk shape
+/// wanted one flat `\or`, so the nested one was read as a whole-carrier claim. `\or` is
+/// associative with unit `\bottom`, so the two spellings are one sentence: the shape is read
+/// through nested `\or`s (OVLTOP-4c item 0) and the pin is clean again.
 #[test]
 fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let no_junk = |members: &[&str]| {
@@ -5412,7 +5412,7 @@ fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
     let mut wrong = Vec::new();
     for (case, members, clean) in [
         ("g left out", &["p"][..], false),
-        ("g and p listed", &["g", "p"][..], false),
+        ("g and p listed", &["g", "p"][..], true),
     ] {
         if let Some(found) = overload_family_verdict(&no_junk(members), clean) {
             wrong.push(format!("{case}: {found}"));
