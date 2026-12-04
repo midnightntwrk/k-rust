@@ -1363,3 +1363,5 @@ t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
 convlaw3-written-terms-unread = ["conventions", "ml-meaning"]
 # CONVLAW3 item 2 (kore.k section 5, rule [convlaw3-convention-replaces-written]): a law written in the convention's exact form at a symbol carrying its attribute is t836's alone, t406 not named beside it.
 convlaw3-convention-replaces-written-dropped = ["conventions", "ml-meaning"]
+# CONVPROBE (kore.k section 5, rule [convprobe-unread-instances-open]): classes the laws' instances at the terms' tops join are read as all the theory joins, an instance at an image or below a head that joins two of them unread.
+convprobe-unread-instances-consistent = ["conventions", "ml-meaning"]

@@ -2124,6 +2124,58 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with c declared constructor{}() (no comm{}()); by meaning no model from the written sentences, end nomodel(t836). The check leaves the law with variables open: a ticket, no value. Closed forward as c5001"
 
+# CONVPROBE (2026-12-04): probes of the gaps CONVLAW3 left in the whole-text reading of t406 (5)'s
+# convention laws, each nomodel {t406} by meaning; measured with krust 75ce2b3a34 desk-kc and
+# answer.ts --expect. c5044 and c5046 answered the value done({b}) before rule
+# [convprobe-unread-instances-open] (mutation convprobe-unread-instances-consistent).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5043-convprobe-comm-below-inj-head-eqs-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "precision; the text has no model, end nomodel{t406}. c5041's text with each c-term under k (k written one way): the comm instance below k joins k(c(a, b)) = d and k(c(b, a)) = e. The written pair d, e faces two k-terms that do not conflict, so the check leaves it open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5044-convprobe-comm-below-head-idem-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "precision; the text has no model, end nomodel{t406}. comm{}() and idem{}() at c, c(d, d) = k(c(a, b)) and c(g, g) = k(c(b, a)) written, d and g apart: the comm instance below k joins the two classes. The check does not read an instance below a head; it leaves the classes open where one moves a subterm (rule [convprobe-unread-instances-open]): a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5045-convprobe-assoc-comm-three-steps-eqs-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "precision; the text has no model, end nomodel{t406}. assoc{}() and comm{}() at c, c(c(a, b), e) = p and c(b, c(e, a)) = q written, p and q apart: three law steps join the two c-terms, the middle one at a term an instance gives. The written pair p, q faces two c-terms that do not conflict, so the check leaves it open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5046-convprobe-assoc-comm-idem-three-steps-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "precision; the text has no model, end nomodel{t406}. assoc{}(), comm{}() and idem{}() at c, c(d, d) = c(c(a, b), e) and c(g, g) = c(b, c(e, a)) written, d and g apart: the comm instance at c(a, c(b, e)), assoc's image of a written term, joins the two classes. The check does not read an instance of an image; it leaves the classes open where one joins two of them (rule [convprobe-unread-instances-open]): a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5047-convprobe-assoc-attr-written-oneway-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "precision; the text has no model, end nomodel{t406}. c5002's text with assoc{}() in place of the written law, no constant written apart from c: c's written one way makes the convention's law a sentence of (iv)'s form the check does not decide, so it leaves it open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5048-convprobe-comm-below-head-written-meet-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; the text has no model, end nomodel{t406}. comm{}() at c, k(c(a, b)) and k(c(b, a)) written apart by \\not(\\and(..)) of two k-terms, a form no fact reader reads: the run answers the off-form ticket, no value"
+
 # OVLFIX6 (a8, 2026-12-04): main 1d04e55f83 (kore.k 29753d3ddf's) answered the start's finals here; measured
 # at 8d50678c24 (krust 75ce2b3a34 desk-kc, answer.ts --expect).
 [[waiver]]
