@@ -5456,16 +5456,18 @@ fn has_equations(definition: &BackendDefinition, term: &Term) -> bool {
 /// standing writing (`builtin::ground_range_map`), directly or under an injection. A range map
 /// has no other term, so its writing is the value an observer hook reads, though it is never
 /// constructor-like (two writings may denote one map). An application whose hook meets such
-/// arguments and gives no value is uncomputed there, as on constructor-like arguments.
-fn read_as_value(argument: &Term) -> bool {
-    argument.attributes().constructor_like || standing_range_map(argument)
+/// arguments and gives no value is uncomputed there, as on constructor-like arguments. `sorts` is
+/// the graph of the definition the hooks read the argument in.
+fn read_as_value(argument: &Term, sorts: &SortGraph) -> bool {
+    argument.attributes().constructor_like || standing_range_map(argument, sorts)
 }
 
-/// A ground range map's standing writing, directly or under an injection.
-fn standing_range_map(term: &Term) -> bool {
+/// A ground range map's standing writing, directly or under an injection, as the hooks of the
+/// definition of `sorts` read it.
+fn standing_range_map(term: &Term, sorts: &SortGraph) -> bool {
     match term.kind() {
-        TermKind::Injection { term, .. } => crate::builtin::ground_range_map(term),
-        _ => crate::builtin::ground_range_map(term),
+        TermKind::Injection { term, .. } => crate::builtin::ground_range_map(term, Some(sorts)),
+        _ => crate::builtin::ground_range_map(term, Some(sorts)),
     }
 }
 
@@ -5473,23 +5475,25 @@ fn standing_range_map(term: &Term) -> bool {
 /// ground and built of such terms and range maps' standing writings through free constructors
 /// and injections (a range map inside a `K` sequence that `KEQUAL.eq` compares). Each part
 /// denotes one element in a model, so the term does too.
-fn read_as_concrete(term: &Term) -> bool {
+fn read_as_concrete(term: &Term, sorts: &SortGraph) -> bool {
     if term.attributes().concrete_after_normalization {
         return true;
     }
     if !term.attributes().variables.is_empty() {
         return false;
     }
-    if standing_range_map(term) {
+    if standing_range_map(term, sorts) {
         return true;
     }
     match term.kind() {
-        TermKind::Injection { term, .. } => read_as_concrete(term),
+        TermKind::Injection { term, .. } => read_as_concrete(term, sorts),
         TermKind::Application {
             symbol, arguments, ..
         } => {
             symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
-                && arguments.iter().all(read_as_concrete)
+                && arguments
+                    .iter()
+                    .all(|argument| read_as_concrete(argument, sorts))
         }
         _ => false,
     }
@@ -5528,10 +5532,16 @@ fn uncomputed_refusal(
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return Ok(None);
     };
-    if !arguments.iter().all(read_as_concrete) {
+    let sorts = definition.sort_graph();
+    if !arguments
+        .iter()
+        .all(|argument| read_as_concrete(argument, sorts))
+    {
         return Ok(None);
     }
-    let constructor_like = arguments.iter().all(read_as_value);
+    let constructor_like = arguments
+        .iter()
+        .all(|argument| read_as_value(argument, sorts));
     let outcome =
         match evaluate_builtin(term, definition)?.map_err(SimplificationError::of_builtin)? {
             BuiltinResult::NotApplicable => None,
@@ -10977,7 +10987,10 @@ fn root_unrewritten(
         // A range map's standing writing is read as a value here, as a constructor-like
         // argument is (`read_as_value`): an observer that meets one and gives no value is
         // uncomputed, not a symbolic description.
-        if arguments.iter().all(read_as_value) {
+        if arguments
+            .iter()
+            .all(|argument| read_as_value(argument, definition.sort_graph()))
+        {
             let has_equations = has_equations(definition, term);
             // The backend does not compute the application, which stays as that unevaluated
             // application, with a warning: a value the definition leaves open (no implementation
@@ -11006,13 +11019,20 @@ fn root_unrewritten(
                 // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
                 // the application's definedness unknown (`defined: false`), which is that
                 // argument's and no gap of the hook. Nor is an outcome at a parameter the run
-                // answered by a reading ([`read_at_a_point`]), whatever its definedness. An
+                // answered by a reading ([`read_at_a_point`]), whatever its definedness, nor one
+                // held at a silence of the text with no reading (`at_a_silence`), which denotes
+                // what the application denotes in each model and leaves nothing to compute. An
                 // outcome whose definedness is unknown even at defined arguments, at no parameter
                 // or at one left undecided, is still warned.
-                Some(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: true,
-                    ..
-                }) => None,
+                Some(
+                    UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        ..
+                    }
+                    | UnsupportedHookReason::Unspecified {
+                        at_a_silence: true, ..
+                    },
+                ) => None,
                 Some(reason) if read_at_a_point(&reason) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
@@ -11043,6 +11063,9 @@ fn root_unrewritten(
                 reason,
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
+                    ..
+                } | UnsupportedHookReason::Unspecified {
+                    at_a_silence: true,
                     ..
                 }
             )

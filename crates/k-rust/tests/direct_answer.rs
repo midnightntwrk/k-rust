@@ -3356,6 +3356,42 @@ fn t806_rangemap_controls_at_non_int_arguments_reach_their_ends() {
     }
 }
 
+/// The native controls of kk:t841-several-sort-injections (4) over RANGEMAP reach end.toml's one
+/// end in both modes, taking no reading: each text declares `inj` and `inj2` with
+/// `sortInjection{}()`, so which of them K's account of subsorts is about, the injection whose
+/// image of an Int the hooks read as that Int, is unstated, with no reading ([ruling.kore] (2)).
+/// The bounds and the key written with `inj` are then no stated Ints, `elementRng` and `in_keys`
+/// are held, and the final is the start itself: at the String key "m" (c4139), at the Int key 0
+/// (c4390), and at String bounds (c4391). Before, krust read `inj` as that injection and answered
+/// false, true and no final. The contrast is c1791, the same shape with `inj` alone, whose String
+/// key is in no range map: `in_keys` is false there
+/// (`t806_rangemap_controls_at_non_int_arguments_reach_their_ends`), and so it stays.
+#[test]
+fn rangemap_controls_with_several_sort_injections_hold_the_hook() {
+    for control in [
+        "c4139-injapart-two-injections-range-key",
+        "c4390-injapart4-int-key",
+        "c4391-injapart4-non-int-bounds",
+        "c1791-kdt806-t806-key-non-int",
+    ] {
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{control} {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
 /// The native controls of kk:t451-collection-member-order whose end is open on the entry (c1131
 /// `Set2List` of three integers, c1132 `keys_list` and c1133 `values` of two keys whose values are
 /// apart): the listing differs between models, and its application denotes it in each, so krust
