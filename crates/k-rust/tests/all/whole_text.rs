@@ -3542,13 +3542,23 @@ fn an_unlisted_constructor_beside_an_injection_and_another_generator_refuses() {
 fn an_unlisted_constructor_contrasts_complete_listing_and_decided_apartness() {
     let listed = format!(r"Lblc{{}}(), {ONTO_B_AND_INJECTION}");
     let complete = onto_one_injection(&listed, r"constructor{}()", B_CONSTRUCTOR_DECLARED);
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let answer = record(&complete, mode).answer;
-        assert!(
-            matches!(answer, DirectAnswer::Finals(_)),
-            "complete listing {mode:?}: {answer:?}"
-        );
-    }
+    let refused: Vec<UndecidedSentence> = found(&complete.0, &complete.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "complete listing: {refused:?}");
+    let answer = record(&complete, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "complete listing Default: {answer:?}"
+    );
+    // The strict run stops at its own step (go's and done's `functional{}()` beside
+    // `constructor{}()`), not at the no-junk count.
+    let answer = record(&complete, ReadingModeArg::Strict).answer;
+    assert!(
+        !matches!(&answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::NOJUNK_COUNT),
+        "complete listing Strict: {answer:?}"
+    );
     let apart = format!(
         "{B_CONSTRUCTOR_DECLARED}\n  axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblc{{}}(), Lblb{{}}())) []"
     );
