@@ -1895,8 +1895,11 @@ fn unread_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
 /// [`unread_ceil_axioms`]'), whose right side `D` is not `\top`, at a symbol `f` with exactly one
 /// value at every argument (`SymbolAttributes::exactly_one_value`): `function{}()` beside
 /// `total{}()` (kk:t465-total-with-function's at-least part), a written one-value sentence, or a
-/// constructor (kk:t400-ctor-functional's at-least part, which its readings share), and no hook
-/// (a ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s). Seen too: a
+/// constructor (kk:t400-ctor-functional's at-least part, which its readings share), hooked or
+/// not. A ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s too, which
+/// refuses nothing: without this form a run past a proper domain at a hooked total head gave
+/// its finals in default mode, so ruling (b) applies there as well (a8's corrected ruling (2) of
+/// 2026-12-05, OVLTOP-4d item 1), and both forms are found. Seen too: a
 /// head whose one value rests on `functional{}()` alone
 /// (`SymbolAttributes::one_value_rests_on_functional_axiom`). Under kk:t397's reading
 /// `functional-axiom` that head has one value everywhere and the domain meets it as above; under
@@ -1937,12 +1940,12 @@ fn proper_domains_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
                 RuleRhs::Bottom => declared.attributes.is_computed(),
                 _ => true,
             };
-            // A ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s, found
-            // and measured (a8's NMREFUSE (3)).
+            // At a hooked symbol too: [`UndecidedForm::HookNeverPaired`] finds the same equation
+            // and only measures it (a8's NMREFUSE (3)), which leaves the run's answer standing
+            // (a8's corrected ruling (2) of 2026-12-05).
             if !proper
                 || !(declared.attributes.exactly_one_value()
                     || declared.attributes.one_value_rests_on_functional_axiom())
-                || declared.attributes.hook.is_some()
             {
                 return None;
             }

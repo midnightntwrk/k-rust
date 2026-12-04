@@ -6151,6 +6151,44 @@ fn a_proper_domain_at_a_functional_alone_head_answers_its_ticket() {
     );
 }
 
+/// A proper domain at a hooked total head: `\ceil(ne(X, 0)) = (ne(X, 0) = true)`, unconditional
+/// and no simplification, at `ne` hooked `INT.ne` with `function{}()`, `total{}()`. At `X = 0`
+/// the sentence gives `ne` no value, which `total{}()`'s at-least part contradicts. The equation
+/// is `hook-never-paired`'s, which refuses nothing: measured before this form saw it, the default
+/// run gave its finals. Ruling (b) applies at a hooked head as well, so both forms are found and
+/// the text refuses in both modes with the ceil axiom's ticket (a8's corrected ruling (2) of
+/// 2026-12-05, OVLTOP-4d item 1). The contrast with `\top` on the right finds
+/// `hook-never-paired` alone and gives finals
+/// ([`a_conditional_ceil_axiom_at_a_hooked_symbol_reports_both_forms`]).
+#[test]
+fn a_proper_domain_at_a_hooked_total_head_answers_its_ticket() {
+    const FORM: UndecidedForm = UndecidedForm::CeilDomainAtOneValueHead;
+    let inputs = ceil_sentence_edited(
+        true,
+        true,
+        Some(r#"\ceil{SortBool{}, R}(Lblne{}(VarX:SortInt{}, \dv{SortInt{}}("0")))"#),
+        Some(
+            r#"\equals{SortBool{}, R}(Lblne{}(VarX:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true"))"#,
+        ),
+    );
+    refuses_inputs(
+        "proper domain at a hooked total head",
+        &inputs,
+        FORM,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    let forms: Vec<UndecidedForm> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .map(|found| found.form)
+        .collect();
+    assert_eq!(forms, [UndecidedForm::HookNeverPaired, FORM]);
+    let sentences = found_of_form(&inputs, FORM);
+    assert!(
+        matches!(sentences.as_slice(), [sentence] if sentence.contains("ceil-g") && sentence.contains("Lblne")),
+        "{sentences:?}"
+    );
+}
+
 /// The reason is the readers' clause negated on the loaded rule
 /// (`definedness::ceil_equation_unread`, the clauses of `may_state_defined`), each in turn: the
 /// loaded conditional `ceil-g` fails the first; with its `requires` emptied it is read; with its
