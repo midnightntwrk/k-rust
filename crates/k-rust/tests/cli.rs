@@ -16648,16 +16648,17 @@ endmodule
 
 /// `#Ceil(size(_)) => #Top` for a `size` recursive over a tree sort of free constructors is a
 /// claim (kk:t217-simp-ens) its equations prove: one equation per constructor (`leaf()`,
-/// `node(L, R)`), covering the sort by its written no-junk sentence, and each recursive call at
-/// a proper subterm the case binds under `node`. The induction is on the least depth of a finite
-/// constructor term denoting the element, which needs every element to be one
-/// (kk:t710-ctor-terms-finite's `generated`), so the site that applies the claim asks it: a
-/// default-mode proof of `go(T) => done(size(T))` is proven and records
+/// `node(L, R)`), covering the sort by the no-junk sentence the frontend writes for it, and each
+/// recursive call at a proper subterm the case binds under `node`. The induction is on the
+/// finite constructor terms whose values hold the elements, which needs every element to be in
+/// one's value (kk:t710-ctor-terms-finite's `generated`), so the site that applies the claim
+/// asks it: a default-mode proof of `go(T) => done(size(T))` is proven and records
 /// `constructor-terms-finite=generated`, and a strict one stops there,
 /// `open(constructor-terms-finite)`. The cause contrast is the shrinking call: a `size` whose
 /// recursion swaps the subtrees under `node` (`size(node(L, R)) => size(node(R, L))`) has its
-/// claim withheld, so neither run reads `generated`, and both stop at
-/// `rule-blocks-with-undefined-result`.
+/// claim withheld, so neither run reads `generated`: the walk's branch where `size(T)` has no
+/// value is left, a default-mode run fails there at an undefined step, and a strict one stops
+/// at `rule-blocks-with-undefined-result`.
 #[test]
 fn kprove_proves_a_tree_size_by_its_validated_ceil_claim_reading_finite_constructor_terms() {
     let source = |recursive: &str| {
@@ -16706,12 +16707,13 @@ endmodule
     let swapping = "rule size(node(L, R)) => size(node(R, L))";
     let (verdicts, output, readings) =
         claim_verdicts_and_readings(&source(swapping), "TREE", "TREE-SPEC", &[]);
-    assert_undecided(&verdicts, "defined", &output);
-    assert!(!readings.contains(&generated), "{readings:?}");
-    assert!(
-        output.contains("rule-blocks-with-undefined-result"),
+    assert_eq!(
+        claim_verdict(&verdicts, "defined", &output),
+        "failed",
         "{output}"
     );
+    assert!(!readings.contains(&generated), "{readings:?}");
+    assert!(output.contains("undefined step"), "{output}");
     let (verdicts, output) = claim_verdicts_with(
         &source(swapping),
         "TREE",

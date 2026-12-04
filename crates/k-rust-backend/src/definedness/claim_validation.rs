@@ -12,8 +12,14 @@
 //!    [`BackendDefinition::equation_cases_covered`]'s over the claim's left side: a catch-all
 //!    equation, an implied `requires`, guards over hooked sorts that cover, one case per
 //!    constructor, or the list shapes, every list being the empty one or an element followed by a
-//!    list (kk:t405-hook-attribute (D), kk:t34-collection-values). A cover that rests on the
-//!    attribute `constructor{}()` alone is not taken here (it would need kk:t396's reading).
+//!    list (kk:t405-hook-attribute (D), kk:t34-collection-values). One case per constructor
+//!    covers by a written no-junk sentence of the sort, which asks nothing, or by the attribute
+//!    `constructor{}()` alone, which states the no junk only under kk:t396-ctor-attribute-alone's
+//!    default `constructors-unless-equated` (ruling a8 Q-CV3): the proof then rests on it
+//!    ([`Proof::no_junk_attribute`]), as it does where a further split of step 2 covers so. That
+//!    cover is complete only at a sort whose elements are built from its constructors alone, no
+//!    injection, domain value, sort parameter or hook beside them
+//!    ([`BackendDefinition::equation_cases_covered`]'s `sort_constructors`).
 //! 2. Each case's right side denotes at the case's instances, under the equation's `requires`
 //!    and, for a catch-all equation, the facts that no higher equation applies: the existence
 //!    walk ([`super::right_side_left_owing`]) with the case's facts, its own partial calls shown by
@@ -27,21 +33,20 @@
 //!      or more followed by a rest `L`, and the call's argument there is `L`. Induction on that
 //!      length is valid because the list sort's values are the finite sequences
 //!      (kk:t405-hook-attribute (D)), and records nothing;
-//!    - the depth of a constructor term, only where the cases are one per constructor of the
-//!      variable's sort, by a written no-junk sentence ([`super::CaseCover::Constructors`],
-//!      not on the attribute alone): the case binds the variable to `c(Y1, ..., Yk)` at a free
-//!      constructor `c`, and the call's argument there is one of the `Yi`. Take an element `x`
-//!      and a finite constructor term `t = c(t1, ..., tk)` of least depth that denotes it; the
-//!      case of `c` applies at `x` with `Yi` the value of `ti`, whose least depth is below
-//!      `t`'s, so the induction hypothesis reaches the call. That every element is the value of
-//!      a finite constructor term is kk:t710-ctor-terms-finite's `generated` (under `one-step`
-//!      an element `e = s(e)` may exist, and the order is not well founded), so the proof rests
-//!      on it ([`Induction::generated`]). The descent also rests on the no confusion of each
-//!      constructor it passes, the ground of its decomposition
-//!      ([`ConstructorGround::of_decomposition`]): a written sentence or no reading states it,
-//!      or kk:t396-ctor-attribute-alone's default does ([`ConstructorGround::AttributeOnly`]);
-//!      where that default states nothing ([`ConstructorGround::DefaultStatesNothing`]) the
-//!      claim is withheld;
+//!    - the structure of a finite constructor term, only where the cases are one per constructor
+//!      of the variable's sort ([`super::CaseCover::Constructors`]): the case binds the variable
+//!      to `c(Y1, ..., Yk)` at a free constructor `c`, and the call's argument there is one of
+//!      the `Yi`. The induction runs on terms, not on elements: every element `v` is in the
+//!      value of some finite term `t` of the sort's constructors, and by induction on `t`, `f`
+//!      denotes at every element of its value. Where `t = c(t1, ..., tk)`, `v` is in
+//!      `c(a1, ..., ak)` with each `ai` in the value of `ti`; the case of `c` applies at `v`
+//!      with `Yi = ai` (its equation holds at every instance), and the hypothesis at `ti`
+//!      reaches the call. The step uses only the theory's equations, and induction on the
+//!      terms is well founded with no order on elements, so it consumes no confusion of the
+//!      constructors (ruling a8 Q-CV3). That every element is in the value of a finite
+//!      constructor term is kk:t710-ctor-terms-finite's `generated` (under `one-step` an
+//!      element `e = s(e)` may exist and be in no such value), so the proof rests on it
+//!      ([`Proof::generated`]);
 //!    - the integers bounded below: the case's facts imply that the instance's argument there is
 //!      at least a literal `k` they write, and that the call's argument there is strictly below
 //!      it ([`below_at_integer_bound`]). A chain descending by `y < x ∧ k <= x` is finite, the
@@ -52,10 +57,11 @@
 //!    open point, rested on a reading of the load or on kk:t397's `functional-axiom`, met a stop,
 //!    or applied anything but an axiom of the text
 //!    ([`BackendDefinition::applied_beyond_axioms`]) shows nothing, and the claim is withheld.
-//!    What the induction rests on ([`Induction`]) is not asked here, where no scope answers:
-//!    the gate carries it ([`super::CeilClaimGate::Validated`]) and every site that applies the
-//!    claim asks it in its own scope ([`Induction::read`]), so a run records exactly the
-//!    readings of the claims it applied (Q56), and a strict run stops where it would apply one.
+//!    What the cover and the induction rest on ([`Proof`]) is not asked here, where no scope
+//!    answers: the gate carries it ([`super::CeilClaimGate::Validated`]) and every site that
+//!    applies the claim asks it in its own scope ([`Proof::read`]), so a run records exactly the
+//!    readings of the claims it applied (Q56), and a strict run stops where it would apply one,
+//!    at every point the proof needs together.
 //!
 //! No claim is used in a proof, this one included: while a validation runs, every claim at a
 //! head no hook carries is withheld at every site ([`VALIDATING`]), so the proof cannot rest on
@@ -70,7 +76,6 @@ use super::{
     SplitCase, SplitUse, Term, TermKind, collecting_claims, distinct_element_variables,
     right_side_left_owing, substitute,
 };
-use crate::term::head::ConstructorGround;
 
 thread_local! {
     /// Whether a validation runs on this thread: every claim at a head no hook carries is then
@@ -78,50 +83,56 @@ thread_local! {
     static VALIDATING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// What a validated claim's induction rests on beyond its head's equations (obligation 3), asked
-/// where the claim is applied ([`Self::read`]).
+/// What a validated claim's proof rests on beyond its head's equations (obligations 1 to 3),
+/// asked where the claim is applied ([`Self::read`]).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct Induction {
-    /// Whether the proof descends through constructor terms, which rests on
+pub(crate) struct Proof {
+    /// Whether a cover of one case per constructor rests on the attribute `constructor{}()`
+    /// alone, no written no-junk sentence of the sort stating it (obligation 1, or a further
+    /// split of obligation 2): kk:t396-ctor-attribute-alone's `constructors-unless-equated`.
+    pub(crate) no_junk_attribute: bool,
+    /// Whether the induction descends through constructor terms, which rests on
     /// kk:t710-ctor-terms-finite's `generated`. `false` where no call recurs or the descent is
-    /// along a list (kk:t405-hook-attribute (D), no reading).
+    /// along a list or the integers (kk:t405-hook-attribute (D), no reading).
     pub(crate) generated: bool,
-    /// The weakest ground of the no confusion of the constructors the descent passes
-    /// ([`ConstructorGround::of_decomposition`], [`ConstructorGround::weakest`]); `None` where it
-    /// passes none.
-    pub(crate) ground: Option<ConstructorGround>,
 }
 
-impl Induction {
-    /// An induction that rests on no reading: no recursive call, or a descent along a list.
-    const READING_FREE: Self = Self {
-        generated: false,
-        ground: None,
-    };
-
-    /// Whether the work's scope takes what the induction rests on, asking each: `generated`
-    /// ([`crate::open_point::CONSTRUCTOR_TERMS_GENERATED`]) and the constructors' ground
-    /// ([`ConstructorGround::separates`]). A default-mode run records them, a strict run stops
-    /// at the first, and work no run answers withholds. An induction that rests on nothing asks
-    /// nothing.
+impl Proof {
+    /// Whether the work's scope takes what the proof rests on, asking each point it needs:
+    /// kk:t396's `constructors-unless-equated`
+    /// ([`crate::open_point::CONSTRUCTORS_UNLESS_EQUATED`]) and kk:t710's `generated`
+    /// ([`crate::open_point::CONSTRUCTOR_TERMS_GENERATED`]). The proof needs both together, so
+    /// they are asked as one: a default-mode run records each, a strict run stops once, at the
+    /// joint set of the points it does not take
+    /// ([`crate::open_point::PendingReads::stop_jointly`]), and work no run answers withholds.
+    /// A proof that rests on nothing asks nothing.
     pub(crate) fn read(self) -> bool {
-        use crate::open_point::{Answer, CONSTRUCTOR_TERMS_GENERATED, OpenPoint, answer};
-        if self.generated
-            && answer(
-                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
-                &[CONSTRUCTOR_TERMS_GENERATED],
-            ) != Answer::Read
-        {
-            return false;
-        }
-        ConstructorGround::separates(self.ground)
+        use crate::open_point::{
+            Answer, CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, answer,
+            provisionally,
+        };
+        // Both points are asked, whatever the first gives, so a strict run stops at them together.
+        let (taken, asks) = provisionally(|| {
+            let no_junk = !self.no_junk_attribute
+                || answer(
+                    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                    &[CONSTRUCTORS_UNLESS_EQUATED],
+                ) == Answer::Read;
+            let generated = !self.generated
+                || answer(
+                    OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+                    &[CONSTRUCTOR_TERMS_GENERATED],
+                ) == Answer::Read;
+            no_junk && generated
+        });
+        !asks.stop_jointly() && asks.record() && taken
     }
 }
 
-/// What the induction of the ceil claim `claim`, at a head no hook carries, rests on, where its
+/// What the proof of the ceil claim `claim`, at a head no hook carries, rests on, where its
 /// head's equations prove it (the module's obligations); `None` where they are not shown to,
 /// and while another validation runs on this thread.
-pub(super) fn validated(definition: &BackendDefinition, claim: &RewriteRule) -> Option<Induction> {
+pub(super) fn validated(definition: &BackendDefinition, claim: &RewriteRule) -> Option<Proof> {
     if VALIDATING.get() {
         return None;
     }
@@ -162,12 +173,12 @@ pub(super) fn validated(definition: &BackendDefinition, claim: &RewriteRule) -> 
     {
         return None;
     }
-    let (mut applied, induction) = proof?;
+    let (mut applied, rests_on) = proof?;
     applied.extend(coverage.applied);
     definition
         .applied_beyond_axioms(claim, &applied)
         .is_none()
-        .then_some(induction)
+        .then_some(rests_on)
 }
 
 /// The arity of the claim's head where the claim has the shape the validator reads: its left
@@ -198,18 +209,16 @@ fn claim_arity(claim: &RewriteRule) -> Option<usize> {
 }
 
 /// The proof of obligations 1 to 3 over the claim's left side: the ids of the equations the
-/// further splits used and what the induction rests on, where every case is shown; `None`
+/// further splits used and what the proof rests on, where every case is shown; `None`
 /// otherwise.
 fn prove(
     definition: &BackendDefinition,
     claim: &RewriteRule,
     arity: usize,
-) -> Option<(BTreeSet<String>, Induction)> {
+) -> Option<(BTreeSet<String>, Proof)> {
     let scope: crate::term::Variables = claim.lhs.attributes().variables.iter().cloned().collect();
     let (cases, cover) = definition.equation_cases_covered(&claim.lhs, &scope, &[])?;
-    if cover.attribute_no_junk() {
-        return None;
-    }
+    let mut no_junk_attribute = cover.attribute_no_junk();
     let mut ids = BTreeSet::new();
     // The recursive calls the walks leave, each beside the instance of its case and the case's
     // facts.
@@ -246,11 +255,10 @@ fn prove(
                 facts: facts.clone(),
                 passed_over: Vec::new(),
             };
-            if !definition.split_case_defined(&leaf, start, SPLIT_DEPTH, &mut used)
-                || used.attribute_no_junk
-            {
+            if !definition.split_case_defined(&leaf, start, SPLIT_DEPTH, &mut used) {
                 return None;
             }
+            no_junk_attribute |= used.attribute_no_junk;
             ids.extend(used.ids);
         }
     }
@@ -268,39 +276,31 @@ fn prove(
         })
     };
     if along_list || along_integers() {
-        return Some((ids, Induction::READING_FREE));
+        return Some((
+            ids,
+            Proof {
+                no_junk_attribute,
+                generated: false,
+            },
+        ));
     }
-    // The cases are one per constructor of the variable's sort by a written no-junk sentence
-    // (the attribute's cover was set aside above): only there is a case at every constructor
-    // the least-depth term of an element may have.
-    if !matches!(cover, CaseCover::Constructors { .. }) {
-        return None;
-    }
-    let ground = (0..arity).find_map(|position| {
-        recursive
-            .iter()
-            .try_fold(None, |ground, (instance, call, _)| {
-                let next = subterm_at(instance, call, position)?;
-                Some(ConstructorGround::weakest(ground, Some(next)))
-            })
-    })?;
-    // Where kk:t396's default states nothing of a constructor's no confusion, the claim is
-    // withheld; no other ground arises of a decomposition.
-    if !matches!(
-        ground,
-        Some(
-            ConstructorGround::WrittenAxiom
-                | ConstructorGround::ReadingFree
-                | ConstructorGround::AttributeOnly
-        )
-    ) {
+    // The cases are one per constructor of the variable's sort: only there is a case at every
+    // constructor a finite term's root may be. The induction on terms consumes no confusion of
+    // the constructors (the module's obligation 3), so no ground of their decomposition is read.
+    if !matches!(cover, CaseCover::Constructors { .. })
+        || !(0..arity).any(|position| {
+            recursive
+                .iter()
+                .all(|(instance, call, _)| subterm_at(instance, call, position))
+        })
+    {
         return None;
     }
     Some((
         ids,
-        Induction {
+        Proof {
+            no_junk_attribute,
             generated: true,
-            ground,
         },
     ))
 }
@@ -391,12 +391,11 @@ fn fact_literals(fact: &Predicate, sort: &crate::term::Sort, literals: &mut BTre
     }
 }
 
-/// The ground of the decomposition of the free constructor at which the recursive call `call`
-/// descends below the case's `instance` at `position`, where it does: every argument of the call
-/// owes nothing (as in [`shorter_list_at`]), the instance's argument there is an application of
-/// a free constructor `c(Y1, ..., Yk)`, and the call's argument there is a variable among the
-/// `Yi` (a proper subterm, obligation 3's constructor-term depth).
-fn subterm_at(instance: &Term, call: &Term, position: usize) -> Option<ConstructorGround> {
+/// Whether the recursive call `call` descends below the case's `instance` at `position` through
+/// a constructor term: every argument of the call owes nothing (as in [`shorter_list_at`]), the
+/// instance's argument there is an application of a free constructor `c(Y1, ..., Yk)`, and the
+/// call's argument there is a variable among the `Yi` (obligation 3's induction on terms).
+fn subterm_at(instance: &Term, call: &Term, position: usize) -> bool {
     let (
         TermKind::Application {
             arguments: bound, ..
@@ -406,26 +405,27 @@ fn subterm_at(instance: &Term, call: &Term, position: usize) -> Option<Construct
         },
     ) = (instance.kind(), call.kind())
     else {
-        return None;
+        return false;
     };
     if bound.len() != called.len()
         || !called
             .iter()
             .all(|argument| argument.attributes().ceil_free())
     {
-        return None;
+        return false;
     }
-    let (bound, called) = (bound.get(position)?, called.get(position)?);
+    let (Some(bound), Some(called)) = (bound.get(position), called.get(position)) else {
+        return false;
+    };
     let TermKind::Application {
         symbol, arguments, ..
     } = bound.kind()
     else {
-        return None;
+        return false;
     };
-    (symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
+    symbol.attributes.head_role() == crate::term::HeadRole::FreeConstructor
         && matches!(called.kind(), TermKind::Variable(_))
-        && arguments.contains(called))
-    .then(|| ConstructorGround::of_decomposition(symbol))
+        && arguments.contains(called)
 }
 
 /// Whether `term` is an application of the head of `lhs`.

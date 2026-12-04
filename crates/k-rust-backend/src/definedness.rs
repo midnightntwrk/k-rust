@@ -4701,9 +4701,9 @@ pub(crate) enum CeilClaimGate {
     DecidedBy(&'static crate::builtin::HookDomainRow),
     /// A claim at a head no hook carries, `\ceil(f(X1, ..., Xn)) = \top`, that the head's own
     /// equations prove (`claim_validation::validated`): applying it rests on those equations,
-    /// axioms of the text, and on what the proof's induction rests on, which the site that
-    /// applies it asks in its scope ([`Self::withheld_in_scope`]).
-    Validated(claim_validation::Induction),
+    /// axioms of the text, and on what the proof's cover and induction rest on, which the site
+    /// that applies it asks in its scope ([`Self::withheld_in_scope`]).
+    Validated(claim_validation::Proof),
     /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
     /// carries one its equations are not shown to prove ([`ceil_claim_gate`]). No sentence of
     /// the theory, so it is not applied, and the definedness stays what the axioms and the rows
@@ -4719,14 +4719,14 @@ impl CeilClaimGate {
     }
 
     /// Whether the site that would apply the equation now leaves it unapplied: where it is
-    /// [`Self::withheld`], and where it is [`Self::Validated`] by an induction whose readings the
-    /// work's scope does not take, each asked here (`claim_validation::Induction::read`: a
-    /// default-mode run records them, a strict run stops there, work no run answers withholds).
-    /// Asked once per application, where the equation is applied, and nowhere else.
+    /// [`Self::withheld`], and where it is [`Self::Validated`] by a proof whose readings the
+    /// work's scope does not take, asked here together (`claim_validation::Proof::read`: a
+    /// default-mode run records them, a strict run stops once at them, work no run answers
+    /// withholds). Asked once per application, where the equation is applied, and nowhere else.
     pub(crate) fn withheld_in_scope(self) -> bool {
         match self {
             Self::Withheld => true,
-            Self::Validated(induction) => !induction.read(),
+            Self::Validated(proof) => !proof.read(),
             Self::Axiom | Self::OpenPointReading | Self::DecidedBy(_) => false,
         }
     }
@@ -10029,14 +10029,16 @@ mod tests {
     /// attribute's alone. `f` is partial, defined at `1` and `2`; `g(c) = 1`, `g(d(Y)) = 2`.
     ///
     /// - Cover: `s1(c) = 1`, `s1(d(Y)) = s1(Y)` is validated; `s2`, without the `d` case, is
-    ///   withheld. `sab`, `s1`'s twin over `SortAB`, is withheld: its cover rests on the
-    ///   attribute `constructor{}()` alone, under which no case per constructor is taken.
+    ///   withheld. `sab`, `s1`'s twin over `SortAB`, is validated with its cover resting on the
+    ///   attribute `constructor{}()` alone, kk:t396's `constructors-unless-equated` (ruling a8
+    ///   Q-CV3): a default-mode scope records it beside `generated`, and a strict one stops once,
+    ///   at both points together.
     /// - Shrink: `s1`'s call is at `Y`, a proper subterm the case binds under `d`, an induction
-    ///   on the least depth of a constructor term, which rests on kk:t710-ctor-terms-finite's
-    ///   `generated`. The gate carries that (`Induction::generated`) and asks it where the claim
-    ///   is applied (`CeilClaimGate::withheld_in_scope`): a default-mode scope applies it and
-    ///   records `generated`, a strict one stops at the point, work no run answers withholds it.
-    ///   `s3(d(Y)) = s3(d(Y))` does not shrink, and is withheld.
+    ///   on finite constructor terms, which rests on kk:t710-ctor-terms-finite's `generated` and
+    ///   on no constructor's no confusion. The gate carries that (`Proof::generated`) and asks it
+    ///   where the claim is applied (`CeilClaimGate::withheld_in_scope`): a default-mode scope
+    ///   applies it and records `generated` alone, a strict one stops at the point, work no run
+    ///   answers withholds it. `s3(d(Y)) = s3(d(Y))` does not shrink, and is withheld.
     /// - Other partial calls: `s5(d(Y)) = f(g(Y))` is validated, the call of `f` shown by a split
     ///   over `g`'s equations, with no recursion and so no reading: applied in every scope.
     ///   `s4(d(Y)) = f(s4(Y))` is withheld: `f` at `s4(Y)`'s unknown value is not shown.
@@ -10046,7 +10048,8 @@ mod tests {
     #[test]
     fn a_ceil_claim_at_an_unhooked_head_is_validated_by_each_obligation() {
         use crate::open_point::{
-            CONSTRUCTOR_TERMS_GENERATED, OpenPoint, ReadingMode, ReadingScope,
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode,
+            ReadingScope,
         };
         let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
         let claim = |head: &str, sort: &str| {
@@ -10165,15 +10168,11 @@ mod tests {
             )
         };
 
-        // Cover, shrink and self-discharge accepted: an induction on constructor-term depth.
-        let CeilClaimGate::Validated(induction) = gate("s1") else {
+        // Cover, shrink and self-discharge accepted: an induction on finite constructor terms.
+        let CeilClaimGate::Validated(proof) = gate("s1") else {
             panic!("{:?}", gate("s1"));
         };
-        assert!(induction.generated, "{induction:?}");
-        assert!(
-            crate::term::head::ConstructorGround::every_reading(induction.ground),
-            "{induction:?}"
-        );
+        assert!(proof.generated && !proof.no_junk_attribute, "{proof:?}");
         // Asked where it is applied: withheld outside a run, applied and recorded in a
         // default-mode run, a stop in a strict one.
         assert!(gate("s1").withheld_in_scope());
@@ -10190,13 +10189,10 @@ mod tests {
         drop(strict);
 
         // Other partial calls accepted, with no recursion: no reading, applied in every scope.
-        let CeilClaimGate::Validated(induction) = gate("s5") else {
+        let CeilClaimGate::Validated(proof) = gate("s5") else {
             panic!("{:?}", gate("s5"));
         };
-        assert!(
-            !induction.generated && induction.ground.is_none(),
-            "{induction:?}"
-        );
+        assert!(!proof.generated && !proof.no_junk_attribute, "{proof:?}");
         assert!(!gate("s5").withheld_in_scope());
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let scope = ReadingScope::enter(mode);
@@ -10205,10 +10201,36 @@ mod tests {
             assert_eq!(scope.opened(), None, "{mode:?}");
         }
 
-        // Each rejection, by its cause: no `d` case (s2), the attribute's cover (sab), a call
-        // that does not shrink (s3), a partial call not shown (s4), a call its own claim would
-        // discharge (s6).
-        for head in ["s2", "sab", "s3", "s4", "s6"] {
+        // The attribute's cover accepted with kk:t396's reading, asked with t710's together:
+        // both recorded in a default-mode run, one joint stop in a strict one.
+        let CeilClaimGate::Validated(proof) = gate("sab") else {
+            panic!("{:?}", gate("sab"));
+        };
+        assert!(proof.generated && proof.no_junk_attribute, "{proof:?}");
+        assert!(gate("sab").withheld_in_scope());
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(!gate("sab").withheld_in_scope());
+        let mut readings = default.readings();
+        readings.sort();
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(readings, both);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(gate("sab").withheld_in_scope());
+        assert_eq!(
+            strict.opened(),
+            crate::open_point::OpenPoints::joint([
+                OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+            ])
+        );
+        assert!(strict.readings().is_empty());
+        drop(strict);
+
+        // Each rejection, by its cause: no `d` case (s2), a call that does not shrink (s3), a
+        // partial call not shown (s4), a call its own claim would discharge (s6).
+        for head in ["s2", "s3", "s4", "s6"] {
             assert!(gate(head).withheld(), "{head}: {:?}", gate(head));
         }
     }
