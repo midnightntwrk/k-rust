@@ -2644,29 +2644,14 @@ ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"
 
 # ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
-# _&_ against a function equation whose left side applies it (c5160, c5161), and against a Set literal of
-# two items the law makes one (c5162). `reaches` by krust 75ce2b3a34 krun of kore.k 3afd602eac's kcompile
-# (njids/kc, nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5160-acprobe-comm-ctor-function-eq-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-ACPROBE-COMM-FN-EQ"
-reason = "a wrong value: kore.k answers the run's value {a} where the end is nomodel{kk:t406-ctor-algebraic-attribute}. comm{}() at the constructor c, the function equation first(X0) = X where X0 is in c(X, Y), a and b one element each and written apart, the start first(c(a, b)). The law makes c(a, b) and c(b, a) one element w, and the equation at (w, a, b) and at (w, b, a) gives first(w) both a and b, against their apartness: no model by t406's law with the written sentences. CONVLAW3's whole-text check reads the law's instances only against written decided-form equalities (wclSides) and at constants (wclSeeds), never against a function equation's left side, and the matcher binds X = a, Y = b alone, so the run's value stands. Closed forward by a reader that meets a function equation whose left side applies a convention-law symbol with the law (both instances of c(X, Y) at c(a, b)), answering nomodel or a ticket"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t406-ctor-algebraic-attribute"
-ticket = "KK-ACPROBE-COMM-FN-EQ"
-reason = "a wrong value: kore.k answers the run's value {a} where the end is nomodel{kk:t396-ctor-attribute-alone, kk:t406-ctor-algebraic-attribute}. c5160's text with a and b apart by their constructor{}() alone (apart under every t396 reading, c5004's construct). The law gives first(w) both a and b at the one element w of c(a, b) and c(b, a): no model. kore.k does not meet the function equation with the law (c5160's waiver), so the run's value stands. Closed forward with c5160's reader"
-
+# _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
+# function equation's left side) are no longer waived: ACFIX (kore.k section 7, lawApply) answers their
+# ends. `reaches` by krust 75ce2b3a34 krun of kore.k 3afd602eac's kcompile (njids/kc, nice 19, desktop),
+# the answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5162-acprobe-comm-ctor-set-two-items-size-no-value/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at the constructor c of KItem: the law makes c(a, b) and c(b, a) one item, so the concatenation of two sets with an item in common has no value (kk:t35-set-concat-overlap, settled) and the default end is finals [] (strict open on t396: constructors-for-sort has no model). kore.k answers the unstated-fact ticket (no written sentence states whether the two items share an element): a ticket, neither size 1 nor size 2, no value. Closed forward by a reader that joins the two items through the law and gives the concatenation no value"
+reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at the constructor c of KItem: the law makes c(a, b) and c(b, a) one item, so the concatenation of two sets with an item in common has no value (kk:t35-set-concat-overlap, settled) and the default end is finals [] (strict open on t396, t397 and t400, KCore 2026-12-04). kore.k answers the unstated-fact ticket (no written sentence states whether the two items share an element): a ticket, neither size 1 nor size 2, no value. Closed forward by a reader that joins the two items through the law and gives the concatenation no value"

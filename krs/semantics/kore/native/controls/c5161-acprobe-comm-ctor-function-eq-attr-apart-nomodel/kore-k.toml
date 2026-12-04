@@ -25,13 +25,15 @@
 #   The theory then has no model, by c5160's argument with this apartness in place of its written one: a
 #   has an element u and b an element v (:12, :13), c(u, v) an element w (:14); the law puts w in c(v, u);
 #   e at (w, u, v) gives first(w) = {u} and at (w, v, u) first(w) = {v}; so u is in a and in b.
-#   Which entries the no model names. Without the law the text has a model (c5160's free magma, a and b
-#   apart); without the apartness it has one too (one element, every symbol denoting it, first the
-#   identity). So the no model rests on t406's law and on t396's statement, which holds under all four
-#   readings, so the end is not open on t396 (c5004's construct, with the law t406's rather than written:
-#   no clause of kk:t836-written-facts-no-denotation admits a convention's law, c5041's argument). Only
-#   at-least parts are used, so both readings of kk:t400-ctor-functional keep it; every other point can
-#   only add sentences. The end is nomodel {t396, t406}.
+#   Which entries the no model names (KCore's ruling of 2026-12-04 on ACPROBE). Without the law the text
+#   has a model (c5160's free magma, a and b apart); without the apartness it has one too (one element,
+#   every symbol denoting it, first the identity). The construct is kk:t836-written-facts-no-denotation's
+#   (first(c(a, b)) gets a's set and b's set at the law-equal pair, a and b apart); t406's law and t396's
+#   apartness supply the facts by convention, as at c5004's {t396, t836}. t396's statement holds under all
+#   four readings, so the end is not open on t396. Only at-least parts are used, so both readings of
+#   kk:t400-ctor-functional keep it, and t400 is not named; every other point can only add sentences. The
+#   end is nomodel {t396, t406, t836}, decided under every reading, the strict end and the default one
+#   alike.
 
 [inputs]
 DEF = { "$file" = "c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel.kore" }
@@ -40,4 +42,4 @@ MODULE = "C5161-ACPROBE-COMM-CTOR-FUNCTION-EQ-ATTR-APART-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\"))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]

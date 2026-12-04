@@ -40,16 +40,17 @@ withholds c's one way only, the theory keeps the model above, and the end is fin
 constructors-for-sort and no-confusion c is one way whatever sentences stand: c(a, b) = c(b, a), both
 sides one element, so by c's one way a meets b, which their apart fact (constructors heading no
 equation) denies, and the theory has no model. The readings give two ends, so the strict end is open
-on t396, as at c4996-convlaw-comm-ctor-apart-undecided. Every symbol carries functional{}() beside its
-written one-value sentence, so neither kk:t397-functional-attribute-alone nor kk:t400-ctor-functional
-alone moves the end.
+on t396, as at c4996-convlaw-comm-ctor-apart-undecided. KCore's ruling of 2026-12-04 on ACPROBE: the
+strict end is open on t396, kk:t400-ctor-functional and, since c declares functional{}() (:14),
+kk:t397-functional-attribute-alone; the default end records t396's constructors-unless-equated and
+t400's one-value (constructor-term-value-count).
 What this probes. A run that reads c(a, b) and c(b, a) as two items apart answers r(2), a value no
 model of the law supports; one that reads SET.concat as idempotent answers r(1), against t35.
 '''
 
 [[end]]
-open = "kk:t396-ctor-attribute-alone"
+open = ["kk:t396-ctor-attribute-alone", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
 
 [default_end]
 finals = []
-defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value" }

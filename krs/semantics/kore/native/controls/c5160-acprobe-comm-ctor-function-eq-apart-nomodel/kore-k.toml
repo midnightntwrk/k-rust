@@ -21,16 +21,19 @@
 #   c(u, v) = c(v, u), so w is in c(v, u). e holds at every valuation: at X0 = w, X = u, Y = v its premise
 #   w in c(u, v) holds, so first(w) = {u}; at X0 = w, X = v, Y = u its premise w in c(v, u) holds, so
 #   first(w) = {v}. So {u} = {v}, and u is in a and in b, against :15.
-#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+#   Which entries the no model names (KCore's ruling of 2026-12-04 on ACPROBE). The construct is
+#   kk:t836-written-facts-no-denotation's: an applying equation states two values at one argument, first's
+#   application at w gets a's set and b's set at the law-equal pair c(a, b), c(b, a), and the text makes a
+#   and b apart, so the application has no denotation. t406's convention law supplies the sentence that
+#   makes the two terms one argument, as kk:t396-ctor-attribute-alone's default supplies the apartness at
+#   c5004-krustport-ctor-apart-written-comm-nomodel's {t396, t836}: the end names t836 and t406. The
 #   written sentences alone have a model (the free magma over {u, v}, c pairing, first its left projection
-#   at a pair: :11-:17 hold, c(u, v) and c(v, u) different elements). t406's convention law is an
-#   ingredient no named clause admits, and with the rest of the text it suffices, so the end names t406
-#   alone, as c5041-convlaw3-comm-written-eqs-apart-nomodel's does at two written equations. The
-#   apartness is written, so no reading of kk:t396-ctor-attribute-alone is used (a reading only adds
-#   sentences: under constructors-for-sort c's one way gives the same no model a second way, through the
-#   law alone). Only at-least parts of the one-value sentences are used, so both readings of
-#   kk:t400-ctor-functional keep it; the other points reaching the text only add sentences. The end is
-#   nomodel {t406}.
+#   at a pair: :11-:17 hold, c(u, v) and c(v, u) different elements), so t406 is needed beside t836. The
+#   apartness is written, so no reading of t396 is used (a reading only adds sentences: under
+#   constructors-for-sort c's one way gives the same no model a second way, through the law alone). Only
+#   at-least parts of the one-value sentences are used, so both readings of kk:t400-ctor-functional keep it;
+#   the other points reaching the text only add sentences. The end is nomodel {t406, t836}, decided under
+#   every reading, the strict end and the default one alike.
 #   What this probes. e's left side applies c, the comm{}() symbol, under first: matching first(c(a, b))
 #   against first(c(X, Y)) at X = a, Y = b alone gives the value {a}, a value no model supports. The law
 #   joins c(a, b) with c(b, a), the other instance of e's left side, whose right side is b.
@@ -42,4 +45,4 @@ MODULE = "C5160-ACPROBE-COMM-CTOR-FUNCTION-EQ-APART-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
