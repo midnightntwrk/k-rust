@@ -1883,6 +1883,13 @@ impl BackendDefinition {
     /// kk:t396-ctor-attribute-alone (13)), and its declared constructors
     /// (`constructor{}()`, no sort variables, no injection) with `sort` as result sort; `None`
     /// where the sort is not such or has none.
+    ///
+    /// The list is the whole generator set of the no junk kk:t396-ctor-attribute-alone's default
+    /// states (its (14)): every symbol of the sort that carries `constructor{}()`, those heading
+    /// an equation included. So a constructor with sort variables whose result sort is `sort`, or
+    /// a sort variable, which builds elements of `sort` at its instances (`c{S}(S) : E`), makes
+    /// it `None`: leaving it out would read a cover as complete while `c{S}(x)` is uncovered
+    /// (AUDIT396, a8's ruling from KCore: no decision uses a reduced generator set).
     fn sort_constructors(&self, sort: &Sort) -> Option<Vec<Name>> {
         let SortNode::Application { name, arguments } = sort.node() else {
             return None;
@@ -1896,6 +1903,15 @@ impl BackendDefinition {
                 supersort.sort() == sort && below.iter().any(|sub| sub.sort() != sort)
             })
         {
+            return None;
+        }
+        if self.symbols().values().any(|symbol| {
+            symbol.attributes.declares_constructor()
+                && !symbol.is(k_rust_kore::names::WellKnownSymbol::Inj)
+                && !symbol.sort_variables.is_empty()
+                && (symbol.result_sort == *sort
+                    || matches!(symbol.result_sort.node(), SortNode::Variable(_)))
+        }) {
             return None;
         }
         let constructors: Vec<Name> = self
@@ -3403,7 +3419,7 @@ fn ceil_term_node<'a>(
                 return Ok(Vec::new());
             }
             let keys = entries.iter().map(|(key, _)| key).collect::<Vec<_>>();
-            let groups = KeyGroups::new(&keys);
+            let groups = KeyGroups::new(definition.sort_graph(), &keys);
             let mut after = Vec::new();
             for (position, left) in keys.iter().enumerate() {
                 // A pair the backend cannot tell apart or equal under an algebraic law: the
@@ -3483,7 +3499,7 @@ fn ceil_term_node<'a>(
                 return Ok(Vec::new());
             }
             let keys = elements.iter().collect::<Vec<_>>();
-            let groups = KeyGroups::new(&keys);
+            let groups = KeyGroups::new(definition.sort_graph(), &keys);
             let mut after = Vec::new();
             for (position, left) in keys.iter().enumerate() {
                 // As at a map above ([`AlgebraicPair`]).
@@ -3816,6 +3832,13 @@ const GROUPED_KEYS: usize = 4;
 /// pair takes it, nothing changes: a strict run stops at the first pair that asks, exactly as
 /// before, and work that takes no reading withholds at every pair, as before, since the
 /// shortcut starts only from a reading taken.
+///
+/// Before the skeletons, the keys are split into text-separated keys ([`text_separated_keys`])
+/// and the others. No pair of two different text-separated keys is asked: `elements_are_apart`
+/// separates it reading nothing, in every scope. So a text-separated key is asked only against
+/// the later keys equal to it and the later other keys (but those of its own group it differs
+/// from), in increasing order, and where every key is text-separated no skeleton is computed: a
+/// collection of such keys takes one pass and a pair per repeated key, whatever its skeletons.
 struct KeyGroups<'a, 't> {
     keys: &'a [&'t Term],
     /// The group of each key; `None` for a key that is not rigid, or for every key of a
@@ -3837,6 +3860,155 @@ struct KeyGroups<'a, 't> {
     /// Per key, once asked: the first application of an unhooked symbol with an algebraic fact
     /// it holds, if any ([`Self::algebraic`]).
     algebraic: Vec<std::cell::OnceCell<Option<Term>>>,
+    /// Whether each key is a *text-separated* key ([`text_separated_keys`]): two different such
+    /// keys are apart, reading nothing, so no pair of them is asked.
+    separated: Vec<bool>,
+    /// The indices of the keys that are not text-separated, increasing.
+    unseparated: Vec<usize>,
+    /// The next key equal to each text-separated key, which is text-separated too.
+    next_equal_separated: Vec<Option<usize>>,
+}
+
+/// Which of a collection's keys (elements) are *text-separated*: keys of which any two that
+/// differ are apart in the search of [`elements_are_apart_read`], which then asks no point and
+/// records no reading, so that the walk need not ask that pair. Two equal keys are not apart
+/// (the search's first test) and are still asked, as is every pair with a key outside the class.
+///
+/// A key is admitted, in order, where it holds no domain value whose separation rests on a
+/// reading (`Term::holds_reading_pair_value`), it is of the sort of the keys admitted before it,
+/// every node of it is well sorted (below), and it keeps three facts of the admitted keys:
+///
+/// 1. Every node of every admitted key is a domain value, an injection, or an application of a
+///    symbol whose clash with another such symbol of its sort and whose decomposition separate
+///    in every reading of kk:t396-ctor-attribute-alone and ask no other row
+///    (`head::separates_by_text_in_every_reading`: a free constructor carrying
+///    `constructor{}()` that no sentence equates, without `unit{}()`, of no overload family), and
+///    no sort holds both a domain value and a built node (an application's result sort, an
+///    injection's target), as the keys' joined `items::TextSeparation` states.
+/// 2. Every application is of a symbol with no sort variable, no sort argument and no algebraic
+///    fact, and each of its arguments, and each injection's operand, has the sort the symbol
+///    (the injection's source) gives it; so two nodes at one position below the same
+///    applications (injections) are of one sort.
+/// 3. Every two injections into one target from different sources are separated by the sort
+///    graph: no cell collection between them, neither source below the other and no common
+///    subsort (`matching::match_injection_equality` answers `Distinct`).
+///
+/// Two different admitted keys are then apart, by induction on the pairs the search meets from
+/// the roots, each pair two terms of one sort: two different domain values of one sort differ
+/// in their text and hold no reading pair (`head::Apart::of_domain_values`); a domain value and
+/// a built node of one sort do not occur (1); two applications of different symbols clash on a
+/// written axiom or on every reading's no confusion (`ConstructorGround::of_clash`: no ground
+/// that asks), two of one symbol are apart through an argument pair that differs, lifted with
+/// the ground of the symbol's injectivity (`ConstructorGround::of_decomposition`, again
+/// `WrittenAxiom` or `ReadingFree`) and through `term::lifts_apart_argument`, which asks nothing
+/// of a free constructor outside every overload family; an application and an injection are
+/// apart by the leaf `head::ApartLeaf::Injection`, which reads nothing (kk:t401-inj-ctor-distinct
+/// and kk:t399, settled); two injections of one source and target are apart through their
+/// operands, and two of different sources by the sort graph (3). A pair of equal subterms is
+/// undecided at once and asks nothing, so the search asks nothing on its way either, and its
+/// answer is `true` in every scope: strict, default, or none.
+fn text_separated_keys(sorts: &SortGraph, keys: &[&Term]) -> Vec<bool> {
+    use crate::term::items::TextSeparation;
+    /// Whether every node of `key` is well sorted as (2) asks, with the injections' (target,
+    /// source) pairs added to `injections` once each.
+    fn well_sorted<'t>(
+        key: &'t Term,
+        pending: &mut Vec<&'t Term>,
+        injections: &mut Vec<(Sort, Sort)>,
+    ) -> bool {
+        pending.clear();
+        pending.push(key);
+        while let Some(node) = pending.pop() {
+            match node.kind() {
+                TermKind::DomainValue { .. } => {}
+                TermKind::Injection {
+                    source,
+                    target,
+                    term,
+                } => {
+                    if term.sort() != *source {
+                        return false;
+                    }
+                    if !injections.contains(&(*target, *source)) {
+                        injections.push((*target, *source));
+                    }
+                    pending.push(term);
+                }
+                TermKind::Application {
+                    symbol,
+                    sort_arguments,
+                    arguments,
+                } => {
+                    if !symbol.sort_variables.is_empty()
+                        || !sort_arguments.is_empty()
+                        || !symbol.attributes.algebraic_axioms().is_empty()
+                        || symbol.argument_sorts.len() != arguments.len()
+                        || arguments
+                            .iter()
+                            .zip(&symbol.argument_sorts)
+                            .any(|(argument, sort)| argument.sort() != *sort)
+                    {
+                        return false;
+                    }
+                    pending.extend(arguments.iter());
+                }
+                TermKind::Variable(_)
+                | TermKind::And(..)
+                | TermKind::Map { .. }
+                | TermKind::List { .. }
+                | TermKind::Set { .. } => return false,
+            }
+        }
+        true
+    }
+    let sources_apart = |left: &Sort, right: &Sort| {
+        !sorts.meets_cell_collection(left, right)
+            && matches!(
+                sorts.order(left, right),
+                crate::matching::SortOrder::Incomparable
+            )
+            && sorts.known_overlap(left, right) == Some(false)
+    };
+    let mut separated = vec![false; keys.len()];
+    let mut joined = TextSeparation::NONE;
+    let mut sort = None;
+    let mut admitted = Vec::<(Sort, Sort)>::new();
+    let (mut pending, mut injections) = (Vec::new(), Vec::new());
+    for (index, key) in keys.iter().enumerate() {
+        if key.holds_reading_pair_value() {
+            continue;
+        }
+        let with_key = joined.with(TextSeparation::of(key));
+        if !with_key.separates() || sort.is_some_and(|sort| sort != key.sort()) {
+            continue;
+        }
+        injections.clear();
+        if !well_sorted(key, &mut pending, &mut injections) {
+            continue;
+        }
+        let injections_apart = injections.iter().all(|(target, source)| {
+            admitted
+                .iter()
+                .chain(injections.iter())
+                .all(|(other_target, other_source)| {
+                    other_target != target
+                        || other_source == source
+                        || sources_apart(source, other_source)
+                })
+        });
+        if !injections_apart {
+            continue;
+        }
+        joined = with_key;
+        sort = Some(key.sort());
+        for injection in &injections {
+            if !admitted.contains(injection) {
+                admitted.push(*injection);
+            }
+        }
+        separated[index] = true;
+    }
+    separated
 }
 
 /// A pair of a collection's keys (elements) that no step shows apart, one of which applies an
@@ -3902,7 +4074,7 @@ fn unhooked_algebraic_application(term: &Term) -> Option<Term> {
 }
 
 impl<'a, 't> KeyGroups<'a, 't> {
-    fn new(keys: &'a [&'t Term]) -> Self {
+    fn new(sorts: &SortGraph, keys: &'a [&'t Term]) -> Self {
         let mut groups = Self {
             keys,
             group: vec![None; keys.len()],
@@ -3912,9 +4084,27 @@ impl<'a, 't> KeyGroups<'a, 't> {
             next_equal: vec![None; keys.len()],
             hookless_read: std::cell::Cell::new(false),
             algebraic: vec![std::cell::OnceCell::new(); keys.len()],
+            separated: vec![false; keys.len()],
+            unseparated: Vec::new(),
+            next_equal_separated: vec![None; keys.len()],
         };
         if keys.len() < GROUPED_KEYS {
             groups.loose = (0..keys.len()).collect();
+            groups.unseparated = (0..keys.len()).collect();
+            return groups;
+        }
+        groups.separated = text_separated_keys(sorts, keys);
+        let mut last_separated = FxHashMap::<&Term, usize>::default();
+        for (index, key) in keys.iter().enumerate() {
+            if !groups.separated[index] {
+                groups.unseparated.push(index);
+            } else if let Some(previous) = last_separated.insert(key, index) {
+                groups.next_equal_separated[previous] = Some(index);
+            }
+        }
+        // Where every key is text-separated, no pair is asked through a group: the skeletons are
+        // not computed.
+        if groups.unseparated.is_empty() {
             return groups;
         }
         let mut pending = Vec::new();
@@ -3999,6 +4189,34 @@ impl<'a, 't> KeyGroups<'a, 't> {
         // separates them; until then they are asked in order, through `reading_group_apart`.
         let reading_group = self.group[position].filter(|&own| self.reading[own]);
         let undecided = match self.group[position] {
+            // A text-separated key is apart from every later text-separated key it is not
+            // ([`text_separated_keys`]), and from every later key of its own group it is not
+            // (a text-separated key is in no reading group): the later keys left are the others
+            // of no group of its own, and the equal ones, in increasing order.
+            _ if self.separated[position] => {
+                let own = self.group[position];
+                let mut others = later(&self.unseparated)
+                    .iter()
+                    .copied()
+                    .filter(|&index| own.is_none() || self.group[index] != own)
+                    .peekable();
+                let mut equal =
+                    std::iter::successors(self.next_equal_separated[position], |&index| {
+                        self.next_equal_separated[index]
+                    })
+                    .peekable();
+                let mut undecided = Vec::new();
+                loop {
+                    let next = match (others.peek(), equal.peek()) {
+                        (Some(&other), Some(&same)) if same < other => equal.next(),
+                        (Some(_), _) => others.next(),
+                        (None, _) => equal.next(),
+                    };
+                    let Some(next) = next else { break };
+                    undecided.push(next);
+                }
+                undecided
+            }
             None => (position + 1..self.keys.len()).collect::<Vec<_>>(),
             Some(_) if reading_group.is_some() && !self.hookless_read.get() => {
                 (position + 1..self.keys.len()).collect::<Vec<_>>()
@@ -4128,7 +4346,7 @@ pub(crate) fn collection_disequalities(
 ) -> Result<Vec<Predicate>, AlgebraicPair> {
     let mut after = Vec::new();
     if grouped {
-        let groups = KeyGroups::new(keys);
+        let groups = KeyGroups::new(definition.sort_graph(), keys);
         for position in 0..keys.len() {
             groups.push_disequalities(definition, position, &mut after)?;
         }
@@ -11002,6 +11220,76 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// AUDIT396 (a8's ruling from KCore): a cover by constructors is a decision, so it reads the
+    /// whole generator set of kk:t396-ctor-attribute-alone's no junk (its (14)). `SortPQ` is built
+    /// from `p` and the parametric `q{S}(S)`, both carrying `constructor{}()`, and writes no
+    /// no-junk sentence: `q{SortInt{}}(0)` is an element of `SortPQ` no case of `g` (`p` alone)
+    /// covers, so `h(X) = f(g(X))` stays owed in every scope, where a list without `q` read `p`
+    /// as the sort's one constructor and gave a value under `constructors-unless-equated`. The
+    /// contrast: `SortAB`'s twin `h7` keeps its value (`a_split_is_covered_by_...`).
+    #[test]
+    fn a_cover_by_constructors_reads_a_parametric_constructor_of_the_sort() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let mut extra = vec![
+            r#"sort SortPQ{} []
+                symbol p{}() : SortPQ{} [constructor{}(), functional{}(), injective{}()]
+                symbol q{S}(S) : SortPQ{} [constructor{}(), functional{}(), injective{}()]
+                symbol f{}(SortInt{}) : SortInt{} [function{}()]
+                symbol g{}(SortPQ{}) : SortInt{} [function{}(), total{}()]
+                symbol h{}(SortPQ{}) : SortInt{} [function{}(), total{}()]"#
+                .to_owned(),
+            sorted_case(
+                "g",
+                "SortPQ",
+                "SortInt",
+                "p{}()",
+                r"\top{R}()",
+                &int("1"),
+                "g-p",
+            ),
+            sorted_case(
+                "h",
+                "SortPQ",
+                "SortInt",
+                "X:SortPQ{}",
+                r"\top{R}()",
+                "f{}(g{}(X0:SortPQ{}))",
+                "h-eq",
+            ),
+        ];
+        extra.push(int_case("f", &int("1"), r"\top{R}()", &int("0"), "f-1", ""));
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let pq = definition
+            .internalize_term(&parse_pattern("p{}()").expect("a term"), &[])
+            .expect("a term of SortPQ")
+            .sort();
+        assert_eq!(definition.sort_constructors(&pq), None);
+        let h = definition
+            .function_theory()
+            .values()
+            .flat_map(std::collections::BTreeMap::values)
+            .flatten()
+            .find(|rule| rule.attributes.unique_id == "h-eq")
+            .expect("h-eq is loaded")
+            .clone();
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let scope = mode.map(ReadingScope::enter);
+            let cause = definition.equation_value_not_shown(&h);
+            assert!(
+                matches!(&cause, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "{mode:?}: {cause:?}"
+            );
+            if let Some(scope) = scope {
+                assert!(scope.readings().is_empty(), "{mode:?}");
+                assert_eq!(scope.opened(), None, "{mode:?}");
+            }
+        }
     }
 
     /// The validator of ceil claims at heads no hook carries (`claim_validation`), one accepting

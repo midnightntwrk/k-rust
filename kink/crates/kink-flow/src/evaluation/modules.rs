@@ -45,6 +45,12 @@
 //! - `src/heap.rs` (giving freed memory back to the kernel) and `src/compare/summary.rs` (a
 //!   pure function of a saved compare document, whose `selected_programs` only chooses which
 //!   programs a command runs, each keyed on its own) are presentation;
+//! - `src/compare/serve.rs` (2026-12-05) is outcome: it hands the record path a row's status,
+//!   stdout and stderr, which it decodes from the server's `{"row": ..}` line, and it decides
+//!   that a row is `timeout`, or lost and asked again of `command`. The record path reads those
+//!   bytes as it reads a run's, so a correct server keeps every record a run writes, but a
+//!   decoding or framing defect in this file would change what a record holds: it is neither
+//!   silent (it gives values back) nor input-only (it does not only choose which programs run);
 //! - `src/search/tests.rs` and `src/compare/tests.rs` are [`Class::Test`]: `#[cfg(test)]`
 //!   modules, compiled into no build that writes a record kept across commands.
 
@@ -78,6 +84,7 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/compare/protocol.rs", Class::Outcome),
     ("src/compare/report.rs", Class::Outcome),
     ("src/compare/rows.rs", Class::Outcome),
+    ("src/compare/serve.rs", Class::Outcome),
     ("src/compare/silence.rs", Class::Outcome),
     ("src/compare/staged.rs", Class::Outcome),
     ("src/compare/store.rs", Class::Outcome),

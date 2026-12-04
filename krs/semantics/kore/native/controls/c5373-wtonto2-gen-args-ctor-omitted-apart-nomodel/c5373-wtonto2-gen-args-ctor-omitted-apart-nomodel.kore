@@ -1,0 +1,13 @@
+[]
+module C5373-WTONTO2-GEN-ARGS-CTOR-OMITTED-APART-NOMODEL
+  sort SortS{} []
+  // a, g and d: constructors of S, g taking an S, none heading an equation
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [constructor{}()]
+  symbol Lbld{}() : SortS{} [constructor{}()]
+  // a and d denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // n: every element of S is a's or some g(x)'s (the no-junk form), d not listed
+  axiom{} \or{SortS{}} (Lbla{}(), \exists{SortS{}} (X:SortS{}, Lblg{}(X:SortS{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

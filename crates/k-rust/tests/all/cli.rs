@@ -33041,33 +33041,56 @@ fn reference_proof_corpus_trivial_proof_verdicts() {
 fn kore_exec_search_final_keeps_symbolic_anywhere_remainder_constrained() {
     // wrap(s(z)) denotes wrap(z), so X = z gives the symbolic state a successor.
     // A final remainder may contain wrap(s(X)) only under a constraint excluding that instance.
+    //
+    // The text writes no no-junk sentence at SortW, so kk:t396-ctor-attribute-alone's default no
+    // junk confines SortW to its constructor done's element; wrap, anywhere{}() and no
+    // constructor{}(), is no generator of it (a8's ruling (B), AUDIT396-2 G1), and krust does
+    // not decide which element of SortW each functional wrap(n) is: every start refuses with
+    // NOJUNK-COUNT (AUDIT396-5, re-pinned; a refusal gained, no value). With the unused
+    // constructor more : SortW -> SortW, SortW is infinite under the default and the remainder
+    // pin stands as before.
     let (root, definition) = fixture();
+    for more in [
+        "",
+        "  symbol more{}(SortW{}) : SortW{} [constructor{}(), functional{}(), injective{}()]\n",
+    ] {
+        kore_exec_search_final_anywhere_remainder(&root, &definition, more);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// [`kore_exec_search_final_keeps_symbolic_anywhere_remainder_constrained`]'s text with the
+/// declarations `more` written after wrap's, run from each start.
+#[cfg(feature = "z3-inference")]
+fn kore_exec_search_final_anywhere_remainder(root: &Path, definition: &Path, more: &str) {
     fs::write(
-        &definition,
-        r#"[]
+        definition,
+        format!(
+            r#"[]
 module MAIN
-  sort SortNat{} []
-  sort SortW{} []
-  symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
-  symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
-  symbol done{}() : SortW{} [constructor{}(), functional{}(), injective{}()]
-  symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
-  axiom{R} \implies{R}(
-    \and{R}(
-      \top{R}(),
-      \and{R}(\in{SortNat{}, R}(X0:SortNat{}, s{}(z{}())), \top{R}())
+  sort SortNat{{}} []
+  sort SortW{{}} []
+  symbol z{{}}() : SortNat{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol s{{}}(SortNat{{}}) : SortNat{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol done{{}}() : SortW{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol wrap{{}}(SortNat{{}}) : SortW{{}} [anywhere{{}}(), functional{{}}(), injective{{}}()]
+{more}  axiom{{R}} \implies{{R}}(
+    \and{{R}}(
+      \top{{R}}(),
+      \and{{R}}(\in{{SortNat{{}}, R}}(X0:SortNat{{}}, s{{}}(z{{}}())), \top{{R}}())
     ),
-    \equals{SortW{}, R}(
-      wrap{}(X0:SortNat{}),
-      \and{SortW{}}(wrap{}(z{}()), \top{SortW{}}())
+    \equals{{SortW{{}}, R}}(
+      wrap{{}}(X0:SortNat{{}}),
+      \and{{SortW{{}}}}(wrap{{}}(z{{}}()), \top{{SortW{{}}}}())
     )
-  ) [label{}("collapse"), anywhere{}()]
-  axiom{} \rewrites{SortW{}}(
-    \and{SortW{}}(wrap{}(z{}()), \top{SortW{}}()),
-    done{}()
-  ) [label{}("finish")]
+  ) [label{{}}("collapse"), anywhere{{}}()]
+  axiom{{}} \rewrites{{SortW{{}}}}(
+    \and{{SortW{{}}}}(wrap{{}}(z{{}}()), \top{{SortW{{}}}}()),
+    done{{}}()
+  ) [label{{}}("finish")]
 endmodule []
-"#,
+"#
+        ),
     )
     .unwrap();
     let initial = root.join("initial.kore");
@@ -33078,17 +33101,31 @@ endmodule []
     ] {
         fs::write(&initial, state).unwrap();
         let output = watchdog::output(watchdog::Request::KoreExec {
-            definition: &definition,
+            definition,
             module: "MAIN",
             pattern: &initial,
             search_final: true,
         });
+        if more.is_empty() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(6), "{state}: {output:?}");
+            assert!(output.stdout.is_empty(), "{state}: {output:?}");
+            assert!(
+                stderr.contains("(KK-KRUST-L3-NOJUNK-COUNT)")
+                    && stderr.contains(
+                        "kk:t396-ctor-attribute-alone's default no junk at SortW{}, whose \
+                         generators done confine"
+                    )
+                    && stderr.contains("beside wrap at SortW{}, no generator"),
+                "{state}: {stderr}"
+            );
+            continue;
+        }
         assert!(output.status.success(), "{state}: {output:?}");
         let final_states = String::from_utf8(output.stdout).unwrap();
         assert!(final_states.contains("done{}()"), "{state}: {final_states}");
         assert!(final_states.contains("\\not{"), "{state}: {final_states}");
     }
-    fs::remove_dir_all(root).unwrap();
 }
 
 /// Run `krust krun` on `source`, written as the definition of a fresh fixture, with `arguments`
@@ -34942,7 +34979,7 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
             &[
                 "the text states a sentence of its own that is false of every model",
                 "(unit-law), false where it meets ",
-                "no model (kk:t100-ctor-unit)",
+                "no model (kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation)",
             ],
             &format!("c106, search {search}"),
         );
@@ -35086,8 +35123,10 @@ fn kore_exec_refuses_a_hooked_unit_law_beside_a_sentence_read_without_it() {
 /// `kore-exec`, run or search, refuses (exit 6, `unit-law-unread` naming `c`), where it printed
 /// `c(x, e())`'s finals before. Two laws each with its own meeting resting on no reading (`c`
 /// written one way beside `y`, apart from `e`, valued by kk:t400's existence; `d` written one way
-/// beside `z`, written one value and apart from `e2`) answer no model naming both laws and the
-/// union of their entries.
+/// beside `z`, written one value and apart from `e2`) answer no model by `d`'s alone, naming
+/// t100: `c`'s meeting records t400, which supplies only `y`'s value count and is not named (t836
+/// naming line, 2026-12-05), so it ranks below `d`'s reading-free one and adds nothing (KCore R3;
+/// before, both laws and t400 were named).
 #[test]
 fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
     let (root, _) = fixture();
@@ -35138,15 +35177,19 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
                 && stderr.contains("Lblc with Lble"),
             "unread, search {search}: {stdout}{stderr}"
         );
+        let both = kore_exec_files(&both_definition, "M", &both_start, search);
         assert_no_model(
-            &kore_exec_files(&both_definition, "M", &both_start, search),
+            &both,
             &[
-                "the unit law of Lblc with Lble",
                 "the unit law of Lbld with Lble2",
-                "kk:t100-ctor-unit",
-                "kk:t400-ctor-functional",
+                "kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation",
             ],
             &format!("both, search {search}"),
+        );
+        assert!(
+            !both.2.contains("kk:t400-ctor-functional") && !both.2.contains("Lblc with Lble"),
+            "both, search {search}: {}",
+            both.2
         );
     }
 }
@@ -35158,8 +35201,7 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
 /// written one way and declared `function{}()`, beside `z1` and `z2` written one value and apart,
 /// so its own meeting (c) reads `e2` one element by kk:t400's `one-value` alone, a reading, which
 /// ranks below `c`'s. So the no model names `c`'s law and kk:t100-ctor-unit, and neither `d`'s law
-/// nor kk:t400-ctor-functional. The case where `d`'s meeting rests on no reading and names t400
-/// ([`kore_exec_reads_every_unit_law_by_its_own_meeting`]'s `both`) answers the union of both.
+/// nor kk:t400-ctor-functional.
 #[test]
 fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
     let (root, _) = fixture();
@@ -35199,7 +35241,10 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
         let context = format!("ranked, search {search}");
         assert_no_model(
             &answer,
-            &["the unit law of Lblc with Lble", "kk:t100-ctor-unit"],
+            &[
+                "the unit law of Lblc with Lble",
+                "kk:t100-ctor-unit, with kk:t836-written-facts-no-denotation",
+            ],
             &context,
         );
         assert!(
@@ -35218,9 +35263,13 @@ fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
 /// the start's finals, a wrong value. Each of the three forms the code reaches:
 /// - a unit law's meeting (c) whose `e` is one element by kk:t400-ctor-functional's `one-value`
 ///   alone (`direct_answer`'s `a_no_model_that_rests_on_t400s_one_value_records_it`):
-///   `nomodel{t100, t400}` recording one-value; strict, open at constructor-term-value-count;
+///   `nomodel{t100, t836}` recording one-value, t400 recorded and not named (t836 naming line,
+///   2026-12-05; t836 named as the meeting's construct, a8's OVLTOP-4d ruling 2 (b)); strict,
+///   open at constructor-term-value-count;
 /// - a hook with no value at its declared sorts beside a one-value fact (c4462):
-///   `nomodel{t465, t836}` recording hook-carries; strict, open at hook-at-declared-sort;
+///   `nomodel{t465}` recording hook-carries (t465 states the no model where `function{}()` with
+///   `total{}()` meets a no value, a8's OVLTOP-4d ruling 2 (ii)); strict, open at
+///   hook-at-declared-sort;
 /// - a class written equal and apart of `function{}()`, `functional{}()` constants:
 ///   `nomodel{t836}` recording functional-axiom; strict, open at functional-attribute-meaning;
 /// - a sort whose generators build no finite term (c2198): `nomodel{t710}` recording generated;
@@ -35292,7 +35341,7 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "M",
             unit_law_start.clone(),
             &[
-                "kk:t100-ctor-unit, kk:t400-ctor-functional",
+                "nomodel(kk:t100-ctor-unit, kk:t836-written-facts-no-denotation)",
                 "kk:t400-ctor-functional#one-value",
             ],
             "constructor-term-value-count=one-value",
@@ -35304,7 +35353,7 @@ fn kore_exec_answers_a_no_model_that_rests_on_a_reading() {
             "C4462-SINGLESB3-T465-HOOK-NO-VALUE-UNAPPLIED",
             c4462.join("start.kore"),
             &[
-                "kk:t465-total-with-function, kk:t836-written-facts-no-denotation",
+                "nomodel(kk:t465-total-with-function)",
                 "kk:t207-hook-result-sort#hook-carries",
             ],
             "hook-at-declared-sort=hook-carries",

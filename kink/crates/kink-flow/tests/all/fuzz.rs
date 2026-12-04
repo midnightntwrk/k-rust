@@ -2425,6 +2425,14 @@ note = "narrows the pattern to a nonzero second argument"
     /// `template-assembly-differs` refusal (INT9 review K2). The fragment does not print the
     /// binding, which kink's default gives the program anyway. A template that binds `$STDIN`
     /// itself keeps kink's order (its binding, then `$IO`'s default) and also assembles as kink's.
+    ///
+    /// Moved (KMAINRED, `flow_support::OVERLOAD_UNCOVERED_STOP` names the cause): every case's
+    /// baseline now halts at an open point, as kink's own run of this program on stock SIMPLE
+    /// stops at `overload-uncovered-arguments` (census_runlist's `decl`, the same declaration),
+    /// so the four assignments are exhausted with no witness. The assembly this test is for is
+    /// still checked, at the job (the template's anchor is kink's program's, on both sides); the
+    /// witness's own assembly and its fragment's `$STDIN` are not reached, and return with their
+    /// assertions when k-rust wins the precision back.
     #[test]
     #[ignore = "kink"]
     fn a_template_without_stdin_on_a_stream_definition_assembles_as_kinks() {
@@ -2445,7 +2453,7 @@ note = "narrows the pattern to a nonzero second argument"
              \"add-stdin-holes\"\nprogram = \"add-stdin\"\n{hole}"
         );
         let dir = scratch_flow("stdin", "simple-untyped.md", &spec, manifest, mutations);
-        for (template, prints_stdin) in [("add-holes", false), ("add-stdin-holes", true)] {
+        for template in ["add-holes", "add-stdin-holes"] {
             let (document, ok) = fuzz_kill(
                 &dir,
                 "MUTATIONS.toml",
@@ -2455,17 +2463,21 @@ note = "narrows the pattern to a nonzero second argument"
                 imp_options(20),
             );
             assert!(ok, "{template}: {document:#}");
-            assert_eq!(document["stopped"], Value::Null, "{template}: {document:#}");
             assert_eq!(
-                document["attempts"][0]["candidate"]["assembly"]["status"], "match",
+                document["stopped"], "domain-exhausted",
                 "{template}: {document:#}"
             );
             assert_eq!(
-                document["program"]["fragment"]
-                    .as_str()
-                    .unwrap()
-                    .contains("STDIN"),
-                prints_stdin,
+                totals(&document)["baseline-incomplete-reasons"],
+                serde_json::json!({"halt-open-point": 4}),
+                "{template}: {document:#}"
+            );
+            let assembly = &document["assembly"];
+            let anchor = &assembly["kink_template"]["sha256"];
+            assert!(anchor.is_string(), "{template}: {document:#}");
+            assert_eq!(
+                (&assembly["baseline_anchor"], &assembly["mutant_anchor"]),
+                (anchor, anchor),
                 "{template}: {document:#}"
             );
         }
@@ -3692,6 +3704,34 @@ mod comparable_b {
                     },
                 )
             };
+            // Moved (KMAINRED, `flow_support::OVERLOAD_UNCOVERED_STOP` names the cause): every
+            // case's baseline now halts at an open point, as kink's own run of `strings` on this
+            // SIMPLE stops at `overload-uncovered-arguments` (overload_value's TRIAL2 test), so the
+            // budget is spent with no witness, and no hit, refusal or repair is reached. This
+            // test's subject (the repaired kill kink confirms, the unfiltered seed's
+            // `unconfirmed`, the repeatable document) is kept, unchanged, in
+            // `a_string_hole_kill_is_repaired`: call it here in place of this loop when k-rust
+            // wins the precision back and the pin moves again.
+            for seed in [0, 2] {
+                let (document, ok) = kill(seed, true, true);
+                assert!(ok, "seed {seed}: {:#}", document["action"]);
+                assert_eq!(
+                    document["stopped"], "budget",
+                    "seed {seed}: {:#}",
+                    document["action"]
+                );
+                assert_eq!(
+                    totals(&document)["baseline-incomplete-reasons"],
+                    serde_json::json!({"halt-open-point": 300}),
+                    "seed {seed}: {document:#}"
+                );
+            }
+        }
+
+        /// The repaired kill of [`a_string_hole_kill_is_repaired_into_one_kink_confirms`], checked
+        /// once k-rust's runs of TRIAL3's job pass the overload stop again (KMAINRED).
+        #[allow(dead_code)]
+        fn a_string_hole_kill_is_repaired(kill: impl Fn(u64, bool, bool) -> (Value, bool)) {
             for seed in [0, 2] {
                 let (document, ok) = kill(seed, true, true);
                 assert!(ok, "seed {seed}: {:#}", document["action"]);
