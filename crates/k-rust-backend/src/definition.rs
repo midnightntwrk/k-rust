@@ -6890,14 +6890,21 @@ impl BackendDefinition {
         // (`SymbolAttributes::one_value_without_instance_sentences`; kompile writes the subsort
         // sentence `\exists V. V = inj{S1,S2}(X)` too).
         //
-        // TODO(OVLTOP-4c, question to a8): under t396's `stated-laws-only` (its reason (7)) a
-        // written no-claim sentence that gives a constructor term no value takes that value
-        // away, so a constructor without a written one-value sentence is nonempty by every
-        // reading only where no such sentence stands; this check does not look for one. Kept
-        // rather than counted: counting constructors would make the fixture's `lift` rewrite and
-        // every kompiled next state over `kseq`/`dotk` (no written one-value sentence) counted.
+        // A written no-claim sentence that gives a constructor term no value does not make the
+        // constructor counted here (a8's ruling 2 of 2026-12-05, OVLTOP-4d): constructors stay
+        // surely nonempty, since kk:t400-ctor-functional's at-least part holds under each of its
+        // readings, so beside such a sentence the text has no model, and the whole text answers
+        // `nomodel` before any run's finals (`k_rust::whole_text`, form `written-no-value`,
+        // `no_value_sentences`). That form reads a symbol t400's reader's test selects or whose
+        // one-value sentence is written. A `constructor{}()` symbol the test does not select
+        // (`kseq`/`dotk` at `SortK`, `anywhere{}()`, sort parameters) with no written one-value
+        // sentence, whose at-least part is kk:t396-ctor-attribute-alone's (5) alone and yields
+        // to such a sentence under its `stated-laws-only` (its (7)), and an injection, are not
+        // taken as nonempty there: such a sentence is refused at the whole text in both modes
+        // (form `written-no-value-residue`, a8's ruling 1 of 2026-12-05), so no run's finals
+        // stand beside it, and this check may keep taking the constructor as nonempty.
         //
-        // It does not hold where the one value rests on `functional{}()` alone
+        // `total` does not hold where the one value rests on `functional{}()` alone
         // (kk:t397-functional-attribute-alone's reading `functional-axiom`) or on
         // `injective{}()` alone (kk:t493-injective-attribute-alone, a plain symbol here): a
         // next state built of such a symbol is counted, its reading not taken. Such a symbol's
