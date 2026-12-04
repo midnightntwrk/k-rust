@@ -138,6 +138,7 @@ mod string;
 mod structured_definition_conformance;
 mod symbolic_definedness;
 mod term_to_kore;
+mod test_layout;
 mod token_admissibility;
 #[cfg(feature = "cli")]
 mod trace;

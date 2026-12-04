@@ -1,0 +1,52 @@
+# The test files at the top of crates/k-rust/tests: each builds as a test binary of its own.
+#
+# Every other integration test is a module of the one binary `all` (tests/all/main.rs), which links
+# the crate, its dependencies and static Z3 once for all of them. A new test goes in tests/all/ with
+# a `mod` line in tests/all/main.rs. A file at the top of tests/ still builds and runs, since Cargo
+# discovers it, but `test_layout::every_separate_test_binary_has_a_reason` (in `all`) fails until
+# the file has an entry here with one of these kinds and the reason it cannot be a module of `all`:
+#
+# - global-allocator: the file sets `#[global_allocator]`, which only a crate root can, and which
+#   serves every test of the process.
+# - process-state: the file needs a process (or, under `cargo test`, a run) that no other test
+#   shares: for example, it bounds what the machine measures (a child's peak memory, wall time),
+#   so other tests running beside it would move the quantity it bounds.
+# - harness-false: `harness = false` in the manifest.
+# - required-features: `required-features` in the manifest, which applies to a whole target.
+# - crate-root-attribute: an inner attribute only a crate root takes.
+# - gate-executable: scripts build the binary by its target name and run it as a tool.
+
+[[binary]]
+name = "choice_sampling"
+kind = "required-features"
+reason = "it needs the `choice-sampling` feature, which no other build enables"
+
+[[binary]]
+name = "inner_parser_scaling"
+kind = "global-allocator"
+reason = "it counts the bytes the whole process allocates (k_rust_kore::measure::CountingAllocator)"
+
+[[binary]]
+name = "kompile_depth"
+kind = "global-allocator"
+reason = "it counts the bytes the whole process allocates (k_rust_kore::measure::CountingAllocator)"
+
+[[binary]]
+name = "kompile_memory"
+kind = "process-state"
+reason = "it bounds the peak RSS of `krust kcompile` children; nextest runs it alone (group machine-measurement), and `cargo test` alone as its own binary"
+
+[[binary]]
+name = "kompile_scaling"
+kind = "process-state"
+reason = "it records the wall time, peak RSS and timing residual of release `krust` children; nextest runs it alone (group machine-measurement), and `cargo test` alone as its own binary"
+
+[[binary]]
+name = "timings_residual"
+kind = "process-state"
+reason = "it bounds the wall-clock timing residual of a `krust kcompile` child; nextest runs it alone (group machine-measurement), and `cargo test` alone as its own binary"
+
+[[binary]]
+name = "reference_differential"
+kind = "gate-executable"
+reason = "the reference gates build it by name (scripts/reference-memory-guard.sh, scripts/conformance/run.py) and run its ignored comparisons as their comparator"
