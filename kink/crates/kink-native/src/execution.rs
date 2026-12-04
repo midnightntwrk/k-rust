@@ -953,9 +953,11 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
 /// The points of every reading of `readings` that is not decided ([`reading_decided`]), each
 /// once and in the registry's row order, as a set (`open_point::OpenPoints`), or `None` where
 /// every reading is decided. A reading of a parameter no registry row holds names no point and
-/// is left out: [`reading_id`] refuses the result that carries it before.
+/// is left out: [`reading_id`] refuses the result that carries it before. The set is joint
+/// (`OpenPoints::joint`): the path took every one of the readings, so its end is reached under
+/// all of them together, and a reading of one alone does not give it.
 fn undecided_points(readings: &[ReadingOutput]) -> Option<k_rust_backend::open_point::OpenPoints> {
-    k_rust_backend::open_point::OpenPoints::of(
+    k_rust_backend::open_point::OpenPoints::joint(
         readings
             .iter()
             .filter(|reading| !reading_decided(reading))
@@ -988,20 +990,38 @@ pub fn reading_id(reading: &ReadingOutput) -> Result<String, String> {
         })
 }
 
-/// An open point in plain words: the registry parameters a run took no reading of (every one of
-/// a stop open at several together, in the registry's row order), or, for any other cause, that
-/// k-rust could not decide there.
+/// The registry parameters an open-point stop names, in the registry's row order, and, at a stop
+/// at several, how they bear (k-rust's `points_kind`): `a, b (alternatives)` where a reading of
+/// any one suffices, `(joint)` where the step needs a reading of every one, `(conditional)` where
+/// it needs some outright and the others only under a point's other reading. The names alone
+/// would leave a reader to guess which, and an alternatives stop is unblocked by one ruling where
+/// a joint one needs all of them.
+#[must_use]
+pub fn open_point_names(
+    parameter: Option<&String>,
+    parameters: Option<&Vec<String>>,
+    kind: Option<k_rust::backend::OpenPointsKindOutput>,
+) -> String {
+    let names = k_rust::backend::OpenPointNames::read(parameter, parameters).join(", ");
+    match kind {
+        Some(kind) => format!("{names} ({})", kind.name()),
+        None => names,
+    }
+}
+
+/// An open point in plain words: the registry parameters a run took no reading of
+/// ([`open_point_names`]), or, for any other cause, that k-rust could not decide there.
 #[must_use]
 pub fn open_point_cause(cause: &SearchFailureOutput<Pattern>) -> String {
     match cause {
         SearchFailureOutput::OpenPoint {
             parameter,
             parameters,
+            points_kind,
             ..
         } => format!(
             "{}, taking no reading of it (open-point)",
-            k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
-                .join(", ")
+            open_point_names(parameter.as_ref(), parameters.as_ref(), *points_kind)
         ),
         _ => "a point k-rust could not decide (indeterminate)".to_owned(),
     }
@@ -1048,8 +1068,9 @@ impl AdaptedLeaf {
             HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
         );
         // Where the path took several readings that are not decided, of different parameters,
-        // its end is reached under each of them, so the cause names every one of their points,
-        // in the registry's row order; a leaf of one such parameter is written as before.
+        // it took every one of them along the same path to reach its end, so the end needs a
+        // reading of each (a joint stop): the cause names every one of their points, in the
+        // set's listing order; a leaf of one such parameter is written as before.
         let (halt, cause) = match undecided_points(&leaf.readings).filter(|_| !probe) {
             Some(points) => {
                 let (parameter, parameters) = OpenPointNames::of(points).fields();
@@ -1058,6 +1079,7 @@ impl AdaptedLeaf {
                     Some(SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind: k_rust::backend::OpenPointsKindOutput::of(points),
                         rule: None,
                         term: None,
                         at: None,
@@ -4813,6 +4835,7 @@ mod tests {
             Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("int-pow-negative".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
@@ -4890,6 +4913,7 @@ mod tests {
                     "int-pow-negative".to_owned(),
                     "hookless-token-literal".to_owned()
                 ]),
+                points_kind: Some(k_rust::backend::OpenPointsKindOutput::Joint),
                 rule: None,
                 term: None,
                 at: None,
@@ -4906,6 +4930,7 @@ mod tests {
             Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("int-pow-negative".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,

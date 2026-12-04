@@ -2179,6 +2179,145 @@ endmodule []
         assert!(reading.contradicted_claims.is_empty());
     }
 
+    /// The run `d => e1(g(0)) => e2(g(0)) => e3(g(0))` with its coverage collected, where g has
+    /// the equation `gFirst`, g(X) = 0 requires X ==Int h(X), and the sibling `gSibling`, g(X) =
+    /// 1 requires X =/=Int k(X), of one priority group, and h and k, total, have the equations
+    /// `hEq`, h(X) = X, and `kEq`, k(X) = X. Each step evaluates g(0) anew: `gFirst` applies,
+    /// its `requires` applying `hEq`, and the tie check attempts `gSibling`, refuted, whose
+    /// `requires` would apply `kEq`. The run under the sibling memo's replay `replay`, or with
+    /// the memo off (`None`), with the siblings' attempts it made, and the checks of served
+    /// attempts made again and the differences they found.
+    fn covered_meetings(
+        replay: Option<super::SiblingReplay>,
+    ) -> (crate::rewrite::ExecutionResult, usize, (u64, u64)) {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        use crate::definition::BackendDefinition;
+
+        let equation = |label: &str, head: &str, requires: &str, rhs: &str| {
+            format!(
+                "  axiom{{R}} \\implies{{R}} (\\and{{R}} ({requires}, \\and{{R}} \
+                 (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \\top{{R}} ())), \
+                 \\equals{{SortInt{{}}, R}} ({head}{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} \
+                 ({rhs}, \\top{{SortInt{{}}}} ()))) [label{{}}(\"{label}\")]\n"
+            )
+        };
+        let holds = |condition: &str| {
+            format!("\\equals{{SortBool{{}}, R}} ({condition}, \\dv{{SortBool{{}}}}(\"true\"))")
+        };
+        let g0 = r#"Lblg{}(\dv{SortInt{}}("0"))"#;
+        let axioms = [
+            equation(
+                "gFirst",
+                "Lblg",
+                &holds("eqInt{}(X:SortInt{}, Lblh{}(X:SortInt{}))"),
+                r#"\dv{SortInt{}}("0")"#,
+            ),
+            equation(
+                "gSibling",
+                "Lblg",
+                &holds("neInt{}(X:SortInt{}, Lblk{}(X:SortInt{}))"),
+                r#"\dv{SortInt{}}("1")"#,
+            ),
+            equation("hEq", "Lblh", "\\top{R} ()", "X:SortInt{}"),
+            equation("kEq", "Lblk", "\\top{R} ()", "X:SortInt{}"),
+        ];
+        let source = format!(
+            r#"[]
+module MAIN
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble1{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble2{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble3{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+  symbol Lblh{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+  symbol Lblk{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+  hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+{axioms}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lble1{{}}({g0})) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lble1{{}}(Y:SortInt{{}}), Lble2{{}}({g0})) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lble2{{}}(Y:SortInt{{}}), Lble3{{}}({g0})) []
+endmodule []
+"#,
+            axioms = axioms.concat(),
+        );
+        let definition =
+            BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN").unwrap();
+        let start = definition
+            .internalize_term(&parse_pattern("Lbld{}()").unwrap(), &[])
+            .unwrap();
+        let off = super::SIBLING_MEMO_OFF.replace(replay.is_none());
+        let previous = super::SIBLING_REPLAY_TEST.replace(replay);
+        let attempts_before = super::SIBLING_ATTEMPTS.get();
+        let checks_before = super::REPLAYS_VERIFIED.get();
+        let result = crate::rewrite::execute_with_solver(
+            &definition,
+            crate::rewrite::Pattern {
+                term: start,
+                constraints: Vec::new(),
+            },
+            crate::rewrite::ExecutionOptions {
+                reading_mode: crate::open_point::ReadingMode::Default,
+                collect_coverage: true,
+                ..crate::rewrite::ExecutionOptions::default()
+            },
+            &crate::smt::NoSolver,
+        );
+        let attempts = super::SIBLING_ATTEMPTS.get() - attempts_before;
+        let checks = super::REPLAYS_VERIFIED.get();
+        super::SIBLING_REPLAY_TEST.set(previous);
+        super::SIBLING_MEMO_OFF.set(off);
+        (
+            result,
+            attempts,
+            (
+                checks.checked - checks_before.checked,
+                checks.differed() - checks_before.differed(),
+            ),
+        )
+    }
+
+    /// The equation edges of a run are the same whether the sibling memo is off, serves the
+    /// attempts it kept (`exact`), or makes each again and checks it (`verify`): each meeting's
+    /// `gFirst` applies `hEq` in its `requires`, and a sibling's attempt, made or served,
+    /// reports nothing, so `gSibling`'s `kEq` is in no edge and not applied. The memo does what
+    /// it does in each mode: off, it serves nothing; `exact` serves the meetings after the
+    /// first; `verify` makes them again and finds each equal to the kept trace.
+    #[test]
+    fn the_sibling_replay_modes_give_the_same_equation_edges() {
+        use super::SiblingReplay::{Exact, Verify};
+
+        let edges = |result: &crate::rewrite::ExecutionResult| {
+            let coverage = result
+                .coverage
+                .as_ref()
+                .expect("the run collected coverage");
+            (coverage.applied.clone(), coverage.equation_edges.clone())
+        };
+        let (off, made, _) = covered_meetings(None);
+        let (exact, served, unchecked) = covered_meetings(Some(Exact));
+        let (verified, remade, checks) = covered_meetings(Some(Verify));
+        assert!(made > 1, "each meeting tries the sibling: {made}");
+        assert_eq!(served, 1);
+        assert_eq!(unchecked, (0, 0));
+        assert_eq!(remade, made);
+        assert_eq!(checks, ((made - 1) as u64, 0));
+        let expected = [("gFirst".to_owned(), "hEq".to_owned())]
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>();
+        let (applied, off_edges) = edges(&off);
+        assert_eq!(off_edges, expected);
+        assert!(applied.contains("gFirst") && applied.contains("hEq"));
+        assert!(!applied.contains("gSibling") && !applied.contains("kEq"));
+        assert_eq!(edges(&exact), edges(&off));
+        assert_eq!(edges(&verified), edges(&off));
+    }
+
     /// A sibling's attempt whose answers at open points changed only counters is kept, and
     /// serving it leaves what making it again leaves. In a default-mode run's scope, work that
     /// rests on kk:t491-anywhere-production-value's `is-value`, a reading of the definition's

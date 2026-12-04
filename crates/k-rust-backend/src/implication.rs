@@ -4026,24 +4026,29 @@ mod tests {
         assert_eq!(bound, &expected, "{condition:#?}");
     }
 
+    /// The library's List (element at `KItem`, kk:t405-hook-attribute [ruling.kore] (2)), whose
+    /// element and concatenation K's text states, over constructors `a`, `b`, `c` at `KItem`.
+    /// (Moved: the element was at a sort `SortE` of the text's own, a List sort where K's text
+    /// states neither, kk:t207-hook-result-sort (7), so work that takes no reading left the
+    /// lists' definedness one opaque `\ceil`; these tests are about list matching.)
     fn list_frame_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
             module MAIN
                 hooked-sort SortList{}
                     [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
-                sort SortE{} []
+                sort SortKItem{} []
                 sort SortS{} []
                 sort SortCfg{} []
                 hooked-symbol listUnit{}() : SortList{}
                     [function{}(), total{}(), hook{}("LIST.unit")]
-                hooked-symbol listItem{}(SortE{}) : SortList{}
+                hooked-symbol listItem{}(SortKItem{}) : SortList{}
                     [function{}(), total{}(), hook{}("LIST.element")]
                 hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
                     [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
-                symbol a{}() : SortE{} [constructor{}()]
-                symbol b{}() : SortE{} [constructor{}()]
-                symbol c{}() : SortE{} [constructor{}()]
+                symbol a{}() : SortKItem{} [constructor{}()]
+                symbol b{}() : SortKItem{} [constructor{}()]
+                symbol c{}() : SortKItem{} [constructor{}()]
                 symbol end{}() : SortS{} [constructor{}()]
                 symbol cfg{}(SortS{}, SortList{}) : SortCfg{} [constructor{}()]
             endmodule []"#,
@@ -5672,24 +5677,32 @@ mod tests {
         );
     }
 
-    /// A map over `Int` keys and values with a constructor cell around it.
+    /// The library's Map (keys and values at `KItem`, `Int`s injected) with a constructor cell
+    /// around it. (Moved: the map was over `Int` keys and values, a Map sort of the text's own
+    /// where K's text states no concatenation, kk:t207-hook-result-sort (7), so work that takes
+    /// no reading left the frame's definedness one opaque `\ceil`; these tests are about the
+    /// definedness K's text states, kk:t36-map-concat.)
     #[cfg(feature = "z3")]
     fn map_frame_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
             module MAIN
+                sort SortKItem{} []
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 sort SortCfg{} []
                 hooked-symbol mapUnit{}() : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{}
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
-                hooked-symbol inKeys{}(SortInt{}, SortMap{}) : SortBool{}
+                hooked-symbol inKeys{}(SortKItem{}, SortMap{}) : SortBool{}
                     [function{}(), total{}(), hook{}("MAP.in_keys")]
                 symbol cfg{}(SortMap{}) : SortCfg{} [constructor{}()]
             endmodule []"#,
@@ -5704,7 +5717,7 @@ mod tests {
     fn map_frame_state(definition: &BackendDefinition, constraint: Predicate) -> Pattern {
         let mut state = pattern(
             definition,
-            r#"cfg{}(mapConcat{}(M:SortMap{}, mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))))"#,
+            r#"cfg{}(mapConcat{}(M:SortMap{}, mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))))"#,
         );
         state.constraints.push(constraint);
         state
@@ -5712,7 +5725,8 @@ mod tests {
 
     /// `1 in_keys M`.
     #[cfg(feature = "z3")]
-    const ONE_IN_KEYS: &str = r#"inKeys{}(\dv{SortInt{}}("1"), M:SortMap{})"#;
+    const ONE_IN_KEYS: &str =
+        r#"inKeys{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), M:SortMap{})"#;
 
     /// `cfg(M Map (1 |-> 2)) ∧ ¬(1 in_keys M = false)` has no instance: the concatenation is
     /// defined only where `1` is not a key of `M`, and the constraint keeps exactly the other

@@ -6146,17 +6146,59 @@ module KORE-NATIVE
   // with itself and with every other constructor of its sort (texts/t197-overload-ctor/kore.txt:78
   // and the same-constructor axioms beside it). So a member whose one-way sentence is written (the
   // one-way Set, factOf's form) and whose apart sentence against every other symbol of S that
-  // carries constructor{}() is written (dpair, recorded both ways) is free as the sort's other
-  // constructors are, and keeps the sort clean.
-  syntax Bool ::= cycWrittenFree(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycWrittenFree)]   // Di, In, At, Sy, G, S
+  // carries constructor{}() is written (dpair, recorded both ways), and whose terms no other
+  // generator of S may meet (cycOthersApart, below), is free as the sort's other constructors are,
+  // and keeps the sort clean.
+  // The other generators (CYCWRIT, from OVLCTRL's finding, 2026-12-04). Acyclicity at a member G
+  // (t710 (1)) rests on G's terms sharing no element with any other generator's: a least y with
+  // y = G(.., y, ..) is the value of a finite term, whose head is G (then G's one way gives a
+  // smaller one) or another generator, which only a fact apart from G excludes. Where no junk is
+  // stated, S's generators are its symbols carrying constructor{}() (cycWrittenApart), the other
+  // members of overload families of result S, the attribute counting members whatever they carry
+  // (kk:t396-ctor-attribute-alone [ruling.kore], on members), and the injections into S along the
+  // written subsort relation (inj{A,S}(v), v taken as an element of S). No t396 fact separates a
+  // member from any of them (rule [t396-members-left-out]), and kk:t401-inj-ctor-distinct (1)
+  // leaves overloaded productions out (kk:t407-overload-uncovered (3)). Only t407's overload-equal
+  // states a member apart from the injections and from the other members' terms at uncovered
+  // arguments; under overload-equal-covered-only, the pick at a family not closed under meets,
+  // nothing is stated of uncovered terms, and y = G(.., y, ..) may hold at an injection's element
+  // or another member's: in native/controls/c4926-cycwrit-member-open-family-cycle-conditioned
+  // (Q, L, R, no member at L's and R's meet, L's one way and L apart from z written) T the
+  // elements z, a = inj(v) and k1, k2, .., L(v, z) = k1, L(v, k_n) = k_n+1, L(v, a) = a, Q and R
+  // the constant z, keeps every written sentence, the no junk and generated, and has y = a. So a
+  // written sentence (t197 [ruling.kore] (3): written F2 sentences stay) must state each such pair:
+  //   - every other member H of result S: dpair(G, H), a written apart sentence;
+  //   - every injection into S: no written apart sentence is recorded (factOf's apart form reads
+  //     applications at no sort argument, and inj{A,S}(..) has two), so S must have no sort below
+  //     it (sortHasBelow, section 18's closure facts).
+  // t407's overload-equal in a family kore.k reads meet-closed (ovlFamClosed) would state both, but
+  // is not read here: it needs the family's overload axioms read (ovlAllRead), and a text writing
+  // both an overload axiom applying G and G's one way (cycWrittenFree's first conjunct) answers
+  // KK-WHOLETEXT-INJ-EQ-UNDECIDED at the whole text before any step (rule a8-wholetext-ticket), so
+  // no run reaches the reader with it. Leaving S unclean gives no value: the cycle reader decides
+  // nothing and section 5b splits on the unstated fact, an end every model satisfies. Where kore.k
+  // does not read the family (members named by attributes alone, ovlAllRead false, as at
+  // native/controls/c4923-ovlctrl-member-written-free-acyclic), which pick applies is not known,
+  // and the split stands too.
+  syntax Bool ::= cycWrittenFree(Set, Set, Set, Map, Map, KoreSymbolId, KoreSort)   [function, total, symbol(cycWrittenFree)]   // Fu, Di, In, At, Sy, G, S
                 | cycWrittenApart(Set, Map, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycWrittenApart)]
+                | cycOthersApart(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycOthersApart)]   // Fu, Di, At, Sy, G, S
+                | cycMembersApart(Set, Set, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycMembersApart)]  // Fu, Di, Sy, G, S, ..
   rule cycSortClean(.List, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
     => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
-                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Di, In, At, Sy, G, S))))
+                andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
        andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
-  rule cycWrittenFree(Di, In, At, Sy, G:KoreSymbolId, S:KoreSort) => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At))
+  rule cycWrittenFree(Fu, Di, In, At, Sy, G:KoreSymbolId, S:KoreSort)
+    => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S)
+  rule [t710-member-others-apart]: cycOthersApart(Fu, Di, At, Sy, G:KoreSymbolId, S:KoreSort)
+    => notBool sortHasBelow(S) in Fu andBool cycMembersApart(Fu, Di, Sy, G, S, symIds(At))
+  rule cycMembersApart(_, _, _, _, _, .List) => true
+  rule cycMembersApart(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
+    => (H ==K G orBool notBool (overloadNamed(H) in Fu andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
+       andBool cycMembersApart(Fu, Di, Sy, G, S, L)
+  rule cycMembersApart(Fu, Di, Sy, G:KoreSymbolId, S:KoreSort, ListItem(_) L) => cycMembersApart(Fu, Di, Sy, G, S, L) [owise]
   rule cycWrittenApart(_, _, _, _, _, .List) => true
   rule cycWrittenApart(Di, At, Sy, G:KoreSymbolId, S:KoreSort, ListItem(H:KoreSymbolId) L)
     => (H ==K G orBool notBool (symHas(At, H, #token("constructor", "KoreId")) andBool cycResIs(Sy, H, S)) orBool dpair(G, H) in Di)
@@ -7817,8 +7859,8 @@ module KORE-NATIVE
   //     itself (alone, or under \and with \top: the sentence holds of every value); and the premise
   //     Pr is unchanged in truth (wtPrem: its applications as the Ai's; no \not{S} or \top{S}, whose
   //     denotations are S's carrier's; no quantifier over S but the owise form
-  //     \exists(Y, \and(\in(X, Y), Q)), X an element variable, which is Q at Y = X; no \mu, \nu,
-  //     \next or \rewrites).
+  //     \exists(Y, \and(\in(X, Y), Q)), X an element variable, which is Q at Y = X, the \in conjunct
+  //     anywhere in a tree of \and (wtPremOwise, C10READS3); no \mu, \nu, \next or \rewrites).
   // By meaning (the argument section 5b's set-aside makes, the model built from any model M of the
   // other sentences): let C be the elements of S the generators build (a base gives C an element,
   // njBase, tested before). Keep every other carrier and symbol, the generators at C, and give D at
@@ -8002,10 +8044,31 @@ module KORE-NATIVE
   rule wtPremAll(_, _, _, .List) => true
   rule wtPremAll(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L) => wtPrem(Sy, S, Gs, P) andBool wtPremAll(Sy, S, Gs, L)
   rule wtPremAll(_, _, _, ListItem(_) _) => false [owise]
-  // owise's \exists(Y, \and(\in(X, Y), Q)): Q at Y = X
-  rule wtPremOwise(Sy, S:KoreSort, Gs:Set, Y:KoreId, \and { _:KoreSort } ( `kore'Patterns`(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, _:KoreSort) , `kore'ElemVar`(Y2:KoreId, _:KoreSort) ),
-                  `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
-    => Y2 ==K Y andBool X =/=K Y andBool wtPrem(Sy, S, Gs, Q)
+  // owise's \exists(Y, B), Y at S: B a tree of \and whose leaves include \in(X, Y), X an element
+  // variable of S other than Y (C10READS3, rule [c10reads3-premowise-nested]; before it only the
+  // two-operand body \and(\in(X, Y), Q) was taken). The search is the read sentences' classifier's
+  // (wtOnePoint, rules [c10reads-nojunk-onepoint] and [c10reads2-nojunk-onepoint-nested], section
+  // 5b): it answers exactly whether the tree forces Y. By meaning: \and denotes the intersection of
+  // its operands (kk:t745-propositional-connectives-quantifiers), so B denotes the intersection of
+  // its leaves however it is nested; the leaf \in(X, Y) is \ceil(X \and Y)
+  // (kk:t746-definedness-equality-membership), the whole carrier where X and Y are one element and
+  // empty elsewhere. So at a valuation r, B is empty at every value of Y but r(X), and \exists Y. B
+  // denotes B at Y = r(X), in M and in M' alike. r(X) lies in C: X has sort S and the argument above
+  // reads the premise at valuations into C (X free in the sentence, or bound by an outer \exists of
+  // this owise form, itself forced to an element of C; wtPrem refuses a \forall over S). That is
+  // the one-point half, and it is what the classifier needs. COUNT needs one more condition: B's
+  // truth at that valuation must be the same in M' as in M, so every leaf of B is read by wtPrem
+  // (wtPremAll over B's operands is wtPrem of B, the \and being descended by wtPrem's own [owise]
+  // rule; the leaf \in(X, Y) of two variables passes it, as at c10). Without that conjunct a leaf
+  // such as \top{S} or an application of a non-generator at S would count as unchanged.
+  // Where it bears: native/controls/c4873-c10reads3-count-nested-onepoint, c10 with kompile's
+  // nesting \and(\top, \and(\in(X0, Y), \and(.., \top))) and f's result the bound sort S, answers
+  // c10's end {b} (KK-WHOLETEXT-NOJUNK-COUNT before). The classifier's search requires X and Y at
+  // S, where the two-operand rule read neither sort: narrower only (an \in of a variable of another
+  // sort names another variable and forces nothing). Alternative (MUTATIONS.toml
+  // c10reads3-premowise-twooperand): the two-operand body only, as before; a precision-only survivor.
+  rule [c10reads3-premowise-nested]: wtPremOwise(Sy, S:KoreSort, Gs:Set, Y:KoreId, \and { _:KoreSort } ( Ps:KorePatterns ))
+    => wtOnePointAll(Y, S, patList(Ps)) andBool wtPremAll(Sy, S, Gs, patList(Ps))
   rule wtPremOwise(_, _, _, _, _) => false [owise]
   // A listed injection is a generator, not an over-count (OVLINJ; k-rust-a8's ruling of 2026-12-03
   // 20:10 on COUNT2's overload texts, c1616 and c1810). A disjunct \exists V:A. inj{A, S}(V) of the
@@ -11613,11 +11676,14 @@ module KORE-NATIVE
   // disjuncts' values, and under \not or \implies the \in's complement is the whole carrier at
   // every Y but r(X), so neither forces Y. Where it bears: native/controls/c4872-c10reads2-nested-onepoint,
   // c10 with kompile's nesting, f's result a sort other than the bound one (so the COUNT check's
-  // wtPremOwise, which reads the two-operand shape only, is not asked), answers c10's end {b}. A
+  // wtPremOwise is not asked), answers c10's end {b}. A
   // reading that stops at the body's own operands (MUTATIONS.toml c10reads2-nojunk-onepoint-depth1)
   // answers the ticket there, no value: a precision-only survivor. The COUNT check's wtPremOwise
-  // still takes the two-operand shape only, so a nested premise under a function of the bound sort's
-  // result stops at KK-WHOLETEXT-NOJUNK-COUNT before this classifier is asked.
+  // uses the same search since C10READS3 (rule [c10reads3-premowise-nested], beside wtCountOk),
+  // with its own extra condition that every leaf is unchanged in truth, so a nested premise under a
+  // function of the bound sort's result reaches this classifier (native/controls/
+  // c4873-c10reads3-count-nested-onepoint); the depth-1 mutant above then stops there at
+  // KK-WHOLETEXT-NOJUNK-COUNT.
   syntax Bool ::= wtOnePoint(KoreId, KoreSort, KorePattern)    [function, total, symbol(wtOnePoint)]      // the bound variable, its sort, the body
                 | wtOnePointAll(KoreId, KoreSort, List)       [function, total, symbol(wtOnePointAll)]   // .., an \and's operands
                 | wtOnePointAt(KoreId, KoreSort, KorePattern) [function, total, symbol(wtOnePointAt)]    // .., one operand
@@ -22762,8 +22828,14 @@ module KORE-NATIVE
   //   the Int variant's shape. One reading puts another value in such a list: argOf's constant rule
   //   (kk:t790-hook-constant-recognition, enumArg) reads a nullary application whose symbol'Kywd' or id
   //   names an Endianness or Signedness constant as that constant at any sort, so a text declaring
-  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules. No
-  //   text of the corpus does, and no mutant is written for them.
+  //   such a constant at Bytes or Int and passing it to one of these hooks reaches these rules.
+  //   native/controls/c4900-covctrl-bytesowise-get-enum-index reaches bGetDom's [owise] so, through
+  //   enumArg: a constant declared LblbigEndianBytes at a sort hooked INT.Int and passed as get's
+  //   index, bGetDom(ListItem(hBytes(..)) ListItem(hEnum("bigEndianBytes"))) (COVCTRL). Mutant
+  //   bytesowise-get-owise-dropped (that [owise] narrowed to .List) is recorded in MUTATIONS.toml as a
+  //   precision-only survivor: the narrowed rule leaves a stuck run where kore.k answers the ticket,
+  //   both no value. No text of the corpus reaches the other five predicates' [owise], and no mutant
+  //   is written for them.
   // bSubstrDom: its two rules above, at (hBytes, hInt, hInt), partition B, E and S's length.
   rule bSubstrDom(_) => h2Open(ticketUnbuilt()) [owise]
   rule bGetDom(ListItem(hBytes(S)) ListItem(hInt(I))) => h2In requires 0 <=Int I andBool I <Int lengthBytes(S)

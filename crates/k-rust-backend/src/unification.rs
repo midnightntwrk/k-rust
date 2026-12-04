@@ -20,7 +20,8 @@
 //! function or an injection) stays an equation; `Counter::UnificationProblems`.
 //!
 //! Collection and hook-specific theories remain separate because they may produce more than one
-//! solution. This procedure handles the common syntactic theory, saturates bindings in both
+//! solution; the one collection case decided here is two lists of known length, which have at
+//! most one (`known_length_lists`). This procedure handles the common syntactic theory, saturates bindings in both
 //! orientations, and retains irreducible functional equations as predicates.
 //!
 //! Both sides of an equation are read as the values they denote (`term::head::classify_value`,
@@ -173,8 +174,11 @@ pub enum UnificationFailure {
 /// reach the attribute, and at a symbol some equation heads the attribute states nothing beyond
 /// the equations. Sort injections are also decomposed (injection injectivity,
 /// `docs/compatibility.md`). Only distinct free-constructor, domain-value
-/// and injection roots clash; other equations are retained as constraints. AC collections are
-/// returned as unsupported so their dedicated multi-solution solvers can run.
+/// and injection roots clash; other equations are retained as constraints. Two lists of one
+/// definition each written as its elements alone are sequences of known length, unified element
+/// by element where their lengths agree and bottom where they differ (`known_length_lists`,
+/// reading nothing). Other collections are returned as unsupported so their dedicated
+/// multi-solution solvers can run.
 ///
 /// A refutation that rests on a free constructor's no confusion that only `constructor{}()`
 /// states, no written sentence (`head::ConstructorGround::AttributeOnly`: a clash at that
@@ -517,6 +521,28 @@ impl Unifier<'_> {
                     }
                 }
             }
+            // Two lists of one definition, each its elements alone (no middle): sequences of
+            // known length ([`known_length_lists`]).
+            (
+                TermKind::List {
+                    definition: left_definition,
+                    heads: left_heads,
+                    rest: None,
+                },
+                TermKind::List {
+                    definition: right_definition,
+                    heads: right_heads,
+                    rest: None,
+                },
+            ) if left_definition == right_definition => {
+                match known_length_lists(left_heads, right_heads) {
+                    Some(elements) => {
+                        self.pending.extend(elements);
+                        Ok(())
+                    }
+                    None => Err(UnificationFailure::DifferentValues(left, right)),
+                }
+            }
             // Two range map writings (`.RangeMap`, `R r|-> V`, their concatenation) are equal
             // exactly where they denote one map, which another order or split may
             // (`builtin::same_range_map`): solved where they do, refuted where they denote
@@ -721,6 +747,28 @@ fn one_symbol<'t>(left: &'t Term, right: &'t Term) -> Option<(&'t [Term], &'t [T
         }
         _ => None,
     }
+}
+
+/// The element pairs of `ListItem(a1) ... ListItem(an) = ListItem(b1) ... ListItem(bm)`, two
+/// lists of one definition each written as its elements alone, with no middle: `Some` of the
+/// pairs `(ai, bi)` in order where `n = m`, and `None` where the lengths differ.
+///
+/// It rests on the List hook's own structure and reads nothing: a list is a finite sequence,
+/// concatenation is associative with the unit `.List` the sequence of length 0, and
+/// `ListItem(a)` is the sequence of length 1 holding `a`. So a list written as `n` elements and
+/// no other part denotes the sequence of length `n` of the values its elements denote, and two
+/// sequences are equal exactly when they have one length and are equal at each position. With
+/// equal lengths the equation is the conjunction of the `n` element equations (each of which the
+/// unifier then solves, refutes or keeps on its own), and with different lengths no valuation
+/// makes the two equal, so the equation is bottom. The elements are read as the values they
+/// denote, as the unifier reads a free constructor's arguments. A list with a middle (a variable
+/// of the list sort, a function application, a raw concatenation of opaque parts) has no known
+/// length and is not decided here.
+fn known_length_lists(
+    left: &crate::term::Items<Term>,
+    right: &crate::term::Items<Term>,
+) -> Option<Vec<(Term, Term)>> {
+    (left.len() == right.len()).then(|| left.iter().cloned().zip(right.iter().cloned()).collect())
 }
 
 /// What the roots of the two sides of an equation decide in unification
@@ -2151,6 +2199,177 @@ mod tests {
         };
         assert!(unified.substitution.is_empty());
         assert_eq!(unified.constraints, vec![Predicate::Equals(left, right)]);
+    }
+
+    /// A hooked list sort over the hooked `SortInt`, and a list function with no equations.
+    fn list_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+                hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol listItem{}(SortInt{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}(), unit{}(listUnit{}()), element{}(listItem{}())]
+                symbol fl{}(SortInt{}) : SortList{} [function{}(), total{}(), no-evaluators{}()]
+            endmodule []"#,
+        )
+        .expect("list definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// `listItem(e1) ... listItem(en)`, its elements written in order, `.List` for none.
+    fn list_source(elements: &[&str]) -> String {
+        match elements.split_last() {
+            None => "listUnit{}()".to_owned(),
+            Some((last, init)) => init
+                .iter()
+                .rev()
+                .fold(format!("listItem{{}}({last})"), |tail, element| {
+                    format!("listConcat{{}}(listItem{{}}({element}), {tail})")
+                }),
+        }
+    }
+
+    fn unify_lists(left: &str, right: &str) -> (BackendDefinition, Term, Term, UnificationResult) {
+        let definition = list_definition();
+        let left = anywhere_term(&definition, left);
+        let right = anywhere_term(&definition, right);
+        let result = unify_term_pairs(
+            &definition,
+            Substitution::new(),
+            [(left.clone(), right.clone())],
+        );
+        (definition, left, right, result)
+    }
+
+    const ONE: &str = r#"\dv{SortInt{}}("1")"#;
+    const TWO: &str = r#"\dv{SortInt{}}("2")"#;
+
+    /// Two lists each written as their elements alone are sequences of known length: of one
+    /// length they are equal exactly where their elements are, so the problem is the element
+    /// problems', solved here by bindings with no constraint left.
+    #[test]
+    fn lists_of_one_known_length_unify_element_by_element() {
+        let (definition, left, right, result) = unify_lists(
+            &list_source(&["X:SortInt{}", ONE, "Z:SortInt{}"]),
+            &list_source(&["A:SortInt{}", "B:SortInt{}", TWO]),
+        );
+        // Written without a middle, each side is a list of its elements alone.
+        for side in [&left, &right] {
+            assert!(
+                matches!(side.kind(), TermKind::List { heads, rest: None, .. } if heads.len() == 3),
+                "{side:?}"
+            );
+        }
+        let UnificationResult::Unified(unified) = result else {
+            panic!("two 3-element lists unify by their elements: {result:?}");
+        };
+        assert!(unified.constraints.is_empty(), "{unified:?}");
+        assert_eq!(
+            substitute(&left, &unified.substitution),
+            substitute(&right, &unified.substitution)
+        );
+        assert_eq!(
+            unified
+                .substitution
+                .get(&Variable::new("B", Sort::simple("SortInt"))),
+            Some(&anywhere_term(&definition, ONE))
+        );
+        assert_eq!(
+            unified
+                .substitution
+                .get(&Variable::new("Z", Sort::simple("SortInt"))),
+            Some(&anywhere_term(&definition, TWO))
+        );
+    }
+
+    /// Sequences of different lengths are never equal, whatever their elements: bottom. `.List`
+    /// is the sequence of length 0. The contrast of one length is
+    /// `lists_of_one_known_length_unify_element_by_element`.
+    #[test]
+    fn lists_of_different_known_lengths_are_bottom() {
+        for (left, right) in [
+            (vec!["X:SortInt{}"], vec!["A:SortInt{}", "B:SortInt{}"]),
+            (vec![], vec!["A:SortInt{}"]),
+            (
+                vec!["X:SortInt{}", "Y:SortInt{}", ONE],
+                vec![ONE, "B:SortInt{}"],
+            ),
+        ] {
+            let (_, left_term, _, result) = unify_lists(&list_source(&left), &list_source(&right));
+            if left.is_empty() {
+                assert!(
+                    matches!(left_term.kind(), TermKind::List { heads, rest: None, .. } if heads.is_empty()),
+                    "{left_term:?}"
+                );
+            }
+            assert!(
+                matches!(
+                    result,
+                    UnificationResult::Bottom(UnificationFailure::DifferentValues(..))
+                ),
+                "{left:?} against {right:?}: {result:?}"
+            );
+        }
+        let (_, _, _, empty) = unify_lists(&list_source(&[]), &list_source(&[]));
+        assert!(matches!(empty, UnificationResult::Unified(_)), "{empty:?}");
+    }
+
+    /// Of one length, two lists whose elements at one position clash are bottom by that clash;
+    /// the contrast with equal elements there is solved.
+    #[test]
+    fn lists_of_one_length_with_clashing_elements_are_bottom() {
+        let (definition, _, _, result) = unify_lists(
+            &list_source(&["X:SortInt{}", ONE]),
+            &list_source(&["A:SortInt{}", TWO]),
+        );
+        assert_eq!(
+            result,
+            UnificationResult::Bottom(UnificationFailure::DifferentValues(
+                anywhere_term(&definition, ONE),
+                anywhere_term(&definition, TWO)
+            ))
+        );
+        let (_, _, _, result) = unify_lists(
+            &list_source(&["X:SortInt{}", ONE]),
+            &list_source(&["A:SortInt{}", ONE]),
+        );
+        assert!(
+            matches!(result, UnificationResult::Unified(_)),
+            "{result:?}"
+        );
+    }
+
+    /// A list with an opaque part (a variable of the list sort, a function application) has no
+    /// known length, so the pair stays with the collection solvers; the contrast in which an
+    /// element stands in its place is solved.
+    #[test]
+    fn a_list_with_an_opaque_part_stays_unsupported() {
+        let right = list_source(&["A:SortInt{}", "B:SortInt{}", "C:SortInt{}"]);
+        for opaque in ["L:SortList{}", "fl{}(Y:SortInt{})"] {
+            let (_, _, _, result) = unify_lists(
+                &format!("listConcat{{}}(listItem{{}}(X:SortInt{{}}), {opaque})"),
+                &right,
+            );
+            assert!(
+                matches!(result, UnificationResult::Unsupported { .. }),
+                "{opaque}: {result:?}"
+            );
+        }
+        let (_, _, _, result) = unify_lists(
+            &format!(
+                "listConcat{{}}(listItem{{}}(X:SortInt{{}}), {})",
+                list_source(&["Y:SortInt{}", "W:SortInt{}"])
+            ),
+            &right,
+        );
+        assert!(
+            matches!(result, UnificationResult::Unified(_)),
+            "{result:?}"
+        );
     }
 
     /// The step `Unifier::unify_one` took, after its variable and conjunction arms, at the

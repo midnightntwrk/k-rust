@@ -44,9 +44,10 @@ injection) asks apartWhy, and at two members of overload families that is rule
 at a third member's, which no rule reads; the verdict is unsupported("KK-OVL-UNCOVERED"). That ticket
 is pinned by native/FLOW.toml's expectation waiver; it is a less precise answer than the end below,
 never another value. Here the terms do meet: reading the meet through Q's two overload axioms would
-give the end {c}. MUTATIONS.toml writes no mutant of that rule (COVCTRL, 2026-12-04); one that read
-the two members apart (the rule's right side no reason) would, by this argument, find r not applying
-and end {R(inj(v), v)}, another value than the end, which would be a kill by value (not measured).
+give the end {c}. MUTATIONS.toml's mutant t407-family-apart-uncovered-taken-apart (COVFIX,
+2026-12-04) reads the two members apart (the rule's right side noWhy, no reason): by this argument r
+does not apply and the run ends {R(inj(v), v)}, another value than the end, a kill by value
+(measured once, kink-flow d3137a3b2b: killed by this control).
 '''
 
 [[end]]

@@ -369,12 +369,13 @@ fn a_conditional_ceil_axiom_decides_existence_before_value_production() {
     assert!(!defined(&undecided, &at(A, &[4])));
 }
 
-/// D1: existence is a function of the term and the definition. The ceil lemma
+/// D1: existence is a function of the term and the definition. The ceil axiom
 /// `\ceil(idx(E, Is)) = \equals(set2list(S), [1, 2])` reads `Set2List`, whose order of two or
 /// more items the definition leaves to the implementation. Under an `Execution` scope the hook
 /// takes k-rust's documented order, under `Proof` it stays unevaluated; `ground_defined` runs
 /// its walk in `Proof` whatever scope is open, so it gives one answer in both, and that answer
-/// does not rest on the implementation's order (not shown to exist).
+/// does not rest on the implementation's order (not shown to exist). (Written as an axiom: a
+/// `simplification` ceil claim at this unhooked head is withheld, kk:t217-simp-ens.)
 #[test]
 fn existence_does_not_read_a_value_the_definition_leaves_to_the_implementation() {
     let definition = with_sentences(
@@ -407,7 +408,7 @@ fn existence_does_not_read_a_value_the_definition_leaves_to_the_implementation()
                     LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
                     LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))),
             \top{R}())))
-        [label{}("ceil-order"), simplification{}()]
+        [label{}("ceil-order")]
 "#,
     );
     let subject = term(&definition, &at(A, &[4]));

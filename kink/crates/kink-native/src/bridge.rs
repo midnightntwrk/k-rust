@@ -2987,6 +2987,7 @@ mod tests {
                 "constructor-term-value-count".to_owned(),
                 "functional-axiom".to_owned(),
             ]),
+            points_kind: Some(k_rust::backend::OpenPointsKindOutput::Alternatives),
             rule: Some("r".to_owned()),
             term: None,
             at: Some(k_rust::backend::OpenPointAtOutput::End),
@@ -3468,6 +3469,7 @@ mod tests {
             leaf.cause = Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("bytes-negative-start".into()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,

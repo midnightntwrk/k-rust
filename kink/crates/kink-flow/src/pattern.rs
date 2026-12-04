@@ -3853,6 +3853,7 @@ fn incomplete_cause(
                     SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind,
                         ..
                     },
                 ..
@@ -3862,13 +3863,17 @@ fn incomplete_cause(
                     SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind,
                         ..
                     },
                 ..
             } => format!(
                 "a step depending on {}, taking no reading of it (open-point)",
-                k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref())
-                    .join(", ")
+                kink_native::execution::open_point_names(
+                    parameter.as_ref(),
+                    parameters.as_ref(),
+                    *points_kind,
+                )
             ),
             I::Indeterminate { .. } => "a step k-rust could not decide (indeterminate)".to_owned(),
             I::Simplification {
@@ -4069,6 +4074,7 @@ mod tests {
             error: SearchFailureOutput::OpenPoint {
                 parameter: Some("start-counter".into()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
@@ -4640,6 +4646,7 @@ mod tests {
         let open = || SearchFailureOutput::OpenPoint {
             parameter: Some("mint-literal-out-of-range".into()),
             parameters: None,
+            points_kind: None,
             rule: None,
             term: None,
             at: None,
@@ -4669,6 +4676,7 @@ mod tests {
         let open = || SearchFailureOutput::OpenPoint {
             parameter: Some("constructor-term-value-count".into()),
             parameters: None,
+            points_kind: None,
             rule: Some("rule-id".into()),
             term: None,
             at: Some(k_rust::backend::OpenPointAtOutput::End),

@@ -282,6 +282,7 @@ t396-no-confusion-taken = ["defaults"]
 t396-stated-laws-only-taken = ["defaults"]
 t396-members-left-out-dropped = ["defaults"]
 t407-outside-meet-test-dropped = ["defaults"]
+t710-member-others-apart-dropped = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -1316,3 +1317,7 @@ njinit-value-any-at-s = ["ml-meaning"]
 bytesowise-get-owise-dropped = ["ends"]
 # C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
 c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
+# C10READS3 (kore.k, wtPremOwise): the count's owise premise read in its two-operand shape only, a nested \and not descended.
+c10reads3-premowise-twooperand = ["ml-meaning"]
+# COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
+t407-family-apart-uncovered-taken-apart = ["ml-meaning"]

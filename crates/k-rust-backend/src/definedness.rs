@@ -293,8 +293,8 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// concatenation of two sets with no item in common has a value
 /// (kk:t35-set-concat-overlap, settled). The operands' own obligations are not this shape's: the
 /// walk states them separately ([`ceil_term_node`] walks an application's arguments), so they
-/// stay owed. At any other `SET.Set` sort K's text does not state the hooks' values
-/// ([`crate::term::SetSortKind`]), and the shape is not taken.
+/// stay owed. At another `SET.Set` sort than the library's K's text does not state
+/// `SET.difference` ([`crate::term::SetSortKind`]), and the shape is not taken.
 ///
 /// It is the evaluator of `SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS`
 /// (`builtin::DomainEvaluator::DisjointSetOperands`), so every reader of the table takes the shape
@@ -302,7 +302,11 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// the solver's domain plan ([`apply_ceil_equation`]).
 ///
 /// The concatenation of two sets that list their elements, every element of one apart from every
-/// element of the other, is shown too ([`keys_disjoint`]): the sets share no item.
+/// element of the other, is shown too ([`keys_disjoint`]): the sets share no item. This alone is
+/// taken at a Set cell collection's sort, where kk:t405-hook-attribute [ruling] A states the
+/// concatenation of two collections with no instance in common (the collection of the
+/// instances of both); a shared or undecided instance is not shown, and stays open
+/// (kk:t207-hook-result-sort (5)). At another sort (t207 (7)) nothing is taken.
 pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
     let hooked =
         |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
@@ -315,11 +319,15 @@ pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &
     let Some(crate::term::CollectionMetadata::Set(set)) = &symbol.attributes.collection else {
         return false;
     };
-    if !hooked(symbol, "SET.concat")
-        || set.set_kind.repeat_open_point().is_some()
-        || arguments.len() != 2
-    {
+    if !hooked(symbol, "SET.concat") || arguments.len() != 2 {
         return false;
+    }
+    match set.set_kind {
+        crate::term::SetSortKind::Library => {}
+        crate::term::SetSortKind::CellCollection => {
+            return keys_disjoint(definition, &arguments[0], &arguments[1]);
+        }
+        crate::term::SetSortKind::Other { .. } => return false,
     }
     let subtracts = |difference: &Term, subtrahend: &Term| {
         matches!(
@@ -337,10 +345,12 @@ pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &
 
 /// Whether `term` is a concatenation of maps (`MAP.concat`) of two operands with no key in
 /// common, shown by [`keys_disjoint`]: such a concatenation has a value at defined operands
-/// (kk:t36-map-concat [ruling.kore] (3), settled). It is the evaluator of `MAP.concat`'s row of
-/// `builtin::HOST_HOOK_DOMAINS` (`builtin::DomainEvaluator::DisjointMapKeys`), which reads it only
-/// at the library's Map sort (`builtin::HostSort::Map`). The operands' own obligations stay
-/// owed, as at [`disjoint_set_concatenation`].
+/// (kk:t36-map-concat [ruling.kore] (3), settled; at a Map cell collection's sort
+/// kk:t405-hook-attribute [ruling] A, the collection of both). It is the evaluator of
+/// `MAP.concat`'s row of `builtin::HOST_HOOK_DOMAINS` (`builtin::DomainEvaluator::DisjointMapKeys`),
+/// which reads it only at the library's Map sort and a Map cell collection's
+/// (`builtin::HostSort::Map`), never at another Map sort (kk:t207-hook-result-sort (7)). The
+/// operands' own obligations stay owed, as at [`disjoint_set_concatenation`].
 pub(crate) fn disjoint_map_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
     let TermKind::Application {
         symbol, arguments, ..
@@ -682,8 +692,11 @@ impl BackendDefinition {
     /// ceil claim at a hooked symbol, each beside the row of `builtin::HOST_HOOK_DOMAINS` that
     /// decides the claim there ([`Self::ceil_claim_row`], `None` where none does): where the
     /// decision rests on a claim, it rests on that row at these instances, never on the claim as
-    /// written (false at a set variable bound to several elements). A report, which decides
-    /// nothing.
+    /// written (false at a set variable bound to several elements). Empty where the walk left an
+    /// obligation owed, deferred an atom or stopped: such an answer holds at no instance (a8
+    /// Q-I1), whatever claims its attempts applied. Where the walk discharged every obligation
+    /// and the verdict withholds only on a reading or on a claim beyond the text, the instances
+    /// are listed: the discharge rests on them. A report, which decides nothing.
     #[doc(hidden)]
     #[must_use]
     pub fn equation_claim_instances(
@@ -799,7 +812,14 @@ impl BackendDefinition {
             answered: claims_answered,
             functional_axiom,
         } = claims;
-        if collect_outer {
+        // The instances are a basis only of a walk that discharged every obligation: what is
+        // left owed, a deferred atom or a stop holds at no instance, and a failed attempt's
+        // instances, kept or not, are the basis of nothing (a8 Q-I1). A walk that discharged
+        // everything but whose verdict then withholds on a reading or on a claim beyond the
+        // text keeps them: they are what that discharge rests on, beside the reading or the
+        // claim the verdict names.
+        let discharged = !stops.any() && matches!(&left, Ok(left) if left.is_empty());
+        if collect_outer && discharged {
             for instance in instances {
                 ClaimInstanceCheck::Admitted(instance, crate::open_point::PendingReads::none())
                     .note();
@@ -1592,8 +1612,12 @@ impl BackendDefinition {
     /// of each is of a sort with a hook, whose elements are the hook's values, so no reading of
     /// the text's own sorts enters. Where the readers show it, at every instance some guard holds,
     /// and its equation, whose left side matches every instance, applies there.
+    ///
+    /// Where that does not show it, the guards' Boolean structure is read
+    /// ([`Self::guard_cases_cover`]): the instances are split on the leaves of the guards'
+    /// `andBool`, `orBool` and `notBool` until some guard holds in every case.
     fn guards_cover(&self, facts: &[Predicate], guards: &[Vec<Predicate>]) -> bool {
-        if guards.len() < 2
+        if guards.is_empty()
             || !guards.iter().flatten().all(|guard| {
                 guard
                     .free_variables()
@@ -1603,26 +1627,169 @@ impl BackendDefinition {
         {
             return false;
         }
-        let Some(negations) = guards
+        let kept_one = guards.len() >= 2
+            && guards
+                .iter()
+                .map(|guard| self.negated_requires(guard))
+                .collect::<Option<Vec<_>>>()
+                .is_some_and(|negations| {
+                    (0..guards.len()).any(|kept| {
+                        let mut known = facts.to_vec();
+                        known.extend(
+                            negations
+                                .iter()
+                                .enumerate()
+                                .filter(|(index, _)| *index != kept)
+                                .map(|(_, negation)| negation.clone()),
+                        );
+                        guards[kept].iter().all(|guard| {
+                            crate::confluence::conditions::implied_by_integers(self, &known, guard)
+                        })
+                    })
+                });
+        if kept_one {
+            return true;
+        }
+        let shapes = guards
             .iter()
-            .map(|guard| self.negated_requires(guard))
-            .collect::<Option<Vec<_>>>()
-        else {
+            .map(|guard| GuardShape::of(self, guard))
+            .collect::<Vec<_>>();
+        let mut known = facts.to_vec();
+        let mut budget = GUARD_CASE_NODES;
+        self.guard_cases_cover(&mut known, &shapes, &mut budget)
+    }
+
+    /// Whether some guard (each read as its Boolean structure, [`GuardShape`]) holds at every
+    /// instance where `known` holds, by a split on the guards' leaves. In a case:
+    /// - where the integer readers refute `known`, no instance is in it;
+    /// - each leaf's value is read where it is shown: from a literal `known` states of its atom
+    ///   ([`crate::confluence::conditions::literal_value_of`]: `=/=Int` false gives `==Int`
+    ///   true, `S =/=String ""` is `S ==String ""` false), from its atom alone where the leaf is
+    ///   defined (`ceil_free`; [`crate::confluence::conditions::ground_value_of`]: a ground
+    ///   comparison of two literals), or from the integer readers, which show `\equals(leaf, b)`
+    ///   implied ([`crate::confluence::conditions::implied_by_integers`]). Each of these states
+    ///   the leaf defined with that value;
+    /// - a guard every leaf of which has a value holds where its connectives give `true`:
+    ///   `BOOL.and`, `BOOL.or` and `BOOL.not` are conjunction, disjunction and negation on two
+    ///   Bool values (kk:t405-hook-attribute (A), the meaning being K's by its (2); K's text,
+    ///   crates/k-rust/builtin/domains.md:1104-1124), and `andThenBool`, `orElseBool` reach the
+    ///   same value where both operands have one. Then the case is covered;
+    /// - otherwise the case is split on a leaf of a guard that may still hold, into the leaf
+    ///   `true` and the leaf `false`. That is a split of every instance of the case only where
+    ///   the leaf has exactly one value, `true` or `false`, there: it denotes at most one element
+    ///   asking nothing ([`crate::confluence::conditions::one_element_without_reading`]) and is
+    ///   defined, `ceil_free` or every obligation of its definedness walk ([`ceil_term`]) implied
+    ///   by `known` (as the existence check discharges one: the integer readers, or a host hook's
+    ///   domain row). Where no leaf can be split so, or every guard is shown false, the case is
+    ///   not covered.
+    ///
+    /// Every leaf here is over hooked sorts ([`Self::guards_cover`]'s admission), whose elements
+    /// are the hook's values, so no reading of the text's own sorts enters, and none is asked.
+    /// The split visits at most [`GUARD_CASE_NODES`] cases in all (`budget`); past that it gives
+    /// up, and the guards are not shown to cover.
+    fn guard_cases_cover(
+        &self,
+        known: &mut Vec<Predicate>,
+        shapes: &[GuardShape],
+        budget: &mut usize,
+    ) -> bool {
+        if crate::confluence::conditions::refuted_by_integers(self, known) {
+            return true;
+        }
+        let Some(rest) = budget.checked_sub(1) else {
             return false;
         };
-        (0..guards.len()).any(|kept| {
-            let mut known = facts.to_vec();
-            known.extend(
-                negations
+        *budget = rest;
+        let required = |leaf: &Term, value: bool| -> Option<Predicate> {
+            let literal = self
+                .domain_value(leaf.sort(), if value { "true" } else { "false" })
+                .ok()?;
+            Some(Predicate::Equals(leaf.clone(), literal))
+        };
+        let mut leaves = Vec::new();
+        for shape in shapes {
+            shape.leaves(&mut leaves);
+        }
+        let values = leaves
+            .iter()
+            .map(|leaf| {
+                let value = known
                     .iter()
-                    .enumerate()
-                    .filter(|(index, _)| *index != kept)
-                    .map(|(_, negation)| negation.clone()),
-            );
-            guards[kept].iter().all(|guard| {
-                crate::confluence::conditions::implied_by_integers(self, &known, guard)
+                    .find_map(|assumed| {
+                        crate::confluence::conditions::literal_value_of(self, assumed, leaf)
+                    })
+                    .or_else(|| {
+                        leaf.attributes()
+                            .ceil_free()
+                            .then(|| crate::confluence::conditions::ground_value_of(self, leaf))
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        [true, false].into_iter().find(|value| {
+                            required(leaf, *value).is_some_and(|literal| {
+                                crate::confluence::conditions::implied_by_integers(
+                                    self, known, &literal,
+                                )
+                            })
+                        })
+                    });
+                ((*leaf).clone(), value)
             })
+            .collect::<Vec<_>>();
+        let value_of = |leaf: &Term| {
+            values
+                .iter()
+                .find(|(known_leaf, _)| known_leaf == leaf)
+                .and_then(|(_, value)| *value)
+        };
+        if shapes
+            .iter()
+            .any(|shape| shape.value(&value_of) == Some(true))
+        {
+            return true;
+        }
+        let split = shapes
+            .iter()
+            .filter(|shape| shape.may_be(true, &value_of))
+            .flat_map(|shape| {
+                let mut leaves = Vec::new();
+                shape.leaves(&mut leaves);
+                leaves
+            })
+            .find(|leaf| value_of(leaf).is_none() && self.splittable_leaf(known, leaf))
+            .cloned();
+        let Some(leaf) = split else {
+            return false;
+        };
+        [true, false].into_iter().all(|value| {
+            let Some(literal) = required(&leaf, value) else {
+                return false;
+            };
+            known.push(literal);
+            let covered = self.guard_cases_cover(known, shapes, budget);
+            known.pop();
+            covered
         })
+    }
+
+    /// Whether the Boolean `leaf` has exactly one value, `true` or `false`, at every instance
+    /// where `known` holds, so that a split on it covers them ([`Self::guard_cases_cover`]): it
+    /// denotes at most one element asking nothing, and it is `ceil_free` or every obligation of
+    /// its definedness walk ([`ceil_term`]) is implied by `known`, by the integer readers or a
+    /// host hook's domain row (as the existence check discharges an obligation). A Bool sort has
+    /// the two values `true` and `false` and no other (kk:t405-hook-attribute (12), D at Bool).
+    fn splittable_leaf(&self, known: &[Predicate], leaf: &Term) -> bool {
+        crate::confluence::conditions::one_element_without_reading(leaf)
+            && (leaf.attributes().ceil_free()
+                || ceil_term(self, leaf).is_ok_and(|obligations| {
+                    obligations.iter().all(|obligation| {
+                        *obligation == Predicate::True
+                            || crate::confluence::conditions::implied_by_integers(
+                                self, known, obligation,
+                            )
+                            || implied_by_hook_domain(self, known, obligation)
+                    })
+                }))
     }
 
     /// Whether the constructor narrowings `narrowed` (each a case's one binding of a variable of
@@ -1981,6 +2148,118 @@ struct EquationCase {
     requires: Vec<Predicate>,
     passed_over: Option<Vec<Arc<RewriteRule>>>,
     id: String,
+}
+
+/// How many cases [`BackendDefinition::guard_cases_cover`] visits at most for one cover: each
+/// split doubles the cases below it, so the bound keeps a cover over many guards from growing
+/// without end (ten guards of four conjuncts each, kore.k's `msDom`, need tens). Past it the
+/// guards are not shown to cover, which only leaves a split not taken.
+const GUARD_CASE_NODES: usize = 256;
+
+/// A guard's Boolean structure ([`BackendDefinition::guard_cases_cover`]): its conjuncts, the
+/// connectives `andBool`/`andThenBool` (`All`), `orBool`/`orElseBool` (`Any`) and `notBool`
+/// (`Not`) of each Boolean term it requires, and their *leaves*, the Boolean terms under them
+/// headed by none of those. A conjunct that requires no Boolean term (an ML `\not`, `\or`, ...)
+/// is `Unread`: the guard is never shown to hold through it.
+enum GuardShape {
+    All(Vec<GuardShape>),
+    Any(Vec<GuardShape>),
+    Not(Box<GuardShape>),
+    Leaf(Term),
+    Unread,
+}
+
+impl GuardShape {
+    /// The shape of a guard, the conjunction of the instantiated `requires` `guard`: a conjunct
+    /// `\equals(c, b)` (or `c` alone, `b` true) not under `\not` holds where `c` is defined and
+    /// has the value `b` ([`crate::confluence::conditions::required_boolean`]).
+    fn of(definition: &BackendDefinition, guard: &[Predicate]) -> Self {
+        Self::All(
+            guard
+                .iter()
+                .filter(|conjunct| **conjunct != Predicate::True)
+                .map(|conjunct| {
+                    match crate::confluence::conditions::required_boolean(definition, conjunct) {
+                        Some((term, true)) => Self::of_term(&term),
+                        Some((term, false)) => Self::Not(Box::new(Self::of_term(&term))),
+                        None => Self::Unread,
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// The shape of the Boolean term `term`, read through the hooks `BOOL.and`, `BOOL.andThen`,
+    /// `BOOL.or`, `BOOL.orElse` and `BOOL.not`.
+    fn of_term(term: &Term) -> Self {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+        else {
+            return Self::Leaf(term.clone());
+        };
+        match (symbol.attributes.hook.as_deref(), arguments.as_slice()) {
+            (Some("BOOL.and" | "BOOL.andThen"), [left, right]) => {
+                Self::All(vec![Self::of_term(left), Self::of_term(right)])
+            }
+            (Some("BOOL.or" | "BOOL.orElse"), [left, right]) => {
+                Self::Any(vec![Self::of_term(left), Self::of_term(right)])
+            }
+            (Some("BOOL.not"), [inner]) => Self::Not(Box::new(Self::of_term(inner))),
+            _ => Self::Leaf(term.clone()),
+        }
+    }
+
+    /// The leaves of the shape, each once, in the order written, appended to `into`.
+    fn leaves<'a>(&'a self, into: &mut Vec<&'a Term>) {
+        match self {
+            Self::All(parts) | Self::Any(parts) => {
+                for part in parts {
+                    part.leaves(into);
+                }
+            }
+            Self::Not(inner) => inner.leaves(into),
+            Self::Leaf(leaf) => {
+                if !into.contains(&leaf) {
+                    into.push(leaf);
+                }
+            }
+            Self::Unread => {}
+        }
+    }
+
+    /// The shape's value where `value_of` gives each leaf's: `Some` only where every leaf has a
+    /// value, since a connective's value is stated only on two Bool values (an operand without
+    /// a value may be undefined, and the strict connectives are undefined there).
+    fn value(&self, value_of: &dyn Fn(&Term) -> Option<bool>) -> Option<bool> {
+        match self {
+            Self::All(parts) => parts.iter().try_fold(true, |all, part| {
+                part.value(value_of).map(|value| all && value)
+            }),
+            Self::Any(parts) => parts.iter().try_fold(false, |any, part| {
+                part.value(value_of).map(|value| any || value)
+            }),
+            Self::Not(inner) => inner.value(value_of).map(|value| !value),
+            Self::Leaf(leaf) => value_of(leaf),
+            Self::Unread => None,
+        }
+    }
+
+    /// Whether the shape may have the value `wanted` at some instance where the leaves have the
+    /// values `value_of` gives (the others any value, or none): `false` only where the leaves
+    /// with a value rule it out, as `a andBool b` with `a` false is never `true`.
+    fn may_be(&self, wanted: bool, value_of: &dyn Fn(&Term) -> Option<bool>) -> bool {
+        match self {
+            Self::All(parts) if wanted => parts.iter().all(|part| part.may_be(true, value_of)),
+            Self::All(parts) => parts.iter().any(|part| part.may_be(false, value_of)),
+            Self::Any(parts) if wanted => parts.iter().any(|part| part.may_be(true, value_of)),
+            Self::Any(parts) => parts.iter().all(|part| part.may_be(false, value_of)),
+            Self::Not(inner) => inner.may_be(!wanted, value_of),
+            Self::Leaf(leaf) => value_of(leaf).is_none_or(|value| value == wanted),
+            // Never shown to hold, so it never steers a split toward its guard.
+            Self::Unread => !wanted,
+        }
+    }
 }
 
 /// A case's unifier `substitution` with each binding of a variable of the case (`scope`) to a
@@ -3064,6 +3343,22 @@ fn ceil_term_node<'a>(
                 children.extend(entries.iter().flat_map(|(key, value)| [key, value]));
             }
             children.extend(rest);
+            // At a `MAP.Map` sort where K's text does not state the hooks
+            // (kk:t207-hook-result-sort (7)) the map's value rests on the reading
+            // `hook-carries`: its element symbol's where no F1 sentence is written, and its
+            // concatenation's, of distinct keys as of a shared one (`term::element_open_point`).
+            // As at a set below, it is stated only where a symbolic decider takes that reading
+            // (`repeat_reading_stated`), under which a shared key has no value, as at the
+            // library's Map (kk:t36-map-concat); otherwise the map's definedness stays one opaque
+            // `\ceil`. At the library's Map and at a cell Map collection's sort K's text states
+            // the binding one element and a shared key no value (kk:t405-hook-attribute [ruling]
+            // A, [ruling.kore] (5)), so the disequalities below are stated with no reading.
+            if let Some(point) = crate::term::element_open_point(term.kind())
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             if skip && rest.is_none() && keys_apart(&entries.summary()) {
                 return Ok(Vec::new());
             }
@@ -3090,6 +3385,17 @@ fn ceil_term_node<'a>(
                 children.push(middle);
                 push_list_items(definition, tails, skip, children);
             }
+            // At a List cell collection's sort and a text's own `LIST.List` sort whose element
+            // is not at `KItem`, K's text does not state the LIST hooks
+            // (kk:t207-hook-result-sort (6), (7)): the list's value rests on the reading
+            // `hook-carries` (`term::element_open_point`), stated where a symbolic decider takes
+            // it, and otherwise its definedness stays one opaque `\ceil`. Under that reading,
+            // as at the library's List, a list owes nothing of its own.
+            if let Some(point) = crate::term::element_open_point(term.kind())
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+            }
             Ok(Vec::new())
         }
         TermKind::Set {
@@ -3110,17 +3416,17 @@ fn ceil_term_node<'a>(
             // only where the hook carries to that sort (kk:t207-hook-result-sort (7)), or where
             // the text writes its F1 sentence `∃V. V = elem(K)`
             // (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)): otherwise it is
-            // a declared symbol, and a set holding even one element may have no value. Where no
-            // such sentence is written (`SetSortKind::element_open_point`), a set with an
-            // element is defined there under the reading `hook-carries` of hook-at-declared-sort,
-            // stated only where a symbolic decider takes it (`repeat_reading_stated`); otherwise
-            // its definedness stays one opaque `\ceil`, which holds in every reading. At the
-            // library's sort K's own `SET.element` has a value at every element
-            // (kk:t35-set-concat-overlap), and at a cell collection's sort K's text states the
-            // element the collection of one instance (kk:t405-hook-attribute [ruling] A,
-            // [ruling.kore] (2), (5)).
-            if !elements.is_empty()
-                && let Some(point) = set.set_kind.element_open_point()
+            // a declared symbol, and a set holding even one element may have no value. Nor is
+            // the concatenation stated there, of distinct elements as of a repeated one (t207
+            // (7)). Where either is so (`term::element_open_point`), the set is defined under
+            // the reading `hook-carries` of hook-at-declared-sort, stated only where a symbolic
+            // decider takes it (`repeat_reading_stated`); otherwise its definedness stays one
+            // opaque `\ceil`, which holds in every reading. At the library's sort K's own
+            // `SET.element` has a value at every element (kk:t35-set-concat-overlap), and at a
+            // cell collection's sort K's text states the element the collection of one instance
+            // and the concatenation of collections with no instance in common their union
+            // (kk:t405-hook-attribute [ruling] A, [ruling.kore] (2), (5)).
+            if let Some(point) = crate::term::element_open_point(term.kind())
                 && !repeat_reading_stated(point)
             {
                 before.push(Predicate::Ceil(term.clone()));
@@ -4588,7 +4894,9 @@ fn collecting_claims<T>(action: impl FnOnce() -> T) -> (T, ClaimCollection) {
 /// apart; `None` beside its value where no decision walk collects (nothing is collected then,
 /// as before). The caller hands the collection on ([`ClaimCollection::hand_on`]) only where the
 /// decision rests on that part: an instance a discarded attempt admitted is none the answer
-/// held at, so the record never lists it (a8 Q56 condition 3); the points its admission met,
+/// held at, so the record never lists it (a8 Q56 condition 3; a kept attempt that leaves an
+/// obligation owed is listed by none either, as the walk passes on no instance then, Q-I1,
+/// `BackendDefinition::equation_claim_instances`); the points its admission met,
 /// or the walk's own kk:t397 ask met, are not the decision's to ask; and its provisional
 /// answers, which the decision's mark passes over with the rest of the attempt's
 /// (`open_point::RestedMark::pass_over`), are not taken off a second time as the collection's.
@@ -4972,8 +5280,15 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
 
 /// `operand >=Int bound` as a predicate of `definition`: the application of its total `INT.ge`
 /// of `smt-hook` `>=` over the operand's sort to the operand and the integer `bound` at that
-/// sort, required true. `None` where the definition declares no such `INT.ge`, or `bound` is no
-/// integer of the operand's sort.
+/// sort, required true; where the definition declares no such `INT.ge`, the application of its
+/// total `INT.le` of `smt-hook` `<=` to the bound and the operand, required true. `None` where
+/// it declares neither, or `bound` is no integer of the operand's sort.
+///
+/// The two state one fact: on the integers, `INT.le` holds of `(bound, operand)` exactly where
+/// `INT.ge` holds of `(operand, bound)`, both total, each application one Boolean, the graph the
+/// hook gives the symbol at the sort hooked `INT.Int` (kk:t405-hook-attribute [ruling.kore]
+/// (2)). `INT.ge` is preferred where declared, so a text that declares it states the bound as
+/// it did before `INT.le` was read.
 ///
 /// The literal is the integer at the operand's sort, which may be any sort the definition gives
 /// the integers by its hook (`SortN` hooked `INT.Int` included): `\dv{SortInt{}}("0")` beside an
@@ -4983,7 +5298,8 @@ pub(crate) fn int_at_least(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    int_bound(definition, "INT.ge", ">=", operand, bound)
+    int_bound(definition, "INT.ge", ">=", operand, bound, false)
+        .or_else(|| int_bound(definition, "INT.le", "<=", operand, bound, true))
 }
 
 /// `operand <Int bound` as a predicate of `definition`: the application of its total `INT.lt`
@@ -4995,17 +5311,18 @@ pub(crate) fn int_below(
     operand: &Term,
     bound: &str,
 ) -> Option<Predicate> {
-    int_bound(definition, "INT.lt", "<", operand, bound)
+    int_bound(definition, "INT.lt", "<", operand, bound, false)
 }
 
 /// `operand R bound`, `R` the total comparison of hook `hook` and `smt-hook` `operator` over the
-/// operand's sort ([`int_at_least`], [`int_below`]).
+/// operand's sort ([`int_at_least`], [`int_below`]); `bound R operand` where `bound_first`.
 fn int_bound(
     definition: &BackendDefinition,
     hook: &str,
     operator: &str,
     operand: &Term,
     bound: &str,
+    bound_first: bool,
 ) -> Option<Predicate> {
     let comparison_symbol = definition.symbols().values().find(|candidate| {
         candidate.sort_variables.is_empty()
@@ -5018,14 +5335,13 @@ fn int_bound(
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(written))) if written == operator)
             && candidate.argument_sorts == [operand.sort(), operand.sort()]
     })?;
-    let comparison = Term::application(
-        comparison_symbol.clone(),
-        Vec::new(),
-        vec![
-            operand.clone(),
-            definition.domain_value(operand.sort(), bound).ok()?,
-        ],
-    );
+    let literal = definition.domain_value(operand.sort(), bound).ok()?;
+    let arguments = if bound_first {
+        vec![literal, operand.clone()]
+    } else {
+        vec![operand.clone(), literal]
+    };
+    let comparison = Term::application(comparison_symbol.clone(), Vec::new(), arguments);
     required_true(definition, comparison)
 }
 
@@ -5125,6 +5441,13 @@ fn value_production_ceil_equations(
         crate::simplify::scan::equation_probe(definition, term),
     );
     for rule in selection.groups().flat_map(|(_, rules)| rules) {
+        // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
+        // hooked head no row decides) is no sentence of the theory: it is not offered. It is set
+        // aside before anything of it is read, so a literal it holds opens no point and takes no
+        // reading (kk:t217-simp-ens).
+        if ceil_claim_gate(definition, rule).withheld() {
+            continue;
+        }
         // A ceil equation holding an out-of-range machine-integer literal is taken with the
         // reading `residue` in a default-mode run, which records it, and otherwise leaves the
         // existence opaque, as an undecided matching does (`crate::literal`).
@@ -5135,11 +5458,6 @@ fn value_production_ceil_equations(
         // (`builtin::ceil_equation_may_state`): unread, it leaves the existence opaque.
         if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
             return None;
-        }
-        // A ceil claim at a hooked head that no row decides is no sentence of the theory
-        // ([`ceil_claim_gate`]): it is not offered.
-        if ceil_claim_gate(definition, rule).withheld() {
-            continue;
         }
         let (rule, instances) = equation_instances(definition, rule, term, &[]);
         let instances = match instances {
@@ -5333,6 +5651,14 @@ fn ceil_theory_instance(
     );
     for (_, rules) in selection.groups() {
         for rule in rules {
+            // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
+            // hooked head no row decides) is no sentence of the theory: not used, and the walk
+            // reads the rows as without it (`exact_hook_domain`). It is set aside before
+            // anything of it is read, so a literal it holds takes no reading
+            // (kk:t217-simp-ens).
+            if ceil_claim_gate(definition, rule).withheld() {
+                continue;
+            }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
             // reading `residue` in a default-mode run, which records it, and not used otherwise
             // (`crate::literal`): the obligation stays, stated under every reading. Each ceil
@@ -5343,12 +5669,6 @@ fn ceil_theory_instance(
             // k-rust's own ceil equation of a power states an open point's reading, read only
             // where the scope takes it (`builtin::ceil_equation_may_state`).
             if !crate::builtin::ceil_equation_may_state(definition, rule, term) {
-                continue;
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // ([`ceil_claim_gate`]): not used, and the walk reads the rows as without it
-            // (`exact_hook_domain`).
-            if ceil_claim_gate(definition, rule).withheld() {
                 continue;
             }
             let written = rule;
@@ -7389,38 +7709,72 @@ mod tests {
 
         // Work that takes no reading states none of `hook-carries`: under `dedup` the set is
         // defined where its element is in its rest too, so the set's own definedness stays one
-        // opaque `\ceil`, beside its element's. The map's absence is K's text at every map sort.
+        // opaque `\ceil`, beside its element's. So does the map's: `SortMap`'s element is at
+        // `SortKey`, where K's text states no concatenation (kk:t207-hook-result-sort (7)).
         let (withheld, _) = collection_obligations(&definition, map_source, set_source);
         assert!(withheld.contains(&expected[0]), "{withheld:?}");
-        assert!(withheld.contains(&expected[1]), "{withheld:?}");
+        assert!(!withheld.contains(&expected[1]), "{withheld:?}");
         assert!(!withheld.contains(&expected[2]), "{withheld:?}");
-        assert!(
-            withheld.contains(&Predicate::Ceil(internal(&definition, set_source))),
-            "{withheld:?}"
+        for source in [map_source, set_source] {
+            assert!(
+                withheld.contains(&Predicate::Ceil(internal(&definition, source))),
+                "{withheld:?}"
+            );
+        }
+        // The cause contrast: at the library's Map K's text states the concatenation
+        // (kk:t36-map-concat), and the absence is stated with no reading.
+        let library = library_collections_definition();
+        let library_source = "mapConcat{}(mapItem{}(K:SortKItem{}, V:SortKItem{}), M:SortMap{})";
+        assert_eq!(
+            ceil_term(&library, &internal(&library, library_source)).unwrap(),
+            vec![absence(
+                &library,
+                &library_map(&library),
+                "K:SortKItem{}",
+                "M:SortMap{}"
+            )]
         );
     }
 
     /// Two entries over one rest: one absence per entry, each from the rest alone, beside the
-    /// keys' disequality.
+    /// keys' disequality. The map is the library's (`library_collections_definition`), whose
+    /// concatenation K's text states (kk:t36-map-concat), so work that takes no reading states
+    /// all three. (Moved from `collection_definition`'s `SortMap`, whose element is at
+    /// `SortKey`: there K's text states no concatenation (kk:t207-hook-result-sort (7)) and
+    /// such work leaves the map one opaque `\ceil`.)
     #[test]
     fn each_entry_beside_an_opaque_rest_has_its_own_absence_obligation() {
-        let definition = collection_definition("");
-        let (map, _) = keyed_collections(&definition);
-        let source = r#"mapConcat{}(mapConcat{}(mapItem{}(A:SortKey{}, V:SortValue{}),
-            mapItem{}(B:SortKey{}, W:SortValue{})), M:SortMap{})"#;
-        let (obligations, _) =
-            collection_obligations(&definition, source, "setItem{}(A:SortKey{})");
+        let definition = library_collections_definition();
+        let map = library_map(&definition);
+        let source = r#"mapConcat{}(mapConcat{}(mapItem{}(A:SortKItem{}, V:SortKItem{}),
+            mapItem{}(B:SortKItem{}, W:SortKItem{})), M:SortMap{})"#;
+        let obligations = ceil_term(&definition, &internal(&definition, source)).unwrap();
         assert_eq!(
             obligations,
             vec![
                 Predicate::Not(Arc::new(Predicate::Equals(
-                    internal(&definition, "A:SortKey{}"),
-                    internal(&definition, "B:SortKey{}")
+                    internal(&definition, "A:SortKItem{}"),
+                    internal(&definition, "B:SortKItem{}")
                 ))),
-                absence(&definition, &map, "A:SortKey{}", "M:SortMap{}"),
-                absence(&definition, &map, "B:SortKey{}", "M:SortMap{}"),
+                absence(&definition, &map, "A:SortKItem{}", "M:SortMap{}"),
+                absence(&definition, &map, "B:SortKItem{}", "M:SortMap{}"),
             ]
         );
+    }
+
+    /// The library Map of [`library_collections_definition`], as a keyed collection.
+    fn library_map(definition: &BackendDefinition) -> KeyedCollection {
+        let map = internal(
+            definition,
+            "mapConcat{}(mapItem{}(K:SortKItem{}, V:SortKItem{}), M:SortMap{})",
+        );
+        let TermKind::Map {
+            definition: map, ..
+        } = map.kind()
+        else {
+            panic!("a map: {map:?}");
+        };
+        KeyedCollection::Map(map.clone())
     }
 
     /// A membership function at exactly the key (or element) and collection sorts states the
@@ -7460,14 +7814,19 @@ mod tests {
 
     /// Once its rest is a collection with entries, an absence is decided through them: false
     /// when they bind the key, the absences of the key and of theirs from their own rest when
-    /// they do not, and no obligation over a unit.
+    /// they do not, and no obligation over a unit. The map cases are at the library's Map,
+    /// whose concatenation K's text states (kk:t36-map-concat), with no reading. (Moved from
+    /// `collection_definition`'s `SortMap`, whose element is at `SortKey`, where K's text states
+    /// no concatenation, kk:t207-hook-result-sort (7).)
     #[test]
     fn an_absence_is_decided_through_the_entries_of_its_rest() {
+        let library = library_collections_definition();
+        let map = library_map(&library);
         let definition = collection_definition("");
-        let (map, set) = keyed_collections(&definition);
-        let simplified = |predicate: Predicate| {
+        let (_, set) = keyed_collections(&definition);
+        let simplified_in = |definition: &BackendDefinition, predicate: Predicate| {
             simplify_predicates_with_solver(
-                &definition,
+                definition,
                 &[predicate],
                 &[],
                 SimplificationOptions::default(),
@@ -7476,26 +7835,29 @@ mod tests {
             .unwrap()
             .unwrap()
         };
+        let simplified = |predicate: Predicate| simplified_in(&definition, predicate);
+        let one = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))"#;
+        let two = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))"#;
+        let map_rest = |key: &str| {
+            format!("mapConcat{{}}(mapItem{{}}({key}, W:SortKItem{{}}), N:SortMap{{}})")
+        };
         let a = r#"\dv{SortKey{}}("a")"#;
         let b = r#"\dv{SortKey{}}("b")"#;
-        let map_rest = |key: &str| {
-            format!("mapConcat{{}}(mapItem{{}}({key}, W:SortValue{{}}), N:SortMap{{}})")
-        };
         let set_rest = |key: &str| format!("setConcat{{}}(setItem{{}}({key}), T:SortSet{{}})");
 
         assert_eq!(
-            simplified(absence(&definition, &map, a, &map_rest(a))),
+            simplified_in(&library, absence(&library, &map, one, &map_rest(one))),
             vec![Predicate::False]
         );
         assert_eq!(
-            simplified(absence(&definition, &map, a, &map_rest(b))),
+            simplified_in(&library, absence(&library, &map, one, &map_rest(two))),
             vec![
-                absence(&definition, &map, a, "N:SortMap{}"),
-                absence(&definition, &map, b, "N:SortMap{}"),
+                absence(&library, &map, one, "N:SortMap{}"),
+                absence(&library, &map, two, "N:SortMap{}"),
             ]
         );
         assert_eq!(
-            simplified(absence(&definition, &map, a, "mapUnit{}()")),
+            simplified_in(&library, absence(&library, &map, one, "mapUnit{}()")),
             Vec::<Predicate>::new()
         );
 
@@ -8568,6 +8930,92 @@ mod tests {
         assert!(partial.ceil_claim_withheld(&ceil_claim(&partial, "bitrange-claim")));
     }
 
+    /// INT.shl's row states `@I2 >=Int 0` (kk:t200-int-shift-log2), an `AtLeast` bound. On the
+    /// integers `0 <=Int I` and `I >=Int 0` are one fact (kk:t405-hook-attribute [ruling.kore]
+    /// (2), the graphs of INT.le and INT.ge), so a text that declares INT.le of `<=` and no INT.ge
+    /// states the row through `le(0, @I2)`, and its shl claim `\ceil(@I1 <<Int @I2) = {@I2 >Int
+    /// -1 #Equals true} ∧ …` is decided by the row, as in the text that declares INT.ge, where
+    /// the row is still stated through `ge(@I2, 0)`. A text that declares neither (its third
+    /// comparison INT.eq instead) cannot state the bound, so no row decides the claim and it is
+    /// withheld: the three texts differ only in that one declaration, and the cause is asserted
+    /// on `int_at_least` itself.
+    #[test]
+    fn ceil_claim_at_least_row_is_stated_through_int_le_where_int_ge_is_not_declared() {
+        let written = r#"hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]"#;
+        let condition = r#"\equals{SortBool{}, Q0}(gtInt{}(@VarI2:SortInt{}, \dv{SortInt{}}("-1")), \dv{SortBool{}}("true"))"#;
+        let claim = hooked_ceil_equation(
+            "shlInt",
+            "SortInt",
+            condition,
+            "shl-claim",
+            ", simplification{}()",
+        );
+        let load = |comparison: &str| {
+            assert!(
+                HOOK_DOMAIN_TEXT.contains(written),
+                "the text declares geInt"
+            );
+            let source = HOOK_DOMAIN_TEXT
+                .replace(written, comparison)
+                .replace("$EXTRA", &claim);
+            let syntax = parse_definition(&source).expect("the claim's text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads")
+        };
+        let operand = Term::variable(crate::term::Variable::new("X", Sort::simple("SortInt")));
+        let zero = Term::raw_domain_value(Sort::simple("SortInt"), "0");
+        let comparison = |definition: &BackendDefinition, name: &str, arguments: Vec<Term>| {
+            Predicate::Term(Term::application(
+                definition.symbols().get(name).expect("declared").clone(),
+                Vec::new(),
+                arguments,
+            ))
+        };
+
+        let with_ge = load(written);
+        assert_eq!(
+            int_at_least(&with_ge, &operand, "0"),
+            Some(comparison(
+                &with_ge,
+                "geInt",
+                vec![operand.clone(), zero.clone()]
+            )),
+            "INT.ge is preferred where declared"
+        );
+        let with_le = load(
+            r#"hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]"#,
+        );
+        assert_eq!(
+            int_at_least(&with_le, &operand, "0"),
+            Some(comparison(
+                &with_le,
+                "leInt",
+                vec![zero.clone(), operand.clone()]
+            )),
+            "the bound first, under INT.le"
+        );
+        for definition in [&with_ge, &with_le] {
+            let row = definition
+                .ceil_claim_row("shl-claim")
+                .expect("INT.shl's row decides the claim");
+            assert_eq!(row.hook, "INT.shl");
+            assert!(!definition.ceil_claim_withheld(&ceil_claim(definition, "shl-claim")));
+        }
+
+        let neither = load(
+            r#"hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]"#,
+        );
+        assert_eq!(
+            int_at_least(&neither, &operand, "0"),
+            None,
+            "neither INT.ge nor INT.le states the bound"
+        );
+        assert!(neither.ceil_claim_row("shl-claim").is_none());
+        assert!(neither.ceil_claim_withheld(&ceil_claim(&neither, "shl-claim")));
+    }
+
     /// A ceil claim is read at its instances, each set variable at one element (a8 Q56). The
     /// `\ceil` of an argument is owed on the claim's right side only for an argument that may
     /// denote no element: kore.k's shape over set variables without `\ceil(@I1)` is no claim a
@@ -9201,6 +9649,114 @@ mod tests {
         )
     }
 
+    /// A split whose case is a list of known length is decided by unifying it with an equation's
+    /// list pattern element by element (`unification::known_length_lists`, which reads nothing).
+    /// `g(X)` is `ListItem(X) ListItem(1)` where `X >=Int 0` and `ListItem(X) ListItem(2)` where
+    /// `X <Int 0`, guards that partition `SortInt`. `p2`, partial, has the one equation
+    /// `p2(ListItem(A) ListItem(B)) = A`: at each case of `g` its pattern unifies with the case's
+    /// 2-element list and applies, so `h2(X) = p2(g(X))` gives a value. `p3`, its twin, differs
+    /// only in a 3-element pattern: a 2-element list unifies with no instance of it (sequences of
+    /// different lengths), no equation of `p3` applies at either case, and `h3`'s obligation
+    /// stays owed.
+    #[test]
+    fn a_split_over_a_list_of_known_length_unifies_it_element_by_element() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let list = |elements: &[&str]| {
+            elements
+                .iter()
+                .rev()
+                .map(|element| format!("listItem{{}}({element})"))
+                .reduce(|tail, item| format!("listConcat{{}}({item}, {tail})"))
+                .expect("a non-empty list")
+        };
+        let mut extra = vec![
+            r#"hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+                hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol listItem{}(SortInt{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}(), unit{}(listUnit{}()), element{}(listItem{}())]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                symbol g{}(SortInt{}) : SortList{} [function{}(), total{}()]
+                symbol p2{}(SortList{}) : SortInt{} [function{}()]
+                symbol p3{}(SortList{}) : SortInt{} [function{}()]
+                symbol h2{}(SortInt{}) : SortInt{} [function{}(), total{}()]
+                symbol h3{}(SortInt{}) : SortInt{} [function{}(), total{}()]"#
+                .to_owned(),
+        ];
+        for (case, guard, second) in [
+            (
+                "ge",
+                format!("geInt{{}}(X0:SortInt{{}}, {})", int("0")),
+                "1",
+            ),
+            (
+                "lt",
+                format!("ltInt{{}}(X0:SortInt{{}}, {})", int("0")),
+                "2",
+            ),
+        ] {
+            extra.push(sorted_case(
+                "g",
+                "SortInt",
+                "SortList",
+                "X:SortInt{}",
+                &holds(&guard),
+                &list(&["X0:SortInt{}", &int(second)]),
+                &format!("g-{case}"),
+            ));
+        }
+        for (n, pattern) in [
+            ("2", list(&["A:SortInt{}", "B:SortInt{}"])),
+            ("3", list(&["A:SortInt{}", "B:SortInt{}", "C:SortInt{}"])),
+        ] {
+            extra.push(sorted_case(
+                &format!("p{n}"),
+                "SortList",
+                "SortInt",
+                &pattern,
+                r"\top{R}()",
+                "A:SortInt{}",
+                &format!("p{n}-eq"),
+            ));
+            extra.push(sorted_case(
+                &format!("h{n}"),
+                "SortInt",
+                "SortInt",
+                "X:SortInt{}",
+                r"\top{R}()",
+                &format!("p{n}{{}}(g{{}}(X0:SortInt{{}}))"),
+                &format!("h{n}-eq"),
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let h2 = row("h2-eq");
+        assert_eq!(definition.equation_value_not_shown(&h2), None);
+        assert!(definition.equation_gives_a_value(&h2));
+        let owed = definition.equation_value_not_shown(&row("h3-eq"));
+        assert!(
+            matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+            "h3: {owed:?}"
+        );
+    }
+
     /// The split's two further covers (a8's ruling, 2026-12-04). `f(D)`, partial, is `0` at
     /// `D = 1` and at `D = 2`; each `h(X) = f(g(X))`.
     ///
@@ -9450,6 +10006,312 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// Guards over hooked sorts cover by their Boolean structure (`guard_cases_cover`): each
+    /// shape is one kore.k measured refusing at the cover (FNEQ-4C), written over this text's
+    /// hooks with `L = lengthBytes(D)` and `N = lengthBytes(S)` where kore.k passes lengths.
+    /// Facts and guards are Boolean terms, each required `true`. Every cover reads nothing.
+    #[test]
+    fn guards_cover_by_their_boolean_structure() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let extra = r#"hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol addInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+                hooked-symbol subInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
+                hooked-symbol modInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tmod"), smt-hook{}("mod")]
+                hooked-symbol absInt{}(SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.abs")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.eq")]
+                hooked-symbol neString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.ne")]
+                hooked-symbol lengthString{}(SortString{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.length")]
+                hooked-symbol findString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.find")]
+                hooked-symbol lengthBytes{}(SortBytes{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("BYTES.length")]
+                symbol msByte{}(SortInt{}) : SortBool{} [function{}(), total{}()]
+                symbol allRadix{}(SortString{}, SortInt{}) : SortBool{} [function{}(), total{}()]
+                symbol cuSize{}(SortString{}) : SortInt{} [function{}(), total{}()]"#;
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", extra);
+        let syntax = parse_definition(&source).expect("the guards' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the guards' text loads");
+        let holds = |term: &str| {
+            definition
+                .internalize_predicate(
+                    &parse_pattern(&format!(
+                        r#"\equals{{SortBool{{}}, SortInt{{}}}}(\dv{{SortBool{{}}}}("true"), {term})"#
+                    ))
+                    .unwrap_or_else(|error| panic!("{term}: {error}")),
+                    &[],
+                )
+                .unwrap_or_else(|error| panic!("{term}: {error}"))
+                .0
+        };
+        let covers = |facts: &[&str], guards: &[&str]| {
+            let facts = facts.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+            let guards = guards
+                .iter()
+                .map(|guard| vec![holds(guard)])
+                .collect::<Vec<_>>();
+            let default = ReadingScope::enter(ReadingMode::Default);
+            let covered = definition.guards_cover(&facts, &guards);
+            assert!(default.readings().is_empty(), "{guards:?}");
+            covered
+        };
+        // Every pin is run and the wrong ones are named together at the end.
+        let wrong = std::cell::RefCell::new(Vec::new());
+        let pin = |label: &'static str, want: bool, facts: &[&str], guards: &[String]| {
+            eprintln!("pin {label}");
+            let guards = guards.iter().map(String::as_str).collect::<Vec<_>>();
+            if covers(facts, &guards) != want {
+                wrong.borrow_mut().push(label);
+            }
+        };
+        let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+        let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
+        let not = |inner: &str| format!("notBool{{}}({inner})");
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let string = |value: &str| format!(r#"\dv{{SortString{{}}}}("{value}")"#);
+        let var = |name: &str| format!("{name}:SortInt{{}}");
+        let binary =
+            |symbol: &str, left: &str, right: &str| format!("{symbol}{{}}({left}, {right})");
+        let lt = |left: &str, right: &str| binary("ltInt", left, right);
+        let le = |left: &str, right: &str| binary("leInt", left, right);
+        let gt = |left: &str, right: &str| binary("gtInt", left, right);
+        let ge = |left: &str, right: &str| binary("geInt", left, right);
+        let eq = |left: &str, right: &str| binary("eqInt", left, right);
+        let ne = |left: &str, right: &str| binary("neInt", left, right);
+        let add = |left: &str, right: &str| binary("addInt", left, right);
+        let zero = int("0");
+        let b = var("B");
+
+        // powNeg (f83e8e050f24, e741d39f9e1a): `absInt(A) ==Int 1 andBool B <=Int 0` and
+        // `absInt(A) =/=Int 1` under `B <Int 0`. The case `absInt(A) ==Int 1` false is the
+        // second guard's (`=/=Int` is the negation of `==Int`); the case `B <=Int 0` false is
+        // refuted by the fact.
+        let abs_one = eq("absInt{}(A:SortInt{})", &int("1"));
+        let pow_neg = [
+            and(&abs_one, &le(&b, &zero)),
+            ne("absInt{}(A:SortInt{})", &int("1")),
+        ];
+        pin("powNeg", true, &[&lt(&b, &zero)], &pow_neg);
+        // Without the fact the guards leave `B >Int 0` at `absInt(A) = 1`.
+        pin("powNeg without B < 0", false, &[], &pow_neg);
+        pin("powNeg at 0 < B", false, &[&lt(&zero, &b)], &pow_neg);
+
+        // replAtDom (0cfcf79d26d2), kore.k's six guards at L and N lengths: they cover with
+        // `N >=Int 0`, a length's range (kk:t405-hook-attribute (12), D at Bytes; the integer
+        // readers' range fact). The same guards at a plain `N` leave `N <Int 0`.
+        let repl_at = |n: &str| {
+            let l = "lengthBytes{}(D:SortBytes{})";
+            let i = var("I");
+            let end = add(&i, n);
+            vec![
+                and(&le(&zero, &i), &lt(&end, l)),
+                and(&le(&zero, &i), &eq(&end, l)),
+                and(
+                    &and(&and(&le(&zero, &i), &not(&lt(&end, l))), &not(&eq(&end, l))),
+                    &gt(n, &zero),
+                ),
+                and(&eq(n, &zero), &or(&lt(&i, &zero), &gt(&i, l))),
+                and(
+                    &and(&and(&lt(&i, &zero), &gt(n, &zero)), &le(&zero, &end)),
+                    &lt(&end, l),
+                ),
+                and(
+                    &and(&lt(&i, &zero), &gt(n, &zero)),
+                    &or(&lt(&end, &zero), &ge(&end, l)),
+                ),
+            ]
+        };
+        let lengths = repl_at("lengthBytes{}(S:SortBytes{})");
+        pin("replAtDom", true, &[], &lengths);
+        let plain = repl_at(&var("N"));
+        pin("replAtDom at a plain N", false, &[], &plain);
+        pin(
+            "replAtDom at a plain N >= 0",
+            true,
+            &[&ge(&var("N"), &zero)],
+            &plain,
+        );
+
+        // msDom (1ed8241e0c25), kore.k's ten guards, `msByte(V)` an atom no reader decides: its
+        // two polarities are split as one leaf.
+        let ms = {
+            let l = "lengthBytes{}(D:SortBytes{})";
+            let (i, c) = (var("I"), var("C"));
+            let end = add(&i, &c);
+            let byte = "msByte{}(V:SortInt{})";
+            let inside = and(&and(&gt(&c, &zero), &le(&zero, &i)), &le(&end, l));
+            let empty_inside = and(&and(&eq(&c, &zero), &le(&zero, &i)), &lt(&i, l));
+            vec![
+                and(&inside, byte),
+                and(&inside, &not(byte)),
+                and(
+                    &and(&and(&gt(&c, &zero), &lt(&i, &zero)), &le(&zero, &end)),
+                    &lt(&end, l),
+                ),
+                and(
+                    &gt(&c, &zero),
+                    &or(
+                        &gt(&end, l),
+                        &and(&lt(&i, &zero), &or(&lt(&end, &zero), &ge(&end, l))),
+                    ),
+                ),
+                and(&empty_inside, byte),
+                and(&empty_inside, &not(byte)),
+                and(&and(&eq(&c, &zero), &eq(&i, l)), byte),
+                and(
+                    &and(
+                        &and(&eq(&c, &zero), &not(&eq(&i, l))),
+                        &or(&lt(&i, &zero), &gt(&i, l)),
+                    ),
+                    byte,
+                ),
+                and(
+                    &and(&eq(&c, &zero), &or(&lt(&i, &zero), &ge(&i, l))),
+                    &not(byte),
+                ),
+                lt(&c, &zero),
+            ]
+        };
+        pin("msDom", true, &[], &ms);
+        // Without its last guard, `C <Int 0` is left.
+        pin("msDom without C < 0", false, &[], &ms[..9]);
+
+        // decDom (213c77c8d36d): `len ==Int 0`, `len >Int 0 andBool len %Int d =/=Int 0` and
+        // `... ==Int 0`. At the divisor 8 the remainder is defined wherever `8 =/=Int 0`, so its
+        // comparison is split; at `cuSize(E)`, which may be 0, the remainder may have no value,
+        // and neither guard holds there: not covered, by that alone.
+        let dec = |divisor: &str| {
+            let len = "lengthBytes{}(B:SortBytes{})";
+            let rest = binary("modInt", len, divisor);
+            vec![
+                eq(len, &zero),
+                and(&gt(len, &zero), &ne(&rest, &zero)),
+                and(&gt(len, &zero), &eq(&rest, &zero)),
+            ]
+        };
+        pin("decDom at 8", true, &[], &dec(&int("8")));
+        pin(
+            "decDom at cuSize(E)",
+            false,
+            &[],
+            &dec("cuSize{}(E:SortString{})"),
+        );
+
+        // replaceEmptyBy (47829443cfbb) and firstAt/intLit (ab2af5af0d19, 629a1f5e4abb):
+        // `S ==String ""` and `S =/=String ""` are one atom with two polarities.
+        let s = "S:SortString{}";
+        let empty = binary("eqString", s, &string(""));
+        let nonempty = binary("neString", s, &string(""));
+        pin(
+            "String complement",
+            true,
+            &[],
+            &[empty.clone(), nonempty.clone()],
+        );
+        let n = var("N");
+        pin(
+            "replaceEmpty",
+            true,
+            &[],
+            &[
+                le(&n, &zero),
+                and(&gt(&n, &zero), &empty),
+                and(&gt(&n, &zero), &nonempty),
+            ],
+        );
+        // Two different literals are no complement: `S` may be neither.
+        let other = binary("eqString", s, &string("a"));
+        pin("String non-complement", false, &[], &[empty, other]);
+
+        // lastScan (a81be4e141a1): orBool and andBool nests over lengthString and findString.
+        let (j, bound) = (var("J"), var("B"));
+        let len = "lengthString{}(S:SortString{})";
+        let found = format!("findString{{}}(S:SortString{{}}, T:SortString{{}}, {j})");
+        let last_scan = [
+            or(&ge(&j, len), &gt(&j, &bound)),
+            and(
+                &and(&lt(&j, len), &le(&j, &bound)),
+                &or(&lt(&found, &zero), &gt(&found, &bound)),
+            ),
+            and(
+                &and(&and(&lt(&j, len), &le(&j, &bound)), &ge(&found, &zero)),
+                &le(&found, &bound),
+            ),
+        ];
+        pin("lastScan", true, &[], &last_scan);
+
+        // string2BaseBy at `-1`, `""` (287751dc0ddc): ground comparisons have their values,
+        // `"" ==String ""` true, so its guard holds everywhere.
+        let radix = format!("allRadix{{}}({}, N:SortInt{{}})", string(""));
+        let ground = [
+            binary("eqString", &string(""), &string("")),
+            and(&binary("neString", &string(""), &string("")), &not(&radix)),
+            and(
+                &and(
+                    &eq(&int("-1"), &zero),
+                    &binary("neString", &string(""), &string("")),
+                ),
+                &radix,
+            ),
+        ];
+        pin("ground string2BaseBy", true, &[], &ground);
+        // Without it the other guards are false.
+        pin(
+            "ground string2BaseBy without the true guard",
+            false,
+            &[],
+            &ground[1..],
+        );
+
+        // The reading replAtDom's cover rests on in its case `0 <=Int I`, `I +Int N` past `L`,
+        // `N <=Int 0`, `I <=Int L`: the length `N` is pinned to 0 (its range fact), so the key
+        // `I +Int N -Int L`, above 0, is bounded through the closed `I - L <= 0` and has no
+        // value. Without `N <=Int 0` it is satisfied (`I` 0, `N` 1, `L` 0).
+        let (l, n) = (
+            "lengthBytes{}(D:SortBytes{})",
+            "lengthBytes{}(S:SortBytes{})",
+        );
+        let end = add(&var("I"), n);
+        let past = [
+            not(&lt(&end, l)),
+            not(&eq(&end, l)),
+            le(&var("I"), l),
+            le(n, &zero),
+        ];
+        let past = past.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+        if !crate::confluence::conditions::refuted_by_integers(&definition, &past) {
+            wrong
+                .borrow_mut()
+                .push("a pinned length refutes the sum past L");
+        }
+        if crate::confluence::conditions::refuted_by_integers(&definition, &past[..3]) {
+            wrong
+                .borrow_mut()
+                .push("an unpinned length leaves the sum past L");
+        }
+        assert!(wrong.borrow().is_empty(), "{:?}", wrong.borrow());
     }
 
     /// A left side's alias `\and(p, G)` is a fact of the split's case (ruling a8 Q71,
@@ -9773,11 +10635,15 @@ mod tests {
     /// INT.tdiv's ceil claim. `hd(\and(k1(), G), X) = u(G, X)` decides at its alias (the `k1()`
     /// row alone, an instance at divisor 2); its alias owes the constructor representative's one
     /// value, so the written split `u(G, X)` is tried too, meets the `k2()` row's instance at
-    /// divisor 3, fails at `k3()`, and is discarded: its instance is absent from `hd`'s. The
-    /// contrast `he(G, X) = u(G, X)`, no alias, keeps that split (its only attempt), and its
-    /// instance at divisor 3 is listed.
+    /// divisor 3, fails at `k3()`, and is discarded: its instance is absent from `hd`'s.
+    /// `he(G, X) = u(G, X)`, no alias, keeps that split (its only attempt) and is owed at `k3()`:
+    /// an owed answer holds at no instance, so none is listed, not even the kept attempt's at
+    /// divisor 3 (a8 Q-I1). The cause contrast `hg(G, X) = w(G, X)` differs only at `k3()`, where
+    /// `w` is `0`: its kept split discharges every obligation, and its instances at divisors 2
+    /// and 3 are listed.
     #[test]
     fn a_discarded_split_attempts_claim_instances_are_not_the_decisions() {
+        use crate::open_point::{ReadingMode, ReadingScope};
         let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
         let equation = |head: &str, first: &str, rhs: &str, id: &str| {
             format!(
@@ -9805,7 +10671,9 @@ mod tests {
             symbol fp{}(SortInt{}) : SortInt{} [function{}()]
             symbol u{}(SortKk{}, SortInt{}) : SortInt{} [function{}()]
             symbol hd{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
-            symbol he{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
+            symbol he{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol w{}(SortKk{}, SortInt{}) : SortInt{} [function{}()]
+            symbol hg{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
                 .to_owned(),
             hooked_ceil_equation(
                 "divInt",
@@ -9819,6 +10687,10 @@ mod tests {
             equation("u", "k3{}()", "fp{}(X:SortInt{})", "u-3"),
             equation("hd", r"\and{SortKk{}}(k1{}(), G:SortKk{})", call, "hd-eq"),
             equation("he", "G:SortKk{}", call, "he-eq"),
+            equation("w", "k1{}()", &quotient("2"), "w-1"),
+            equation("w", "k2{}()", &quotient("3"), "w-2"),
+            equation("w", "k3{}()", &zero, "w-3"),
+            equation("hg", "G:SortKk{}", "w{}(G:SortKk{}, X:SortInt{})", "hg-eq"),
         ];
         let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
         let syntax = parse_definition(&source).expect("the equations' text parses");
@@ -9848,7 +10720,29 @@ mod tests {
         };
         assert!(lists("hd-eq", "2"), "the kept attempt's instance");
         assert!(!lists("hd-eq", "3"), "the discarded attempt's instance");
-        assert!(lists("he-eq", "3"), "the contrast: that split kept");
+        // `he` is owed, in every scope, and lists no instance at all.
+        let he = row("he-eq");
+        for mode in [None, Some(ReadingMode::Default)] {
+            let _scope = mode.map(ReadingScope::enter);
+            let owed = definition.equation_value_not_shown(&he);
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "he in {mode:?}: {owed:?}"
+            );
+            assert!(
+                definition.equation_claim_instances(&he).is_empty(),
+                "he in {mode:?}"
+            );
+        }
+        // The cause contrast: the same split, discharging `k3()`, decides in a default-mode
+        // scope and lists its instances.
+        let hg = row("hg-eq");
+        {
+            let _default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(definition.equation_value_not_shown(&hg), None);
+        }
+        assert!(lists("hg-eq", "2"), "the kept split's instance at k1()");
+        assert!(lists("hg-eq", "3"), "the kept split's instance at k2()");
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no
@@ -10077,6 +10971,132 @@ mod tests {
             panic!("two map variables stay one application: {other_opaque:?}");
         };
         assert!(crate::builtin::host_hook_row(&other, symbol).is_none());
+    }
+
+    /// A text with a Map cell collection `<accts>` of `<acct>` instances keyed on an Int, and a
+    /// Set cell collection `<items>` of `<item>` instances, in the shapes the reader's test of
+    /// kk:t405-hook-attribute [ruling.kore] (5) reads (`query::cell_collection_sort`); beside
+    /// them `SortZMap` and `SortZSet`, the same declarations at sorts no collection cell holds.
+    fn cell_collections_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                sort SortAcctCell{} [] sort SortAcctsCell{} []
+                sort SortItemCell{} [] sort SortItemsCell{} []
+                symbol acct{}(SortInt{}) : SortAcctCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                symbol accts{}(SortAcctCellMap{}) : SortAcctsCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                symbol item{}(SortInt{}) : SortItemCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                symbol items{}(SortItemCellSet{}) : SortItemsCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                hooked-sort SortAcctCellMap{}
+                    [hook{}("MAP.Map"), unit{}(cmUnit{}()), element{}(cmItem{}()), concat{}(cmConcat{}())]
+                hooked-symbol cmUnit{}() : SortAcctCellMap{} [function{}(), hook{}("MAP.unit")]
+                hooked-symbol cmItem{}(SortInt{}, SortAcctCell{}) : SortAcctCellMap{}
+                    [function{}(), hook{}("MAP.element")]
+                hooked-symbol cmConcat{}(SortAcctCellMap{}, SortAcctCellMap{}) : SortAcctCellMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-sort SortItemCellSet{}
+                    [hook{}("SET.Set"), unit{}(csUnit{}()), element{}(csItem{}()), concat{}(csConcat{}())]
+                hooked-symbol csUnit{}() : SortItemCellSet{} [function{}(), hook{}("SET.unit")]
+                hooked-symbol csItem{}(SortItemCell{}) : SortItemCellSet{}
+                    [function{}(), hook{}("SET.element")]
+                hooked-symbol csConcat{}(SortItemCellSet{}, SortItemCellSet{}) : SortItemCellSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+                hooked-sort SortZMap{}
+                    [hook{}("MAP.Map"), unit{}(zmUnit{}()), element{}(zmItem{}()), concat{}(zmConcat{}())]
+                hooked-symbol zmUnit{}() : SortZMap{} [function{}(), hook{}("MAP.unit")]
+                hooked-symbol zmItem{}(SortInt{}, SortAcctCell{}) : SortZMap{}
+                    [function{}(), hook{}("MAP.element")]
+                hooked-symbol zmConcat{}(SortZMap{}, SortZMap{}) : SortZMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-sort SortZSet{}
+                    [hook{}("SET.Set"), unit{}(zsUnit{}()), element{}(zsItem{}()), concat{}(zsConcat{}())]
+                hooked-symbol zsUnit{}() : SortZSet{} [function{}(), hook{}("SET.unit")]
+                hooked-symbol zsItem{}(SortItemCell{}) : SortZSet{}
+                    [function{}(), hook{}("SET.element")]
+                hooked-symbol zsConcat{}(SortZSet{}, SortZSet{}) : SortZSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the cell collections' text parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the cell collections' text loads")
+    }
+
+    /// `MAP.concat`'s and `SET.concat`'s rows of `builtin::HOST_HOOK_DOMAINS` at a cell
+    /// collection's sort (kk:t405-hook-attribute [ruling] A, [ruling.kore] (5)): the concatenation
+    /// of two Map collections with no key in common is the collection of both, and of two Set
+    /// collections with no instance in common likewise, so the rows are read there and give a
+    /// value exactly where their evaluators show the operands disjoint ([`keys_disjoint`]:
+    /// `1 |-> _` and `2 |-> _` apart, `1 |-> _` twice not). The term builder merges two operands
+    /// that list their keys into one collection, whose definedness the walk states (nothing at
+    /// apart keys, no value at a shared Map key); the row meets `L R`, two operands of unknown
+    /// keys, where it shows nothing and gives no domain. The contrast differs only in the sort:
+    /// `SortZMap` and `SortZSet` pass no reader's test, K's text does not state the hooks there
+    /// (t207 (7)), and no row is read.
+    #[test]
+    fn cell_collection_concatenation_is_defined_where_its_listed_keys_are_apart() {
+        let definition = cell_collections_definition();
+        let term = |source: &str| {
+            definition
+                .internalize_term(&parse_pattern(source).unwrap(), &[])
+                .unwrap()
+        };
+        let int = |n: u8| format!(r#"\dv{{SortInt{{}}}}("{n}")"#);
+        let binding =
+            |item: &str, n: u8| term(&format!("{item}{{}}({}, acct{{}}({}))", int(n), int(n)));
+        // `concat(L, R)` of two variables: one application, its symbol the row's.
+        let opaque = |concat: &str, sort: &str| {
+            let opaque = term(&format!("{concat}{{}}(L:{sort}{{}}, R:{sort}{{}})"));
+            let TermKind::Application { symbol, .. } = opaque.kind() else {
+                panic!("two variables stay one application: {opaque:?}");
+            };
+            (symbol.clone(), opaque)
+        };
+        assert!(keys_disjoint(
+            &definition,
+            &binding("cmItem", 1),
+            &binding("cmItem", 2)
+        ));
+        assert!(!keys_disjoint(
+            &definition,
+            &binding("cmItem", 1),
+            &binding("cmItem", 1)
+        ));
+        let apart = term(&format!(
+            "cmConcat{{}}({}, {})",
+            format_args!("cmItem{{}}({}, acct{{}}({}))", int(1), int(1)),
+            format_args!("cmItem{{}}({}, acct{{}}({}))", int(2), int(2))
+        ));
+        assert!(
+            matches!(apart.kind(), TermKind::Map { rest: None, .. }),
+            "{apart:?}"
+        );
+        assert_eq!(ceil_term(&definition, &apart).unwrap(), Vec::new());
+        for (concat, sort, hook) in [
+            ("cmConcat", "SortAcctCellMap", "MAP.concat"),
+            ("csConcat", "SortItemCellSet", "SET.concat"),
+        ] {
+            let (symbol, opaque) = opaque(concat, sort);
+            assert_eq!(
+                crate::builtin::host_hook_row(&definition, &symbol).map(|row| row.hook),
+                Some(hook),
+                "{concat}"
+            );
+            assert!(
+                crate::builtin::host_hook_domain(&definition, &opaque).is_none(),
+                "{concat}"
+            );
+        }
+        for (concat, sort) in [("zmConcat", "SortZMap"), ("zsConcat", "SortZSet")] {
+            let (symbol, _) = opaque(concat, sort);
+            assert!(
+                crate::builtin::host_hook_row(&definition, &symbol).is_none(),
+                "{concat}"
+            );
+        }
     }
 
     /// A total head `{head}(X) = rhs` over `SortInt`, of result sort `result`, for
