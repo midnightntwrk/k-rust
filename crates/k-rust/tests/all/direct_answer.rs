@@ -5934,3 +5934,161 @@ endmodule []
 "#;
 const UNIT_THROUGH_INJECTION_CYCLE: &str = "Lblcheck{}(Y:SortT{}, Lblc{}(inj{SortT{}, SortU{}}(Y:SortT{}), inj{SortT{}, SortU{}}(Lble{}())))";
 const UNIT_THROUGH_INJECTION_STEP: &str = "Lblgo{}()";
+
+/// The entry of a stated one value against a no value, which c1345's and c1346's default ends
+/// name (kk:t836-written-facts-no-denotation, clause (c)).
+const T836: &str = "kk:t836-written-facts-no-denotation";
+
+/// A strict run of c1345 or c1346 stops at kk:t397-functional-attribute-alone's point, the one
+/// value of a hooked function that only `functional{}()` states, taking no reading. Each
+/// control's strict end is open on t397 (and on t03, and c1345's on t447 too), so the stop is at
+/// one of the points the end opens on: a sound answer that names one point of the set.
+#[track_caller]
+fn assert_strict_stops_at_functional_meaning(record: &DirectRecord, context: &str) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
+            assert!(
+                cause.contains(&format!(
+                    "strict stop at the parameter {FUNCTIONAL_MEANING})"
+                )),
+                "{context}: {cause}"
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    }
+    assert!(
+        record.readings.is_empty(),
+        "{context}: {:?}",
+        record.readings
+    );
+}
+
+/// KRS's LP7 control c1346 (t836 (c) widened to a one value `functional{}()` alone states): `get`
+/// is `BYTES.get` declared `function{}()`, `functional{}()`, no `total{}()`, no one-value
+/// sentence written, applied at index 5 of two bytes, past the end, where it has no value
+/// (kk:t177-bytes-valid-index, settled). Under t397's `functional-axiom` the attribute states one
+/// value there, so the text has no model: the default end is nomodel {t836} recording
+/// `functional-axiom`, and krust answers exactly that. The strict end is open on t03 and t397;
+/// krust stops at t397 ([`assert_strict_stops_at_functional_meaning`]).
+#[test]
+fn lawprobe7_c1346_a_functional_hooks_settled_no_value_answers_nomodel_by_default() {
+    let (strict, default) = strict_and_default(C1346_TEXT, C1346_MODULE, "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(entries, &BTreeSet::from([T836]), "{cause}");
+            assert!(cause.contains("contradicted claim"), "{cause}");
+        }
+        other => panic!("default: {other:?}"),
+    }
+    assert_eq!(default.readings, [FUNCTIONAL_AXIOM]);
+    assert_strict_stops_at_functional_meaning(&strict, "c1346 strict");
+}
+
+/// c1345's strict run (`rat` is `BYTES.replaceAt` declared `function{}()`, `functional{}()`, no
+/// `total{}()`, at a negative start whose end is an index): krust stops at t397's point, one of
+/// the three (t03, t397, t447) the strict end is open on. Its default run is pinned apart, as a
+/// wrong value ([`lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default`]).
+#[test]
+fn lawprobe7_c1345_strict_stops_at_the_functional_attributes_meaning() {
+    let (strict, _) = strict_and_default(C1345_TEXT, C1345_MODULE, "Lblgo{}()");
+    assert_strict_stops_at_functional_meaning(&strict, "c1345 strict");
+}
+
+/// KRS's LP7 control c1345: `rat(i2b(5, 0, BE), -1, i2b(2, 0, BE))`, a negative start whose end
+/// is an index, has no value under bytes-negative-start's decided default `no-value`
+/// (kk:t447-replaceat-memset-negative-start), and one value under t397's `functional-axiom`: no
+/// subset of B's carrier is both, so the default end is nomodel {t836} recording both readings.
+///
+/// At main d039610350 the default run answers the final `c(len(rat(..)))`, recording
+/// `functional-axiom` and t400's `one-value` but not `no-value`: a wrong value where the end has
+/// no model. Where it is decided: `k-rust-backend/src/builtin.rs`, `at_open_points`, the branch
+/// where the readings taken give the application no value (`Stated::Answer(Bottom)`) and
+/// `declared_total()` holds, here by `functional{}()` under `functional-axiom`: it treats the
+/// declaration as excluding the no-value reading and leaves the application unevaluated, defined,
+/// its value undetermined, taking no reading of bytes-negative-start. In a default-mode run the
+/// parameter's default is taken, not excluded, so the stated one value and the default's no value
+/// meet, as c1346's settled no value does (answered nomodel there).
+#[test]
+#[ignore = "wrong value: the default answers the final c(len(rat(..))) where the one value \
+            functional{}() states meets bytes-negative-start's no-value and leaves no model \
+            (LP7 c1345; decided in k-rust-backend builtin.rs at_open_points; fix in another lane)"]
+fn lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default() {
+    let (_, default) = strict_and_default(C1345_TEXT, C1345_MODULE, "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(entries, &BTreeSet::from([T836]), "{cause}");
+        }
+        other => panic!("default: {other:?}"),
+    }
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == FUNCTIONAL_AXIOM)
+            && default
+                .readings
+                .iter()
+                .any(|reading| reading == "kk:t447-replaceat-memset-negative-start#no-value"),
+        "{:?}",
+        default.readings
+    );
+}
+
+/// c1345-t836c-t397-functional-replaceat-negative-start's text, verbatim (KRS, main).
+const C1345_TEXT: &str = r#"[]
+module C1345-T836C-T397-FUNCTIONAL-REPLACEAT-NEGATIVE-START
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length"), functional{}()]
+  // rat is BYTES.replaceAt, by its hook, declared here with functional{}() and no total{}(); no one-value sentence of rat is written
+  hooked-symbol Lblrat{}(SortB{}, SortN{}, SortB{}) : SortB{} [function{}(), hook{}("BYTES.replaceAt"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // replaceAt of two bytes at -1 in five: the start below zero, the end 1 a valid index
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lblrat{}(Lbli2b{}(\dv{SortN{}}("5"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("-1"), Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllen{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+const C1345_MODULE: &str = "C1345-T836C-T397-FUNCTIONAL-REPLACEAT-NEGATIVE-START";
+
+/// c1346-t836c-t397-functional-get-past-end's text, verbatim (KRS, main).
+const C1346_TEXT: &str = r#"[]
+module C1346-T836C-T397-FUNCTIONAL-GET-PAST-END
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  // get is BYTES.get, by its hook, declared here with functional{}() and no total{}(); no one-value sentence of get is written
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), hook{}("BYTES.get"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // get at index 5 of two bytes, past the end
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblget{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("5")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+const C1346_MODULE: &str = "C1346-T836C-T397-FUNCTIONAL-GET-PAST-END";
