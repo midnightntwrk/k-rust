@@ -7,18 +7,33 @@
 #   The text: c3489-floatnan-exponent-nan's shape: a sort F declared with hook{}("FLOAT.Float"); mn at
 #   (F, F) : F declared with hook{}("FLOAT.min"), function{}() and total{}(), with the functional axiom
 #   kompile writes for a symbol declared total (every mn-term denotes exactly one element). K's text
-#   declares minFloat a function and not total (domains.md:1623); this text declares more, and at a
-#   point no sentence of K's text states, its own declaration is what constrains the application
-#   (k-rust-a8's ruling of 2026-11-30, "existence before unnamed"). Constructors go and c of one argument, K-shaped; the one rewrite axiom
+#   declares minFloat a function and not total (domains.md:1623); this text declares more: mn's
+#   one-value fact. Constructors go and c of one argument, K-shaped; the one rewrite axiom
 #   go => c(mn(2.0, NaN)), 2.0 and NaN \dv's of F. No name is read (t405 [ruling.kore] (1) to (3)).
-#   The value of mn(2.0, NaN). No sentence of K's text states minFloat's value at a NaN operand
-#   (kk:t523-float-max-min (5) lists it as not ruled; kk:t814-float-max-min-zero and
-#   kk:t821-float-max-min-formats rule finite data alone). So only the declaration constrains the
-#   application (k-rust-a8's ruling of 2026-11-30), and this text writes mn's one-value fact: mn(2.0, NaN)
-#   is exactly one Float, which no sentence names (kk:t296-total-silent-hook, settled): the application
-#   standing for it (kore.k's rule t523-nan-declared, decided by section 9's declSilentEv at the written
-#   fact). kk:t468-rand-uuid-results's point is not met: it is of a symbol with no stated value. c is a
-#   constructor and nothing applies to c-terms, so the end is {c(mn(2.0, NaN))} under the defaults below.
+#   The value of mn(2.0, NaN). Two operands of one format, binary64, one a NaN: the point nan-operand of
+#   kk:t846-float-max-min-special-operands, which kk:t523-float-max-min (5), kk:t814-float-max-min-zero
+#   and kk:t821-float-max-min-formats leave unruled (DECIDED7, 2026-12-04: until then this argument read
+#   the point as a silence that only the declaration constrains, k-rust-a8's ruling of 2026-11-30,
+#   "existence before unnamed"; KCore's FLOATROWS ruling of 2026-12-04, (b1): where an entry has a row,
+#   that row decides). Its readings part the end:
+#     - nan-propagates, the registry's decided default (parameter float-max-min-nan-operand): mn(2.0, NaN)
+#       is a NaN of binary64, which datum not said, and the text's one-value fact agrees, so the
+#       application is that one NaN and stands for it, as c3934's rm(NaN, 3.0) and c3939's pw(NaN, 0.0)
+#       stand for theirs: c is a constructor and nothing applies to c-terms, {c(mn(2.0, NaN))}.
+#     - number-operand: mn(2.0, NaN) is the operand 2.0, the datum itself: {c(2.0)}.
+#     - nan-no-value: minFloat has no value at (2.0, NaN), while mn's written one-value fact states one
+#       there; no interpretation of the hook meets both, and the text has no model
+#       (kk:t296-total-silent-hook (4), settled).
+#   So the strict end is open on t846 as well, and the end under the row and the defaults below is
+#   {c(mn(2.0, NaN))}, 2.0 written as kore.k spells its datum of binary64 (c1560's convention). kore.k
+#   today reaches it by the declaration (rule t523-nan-declared, decided by section 9's declSilentEv at
+#   the written fact): the same finals, read without the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD). The
+#   row is not listed in the defaults below: a listed parameter needs a mutant that takes another
+#   reading at its point (tools/check.py, END_DEFAULTS), and none takes one at t846's nan-operand until
+#   kore.k reads the row (the ticket's target); this control would kill number-operand by value,
+#   c(2.0p53x11), and lists float-max-min-nan-operand once that mutant exists.
+#   kk:t468-rand-uuid-results's point is not met: KCore's ruling of 2026-12-04 (FLOATROWS scope) takes
+#   it only at a hook no sentence describes.
 #   The count of the c-term (T400-END; a8's ruling of 2026-12-02: a strict end at a rule-written constructor
 #   that kk:t400-ctor-functional's test selects is open on its count). The test ([ruling.kore] (3)) selects c,
 #   a symbol sentence at a sort other than SortK with none of the attributes it excludes (mn, hooked and a
@@ -33,10 +48,10 @@
 #   and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a),
 #   2026-11-30), so no pattern list gives the finals in every model. The two points part the end only
 #   together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
-#   carries functional{}(), the open set is {t397, t400}). The count is asked at the end, where the c-term
-#   is final (C1).
+#   carries functional{}(), the open set is {t397, t400}), and on t846 by the value above. The count is
+#   asked at the end, where the c-term is final (C1).
 #   What this control tells. Under t296-declared-none-unread (no value where no sentence states one) go
-#   has no successor, {}. c3685, whose text declares maxFloat as K does, ends at t468's rest.
+#   has no successor, {}. c3685, whose text declares maxFloat as K does, ends at {d} under the same row.
 
 [inputs]
 DEF = { "$file" = "c3686-floatnan2-min-nan-total.kore" }

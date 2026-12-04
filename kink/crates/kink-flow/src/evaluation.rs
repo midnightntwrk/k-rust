@@ -35,7 +35,7 @@
 //!   crate's `-C metadata`; cargo derives that metadata from the crate's package, its features,
 //!   its profile and the metadata of every dependency, recursively, so it differs when any crate
 //!   of the linked graph, registry crates included, is compiled with other features. That is a
-//!   property of the toolchain, not of the language: `tests/graph_witness.rs` pins it on this
+//!   property of the toolchain, not of the language: `tests/all/graph_witness.rs` pins it on this
 //!   toolchain (a feature unified into a transitive dependency by a sibling package or by a
 //!   dev-dependency moves the witness; a source edit, a rebuild and another checkout directory
 //!   do not), and `cargo -V` is in the description so another cargo is another identity.

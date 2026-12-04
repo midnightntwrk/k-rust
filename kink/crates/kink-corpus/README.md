@@ -78,4 +78,4 @@ Summary version 2 names the status version 1 counted under `invalid` `not-admitt
   A generated candidate is built from the loaded definition and always resolves to a patch; the harness's counterpart, an origin rejected at generation, is counted in `rejected_origins`, a count of origins, not of mutants.
 - The score, `killed / (killed + survived)`, is the harness's and is not comparable to kink-flow's counts, which include the user tool's own statuses.
 
-kink-flow's `tests/statuses.rs` pins this relation: each runner status has one name in kink-campaign's reports (a mutant's `status` and the tally key that counts it), this summary's `TALLY_KEYS` and kink-flow's documents, and kink-flow's statuses differ from the runner's by exactly `unkillable` and `invalid-mutation`.
+kink-flow's `tests/all/statuses.rs` pins this relation: each runner status has one name in kink-campaign's reports (a mutant's `status` and the tally key that counts it), this summary's `TALLY_KEYS` and kink-flow's documents, and kink-flow's statuses differ from the runner's by exactly `unkillable` and `invalid-mutation`.

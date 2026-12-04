@@ -54,7 +54,7 @@ success-output = "final"
 # kink's heavy tests that take longer than the default ten minutes on a quiet host: the one-sided
 # differential over IMP and its mutants takes about 21 minutes alone.
 [[profile.default.overrides]]
-filter = 'package(kink-flow) & binary(one_sided) & test(=heavy::every_one_sided_kill_on_imp_agrees_with_the_unbounded_verdict)'
+filter = 'package(kink-flow) & binary(all) & test(=one_sided::heavy::every_one_sided_kill_on_imp_agrees_with_the_unbounded_verdict)'
 slow-timeout = { period = "60s", terminate-after = 40 }
 
 # A profile for continuous integration: run every test even after a failure, as

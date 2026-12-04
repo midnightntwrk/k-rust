@@ -2337,7 +2337,7 @@ pub const RENAMED: &str = include_str!("../reference/manifests.toml");
 ///
 /// # Panics
 ///
-/// When `reference/manifests.toml` does not decode, which tests/reference.rs rules out.
+/// When `reference/manifests.toml` does not decode, which tests/all/reference.rs rules out.
 pub(crate) fn refused_key(file: &str, at: &str, known: &[&str]) -> String {
     static ROWS: std::sync::OnceLock<Table> = std::sync::OnceLock::new();
     let rows = ROWS.get_or_init(|| {
