@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4925-ovlctrl-meet-undecided-outside-uncovered.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts S, E, V, W and U; U below V, W and E, V and W below E (inj{SortU{}, SortV{}},
+#   inj{SortU{}, SortW{}}, inj{SortU{}, SortE{}}, inj{SortV{}, SortE{}}, inj{SortW{}, SortE{}}, each with
+#   its subsort axiom), V and W neither below the other. U has the constant u, carrying constructor{}(),
+#   one element; E, V and W have no symbol of their own. At S: d and f of no argument, each carrying
+#   constructor{}() and named by no symbol-overload{}() attribute, each one element. An overload family
+#   of result sort S (kk:t407-overload-uncovered [ruling.kore] (2)): Q at E, L at V and R at W, each
+#   declared with anywhere{}() and no constructor{}(), and M at U, with constructor{}(); the overload
+#   axioms Q(inj(K0)) = L(K0), Q(inj(K0)) = R(K0), Q(inj(K0)) = M(K0), L(inj(K0)) = M(K0) and
+#   R(inj(K0)) = M(K0), each with its symbol-overload{}() attribute; one value of Q, L, R and M at every
+#   argument. No sentence states any two symbols of S apart. One rewrite axiom r = M(X) => f. The start
+#   is d.
+#   The point. r applies to d where d's element is some M(u). d and M carry constructor{}() and head no
+#   equation, but M is a member: kk:t228-ctor-distinct (4) and kk:t407-overload-uncovered (3) keep
+#   kk:t396-ctor-attribute-alone's no confusion off it, so only t407 can separate M from d. Under
+#   overload-equal M(x), at arguments no more specific overload covers (every argument: M is the least
+#   member), shares no element with d, a constructor of S outside every family in t228's scope; under
+#   overload-equal-covered-only nothing is stated, and there are models with d = M(u) (r applies, d steps
+#   to f, and f, apart from d by t396, is then no M-term and final: {f}) and models without ({d}).
+#   The family's meet closure, which the policy meet-closed-family (registry row
+#   overload-uncovered-arguments) reads on sorts alone. The argument sorts of every two members: E and V
+#   meet at V (L), E and W at W (R), E and U, V and U, W and U at U (M), and V and W at U, their one
+#   common lower bound, where M stands. Every meet has a member, so the family is closed under meets and
+#   the pick is overload-equal. (With no member at U the family would not be closed, the pick
+#   overload-equal-covered-only, and the end the conditioned list of native/controls/c4920.)
+#   The end. Under overload-equal d's element is no M-term, r does not apply to d, and d is final
+#   (kk:t06-final-configuration): the finals d. Under overload-equal-covered-only the models part, as
+#   above, so no end is the same in every model. The strict end is open on kk:t407-overload-uncovered;
+#   in default mode it is the finals d.
+#   What kore.k reaches, and why this control. kore.k matches r's left side M(X) against d. d is no
+#   member, so neither [t407-family-apart-uncovered] (two members) nor section 4's overload match rules
+#   (two heads an overload axiom links) apply; apartAt asks apartWhy(M, d). No sentence states them
+#   apart and t396 gives no fact of M (rule [t396-members-left-out]), so the verdict is rule
+#   [t407-overload-equal-outside]'s: ovlOutside(M, d) holds (M named by an attribute, a non-function
+#   head, heading no equation; d a constructor, no member, heading none, of S), every symbol an
+#   attribute names is read (ovlAllRead), but the meet test cannot decide: at V and W, neither one sort
+#   nor one below the other, ovlMeet answers noSorts, so ovlFamClosed (ovlAllMeet) and ovlFamOpen
+#   (ovlAllDecided) are both false, ovlOutsideUndecided holds, and apartTicket answers
+#   unsupported("KK-OVL-UNCOVERED"). That ticket is pinned by native/FLOW.toml's expectation waiver; it
+#   is a less precise answer than the end below, never another value. A meet reader that looked for the
+#   greatest common lower bound of two unrelated sorts in the written subsort relation would find U and
+#   M there, read the family closed, and answer the end {d}.
+
+[inputs]
+DEF = { "$file" = "c4925-ovlctrl-meet-undecided-outside-uncovered.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4925-OVLCTRL-MEET-UNDECIDED-OUTSIDE-UNCOVERED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
