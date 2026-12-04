@@ -2279,9 +2279,11 @@ struct Matcher<'a> {
     /// The caller reads only whether the match is refuted (a probe of whether two terms may be
     /// one, [`refuted_in_every_instance`]): a success or a remainder is the same answer to it as
     /// an undecided match, so the free constructors' injectivity a success or a remainder rests
-    /// on is not asked ([`Matcher::conclude_past_overloads`]). The other asks that part only
-    /// those outcomes (an overload lift's `overload-equal`, a shared binding's one value) still
-    /// run.
+    /// on is not asked ([`Matcher::conclude_past_overloads`]). Nor are the other asks that part
+    /// only those outcomes and that no refutation can follow (an overload lift's
+    /// `overload-equal`, a shared binding's one value, and a binding shared at a hookless
+    /// literal where no split writing is left to refute the match); an ask a refutation may
+    /// rest on still runs.
     refutation_only: bool,
     /// The first pair of range map writings that split one binding into ranges differently
     /// ([`crate::builtin::MapComparison::SplitApart`]): matched only under
@@ -2856,7 +2858,14 @@ impl<'a> Matcher<'a> {
                 Bindings::Forced,
             );
         }
-        if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
+        // A caller that reads only whether the match is refuted (`refutation_only`) gets the same
+        // answer from the success this ask parts from an undecided match, so it is asked for it
+        // only where a refutation may still follow (`split_writings`, below): past this point
+        // nothing else returns one.
+        if self.hookless_shared
+            && self.undecided.is_none()
+            && !(self.refutation_only && self.split_writings.is_none())
+            && crate::hookless::decides().is_none()
         {
             return (
                 MatchResult::Undecided(UndecidedReason::HooklessLiteral),
@@ -2900,7 +2909,14 @@ impl<'a> Matcher<'a> {
         // A success compared lifted terms through overload equations at covered arguments,
         // which `distinct` denies of a constructor production (kk:t197-overload-ctor,
         // kk:t330-ovl-fun-ctor): it stands only where their reading `overload-equal` is taken.
-        if self.indeterminate.is_empty() && !self.takes_overload_equations(&self.overload_lifts) {
+        // From here on no path returns a refutation, so a caller that reads only whether the
+        // match is refuted (`refutation_only`) gets the same answer whatever this ask and the
+        // one-value ask below answer: neither is asked for it (k-rust-a8's ruling 1: a record
+        // holds exactly the readings the answer rests on).
+        if self.indeterminate.is_empty()
+            && !self.refutation_only
+            && !self.takes_overload_equations(&self.overload_lifts)
+        {
             return tentative();
         }
         // So does a match that binds a variable twice to a term holding a constructor whose at
@@ -2908,7 +2924,9 @@ impl<'a> Matcher<'a> {
         // match is otherwise settled and rests on it (ruling a8, which sites ask t400 (3)): a
         // refutation or an undecided pair above relies on no reading. Not read, the term may
         // denote several elements and the two bindings need not name one.
-        if let Some(fact) = missing_constructor_one_value(&self.constructor_shared) {
+        if !self.refutation_only
+            && let Some(fact) = missing_constructor_one_value(&self.constructor_shared)
+        {
             return (
                 MatchResult::Undecided(UndecidedReason::UnstatedFact(fact)),
                 Bindings::Forced,
