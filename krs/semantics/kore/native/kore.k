@@ -7702,8 +7702,8 @@ module KORE-NATIVE
   //     itself (alone, or under \and with \top: the sentence holds of every value); and the premise
   //     Pr is unchanged in truth (wtPrem: its applications as the Ai's; no \not{S} or \top{S}, whose
   //     denotations are S's carrier's; no quantifier over S but the owise form
-  //     \exists(Y, \and(\in(X, Y), Q)), X an element variable, which is Q at Y = X; no \mu, \nu,
-  //     \next or \rewrites).
+  //     \exists(Y, \and(\in(X, Y), Q)), X an element variable, which is Q at Y = X, the \in conjunct
+  //     anywhere in a tree of \and (wtPremOwise, C10READS3); no \mu, \nu, \next or \rewrites).
   // By meaning (the argument section 5b's set-aside makes, the model built from any model M of the
   // other sentences): let C be the elements of S the generators build (a base gives C an element,
   // njBase, tested before). Keep every other carrier and symbol, the generators at C, and give D at
@@ -7887,10 +7887,31 @@ module KORE-NATIVE
   rule wtPremAll(_, _, _, .List) => true
   rule wtPremAll(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L) => wtPrem(Sy, S, Gs, P) andBool wtPremAll(Sy, S, Gs, L)
   rule wtPremAll(_, _, _, ListItem(_) _) => false [owise]
-  // owise's \exists(Y, \and(\in(X, Y), Q)): Q at Y = X
-  rule wtPremOwise(Sy, S:KoreSort, Gs:Set, Y:KoreId, \and { _:KoreSort } ( `kore'Patterns`(\in { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(X:KoreId, _:KoreSort) , `kore'ElemVar`(Y2:KoreId, _:KoreSort) ),
-                  `kore'Patterns`(Q:KorePattern, .KorePatterns)) ))
-    => Y2 ==K Y andBool X =/=K Y andBool wtPrem(Sy, S, Gs, Q)
+  // owise's \exists(Y, B), Y at S: B a tree of \and whose leaves include \in(X, Y), X an element
+  // variable of S other than Y (C10READS3, rule [c10reads3-premowise-nested]; before it only the
+  // two-operand body \and(\in(X, Y), Q) was taken). The search is the read sentences' classifier's
+  // (wtOnePoint, rules [c10reads-nojunk-onepoint] and [c10reads2-nojunk-onepoint-nested], section
+  // 5b): it answers exactly whether the tree forces Y. By meaning: \and denotes the intersection of
+  // its operands (kk:t745-propositional-connectives-quantifiers), so B denotes the intersection of
+  // its leaves however it is nested; the leaf \in(X, Y) is \ceil(X \and Y)
+  // (kk:t746-definedness-equality-membership), the whole carrier where X and Y are one element and
+  // empty elsewhere. So at a valuation r, B is empty at every value of Y but r(X), and \exists Y. B
+  // denotes B at Y = r(X), in M and in M' alike. r(X) lies in C: X has sort S and the argument above
+  // reads the premise at valuations into C (X free in the sentence, or bound by an outer \exists of
+  // this owise form, itself forced to an element of C; wtPrem refuses a \forall over S). That is
+  // the one-point half, and it is what the classifier needs. COUNT needs one more condition: B's
+  // truth at that valuation must be the same in M' as in M, so every leaf of B is read by wtPrem
+  // (wtPremAll over B's operands is wtPrem of B, the \and being descended by wtPrem's own [owise]
+  // rule; the leaf \in(X, Y) of two variables passes it, as at c10). Without that conjunct a leaf
+  // such as \top{S} or an application of a non-generator at S would count as unchanged.
+  // Where it bears: native/controls/c4873-c10reads3-count-nested-onepoint, c10 with kompile's
+  // nesting \and(\top, \and(\in(X0, Y), \and(.., \top))) and f's result the bound sort S, answers
+  // c10's end {b} (KK-WHOLETEXT-NOJUNK-COUNT before). The classifier's search requires X and Y at
+  // S, where the two-operand rule read neither sort: narrower only (an \in of a variable of another
+  // sort names another variable and forces nothing). Alternative (MUTATIONS.toml
+  // c10reads3-premowise-twooperand): the two-operand body only, as before; a precision-only survivor.
+  rule [c10reads3-premowise-nested]: wtPremOwise(Sy, S:KoreSort, Gs:Set, Y:KoreId, \and { _:KoreSort } ( Ps:KorePatterns ))
+    => wtOnePointAll(Y, S, patList(Ps)) andBool wtPremAll(Sy, S, Gs, patList(Ps))
   rule wtPremOwise(_, _, _, _, _) => false [owise]
   // A listed injection is a generator, not an over-count (OVLINJ; k-rust-a8's ruling of 2026-12-03
   // 20:10 on COUNT2's overload texts, c1616 and c1810). A disjunct \exists V:A. inj{A, S}(V) of the
@@ -11498,11 +11519,14 @@ module KORE-NATIVE
   // disjuncts' values, and under \not or \implies the \in's complement is the whole carrier at
   // every Y but r(X), so neither forces Y. Where it bears: native/controls/c4872-c10reads2-nested-onepoint,
   // c10 with kompile's nesting, f's result a sort other than the bound one (so the COUNT check's
-  // wtPremOwise, which reads the two-operand shape only, is not asked), answers c10's end {b}. A
+  // wtPremOwise is not asked), answers c10's end {b}. A
   // reading that stops at the body's own operands (MUTATIONS.toml c10reads2-nojunk-onepoint-depth1)
   // answers the ticket there, no value: a precision-only survivor. The COUNT check's wtPremOwise
-  // still takes the two-operand shape only, so a nested premise under a function of the bound sort's
-  // result stops at KK-WHOLETEXT-NOJUNK-COUNT before this classifier is asked.
+  // uses the same search since C10READS3 (rule [c10reads3-premowise-nested], beside wtCountOk),
+  // with its own extra condition that every leaf is unchanged in truth, so a nested premise under a
+  // function of the bound sort's result reaches this classifier (native/controls/
+  // c4873-c10reads3-count-nested-onepoint); the depth-1 mutant above then stops there at
+  // KK-WHOLETEXT-NOJUNK-COUNT.
   syntax Bool ::= wtOnePoint(KoreId, KoreSort, KorePattern)    [function, total, symbol(wtOnePoint)]      // the bound variable, its sort, the body
                 | wtOnePointAll(KoreId, KoreSort, List)       [function, total, symbol(wtOnePointAll)]   // .., an \and's operands
                 | wtOnePointAt(KoreId, KoreSort, KorePattern) [function, total, symbol(wtOnePointAt)]    // .., one operand
