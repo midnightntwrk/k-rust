@@ -193,13 +193,16 @@ const OPTIMIZED: bool = cfg!(any(
 /// The most stack one level of a recursion through an equation's `requires` may take in an
 /// optimized build ([`Chain::Condition`]): a level is a decision, with the predicate simplifier's
 /// frames and a routed term level inside it. At opt-level 1 with debug assertions on x86_64
-/// (`deepest`), a level through an equality or a `\ceil` atom takes about 6.3 KiB, 0.2 KiB of
-/// which the routing adds (6,418 bytes routed, 6,190 unrouted), and one through a `\not` about
-/// 7.1 KiB (7,313), where 18.8 KiB were taken while the work of each frame on that path besides
+/// (`deepest`), a level through an equality or a `\ceil` atom takes about 6.7 KiB, 0.2 KiB of
+/// which the routing adds (6,825 bytes routed, 6,600 unrouted), and one through a `\not` about
+/// 7.5 KiB (7,724), where 18.8 KiB were taken while the work of each frame on that path besides
 /// the recursive call (the builtin step, the record of a verdict, the predicate theories, the
 /// combination of several instances, ...) was part of the frame, and while a failure, a stop and
-/// an applied equation's result were carried up the frames unboxed. A level through an `\or`
-/// takes 7.9 KiB (8,081), too close to the bound to be held to it.
+/// an applied equation's result were carried up the frames unboxed. A `\not` level had grown to
+/// 8,152 while the answers to an instance's verdict by its owed counts and its readings were part
+/// of the instance's own frame, apart from the equation's
+/// (`simplify::equation_attempt_of_verdict`). A level through an `\or` takes 8.3 KiB (8,490),
+/// over the bound, so it is not held to it.
 const STACK_PER_DECISION_LEVEL: usize = 8 * 1024;
 
 fn takes_at_most_its_bound_of_stack_per_level(chain: Chain) {
