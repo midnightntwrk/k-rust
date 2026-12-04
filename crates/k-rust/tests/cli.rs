@@ -34633,9 +34633,13 @@ fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
 /// contradicts it (t100 (4), its last point: the text has no model) and that the load reads, in a
 /// theory outside the fragments where krust knows it has a model: an equation `c(X0, X1) = X1`
 /// at `c` declared `function{}()` (`c(x, e())` is `e` by it and `x` by the law, `x` and `e`
-/// written one value and apart), and t100's (a) under `axiom{R}` (its sort-parameter silence).
-/// `kore-exec`, run or search, refuses the undecided text (exit 6, the `unit-law-unread` form)
-/// and prints no final; it printed `e` and `c(x, e())` before that form (KCore Q-C2).
+/// written one value and apart), and t100's (a) under `axiom{R}` at `d = y`, a symbol declared
+/// `anywhere{}()` with no sentence of its value, so that nothing gives it an element and
+/// kk:t833-erratum-parametric-variant (5) states no no model. `kore-exec`, run or search, refuses
+/// the undecided text (exit 6, the `unit-law-unread` form) and prints no final; it printed `e`
+/// and `c(x, e())` before that form (KCore Q-C2). The cause: (a) under `axiom{R}` at `d = x`,
+/// whose one-value sentence is written, leaves the text no model by t833 (5), and `kore-exec`
+/// answers that no model, naming t833.
 #[test]
 fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
     let (root, _) = fixture();
@@ -34653,9 +34657,10 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
             r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
         ),
         (
-            "parametric",
+            "parametric, no element",
             "unit{}(Lble{}())",
-            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+            "symbol Lbly{}() : SortS{} [anywhere{}()]\n  \
+             axiom{R} \\not{SortS{}} (\\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lbly{}())) []",
         ),
     ] {
         let definition = root.join(format!("{name}.kore"));
@@ -34675,6 +34680,26 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
                 "{name}, search {search}: {stdout}{stderr}"
             );
         }
+    }
+    let definition = root.join("parametric-element.kore");
+    fs::write(
+        &definition,
+        base.replace("ATTRIBUTES", "unit{}(Lble{}())").replace(
+            "SENTENCE",
+            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+        ),
+    )
+    .unwrap();
+    for search in [false, true] {
+        assert_no_model(
+            &kore_exec_files(&definition, "M", &start, search),
+            &[
+                "the text states a sentence of its own that is false of every model",
+                "(unit-law), false where an application of Lblx has an element",
+                "no model (kk:t833-erratum-parametric-variant)",
+            ],
+            &format!("parametric, element, search {search}"),
+        );
     }
 }
 

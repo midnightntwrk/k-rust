@@ -128,7 +128,11 @@
 //!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
 //!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
 //!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]); where it uses an element only
-//!   kk:t400-ctor-functional's existence gives, the answer names t400 beside t100. A meeting that reads a fact of
+//!   kk:t400-ctor-functional's existence gives, the answer names t400 beside t100. A sentence of
+//!   t100 (4)'s erratum form written with sort parameters its pattern does not use is no erratum
+//!   and states its fact (kk:t833-erratum-parametric-variant (2), (3)); at (4)(a)'s form, with an
+//!   element of the other symbol's application, it leaves the theory no model beside the law,
+//!   named by t833 ((5); [`unit_law_variant_sentences`]). A meeting that reads a fact of
 //!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
 //!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 //! - A written equality of two applications with no premise, as an overload axiom
@@ -324,8 +328,10 @@ pub enum UndecidedForm {
     CeilAxiomRefuted,
     /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts and the
     /// symbols' existence in a way that leaves the theory no model ((3)), resting on no reading
-    /// ([`unit_law_sentences`]). Found only where decided false: a meeting found nowhere says
-    /// nothing of whether the theory has a model, and one that rests on a reading is a run's
+    /// ([`unit_law_sentences`]). Also a unit law beside a parametric variant of kk:t100's erratum
+    /// form, by kk:t833-erratum-parametric-variant's steps (5), named by that entry
+    /// ([`unit_law_variant_sentences`]). Found only where decided false: a meeting found nowhere
+    /// says nothing of whether the theory has a model, and one that rests on a reading is a run's
     /// (`direct_answer`). So no refusal names it.
     UnitLaw,
     /// A written equality of two applications, `g(T1, .., Tn) = s(V1, .., Vk)` with no premise,
@@ -907,6 +913,9 @@ pub fn read_sentences(
     sentences
         .decided_false
         .extend(unit_law_sentences(definition, module));
+    sentences
+        .decided_false
+        .extend(unit_law_variant_sentences(definition, module));
     sentences.decided_false.extend(no_junk_injection_sentences(
         &errata_declarations,
         loaded,
@@ -1590,6 +1599,37 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSent
     })
 }
 
+/// A unit law decided false beside a parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s
+/// erratum form ([`UndecidedForm::UnitLaw`], named by kk:t833-erratum-parametric-variant): a
+/// sentence of that form written with sort parameters its pattern does not use states its pattern
+/// and stays in the theory as that fact (t833 (2), (3)), and where t833 (5)'s steps have an
+/// element to start from, the fact and the law leave the theory no model
+/// (`unit_law::variant_no_model`, which reads only what t833 rules). The steps read the law, the
+/// variant and the element's sentence, each a sentence of the theory under every reading, so the
+/// no model is a whole-text fact, beside [`unit_law_sentences`]' own where both are found: each
+/// stands without the other, and the answer's set is their union (`no_model_entries`). Where the
+/// element is only kk:t400-ctor-functional's existence, that entry is named beside t833, as
+/// beside t100 there.
+fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
+    let found = unit_law::variant_no_model(definition, module)?;
+    let ingredient = found.ingredient();
+    let unit_law::VariantCase::Apart { other } = found.case;
+    Some(FalseSentence {
+        form: UndecidedForm::UnitLaw,
+        entry: unit_law::PARAMETRIC_VARIANT_ENTRY,
+        ingredient,
+        sentence: found.to_string(),
+        witness: format!(
+            "where an application of {other} has an element{}",
+            if ingredient.is_some() {
+                ", which kk:t400-ctor-functional's readings each state, no sentence of it written"
+            } else {
+                ""
+            }
+        ),
+    })
+}
+
 /// The unit-law form not decided ([`UndecidedForm::UnitLawUnread`]): a theory that carries an
 /// unhooked `unit{}(..)`, lies in neither of `unit_law::UnitFragment`'s fragments, and in which
 /// `unit_law_no_model` finds no meeting.
@@ -1604,10 +1644,16 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Option<FalseSent
 /// point: a hand-written negation of the law stays in the theory, and the text has no model by
 /// (3)'s principle), so the text's model is not established. An unhooked `unit{}(..)` in no
 /// law's shape, or naming a symbol declared nowhere, is outside the fragments too: what it states
-/// is open ((2)), and nothing establishes the model either.
+/// is open ((2)), and nothing establishes the model either. A parametric variant of the
+/// erratum's form that leaves the theory no model by kk:t833-erratum-parametric-variant's steps
+/// decides it false too ([`unit_law_variant_sentences`]); one it does not decide (no element to
+/// start from, a pattern using a sort variable, an alias head, (4)(b)'s variant) stands at the
+/// silence the fragments do not read, and the law is found here.
 fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
     let outside = unit_law::unit_law_fragment(definition, module).err()?;
-    if unit_law::unit_law_no_model(definition, module).is_some() {
+    if unit_law::unit_law_no_model(definition, module).is_some()
+        || unit_law::variant_no_model(definition, module).is_some()
+    {
         return None;
     }
     let laws = unit_law::unit_laws(definition, module)

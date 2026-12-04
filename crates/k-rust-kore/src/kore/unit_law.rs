@@ -43,6 +43,11 @@
 //!
 //! Where the check finds no meeting, [`unit_law_fragment`] says whether the theory lies in a
 //! fragment where that absence shows a model ([`UnitFragment`]); outside both, nothing is known.
+//!
+//! The check reads no sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]. Such a
+//! sentence, kk:t100-ctor-unit [ruling.kore] (4)'s form written with sort parameters, is read
+//! apart, by kk:t833-erratum-parametric-variant's steps alone ([`variant_no_model`]), and its no
+//! model is named by that entry.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -486,6 +491,167 @@ fn meeting<'a>(
         Some(NoModelCase::OneWayValued { first, second })
     } else {
         None
+    }
+}
+
+/// The entry that rules a sentence of kk:t100-ctor-unit [ruling.kore] (4)'s erratum form but for
+/// sort parameters its pattern does not use, the id of a no model such a sentence gives beside
+/// the unit law ([`variant_no_model`]).
+pub const PARAMETRIC_VARIANT_ENTRY: &str = "kk:t833-erratum-parametric-variant";
+
+/// Which fact a parametric variant states, and the element its no model starts from
+/// (kk:t833-erratum-parametric-variant (5)); `c` is the law's symbol, `e` its unit, `S` their
+/// sort.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum VariantCase<'a> {
+    /// (4)(a)'s variant: `c` apart from `other`, a symbol of `S` some application of which has
+    /// an element `y`. For an element `e1` of `e()`, `c(y, e1)` holds `y` (the right unit law),
+    /// so `c(X0, X1)` at `X0 = y`, `X1 = e1` shares `y` with that application of `other`, against
+    /// the sentence.
+    Apart { other: &'a str },
+}
+
+/// A parametric variant of kk:t100-ctor-unit [ruling.kore] (4)'s form that, read as the fact it
+/// states (kk:t833-erratum-parametric-variant (2), (3)), leaves the theory no model beside the
+/// unit law (its (5)).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VariantNoModel<'a> {
+    pub law: UnitLaw<'a>,
+    pub case: VariantCase<'a>,
+    /// Whether the element the steps start from is only kk:t400-ctor-functional's: `other` is a
+    /// symbol its reader's test selects whose one-value sentence is not written. That existence
+    /// is the at-least part both of t400's readings share, so it rests on no reading, and the
+    /// no model names t400 beside t833 ([`VariantNoModel::ingredient`]), as
+    /// [`UnitNoModel::value_count_element`] does beside t100.
+    pub value_count_element: bool,
+}
+
+impl VariantNoModel<'_> {
+    /// The entry named beside [`PARAMETRIC_VARIANT_ENTRY`] in the no model's set:
+    /// kk:t400-ctor-functional where the element is only its existence's, else none.
+    #[must_use]
+    pub const fn ingredient(&self) -> Option<&'static str> {
+        if self.value_count_element {
+            Some(VALUE_COUNT_ENTRY)
+        } else {
+            None
+        }
+    }
+}
+
+impl fmt::Display for VariantNoModel<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let UnitLaw { symbol, unit, .. } = self.law;
+        match self.case {
+            VariantCase::Apart { other } => write!(
+                formatter,
+                "an axiom whose sort parameters its pattern does not use states {symbol} apart \
+                 from {other}, beside the unit law of {symbol} with {unit}"
+            ),
+        }
+    }
+}
+
+/// The first parametric variant of the theory of `module` (in sentence order) that leaves it no
+/// model beside a unit law, by kk:t833-erratum-parametric-variant's steps alone; `None` where
+/// none does, which says nothing of whether the theory has a model.
+///
+/// A variant is a sentence at [`Silence::UNIT_NO_CONFUSION_UNDER_SORT_PARAMETERS`]: kk:t100-ctor-
+/// unit [ruling.kore] (4)'s form written with sort parameters. Such a sentence states its pattern
+/// and stays in the theory as that fact (t833 (2), (3)), and beside the unit law that fact leaves
+/// the theory no model where the steps of (5) have an element to start from, and not otherwise.
+/// This reads exactly what t833 rules, and nothing it leaves open:
+///
+/// - the pattern uses no sort variable (t833 (5): a variant whose pattern uses its sort variable
+///   is not ruled);
+/// - the variant is (4)(a)'s, `\not(\and(c(..), d(..)))` in either order, `c` a unit law's symbol
+///   ([`unit_laws`]) and `d` a symbol of its sort declared once without sort parameters. The
+///   form's heads are taken as written: t833 (6) reads the sentence with each alias application
+///   expanded, and no expansion is computed here, so a head that names no symbol declaration (an
+///   alias) leaves the sentence unread;
+/// - the element: an element of some application of `d`. Where `d` is `e`, `e()` has one by the
+///   law itself (every element `a` of `S` is in `c(a, e())`, and carriers are not empty,
+///   introduction-to-matching-logic.tex:704-707); where `d` is `c`, so has `c(a, e())`, `{a}`;
+///   neither names an entry beside t833. Otherwise `d` has one where its one-value sentence is
+///   written, and where kk:t400-ctor-functional's reader's test selects it, its existence, named
+///   beside t833 ([`VariantNoModel::value_count_element`]). Where nothing gives one, the variant
+///   and the law may hold together, and nothing is found.
+///
+/// A theory that holds an overload family is not read, as in [`unit_law_no_model`].
+#[must_use]
+pub fn variant_no_model<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Option<VariantNoModel<'a>> {
+    let modules = closure(definition, module);
+    let declarations = declared(&modules);
+    let laws = unit_laws_of(&declarations);
+    if laws.is_empty() || holds_overload(&modules) {
+        return None;
+    }
+    let index = Declarations::indexed(definition);
+    let pairs: Vec<(&str, &str)> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| apart_variant(&index, sentence))
+        .collect();
+    if pairs.is_empty() {
+        return None;
+    }
+    let written = stated_facts(definition, module);
+    [false, true].into_iter().find_map(|value_count_existence| {
+        let facts = Facts {
+            written: &written,
+            declarations: &declarations,
+            constructor_facts: false,
+            one_value_reading: false,
+            value_count_existence,
+        };
+        pairs.iter().find_map(|&(first, second)| {
+            [(first, second), (second, first)]
+                .into_iter()
+                .find_map(|(c, other)| {
+                    let law = laws.iter().find(|law| law.symbol == c)?;
+                    let declaration = declarations.get(other)?;
+                    let element = other == law.unit || other == law.symbol || facts.valued(other);
+                    (declaration.result_sort == law.sort && element).then(|| VariantNoModel {
+                        law: law.clone(),
+                        case: VariantCase::Apart { other },
+                        // A variant whose element is the law's or a written sentence's is found
+                        // in the first pass, so one this pass finds uses t400's.
+                        value_count_element: value_count_existence,
+                    })
+                })
+        })
+    })
+}
+
+/// The two heads of `sentence`, in the order written, where it is a parametric variant of
+/// kk:t100-ctor-unit [ruling.kore] (4)(a)'s form ([`passed_silence`]) whose pattern uses no sort
+/// variable.
+fn apart_variant<'s>(
+    index: &Declarations<'_>,
+    sentence: &'s Sentence,
+) -> Option<(&'s str, &'s str)> {
+    passed_silence(index, sentence)?;
+    let Sentence::Axiom { pattern, .. } = sentence else {
+        return None;
+    };
+    if !pattern.sort_variables().is_empty() {
+        return None;
+    }
+    let Pattern::Not { argument, .. } = pattern.as_ref() else {
+        return None;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return None;
+    };
+    match arguments.as_slice() {
+        [
+            Pattern::Application { symbol: first, .. },
+            Pattern::Application { symbol: second, .. },
+        ] => Some((first.name.as_str(), second.name.as_str())),
+        _ => None,
     }
 }
 
