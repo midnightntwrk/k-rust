@@ -1874,8 +1874,9 @@ fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
 }
 
 /// The measurement a8 decides the forms' application from: every case of the catalogue whose text
-/// holds a sentence the detector finds, with the forms found, the answers of both modes without
-/// the refusal, and the end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
+/// holds a sentence the detector finds, with the forms found, the entries the sentences decided
+/// false name (with their ingredients), the answers of both modes without the refusal, and the
+/// end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_sentences_over_the_catalogue() {
@@ -1894,9 +1895,10 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
     }
     documents.sort();
     let mut rows = vec![
-        "| case | forms found | default (unrefused) | strict (unrefused) | end.toml end |"
+        "| case | forms found | decided no model | default (unrefused) | strict (unrefused) | \
+         end.toml end |"
             .to_owned(),
-        "|---|---|---|---|---|".to_owned(),
+        "|---|---|---|---|---|---|".to_owned(),
     ];
     let mut scanned = 0;
     for document in &documents {
@@ -1938,9 +1940,17 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
             .unwrap()
             .display()
             .to_string();
+        // The entries the sentences decided false name, with their ingredients: the whole-text
+        // answer's set, which the unrefused columns leave out.
+        let decided = read_sentences(&parsed, &module, &loaded).no_model_entries();
         rows.push(format!(
-            "| {case} | {} | {} | {} | {end} |",
+            "| {case} | {} | {} | {} | {} | {end} |",
             forms.join(", "),
+            if decided.is_empty() {
+                "-".to_owned()
+            } else {
+                format!("{decided:?}")
+            },
             answer(ReadingModeArg::Default),
             answer(ReadingModeArg::Strict),
         ));
