@@ -8763,3 +8763,13 @@ misunderstanding = "CONVLAW: the criterion of kk:t396-ctor-attribute-alone's con
   file = "kore.k"
   find = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)'''
   replace = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t406-wie-conv-laws-unread"
+misunderstanding = "C5006: the whole-text check of written equalities reads the written sentences only, as if assoc{}(), comm{}() and idem{}() on a symbol added no sentence the written ones could meet. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on each attribute alone adds its law at c : S, S -> S as a sentence of the theory, whatever axioms the text writes, and a sentence of the theory meets the written ones whether written or not. The edit makes rule [t406-wie-conv-laws] give .Set, so neither the laws nor their instances are read: no no model is named by t406 there and no law is left open. Killer: native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel (comm{}() at c with no commutativity axiom written, c one way and a, b apart written, a, b and every c-term one-valued; end nomodel(t406)): the head answers nomodel {t406} through the instance c(a, b) = c(b, a); taken, the run answers the value done({b}) of main 1d04e55f83, a wrong value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
+    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
+  replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
+    => .Set'''

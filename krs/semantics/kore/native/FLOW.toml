@@ -2072,8 +2072,10 @@ reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncov
 # a8-wholetext-ticket). Which pair or sentence the check leaves open is read from TICKETS.toml's prose
 # for the ticket, not traced (at c5004 and c5005 a and b are written apart by no sentence). Measured by krust
 # 75ce2b3a34 kcompile of kdkrustport 1b6b787522 (main 1d04e55f83's kore.k), krun, answer.ts --expect.
-# c5006-krustport-comm-attr-ctor-written-noconf-nomodel has no waiver: it answers the value done({b})
-# against its end nomodel(kk:t406-ctor-algebraic-attribute), a wrong value, left red on purpose.
+# c5006-krustport-comm-attr-ctor-written-noconf-nomodel has no waiver: it answered the value done({b})
+# against its end nomodel(kk:t406-ctor-algebraic-attribute) until C5006, where the whole-text check
+# reads t406 (5)'s convention laws beside the written sentences (kore.k rule [t406-wie-conv-laws])
+# and answers that end.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5001-krustport-written-comm-meets-noconf-nomodel/kore-k.toml"
