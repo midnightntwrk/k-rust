@@ -2245,8 +2245,14 @@ fn krun_at_kitem_matches_krun_at_the_concrete_sort() {
 
 /// A list of machine words, its sort hooked `LIST.List`, at an element symbol of argument sort
 /// `{element}` and a `get` of result sort `{got}`; `done` holds the count, the word `get` gives
-/// and the word a rule matched out of the list.
+/// and the word a rule matched out of the list. The concatenation's production carries
+/// `unit(.WL)`, which writes the sort's `unit{}()` key and the unit sentence.
 fn machine_word_list(element: &str, got: &str) -> String {
+    machine_word_list_with(element, got, "unit(.WL), ")
+}
+
+/// [`machine_word_list`] with `unit` written before the concatenation's `element(wItem)`.
+fn machine_word_list_with(element: &str, got: &str, unit: &str) -> String {
     format!(
         r#"
 module MAIN
@@ -2254,7 +2260,7 @@ module MAIN
   imports INT
   syntax MInt{{64}}
   syntax WL [hook(LIST.List)]
-  syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, unit(.WL), element(wItem)]
+  syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, {unit}element(wItem)]
   syntax WL ::= ".WL" [function, total, hook(LIST.unit), symbol(.WL)]
   syntax WL ::= wItem({element}) [function, total, hook(LIST.element), symbol(wItem)]
   syntax {got} ::= WL "[" Int "]" [function, hook(LIST.get), symbol(wGet)]
@@ -2331,6 +2337,81 @@ fn krun_runs_a_list_of_machine_words() {
                 line.starts_with("error: undecided text: ")
                     && line.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
                     && line.contains("Lbl'Unds'WL'Unds'{}(K:SortWL{}, Lbl'Stop'WL{}())")
+                    && line.ends_with("(hook-algebraic)")
+            }),
+        "{stderr}"
+    );
+}
+
+/// The lists of [`krun_runs_a_list_of_machine_words`] with `unit(.WL)` left off the
+/// concatenation's production: the sort's declaration carries no `unit{}()` key and the text no
+/// unit sentence. The text is valid, and the key states no sentence
+/// (kk:t794-collection-sort-keys): the definition loads, its unit the symbol hooked `LIST.unit`,
+/// and `krun` answers krust's unsupported case naming `KK-KRUST-L3-COLLECTION-UNIT` (k-rust-a8's
+/// ruling A(i), 2026-12-04), its status `1` as at krust's other unsupported texts, and never the
+/// load refusal "Malformed collection". The cause: the `KItem` element list differs from the one
+/// that runs there in the attribute alone. At the `MInt{64}` element list the text loads too, and
+/// no unit sentence is written, but the `assoc` attribute still writes the associativity sentence
+/// at a concatenation hooked `LIST.concat` at a sort that is no collection sort at which K's text
+/// states the hook (as there), a sentence krust does not decide: its refusal, the undecided
+/// text naming that sentence (`UNDECIDED_TEXT_EXIT`), stands over this ticket, as an undecided
+/// sentence stands over every other refusal (`execution::TextAnswer`).
+#[test]
+fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
+    let run = |element: &str| {
+        let (root, definition) = fixture();
+        fs::write(&definition, machine_word_list_with(element, element, "")).unwrap();
+        let compiled = root.join("compiled");
+        kcompile_for_krun(&definition, &["--main-module", "MAIN"], &compiled);
+        let program = root.join("go.main");
+        fs::write(&program, "go").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .arg(&program)
+            .args(["--sort", "Pgm"])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+
+    let (status, stdout, stderr) = run("KItem");
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        stdout.is_empty()
+            && !stderr.contains("Malformed collection")
+            && !stderr.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
+            && stderr.lines().any(|line| {
+                line.starts_with(
+                    "error: unsupported: the collection sort SortWL names its element and \
+                     concatenation and no unit{}() (its unit by the hook is Lbl'Stop'WL)",
+                ) && line.contains(k_rust::direct_answer::tickets::COLLECTION_UNIT)
+            }),
+        "{stderr}"
+    );
+
+    let (status, stdout, stderr) = run("MInt{64}");
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        stdout.is_empty()
+            && !stderr.contains("Malformed collection")
+            && stderr.lines().any(|line| {
+                line.starts_with("error: undecided text: ")
+                    && line.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
+                    && line.contains(
+                        "Lbl'Unds'WL'Unds'{}(Lbl'Unds'WL'Unds'{}(K1:SortWL{}, K2:SortWL{}), \
+                         K3:SortWL{})",
+                    )
                     && line.ends_with("(hook-algebraic)")
             }),
         "{stderr}"
