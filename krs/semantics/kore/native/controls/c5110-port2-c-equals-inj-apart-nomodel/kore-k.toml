@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5110-port2-c-equals-inj-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c5080-soundprobe-onto-one-inj-apart's without its no-junk sentence and with one equation in
+#   its place. Sorts A and T, the one symbol inj of the prelude's shape carrying sortInjection{}(), a1 of A
+#   and c of T, neither carrying an attribute, each stated to denote one element, and the subsort sentence
+#   of A < T with the attribute subsort{A, T}() written with inj. The equation, as kompile writes an
+#   equation of a constant: \implies(\and(\top, \top), \equals{T}(c(), \and{T}(inj{A,T}(a1()), \top))),
+#   with no attribute. A run sort S with go and done, each functional{}() with its one-value sentence, and
+#   one rewrite axiom go => done. The start is go.
+#   The theory has no model. c is declared by a symbol sentence of result T carrying none of the
+#   attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads, and is named by no
+#   symbol-overload{}() attribute; the written subsort sentence gives A < T, and T is not below A. The test
+#   reads the attributes and the sentences' kinds, not the equation ((4), (7)'s second bullet), so c stays
+#   in scope and the convention's sentence of t401 [ruling.kore] (6), \not{T}(\and{T}(c, inj{A,T}(Y0:A))),
+#   is in the theory (settled, kk:t401-inj-ctor-distinct (1)): no element is both c's and inj{A,T}'s at any
+#   element of A. The equation's premise holds at every valuation (\and of two \top), so the equation
+#   states that c() and inj{A,T}(a1()) denote the same set (introduction-to-matching-logic.tex:880-885).
+#   By a1's written one-value sentence a1() is one element of A, and the subsort sentence makes
+#   inj{A,T}(a1()) one element of T; so c's element is inj{A,T}'s at a1's element, which the convention's
+#   sentence denies. No model satisfies the text, under every reading of every entry: the argument reads
+#   written sentences and t401's settled convention only (the at-least part of a1's value is its written
+#   one-value sentence's, kept by every reading of kk:t400-ctor-functional; there is one sortInjection{}()
+#   symbol, so kk:t841-several-sort-injections (4) does not arise; every bearing entry is settled, so this
+#   holds under Strict too). t401 [ruling.kore] (7) is the case: a written axiom that equates a term of a
+#   symbol the test of (4) selects with an injection leaves the text no model, the convention's sentence
+#   staying in the theory, and its second bullet names the \implies form kompile writes among the forms
+#   that state what the bare shape states. The sentences at T name no symbol of the run; they bear on the
+#   end only by leaving the text no model, so the end is nomodel, named by kk:t401-inj-ctor-distinct
+#   alone, as at c5080 (KCore's ruling of 2026-12-04): its clause (7) states the contradiction, and the
+#   other ingredients are written sentences.
+#   Without the equation the end is {done}.
+#   What this control tells. It is c5080's no model reached through a written equation in place of a
+#   no-junk sentence. A reader that leaves c out of the convention's scope because an equation heads it,
+#   or that never sets the equation beside the convention's sentence, answers the run's value {done}
+#   where the end is nomodel: a wrong value (krust answered {done} here before WRITTENNOMODEL-5).
+
+[inputs]
+DEF = { "$file" = "c5110-port2-c-equals-inj-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5110-PORT2-C-EQUALS-INJ-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")))" } }]
