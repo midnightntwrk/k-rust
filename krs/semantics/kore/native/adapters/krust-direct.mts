@@ -44,9 +44,9 @@
 //                        cell built by the binding's nomodel term builder over those reasons and
 //                        printed by it (printKastNative). No Set is assembled here. Like every
 //                        answer it states the record's `readings` (below, "Readings"): a decided
-//                        no model may rest on a default reading the run took (c5101's, under
-//                        kk:t400-ctor-functional#one-value, where strict mode stops open), and an
-//                        answer without it would read as decided under no hypothesis.
+//                        no model may rest on a default reading the run took, where strict mode
+//                        stops open, and an answer without that reading would read as decided
+//                        under no hypothesis.
 //   could-not-apply(P)   {"end": "could-not-apply", "reason": "backend-refused: at P: ..",
 //                        "class": "backend-refused", "readings": [..]}, krust's record that it
 //                        cannot give the end under named readings (k_rust::direct_answer,

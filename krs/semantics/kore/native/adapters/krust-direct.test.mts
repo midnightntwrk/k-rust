@@ -227,13 +227,11 @@ describe("krust's could-not-apply record names its points under exactly one key"
 //               nomodel(S) built by the binding over those ids, with the record's `readings` (and
 //               `picks`, where it lists any), as every answer of the run states them (the
 //               adapter's header, "Readings").
-//               A decided no model may rest on a default reading the run took: in default mode
-//               c5101's run takes kk:t400-ctor-functional#one-value and its record is nomodel of
-//               kk:t401-inj-ctor-distinct and kk:t836-written-facts-no-denotation, where strict
-//               mode stops open at that point. An answer that dropped the reading would read as
-//               decided under no hypothesis, an end strict mode does not reach; so the record with
-//               readings is answered with them, and one without (the decided no model rests on
-//               none) with `readings: []`;
+//               A decided no model may rest on a default reading the run took, where strict mode
+//               stops open at that point; an answer that dropped the reading would read as decided
+//               under no hypothesis, an end strict mode does not reach. So a record with readings
+//               is answered with them, and one without (the decided no model rests on none) with
+//               `readings: []`;
 //   refused     a record `unsupported` with the ticket of the undecided sentence's form, answered
 //               answerUnsupported with that reason, the record's cause as `message`;
 //   refused, overridden by the run's decided no model (a ground total or equation-tie record
@@ -262,8 +260,11 @@ describe("the whole text's answer, carried by krust's record, is routed as the r
     expect(same(answer.cells.answer, nomodelCell([TOTAL]))).toBe(true);
   });
 
-  // c5101's default record (the shape of e1's krust-side pin; KRUST_DIRECT_TEST_RECORD stands in
-  // for it until the pin lands): the no model rests on the default reading the run took.
+  // A record whose no model rests on the default reading the run took, in the shape e1 states for
+  // c5101's default record (nomodel of t401 and t836 under kk:t400-ctor-functional#one-value, strict
+  // mode stopping open), pending e1's krust-side pin, which this test should read once it lands.
+  // It is a stated shape, not one observed: binding a9f8eb9fb8 answers c5101 nomodel of t400, t401
+  // and t836 with no readings in both modes (a no model under each of t400's readings).
   test("noModel resting on a default reading: nomodel of the record's entries, with its readings", () => {
     const INJ = "kk:t401-inj-ctor-distinct";
     const NO_DENOTATION = "kk:t836-written-facts-no-denotation";
