@@ -1436,7 +1436,7 @@ fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
 /// symbols that carry `constructor{}()` at it) takes an argument at such a sort, has no finite
 /// term: under the no junk kk:t396-ctor-attribute-alone's default `constructors-unless-equated`
 /// states beside kk:t710-ctor-terms-finite's default `generated` its carrier is empty, and no
-/// carrier is (kk:t192-sort-no-constructor (1)). So a default run answers
+/// carrier is (introduction-to-matching-logic.tex:704-707). So a default run answers
 /// `nomodel("kk:t710-ctor-terms-finite")` before the search, recording both defaults, and a strict
 /// run stops at the two points, recording neither: c2198 (`s(T) : T` alone), c171 and c173 (`c`
 /// of `(S, S)` with a unit law, whose fragment's model is one of t710's `one-step` only) and c4882
@@ -1789,10 +1789,11 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
 /// (kk:t100-ctor-unit [ruling.kore] (2)); where the no-model check finds nothing and the theory
 /// lies outside the fragments, or its run may meet the law, it gives no finals in either mode,
 /// naming the cause it can tell: c99 (`plus(x, x)` is in normal form and applies `plus`; kore.k's
-/// KK-WAVE0-L3-UNSTATED), c103 and c107 (a sentence at kk:t100's sort-parameter silence;
-/// KK-ERRATUM-PARAMETRIC) and c104 and c108 (a unit declared nowhere; KK-UNIT-UNDECLARED). The
+/// KK-WAVE0-L3-UNSTATED) and c104 and c108 (a unit declared nowhere; KK-UNIT-UNDECLARED). The
 /// contrasts answer finals: c100, the same sentences without the attribute, and c900, whose
-/// `unit{}(..)` is a hooked list's.
+/// `unit{}(..)` is a hooked list's. c103 and c107, kk:t100 (4)'s sentences under `axiom{R}`, are
+/// decided by kk:t833-erratum-parametric-variant
+/// ([`a_parametric_unit_variant_answers_its_no_model`]).
 #[test]
 fn a_theory_with_an_unread_unit_law_answers_no_finals() {
     for (control, names) in [
@@ -1800,9 +1801,7 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
             "c99-kerr-t100-unit-unruled",
             "normal form still applies Lblplus",
         ),
-        ("c103-kerr-t100-parametric", "KK-ERRATUM-PARAMETRIC"),
         ("c104-kerr-unit-undeclared", "KK-UNIT-UNDECLARED"),
-        ("c107-kerr-t100-a-parametric", "KK-ERRATUM-PARAMETRIC"),
         ("c108-kerr-unit-undeclared-step", "KK-UNIT-UNDECLARED"),
     ] {
         let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
@@ -1834,6 +1833,48 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
             record.answer
         );
     }
+}
+
+/// c107: kk:t100-ctor-unit [ruling.kore] (4)(a)'s sentence at `plus` and `x` written `axiom{R}`,
+/// `R` unused, is no erratum and states `plus` apart from `x` (kk:t833-erratum-parametric-variant
+/// (2), (3)); `x`'s one-value sentence gives an element `x1`, and `plus(x1, e)` is `{x1}` for an
+/// element `e` of `.E`, so the text has no model by t833 (5): `nomodel` of t833 alone (end.toml),
+/// in both modes, recording no reading. c103: (4)(b)'s sentence at `plus` written `axiom{R}`
+/// states `plus` one way; `x1`, an element of `x`, is no element of `.E` (written apart), and
+/// `plus(x1, e)` and `plus(e, x1)` are `{x1}`, so the sentence puts `x1` within `plus` at the empty
+/// set: `nomodel` of t833 alone too. Both printed finals before the unit-law form not decided,
+/// and were refused from then until t833's steps were read. The cause: c98, the same text without
+/// the sentence, meets the unit law nowhere.
+#[test]
+fn a_parametric_unit_variant_answers_its_no_model() {
+    for control in ["c103-kerr-t100-parametric", "c107-kerr-t100-a-parametric"] {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::NoModel { entries, .. } => assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t833-erratum-parametric-variant"]),
+                    "{control} {mode:?}"
+                ),
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{control} {mode:?}: {:?}",
+                record.readings
+            );
+        }
+    }
+    let document = catalogue().join("native/controls/c98-kerr-t100-unit-step/kore-k.toml");
+    let (text, start, module) = case_inputs(&document);
+    let record = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert!(
+        !matches!(record.answer, DirectAnswer::NoModel { .. }),
+        "c98: {:?}",
+        record.answer
+    );
 }
 
 /// c706's text writes `a` and `b` apart and `c` one way (form F3), so `c(b)` shares no element
