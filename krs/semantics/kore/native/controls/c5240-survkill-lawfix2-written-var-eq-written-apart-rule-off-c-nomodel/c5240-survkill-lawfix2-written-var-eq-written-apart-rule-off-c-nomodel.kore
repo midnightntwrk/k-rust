@@ -1,0 +1,25 @@
+[]
+module C5240-SURVKILL-LAWFIX2-WRITTEN-VAR-EQ-WRITTEN-APART-RULE-OFF-C-NOMODEL
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  // c carries constructor{}() and no unit{}(): its unit law is written below, c on the right side
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // c written apart from a
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(Y0:SortS{}, Y1:SortS{}), Lbla{}())) []
+  // the right unit law of c with e, written with no attribute, the variable on the left side
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  // r: check(a) => found; its left side is the start itself, so no step reads a fact of c
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []

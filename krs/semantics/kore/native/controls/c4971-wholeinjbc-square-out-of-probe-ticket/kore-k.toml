@@ -25,8 +25,12 @@
 #   Y0 = inj(-1) puts inj(1)'s element into sqExp applied to \and(inj(1), inj(-1)), the empty set, which
 #   is empty. Every written axiom holds at every valuation whether or not the run reaches it (k-rust-a8's
 #   ruling 2 of 2026-12-04), and a theory with no model has no final configuration in any model
-#   (kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start:
-#   nomodel(kk:t836-written-facts-no-denotation).
+#   (kk:t340-hook-eq-values [ruling] (6)), so the end is no model whatever the start.
+#   The ids, by rank, as at c4895 (t836's naming line, KCore with k-rust-a8, 2026-12-05): the route needs
+#   no reading, so it is the one top rank, and it takes the apartness of inj(1) and inj(-1) from
+#   kk:t399-inj-coherence-convention's one-to-one inj and kk:t405-hook-attribute's two domain values
+#   apart, neither written, so both are named beside t836: nomodel {kk:t399-inj-coherence-convention,
+#   kk:t405-hook-attribute, kk:t836-written-facts-no-denotation}, in both modes.
 #   No open point bears: c4895's argument, unchanged (the injectivity is written, kk:t493-injective-
 #   attribute-alone adds nothing; kk:t330-ovl-fun-ctor's readings cannot remove a written sentence).
 #   What kore.k answers. The whole-text check (kore.k section 5, WHOLEINJ-BC) probes the overload axiom
@@ -47,4 +51,4 @@ MODULE = "C4971-WHOLEINJBC-SQUARE-OUT-OF-PROBE-TICKET"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t399-inj-coherence-convention\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t405-hook-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]

@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5240-survkill-lawfix2-written-var-eq-written-apart-rule-off-c-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5240-survkill-lawfix2-written-var-eq-written-apart-rule-off-c-nomodel.kore):
+#   native/controls/c5192-lawfix2-written-var-eq-written-apart-nomodel's with its one rewrite axiom r written
+#   check(a()) => found (:24) in place of check(c(a, e())) => found. Sorts S and P; at S the constants e
+#   and a, each with constructor{}() and functional{}() (:5, :6), and c : S, S -> S with constructor{}()
+#   and functional{}() (:8); at P check : S -> P and the constant found, each with constructor{}() and
+#   functional{}() (:9, :10); one-value sentences of e, a, every c-term, every check-term and found
+#   (:12-:16); found written apart from every check-term (:18); c written apart from a (:20); the right
+#   unit law of c with e written as an axiom with no attribute, the variable on the left side,
+#   K = c(K, e()) (:22). The start is check(a).
+#   The no model, as at c5192: r takes no part in it. a has an element u (the at-least part of :13, kept by
+#   every reading of kk:t400-ctor-functional) and e an element z (:12). :22 holds at every valuation, and
+#   an equality holds exactly where its sides denote one set (introduction-to-matching-logic.tex:880-885):
+#   at K := u, c(u, z) is the set {u}, so u is both a c-term's element and a's, which :20 denies at
+#   Y0 := u, Y1 := z. Every sentence used is written, so no interpretation satisfies the text under any
+#   reading of any entry, whatever the start and whatever the rewrite axioms: the end is nomodel, in strict
+#   and default mode alike.
+#   The ids, by rank. The route needs no reading, so it is the one top rank, and t396's default, which also
+#   puts c apart from a (c heads no equation's left side), is a route of lower rank and is not named. Written
+#   facts making two terms, c(a(), e()) at the valuation and a(), one set while a written sentence says they
+#   share no element is kk:t836-written-facts-no-denotation's clause (f): nomodel
+#   {kk:t836-written-facts-no-denotation}.
+#   What this probes. The whole-text check of kore.k section 5b (LAWFIX2) at a written apart sentence, rule
+#   [lawfix2-written-var-eq-apart], where no step reads a fact of c. At c5192 the mutation
+#   lawfix2-written-var-eq-apart-dropped (the rule answering no id) left the no model undecided and the
+#   matcher, reading the written apart fact of c against a() at r's left side, withheld it as tied by the
+#   written equation (KK-APART-TIED-BY-EQUATION, a ticket, so no kill). Here r's left side is the start
+#   itself, check(a()), so the step reads no apartness and no one way of c: without the rule no whole-text
+#   check decides the no model and r applies, so the mutant's run reaches found's finals, and rule
+#   [a8-wholetext-ticket] replaces that value end by the whole-text form's ticket
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED (the written law K = c(K, e()) is an undecided form): measured (SURVKILL,
+#   2026-12-05; kink-flow 0e2b4add35 run --only lawfix2-written-var-eq-apart-dropped --full --program c5240,
+#   KRUST_GATE_Z3=system, nice 19): the head holds this end, the mutant answers that ticket, so no kill.
+
+[inputs]
+DEF = { "$file" = "c5240-survkill-lawfix2-written-var-eq-written-apart-rule-off-c-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5240-SURVKILL-LAWFIX2-WRITTEN-VAR-EQ-WRITTEN-APART-RULE-OFF-C-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

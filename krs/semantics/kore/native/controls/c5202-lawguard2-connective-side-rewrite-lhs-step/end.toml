@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c5202-lawguard2-connective-side-rewrite-lhs-step
+# (README.md, "Controls"; LAWGUARD2, k-rust-a8's ruling of 2026-12-04 on the closure of the ties, item 4:
+# a connective side, the matcher's apart verdict of t396's default at the other side's head).
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5202-LAWGUARD2-CONNECTIVE-SIDE-REWRITE-LHS-STEP"
+argument = '''
+The text (a bare :N is a line of c5202-lawguard2-connective-side-rewrite-lhs-step.kore): sorts S and P;
+at S the constants a, b and c, each with constructor{}() and functional{}() (:5-:7); at P check : S -> P
+and the constant found, likewise (:8, :9); one-value sentences of each symbol (:11-:15); found written
+apart from every check-term (:17); the equation with no attribute \or(a(), b()) = c() (:19); one
+rewrite axiom r, check(a()) => found (:21). The start is check(c()).
+The written equation holds at every valuation (introduction-to-matching-logic.tex:880-885): the union
+of a()'s and b()'s sets is c()'s set, one element, so c's element is a's or b's.
+Every reading of kk:t396-ctor-attribute-alone states c apart from a and from b: the left side is a
+connective, which heads nothing, so the default constructors-unless-equated withholds no fact; the
+pairwise criterion of stated-laws-only reads sides each headed by a constructor or a variable, which
+the \or is not, so it speaks of no pair; no-confusion and constructors-for-sort state it whatever
+sentences stand. So under every reading the theory has no model, whatever the start.
+The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+end). Every route needs a reading of t396, the supplier of the apart facts, and every reading states
+them; no route reaches an end with no reading. The facts and the written equation are a written tie of
+apart values, which kk:t836-written-facts-no-denotation (f) names. So the ids are {t396, t836} under
+every reading: the end is nomodel{t396, t836}, the strict end and the default end alike.
+What this probes. kore.k's matcher at r's left side meets a() against the start's c() and asks apartAt,
+which rule [t396-apart] decides apart (noWhy); LAWGUARD reads no item from a connective side.
+LAWGUARD2's rule [lawguard2-connective-side] reads the \or as any element, so c is tied with every head
+(tiedVar(c)), the verdict is withheld and kore.k answers KK-APART-TIED-BY-EQUATION, a precision gap
+(FLOW.toml waiver). Without it the start is final: the start's finals {check(c())}, a value where the
+end is no model.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
