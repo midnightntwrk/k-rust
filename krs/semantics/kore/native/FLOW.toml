@@ -3393,5 +3393,5 @@ check = "expectation"
 program = "native/controls/c5307-pairprobe-member-self-requires-equals/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
-ticket = "KK-OVL-MEMBER-SELF-UNREAD"
+ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => fin, against the start check(p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k judges the requires by sameTerms, so by match, whose same-head rule finds no one way of the member p, and answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED (no split at a requires). Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
