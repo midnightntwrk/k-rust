@@ -6206,24 +6206,24 @@ module KORE-NATIVE
   // no constructor{}(), a family by attributes alone with no member at L's and R's meet, nothing
   // written of them) T the elements z, a and c1, c2, .., c(z) = c1, c(c_n) = c_n+1, c(a) = a, Q, L and
   // R the constant a, keeps every written sentence, t396's facts, the no junk and generated, and has
-  // y = a. So such a member keeps S clean only where
-  //   - it is written apart from every symbol of S carrying constructor{}() (cycWrittenApart) and from
-  //     every other generator (cycOthersApart: no sort below S, every other member of result S
-  //     written apart), the written facts cycWrittenFree reads at a member carrying constructor{}(),
-  //     its one way aside (a member with no constructor{}() is on no cycle's path: cycFam reads only
-  //     symbols carrying it); or
-  //   - t407's overload-equal is the pick at its family (ovlFamClosed: every member read, the family
-  //     closed under meets), under the guards rule [t407-overload-equal-outside] reads (ovlOutside: no
-  //     equation headed, no function in the family): it states the member's terms at uncovered
-  //     arguments apart from every constructor of S outside every family and from the injections into
-  //     S, and at covered ones they are a more specific member's terms, so down the finite family.
-  // Elsewhere S is not clean, the cycle reader decides nothing, and section 5b splits on the unstated
-  // fact. A family whose members are named by attributes alone is not read (ovlFamClosed false), as at
-  // c4927 and native/controls/c4923-ovlctrl-member-written-free-acyclic.
+  // y = a. So such a member keeps S clean only where it is written apart from every symbol of S
+  // carrying constructor{}() (cycWrittenApart) and from every other generator (cycOthersApart: no
+  // sort below S, every other member of result S written apart), the written facts cycWrittenFree
+  // reads at a member carrying constructor{}(), its one way aside (a member with no constructor{}()
+  // is on no cycle's path: cycFam reads only symbols carrying it). Acyclicity at a constructor outside
+  // every family needs only the first; asking the second too is sound and may leave S unclean where
+  // the first alone would keep it clean (not ruled). Elsewhere S is not clean, the cycle reader
+  // decides nothing, and section 5b splits on the unstated fact. t407's overload-equal at a family
+  // kore.k reads meet-closed (ovlFamClosed) would state the member apart from the outside
+  // constructors and the injections, but is not read here: in a read family the general member heads
+  // its overload axiom's left side, equated by it with a more specific member, so it is written apart
+  // from that member in no text with a model and leaves S unclean (cycMembersApart; in CYCWRIT2's
+  // probe px-closed, read, closed, no member apart from anything: the conditioned list). A family whose members are
+  // named by attributes alone is not read at all, as at c4927 and native/controls/c4923-ovlctrl-
+  // member-written-free-acyclic.
   rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
     => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)
-       andBool notBool ((cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
-                        orBool (ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool notBool equatedSym(G) in Fu andBool notBool ovlFnHead(G) in Di))
+       andBool notBool (cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
   rule cycWrittenFree(Fu, Di, In, At, Sy, G:KoreSymbolId, S:KoreSort)
     => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S)

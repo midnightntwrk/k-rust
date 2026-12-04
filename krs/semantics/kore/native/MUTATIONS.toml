@@ -2208,8 +2208,7 @@ misunderstanding = "kk:t710-ctor-terms-finite's acyclicity at a constructor c of
   file = "kore.k"
   find = '''  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
     => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)
-       andBool notBool ((cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
-                        orBool (ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool notBool equatedSym(G) in Fu andBool notBool ovlFnHead(G) in Di))'''
+       andBool notBool (cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))'''
   replace = '''  rule [t710-member-generator-apart]: cycMemberOpen(_:Facts, _:KoreSymbolId, _:KoreSort)
     => false'''
 
