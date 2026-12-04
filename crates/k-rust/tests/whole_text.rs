@@ -3620,6 +3620,47 @@ fn a_written_law_meeting_written_no_confusion_answers_its_ticket() {
     }
 }
 
+/// The written comm or assoc law at `c`, no constructor, with `c` one value and one way, beside
+/// `a` and `b` declared `constructor{}()` and written apart by no sentence (lane T406CONV-4, a8
+/// 2026-12-04). No sentence equates an `a`-term or a `b`-term with another term, and neither is
+/// an overload family's member, so `constructor{}()` states them apart under every reading of
+/// kk:t396-ctor-attribute-alone (its reason (4), "Where no sentence stands against it, it
+/// holds"; (11)): the meeting of [`a_written_law_meeting_written_no_confusion_answers_its_ticket`]
+/// holds, and the text has no model. So every answer that presumes one refuses in both modes,
+/// recording no reading, never the run's final `b` (on main before this lane the default answer
+/// was `Finals([b])`, a value against a no-model end; the unrefused strict run stops at
+/// functional-attribute-meaning with constructor-term-value-count, kept after the refusal). The
+/// cause: without the whole-text step the default run gives finals (`refuses_inputs`).
+#[test]
+fn constructors_apart_by_their_attribute_meet_a_written_law() {
+    for (law, written) in [
+        (ConventionLaw::Comm, WRITTEN_COMM),
+        (ConventionLaw::Assoc, WRITTEN_ASSOC),
+    ] {
+        let key = law.key();
+        let facts = format!("{written}\n{C_ONE_VALUE}\n{C_ONE_WAY}");
+        let inputs = convention_inputs("functional{}()", &facts);
+        let form = UndecidedForm::WrittenLawMeetsNoConfusion(law);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let refused = record(&inputs, mode);
+            assert!(refused.readings.is_empty(), "{key} {mode:?}: {refused:?}");
+        }
+        refuses_inputs(key, &inputs, form, tickets::UNREAD_CONVENTION_LAW);
+        assert_eq!(
+            law_forms(&inputs),
+            [UndecidedSentence {
+                form,
+                sentence: format!(
+                    "the written {key} law of c, met by no check with c written one way and a \
+                     and b apart by constructor{{}}() under every reading \
+                     (kk:t396-ctor-attribute-alone (4)), each written one value"
+                ),
+            }],
+            "{key}"
+        );
+    }
+}
+
 /// The contrasts of [`a_written_law_meeting_written_no_confusion_answers_its_ticket`], each a
 /// text with a model, which differs from a refused one in the cause alone.
 ///

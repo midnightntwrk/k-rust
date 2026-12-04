@@ -9,6 +9,7 @@ mod loader;
 mod lower;
 mod markdown;
 mod parser;
+mod sections;
 mod virtual_path;
 
 pub use ast::*;
@@ -25,5 +26,8 @@ pub use markdown::{
     ExtractedKCode, MarkdownError, MarkdownWarning, extract_fenced_k_code,
     extract_fenced_k_code_with_map,
 };
-pub use parser::{ParseError, parse};
+pub use parser::{ParseError, parse, parse_with_comments};
+pub use sections::{
+    MIN_RULE_DASHES, SectionHeader, SourceSections, git_blob_id, section_headers, source_sections,
+};
 pub use virtual_path::normalize_virtual_path;
