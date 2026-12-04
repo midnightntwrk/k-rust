@@ -21,8 +21,8 @@ t407's outside reading does not part p from g ([t407-overload-equal-outside] ask
 to carry constructor{}()), nor does a written sentence or t396 (p is a member): form A's partner test
 fails at g, :26 stays case (iv)'s, and the run answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under
 FLOW.toml's expectation waiver), never a value. The alternative, that test dropped (mutation
-wholeinj-a-partners-dropped), marks :26 consistent, and the run goes on to a value against the no
-model.
+wholeinj-a-partners-dropped), marks :26 consistent; the run then stops at the no-junk check's ticket
+KK-WHOLETEXT-NOJUNK-COUNT (measured, WHOLEINJ-A2), a ticket too, so this text does not kill it.
 '''
 
 [[end]]

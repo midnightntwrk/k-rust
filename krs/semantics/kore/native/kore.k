@@ -7857,7 +7857,8 @@ module KORE-NATIVE
   // native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel, P alone and Q alone, Q
   // apart from g, a symbol with no constructor{}() (so no reading parts P from it: the partner
   // test fails), and SortE's written no-junk sentence making every element a g-term, so P's terms
-  // and with E Q's are g-terms: no model; the head keeps the ticket. c4531 (c4980 with sumEE's
+  // and with E Q's are g-terms: no model; the head keeps the ticket, and the mutant stops at the
+  // no-junk check's ticket behind it, so the mutant survives (measured, WHOLEINJ-A2). c4531 (c4980 with sumEE's
   // injective{}() put back), c4534, c4535 and c4536 carry injective{}() on sumEE, which
   // [wholeinj-ovl-rhs-apart-injective] lets through under t493's default; dropped (mutation
   // wholeinj-a2-injective-refused), they stay (iv)'s.
