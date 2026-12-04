@@ -34300,6 +34300,74 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A sentence of a valid text that the load neither runs nor reads as a constraint is refused as
+/// unsupported at that sentence, never as an invalid axiom, in both reading modes: each native
+/// control's text is its base's with one such sentence more (c4931: `\exists Y. z \in Q(..)`;
+/// c4982: a bare `sumEI(a, v) = c`; c4983: `d = sumEI(a, v)` first of two; c4986: a no-junk
+/// `\or` with no attributes). The cause: the bases c4930 and c4980, which differ only in the
+/// sentence, load and answer in default mode.
+#[test]
+fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
+    for (name, sentence, form) in [
+        (
+            "c4931-wholeinjae-rhs-noconf-binder-nomodel",
+            15,
+            "an \\exists",
+        ),
+        (
+            "c4982-wholeinja-rhs-apart-partner-equated-nomodel",
+            19,
+            "an \\equals",
+        ),
+        (
+            "c4983-wholeinja-rhs-apart-partner-chain-nomodel",
+            21,
+            "an \\equals",
+        ),
+        (
+            "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel",
+            15,
+            "an \\or",
+        ),
+    ] {
+        let directory = native_control(name);
+        let module = name.to_uppercase();
+        for strict in [false, true] {
+            let mut args: Vec<std::ffi::OsString> = vec![
+                "kore-exec".into(),
+                directory.join(format!("{name}.kore")).into(),
+                "--module".into(),
+                module.clone().into(),
+                "--pattern".into(),
+                directory.join("start.kore").into(),
+            ];
+            if strict {
+                args.push("--strict-readings".into());
+            }
+            let args = args.iter().map(|arg| arg.as_os_str()).collect::<Vec<_>>();
+            let (status, stdout, stderr) = krust_command(&args);
+            assert_eq!(status, Some(1), "{name}, strict {strict}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && !stderr.contains("Invalid axiom")
+                    && stderr.starts_with(&format!(
+                        "error: could not select backend module: unsupported: the axiom at \
+                         sentence {sentence} of module {module}, {form}, "
+                    ))
+                    && stderr.contains("(ticket krust-theory-sentence-unread)"),
+                "{name}, strict {strict}: {stderr}"
+            );
+        }
+    }
+    for base in [
+        "c4930-wholeinjae-rhs-noconf-covered-value",
+        "c4980-wholeinja-rhs-apart-covered-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(base, false);
+        assert_eq!(status, Some(0), "{base}: {stdout}{stderr}");
+    }
+}
+
 /// A granted reading the definition's load contradicts (`total-attribute-meaning`'s default
 /// `at-least-one`, where the load read a `total{}()` alone as `states-nothing`) is refused before
 /// the run, the load's verdicts resting on its own reading, but the text's sentences are read by
