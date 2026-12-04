@@ -17231,7 +17231,13 @@ module KORE-NATIVE
   //     the ticket of readings whose ends this definition could not compare, and no fork compares
   //     ends now (every fork is of one reading); it stands where a total function has no rule
   //     otherwise: endsOf's [owise] (section 8), classesAt at no class (numReadings gives 0
-  //     always), needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends.
+  //     always), needsOf where anyNeeds held, evOfEnd beside keptEnd of no-model ends. It is also
+  //     the strict end of native/controls/c20-ends-undecided (k-rust-a8's ruling on KCore's
+  //     ENDCHECK rerun, 2026-12-05): t425's readings part its end only where b and c are two
+  //     elements, which no sentence states, and the strict end takes no policy pick. kore.k makes no
+  //     strict run that withholds a decided default (section 14, KDEFAULTS): its run there takes
+  //     t425's least-candidate pick, priority-attribute, and answers c20's [default_end] {b}, so no
+  //     rule here answers the ticket; the strict end is the text column, recorded in end.toml.
   //   KK-EQ-OPEN-SET-PARTIAL: only a lower bound on the open set is known: an open point named
   //     where it is met, without a fork (partialAnswer).
   syntax String ::= ticketEqS1()            [function, total, symbol(ticketEqS1)]
