@@ -1546,13 +1546,21 @@ labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-co
 # RANGE5: choice at a map binding one key gives that key, its range's lower bound term (kore.k section
 # 12 (d), rmChoiceBy). Alternative choice-range: t469-choice-key-or-range-choice-range-taken
 # (native/controls/c1413-range5-rangemap-keys-lists); rest: t469-choice-key-or-range-rest-taken (the same
-# control, MUTCOLL).
+# control, MUTCOLL). Lane CHOICENONINT: the matcher's apart of ch(M), M binding two or more keys,
+# against a value that is no Int (rmKey's rkNonInt), inj{S,T}(\dv{S}(L)), is choice-key's where S and
+# the range constructor's result sort R share a lower sort or R lies at or below S (rule
+# t716-choice-non-int-key-apart): under choice-range ch(M) is inj{R,T} of one of M's ranges, and at
+# Range < S, S hooked STRING.String, coherence makes it inj{S,T} of an element of S no sentence parts
+# from \dv{S}(L). Where no sort lies at or below both R and S the apart holds under every reading
+# (kk:t401-inj-ctor-distinct (2); rule t716-choice-non-int-apart, no label). Alternative choice-range
+# there: t469-choice-key-or-range-choice-range-taken-non-int
+# (native/controls/c5010-choicenonint-t716-range-below-string).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-choice-key-or-range"
 point = "choice-key-or-range"
 reading = "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-key"
-labels = ["KORE-NATIVE.t469-choice-key"]
+labels = ["KORE-NATIVE.t469-choice-key", "KORE-NATIVE.t716-choice-non-int-key-apart"]
 
 # RANGE5: choice(.RangeMap) has no value (kore.k section 12 (d), rmChoiceBy). Alternative
 # empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty);
