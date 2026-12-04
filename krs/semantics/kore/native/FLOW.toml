@@ -3529,22 +3529,6 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5320-probec-cycle-several-inj-unstated-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-CYCLE-INJ-UNPARTED"
-reason = "WRONG VALUE; PROBEC: c2094's text at an unhooked T with A < T written with inj and two sortInjection{}() symbols (t841: t401's convention silent), start check(Y, s(Y)). The no junk's generators include inj{A, T} (t396 (14)), and nothing parts s from inj(a), so s(inj(a)) = inj(a) is a model beside the shift: the default end is c2094's conditioned list (strict open on t400). kore.k's cycle reader takes s for a family constructor (cycSortClean asks nothing of the injections into T) and answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5321-probec-cycle-anywhere-ctor-inj-conditioned/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-CYCLE-INJ-UNPARTED"
-reason = "WRONG VALUE; PROBEC: c5320's text with one sortInjection{}() symbol and s carrying anywhere{}() beside constructor{}(), which t401's scope test leaves out, so nothing parts s from inj(a). The default end is c2094's conditioned list (strict open on t400); kore.k's cycle reader answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
