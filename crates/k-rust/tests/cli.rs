@@ -21546,7 +21546,7 @@ fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_seq
                 String::from_utf8(output.stdout).unwrap(),
                 String::from_utf8(output.stderr).unwrap(),
             ),
-            k_rust::direct_answer::tickets::UNDECIDED,
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
             "equation-argument-equated",
             expression,
         );
@@ -21653,7 +21653,7 @@ fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_o
             String::from_utf8(output.stdout).unwrap(),
             String::from_utf8(output.stderr).unwrap(),
         ),
-        k_rust::direct_answer::tickets::UNDECIDED,
+        k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
         "equation-argument-equated",
         "(b ; c) ; d",
     );
@@ -21700,7 +21700,7 @@ fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
                 String::from_utf8(output.stdout).unwrap(),
                 String::from_utf8(output.stderr).unwrap(),
             ),
-            k_rust::direct_answer::tickets::UNDECIDED,
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
             "equation-argument-equated",
             context,
         );
