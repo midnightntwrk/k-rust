@@ -14,9 +14,10 @@
 #   injective{}(). r1 check(X, X) => found of priority 40, r2 check(X, Z) => other. The start is
 #   check(Y, L(v, Y)), Y an element variable of T.
 #   The point. r2 matches the start at every valuation; r1 where y = L(v, y) (check one way, found and
-#   other apart from check's terms, under kk:t396-ctor-attribute-alone's default
-#   constructors-unless-equated: no members, heading no equation). L is a member, so t396 states no fact
-#   of it (rule [t396-members-left-out]; kk:t228-ctor-distinct (4)). The family is closed under meets
+#   other apart from check's terms, under every reading of kk:t396-ctor-attribute-alone: no members,
+#   heading no equation). L is a member, so no reading of t396 states its no confusion
+#   (kk:t396-ctor-attribute-alone [ruling.kore], on members; kk:t228-ctor-distinct (4); rule
+#   [t396-members-left-out]). The family is closed under meets
 #   on its sorts ((T, T) and (V, T) meet at (V, T), where L stands), so the policy meet-closed-family
 #   (registry row overload-uncovered-arguments) picks overload-equal: L(x) is apart from z, from
 #   inj{V,T}(v) and from Q's terms at uncovered arguments. But overload-equal "states nothing of one
@@ -25,9 +26,11 @@
 #   kk:t493-injective-attribute-alone; L has neither. So L's one way is no fact, and y = L(v, y) is
 #   excluded by none: T the elements z, i = inj(v), a and q, L(v, x) = a at every x, Q(i, x) = a by the
 #   overload axiom and Q = q elsewhere, keeps every written sentence, overload-equal's statements, and
-#   kk:t710-ctor-terms-finite's generated (a = L(v, z), q = Q(z, z), Q's terms among the family's as
-#   kompile's no-junk axiom lists the general production, [ruling.kore] (1)), and has y = a a solution;
-#   the free model has none. Under overload-equal-covered-only nothing more is stated, and the same holds.
+#   t396's no junk with kk:t710-ctor-terms-finite's generated (a = L(v, z), q = Q(z, z): the no junk
+#   counts members, Q among them, among T's generators, kk:t396-ctor-attribute-alone [ruling.kore], on
+#   members), and has y = a a solution; the free model has none. Under t396's stated-laws-only and
+#   no-confusion, which state no no junk, and under t710's one-step, the same model stands. Under
+#   overload-equal-covered-only nothing more is stated, and the same holds.
 #   The end's form. Whether the start meets \exists X. check(X, X) is a fact the decided theory does not
 #   state, of kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)); every other fact the
 #   step uses is written (one value of each symbol) or stated by t396 (check's one way, found and other
@@ -37,8 +40,8 @@
 #   The readings. Under kk:t407-overload-uncovered's distinct the members are apart at every argument,
 #   against the written overload axiom at covered ones (Q(inj(v), x) and L(v, x) one element with a
 #   value): no model. Under overload-equal, overload-equal-covered-only and as-written (here the overload
-#   axiom alone) the list. So the strict end is open on t407; it is open on t396 too, a reading of which
-#   that reaches members would give L's one way and leave {other}. The default end is the list.
+#   axiom alone) the list. So the strict end is open on t407. No reading of t396 or t710 parts it: none
+#   gives L's one way, and check's is stated under all. The default end is the list.
 #   What kore.k reaches. cycSortClean finds T unclean: L carries constructor{}(), is a member
 #   (t396Reaches false) and its no confusion is not written (cycWrittenFree false), so cycFam holds of
 #   no constructor of T, the cycle reader decides nothing, and section 5b splits on the unstated fact.
