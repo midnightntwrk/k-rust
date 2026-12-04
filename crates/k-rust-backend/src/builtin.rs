@@ -5785,9 +5785,11 @@ fn preferred_readings(first: Option<ReadingPairs>, second: ReadingPairs) -> Read
 ///
 /// An element one set holds and the other does not is compared with each element of the other,
 /// in both directions, so two one-element sets nested `n` levels deep would compare their
-/// innermost elements `2^n` times. A pair's answer is a function of the pair and the sort graph:
-/// nothing here takes a reading or depends on one, and the apartness walk restores the note it
-/// keeps of hookless literals (`Term::apart_reading_free`). So the answer of a pair whose
+/// innermost elements `2^n` times. A pair's answer is a function of the pair, the sort graph and
+/// the work's scope, which one comparison does not change: a reading the pair's comparison asks
+/// for (an overload member's decomposition, kk:t407-overload-uncovered) is recorded, or the
+/// strict stop opened, the first time it is compared, and the apartness walk restores the note
+/// it keeps of hookless literals (`Term::apart_reading_free`). So the answer of a pair whose
 /// comparison went through two sets is kept for the rest of the comparison, and sets nested `n`
 /// levels deep compare `2n` pairs of sets. The answer of a pair compared without going through
 /// sets is not kept: comparing it again costs no more than finding it, and two sets of many
@@ -5952,9 +5954,19 @@ impl PairFrame {
                     {
                         return PairStep::Answer((Some(false), ReadingPairs::default()));
                     }
+                    // Two applications of one free symbol are equal exactly when their arguments
+                    // are. For an overloaded production at uncovered arguments that is
+                    // `overload-equal`'s injectivity, decomposed only where its family's reading
+                    // separates (kk:t407-overload-uncovered), as `evaluate_equality_by_roots`
+                    // asks: a written form F3 decides it reading nothing, default mode records
+                    // the reading, a strict run stops at the row.
                     RootComparison::SameApplication(same)
                         if left_root.root() == FixedRoot::FreeConstructor =>
                     {
+                        if !crate::open_point::separates_overloaded(&left, &right) {
+                            self.undecided = true;
+                            continue;
+                        }
                         self.pending.extend(
                             same.pairs()
                                 .map(|(left, right)| (left.clone(), right.clone())),
@@ -11621,7 +11633,7 @@ mod tests {
                         Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
                     ),
                 };
-                if (got, recorded.0.clone(), recorded.1.clone()) != expected {
+                if (got, recorded.0.clone(), recorded.1) != expected {
                     mismatches.push(format!("{left} = {right} {mode:?}: {got:?} {recorded:?}"));
                 }
             }
@@ -11719,13 +11731,12 @@ mod tests {
 
     /// [`an_overload_member_equality_decomposes_on_its_injectivity_ground`] through the walk of
     /// operands holding hookless literals (`PairFrame::advance`), over
-    /// `tests/fixtures/overload-members-no-one-way-literals.kore` (domain values at `SortInt`).
-    /// Its `SameApplication` arm decomposes a free-constructor root asking nothing of its
-    /// injectivity, so `p("1", a)` against `p("2", b)` answers false outside every scope and in
-    /// strict mode, a value resting on no reading taken (OMCHECK, measured at main 6473de425b:
-    /// unscoped `Some(false)`; strict `Some(false)` beside the opened point).
+    /// `tests/fixtures/overload-members-no-one-way-literals.kore` (domain values at `SortInt`):
+    /// its `SameApplication` arm asks the member's injectivity ground before it decomposes, so
+    /// `p("1", a)` against `p("2", b)` is undecided outside every scope, false in default mode
+    /// recording `overload-equal`, and a strict stop. (OMCHECK found the arm decomposing reading
+    /// nothing: unscoped `Some(false)`, strict `Some(false)` beside the opened point.)
     #[test]
-    #[ignore = "wrong value: PairFrame decomposes an overload member reading nothing (unscoped false)"]
     fn an_overload_member_equality_over_hookless_literals_decomposes_on_its_injectivity_ground() {
         let literals = load_fixture(include_str!(
             "../tests/fixtures/overload-members-no-one-way-literals.kore"
