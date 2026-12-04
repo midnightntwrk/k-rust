@@ -11,8 +11,8 @@
 #   no-junk sentence at S, axiom{} \or{S}(go, e, \exists{S}(X0:F, d(X0)), \bottom{S}()) [constructor{}()].
 #   The start is go.
 #   The no-junk sentence states that every element of S is go's, e's or some d-term's (a disjunction
-#   denotes the union of what its disjuncts denote, introduction-to-matching-logic.tex:732-736,
-#   kk:t192-sort-no-constructor (3), settled). Both of c3985's models satisfy it: with F one element,
+#   denotes the union of what its disjuncts denote, introduction-to-matching-logic.tex:732-736).
+#   Both of c3985's models satisfy it: with F one element,
 #   S = {go, e, d(k)}; with F = {k, m} two, S = {go, e, d(k), d(m)}; in each every element of S is one of
 #   those terms'. So it decides neither whether k and m are one element nor anything else the step at
 #   d(k) reads, and the argument of c3985 holds unchanged: go steps to d(k), whether d(k) is d(m)'s
