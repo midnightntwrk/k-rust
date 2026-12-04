@@ -1707,6 +1707,15 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// variable side: its right side ranges over the members' terms, but the sentence only gives its
 /// head a value at each argument, the one the argument determines, and states no equality of two
 /// members' terms.
+///
+/// An equation of a head `uses` holds ([`right_side_use_heads`]) gives that head values and
+/// claims nothing of its right side proper, which is not read (KCore's ruling of 2026-12-04,
+/// OVLCLEAN-7). Every other sentence that applies such a head, anywhere in what it claims, below
+/// opaque symbols too (an opaque `h(X) = go(X)` passes its argument on), reaches the families
+/// the head's right sides reach, and makes them unclean: `f() = d()`, `f() = c()` relate `d()`'s
+/// value, a member's term, to `c()`. So does a use equation that applies its own head again
+/// beside its left side's root.
+#[allow(clippy::too_many_arguments)]
 fn overload_unclean_by(
     pattern: &kore::Pattern,
     attributes: &kore::Attributes,
@@ -1714,6 +1723,7 @@ fn overload_unclean_by(
     opaque: &dyn Fn(&str) -> bool,
     members_below: &dyn Fn(&kore::Sort) -> Vec<u32>,
     left_inverse: bool,
+    uses: &BTreeMap<Name, BTreeSet<u32>>,
     unclean: &mut BTreeSet<u32>,
 ) {
     if attributes.has(KoreAttribute::SymbolOverload)
@@ -1739,8 +1749,29 @@ fn overload_unclean_by(
     if !states_equality {
         return;
     }
-    claimed_applications(body, opaque, &mut |symbol| {
+    let own_head = match stated_equation(pattern) {
+        Some((kore::Pattern::Application { symbol, .. }, _))
+            if uses.contains_key(&Name::from(symbol.name.as_str())) =>
+        {
+            Some(symbol.name.as_str())
+        }
+        _ => None,
+    };
+    let skip_right = own_head.is_some();
+    claimed_applications(body, opaque, skip_right, &mut |symbol| {
         unclean.extend(member_family(symbol));
+    });
+    let mut own_roots = 0usize;
+    claimed_applications(body, &|_| false, skip_right, &mut |symbol| {
+        if Some(symbol) == own_head {
+            own_roots += 1;
+            if own_roots == 1 {
+                return;
+            }
+        }
+        if let Some(families) = uses.get(&Name::from(symbol)) {
+            unclean.extend(families.iter().copied());
+        }
     });
     if let Some((left, right)) = stated_equation(pattern) {
         let sides: &[&kore::Pattern] = if left_inverse {
@@ -1984,9 +2015,14 @@ fn premise_memberships<'p>(
 /// symbol injective in some reading, `X0 \in p(Y) -> f(X0) = c()` is `f(p(Y)) = c()`, which with
 /// `f` injective equates `p(Y)` with `c()` (and `p(1)` with `p(2)`); below an opaque one `X` is
 /// never reached.
+///
+/// With `skip_right` the equation's right side proper, the first conjunct of an `\and` there (or
+/// the whole side), is not read: a use ([`right_side_use_heads`]). Its ensures conjuncts, the
+/// `\and`'s others, are read whole as before.
 fn claimed_applications(
     body: &kore::Pattern,
     opaque: &dyn Fn(&str) -> bool,
+    skip_right: bool,
     visit: &mut dyn FnMut(&str),
 ) {
     fn whole<'p>(
@@ -2045,7 +2081,13 @@ fn claimed_applications(
                 body = &arguments[0];
             }
             kore::Pattern::Equals { left, right, .. } => {
-                whole(right, &bound, &mut read, opaque, visit);
+                if !skip_right {
+                    whole(right, &bound, &mut read, opaque, visit);
+                } else if let kore::Pattern::And { arguments, .. } = right.as_ref() {
+                    for conjunct in arguments.iter().skip(1) {
+                        whole(conjunct, &bound, &mut read, opaque, visit);
+                    }
+                }
                 whole(left, &bound, &mut read, opaque, visit);
                 return;
             }
@@ -2053,6 +2095,237 @@ fn claimed_applications(
                 whole(other, &bound, &mut read, opaque, visit);
                 return;
             }
+        }
+    }
+}
+
+/// The heads whose equations' right sides are uses, not claims (KCore's ruling of 2026-12-04,
+/// OVLCLEAN-7), each with the overload families its right sides reach, directly or through
+/// other such heads, transitively. A right side proper (its ensures conjuncts read as before)
+/// states no equality of two members' terms where every model of the other sentences can give
+/// its head the values the equations give, keeping the members' terms as they are: where the
+/// head's equations give it at most one value at each argument and nothing else gives it any.
+/// That holds of a head `h` where all of:
+/// - `eligible` holds of `h`: a declared function injective in no reading, so no equation of its
+///   terms equates its arguments, with no hook (a hook's value is one more equation of `h`,
+///   overlapping every written one), no algebraic or unit law (a convention's equations of `h`),
+///   and no equation of `h` carrying `anywhere{}()`;
+/// - every two of its equations clash at some argument: their arguments there are apart in
+///   every model, so no argument is an instance of both. Only written apartness counts here
+///   (`written_apart`, form F2), through symbols injective in every reading (`injective`): a
+///   clash that rests on a reading (kk:t396's constructors-unless-equated, kk:t407's
+///   overload-equal) leaves the right sides claims, which is sound and imprecise. A requires
+///   clause, an `[owise]` negation among them, is no clash;
+/// - each equation's own instances equate no two terms: its arguments (a variable that one
+///   premise membership `X \in P` binds read as `P`, as kompile writes the left side) are
+///   constructor patterns, variables, domain values and applications of symbols `injective`
+///   holds of, so two instances at one argument agree on the patterns' variables; and every
+///   variable of its right side proper is one of them. `d(f(X)) = p(X)` with `f` a function, or
+///   `d() = p(X)` with `X` free, stays a claim (kk:t407-overload-uncovered's self-injectivity).
+///
+/// The closure, (c) of the ruling, is the caller's: where a sentence that is no use reaches such
+/// a head, every family the head's right sides reach is read as that sentence reaches it
+/// ([`overload_unclean_by`]): `f() = d()`, `f() = c()` with `d() = p(one())` equates `p(one())`
+/// with `c()` through `d`.
+fn right_side_use_heads(
+    sentences: &[(&kore::Pattern, &kore::Attributes)],
+    eligible: &dyn Fn(&str) -> bool,
+    injective: &dyn Fn(&kore::Symbol) -> bool,
+    written_apart: &dyn Fn(&str, &str) -> bool,
+    member_family: &dyn Fn(&str) -> Option<u32>,
+) -> BTreeMap<Name, BTreeSet<u32>> {
+    /// An equation of an eligible head: its arguments, read through the premise's memberships,
+    /// whether its instances equate no two terms, and its right side proper.
+    struct Equation<'p> {
+        arguments: Vec<&'p kore::Pattern>,
+        one_instance: bool,
+        right: &'p kore::Pattern,
+    }
+    fn constructor_pattern<'p>(
+        pattern: &'p kore::Pattern,
+        injective: &dyn Fn(&kore::Symbol) -> bool,
+        variables: &mut BTreeSet<&'p kore::Variable>,
+    ) -> bool {
+        match pattern {
+            kore::Pattern::Variable(variable) => {
+                variables.insert(variable);
+                true
+            }
+            kore::Pattern::DomainValue { .. } => true,
+            kore::Pattern::Application { symbol, arguments } => {
+                injective(symbol)
+                    && arguments
+                        .iter()
+                        .all(|argument| constructor_pattern(argument, injective, variables))
+            }
+            _ => false,
+        }
+    }
+    fn clash(
+        left: &kore::Pattern,
+        right: &kore::Pattern,
+        injective: &dyn Fn(&kore::Symbol) -> bool,
+        written_apart: &dyn Fn(&str, &str) -> bool,
+    ) -> bool {
+        match (left, right) {
+            (
+                kore::Pattern::Application {
+                    symbol: left_symbol,
+                    arguments: left_arguments,
+                },
+                kore::Pattern::Application {
+                    symbol: right_symbol,
+                    arguments: right_arguments,
+                },
+            ) => {
+                if left_symbol.name != right_symbol.name {
+                    written_apart(&left_symbol.name, &right_symbol.name)
+                } else {
+                    left_symbol.sort_parameters == right_symbol.sort_parameters
+                        && injective(left_symbol)
+                        && left_arguments.len() == right_arguments.len()
+                        && left_arguments
+                            .iter()
+                            .zip(right_arguments)
+                            .any(|(left, right)| clash(left, right, injective, written_apart))
+                }
+            }
+            _ => false,
+        }
+    }
+    let mut groups = BTreeMap::<Name, Vec<Equation<'_>>>::new();
+    let mut disqualified = BTreeSet::<Name>::new();
+    for &(pattern, attributes) in sentences {
+        let Some((
+            kore::Pattern::Application {
+                symbol: head,
+                arguments,
+            },
+            right,
+        )) = stated_equation(pattern)
+        else {
+            continue;
+        };
+        let name = Name::from(head.name.as_str());
+        if !eligible(&head.name) {
+            continue;
+        }
+        if attributes.has(KoreAttribute::Anywhere) {
+            disqualified.insert(name);
+            continue;
+        }
+        let mut bound = Vec::new();
+        let mut body = pattern;
+        while let kore::Pattern::Forall { body: inner, .. } = body {
+            body = inner;
+        }
+        loop {
+            match body {
+                kore::Pattern::Implies { left, right, .. } => {
+                    premise_memberships(left, &mut bound);
+                    body = right.as_ref();
+                }
+                kore::Pattern::And { arguments, .. } if !arguments.is_empty() => {
+                    body = &arguments[0];
+                }
+                _ => break,
+            }
+        }
+        let mut variables = BTreeSet::new();
+        let mut one_instance = true;
+        let arguments = arguments
+            .iter()
+            .map(|argument| {
+                let read = match argument {
+                    kore::Pattern::Variable(variable) => {
+                        variables.insert(variable);
+                        let mut memberships = bound
+                            .iter()
+                            .filter(|(member, _)| *member == variable)
+                            .map(|(_, membership)| *membership);
+                        match (memberships.next(), memberships.next()) {
+                            (Some(membership), None) => membership,
+                            (None, None) => argument,
+                            _ => {
+                                one_instance = false;
+                                argument
+                            }
+                        }
+                    }
+                    _ => argument,
+                };
+                one_instance &= constructor_pattern(read, injective, &mut variables);
+                read
+            })
+            .collect::<Vec<_>>();
+        let right = match right {
+            kore::Pattern::And { arguments, .. } if !arguments.is_empty() => &arguments[0],
+            other => other,
+        };
+        k_rust_kore::kore::walk::for_each_post_order(right, |node| {
+            if let kore::Pattern::Variable(variable) = node {
+                one_instance &= variables.contains(variable);
+            }
+        });
+        groups.entry(name).or_default().push(Equation {
+            arguments,
+            one_instance,
+            right,
+        });
+    }
+    let qualified =
+        groups
+            .iter()
+            .filter(|(name, _)| !disqualified.contains(*name))
+            .filter(|(_, equations)| {
+                equations.iter().all(|equation| equation.one_instance)
+                    && equations.iter().enumerate().all(|(index, first)| {
+                        equations[index + 1..].iter().all(|second| {
+                            first.arguments.len() == second.arguments.len()
+                                && first.arguments.iter().zip(&second.arguments).any(
+                                    |(left, right)| clash(left, right, injective, written_apart),
+                                )
+                        })
+                    })
+            })
+            .map(|(name, _)| name.clone())
+            .collect::<BTreeSet<_>>();
+    let mut reach = BTreeMap::<Name, BTreeSet<u32>>::new();
+    let mut through = BTreeMap::<Name, BTreeSet<Name>>::new();
+    for name in &qualified {
+        let families = reach.entry(name.clone()).or_default();
+        let heads = through.entry(name.clone()).or_default();
+        for equation in &groups[name] {
+            k_rust_kore::kore::walk::for_each_post_order(equation.right, |node| {
+                if let kore::Pattern::Application { symbol, .. }
+                | kore::Pattern::AssociativeApplication { symbol, .. } = node
+                {
+                    families.extend(member_family(&symbol.name));
+                    let other = Name::from(symbol.name.as_str());
+                    if qualified.contains(&other) && other != *name {
+                        heads.insert(other);
+                    }
+                }
+            });
+        }
+    }
+    loop {
+        let mut grown = false;
+        for (name, heads) in &through {
+            let gained = heads
+                .iter()
+                .flat_map(|head| reach[head].iter().copied())
+                .filter(|family| !reach[name].contains(family))
+                .collect::<Vec<_>>();
+            if !gained.is_empty()
+                && let Some(families) = reach.get_mut(name)
+            {
+                grown = true;
+                families.extend(gained);
+            }
+        }
+        if !grown {
+            return reach;
         }
     }
 }
@@ -5596,6 +5869,11 @@ impl BackendDefinition {
             let kore::Pattern::Or { sort, .. } = body else {
                 return None;
             };
+            // TODO(OVLCLEAN-6, a8 2026-12-04: kept, a precision gap): a no-junk at a sort with
+            // a sort variable is counted incomplete without its generators being checked, so it
+            // makes unclean every family with a member at some sort (`members_below` of a
+            // variable). Checking the generators per instance of the parameter would keep a
+            // complete parametric no-junk from making any family unclean.
             let Some(closed) = closed_kore_sort(sort) else {
                 return Some(sort.clone());
             };
@@ -5652,6 +5930,32 @@ impl BackendDefinition {
                 });
             (hooked || generator_left_out || subsort_left_out).then(|| sort.clone())
         };
+        // The heads whose equations' right sides are uses (KCore's ruling of 2026-12-04,
+        // OVLCLEAN-7): declared functions injective in no reading, with no hook and no
+        // algebraic or unit law, whose equations clash pairwise by written apartness.
+        let functions = declared_with(KoreAttribute::Function);
+        let eligible = |name: &str| {
+            let key = Name::from(name);
+            opaque(name)
+                && functions.contains(&key)
+                && !unit_declared.contains(&key)
+                && symbols.get(&key).is_some_and(|symbol| {
+                    symbol.attributes.hook.is_none()
+                        && symbol.attributes.algebraic_axioms().is_empty()
+                })
+        };
+        let written_apart = |left: &str, right: &str| {
+            symbols
+                .get(&Name::from(left))
+                .is_some_and(|symbol| symbol.attributes.stated_facts().apart_from(right))
+        };
+        let uses = right_side_use_heads(
+            &clean_check,
+            &eligible,
+            &injective,
+            &written_apart,
+            &member_family,
+        );
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
             // A left inverse whose head no other sentence applies but its exact domain.
             let left_inverse = left_inverse_equation(pattern, &member_family, &injective)
@@ -5675,6 +5979,7 @@ impl BackendDefinition {
                 &opaque,
                 &members_below,
                 left_inverse,
+                &uses,
                 &mut unclean_families,
             );
         }
