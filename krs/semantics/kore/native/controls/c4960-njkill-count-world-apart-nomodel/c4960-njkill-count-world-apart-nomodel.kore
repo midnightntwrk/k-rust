@@ -1,0 +1,28 @@
+[]
+module C4960-NJKILL-COUNT-WORLD-APART-NOMODEL
+  sort SortS{} []
+  // a plain sort T, the sort of the no-junk sentence below, and a plain sort K of w's arguments
+  sort SortT{} []
+  sort SortK{} []
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of T's no-junk sentence, and k1, a constant of K; neither carries an attribute
+  symbol Lbla{}() : SortT{} []
+  symbol Lblk1{}() : SortK{} []
+  // w, a function of K into T hooked UNIFICATION.variables, a world hook (kk:t789-unification-world-results)
+  hooked-symbol Lblw{}(SortK{}) : SortT{} [function{}(), hook{}("UNIFICATION.variables")]
+  // go, d, a and k1 denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lblk1{}())) []
+  // w is one element at every argument, as kompile writes a functional symbol's axiom
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblw{}(K0:SortK{}))) []
+  // w and a are apart: no element of T is both a w-term and an a-term
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblw{}(K0:SortK{}), Lbla{}())) []
+  // every element of T is a's
+  axiom{} \or{SortT{}} (Lbla{}(), \bottom{SortT{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
