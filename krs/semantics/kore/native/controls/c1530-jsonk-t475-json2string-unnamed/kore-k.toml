@@ -57,9 +57,16 @@
 #   at-least-one the pair of models above parts the end. With t397 at stated-laws-only, moving t400 alone
 #   moves the end the same way: one-value states the one value, at-least-one does not. So each point moves
 #   the end at some assignment of the other (the open-set test of
-#   native/controls/c126-kdefaults-t397-functional-value), the end parts only where both take their
-#   non-default readings, and the strict end is open on kk:t397-functional-attribute-alone and
-#   kk:t400-ctor-functional. Under the registry's decided defaults, functional-axiom and one-value
+#   native/controls/c126-kdefaults-t397-functional-value), and the end parts only where both take their
+#   non-default readings. c also carries injective{}() without function{}(), so it is in
+#   kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the functional
+#   pattern for c (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is c's
+#   at-most part, and t493's other readings state an injectivity or nothing, and no value count, so the
+#   pair stands under them. (The count is c's: the sort injections inside j2s's arguments are no final
+#   and carry no injective{}().) So the strict end is open on {t397, t400, t493}: the at-most part of c
+#   stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+#   pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). Under the
+#   registry's decided defaults, functional-axiom and one-value
 #   (parameter constructor-term-value-count), the end is the [default_end] below. (This control's earlier
 #   argument called the end settled: it read c's written one-value axiom as stated under both of t400's
 #   readings.)
