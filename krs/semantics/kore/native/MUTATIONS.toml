@@ -8916,3 +8916,12 @@ misunderstanding = "CONVPROBE: the whole-text check reads the laws' instances on
   file = "kore.k"
   find = '''  rule [convprobe-unread-instances-open]: wclUnread(Fa, Ls, Cs) => #if wclGaps(Fa, Ls, wclAllTerms(Cs), Cs) #then SetItem(wieUnd) #else .Set #fi'''
   replace = '''  rule [convprobe-unread-instances-open]: wclUnread(_, _, _) => .Set'''
+
+[[mutation]]
+id = "acfix-law-at-lhs-unread"
+misunderstanding = "ACFIX: an equation's left side is matched against the term written, as if a law kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s convention adds at a symbol the left side applies (comm{}()'s c(K1, K2) = c(K2, K1) at c : S, S -> S) left the equation's value at one term its value at the element. Against what the law states: it holds at every valuation and application is extended pointwise, so the law-equal terms of the arguments denote one element, and the equation states its value there whichever term it is matched against; two law-equal terms may bind the left side's variables differently and give apart values (no model) or apply where the written term fails. The edit makes rule [acfix-law-at-lhs] give .Set, so no equation is law-sensitive and lawApply judges the written arguments alone, kore.k before ACFIX. Killer: native/controls/c5160-acprobe-comm-ctor-function-eq-apart-nomodel (comm{}() at the constructor c, first(X0) = X with X0 in c(X, Y), a and b written apart and one-valued, start first(c(a, b)); end nomodel {t406, t836}): the head answers that no model (c(a, b) gives a, c(b, a) gives b); taken, the run answers the value done({a}). Measured (ACFIX, 2026-12-04; kink-flow 0e2b4add35 run --only acfix-law-at-lhs-unread --full --program c5160, at kdacprobe 1b4aa64af4, main merged, KRUST_GATE_Z3=system, nice 19): killed, sole killer; the head's expectation holds."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [acfix-law-at-lhs]: lawSymsOf(Cx, F:KoreSymbolId, Es, H:Bool)
+    => lawSymsEqs(cxSy(Cx), cxAt(Cx), H, Es cxEqualities(Cx, F))'''
+  replace = '''  rule [acfix-law-at-lhs]: lawSymsOf(_, _, _, _) => .Set'''

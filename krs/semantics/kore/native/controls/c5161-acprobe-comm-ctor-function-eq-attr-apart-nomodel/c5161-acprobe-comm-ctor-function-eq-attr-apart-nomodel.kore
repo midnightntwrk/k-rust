@@ -1,0 +1,17 @@
+[]
+module C5161-ACPROBE-COMM-CTOR-FUNCTION-EQ-ATTR-APART-NOMODEL
+  sort SortS{} []
+  // a and b are written apart by no sentence: only their constructor{}() speaks of it
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  // c is _&_: constructor{}() and comm{}(); no commutativity axiom is written
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [comm{}(), constructor{}(), functional{}()]
+  // first, a function with no hook
+  symbol Lblfirst{}(SortS{}) : SortS{} [function{}()]
+  // a, b and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  // e: first(X0) = X where X0 is c(X, Y)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc{}(X:SortS{}, Y:SortS{})), \top{R} ())), \equals{SortS{}, R} (Lblfirst{}(X0:SortS{}), \and{SortS{}} (X:SortS{}, \top{SortS{}} ()))) []
+endmodule []
