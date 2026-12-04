@@ -10855,7 +10855,9 @@ mod tests {
         }
         let one = int("1");
         let one = one.as_str();
-        let functions: [(&str, &str, &[(&str, &str, &str)]); 7] = [
+        // A function's name, its argument sort, and its cases (name, pattern, right side).
+        type Function<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str, &'a str)]);
+        let functions: [Function<'_>; 7] = [
             (
                 "s1",
                 "SortCD",

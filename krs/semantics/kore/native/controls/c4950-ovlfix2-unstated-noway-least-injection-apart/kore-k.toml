@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4950-ovlfix2-unstated-noway-least-injection-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: e1's unstated fixture (crates/k-rust-backend/tests/fixtures/overload-members-unstated.kore)
+#   without its three member one-way sentences. Sorts Int, Key and Exp, Int and Key each below Exp (the
+#   two subsort axioms) and below each other in neither direction, no sort below either; constants one
+#   of Int, key of Key, c and done of Exp, each with constructor{}() and functional{}(), c and done
+#   written apart. An overload family of result sort Exp (kk:t407-overload-uncovered [ruling.kore] (2)):
+#   g at Exp, p at Int, s at Key, each with constructor{}() and functional{}(); the overload axioms
+#   g(inj{Int,Exp}(X)) = p(X) and g(inj{Key,Exp}(X)) = s(X). The harness: top of Exp and fin, of sort
+#   Top, written apart and top written one way. One rewrite axiom top(p(X:Int)) => fin. The start is
+#   top(inj{Key,Exp}(key())).
+#   The family is closed under meets. g and p meet at Int, where p stands; g and s at Key, where s
+#   stands; p and s have no meet at all: Int and Key share no lower sort, so by settled
+#   kk:t401-inj-ctor-distinct (2) no element of Exp is both an injected Int and an injected Key, and no
+#   argument is covered by both p and s. Every argument of g that some overload covers has exactly one
+#   most specific production, which is all that closure asks (t407 [default] reason). The policy
+#   meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal.
+#   The point. r applies where inj{Key,Exp}(key())'s element is some p(i). p is the least member of its
+#   branch (no overload more specific than p), so every argument of p is uncovered, and t407's reading
+#   overload-equal states that p(x) there shares no element with inj{S',Exp}(v) for S' below Exp and Exp
+#   not below or equal to S' (its statement; t407 (5)). Key is such an S'. So under overload-equal r does
+#   not apply to the start, which is final (kk:t06-final-configuration): the end is the finals
+#   top(inj{Key,Exp}(key())).
+#   Under overload-equal-covered-only nothing is stated of p against an injection: a model of the text
+#   with Exp = {a, e, c, d}, inj{Int,Exp}(one) = a, inj{Key,Exp}(key) = e, p(one) = s(key) = e, g = e
+#   everywhere, c and done the elements c and d, satisfies every written sentence and has the start's
+#   subject a p-term (r applies: the end holds fin); one with p(one) = a has none (the end {start}). So
+#   no end is the same in every model: the strict end is open on kk:t407-overload-uncovered; in default
+#   mode it is the finals top(inj{Key,Exp}(key())).
+#   What kore.k reached before OVLFIX2: the conditioned finals list of overload-equal-covered-only. Two
+#   gaps led there: ovlMeet read the pair p, s (Int against Key, neither below the other) as not
+#   decided (noSorts), so the family was read neither meet-closed nor open; and the pair p against
+#   inj{Key,Exp}(..) took no t407 pick.
+
+[inputs]
+DEF = { "$file" = "c4950-ovlfix2-unstated-noway-least-injection-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4950-OVLFIX2-UNSTATED-NOWAY-LEAST-INJECTION-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKey\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"key\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

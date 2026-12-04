@@ -629,21 +629,27 @@ fn an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks() {
     );
 }
 
-/// `lg(5)` commits its step to `g(5)` on `g`'s false lemma and blocks `lg-owise`, so the step
-/// has no undefined sub-case and reads no `rule-blocks-with-undefined-result`, and `g(5)`'s
-/// normalization finds `5 /Int 0` undefined. Under `undefined-rhs-does-not-block` `lg-owise`
-/// gives 5, the baseline's end. k-rust records the lemma's contradiction (`ceil-equation`, k-rust
-/// `317798eb2`), so the mutant's run is excluded and the mutation is no kill.
+/// `lg(5)` steps by `lg(I) => g(I)` beside `lg-owise`, with `g(I) => I /Int 0` and the unhooked
+/// lemma `#Ceil(g(_)) => #Top`. Until MAINFIX the step committed on that false lemma, read no
+/// `rule-blocks-with-undefined-result`, and the late `\bottom` of `5 /Int 0` was recorded as the
+/// lemma's contradiction (`ceil-equation`), which excluded the run. Since MAINFIX (a8 Q-M3) an
+/// unhooked `simplification` ceil equation is withheld in every mode: a claim no site applies
+/// (kk:t217), so the step does not commit on it. It finds `g(5)`'s result undefined by `/Int`'s
+/// row, reads the decided `applied-blocks` and records it on the leaf, as `zop(5)` and `lh(5)` do:
+/// the run ends at `lg(5)`, which the baseline's 5 does not match, so the mutation is killed under
+/// that decided reading. The withheld lemma's record is a specification diagnostic that excludes
+/// nothing (a8 ruling A).
 #[test]
-fn a_late_bottom_through_a_false_ceil_lemma_is_no_kill() {
+fn a_withheld_false_ceil_lemma_leaves_the_decided_undefined_step() {
     let rows = rows("lg", ends(&[("to-lg", "lg(I)")], Function::None));
     let lg = row(&rows, "to-lg");
-    assert_eq!(lg["status"], "unknown", "{lg:#}");
-    assert_eq!(lg["killer"], Value::Null, "{lg:#}");
-    assert!(cause(lg).contains("contradicted-claim"), "{lg:#}");
+    assert_eq!(lg["status"], "killed", "{lg:#}");
+    assert_eq!(lg["killer"], "five", "{lg:#}");
+    assert_eq!(whole_term(lg)["outcome"], "distinguish", "{lg:#}");
+    assert!(!cause(lg).contains("contradicted-claim"), "{lg:#}");
 }
 
-/// `lh(5)` is `lg(5)` with `%Int`'s hook refuting the lemma `rem-defined`: no equation applies
+/// `lh(5)` is `lg(5)` with `%Int`'s hook and the lemma `rem-defined` over it: no equation applies
 /// to `5 %Int 0` and the hook gives it no value at defined arguments. Before k-rust `4bd9b03e3`
 /// the step committed on the lemma, read no `rule-blocks-with-undefined-result`, and its late
 /// `Trivial` leaf was compared and killed resting on the false lemma (kink `trust.md`, "Known

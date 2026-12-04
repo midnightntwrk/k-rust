@@ -898,6 +898,15 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// (two lists of known length unified element by element, no reading). Each decides from a row or
 /// a written sentence, or asks a reading the rulings name (kk:t207, t217, t405); none answers
 /// `true` where it asked. The probes answer as before.
+/// Then, over main 18ef68042f: `ground_defined`, `value_production_ceil_equations`,
+/// `ceil_theory_instance` and `power_domain_in_every_reading`, by MAINFIX (a8 Q-M3: a
+/// `simplification` ceil claim at an unhooked head is withheld and set aside before its literals
+/// are read at every ceil site, kk:t217), CLAIMVAL (such a claim is used again where its head's
+/// equations prove it, recording t710), POWERGROUND (a ground power states no region; the
+/// evaluator answers it at its point) and HOOKROWS (stated domains for STRING.chr/ord/base2string
+/// and BYTES.get/update/substr). Each decides from the written axioms, the host rows and the
+/// claims it proves, and none answers `true` where it asked. The probes answer as before, the
+/// power probe re-pinned to the ground power's own `\ceil` (`a_power_off_its_domain_is_never_shown_to_exist`).
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1176,7 +1185,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "86ccf96027c2740ed8ec03cdce5b331fa539aadc04e60901cfa4a8e7668a92fc"
+                "17cc655be8910825442d325be4a54b75bdd06a06f93edbfe311212290df6c5fd"
             ),
             (
                 "only_top",
@@ -1204,7 +1213,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "value_production_ceil_equations",
-                "f1e932de5e1c9ae8f27c6e0b26a2784ca8322dbbdafea42a44da990bd951f804"
+                "fd1b4408bf3c2ea3db3b1ac94fbc8df03edac9c2639da981e1eb7b0ed91e68b9"
             ),
             (
                 "ceil_theory_condition",
@@ -1212,7 +1221,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "71a028d0dd1b43d6d0dc2bd2815347d1e5997cc8c8eccbb673639fc97ce8e8f1"
+                "61e529522f39afe14ef8098bf08eaf1492df86c6db58df75de26307983f393ef"
             ),
             (
                 "irreducible_application_is_defined",
@@ -1292,7 +1301,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "power_domain_in_every_reading",
-                "3cb9edc610719e6c7aa4cd250d2ca739bbfad71c5ec74a2c25edfa59c8df42fd"
+                "8be3cd04104b23a00d1795691cc7359058013691e53a6ff15f66791b1331cea8"
             ),
             (
                 "length_bound",
@@ -1876,32 +1885,30 @@ endmodule{tail}"#
     }
 }
 
-/// What kink reads of `power_region` (k-rust-backend `definedness`) through k-rust's definedness
-/// walk (`step_events`' `configuration_exists`, `ground_defined_in_scope` under the decided
-/// readings, and the one-sided `ground_defined`): a ground `^Int` or `^%Int` at a negative
-/// literal exponent reaches it from `ground_defined`'s walk (`ceil_term`, `apply_ceil_equation`, `power_domain_in_every_reading`),
-/// where the head's ceil equations are k-rust's own AM-12 ones, and owes `stated OR
-/// Defined(term)`, `stated` being what every reading of int-pow-negative (int-powmod-negative)
-/// gives: `E >= 0`, and `C` not 0 for `^%Int`. The walk never simplifies an obligation, so that
-/// disjunction is not `\top`, and the power is not shown to exist, in no scope and in the decided
-/// readings' (`execution::under_decided_readings`, the scope of kink's runs). `stated` is asserted
-/// as the condition itself, at the integers of the operands' sort: the comparison `E >= 0` of the
-/// definition's `INT.ge`, a Boolean term, and `C = 0` negated; a wrong `stated` (one holding where
-/// the power has no value) is the route by which a symbolic `\ceil` of a power could simplify to
-/// a wrong `\top`.
+/// What kink reads of a ground `^Int` or `^%Int` at a negative literal exponent through k-rust's
+/// definedness walk (`step_events`' `configuration_exists`, `ground_defined_in_scope` under the
+/// decided readings, and the one-sided `ground_defined`): such a power is off the domain every
+/// reading of int-pow-negative (int-powmod-negative) gives, so it must never be shown to exist.
+///
+/// Since POWERGROUND (a8 FNEQ-D2 ruling (d)) a ground power states no region: the walk owes the
+/// power's own `\ceil`, which the evaluator answers at its point, as it does any ground term of
+/// an open region, rather than `power_region`'s `stated OR Defined(term)`. Until then the probe
+/// pinned that disjunction, `stated` being the region a symbolic power still states (`E >= 0`,
+/// and `C` not 0 for `^%Int`); that route is now reached only by symbolic powers, which k-rust's
+/// own tests cover. What kink relies on is unchanged: neither answer is `true`, in no scope and
+/// in the decided readings' (`execution::under_decided_readings`, the scope of kink's runs).
 ///
 /// On `guardeddiv.k` (kink-compiled, `imports INT`, so the ceil equations are the embedded
-/// `domains.md` ones): `2 ^Int -1`, `2 ^%Int -1 5` and `2 ^%Int -1 0` are on that route. The
-/// controls are off it, since a nonnegative literal exponent is at no open point
-/// (`builtin::power_point`): `2 ^%Int 3 0` is not shown to exist, and `2 ^Int 3` and
-/// `2 ^%Int 3 5` are, so the definition does give the walk a `\top` at these heads and the
-/// negative answers are not vacuous. A negative answer is compared as kink reads it, a scope
-/// that answers nothing being `false` (`configuration_exists`'s `unwrap_or(false)`).
+/// `domains.md` ones): `2 ^Int -1`, `2 ^%Int -1 5` and `2 ^%Int -1 0`. The controls, at a
+/// nonnegative literal exponent, are at no open point (`builtin::power_point`): `2 ^%Int 3 0` is
+/// not shown to exist, and `2 ^Int 3` and `2 ^%Int 3 5` are, so the walk does give these heads a
+/// `\top` and the negative answers are not vacuous. A negative answer is compared as kink reads
+/// it, a scope that answers nothing being `false` (`configuration_exists`'s `unwrap_or(false)`).
 ///
 /// The same probe at `SortN`, a sort hooked `INT.Int` under another name (kk:t405-hook-attribute
-/// D), beside a Boolean sort under its own name (`SortBool`) and under another (`SortB`): the
-/// literals of `stated` are at `SortN`, and with `SortB` truth is the equation with
-/// `\dv{SortB{}}("true")`, as `Predicate::Term` states it only at `SortBool`.
+/// D), beside a Boolean sort under its own name (`SortBool`) and under another (`SortB`), with
+/// `domains.md`'s ceil equation for `powN` written out: `2 ^Int -1` there is not shown to exist
+/// either.
 #[test]
 fn a_power_off_its_domain_is_never_shown_to_exist() {
     use std::sync::Arc;
@@ -1940,10 +1947,9 @@ fn a_power_off_its_domain_is_never_shown_to_exist() {
         .compile_baseline()
         .unwrap();
     let definition = loaded_definition(&compiled).unwrap();
-    let (pow, powmod, ge) = (
+    let (pow, powmod) = (
         hooked(&definition, "INT.pow"),
         hooked(&definition, "INT.powmod"),
-        hooked(&definition, "INT.ge"),
     );
     let int = Term::int;
     let power = |base: i64, exponent: i64| {
@@ -1956,31 +1962,11 @@ fn a_power_off_its_domain_is_never_shown_to_exist() {
             vec![int(base), int(exponent), int(modulus)],
         )
     };
-    let natural = |exponent: i64| {
-        Predicate::Term(Term::application(
-            ge.clone(),
-            Vec::new(),
-            vec![int(exponent), int(0)],
-        ))
-    };
-    let nonzero = |modulus: i64| Predicate::Not(Arc::new(Predicate::Equals(int(modulus), int(0))));
-    for (term, stated) in [
-        (power(2, -1), natural(-1)),
-        (
-            power_mod(2, -1, 5),
-            Predicate::And(vec![natural(-1), nonzero(5)].into()),
-        ),
-        (
-            power_mod(2, -1, 0),
-            Predicate::And(vec![natural(-1), nonzero(0)].into()),
-        ),
-    ] {
+    for term in [power(2, -1), power_mod(2, -1, 5), power_mod(2, -1, 0)] {
         assert_eq!(
             obligations(&definition, &term),
-            [Predicate::Or(
-                vec![stated, Predicate::Defined(term.clone())].into()
-            )],
-            "{term:?}: power_region's stated, or the deferred atom"
+            [Predicate::Ceil(term.clone())],
+            "{term:?}: a ground power states no region; it owes its own definedness"
         );
         assert_eq!(answers(&definition, &term), (false, false), "{term:?}");
     }
@@ -2015,33 +2001,17 @@ endmodule []
         );
         let definition =
             BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN").unwrap();
-        let (pow, ge) = (
-            hooked(&definition, "INT.pow"),
-            hooked(&definition, "INT.ge"),
-        );
+        let pow = hooked(&definition, "INT.pow");
         let n = |value: &str| {
             definition
                 .domain_value(pow.result_sort, value)
                 .expect("an integer at SortN")
         };
         let term = Term::application(pow.clone(), Vec::new(), vec![n("2"), n("-1")]);
-        let comparison = Term::application(ge.clone(), Vec::new(), vec![n("-1"), n("0")]);
-        let stated = if boolean == "SortBool" {
-            Predicate::Term(comparison)
-        } else {
-            Predicate::Equals(
-                comparison,
-                definition
-                    .domain_value(ge.result_sort, "true")
-                    .expect("true at SortB"),
-            )
-        };
         assert_eq!(
             obligations(&definition, &term),
-            [Predicate::Or(
-                vec![stated, Predicate::Defined(term.clone())].into()
-            )],
-            "{boolean}: power_region's stated at SortN, or the deferred atom"
+            [Predicate::Ceil(term.clone())],
+            "{boolean}: a ground power at SortN states no region"
         );
         assert_eq!(answers(&definition, &term), (false, false), "{boolean}");
     }

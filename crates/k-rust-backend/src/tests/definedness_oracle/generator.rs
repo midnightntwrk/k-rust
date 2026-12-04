@@ -6,7 +6,7 @@ use super::{
     Rng,
     language::{
         Definition, Kind, OWISE_PRIORITY, Pat, Symbol, app, cons, div, inj, int, int_equals,
-        int_var, list, pattern_variables, undefined, var,
+        int_var, kitem, list, map_item, pattern_variables, undefined, var,
     },
 };
 
@@ -1737,10 +1737,7 @@ pub(super) fn two_unifiers(definition: Definition, true_on: [bool; 2]) -> (Defin
 /// The patterns of [`Definition::with_collections`]: the map with the entry `key |-> value`
 /// beside the rest `VarM`, and the set with the element `element` beside the rest `VarS`.
 fn map_entry(key: Pat, value: Pat) -> Pat {
-    app(
-        "mapConcat",
-        vec![app("mapItem", vec![key, value]), var("VarM", "Map")],
-    )
+    app("mapConcat", vec![map_item(key, value), var("VarM", "Map")])
 }
 
 fn set_element(element: Pat) -> Pat {
@@ -1839,9 +1836,16 @@ pub(super) fn variable_indexed_head(definition: Definition) -> (Definition, Vec<
         app("mapConcat", vec![var("VarM", "Map"), cons("mapUnit")]),
         app(
             "mapUpdate",
-            vec![var("VarM", "Map"), int(0), app("mv", vec![int(2)])],
+            vec![
+                var("VarM", "Map"),
+                kitem("Int", int(0)),
+                kitem("Mv", app("mv", vec![int(2)])),
+            ],
         ),
-        Some(app("mapInKeys", vec![int(0), var("VarM", "Map")])),
+        Some(app(
+            "mapInKeys",
+            vec![kitem("Int", int(0)), var("VarM", "Map")],
+        )),
     );
     (definition, Vec::new())
 }
@@ -1914,7 +1918,8 @@ pub(super) fn chain_across_priorities(definition: Definition) -> (Definition, Ve
 }
 
 /// One self pair over a map with nothing else that fails to join: `pick(K |-> V M) = hv(K)`,
-/// with the value production `hv : Int -> S`. A map with two entries matches the left-hand side
+/// with the value production `hv : Int -> S` and `V` at the map's value sort `KItem`, so that
+/// it matches every value the map holds. A map with two `Int` keys matches the left-hand side
 /// in two ways, with `hv` of each key, two values a rigid `hv` keeps apart unless the self pair
 /// withdraws them; with `ensures`, `pick(K |-> V M) = hv(1) ensures K <Int 3`, which is `hv(1)`
 /// on one matching of `1 |-> V 5 |-> V'` and `\bottom` on the other (a bound rather than one
@@ -1949,7 +1954,21 @@ pub(super) fn isolated_self_pair_at_a_rigid_head(
 
 fn isolated_self_pair_with(definition: Definition, ensures: bool) -> Definition {
     let definition = definition.head("pick", &["Map"], "S");
-    let lhs = app("pick", vec![map_entry(int_var("VarK"), var("VarV", "Mv"))]);
+    // `V` is at the map's value sort `KItem`, not an injected `Mv`: the right-hand side does not
+    // read it, and a two-entry map matches in two ways only if every value matches `V`.
+    let lhs = app(
+        "pick",
+        vec![app(
+            "mapConcat",
+            vec![
+                app(
+                    "mapItem",
+                    vec![kitem("Int", int_var("VarK")), var("VarV", "KItem")],
+                ),
+                var("VarM", "Map"),
+            ],
+        )],
+    );
     if ensures {
         definition.full(
             lhs,
@@ -2011,7 +2030,10 @@ pub(super) fn observed_through_a_map(definition: Definition) -> Definition {
         .conditional(
             lhs(),
             app("km", vec![var("VarM", "Map")]),
-            Some(app("mapInKeys", vec![int_var("VarK"), var("VarM", "Map")])),
+            Some(app(
+                "mapInKeys",
+                vec![kitem("Int", int_var("VarK")), var("VarM", "Map")],
+            )),
         )
         .equation(
             lhs(),
@@ -2019,7 +2041,11 @@ pub(super) fn observed_through_a_map(definition: Definition) -> Definition {
                 "km",
                 vec![app(
                     "mapUpdate",
-                    vec![var("VarM", "Map"), int_var("VarK"), cons("mv0")],
+                    vec![
+                        var("VarM", "Map"),
+                        kitem("Int", int_var("VarK")),
+                        kitem("Mv", cons("mv0")),
+                    ],
                 )],
             ),
         )
@@ -2046,7 +2072,7 @@ pub(super) fn observed_through_a_map(definition: Definition) -> Definition {
 /// - `sd(K |-> mv0 K |-> mv(1), K) = mk(1)` beside `sd(K |-> V M, K) = mk(2)`: a left-hand side
 ///   that repeats a key, and so has no instance.
 pub(super) fn same_key_maps(definition: Definition, rows: &[&str]) -> Definition {
-    let item = |key: Pat, value: Pat| app("mapItem", vec![key, value]);
+    let item = map_item;
     let concat = |left: Pat, right: Pat| app("mapConcat", vec![left, right]);
     let rest = |name: &str| var(name, "Map");
     let mv1 = || app("mv", vec![int(1)]);
