@@ -10740,11 +10740,18 @@ fn hookless_non_left_linear_rests_on_t440() {
     use k_rust::k_rust_backend::open_point::NamedReadings;
     const T440: &str = "kk:t440-hookless-token-dv";
     let start = r"Lblcheck{}(Lbla{}())";
+    // A constructor `s : S -> S` keeps `SortS{}` infinite, so kk:t396-ctor-attribute-alone's
+    // default no junk does not confine it finitely beside `f` (nojunk-default-bound), and the
+    // run reaches the critical pair this test is about.
     let text = |sort: &str, first: &str, second: &str| {
         DV_NON_LEFT_LINEAR
             .replace("SORT", sort)
             .replace("FIRST", first)
             .replace("SECOND", second)
+            .replace(
+                "  symbol Lblyes{}()",
+                "  symbol Lbls{}(SortS{}) : SortS{} [constructor{}(), functional{}()]\n  symbol Lblyes{}()",
+            )
     };
     let answers = |record: &DirectRecord| {
         !matches!(
