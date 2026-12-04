@@ -1031,6 +1031,7 @@ pub fn read_sentences(
             &modules,
         ))
         .chain(unit_law_unread(definition, module))
+        .chain(hooked_unit_law_unread(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -1839,9 +1840,12 @@ const HOOK_VARIABLES: usize = 6;
 /// union, KCore R3, 2026-12-04), on this route and the direct one alike.
 /// None is found where a unit law is unread (`unit_law::unread_unit_laws`, [`unit_law_unread`]):
 /// a meeting at one law says nothing of another, and the answer without the unread law would be
-/// one about a different theory, so the refusal stands before it.
+/// one about a different theory, so the refusal stands before it. A hooked law beside a sentence
+/// read without it ([`hooked_unit_law_unread`]) is unread in the same way.
 fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentence> {
-    if unit_law::unread_unit_laws(definition, module).is_some() {
+    if unit_law::unread_unit_laws(definition, module).is_some()
+        || !unit_law::hooked_unit_laws_unread(definition, module).is_empty()
+    {
         return Vec::new();
     }
     // The same-rank union (KCore R3): the meetings resting on no reading, one id set with the
@@ -1885,8 +1889,13 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
 /// no model is a whole-text fact, beside [`unit_law_sentences`]' own where both are found: each
 /// stands without the other, and the answer's set is their union (`no_model_entries`). Where the
 /// element is only kk:t400-ctor-functional's existence, that entry is named beside t833, as
-/// beside t100 there.
+/// beside t100 there. None is found beside a hooked law read without a sentence that may
+/// contradict it ([`hooked_unit_law_unread`]): the variant's no model is a meeting at another
+/// law, which reads nothing of the hooked one (KCore, 2026-12-04: law by law).
 fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
+    if !unit_law::hooked_unit_laws_unread(definition, module).is_empty() {
+        return None;
+    }
     let found = unit_law::variant_no_model(definition, module)?;
     let ingredient = found.ingredient();
     let (other, apart_from_unit) = match found.case {
@@ -1988,6 +1997,46 @@ fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
         },
         None,
     ))
+}
+
+/// The unit-law form not decided at a hooked symbol ([`UndecidedForm::UnitLawUnread`]): a unit
+/// law whose symbol is hooked, beside a written sentence that krust reads without it and that
+/// applies the law's symbol or its unit (`unit_law::hooked_unit_laws_unread`), one found per law.
+///
+/// kk:t100-ctor-unit [ruling.kore] (2) states the law at a hooked symbol too (KCore's Q-T3 of
+/// 2026-12-04), and krust reads it only through the hook's computation, which the run's rules
+/// meet. A parametric variant of (4)'s erratum form, or a written fact of apartness or one way,
+/// is read as no rule: it stays in the theory beside the law, which may leave the theory no
+/// model ((4), its last point), and no check meets the two. A run's finals would be an answer
+/// about the theory without the law, so the text is refused. Deciding the meeting
+/// (kk:t405-hook-attribute (D) for the hook's values) is precision not taken here.
+fn hooked_unit_law_unread(definition: &Definition, module: &str) -> Vec<Found> {
+    unit_law::hooked_unit_laws_unread(definition, module)
+        .into_iter()
+        .map(|found| {
+            let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+            let beside = match found.silence {
+                Some(silence) => format!(
+                    "a sentence at the silence {silence} (the catalogue's KK-ERRATUM-PARAMETRIC)"
+                ),
+                None => "a written fact of apartness or one way, read without the law".to_owned(),
+            };
+            (
+                UndecidedSentence {
+                    form: UndecidedForm::UnitLawUnread,
+                    sentence: format!(
+                        "the unit law of {symbol} with {unit} ({}), {symbol} hooked and its law \
+                         read only through the hook's computation, beside the axiom {} of the \
+                         module {}: {beside}",
+                        unit_law::UNIT_LAW_ENTRY,
+                        Printer::compact().print_pattern(found.pattern),
+                        found.module
+                    ),
+                },
+                None,
+            )
+        })
+        .collect()
 }
 
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
