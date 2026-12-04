@@ -1723,8 +1723,12 @@ impl SymbolAttributes {
         if self.macro_or_alias {
             return HeadRole::Residual;
         }
-        // Loading rejects algebraic constructors. Public builders may combine raw facts,
-        // so even a simultaneous function flag must not make such a constructor free.
+        // A constructor with an algebraic fact (a written law, or an `assoc{}()`, `comm{}()` or
+        // `idem{}()` whose convention adds one, kk:t406-ctor-algebraic-attribute [ruling.kore]
+        // (5)) heads an equation of the theory, so it is no free constructor
+        // ([`Self::constructor_equated`]); loading refuses such a fact only at a sort injection.
+        // Public builders may combine raw facts, so even a simultaneous function flag must not
+        // make such a constructor free.
         if !self.algebraic.is_empty() && (!self.declared_function || self.is_constructed()) {
             return HeadRole::Uninterpreted;
         }
@@ -1763,7 +1767,9 @@ impl SymbolAttributes {
 
     /// The symbol is declared `constructor{}()`, has the constructor type, and heads the left
     /// side of an equation of the theory that is no claim and no simplification
-    /// (`definition::equation_left_heads`, ruling a8 2026-11-29). By kk:t396-ctor-attribute-alone's
+    /// (`definition::equation_left_heads`, ruling a8 2026-11-29), a law that a convention keyed
+    /// on its `assoc{}()`, `comm{}()` or `idem{}()` adds included
+    /// (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)). By kk:t396-ctor-attribute-alone's
     /// default `constructors-unless-equated` the attribute then states neither the symbol's
     /// injectivity nor its distinctness from the other constructors of its sort: that explicit
     /// sentence is what the text says of its terms, and the label adds nothing

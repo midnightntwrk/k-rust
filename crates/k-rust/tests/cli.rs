@@ -22055,7 +22055,7 @@ const CEIL_CDIV: &str = "rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplificatio
 /// it answers nothing (applied a8 ruling A, 2026-12-04: a withheld claim's record is a
 /// diagnostic of the text). `krun ce(0)`, with or without `--search`, answers as the module
 /// without the claim does: `ce`'s right side is undefined at `cDiv(0)`, an undefined step,
-/// never "contradicted ceil lemma" (`CONTRADICTED_CEIL_LEMMA_EXIT`) and never "no model". The
+/// never "no model" (`NO_MODEL_EXIT`, the axiom's answer) and never "possibly no model". The
 /// claim check still observes the claim false there and warns of it, naming it. The control
 /// `ce(5)` contradicts nothing and prints `rc(2)`; the warning says the claim is withheld and
 /// that no result rests on it (a8's ruling 2 on MAINFIX-4, 2026-12-04). (This pin once read the
@@ -22086,15 +22086,18 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
             (bare_status, &bare_stdout),
             "{context}: {stdout}{stderr}\nwithout the claim: {bare_stdout}{bare_stderr}"
         );
-        assert_ne!(
-            status,
-            Some(i32::from(
-                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
-            )),
-            "{context}: {stdout}{stderr}"
-        );
+        for answer in [
+            k_rust::backend::execution::NO_MODEL_EXIT,
+            k_rust::backend::execution::POSSIBLY_NO_MODEL_EXIT,
+        ] {
+            assert_ne!(
+                status,
+                Some(i32::from(answer)),
+                "{context}: {stdout}{stderr}"
+            );
+        }
         assert!(
-            !stderr.contains("error: contradicted ceil lemma")
+            !stderr.contains("the ceil axiom ")
                 && !stderr.contains("no model")
                 && !stderr.contains("inconsistent"),
             "{context}: {stderr}"
@@ -22127,14 +22130,17 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
 /// from the compiled KORE through the AST (K source cannot write a ceil sentence without it). An
 /// axiom is a sentence of the theory and passes the claim gate (`definedness::ceil_claim_gate`'s
 /// `Axiom`), so the step `ce` rests on it and the run's record of it at `cDiv(0)` is not
-/// withheld. This is the one live path to `CONTRADICTED_CEIL_LEMMA_EXIT` found (MAINFIX-5, a8's
-/// ruling 1 on MAINFIX-4): `krun ce(0)`, with or without `--search`, answers "contradicted ceil
-/// lemma" with status 5 and no final. On this axiom path status 5 means the text has no model
-/// (a8 ruling Q-M5, interim): an axiom holds in every model, so its sound refutation at `cDiv(0)`
-/// shows there is none. Answering it in the whole-text form (status 3) is a planned follow-up,
-/// once a record marks an axiom apart from a claim; this pins the status as it stands. The
-/// edited `definition.kore` is republished under its own digest in `runtime.json`, which a run
-/// checks. The control `ce(5)` prints `rc(2)`.
+/// withheld; the record carries the axiom mark. An axiom holds in every model (kk:t217-simp-ens
+/// [ruling.kore]), and `cdiv-eq` with `INT.tdiv` reduces `cDiv(0)`, a variable-free instance that
+/// exists in every model, to `\bottom`: the two axioms have no common model there, so the text
+/// has none (a8 ruling Q-M5 (b), applied). `krun ce(0)`, with or without `--search`, answers the
+/// whole text's "no model" with status 3 (`NO_MODEL_EXIT`) and no final, naming the refuted
+/// axiom as a sentence of the text decided false (form `ceil-axiom-refuted`, by its unique id,
+/// its label and its head) and the entry. (It once answered "contradicted ceil lemma" with status
+/// 5, the right fact in the wrong form; that status is retired.) The edited `definition.kore` is
+/// republished under its own digest in `runtime.json`, which a run checks. The control `ce(5)`
+/// meets no refutation and prints `rc(2)`: the decision is found by the run's claim check, at
+/// the instance it reaches.
 #[test]
 fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
     let (root, definition) = fixture();
@@ -22145,16 +22151,22 @@ fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
         let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
         assert_eq!(
             status,
-            Some(i32::from(
-                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
-            )),
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
             "{context}: {stdout}{stderr}"
         );
         assert!(stdout.trim().is_empty(), "{context}: {stdout}");
         assert!(
-            stderr.contains("error: contradicted ceil lemma")
-                && stderr.contains("KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA")
-                && stderr.contains("the ceil equation NOMODEL.ceil-cdiv")
+            stderr.contains("error: no model: the text states a sentence of its own that is false of every model")
+                && stderr.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                && stderr.contains("the ceil axiom ")
+                && stderr.contains(
+                    " (NOMODEL.ceil-cdiv) at LblcDiv'LParUndsRParUnds'NOMODEL'Unds'Int'Unds'Int (ceil-axiom-refuted), false at "
+                )
+                && stderr.contains(&format!(
+                    "no model ({})",
+                    k_rust::direct_answer::CEIL_AXIOM_REFUTED
+                ))
+                && stderr.contains("the ceil equation is an axiom")
                 && !stderr.contains("so it is withheld:"),
             "{context}: {stderr}"
         );

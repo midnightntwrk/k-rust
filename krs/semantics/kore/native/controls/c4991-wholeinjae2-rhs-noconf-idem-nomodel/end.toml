@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c4991-wholeinjae2-rhs-noconf-idem-nomodel
+# (README.md, "Controls"; KILLERS2, form E's attribute guard reached): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4991-WHOLEINJAE2-RHS-NOCONF-IDEM-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4991-wholeinjae2-rhs-noconf-idem-nomodel.kore):
+c4930-wholeinjae-rhs-noconf-covered-value's sentences less its rule r and its start, with Q carrying
+idem{}() (:10) and no idempotency axiom written, a constant w of SortV more (:7, one element by :14),
+v and w apart (:18), and c4983's harness s = v => w (:25). SortV below SortT (:12); v, z, Q and L each
+one element at every argument (:13, :15-:17); L's written injectivity (:20) and L apart from z (:21);
+no no-confusion sentence of Q; the overload axiom Q(inj(K0), K1) = L(K0, K1) with
+symbol-overload{}(Q(), L()) (:23). The start is v, which applies neither Q nor L (c4932's start
+Q(inj(v), e) stopped at KK-WAVE0-L3-UNSTATED before form E's guard was reached).
+The idempotency law. Q : SortT, SortT -> SortT carries idem{}(), so by
+kk:t406-ctor-algebraic-attribute [ruling.kore] (5) (settled) the theory holds the convention's sentence
+\implies(\ceil(Q(K, K)), \equals(Q(K, K), K)) at every K of SortT. Q has a value at every argument (:16),
+so the law states Q(x, x) = x. At x = inj(v) (one element by :12 at From = v): Q(inj(v), inj(v)) is
+the element inj(v). By :23 at K0 = v, K1 = inj(v) it is also L(v, inj(v)), one element by :17. So
+inj(v) and L(v, inj(v)) are one element in every model of the written sentences and the law.
+The default end. Under kk:t407-overload-uncovered's overload-equal (the pick of the policy
+meet-closed-family at the two-member family {Q, L}, as at c4930 and c4932) a production's term at
+arguments no more specific overload covers shares no element with inj{S', S}(w) for S' below S and S
+not below or equal to S': L is the family's most specific production, SortV is below SortT and SortT is
+not below SortV, so L(v, inj(v)) shares no element with inj{SortV{}, SortT{}}(v). With the paragraph
+above, no interpretation satisfies the text, reached or not: nomodel, by t407's clause (c4932's
+argument, the idempotency law in place of the unit law).
+The strict end. Under t407's overload-equal-covered-only nothing separates L's terms from inj's
+(kk:t401-inj-ctor-distinct's scope leaves out the symbols a symbol-overload{}() attribute names), so a
+model may make L(k, inj(k)) the element inj(k) at every k of SortV and L's other terms fresh (L stays
+one element at every argument, one-to-one, inj being one-to-one, and apart from z), Q being L's at the
+covered tuples and x at every other (x, x); there s applies to the start and w is final
+(kk:t06-final-configuration): {w}. Under
+kk:t197-overload-ctor's distinct the members share no element at covered arguments, and :23 with :17
+leaves no model. So both points move the end, and the strict end is open on both, as at c4932.
+How kore.k reads it. Q carries idem{}(), so rule [wholeinj-ovl-rhs-noconf] does not take :23
+(wieRhsBare): the law is no sentence of <stated>, so the shared condition cannot see it, and form E's
+construction, re-valuing Q at the covered tuples from L, breaks it there (Q(inj(v), inj(v)) :=
+L(v, inj(v)) against inj(v)). :23 stays case (iv)'s and the run answers the ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value. The alternative,
+wieRhsBare dropped (mutation wholeinj-ae2-bare-dropped), marks :23 consistent and the run answers the
+value {w}, a value where the default end has no model.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
