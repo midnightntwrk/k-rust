@@ -7111,8 +7111,14 @@ endmodule []
 /// a strict run stopped at functional-attribute-meaning, which misstates what the answer rests
 /// on. Now the text refuses in both modes at the equated argument (k-rust-a8's ruling of
 /// 2026-12-04: interim refusal is right); without the refusal the run still gives its final,
-/// which is what the refusal withholds. `b`, heading only the right side of `a() = b()`, is not
-/// tied (OVLAP-2's right-side clause is withheld pending k-rust-a8), so one equation is found.
+/// which is what the refusal withholds.
+///
+/// Both equations are found, the first applying `a` (a function) and the second `b`. `b` heads
+/// the right side of `a() = b()`, whose other side is headed by `a`, which the no-junk sentence
+/// lists: a function generator, not a function that leaves a generator free, so the equation
+/// equates two generator terms and ties `b` (k-rust-a8's tie rule of 2026-12-05, OVLAP-3). Moved
+/// by that rule (OVLAP-2 found the first alone, `b` heading only a right side); the answer, a
+/// refusal at this form, is unchanged.
 #[test]
 fn an_equation_overlap_through_an_equated_argument_refuses() {
     let inputs = (
@@ -7129,10 +7135,16 @@ fn an_equation_overlap_through_an_equated_argument_refuses() {
     let found = found(&inputs.0, &inputs.2);
     assert_eq!(
         found.iter().map(|found| found.form).collect::<Vec<_>>(),
-        [UndecidedForm::EquationArgumentEquated],
+        [
+            UndecidedForm::EquationArgumentEquated,
+            UndecidedForm::EquationArgumentEquated
+        ],
         "{found:?}"
     );
-    assert!(found[0].sentence.contains("applies Lbla"), "{found:?}");
+    assert!(
+        found[0].sentence.contains("applies Lbla") && found[1].sentence.contains("applies Lblb"),
+        "{found:?}"
+    );
 }
 
 /// Contrasts of [`an_equation_overlap_through_an_equated_argument_refuses`]: `a` a free
@@ -7300,11 +7312,12 @@ fn an_equation_overlap_through_a_function_root_argument() {
 ///   refuses first at its unread comm law (`KK-KRUST-L3-UNREAD-CONVENTION-LAW`): this form is
 ///   last in form order, so another refusing sentence names its own.
 /// - [`OVERLAP_RIGHT_SIDE_TIE`]: `c` a constructor that heads only the RIGHT side of an equation
-///   (`x() = c()`), in `f`'s argument `\in(X0, c())` beside `\in(X0, b())`. The brief (OVLAP-2)
-///   asks this to refuse; the right-side clause is withheld pending k-rust-a8 ([`tie_class`]'s
-///   comment: with it every kompiled text refuses through the prelude's `append`), so it is not
-///   found and answers `box(1)` in default mode, the value its sentences state: `c` is written
-///   apart from `b`, so only the first equation applies at `c()`, whatever `x()` is.
+///   (`x() = c()`), in `f`'s argument `\in(X0, c())` beside `\in(X0, b())`. `x` is a function, and
+///   a function-headed other side leaves a generator free (k-rust-a8's tie rule of 2026-12-05,
+///   OVLAP-3: the equation gives `x`'s value and makes no two generator terms one; so the
+///   prelude's `append(kseq(..), T) = kseq(..)` leaves `kseq` free), so it is not found and
+///   answers `box(1)` in default mode, the value its sentences state: `c` is written apart from
+///   `b`, so only the first equation applies at `c()`, whatever `x()` is.
 #[test]
 fn an_equation_overlap_through_a_tied_argument_refuses() {
     let right = (
@@ -7431,5 +7444,94 @@ module P1
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+
+/// OVLAP-3's probe of c5184's shape ([`OVERLAP_UNIT_VARIABLE_SIDE`]): the written unit law
+/// `K = c(K, e())` makes `d()` the set of `c(d(), e())`, so both of `f`'s equations apply at
+/// `d()` and state 1 and 2: no model under every reading (kk:t836-written-facts-no-denotation
+/// (a); under kk:t396-ctor-attribute-alone's default `c` is besides apart from `d`, which the law
+/// contradicts). A value would be wrong. The load refuses the law in both of its shapes, before
+/// any whole-text sentence is read, so no value is given in either mode: as a top-level
+/// `\equals` it is a theory sentence k-rust does not read (krust-theory-sentence-unread), and in
+/// kompile's `\implies` shape its variable left side is no equation the backend reads. The tie
+/// [`tied_generators`] gives `c` here (a variable other side) is pinned in the library's own
+/// tests (`whole_text::tests`); it is what the equated-argument form must meet if the load ever
+/// reads such a law.
+#[test]
+fn a_unit_law_with_a_variable_side_over_an_equation_argument_is_refused_at_the_load() {
+    for (name, text, cause) in [
+        (
+            "\\equals",
+            OVERLAP_UNIT_VARIABLE_SIDE,
+            "krust-theory-sentence-unread",
+        ),
+        (
+            "\\implies",
+            OVERLAP_UNIT_VARIABLE_SIDE_IMPLIES,
+            "the equation does not have a shape the backend reads",
+        ),
+    ] {
+        let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "P1".to_owned());
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported {
+                    ticket,
+                    cause: given,
+                } => {
+                    assert_eq!(ticket, tickets::AXIOM, "{name} in {mode:?}: {given}");
+                    assert!(given.contains(cause), "{name} in {mode:?}: {given}");
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// c5184's shape (native control c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step)
+/// with an equation `f` over it: `c : S, S -> S` a constructor whose right unit law with `e` is
+/// written with no attribute and the variable on the LEFT side, `K = c(K, e())`, `f`'s equations
+/// at `\in(X0, c(X, Y))` (1) and `\in(X0, d())` (2), `d` a constructor, `go => box(f(d()))`.
+const OVERLAP_UNIT_VARIABLE_SIDE: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc{}(VarX:SortS{}, VarY:SortS{})), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortS{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbld{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortS{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbld{}()))) []
+endmodule []
+"#;
+
+/// [`OVERLAP_UNIT_VARIABLE_SIDE`] with the unit law in kompile's equation shape,
+/// `\implies(\and(\top, \top), \equals(K, \and(c(K, e()), \top)))`.
+const OVERLAP_UNIT_VARIABLE_SIDE_IMPLIES: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (K:SortS{}, \and{SortS{}} (Lblc{}(K:SortS{}, Lble{}()), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc{}(VarX:SortS{}, VarY:SortS{})), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortS{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbld{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortS{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbld{}()))) []
 endmodule []
 "#;
