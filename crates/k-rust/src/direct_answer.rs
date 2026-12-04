@@ -2157,7 +2157,7 @@ fn record_under<S: AsRef<str>>(
         },
     )?;
     Ok(if refuse_undecided {
-        whole_text_record(record, sentences, &named)
+        whole_text_record(record, sentences, &named, mode)?
     } else {
         record
     })
@@ -2191,11 +2191,17 @@ struct RunRequest<'a> {
 /// Where the text's answer stands over a refusal of the run's own (a load conflict, a named stop,
 /// a refusal before the search), that refusal is kept after the text's cause as secondary
 /// information ([`own_refusal`]); the answer and its entries are the text's alone.
+///
+/// A no-junk sentence beside an unlisted injection
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)) refuses in
+/// both modes as the others do, spelled by the readings its no model would rest on
+/// ([`unlisted_injection_refusal`]).
 fn whole_text_record(
     mut record: DirectRecord,
     sentences: crate::whole_text::TextSentences,
     named: &NamedReadings,
-) -> DirectRecord {
+    mode: ReadingModeArg,
+) -> Result<DirectRecord, DirectFailure> {
     let decided_false = sentences.no_model_entries();
     let false_causes = sentences
         .decided_false
@@ -2209,9 +2215,9 @@ fn whole_text_record(
                 .chain(false_causes)
                 .collect::<Vec<_>>()
                 .join("; ");
-            return record;
+            return Ok(record);
         }
-        return DirectRecord {
+        return Ok(DirectRecord {
             answer: DirectAnswer::NoModel {
                 entries: decided_false,
                 cause: false_causes
@@ -2222,7 +2228,7 @@ fn whole_text_record(
             },
             readings: named_ids(named),
             picks: Vec::new(),
-        };
+        });
     }
     if let Some(found) = sentences
         .undecided
@@ -2230,20 +2236,24 @@ fn whole_text_record(
         .find(|found| found.form.refuses())
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
-        return DirectRecord {
+        let cause = std::iter::once(format!(
+            "the text states a sentence of its own that could leave it no model and that krust \
+             does not decide, so no final is established: {found}"
+        ))
+        .chain(own_refusal(&record.answer))
+        .collect::<Vec<_>>()
+        .join("; ");
+        if found.form == crate::whole_text::UndecidedForm::NoJunkInjectionUnlisted {
+            return unlisted_injection_refusal(cause, mode, named);
+        }
+        return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
-                cause: std::iter::once(format!(
-                    "the text states a sentence of its own that could leave it no model and that \
-                     krust does not decide, so no final is established: {found}"
-                ))
-                .chain(own_refusal(&record.answer))
-                .collect::<Vec<_>>()
-                .join("; "),
+                cause,
             },
             readings: named_ids(named),
             picks: Vec::new(),
-        };
+        });
     }
     // A collection sort declared with no unit key and no one symbol hooked with its unit hook:
     // valid and loaded with no collection (kk:t794-collection-sort-keys), and no final answered
@@ -2252,7 +2262,7 @@ fn whole_text_record(
     if let Some(found) = sentences.unit_key_absent.first()
         && !matches!(record.answer, DirectAnswer::NoModel { .. })
     {
-        return DirectRecord {
+        return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: tickets::COLLECTION_UNIT,
                 cause: std::iter::once(format!(
@@ -2265,9 +2275,77 @@ fn whole_text_record(
             },
             readings: named_ids(named),
             picks: Vec::new(),
-        };
+        });
     }
-    record
+    Ok(record)
+}
+
+/// kk:t397-functional-attribute-alone's reading `functional-axiom` of
+/// `functional-attribute-meaning`, the registry's decided default: `functional{}()` states
+/// exactly one value at every argument ([`unlisted_injection_refusal`]).
+const FUNCTIONAL_AXIOM: ParameterReading =
+    ParameterReading::at(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, "functional-axiom");
+
+/// The refusal at a no-junk sentence beside an unlisted injection
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), whose `cause`
+/// names it. Its no model, where it has one, is a count: the injection's elements against the
+/// generators', whose at-most parts are those of kk:t400-ctor-functional's [`ONE_VALUE`] and of
+/// kk:t397-functional-attribute-alone's [`FUNCTIONAL_AXIOM`] (KCore's ruling of 2026-12-04 on
+/// c4500, the c4591 situation). krust does not make the count (kk:t842-carrier-bound-nomodel's
+/// construct, not wired for this shape), so no mode answers a final or a no model:
+/// - a strict run whose request names not both points stops at those it names not, `unsupported`
+///   as at every strict stop ([`tickets::STRICT_STOP`]): its end is open at them;
+/// - a default run, or one that names both points by those readings, withholds
+///   ([`tickets::NOJUNK_COUNT`]), recording the two readings its no model would rest on;
+/// - a request that names another reading of either withholds, recording only what it names.
+fn unlisted_injection_refusal(
+    cause: String,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+) -> Result<DirectRecord, DirectFailure> {
+    let mut ids = named_ids(named);
+    let rested_on = [ONE_VALUE, FUNCTIONAL_AXIOM];
+    let withhold = |readings: Vec<String>| DirectRecord {
+        answer: DirectAnswer::Unsupported {
+            ticket: tickets::NOJUNK_COUNT,
+            cause: cause.clone(),
+        },
+        readings,
+        picks: Vec::new(),
+    };
+    if rested_on.iter().any(|reading| {
+        named
+            .reading_of(reading.parameter)
+            .is_some_and(|asked| asked != reading.reading)
+    }) {
+        return Ok(withhold(ids));
+    }
+    let unnamed: Vec<&str> = rested_on
+        .iter()
+        .filter(|reading| named.reading_of(reading.parameter).is_none())
+        .map(|reading| reading.parameter)
+        .collect();
+    if mode == ReadingModeArg::Strict && !unnamed.is_empty() {
+        return Ok(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: tickets::STRICT_STOP,
+                cause: format!(
+                    "a strict run stops at the open point(s) {}: {cause}; whether the generators \
+                     supply the elements rests on the at-most parts the readings of those points \
+                     state, which a strict run does not take",
+                    unnamed.join(" and ")
+                ),
+            },
+            readings: ids,
+            picks: Vec::new(),
+        });
+    }
+    for reading in rested_on {
+        ids.push(reading_id(reading.parameter, reading.reading)?);
+    }
+    ids.sort();
+    ids.dedup();
+    Ok(withhold(ids))
 }
 
 /// The run's own refusal in `answer`, as the secondary line a text's answer standing over it
