@@ -28,13 +28,13 @@
 #   default end, named by t836 alone: t447 states the empty value the construct consumes and t397 a value
 #   count, so both are recorded among the defaults, not named (t836's statement, the roles). rat carries no
 #   total{}(), so kk:t465-total-with-function does not state the one value.
-#   Why not the unnamed value. Beside a written one-value sentence a decided no value yields: the sentence
-#   gives the application one element in every interpretation of the text, so the decision alone would
-#   take every model from a text that has one, and the value is the unnamed application
-#   (native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value). Here the one value is itself a
-#   decided reading's: the text alone has models in which the application is empty (stated-laws-only
-#   beside no-value) and models in which it is one element (functional-axiom beside t447's other
-#   readings), so neither decision alone takes every model, and the default end is the end under both.
+#   Why not the unnamed value. kk:t836-written-facts-no-denotation reason (6)'s bullet "Through
+#   functional{}()" states this case: a hook's no value at a symbol declared functional{}() without
+#   total{}(), under t397's functional-axiom, is no model named by t836, functional-axiom recorded. The
+#   unnamed application, done({c(rat(..))}), is wrong per the entries as they stand. How this case
+#   relates to native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value, where a decided no value
+#   gives the unnamed value beside a written one-value sentence, awaits a ruling across c35, c1345, c4111
+#   and c4262; this control relies on t836 (6)'s bullet alone.
 #   The strict end. Under t447's rest the application takes some value or none, as each interpretation
 #   gives; no value is stated, an interpretation in which it is one Bytes satisfies functional{}()'s
 #   sentence too, and (c) does not bear. Under stated-laws-only functional{}() adds nothing, and with

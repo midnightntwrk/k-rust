@@ -20806,14 +20806,14 @@ module KORE-NATIVE
   // fnAxiomAlone (below), says whether F's one value is stated only by its declared functional{}()
   // under kk:t397-functional-attribute-alone's decided functional-axiom: no written one-value
   // sentence (none at the instance or a schema of it), no other one-value fact of the decided
-  // defaults, and F no total function. The reason above for the unnamed value is that the decision
-  // alone would take every model from a text that has one, the one value standing whatever the
-  // registry decides. That holds where the one value is the text's own (a written sentence, basis
-  // (a); total{}() beside function{}(), t465, settled, basis (e)): rule t802-decided-no-value-unnamed.
-  // It does not hold where the one value is itself a decided reading's: the text alone has models in
-  // which F(Vs) is empty (t397's stated-laws-only beside the row's no value) and models in which it
-  // is one element (functional-axiom beside the row's other reading), so neither decision alone takes
-  // every model, and the default end is the end under both decided readings together. There
+  // defaults, and F no total function. kk:t836-written-facts-no-denotation reason (6)'s bullet
+  // "Through functional{}()" states this case: a hook's no value at a symbol declared functional{}()
+  // without total{}(), under t397's functional-axiom, is no model named by t836, functional-axiom
+  // recorded; the unnamed value there is wrong per the entries as they stand. Where the one value is
+  // the text's own (a written sentence, basis (a); total{}() beside function{}(), basis (e)) the
+  // decided no value still gives the unnamed value (rule t802-decided-no-value-unnamed); how the two
+  // cases relate awaits a ruling across c35, c1345, c4111 and c4262, and this rule rests on t836 (6)'s
+  // bullet alone. There
   // functional{}() states \exists Val. Val = F(K) as though written, the row states F(Vs) empty, no
   // subset of the result carrier is both (tex:704-713, 960-964), and the default end is no model:
   // t836's clause (c) through functional{}(), named alone. Its premises are recorded, not named: the
