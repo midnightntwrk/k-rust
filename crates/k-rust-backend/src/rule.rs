@@ -885,7 +885,7 @@ impl HeadRoot {
                 Self::Term { sort, symbol, .. } => Some(Self::Term {
                     sort,
                     symbol,
-                    injected: Some(source.clone()),
+                    injected: Some(*source),
                 }),
                 Self::Empty => Some(Self::Empty),
             },
