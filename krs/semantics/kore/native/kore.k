@@ -5651,8 +5651,7 @@ module KORE-NATIVE
   rule tMeetForm(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
   rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
   rule tMeetForm(_) => false [owise]
-  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
-    requires notBool (tSideEmpty(A) orBool tSideEmpty(B))
+  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A) [owise]
   // An empty side (C19TIE2). A side that is \bottom, or an \and with an empty operand (\and is
   // intersection, \bottom the empty set: introduction-to-matching-logic.tex:704-736), denotes the
   // empty set at every valuation, so the equation states only that the other side is empty where
@@ -5664,9 +5663,13 @@ module KORE-NATIVE
   // of an empty right side, beside e2's f(X0) = \and(b, a = b) tied b with a and withheld the apart
   // verdict that decides e2's ensures false). Nor does it make the other side's head one way
   // (rule [lawguard2-one-way-free-var]): an empty set is no element two values of a variable share.
-  // Mutation lawguard2-empty-side-dropped (every side pair read again) reaches c181, where it
-  // answers the ticket against {}: precision-only, survivor, needs killer.
-  rule [lawguard2-empty-side]: tiedSides(_:KorePattern, _:KorePattern) => .List [owise]
+  // A written meet reaches tiedSides too (tiedMeet): a meet with an empty operand (\in(A, \bottom))
+  // holds nowhere, so the text has no model; that is no tie either, and no reader of a tie item
+  // decides it, so it gives no item as the equation does.
+  // Mutation lawguard2-empty-side-dropped (the rule never applies, every side pair read again)
+  // reaches c181, where it answers the ticket against {}: precision-only, survivor, needs killer.
+  rule [lawguard2-empty-side]: tiedSides(A:KorePattern, B:KorePattern) => .List
+    requires tSideEmpty(A) orBool tSideEmpty(B)
   syntax Bool ::= tSideEmpty(KorePattern)                  [function, total, symbol(tSideEmpty)]
                 | tSideEmptyIn(KorePatterns)               [function, total, symbol(tSideEmptyIn)]
   rule tSideEmpty(\bottom { _:KoreSort } ( )) => true
