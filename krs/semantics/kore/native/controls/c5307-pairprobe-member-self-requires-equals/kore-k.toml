@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5307-pairprobe-member-self-requires-equals.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg's, with r's left side
+#   \and(check(X), \equals(X, p(one, a))): check(X) under the requires X = p(one, a) (kk:t01-rule-applies,
+#   a requires as a predicate conjunct of the left side; kk:t234-lhs-and-pred). The start is
+#   check(p(one, b)).
+#   The point. check(X) matches the start at X := p(one, b) (check one way, written); the requires there
+#   is \equals(p(one, b), p(one, a)), which holds exactly where the two denote one set, each one element
+#   (their one-value sentences written): where they share it. c5305's point, the member p against itself
+#   at argument tuples that differ (a apart from b), here asked by the requires' equality.
+#   The default end. As at c5305: under the policy's pick kk:t407-overload-uncovered#overload-equal
+#   (T407SELF) p(one, a) and p(one, b) share no element, the requires does not hold, r does not apply, and
+#   the start is final (kk:t06-final-configuration): the finals check(p(one, b)), in c5305's model.
+#   The strict end. Under overload-equal-covered-only c5305's model with p(1, a) = p(1, b) keeps every
+#   written sentence; there the requires holds and r applies, the end {fin}. So the strict end is open on
+#   kk:t407-overload-uncovered.
+#   What this control tells (PAIRPROBE). kore.k judges the requires through sameSets and sameTerms
+#   (section 7), which compare the two values by match, so by the same-head rule of section 4 and its
+#   one-way ask: the expected answer is the unstated fact's (a ticket or a conditioned list), a precision
+#   loss; a value other than these finals would be a split that skipped that ask.
+
+[inputs]
+DEF = { "$file" = "c5307-pairprobe-member-self-requires-equals.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5307-PAIRPROBE-MEMBER-SELF-REQUIRES-EQUALS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"check\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"p\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

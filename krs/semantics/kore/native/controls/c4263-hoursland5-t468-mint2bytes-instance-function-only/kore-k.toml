@@ -26,10 +26,12 @@
 #   v, go steps to c(v) and c(v) to d, final; where it is none, go's right side denotes nothing
 #   (kk:t10-fn-innermost) and whether go is final is kk:t03-applied-rule-blocks's point. Under any-member
 #   {d}; under closure-none {}, or {go} under undefined-rhs-does-not-block. go, c and d are c4260's, so
-#   kk:t400-ctor-functional and kk:t397-functional-attribute-alone part the end together (k-rust-a8's
-#   ruling on t400 with t397, 2026-12-02 07:15; c126's test). So the strict end is open on
-#   kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks, kk:t400-ctor-functional and
-#   kk:t397-functional-attribute-alone.
+#   kk:t400-ctor-functional, kk:t397-functional-attribute-alone and kk:t493-injective-attribute-alone part
+#   the end together (k-rust-a8's ruling on t400 with t397, 2026-12-02 07:15; c126's test): d carries
+#   injective{}() without function{}(), so it is in t493's scope (its (9)). So the strict end is open on
+#   kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks, and {t397, t400, t493}: the at-most part of d
+#   stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+#   pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here).
 #   The end under the registry's decided defaults, random-and-uuid-results' rest,
 #   rule-blocks-with-undefined-result's applied-blocks, constructor-term-value-count's one-value and
 #   functional-attribute-meaning's functional-axiom. Under rest each interpretation gives

@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5298-reach-membership-collapse-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel's, with its sentence
+#   X:T = Y:T written as the membership X:T \in Y:T. c2 is a constructor from Exp into a sort T with its
+#   one-value sentence and its one way written; no subsort sentence enters T. The rest as c5232's: the
+#   two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp,
+#   closed under meets; the constant one of Int; one-value sentences of one, g and p written; the harness
+#   top and fin with their apart and one-way sentences written; the rewrite axiom r: top(p(X:Int)) => fin.
+#   The start is top(inj{Int,Exp}(one())). Every position of the sentence is at T, and no \equals is
+#   written at T.
+#   Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03). X \in Y with X and Y
+#   element variables holds at a valuation exactly where X's element is Y's (introduction-to-matching-
+#   logic.tex's membership), so any two elements of T are one: T is one element. From there c5232's
+#   argument: c2's one-value sentence makes c2(y) that element at every element y of Exp; c2(y) and c2(z)
+#   meet, so by c2's written one way c2(\and(y, z)) is not empty and y = z; Exp is one element, and p(i) is
+#   inj{Int,Exp}(one())'s element for any element i of Int. Under kk:t407-overload-uncovered's
+#   overload-equal (policy meet-closed-family, registry row overload-uncovered-arguments, {g, p} closed
+#   under meets) p(x) shares no element with inj{Int,Exp}(v) at every x and v: no model. Under
+#   overload-equal-covered-only r applies to the start at X = i and the end is the finals fin. The written
+#   text has models (c5232's: Int = {1}, Exp = {e}, T = {k}, Top free over Exp with fin). So the strict end
+#   is open on kk:t407-overload-uncovered, and in default mode the theory has no model; the one route to no
+#   model needs overload-equal alone (every other fact it uses is written). No other entry separates two
+#   elements of Exp here (c5232's argument).
+
+[inputs]
+DEF = { "$file" = "c5298-reach-membership-collapse-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5298-REACH-MEMBERSHIP-COLLAPSE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]

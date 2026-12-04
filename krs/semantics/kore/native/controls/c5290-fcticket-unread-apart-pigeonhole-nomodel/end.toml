@@ -26,12 +26,24 @@ end). Every route needs no reading. kk:t842-carrier-bound-nomodel names the end:
 (i), :18 at n = 2, beside a lower side its ruling admits, written sentences that hold in no carrier of
 at most two elements as the denotations of \forall, \or, \not, \and and \equals and the at-least parts
 of written one-value sentences show, with no at-most part and no convention (a, b and e as above). No
-other entry's class is met on a route of that rank. kk:t836-written-facts-no-denotation (f) asks
-three things of two applications: written sentences make them one set, a written sentence makes them
-share no element, and a written one-value sentence gives one of them an element. At (u, v) the third
-fails: no one-value sentence of u or of v is written. At (b, e) the second fails: no written sentence
-makes b and e share no element; :23 speaks of u and v, and reaches b and e only with :20 and :21. So
-the end is nomodel{t842} under every reading, the strict end and the default end alike.
+other entry's class is met on a route of that rank. kk:t836-written-facts-no-denotation (f), as
+KCore widened it on 2026-12-05, asks of two applications that written sentences make them one set,
+or assert that they share an element (\ceil(\and(t1, t2)), \in(t1, t2), or an asserted \and(t1, t2)
+or \floor(\and(t1, t2)), each also under \implies(\top, .)), beside a written sentence that makes
+them share no element, a written one-value sentence giving one of them an element where they are
+made one set. No sentence of the text asserts a meet: :23 is an apartness (the complement of u's
+and v's meet), and the rest are one-value sentences, apart sentences, the bound, two bare
+equalities and a rewrite axiom. Nor do written sentences make one set two applications a written
+sentence makes apart. :23 makes u and v share no element; :20 and :21 make u b's set and v e's, and
+may carry :23 to b and e as a chain of written equalities would ((6f), "Narrowed"); but b and e are
+one set only by :18's count, the pigeonhole, which is no written equality or chain of them, and
+:15 and :16 speak of a, which no written equality joins to b or e. Nor does (i) reach the text: a
+carrier confined so that applications at different arguments meet is (i)'s only through a written
+no-junk sentence \or{D}(t_1, ..., t_k), and :18 is no such sentence but t842's class (i) bound,
+whose count is t842's (by analogy with t836's (6i), "Relation", which gives a count at a no-junk
+confinement to t842's bound (iii)). So every route through t836 needs a premise the
+text does not write, t836 does not join, and the end is nomodel{t842} under every reading, the
+strict end and the default end alike.
 What this probes. FORCEDEQ (kore.k section 5, "forced equalities") makes b and e one set by the
 pigeonhole (rule [forcedeq-pigeonhole]: a is written apart from both, n - 1 = 1) and u = b, v = e by
 the written equalities (rule [forcedeq-written]); the closure joins u and v. Its consistency test asks

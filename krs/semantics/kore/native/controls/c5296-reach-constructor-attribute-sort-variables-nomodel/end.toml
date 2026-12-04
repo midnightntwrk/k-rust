@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c5296-reach-constructor-attribute-sort-variables-nomodel
+# (README.md, "Controls"; REACH's probe of the overload clean test's reach through a symbol carrying
+# constructor{}() whose one way is not written): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5296-REACH-CONSTRUCTOR-ATTRIBUTE-SORT-VARIABLES-NOMODEL"
+argument = '''
+The text: native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel's, with c2's written
+one-way sentence dropped. c2 is a constructor from Exp into a sort T (constructor{}(), functional{}(),
+its one-value sentence written), heading no equation, the one constructor of T; no subsort sentence
+enters T. The rest as c5232's: the two-member family g at Exp, p at Int with the overload axiom
+g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; the constant one of Int; one-value
+sentences of one, g and p written; the sentence X:T = Y:T; the harness top and fin with their apart
+and one-way sentences written; the rewrite axiom r: top(p(X:Int)) => fin. The start is
+top(inj{Int,Exp}(one())). Every position of the sentence is at T.
+Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03), so T is one element,
+and c2's one-value sentence makes c2(y) that element at every element y of Exp. Under
+kk:t396-ctor-attribute-alone's reading constructors-unless-equated (registry row
+constructor-attribute-meaning; c2 heads no equation's left side) c2 is one way: c2(y) and c2(z) meet
+only in c2(\and(y, z)), so y = z, and Exp is one element; p(i) is then inj{Int,Exp}(one())'s element for
+any element i of Int. Under kk:t407-overload-uncovered's overload-equal (policy meet-closed-family,
+registry row overload-uncovered-arguments, {g, p} closed under meets) p(x) shares no element with
+inj{Int,Exp}(v) at every x and v: no model. Under t396's other reading nothing states c2 one way, Exp
+may have many elements (Int = {1}, Exp the terms over inj(1), p(1), g, T = {k}, c2 constant k, Top
+free over Exp with fin), and under overload-equal r does not apply: the start's finals. Under
+overload-equal-covered-only p(i) may or may not be the start's integer: open. So the strict end is
+open on both entries. The default end: the one route to no model needs both picks,
+constructors-unless-equated and overload-equal, and no route needs a subset of them (T one element and
+c2 constant are written; without c2 one way nothing carries T's collapse to Exp; without overload-equal
+nothing parts p(i) from the injection), so its ids are both entries. t396's reading also states g, p,
+one and top one way and apart from other constructors of their sorts; g and p are members (kk:t396's
+members left out), and the harness's facts are written, so no other route rests on it. No other entry
+separates two elements of Exp here (c5232's argument).
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t407-overload-uncovered"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", overload-uncovered-arguments = "overload-equal" }
