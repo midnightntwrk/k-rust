@@ -29,7 +29,16 @@
 #   overload-equal-covered-only nothing is stated of p against the injection, every model is one of the
 #   written text's, and the end is the finals fin. The policy meet-closed-family (registry row
 #   overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
-#   is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+#   is open on kk:t407-overload-uncovered, and in default mode the theory has no model. The same no model
+#   is kk:t836-written-facts-no-denotation's clause (f), as KCore widened it (2026-12-05): written
+#   sentences make two applications one set, p(i) and inj{Int,Exp}(one()) (the sentence, with one's
+#   written one-value sentence and the subsort sentence, makes Exp's carrier one element, and p's written
+#   one-value sentence gives p(i) an element of it), t407's overload-equal makes them share no element
+#   (the apartness t836 (6f) admits, narrowed as (4a'), on an unsettled entry's point), and a written
+#   one-value sentence (p's) gives one of them an element. Both routes need the one reading overload-equal
+#   and no other, so both are of the top rank, and the default end names both entries (t836's naming
+#   line: an entry whose reading supplies the apartness is named beside t836, in the default end where it
+#   is unsettled, its reading recorded among the defaults). No other entry
 #   separates two elements of Exp here: g and p are members (kk:t396's members left out, and named by
 #   symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), the one injection
 #   into Exp is into it from one sort, and no constructor outside the family is declared at Exp (which is
@@ -51,4 +60,4 @@ MODULE = "C5141-TOPSIDE-INJ-EQUALS-TOP-WHOLE-SORT-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

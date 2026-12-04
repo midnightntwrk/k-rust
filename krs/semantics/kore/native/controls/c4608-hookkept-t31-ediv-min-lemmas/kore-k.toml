@@ -18,8 +18,11 @@
 #   at I2 = 0 the premise fails and the sentence states nothing. 1450, 1451: minInt is the lesser of two
 #   integers (kk:t715-int-min-max-abs (2)), I1 where I1 < I2 and I2 where I1 >= I2. So the text has models;
 #   go steps to done and to nothing else (kk:t02-step-successors), and done is final
-#   (kk:t06-final-configuration). The end: done alone, open on kk:t397-functional-attribute-alone and
-#   kk:t400-ctor-functional as in c4600 (T400-END), done under their decided defaults.
+#   (kk:t06-final-configuration). The end: done alone, open on {t397, t400, t493} as in c4600
+#   (T400-END; ENDS493D): the at-most part of done, which carries injective{}() without function{}(), stands
+#   under kk:t397-functional-attribute-alone's functional-axiom, kk:t400-ctor-functional's one-value, or
+#   kk:t493-injective-attribute-alone's unique-output (the functional pattern); done under t397's and t400's
+#   decided defaults.
 #   What this control isolates. The end is a value only through the three plTab rows: Int's carrier is
 #   infinite, hbKeep's valuations decide none of these sentences (kore.k's plTab comment), and without any
 #   one row that sentence stays kept and the text answers KK-WHOLETEXT-HOOK-KEPT (a ticket, so no mutant is

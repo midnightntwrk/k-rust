@@ -15,8 +15,10 @@
 #   valuation: kk:t564-list-push states pushList(K, L) is ListItem(K) L at every K and L, and ListItem and
 #   _List_ are total (kk:t34-collection-values). So the text has models; go steps to done and to nothing else
 #   (kk:t02-step-successors), and done is final (kk:t06-final-configuration). The end: done alone, open on
-#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional as in c4600 (T400-END), done under their
-#   decided defaults.
+#   {t397, t400, t493} as in c4600 (T400-END; ENDS493D): the at-most part of done, which carries
+#   injective{}() without function{}(), stands under kk:t397-functional-attribute-alone's functional-axiom,
+#   kk:t400-ctor-functional's one-value, or kk:t493-injective-attribute-alone's unique-output (the functional
+#   pattern); done under t397's and t400's decided defaults.
 #   What this control isolates. The end is a value only through plTab's LIST.push row: List's carrier is
 #   infinite, no hook reader decides the sentence, and without the row it stays kept and the text answers
 #   KK-WHOLETEXT-HOOK-KEPT or KK-WHOLETEXT-HOOK-UNREAD (a ticket, so no mutant is killed by value here).

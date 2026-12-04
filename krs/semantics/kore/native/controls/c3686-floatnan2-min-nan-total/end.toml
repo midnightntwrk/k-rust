@@ -46,16 +46,21 @@ stated-laws-only together, c's one-value axiom keeps its at-least part alone and
 bounds c(mn(2.0, NaN)) (mn's functional axiom bounds its argument, not c's value at it): it may denote two
 elements v1 and v2, and go's step, which the rule writes into that c-term, reaches v1 alone in one model
 and both in another (as at native/controls/c57-h3-keq-literals-apart; a8's t400 parting test 3(a),
-2026-11-30), so no pattern list gives the finals in every model. The two points part the end only
-together, so the strict end is open on both (a8's ruling, 2026-12-01: where a t400-selected symbol
-carries functional{}(), the open set is {t397, t400}), and on t846 by the value above. The count is
-asked at the end, where the c-term is final (C1).
+2026-11-30), so no pattern list gives the finals in every model. c also carries injective{}() without
+function{}(), so it is in kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output
+states the functional pattern for c (its (6); introduction-to-matching-logic.tex:960-964), whose
+at-most half is that at-most part, and t493's other readings state an injectivity or nothing, and no
+value count, so the two-element model stands under them. The three points part the end only
+together, so the strict end is open on {t397, t400, t493}: the at-most part of c stands under t397's
+functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8 with KCore,
+2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here), and on t846 by the value above.
+The count is asked at the end, where the c-term is final (C1).
 What this control tells. Under t296-declared-none-unread (no value where no sentence states one) go
 has no successor, {}. c3685, whose text declares maxFloat as K does, ends at {d} under the same row.
 '''
 
 [[end]]
-open = ["kk:t846-float-max-min-special-operands", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t846-float-max-min-special-operands", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 defaults = { float-max-min-nan-operand = "nan-propagates", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

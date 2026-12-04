@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5301-meettie-in-not-apart-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5301-meettie-in-not-apart-value.kore): sorts S and P; at S the
+#   constants g1 and g2, each with constructor{}() and functional{}() (:5, :6), and the constant d with no
+#   attribute (:8); at P check : S -> P and the constant found, each with constructor{}() and functional{}()
+#   (:9, :10); one-value sentences of g1, g2, every check-term and found (:12-:15); g1 and g2 written apart,
+#   \not(\and(g1(), g2())) (:17); found written apart from every check-term (:18); the meet,
+#   \in{SortS{}, R}(g1(), d()) (:20), with no attribute; one rewrite axiom r, check(g1()) => found (:22).
+#   No sentence relates d to g2. The start is check(g2()).
+#   A model. S's carrier {u1, u2}, g1 := u1, g2 := u2, d := u1; P's carrier the three elements check(u1),
+#   check(u2) and found, each symbol interpreted by its own element. :12-:15 hold (each one element), :17
+#   (u1 is not u2), :18 (found is no check-term), :20 (g1()'s and d()'s sets are {u1}, they meet). Every
+#   reading of the entries the text meets holds there: kk:t396-ctor-attribute-alone's readings state g1
+#   apart from g2 (written already) and check one way (no sentence equates check-terms; check is injective
+#   in the model), and d is no constructor; kk:t400-ctor-functional's readings give d one value or at least
+#   one, which d := u1 satisfies. So the text has a model under every reading, and \in(g1(), d()) makes g1
+#   meet d only: it says nothing of g2.
+#   The finals. r's left side check(g1()) and the start check(g2()) share no element in any model: g1 and
+#   g2 are apart by :17, and check is one way under every reading of t396 (check heads no equation, carries
+#   constructor{}()), so check(u1) and check(u2) are two elements. No other rewrite axiom stands, so the
+#   start is final: the finals {check(g2())} under every reading, the strict end and the default end alike.
+#   What this probes. MEETTIE's tie reader (section 3, rule [meettie-meet-sides]) reads :20 as a meet of g1
+#   and d only: tiedPair(g1, d) and tiedPair(d, g1), which no verdict at g1 and g2 reads, so the matcher's
+#   apart verdict from :17 stands and kore.k answers the start's finals. A reader that tied every head of a
+#   meet sentence with every head of the sort (a variable side) would answer KK-APART-TIED-BY-EQUATION here,
+#   a ticket where the end is a value.
+
+[inputs]
+DEF = { "$file" = "c5301-meettie-in-not-apart-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5301-MEETTIE-IN-NOT-APART-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
