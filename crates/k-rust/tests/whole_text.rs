@@ -3153,43 +3153,74 @@ fn a_ceil_claim_or_an_unconditional_ceil_axiom_gives_no_ceil_ticket() {
     }
 }
 
-/// A theory with a list sort whose role symbols carry their roles' hooks, its keys `keys`, and a
-/// constant `Lblb{}()` of another sort, at which no rewrite axiom applies.
-fn list_sort_keys_text(keys: &str) -> String {
-    format!(
+/// A theory with a list sort whose element and concatenation symbols carry their roles' hooks,
+/// its unit symbol `dotLI` hooked `LIST.unit` where `unit_hooked`, its keys `keys`, and a
+/// constant `Lblb{}()` of another sort, at which no rewrite axiom applies; with its start and
+/// module, as [`record`] takes them.
+fn list_sort_keys_inputs(keys: &str, unit_hooked: bool) -> (String, String, String) {
+    let unit = if unit_hooked {
+        r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#
+    } else {
+        "symbol dotLI{}() : SortLI{} [function{}(), total{}()]"
+    };
+    let text = format!(
         r#"[]
 module M
   hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
   sort SortS{{}} []
   hooked-sort SortLI{{}} [hook{{}}("LIST.List"), {keys}]
-  hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+  {unit}
   hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
   hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat")]
   symbol Lblb{{}}() : SortS{{}} [constructor{{}}()]
 endmodule []
 "#
-    )
+    );
+    (text, "Lblb{}()".to_owned(), "M".to_owned())
 }
 
-/// A list sort declared with no `unit{}()` key is a valid text that loads, its unit taken by the
-/// hook (kk:t794-collection-sort-keys), and the library answer names
-/// `KK-KRUST-L3-COLLECTION-UNIT` in both modes (k-rust-a8's ruling A(i), 2026-12-04), read from
-/// the loaded declarations, not from the start, which holds no list. The cause: the same run
-/// without the whole-text step gives its finals, and the text with the key written answers its
-/// finals; the two texts differ in the key alone. The finding is no sentence: none of the
-/// refusing forms is found in either text.
+const LIST_KEYS_WITHOUT_UNIT: &str = "element{}(liItem{}()), concat{}(liConcat{}())";
+
+/// A list sort declared with no `unit{}()` key, its unit symbol hooked `LIST.unit`, is a valid
+/// text that means what it means with the key written: the key states nothing and the unit is
+/// the symbol hooked with the unit hook (kk:t794-collection-sort-keys [ruling] and its (3)). So
+/// the load takes that symbol as the unit, nothing is found, and the library answer gives its
+/// finals in both modes, as the text with the key written does (k-rust-a8's ruling CLIREDS-9,
+/// 2026-12-04, lifting A(i)'s ticket there).
 #[test]
-fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
-    let without = (
-        list_sort_keys_text("element{}(liItem{}()), concat{}(liConcat{}())"),
-        "Lblb{}()".to_owned(),
-        "M".to_owned(),
+fn a_collection_sort_without_a_unit_key_runs_with_its_unit_by_the_hook() {
+    let without = list_sort_keys_inputs(LIST_KEYS_WITHOUT_UNIT, true);
+    let with_key = list_sort_keys_inputs(
+        "unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())",
+        true,
     );
-    let with_key = (
-        list_sort_keys_text("unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())"),
-        "Lblb{}()".to_owned(),
-        "M".to_owned(),
-    );
+    let parsed = parse_definition(&without.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+    let sentences = read_sentences(&parsed, "M", &loaded);
+    assert!(sentences.unit_key_absent.is_empty(), "{sentences:?}");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        for inputs in [&without, &with_key] {
+            assert_eq!(
+                summary(&record(inputs, mode).answer),
+                "finals (1)",
+                "{mode:?}"
+            );
+        }
+    }
+}
+
+/// The residue: a list sort declared with no `unit{}()` key and no symbol at it hooked
+/// `LIST.unit` has no one symbol to build its unit with. The text is valid and loads, and the
+/// library answer names `KK-KRUST-L3-COLLECTION-UNIT` in both modes, read from the loaded
+/// declarations and symbols, not from the start, which holds no list (k-rust-a8's rulings A(i)
+/// and CLIREDS-9, 2026-12-04). The cause: the same run without the whole-text step gives its
+/// finals, and the text of
+/// [`a_collection_sort_without_a_unit_key_runs_with_its_unit_by_the_hook`], which differs in the
+/// unit symbol's hook alone, gives its finals. The finding is no sentence: none of the refusing
+/// forms is found.
+#[test]
+fn a_collection_sort_without_a_unit_answers_its_ticket() {
+    let without = list_sort_keys_inputs(LIST_KEYS_WITHOUT_UNIT, false);
     let parsed = parse_definition(&without.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
     let sentences = read_sentences(&parsed, "M", &loaded);
@@ -3200,8 +3231,8 @@ fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
         [
-            "the collection sort SortLI names its element and concatenation and no unit{}() (its \
-          unit by the hook is dotLI)"
+            "the collection sort SortLI names its element and concatenation and no unit{}(), and \
+             no symbol at it is hooked LIST.unit"
         ]
     );
     assert!(
@@ -3216,11 +3247,6 @@ fn a_collection_sort_without_a_unit_key_answers_its_ticket() {
         assert_eq!(
             summary(&record(&without, mode).answer),
             format!("unsupported({})", tickets::COLLECTION_UNIT),
-            "{mode:?}"
-        );
-        assert_eq!(
-            summary(&record(&with_key, mode).answer),
-            "finals (1)",
             "{mode:?}"
         );
     }

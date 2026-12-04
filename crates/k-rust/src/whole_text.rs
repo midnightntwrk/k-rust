@@ -510,32 +510,48 @@ pub struct TextSentences {
     pub decided_false: Vec<FalseSentence>,
     /// The sentences found and not decided false, in form order.
     pub undecided: Vec<UndecidedSentence>,
-    /// The collection sorts declared with no `unit{}()` key, in the sorts' order
-    /// ([`UnitKeyAbsent`]). No sentence: a declaration the routes do not run.
+    /// The collection sorts declared with no `unit{}()` key and no one symbol hooked with the
+    /// unit hook, in the sorts' order ([`UnitKeyAbsent`]). No sentence: a declaration the routes
+    /// do not run.
     pub unit_key_absent: Vec<UnitKeyAbsent>,
 }
 
-/// A `LIST.List`, `SET.Set` or `MAP.Map` collection sort whose declaration names its element and
-/// concatenation and carries no `unit{}()` key, read from the loaded declarations
-/// (`BackendDefinition::collection_sorts_without_unit_key`). The text is valid and loads, the
-/// unit taken by its hook (kk:t794-collection-sort-keys: the key states nothing); krust does not
-/// yet answer a run over it, which it refuses naming [`crate::direct_answer::tickets::COLLECTION_UNIT`]
-/// (k-rust-a8's ruling A(i) of 2026-12-04). Not a sentence that could leave the text no model.
+/// A `LIST.List`, `SET.Set` or `MAP.Map` sort whose declaration names its element and
+/// concatenation and carries no `unit{}()` key, and at which no one symbol carries the domain's
+/// unit hook (none, or several), read from the loaded declarations and symbols
+/// (`BackendDefinition::collection_sorts_without_a_unit`). Where one symbol carries the hook it is
+/// the unit and the sort is not found: the key states nothing (kk:t794-collection-sort-keys).
+/// Here the text is valid and loads, the sort with no collection, and krust answers no run over
+/// it, naming [`crate::direct_answer::tickets::COLLECTION_UNIT`] (k-rust-a8's rulings A(i) and
+/// CLIREDS-9 of 2026-12-04). Not a sentence that could leave the text no model.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UnitKeyAbsent {
     /// The collection sort, by its KORE name.
     pub sort: String,
-    /// The symbol hooked with the sort's unit hook, which plays the unit.
-    pub unit: String,
+    /// The domain's unit hook, as `LIST.unit`.
+    pub hook: String,
+    /// The symbols at the sort hooked `hook`: none, or more than one.
+    pub hooked: Vec<String>,
 }
 
 impl fmt::Display for UnitKeyAbsent {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "the collection sort {} names its element and concatenation and no unit{{}}() (its unit by the hook is {})",
-            self.sort, self.unit
-        )
+            "the collection sort {} names its element and concatenation and no unit{{}}(), and ",
+            self.sort
+        )?;
+        if self.hooked.is_empty() {
+            write!(formatter, "no symbol at it is hooked {}", self.hook)
+        } else {
+            write!(
+                formatter,
+                "{} symbols at it are hooked {} ({}), so none is its one unit",
+                self.hooked.len(),
+                self.hook,
+                self.hooked.join(", ")
+            )
+        }
     }
 }
 
@@ -644,11 +660,12 @@ pub fn read_sentences(
     let errata_declarations = errata::Declarations::indexed(definition);
     let mut sentences = TextSentences {
         unit_key_absent: loaded
-            .collection_sorts_without_unit_key()
+            .collection_sorts_without_a_unit()
             .into_iter()
-            .map(|(sort, unit)| UnitKeyAbsent {
+            .map(|(sort, unresolved)| UnitKeyAbsent {
                 sort: sort.to_string(),
-                unit: unit.to_string(),
+                hook: unresolved.hook,
+                hooked: unresolved.hooked.iter().map(ToString::to_string).collect(),
             })
             .collect(),
         ..TextSentences::default()
