@@ -115,7 +115,9 @@
 //!   written facts demand, at one application, a subset no subset is): its element is a
 //!   generator's and no generator's ([`no_junk_false`]). Where the existence sentence is not
 //!   written but kk:t400-ctor-functional's reader's test selects the symbol, the element is that
-//!   entry's shared at-least part, and the answer names t400 beside t836.
+//!   entry's shared at-least part, and the answer names t400 beside t836; where it is not written
+//!   and the symbol carries `function{}()` with `total{}()`, the element is
+//!   kk:t465-total-with-function's at-least part, and the answer names t465 beside t836.
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
 //!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
@@ -299,7 +301,8 @@ pub enum UndecidedForm {
     /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator, written apart from every
-    /// generator: no function, or a function decided false by its written one-value sentence.
+    /// generator: no function, or a function decided false by its written one-value sentence or
+    /// by `function{}()` with `total{}()` (kk:t465-total-with-function).
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
@@ -3268,9 +3271,10 @@ type NoJunkVerdict = (String, Option<&'static str>);
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
 /// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
-/// symbol unless decided false by its written one-value sentence. Each is found with its verdict
-/// where decided false ([`no_junk_false`]): the witness, and the entry of the symbol's element
-/// where kk:t400-ctor-functional's readings state it ([`element_by`]).
+/// symbol unless decided false by its written one-value sentence or by `function{}()` with
+/// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
+/// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
+/// kk:t465-total-with-function's `total{}()` state it.
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -3338,13 +3342,14 @@ fn no_junk_sentences(
                     && errata::matching_in(errata_declarations, sentence).is_none())
                 .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
                 .flatten();
-                // A function symbol is found only where decided false by its written one-value
-                // sentence: beside a no-junk sentence a function's value is commonly a
-                // generator's by its equations, so one not decided says nothing of the model,
-                // while the derivation of [`no_junk_false`] reads only the written one-value
-                // sentence, the no-junk sentence and the apart sentences, none of which a
-                // function's equations can weaken (NJWRONG, c4883).
-                if function && !matches!(verdict, Some((_, None))) {
+                // A function symbol is found only where decided false, its element by its written
+                // one-value sentence or by function{}() with total{}(): beside a no-junk sentence
+                // a function's value is commonly a generator's by its equations, so one not
+                // decided says nothing of the model, while the derivation of [`no_junk_false`]
+                // reads only what states the element, the no-junk sentence and the apart
+                // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
+                // NJWRONG-2, t465's at-least part).
+                if function && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))) {
                     continue;
                 }
                 found.push((
@@ -3375,8 +3380,12 @@ fn no_junk_sentences(
 ///   variables; or, with none written, kk:t400-ctor-functional's reader's test selects it
 ///   (`selected`), and each of that entry's readings states the element (its at-least part, which
 ///   both share; the at-most part is not used), so the entry is named beside t836 (KCore's rulings
-///   of 2026-12-04). `functional{}()` and `total{}()` are not read as the source: their entries
-///   (kk:t397, kk:t464) are not settled, and t400's shared part suffices;
+///   of 2026-12-04); or, with none written, `function{}()` with `total{}()` ([`total_function`]),
+///   whose `total{}()` states the element (kk:t465-total-with-function's at-least part; the
+///   at-most part is not used), so t465 is named beside t836 (KCore's ruling Q-N1 of 2026-12-04,
+///   NJWRONG-2). Where the sentence is written it is the source, and t836 alone is named.
+///   `functional{}()` and `total{}()` without `function{}()` are not read as the source: their
+///   entries (kk:t397, kk:t464) are not settled;
 /// - for each generator, which has no sort parameter, an apart sentence
 ///   `\not(\and(symbol(..), generator(..)))`, in either order, whose arguments are pairwise
 ///   distinct element variables, so that it holds at every pair of arguments.
@@ -3387,9 +3396,10 @@ fn no_junk_sentences(
 /// generator's at some argument. Every carrier is nonempty (tex:704-713), so `symbol` has an
 /// argument and, by its existence sentence, an element there; by the apart sentences that element
 /// is no generator's at any argument. The written facts demand, at that application, a subset no
-/// subset is: no model, under every reading, since only written sentences, and t400's at-least
-/// part where it gives the element, are read (kk:t836-written-facts-no-denotation (3), KCore's
-/// ruling of 2026-12-04). No convention takes part: the no-junk and apart sentences are written.
+/// subset is: no model, under every reading, since only written sentences, and t400's or t465's
+/// at-least part where it gives the element, are read (kk:t836-written-facts-no-denotation (3),
+/// KCore's rulings of 2026-12-04). No convention takes part: the no-junk and apart sentences are
+/// written.
 fn no_junk_false(
     theory: &[&Pattern],
     declarations: &BTreeMap<&str, Declared<'_>>,
@@ -3404,10 +3414,13 @@ fn no_junk_false(
     }) {
         return None;
     }
-    let parametric = declarations
-        .get(symbol)
-        .is_none_or(|declared| declared.parametric);
-    let ingredient = element_by(theory, symbol, parametric, selected)?;
+    let declared = declarations.get(symbol);
+    let parametric = declared.is_none_or(|declared| declared.parametric);
+    let ingredient = element_by(theory, symbol, parametric, selected).or_else(|| {
+        declared
+            .is_some_and(|declared| total_function(declared))
+            .then_some(Some(TOTAL_FUNCTION_ENTRY))
+    })?;
     generators
         .iter()
         .all(|generator| {
@@ -3454,12 +3467,32 @@ fn element_by(
     }
 }
 
-/// What states a symbol's element, as [`element_by`] found it, for a witness.
+/// Whether `declared` carries `function{}()` and `total{}()`, each written with no argument, at
+/// no sort parameter and no hook: kk:t465-total-with-function's shape, whose `total{}()` states
+/// the lower bound, at least one value at every argument (its [ruling.kore]: the sentence
+/// `\ceil(g(X))` at every element). `functional{}()` beside them is not asked: whatever
+/// kk:t397-functional-attribute-alone reads it as only adds sentences, and no added sentence takes
+/// away the at-least part (KCore's ruling Q-N1 of 2026-12-04). A `function` attribute written
+/// with arguments is kk:t811-function-attribute-arguments's point, and is not read here.
+fn total_function(declared: &Declared<'_>) -> bool {
+    let bare = |key: &str| {
+        declared.attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, arguments }
+                if symbol.name == key && arguments.is_empty())
+        })
+    };
+    !declared.parametric && !declared.hooked && bare("function") && bare("total")
+}
+
+/// What states a symbol's element, as [`no_junk_false`] or [`element_by`] found it, for a witness.
 fn element_stated_by(ingredient: Option<&str>) -> &'static str {
-    if ingredient.is_some() {
-        "kk:t400-ctor-functional's readings each state, no sentence of it written"
-    } else {
-        "its existence sentence states"
+    match ingredient {
+        Some(TOTAL_FUNCTION_ENTRY) => {
+            "its function{}() with total{}() states (kk:t465-total-with-function's at-least part), \
+             no sentence of it written"
+        }
+        Some(_) => "kk:t400-ctor-functional's readings each state, no sentence of it written",
+        None => "its existence sentence states",
     }
 }
 

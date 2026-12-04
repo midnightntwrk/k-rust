@@ -1055,6 +1055,83 @@ fn a_no_junk_sentence_beside_a_function_written_one_value_and_apart_answers_no_m
     );
 }
 
+/// c4883 with initOne's written one-value sentence left out (NJWRONG-2): initOne's element then
+/// comes from `function{}()` with `total{}()` alone, whose `total{}()` states that initOne() has
+/// at least one element (kk:t465-total-with-function's lower bound). That element is some c(n)'s
+/// by the no-junk sentence and none's by the apart sentence, so the text has no model, in both
+/// modes, recording nothing (KCore's ruling Q-N1 of 2026-12-04: only the at-least part is read;
+/// `functional{}()`'s kk:t397 readings and the initializer equations only add sentences, and none
+/// takes it away). The answer names t465 beside t836. Until NJWRONG-2 the run answered d.
+///
+/// The contrast: the same text also without `total{}()` on initOne. Nothing then states that
+/// initOne() has an element (`functional{}()` alone is kk:t397's open point, not read as the
+/// source), the form finds nothing, and the finals stand as before.
+#[test]
+fn a_no_junk_sentence_beside_a_total_function_apart_answers_no_model_by_t465() {
+    let name = "c4883-njinit-unknown-value-nomodel";
+    let without_existence = |definition: &mut Definition| {
+        remove_axioms(definition, 1, |pattern| {
+            matches!(pattern, Pattern::Exists { body, .. }
+                if matches!(body.as_ref(), Pattern::Equals { right, .. }
+                    if matches!(right.as_ref(), Pattern::Application { symbol, .. }
+                        if symbol.name == "LblinitOne")))
+        });
+    };
+    let inputs = edited(name, without_existence);
+    answers_no_model(
+        name,
+        &inputs,
+        UndecidedForm::NoJunkApart,
+        &BTreeSet::from([T465.to_owned(), T836.to_owned()]),
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.readings.is_empty() && record.picks.is_empty(),
+            "{name} without initOne's sentence in {mode:?}: {record:?}"
+        );
+    }
+    let inputs = edited(name, |definition| {
+        without_existence(definition);
+        let mut changed = 0;
+        for sentence in definition
+            .modules
+            .iter_mut()
+            .flat_map(|module| &mut module.sentences)
+        {
+            if let Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } = sentence
+                && symbol.name == "LblinitOne"
+            {
+                attributes.0.retain(|attribute| {
+                    !matches!(attribute, Pattern::Application { symbol, .. }
+                        if symbol.name == "total")
+                });
+                changed += 1;
+            }
+        }
+        assert_eq!(changed, 1);
+    });
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "{name} without total: {sentences:?}"
+    );
+    let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{name} without total: {refused:?}");
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name} without total: {answer:?}"
+    );
+}
+
 /// c4500 (NJWRONG): S's no-junk sentence lists a and inj{E, S}, not inj{F, S}, beside the
 /// written pair F < S and three elements of F written apart. Whether the text has a model is a
 /// count, S's at most two elements against inj{F, S}'s three (kk:t399-inj-coherence-convention's
