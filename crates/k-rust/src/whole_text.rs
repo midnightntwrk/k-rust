@@ -4620,6 +4620,13 @@ pub(crate) fn generators<'m>(
 ///   e()))` ties c. Only an other side headed by a function (a symbol declared `function{}()`
 ///   that is no generator) leaves it free: `append(kseq(..), T) = kseq(..)` gives append's
 ///   value and makes no two generator terms one;
+/// - (a) such a sentence's equation has a LEFT side it heads, whatever the other side: the
+///   equation gives its terms the other side's element, which another equation may make some
+///   generator's (`c(X) = h(X)` beside `h(c0()) = b()` gives `c(c0()) = b()`, two generator terms
+///   one, though `h` is a function). kompile's `\implies(P, \equals(l, r))` has the left side `l`;
+///   a bare `\equals`, which has no orientation ([`oriented_equation`]), has both sides left. So
+///   `append(kseq(..), T) = kseq(..)` ties no generator: `append` heads its left side (k-rust-a8's
+///   clause, e1 2026-12-05; OVLAP-3's tie class holds it too);
 /// - a convention law names it: its declaration carries `assoc`, `comm`, `idem`, `unit`,
 ///   `overload` or `symbol-overload`, or such an attribute of any sentence names it (a unit
 ///   law's unit, an overload's members): the law equates its terms with others.
@@ -4673,6 +4680,19 @@ pub(crate) fn tied_generators<'m>(
                     {
                         tied.extend(tying(left, right));
                         tied.extend(tying(right, left));
+                        // Clause (a): a generator heading a left side, whatever the other side.
+                        // A bare `\equals` has no orientation: both its sides are left sides.
+                        let left_sides: &[&Pattern] = if oriented_equation(pattern) {
+                            &[left]
+                        } else {
+                            &[left, right]
+                        };
+                        tied.extend(
+                            left_sides
+                                .iter()
+                                .filter_map(|side| side_head(side))
+                                .filter(|head| generators.contains(head)),
+                        );
                     }
                     attributes
                 }
@@ -4717,6 +4737,17 @@ fn equation_sides(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
             _ => None,
         },
         _ => None,
+    }
+}
+
+/// Whether the equation [`equation_sides`] reads in `pattern` is oriented: kompile's
+/// `\implies(P, \equals(l, r))` (through a `\forall` prefix) states `r` as `l`'s value, so `l` is
+/// its left side. A bare `\equals` states only that its sides are one set, with no orientation.
+fn oriented_equation(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Implies { .. } => true,
+        Pattern::Forall { body, .. } => oriented_equation(body),
+        _ => false,
     }
 }
 
@@ -7257,4 +7288,90 @@ fn branch_outside_result<'s>(
                 )
             })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use k_rust_kore::kore::parser::parse_definition;
+
+    /// The tied generators ([`tied_generators`]) of the module `M` of `text`, whose sort `S` has
+    /// the constructors `c(S)`, `c0`, `b` and `kseq(S, S)`, the constant constructor `dotk`, and
+    /// the functions `h(S)`, `g()` and `append(S, S)`; `sentences` are added to it.
+    fn tied(sentences: &str) -> Vec<String> {
+        let text = format!(
+            r#"[]
+module M
+  sort SortS{{}} []
+  symbol Lblc{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc0{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblkseq{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbldotk{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}(SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblg{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblappend{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+{sentences}
+endmodule []
+"#
+        );
+        let definition = parse_definition(&text).unwrap();
+        let modules = closure(&definition, "M");
+        let errata_declarations = errata::Declarations::indexed(&definition);
+        tied_generators(&errata_declarations, &modules)
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Clause (a) (e1, 2026-12-05): a generator heading the left side of an equation is tied
+    /// whatever the other side. `c(X) = h(X)` beside `h(c0()) = b()` gives `c(c0()) = b()`: two
+    /// generator terms one, so `c` is no free generator, though a function heads the other side.
+    /// Before the clause `c` read as free.
+    #[test]
+    fn a_generator_heading_a_left_side_is_tied_opposite_a_function() {
+        let h_at_c0 = r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblc0{}()), \top{R} ())), \equals{SortS{}, R} (Lblh{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []"#;
+        let kompiled = format!(
+            "{h_at_c0}\n{}",
+            r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblc{}(X0:SortS{}), \and{SortS{}} (Lblh{}(VarX:SortS{}), \top{SortS{}} ()))) []"#
+        );
+        assert_eq!(tied(&kompiled), ["Lblc"]);
+        let bare = format!(
+            "{h_at_c0}\n{}",
+            r#"  axiom{R} \equals{SortS{}, R} (Lblc{}(X:SortS{}), Lblh{}(X:SortS{})) []"#
+        );
+        assert_eq!(tied(&bare), ["Lblc"]);
+        // Without the equation at c, h's equation alone ties nothing: b heads its right side
+        // opposite h, a function.
+        assert!(tied(h_at_c0).is_empty());
+    }
+
+    /// A bare `\equals` has no orientation, so both its sides are left sides: `g() = c0()` ties
+    /// `c0` though the function `g` heads the other side. kompile's `\implies` shape is oriented:
+    /// the same equation there leaves `c0`, on its right side opposite `g`, free.
+    #[test]
+    fn a_bare_equality_ties_a_generator_on_either_side() {
+        assert_eq!(
+            tied(r#"  axiom{R} \equals{SortS{}, R} (Lblg{}(), Lblc0{}()) []"#),
+            ["Lblc0"]
+        );
+        assert!(
+            tied(
+                r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblg{}(), \and{SortS{}} (Lblc0{}(), \top{SortS{}} ()))) []"#
+            )
+            .is_empty()
+        );
+    }
+
+    /// The prelude's append in kompile's shape keeps kseq and dotk free: append heads both left
+    /// sides, kseq heads a right side opposite append, a function, and dotk appears only in an
+    /// argument's membership.
+    #[test]
+    fn the_prelude_append_keeps_kseq_and_dotk_free() {
+        let tied = tied(
+            r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbldotk{}()), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarT:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblappend{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (VarT:SortS{}, \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblkseq{}(VarK:SortS{}, VarKS:SortS{})), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarT:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblappend{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lblkseq{}(VarK:SortS{}, Lblappend{}(VarKS:SortS{}, VarT:SortS{})), \top{SortS{}} ()))) []"#,
+        );
+        assert!(tied.is_empty(), "{tied:?}");
+    }
 }
