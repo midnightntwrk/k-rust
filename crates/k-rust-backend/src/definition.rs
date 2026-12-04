@@ -1922,7 +1922,7 @@ enum SideSort<'p> {
 /// a constructor head no member shares does not exempt it, since whether its terms share
 /// elements with a member's is kk:t407-overload-uncovered's question (a member's no confusion
 /// with its sort's other constructors belongs to t407, krs/semantics/kore/texts/
-/// t396-constructors-unless-equated/entry.toml). `k() = \and(go(Z), \top)` counts both sides at
+/// t396-ctor-attribute-alone/entry.toml). `k() = \and(go(Z), \top)` counts both sides at
 /// their sorts. The one exemption beside sorts, the side of a function equation that is its own
 /// head's application where the equation is a use ([`right_side_use_heads`]), is the caller's.
 ///
