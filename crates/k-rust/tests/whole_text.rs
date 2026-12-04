@@ -5654,7 +5654,8 @@ fn float_zeros_made_one_set_are_apart_under_written_sign() {
 /// with `KK-KRUST-L3-FINITE-APART` in both modes (KCore, 2026-12-04, lane FINCARRIER-4, Q-F1): a
 /// run treats the two as one element or as two, and either may be false. Two NaN literals of one
 /// format (`NaN` and `NaNd`, one stored text: which NaN each names kk:t90-float-literal-forms
-/// leaves open), a NaN against another format's number (`NaNf` and `1.0`), an above-range Float
+/// leaves open), two NaNs of two formats (`NaN` and `NaNf`), a NaN against another format's
+/// number (`NaNf` and `1.0`), an above-range Float
 /// (`1.0e400` and `2.0`), an MInt pair at a width, and a sort with no builtin hook's `\dv`s.
 /// Before, every one of these answered go's finals (FINCARRIER-3's contrast "NaN and NaNf, the
 /// run stands" among them). The cause ([`refuses_inputs`]): without the refusal the runs give
@@ -5666,6 +5667,10 @@ fn literal_classes_whose_apartness_is_unruled_refuse() {
         (
             "FLOAT.Float: a = NaN, a = NaNd",
             literal_class_text("FLOAT.Float", "NaN", "NaNd"),
+        ),
+        (
+            "FLOAT.Float: a = NaN, a = NaNf",
+            literal_class_text("FLOAT.Float", "NaN", "NaNf"),
         ),
         (
             "FLOAT.Float: a = NaNf, a = 1.0",

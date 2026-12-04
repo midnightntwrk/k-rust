@@ -233,7 +233,7 @@ pub(super) fn finite_carrier_sentences(
     let graphs = read_graphs(&vertices, &axioms);
     let mut found = Vec::new();
     for (sort, graph) in &graphs {
-        found.extend(decide(*sort, graph, &axioms));
+        found.extend(decide(sort, graph, &axioms));
     }
     found
 }
