@@ -7083,6 +7083,7 @@ module KORE-NATIVE
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
+         ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
          ListItem(wholeIf(wiePtNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))     // WHOLEINJ-PREC: a point's equality against f's applying equation, t836 (e)
          ListItem(wholeIf(wbcNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))       // WHOLEINJ-BC: an overload axiom at ground valuations against Q's written no-confusion, t836 (f), (g)
          .List
@@ -7745,7 +7746,7 @@ module KORE-NATIVE
   syntax String ::= ticketWtInjEq()                                [function, total, symbol(ticketWtInjEq)]
   rule ticketWtInjEq() => "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
   rule injEqNoModel(Fa, St) => wieNm in wieVerdicts(Fa, St)
-  rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) orBool wieUnd in wclVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi   // the conventions' laws' verdicts too (C5006, wclVerdicts, below)
+  rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) orBool wieUnd in wclVerdicts(Fa, St) orBool wieUnd in wlwVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi   // the conventions' laws' verdicts too (C5006, wclVerdicts, below)
   rule wieVerdicts(Fa, St) => wieOf(Fa, wieRead(Fa, wovMark(Fa, St, St), 0, wieAcc(.List, .Set)))
   rule wieOf(Fa, wieAcc(L, V)) => V |Set wiePairs(Fa, L)
   rule wieOf(_, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
@@ -7945,9 +7946,46 @@ module KORE-NATIVE
   rule convLawEntry() => "kk:t406-ctor-algebraic-attribute"
   rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
     => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))
-       |Set wclChain(facts(Fu, Di, In, At, Sy), wclConvLaws(facts(Fu, Di, In, At, Sy), symIds(At)), .List,
+       |Set wclChain(facts(Fu, Di, In, At, Sy), wclConvLaws(facts(Fu, Di, In, At, Sy), symIds(At)),
+                     wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), wclRepl()),
                      wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))
   rule wclVerdicts(_, _) => .Set [owise]
+  // A written law (CONVLAW3, item 2): a no-claim \equals of exactly a law's form at c : S, S -> S,
+  // c no function symbol (wclWritten), is a written sentence, so its instances are read by the same
+  // classes (wlwVerdicts), each no model they give t836's: kk:t836-written-facts-no-denotation's
+  // clauses state the contradiction written sentences give, and here every sentence used is written.
+  // The written idempotency c(X, X) = X has no premise, so its instance c(t, t) = t is read wherever
+  // t is valued (one element u, c(t, t) being c(u, u)). Beside the convention's laws a written law is
+  // part of the base (wclChain's third argument), so a pair it already joins is not t406's; except a
+  // law the convention states at the same symbol (wclRepl, rule
+  // [convlaw3-convention-replaces-written]): that law is read as the convention's, so where the
+  // convention's law, with the rest of the text, gives the no model by itself, t406 is named beside
+  // t836, its law being an ingredient no clause of t836 admits. The convention's idempotency keeps its
+  // premise: where a no model needs the written law at a c(t, t) with no element (c(t, t) may be empty
+  // under the convention), the convention's law joins nothing and t406 is not named
+  // (native/controls/c5042-convlaw3-written-idem-unvalued-t836-only). The alternative (mutation
+  // convlaw3-convention-replaces-written-dropped, wclRepl() false): the written law stays in t406's
+  // base, and native/controls/c5003-krustport-written-idem-meets-apart-nomodel names t836 alone.
+  syntax Set  ::= wlwVerdicts(Facts, List)                  [function, total, symbol(wlwVerdicts)]   // the facts, the stated List
+  syntax List ::= wclWrLaws(Facts, List, List, Bool)        [function, total, symbol(wclWrLaws)]     // the facts, the stated List, the symbols to visit, the convention's laws left out
+  syntax Bool ::= wclRepl()                                 [function, total, symbol(wclRepl)]
+                | wclConvAt(Map, Map, KoreSymbolId, KoreId) [function, total, symbol(wclConvAt)]     // symbols, attributes, c, the attribute
+  rule [convlaw3-convention-replaces-written]: wclRepl() => true
+  rule wlwVerdicts(facts(Fu, Di, In, At, Sy), St)
+    => wclChain(facts(Fu, Di, In, At, Sy), wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), false), .List,
+                wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))
+  rule wlwVerdicts(_, _) => .Set [owise]
+  rule wclWrLaws(_, _, .List, _) => .List
+  rule wclWrLaws(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L, X:Bool)
+    => wclIf(notBool fnAttr(At, F),
+             wclLawsAt(F, Sy:Map [ F ] orDefault F,
+                       wclWritten(St, F, "assoc") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("assoc", "KoreId"))),
+                       wclWritten(St, F, "comm") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("comm", "KoreId"))),
+                       wclWritten(St, F, "idem") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("idem", "KoreId"))),
+                       false))
+       wclWrLaws(facts(Fu, Di, In, At, Sy), St, L, X)
+  rule wclWrLaws(Fa, St, ListItem(_) L, X) => wclWrLaws(Fa, St, L, X) [owise]
+  rule wclConvAt(Sy, At, F, N) => convLawAt(Sy, At, F) andBool symHasNamed(At, F, N)
   rule wclRead(_, .List, _, A) => A
   rule wclRead(Fa, ListItem(P:KorePattern) L, I, A) => wclRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
   rule wclRead(Fa, ListItem(wclOpen(F:KoreSymbolId)) L, I, wieAcc(Es, V))

@@ -1361,3 +1361,5 @@ t406-conv-law-equated-dropped = ["defaults", "conventions"]
 t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
 # CONVLAW3 (kore.k section 5, rule [convlaw3-written-terms]): the convention laws' instances read only at constants, never at the written equalities' terms.
 convlaw3-written-terms-unread = ["conventions", "ml-meaning"]
+# CONVLAW3 item 2 (kore.k section 5, rule [convlaw3-convention-replaces-written]): a law written in the convention's exact form at a symbol carrying its attribute is t836's alone, t406 not named beside it.
+convlaw3-convention-replaces-written-dropped = ["conventions", "ml-meaning"]

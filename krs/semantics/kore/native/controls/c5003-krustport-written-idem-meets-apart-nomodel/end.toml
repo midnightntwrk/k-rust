@@ -15,14 +15,23 @@ a_written_law_meeting_written_no_confusion_answers_its_ticket, its idem case
 The theory has no model, from the written sentences alone. a has an element u (:7, its at-least
 part). By :9 at K = u, c(u, u) is u's set, so u is in c(u, u) and in a, which :12 denies. Written
 value facts that demand a subset no subset is: kk:t836-written-facts-no-denotation's construct.
-(kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds, for idem{}(), the conditional law, which
-beside :9 adds nothing.)
-No reading of any point gives it a model: the derivation uses a's at-least part alone, so both
-readings of kk:t400-ctor-functional keep it; :9 and :12 are written axioms holding at every valuation
-(k-rust-a8's ruling 3 of 2026-12-03), and every other point reaching the text can only add sentences.
-The end is nomodel {t836}.
+The convention's law gives it too, without :9. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a
+convention keyed on idem{}() alone, at c : S, S -> S, adds \ceil(c(K, K)) -> c(K, K) = K, whatever
+axioms the text writes. a denotes exactly one element u (:7, both parts); c(u, u) denotes exactly one
+element (:10), so \ceil(c(u, u)) holds and the law at K = u gives c(u, u) = u: u is in c(u, u) and in
+a, which :12 denies. This uses :7, :10, :12 and the law, not :9.
+Which entries the no model names. t836's clause states the contradiction :9 gives with :7 and :12,
+written sentences all, so t836 is named. t406's law is an ingredient no clause of t836 admits (its
+clauses ask for written sentences), and with the rest of the text (:7, :10, :12) it suffices by
+itself, so t406 is named too; that the text also writes the law in the unconditional form does not
+make the convention's law any less a sentence of the theory.
+No reading of any point gives it a model: t836's derivation uses a's at-least part alone, so both
+readings of kk:t400-ctor-functional keep it; t406's uses the written one-value sentences :7 and :10
+(both parts, written, so no reading of t400 or kk:t397-functional-attribute-alone is asked); :9, :10
+and :12 are written axioms holding at every valuation (k-rust-a8's ruling 3 of 2026-12-03), and every
+other point reaching the text can only add sentences. The end is nomodel {t836, t406}.
 What krust answered before T406CONV-3: Finals([b]), a value no model supports.
 '''
 
 [[end]]
-nomodel = ["kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t836-written-facts-no-denotation", "kk:t406-ctor-algebraic-attribute"]
