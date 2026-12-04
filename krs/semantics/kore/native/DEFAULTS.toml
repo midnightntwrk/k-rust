@@ -1787,12 +1787,17 @@ labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bar
 # (t711-injection-leaf-taken), each leaving the verdict undecided (c2090, c2091). Since FINCOUNT
 # section 3's t710-generated-no-base takes generated too, since FINFOLLOW at every sort with no hook
 # and no domain values: such a sort all of whose constructors take it has no finite term, so no
-# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false.
+# element, and the text no model (c2198); t710-one-step-taken's second edit makes it false. Since
+# NOBASEFAM section 3's t710-generated-no-base-family takes generated across a family (t710 (1)):
+# a sort with no finite term at the least fixpoint of the sorts that have one, its constructors
+# taking each other with no base (c5105: s(U) : T, r(T) : U), so the text no model;
+# t710-one-step-taken's third edit makes it false, and t710-generated-no-base-family-dropped
+# reads generated one sort at a time (c5105).
 [[default]]
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"
 reading = "kk:t710-ctor-terms-finite#generated"
-labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base"]
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t710-generated-no-base-family"]
 
 [[default]]
 entry = "kk:t711-ctor-cycle-through-inj"

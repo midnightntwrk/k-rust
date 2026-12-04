@@ -17,7 +17,7 @@
 //! `Killed`, `Unknown` and `Survived` (the warmed answer can make the test kill or agree, and
 //! with no kill the fold reads `Survived` where the timeout reads `Unknown`; review L2-1-tail-1
 //! D1). It never makes a false kill, since a kill is still a proved `Distinguish` (re-pin
-//! L2-1-tail, review L2-1-1 D4; `tests/selection.rs`'s Theorem 2 assumes that no wall-clock
+//! L2-1-tail, review L2-1-1 D4; `tests/all/selection.rs`'s Theorem 2 assumes that no wall-clock
 //! bound fires, and a Z3 query timeout is one).
 //!
 //! A run witnesses an edit when it could observe a difference the edit makes. What witnesses an

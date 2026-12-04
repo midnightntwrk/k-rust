@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5104-probe2-onto-c-function-total.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5101-probe2-onto-c-unvalued's with c declared with function{}() and
+#   total{}(). So c of T carries those two, no sentence names c, and the rest is c5080's: the one
+#   sortInjection symbol inj, a1 of A with its one-value sentence, the subsort sentence of A < T written
+#   with inj, the no-junk sentence \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()) [constructor{}()],
+#   go => done, start go.
+#   No convention reaches c. kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test leaves out a symbol
+#   whose attributes hold function{}(), so no sentence of (6) puts c apart from inj's image.
+#   kk:t400-ctor-functional's reader's test leaves c out for the same attribute.
+#   c's element. kk:t465-total-with-function (settled): c, with function{}() and total{}() and no
+#   functional{}(), has exactly one element, and no sentence says which.
+#   A model, and the end. A = {0}, a1 = 0, T = {1}, inj{A,T}(0) = 1, c = 1: the subsort sentence, the
+#   no-junk sentence and c's one element all hold; S = {g, d}, go = g, done = d. In every model c is some
+#   inj{A,T}(a), which no sentence denies, and the run never reads T: go is one element, the rewrite axiom
+#   applies, and done is one element at which none applies (kk:t06-final-configuration). The finals are
+#   {done} under every reading (go and done are valued by their written one-value sentences), so the
+#   strict end is {done}.
+#   What this control tells. It is c5101's near miss: c out of t401's scope, so the whole-text no-junk
+#   sentence leaves the text a model and the run its value. A reader that took t401's convention at a
+#   function symbol, or read the no-junk sentence as denying c's element, would answer no model here.
+
+[inputs]
+DEF = { "$file" = "c5104-probe2-onto-c-function-total.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5104-PROBE2-ONTO-C-FUNCTION-TOTAL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

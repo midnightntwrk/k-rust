@@ -1742,14 +1742,6 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS (KILLERS2, measured; <wholeOpen> holds that name alone, beside the wtOneWayOnly and wtOtherUnread markers, no ticket): g's read equality applies inj{E, List} into a List over KItem with no written cell pair (rule listhole-nojunk-coll-inj). p and q have one equation axiom each, so FNMEET meets nothing, and the written sentence over p and q applies no hooked symbol. The end nomodel stands (over the one-element KItem cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) are one non-empty set of lists, at whose elements p and q are both b's element, against the written sentence: t34, t836), reached once a model check decides it"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4882-njnest-cycle-no-joint-base/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t710-ctor-terms-finite"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: A ::= fa(B) and B ::= gb(A) have a base each at their own sort and none together: the family's joint base (rule njnest-family-joint-base) and the multi-sort check's msInh take neither sort, so neither sentence is consistent by form; finNoBase (rule t710-generated-no-base) reads one sort and does not see the two-sort cycle; the end nomodel(t710) under the defaults (generated, constructors-unless-equated) stands, reached once a model check decides it"
-
 # SINGLEWIT (k-rust-a8's NJALONE review, its CONDITION; measured at kdsinglewit b11a03a2db, krust
 # 48414cea98 krun at nice 19 on the desktop, answer.ts --expect). The no-junk read forms hold at the
 # cut only where every binder over a restricted sort is witnessed (rule singlewit-nojunk-read-witnessed):

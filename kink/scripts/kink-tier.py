@@ -489,11 +489,72 @@ def membership(packages):
     return problems, counts
 
 
+# A kink crate's one integration-test binary (kink/README.md, "One test binary per crate"), and the
+# table of kink/.config/kink-tiers.toml naming the test binaries each crate keeps beside it.
+ALL_TESTS = "all"
+SEPARATE = "separate-tests"
+
+
+def test_targets(paths):
+    """The integration-test binaries cargo discovers from `paths`, the files under a crate's
+    `tests` directory relative to the crate: `NAME` of `tests/NAME.rs` and of
+    `tests/NAME/main.rs`. Every other file under `tests` (a module of a binary, test data) is no
+    binary."""
+    targets = set()
+    for path in paths:
+        parts = PurePosixPath(path).parts
+        if len(parts) == 2 and parts[0] == "tests" and parts[1].endswith(".rs"):
+            targets.add(parts[1].removesuffix(".rs"))
+        elif len(parts) == 3 and parts[0] == "tests" and parts[2] == "main.rs":
+            targets.add(parts[1])
+    return targets
+
+
+def crate_test_targets():
+    """The integration-test binaries of each kink package, by package name, from the files on
+    disk as cargo discovers them (a file not yet added to git is a binary too)."""
+    targets = {}
+    for manifest in sorted((ROOT / "crates").glob("*/Cargo.toml")):
+        with manifest.open("rb") as f:
+            name = tomllib.load(f)["package"]["name"]
+        directory = manifest.parent
+        targets[name] = test_targets(
+            p.relative_to(directory).as_posix()
+            for pattern in ("tests/*.rs", "tests/*/main.rs") for p in directory.glob(pattern))
+    return targets
+
+
+def separate_problems(targets, separate):
+    """The problems of the crates' test binaries (`targets`, by crate) against `[separate-tests]`
+    (`separate`, by crate: {binary: reason}). In a crate that has an `all` binary every other
+    binary must be a row of the crate's table; in every crate a row must name a binary that exists
+    and give a reason, and a table must name a kink crate."""
+    problems = []
+    for crate in sorted(set(separate) - set(targets)):
+        problems.append(f"[{SEPARATE}.{crate}] names no kink crate")
+    for crate, names in sorted(targets.items()):
+        rows = separate.get(crate, {})
+        for name in sorted(set(rows) - names):
+            problems.append(f"[{SEPARATE}.{crate}] {name}: no such test binary (tests/{name}.rs)")
+        for name, reason in sorted(rows.items()):
+            if not isinstance(reason, str) or not reason.strip():
+                problems.append(f"[{SEPARATE}.{crate}] {name}: the row gives no reason")
+        if ALL_TESTS not in names:
+            continue
+        for name in sorted(names - set(rows) - {ALL_TESTS}):
+            problems.append(f"{crate} tests/{name}.rs: a test binary beside `{ALL_TESTS}` that "
+                            f"[{SEPARATE}.{crate}] does not keep; make it a module of "
+                            f"tests/{ALL_TESTS}/, or add the row with the reason it needs a "
+                            "process of its own")
+    return problems
+
+
 def lint(argv):
     portable = "--portable" in argv
     cfg = config()
     packages = selection("light", portable, cfg)[:-2]
     problems, counts = membership(packages)
+    problems += separate_problems(crate_test_targets(), cfg.get(SEPARATE, {}))
     # An override whose filter matches no test (a test renamed or moved into a tier module) would
     # silently stop applying its group or timeout. Checked in either profile, each of which lists
     # every kink package; k-rust's own overrides name no kink package and are left out.
