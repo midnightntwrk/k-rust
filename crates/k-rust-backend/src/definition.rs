@@ -1671,6 +1671,12 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// no-confusion axioms (axiom attribute `constructor{}()`), which state that a sort's elements
 /// are among its constructors' terms or that two terms are apart, never that two are equal.
 ///
+/// A no-junk states no equality only where its generators are complete (KCore's ruling,
+/// 2026-12-04, OVLCLEAN-5): every term of the sort is then one of its alternatives' already.
+/// Where a generator is left out, a member or a symbol whose terms may be members' terms, the
+/// sentence equates each of its terms with a listed generator's: the caller reads that
+/// (`incomplete_no_junk`) and makes unclean every family with a member at the sort or below.
+///
 /// Any other axiom that holds an `\equals` or an `\in` can state a positive equality or
 /// membership between terms. It makes unclean the family of every member it applies where the
 /// application can be a side of what the axiom claims, and, where a side of its equation
@@ -5533,6 +5539,78 @@ impl BackendDefinition {
                     && attributes.collection.is_none()
             })
         };
+        // The sort of a no-junk sentence, a `constructor{}()` axiom whose pattern is an `\or` of
+        // generators (each under its `\exists` prefix), where they are not complete (KCore's
+        // ruling, 2026-12-04, OVLCLEAN-5). Complete, they list every symbol of the sort that
+        // declares `constructor{}()` or is an overload member; for every proper subsort, an
+        // injection from it or from a sort between it and the sort (an injection from below
+        // reaches the sort through the one listed, kk:t298-inj-triangle-chains); and, at a sort
+        // with a hook or domain values, every element, which only an alternative that is a bare
+        // variable lists. A sort with a sort variable is not checked: counted.
+        let incomplete_no_junk = |pattern: &kore::Pattern| -> Option<kore::Sort> {
+            let mut body = pattern;
+            while let kore::Pattern::Forall { body: inner, .. } = body {
+                body = inner;
+            }
+            let kore::Pattern::Or { sort, .. } = body else {
+                return None;
+            };
+            let Some(closed) = closed_kore_sort(sort) else {
+                return Some(sort.clone());
+            };
+            let mut alternatives = Vec::new();
+            flatten_or(body, &mut alternatives);
+            let mut listed = BTreeSet::new();
+            let mut sources = Vec::new();
+            for alternative in alternatives {
+                let mut generator = alternative;
+                while let kore::Pattern::Exists { body, .. } = generator {
+                    generator = body;
+                }
+                if matches!(generator, kore::Pattern::Variable(_)) {
+                    return None;
+                }
+                if let kore::Pattern::Application { symbol, .. }
+                | kore::Pattern::AssociativeApplication { symbol, .. } = generator
+                {
+                    let name = Name::from(symbol.name.as_str());
+                    if sort_injections.contains(&name) {
+                        if let [from, _] = symbol.sort_parameters.as_slice() {
+                            sources.extend(closed_kore_sort(from));
+                        }
+                    } else {
+                        listed.insert(name);
+                    }
+                }
+            }
+            let kore::Sort::Application { name, .. } = sort else {
+                return Some(sort.clone());
+            };
+            let hooked = sorts
+                .get(&Name::from(name.as_str()))
+                .is_none_or(|info| info.hook.is_some() || info.has_domain_values);
+            let generator_left_out = symbols.iter().any(|(name, symbol)| {
+                symbol.result_sort == closed
+                    && !sort_injections.contains(name)
+                    && (symbol.attributes.declares_constructor()
+                        || overloads.family_index(name).is_some())
+                    && !listed.contains(name)
+            });
+            let below =
+                |sub: &Sort, sup: &Sort| sort_graph.check_subsort(sub, sup).unwrap_or(false);
+            let subsort_left_out = sort_graph
+                .closures()
+                .filter(|(supersort, _)| *supersort.sort() == closed)
+                .flat_map(|(_, subsorts)| subsorts)
+                .map(|sub| *sub.sort())
+                .filter(|sub| *sub != closed)
+                .any(|sub| {
+                    !sources.iter().any(|source| {
+                        *source != closed && below(&sub, source) && below(source, &closed)
+                    })
+                });
+            (hooked || generator_left_out || subsort_left_out).then(|| sort.clone())
+        };
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
             // A left inverse whose head no other sentence applies but its exact domain.
             let left_inverse = left_inverse_equation(pattern, &member_family, &injective)
@@ -5544,6 +5622,11 @@ impl BackendDefinition {
                         .filter(|other| **other != position)
                         .all(|other| inverse.exact_domain(clean_check[*other].0))
                 });
+            if attributes.has(KoreAttribute::Constructor)
+                && let Some(sort) = incomplete_no_junk(pattern)
+            {
+                unclean_families.extend(members_below(&sort));
+            }
             overload_unclean_by(
                 pattern,
                 attributes,

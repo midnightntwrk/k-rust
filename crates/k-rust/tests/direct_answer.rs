@@ -4841,3 +4841,48 @@ fn a_premise_membership_is_claimed_where_its_variable_is() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// A no-junk sentence keeps an overload family clean only where its generators are complete
+/// (KCore's ruling, 2026-12-04, OVLCLEAN-5): its `\or` lists every `constructor{}()` symbol of
+/// the sort, the members among them, every injection into it from a declared subsort, and the
+/// sort's domain values where it is hooked. Such a sentence states that every element of the
+/// sort is a generator's, which every term of the sort already is, so it equates nothing.
+/// [`g_p_overload_text`]'s `SortExp` has the constructors `c`, `done`, the members `g`, `p`
+/// (each one value at every argument by its functional sentence) and the injections from
+/// `SortInt` and `SortKey`. A hand-written no-junk of `SortExp` leaving out the general member
+/// `g` states that each `g(t)` is one of the listed generators' terms, an equation of a member's
+/// term with another term: the family {g, p} is unclean, and the run at `top(c())` stays
+/// undecided at kk:t407's point with no `overload-equal`. The contrast differs only in `g`
+/// listed: complete, the family stays clean and `overload-equal` separates `p(X)` from `c()`.
+#[test]
+fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
+    let no_junk = |members: &[&str]| {
+        let mut alternatives = vec![
+            "c{}()".to_owned(),
+            "done{}()".to_owned(),
+            r"\exists{SortExp{}}(X0:SortInt{}, inj{SortInt{}, SortExp{}}(X0:SortInt{}))".to_owned(),
+            r"\exists{SortExp{}}(X0:SortKey{}, inj{SortKey{}, SortExp{}}(X0:SortKey{}))".to_owned(),
+        ];
+        for member in members {
+            alternatives.push(match *member {
+                "g" => r"\exists{SortExp{}}(X0:SortExp{}, g{}(X0:SortExp{}))".to_owned(),
+                _ => r"\exists{SortExp{}}(X0:SortInt{}, p{}(X0:SortInt{}))".to_owned(),
+            });
+        }
+        let mut or = r"\bottom{SortExp{}}()".to_owned();
+        for alternative in alternatives.iter().rev() {
+            or = format!(r"\or{{SortExp{{}}}}({alternative}, {or})");
+        }
+        format!("  axiom{{}} {or} [constructor{{}}()]\n")
+    };
+    let mut wrong = Vec::new();
+    for (case, members, clean) in [
+        ("g left out", &["p"][..], false),
+        ("g and p listed", &["g", "p"][..], true),
+    ] {
+        if let Some(found) = overload_family_verdict(&no_junk(members), clean) {
+            wrong.push(format!("{case}: {found}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
