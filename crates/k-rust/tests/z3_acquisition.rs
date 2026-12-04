@@ -2,6 +2,90 @@ use std::{fs, path::Path};
 
 use toml::Value;
 
+// How k-rust's build script names the Z3 archive a static link takes, included as the build
+// script includes it.
+#[path = "../build/z3_archive.rs"]
+#[allow(
+    dead_code,
+    reason = "the build script uses every item; these tests the archive's identity and its memo"
+)]
+mod z3_archive;
+
+/// The identity the build script remembers for an archive is the one reading the archive gives,
+/// and is read again once the archive's size or modification time moves.
+#[test]
+fn remembered_archive_identity_is_the_archives() {
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("z3-archive-memo");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let archive = directory.join("libz3.a");
+    let memo = directory.join("memo");
+    fs::write(&archive, b"!<arch>\n\0Z3 5.3.3.0\0").unwrap();
+
+    let fresh = z3_archive::archive_identity(&archive).unwrap();
+    assert_eq!(fresh.1, "5.3.3");
+    let remembered = || z3_archive::remembered_identity(&archive, Some(&memo));
+    assert_eq!(remembered(), Some(fresh.clone()));
+    assert!(memo.is_file(), "the identity is remembered");
+    assert_eq!(remembered(), Some(fresh.clone()));
+    // Without a memo the archive is read each time.
+    assert_eq!(
+        z3_archive::remembered_identity(&archive, None),
+        Some(fresh.clone())
+    );
+
+    // The memo is what a rerun reads while the archive is unchanged: a digest written into it
+    // in place of the archive's is what comes back.
+    let forge = || {
+        let mut forged = "0".repeat(64).into_bytes();
+        forged.extend_from_slice(&fs::read(&memo).unwrap()[64..]);
+        fs::write(&memo, forged).unwrap();
+    };
+    forge();
+    assert_eq!(remembered(), Some(("0".repeat(64), fresh.1.clone())));
+
+    // Another size: the archive is read again.
+    fs::write(&archive, b"!<arch>\n\0Z3 5.3.3.0\0\0").unwrap();
+    let grown = z3_archive::archive_identity(&archive).unwrap();
+    assert_ne!(grown.0, fresh.0);
+    assert_eq!(remembered(), Some(grown));
+
+    // The same size and another modification time: read again.
+    forge();
+    fs::write(&archive, b"!<arch>\n\0Z3 5.3.2.0\0\0").unwrap();
+    let modified = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+    fs::File::options()
+        .write(true)
+        .open(&archive)
+        .unwrap()
+        .set_modified(modified)
+        .unwrap();
+    let rewritten = z3_archive::archive_identity(&archive).unwrap();
+    assert_eq!(rewritten.1, "5.3.2");
+    assert_eq!(remembered(), Some(rewritten));
+}
+
+/// The digest and release this build recorded for the Z3 archive it found on the environment
+/// route (`K_RUST_Z3_ARCHIVE_SHA256`, possibly from the memo) are those of that archive as it is
+/// now. Nothing to compare when the build downloaded the release, recorded nothing, or took the
+/// archive from a directory other than `Z3_LIBRARY_PATH_OVERRIDE`, the first one it searches.
+#[test]
+fn recorded_archive_identity_is_the_archives() {
+    let recorded = (
+        env!("K_RUST_Z3_ARCHIVE_SHA256"),
+        env!("K_RUST_Z3_ARCHIVE_RELEASE"),
+    );
+    let Some(directory) = option_env!("Z3_LIBRARY_PATH_OVERRIDE") else {
+        return;
+    };
+    let archive = Path::new(directory).join("libz3.a");
+    if recorded.0.is_empty() || cfg!(feature = "z3-inference-gh-release") || !archive.is_file() {
+        return;
+    }
+    let (digest, release) = z3_archive::archive_identity(&archive).unwrap();
+    assert_eq!(recorded, (digest.as_str(), release.as_str()));
+}
+
 #[test]
 fn z3_acquisition_is_feature_selectable() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

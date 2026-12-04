@@ -15,7 +15,8 @@
 //!
 //! The Z3 archive names the Z3 build of a static link (`k_rust::backend::z3_build`);
 //! `build/z3_archive.rs` says how it is found. Its triggers are the variables that choose the
-//! archive and, on the environment route, the archive itself.
+//! archive and, on the environment route, the archive itself, whose identity is remembered in
+//! `OUT_DIR` so that the reruns every source edit causes do not read it again.
 
 #[path = "build/source_digest.rs"]
 mod source_digest;
