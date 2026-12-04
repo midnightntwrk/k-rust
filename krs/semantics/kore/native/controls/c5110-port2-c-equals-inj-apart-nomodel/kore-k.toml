@@ -28,9 +28,14 @@
 #   symbol the test of (4) selects with an injection leaves the text no model, the convention's sentence
 #   staying in the theory, and its second bullet names the \implies form kompile writes among the forms
 #   that state what the bare shape states. The sentences at T name no symbol of the run; they bear on the
-#   end only by leaving the text no model, so the end is nomodel, named by kk:t401-inj-ctor-distinct
-#   alone, as at c5080 (KCore's ruling of 2026-12-04): its clause (7) states the contradiction, and the
-#   other ingredients are written sentences.
+#   end only by leaving the text no model, so the end is nomodel. Two routes reach it, each with no
+#   reading: t401's clause (7) states the contradiction; and kk:t836-written-facts-no-denotation's clause
+#   (f) states it too: a written sentence (the equation) makes two applications, c() and inj{A,T}(a1()),
+#   one set, an entry's settled convention (t401 (6), the apartness t836 (6f) admits, narrowed as (4a'))
+#   makes them share no element, and a written one-value sentence (c's) gives one of them an element. Both
+#   routes are reading-free and of equal rank, so both entries are named: nomodel {t401, t836}, in both
+#   modes (KCore, 2026-12-04, LAWFIX1: its earlier ruling of t401 alone here predates t836's naming; as at
+#   c5080).
 #   Without the equation the end is {done}.
 #   What this control tells. It is c5080's no model reached through a written equation in place of a
 #   no-junk sentence. A reader that leaves c out of the convention's scope because an equation heads it,
@@ -44,4 +49,4 @@ MODULE = "C5110-PORT2-C-EQUALS-INJ-APART-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
