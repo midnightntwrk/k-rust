@@ -3536,6 +3536,76 @@ fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_mo
     );
 }
 
+/// b's declaration as a constructor, and its one-value sentence.
+const B_CONSTRUCTOR_DECLARED: &str = r"  symbol Lblb{}() : SortT{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []";
+
+/// NJMIXED (a8's ruling (1) of 2026-12-05): c5080's text with c a constructor, written one value,
+/// and T's no-junk sentence listing inj{A,T} and b, c unlisted and not written apart from b.
+/// t401's convention holds c apart from inj{A,T}'s image; where b is a constructor,
+/// kk:t396-ctor-attribute-alone parts c from b under every reading where no sentence equates
+/// their terms, and then c's element is a generator's and none's: no model, which krust does not
+/// decide (it reads no t396 apartness at the no-junk sentence). Where b carries no attribute
+/// t396 states nothing of b ((6)), and with a second `sortInjection{}()` symbol which injection
+/// the convention names is kk:t841-several-sort-injections's matter; either way the run's `{done}`
+/// is not shown to hold in every model. Each refuses in both modes
+/// ([`UndecidedForm::NoJunkUnlistedConstructor`]); before NJMIXED each gave the run's finals
+/// (the measured broad form, a generator without `constructor{}()` beside it).
+#[test]
+fn an_unlisted_constructor_beside_an_injection_and_another_generator_refuses() {
+    let several = format!("{B_CONSTRUCTOR_DECLARED}\n{SECOND_INJECTION}");
+    for (name, extra) in [
+        ("one injection, b a constructor", B_CONSTRUCTOR_DECLARED),
+        ("one injection, b no constructor", B_DECLARED),
+        ("two injections, b a constructor", several.as_str()),
+    ] {
+        refuses_inputs(
+            name,
+            &onto_one_injection(ONTO_B_AND_INJECTION, r"constructor{}()", extra),
+            UndecidedForm::NoJunkUnlistedConstructor,
+            tickets::NOJUNK_COUNT,
+        );
+    }
+}
+
+/// NJMIXED's contrasts. The complete listing (c, b and inj{A,T}) leaves no symbol unlisted: no
+/// refusing sentence is found, and the default run keeps its finals (the strict run stops at its
+/// own step, go's and done's `functional{}()`). c a constructor written apart from b is the decided no model of
+/// [`a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model`] (t401's
+/// convention and the written sentence part c from every generator), which the refusal does not
+/// shadow: `nomodel {t401, t836}` in both modes.
+#[test]
+fn an_unlisted_constructor_contrasts_complete_listing_and_decided_apartness() {
+    let listed = format!(r"Lblc{{}}(), {ONTO_B_AND_INJECTION}");
+    let complete = onto_one_injection(&listed, r"constructor{}()", B_CONSTRUCTOR_DECLARED);
+    let refused: Vec<UndecidedSentence> = found(&complete.0, &complete.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "complete listing: {refused:?}");
+    let answer = record(&complete, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "complete listing Default: {answer:?}"
+    );
+    // The strict run stops at its own step (go's and done's `functional{}()` beside
+    // `constructor{}()`), not at the no-junk count.
+    let answer = record(&complete, ReadingModeArg::Strict).answer;
+    assert!(
+        !matches!(&answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::NOJUNK_COUNT),
+        "complete listing Strict: {answer:?}"
+    );
+    let apart = format!(
+        "{B_CONSTRUCTOR_DECLARED}\n  axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblc{{}}(), Lblb{{}}())) []"
+    );
+    answers_no_model(
+        "c a constructor written apart from b",
+        &onto_one_injection(ONTO_B_AND_INJECTION, r"constructor{}()", &apart),
+        UndecidedForm::NoJunkInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
+    );
+}
+
 /// The contrasts, each differing from c5080 only in the cause: the no-junk sentence also lists c,
 /// so c's element is c's own generator's; or c is declared `function{}()`, which takes it out of
 /// t401's scope test, so its element may be inj{A,T}'s. Either has a model, and the run's finals
@@ -3609,7 +3679,9 @@ fn answers_no_model_of_count_and_injection(
 /// membership alone, t401 named beside it as the entry supplying the apartness, t836 (6i)), t400
 /// recorded and not named (T400UNNAME's ends): default `nomodel{t401, t836}` recording
 /// one-value, strict open on t400. The cause: without the whole-text step the run gives finals
-/// {done}.
+/// {done}. NJMIXED: c5101 with c a constructor answers the same in both modes: the decided no
+/// model is left to this form, and the unlisted-constructor refusal does not answer first in the
+/// strict run open on t400.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
     answers_no_model_of_count_and_injection(
@@ -3617,6 +3689,10 @@ fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_
             ("c5101", onto_one_injection_unvalued("", "")),
             ("c5102", onto_one_injection_unvalued(r"functional{}()", "")),
             ("c5103", onto_one_injection_unvalued(r"total{}()", "")),
+            (
+                "c5101 with c a constructor",
+                onto_one_injection_unvalued(r"constructor{}()", ""),
+            ),
         ],
         UndecidedForm::NoJunkInjectionApart,
         &[T836],

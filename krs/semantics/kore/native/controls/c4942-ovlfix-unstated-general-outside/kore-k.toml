@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4942-ovlfix-unstated-general-outside.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4940-ovlfix-unstated-least-members-written's (e1's unstated fixture, its sentences
+#   verbatim, with the same harness), the rule r = top(g(X:Exp)) => fin; the start is top(c()). The
+#   family is closed under meets (c4940), so the policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal.
+#   The point. r applies where c's element is some g(e). c is a constructor of Exp outside every family,
+#   heading no equation; g is the family's general member. No written sentence states them apart, and
+#   kk:t396-ctor-attribute-alone states no no confusion of a member, with the family or with the sort's
+#   other constructors ([ruling.kore] (4), on members; k-rust-a8, 2026-12-04): that is t407's point. At
+#   arguments no overload covers (e no injected Int or Key), t407's overload-equal states that g(e) shares
+#   no element with a constructor of Exp outside every family in kk:t228-ctor-distinct's scope, c here.
+#   At covered arguments the written overload axioms make g(inj(i)) the set p(i) and g(inj(k)) the set
+#   s(k), terms of the least members, every argument of which is uncovered, so apart from c by the same
+#   statement. So under the pick no g-term shares an element with c, r does not apply, and the start is
+#   final (kk:t06-final-configuration): the finals top(c), as at
+#   c4951-ovlfix2-unstated-noway-general-outside-apart. No step is taken, so no value count enters the
+#   end. c4940's model is a model under the defaults.
+#   Under overload-equal-covered-only nothing is stated: a model with c the element g(done) (Exp built
+#   freely by g over done, inj(one) and inj(key)) keeps every written sentence and r applies there, and
+#   c4940's model has c no g-term, so that reading gives the conditioned list.
+#   The strict end. Under either distinct (kk:t197-overload-ctor, kk:t407-overload-uncovered) the text has
+#   no model, as c4940 argues. So the strict end is open on t197 and t407; the default end is under
+#   overload-equal at covered arguments and meet-closed-family's pick overload-equal.
+
+[inputs]
+DEF = { "$file" = "c4942-ovlfix-unstated-general-outside.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4942-OVLFIX-UNSTATED-GENERAL-OUTSIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"c\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

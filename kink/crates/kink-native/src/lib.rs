@@ -56,8 +56,8 @@ pub use coverage::{
 pub use equivalence::equivalent_compilation;
 pub use hook_modules::HookModules;
 pub use validator::{
-    AHEAD_PER_WORKER, AheadChunk, KEPT_PER_WORKER, MutantRejection, NativeFailure, NativeValidator,
-    ValidatedDefinition,
+    AHEAD_PER_WORKER, AheadChunk, KEPT_PER_WORKER, KoreReads, LoadReads, MutantRejection,
+    NativeFailure, NativeValidator, ValidatedDefinition,
 };
 
 /// The k-rust kink builds against, named by the version of k-rust's package (build.rs reads it
