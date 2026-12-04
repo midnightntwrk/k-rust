@@ -3573,8 +3573,8 @@ module KORE-NATIVE
   // its \equals, \exists V. V = t (or t = V): that states only that t is one element (the one-value
   // argument above), and kompile writes it for each subsort pair, \exists V:S. V = inj{A,S}(F).
   // Kompile's no-junk sentence has no variable side (its variables are bound under applications); it
-  // counts at its sort and through its symbols where its generators are not complete (OVLFIX8,
-  // ovlNjCounts), and not at all where they are.
+  // counts through its symbols where its generators are not complete (OVLFIX8, ovlNjCounts), and
+  // not at all where they are.
   // Alternative (MUTATIONS.toml ovlfix6-clean-variable-side-unread): rule
   // [t407-overload-equal-clean-variable-side] .List, the variable sides not read, as before OVLFIX6.
   syntax EqItem ::= ovlVarAt(KoreSort) [symbol(ovlVarAt)]   // a sentence counted toward ovlFamClean has a variable side of this sort
@@ -3636,7 +3636,7 @@ module KORE-NATIVE
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
        andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
-       andBool notBool ovlNjCounts(facts(Fu, Di, In, At, Sy), X, ovlResultCone(Sy, At, X), listOr(At:Map [ ovlNjKey ] orDefault .List, .List))
+       andBool notBool ovlNjCounts(facts(Fu, Di, In, At, Sy), X, listOr(At:Map [ ovlNjKey ] orDefault .List, .List))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
        andBool ovlAllClean(facts(Fu, Di, In, At, Sy), L)
@@ -3660,14 +3660,13 @@ module KORE-NATIVE
   // with any other. It is not counted. Where the generators are not complete the sentence states that
   // every term of a left-out symbol (or an element of a sort below S no listed injection reaches) is
   // a listed generator's: an equation of terms that may be members' with other terms. It is counted
-  // then twice: as every symbol it applies, as before OVLFIX8 (a generator's argument may be a
-  // member's term), and at its sort, as a variable side at S is (OVLFIX6): every member whose result
-  // sort is S or below it (ovlResultCone), named in the sentence or not. A no-junk sentence that
-  // lists neither member reached the family before only through its symbols, so not at all
-  // (native/controls/c5122-ovlfix8-nojunk-no-member-listed-nomodel: the family read clean, the finals
-  // top(c()) where the default end is nomodel). Each sentence is kept in the attribute map under
-  // ovlNjKey (the writer list of section 2) and decided where ovlAllClean asks, once the written
-  // pairs, their closure and the overload attributes are in the facts (convWith).
+  // then as before OVLFIX8, as every symbol it applies (ovlNjBy, asked only of a member the sentence
+  // applies, so the completeness walk runs only there). A sentence that applies no member is not
+  // counted at its sort here; where its generators leave a member out the whole-text check's count
+  // (wtCountOk, KK-WHOLETEXT-NOJUNK-COUNT) answers a ticket first in the texts measured. Each
+  // sentence is kept in the attribute map under ovlNjKey (the writer list of section 2) and decided
+  // where ovlAllClean asks, once the written pairs, their closure and the overload attributes are in
+  // the facts (convWith).
   // Alternative (MUTATIONS.toml ovlfix8-nojunk-complete-unread): rule
   // [t407-overload-equal-clean-nojunk-complete] true, every no-junk sentence read as complete.
   syntax KItem ::= "ovlNjKey" [symbol(ovlNjKey)]
@@ -3681,7 +3680,8 @@ module KORE-NATIVE
                 | ovlNjGen(KorePattern, Set)                [function, total, symbol(ovlNjGen)]   // a disjunct, the variables its prefix binds
   syntax Bool ::= ovlNjShape(KorePattern)                   [function, total, symbol(ovlNjShape)]
                 | ovlNjOr(KorePattern)                      [function, total, symbol(ovlNjOr)]
-                | ovlNjCounts(Facts, KoreSymbolId, List, List) [function, total, symbol(ovlNjCounts)]   // the facts, a member, its result cone, the no-junk sentences
+                | ovlNjCounts(Facts, KoreSymbolId, List)    [function, total, symbol(ovlNjCounts)]   // the facts, a member, the no-junk sentences
+                | ovlNjBy(Bool, Facts, KoreSort, KorePatterns) [function, total, symbol(ovlNjBy)]   // the sentence applies the member, the facts, S, the disjuncts
                 | ovlNjComplete(Facts, KoreSort, List)      [function, total, symbol(ovlNjComplete)]   // the facts, S, the listed generators
                 | ovlNjCtors(Map, Map, Set, KoreSort, List, List) [function, total, symbol(ovlNjCtors)]   // attributes, symbols, the facts' first Set, S, the listed, the symbols
                 | ovlNjPairs(Map, Set, KoreSort, List, List) [function, total, symbol(ovlNjPairs)]   // attributes, the facts' first Set, S, the listed, the written pairs
@@ -3697,11 +3697,13 @@ module KORE-NATIVE
   rule ovlNjPutB(At, \or { S:KoreSort } ( Ds:KorePatterns ), Os:List)
     => At [ ovlNjKey <- listOr(At:Map [ ovlNjKey ] orDefault .List, .List) ListItem(ovlNj(S, Ds, Os)) ]
   rule ovlNjPutB(At, _, _) => At [owise]
-  rule ovlNjCounts(_, _, _, .List) => false
-  rule ovlNjCounts(Fa, X:KoreSymbolId, Cone:List, ListItem(ovlNj(S:KoreSort, Ds:KorePatterns, Os:List)) L)
-    => ((ovlNjIn(S, Cone) orBool ovlNjIn(X, Os)) andBool notBool ovlNjComplete(Fa, S, ovlNjGens(Ds)))
-       orBool ovlNjCounts(Fa, X, Cone, L)
-  rule ovlNjCounts(Fa, X:KoreSymbolId, Cone:List, ListItem(_) L) => ovlNjCounts(Fa, X, Cone, L) [owise]
+  rule ovlNjCounts(_, _, .List) => false
+  rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(ovlNj(S:KoreSort, Ds:KorePatterns, Os:List)) L)
+    => ovlNjBy(ovlNjIn(X, Os), Fa, S, Ds) orBool ovlNjCounts(Fa, X, L)
+  rule ovlNjCounts(Fa, X:KoreSymbolId, ListItem(_) L) => ovlNjCounts(Fa, X, L) [owise]
+  // guard first (WTCOST): the completeness walk only where the sentence applies the member
+  rule ovlNjBy(false, _, _, _) => false
+  rule ovlNjBy(true, Fa, S:KoreSort, Ds:KorePatterns) => notBool ovlNjComplete(Fa, S, ovlNjGens(Ds))
   rule [t407-overload-equal-clean-nojunk-complete]: ovlNjComplete(facts(Fu, _, _, At, Sy), S:KoreSort, Gs:List)
     => finPlainSort(At, S) andBool subPairsKey in_keys(At) andBool ovlNjCtors(At, Sy, Fu, S, Gs, symIds(At)) andBool ovlNjPairs(At, Fu, S, Gs, writtenPairs(At))
   rule ovlNjComplete(_, _, _) => false [owise]
@@ -3756,11 +3758,15 @@ module KORE-NATIVE
   //     variable as written (under no premise, or \top): the injective image gives a partial inverse
   //     in the term model, defined exactly there. Read only where f has no use (below): a use under a
   //     one-value sentence may force f defined off the image;
-  //   - a use: an equation h(B1, .., Bm) = R, h another symbol, f in R and in neither h's arguments
-  //     nor the premise, and h itself so applied (every other sentence applying h its one-value
-  //     sentence, a \top domain, or a use of h in turn): that sentence gives h one right side per
-  //     argument and narrows nothing f gives (kompile's initKCell(Init) = <k>(kseq(inj(project:S(
-  //     lookup(Init, $PGM))), dotk)), used in turn by initGeneratedTopCell's equation).
+  //   - a use is NOT read yet. KCore's ruling of 2026-12-04 via a8 reads an equation h(B..) = R with
+  //     f in R as a use only where (i) h is an opaque function (injective in no reading, not hooked),
+  //     (ii) every other equation of h clashes with it by apartness the decision states (disjoint
+  //     requires and [owise] do not count), (b) h's arguments are constructor patterns and every
+  //     variable of R occurs in them, and (c) the test is closed over the heads that reach a member
+  //     through function calls; otherwise R is a claim. The reader written first (linvUse, kept
+  //     below, called by nothing) checked none of (i), (b), (c), so it is off: any other sentence
+  //     applying f, a use among them, counts against the inverse (kompile's initKCell's project:S
+  //     application among them: a precision gap, closed forward by a reader of that ruling).
   // A narrower domain, or any other sentence applying f, counts against the inverse: with the
   // forward equation at a member's term outside a narrower domain, that term is one in it. Every
   // condition reads the sentence's meaning, never f's name: a sentence of the shape that fails one
@@ -3904,8 +3910,8 @@ module KORE-NATIVE
     => linvOther(St, F, Q, ImgL, Kp, Seen) andBool linvOthers(L, St, F, Self, ImgL, Kp, Seen)
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool Q =/=K Self andBool linvApplies(Q, F)
   rule linvOthers(ListItem(_) L, St, F:KoreSymbolId, Self, ImgL, Kp, Seen) => linvOthers(L, St, F, Self, ImgL, Kp, Seen) [owise]
-  rule linvOther(St, F:KoreSymbolId, Q:KorePattern, ImgL, Kp:KorePattern, Seen)
-    => ovlOneValue(Q) orBool linvDom(Q, F, ImgL, Kp, notBool linvAnyUse(St, F, Q)) orBool linvUse(St, F, Q, linvEqOf(Q), Seen)
+  rule linvOther(St, F:KoreSymbolId, Q:KorePattern, ImgL, Kp:KorePattern, _)
+    => ovlOneValue(Q) orBool linvDom(Q, F, ImgL, Kp, notBool linvAnyUse(St, F, Q))
   // A domain sentence of F, read under no premise but \top for the exact form (Ex: the exact form is read).
   rule linvDom(\implies { _:KoreSort } ( \top { _:KoreSort } ( ) , E:KorePattern ), F:KoreSymbolId, ImgL, Kp, Ex) => linvDom(E, F, ImgL, Kp, Ex)
   rule linvDom(\equals { _:KoreSort , _:KoreSort } ( \ceil { _:KoreSort , _:KoreSort } ( `kore'App`(F2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(I:KoreId, _:KoreSort), .KorePatterns)) ) , D:KorePattern ), F:KoreSymbolId, ImgL, Kp, Ex)
