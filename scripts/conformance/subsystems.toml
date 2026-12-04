@@ -4,42 +4,42 @@ version = 1
 
 [[subsystem]]
 name = "outer"
-source_pattern = "k-rust/src/outer/|tests/outer_|tests/lexer\\.rs|tests/string\\.rs"
+source_pattern = "k-rust/src/outer/|tests/(all/)?outer_|tests/(all/)?lexer\\.rs|tests/(all/)?string\\.rs"
 fixture_homes = ["outer"]
 
 [[subsystem]]
 name = "inner"
-source_pattern = "k-rust/src/inner/|tests/inner_"
+source_pattern = "k-rust/src/inner/|tests/(all/)?inner_"
 fixture_homes = ["inner"]
 
 [[subsystem]]
 name = "definition"
-source_pattern = "k-rust/src/definition/|k-rust-regex/|tests/definition_|tests/partial_order|tests/provenance_manifest|src/provenance\\.rs|src/builtin\\.rs|tests/hook_capabilities|tests/structured_definition_conformance"
+source_pattern = "k-rust/src/definition/|k-rust-regex/|tests/(all/)?definition_|tests/(all/)?partial_order|tests/(all/)?provenance_manifest|src/provenance\\.rs|src/builtin\\.rs|tests/(all/)?hook_capabilities|tests/(all/)?structured_definition_conformance"
 fixture_homes = []
 
 [[subsystem]]
 name = "kompile-passes"
-source_pattern = "k-rust/src/kompile/passes/|k-rust/src/kompile/compile\\.rs|tests/kompile_passes"
+source_pattern = "k-rust/src/kompile/passes/|k-rust/src/kompile/compile\\.rs|tests/(all/)?kompile_passes"
 fixture_homes = ["kompile"]
 
 [[subsystem]]
 name = "injections"
-source_pattern = "tests/sort_injections|injection"
+source_pattern = "tests/(all/)?sort_injections|injection"
 fixture_homes = ["injections"]
 
 [[subsystem]]
 name = "module_to_kore"
-source_pattern = "module_to_kore|tests/term_to_kore"
+source_pattern = "module_to_kore|tests/(all/)?term_to_kore"
 fixture_homes = []
 
 [[subsystem]]
 name = "kore-crate"
-source_pattern = "k-rust-kore/|tests/kore_"
+source_pattern = "k-rust-kore/|tests/(all/)?kore_"
 fixture_homes = ["kore-syntax"]
 
 [[subsystem]]
 name = "kast"
-source_pattern = "k-rust/src/kast/|tests/kast_"
+source_pattern = "k-rust/src/kast/|tests/(all/)?kast_"
 fixture_homes = []
 
 [[subsystem]]
@@ -49,7 +49,7 @@ fixture_homes = ["matching"]
 
 [[subsystem]]
 name = "backend-simplify-builtins"
-source_pattern = "k-rust-backend/src/(simplify|builtin|smt|externalize|binary|hook_table|default_hooks)|k-rust-domain/src/|k-rust-hooks?(-[a-z]+)?/|tests/simplification_budget"
+source_pattern = "k-rust-backend/src/(simplify|builtin|smt|externalize|binary|hook_table|default_hooks)|k-rust-domain/src/|k-rust-hooks?(-[a-z]+)?/|tests/(all/)?simplification_budget"
 fixture_homes = ["simplify", "hooks"]
 
 [[subsystem]]
@@ -64,5 +64,5 @@ fixture_homes = ["implication", "proof"]
 
 [[subsystem]]
 name = "cli-rpc"
-source_pattern = "k-rust/src/main\\.rs|k-rust/src/rpc\\.rs|k-rust/src/backend\\.rs|k-rust/src/native\\.rs|tests/cli\\.rs|k-rust-wasm/|k-rust-napi/|tests/z3_acquisition|tests/differential_manifest|tests/reference_differential|tests/reference_fixtures|tests/conformance_ratchet|tests/wasm_ratchet"
+source_pattern = "k-rust/src/main\\.rs|k-rust/src/rpc\\.rs|k-rust/src/backend\\.rs|k-rust/src/native\\.rs|tests/(all/)?cli\\.rs|k-rust-wasm/|k-rust-napi/|tests/(all/)?z3_acquisition|tests/(all/)?differential_manifest|tests/(all/)?reference_differential|tests/(all/)?reference_fixtures|tests/(all/)?conformance_ratchet|tests/(all/)?wasm_ratchet"
 fixture_homes = ["rpc", "cli"]

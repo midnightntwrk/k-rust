@@ -579,3 +579,105 @@ fn requires_definedness_unless_the_configuration_is_assumed_defined() {
     );
     assert!(assumed_defined.pattern.constraints.is_empty());
 }
+
+/// OMCHECK probe (krust-overmember3 df5b9b8c8d's matcher part, at the step). Over the text of
+/// `tests/fixtures/overload-members-no-one-way.kore` with the rule
+/// `top(p(X, a)) => res(X)` at `top(p(one, a))`: `p` is a member of the family {g, p, s} with no
+/// written form F3 and no `injective{}()`, so that `X = one` is the only match, and the step's
+/// one successor `res(one)` its whole successor set, rests on `p`'s injectivity, whose only
+/// ground here is kk:t407-overload-uncovered's `overload-equal` (T407SELF, KCore 2026-12-04).
+/// So the step is complete in default mode recording `overload-equal`; strict mode stops at
+/// overload-uncovered-arguments; outside every scope it is neither complete nor stuck (either
+/// would be a value resting on no reading taken).
+#[test]
+fn a_member_match_completes_a_step_only_on_its_injectivity_ground() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let source = r#"[]
+        module MAIN
+          sort SortInt{} []
+          sort SortKey{} []
+          sort SortExp{} []
+          sort SortTag{} []
+          sort SortState{} []
+          symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+          symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+          symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+          symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+          symbol a{}() : SortTag{} [constructor{}(), functional{}()]
+          symbol b{}() : SortTag{} [constructor{}(), functional{}()]
+          symbol g{}(SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+          symbol p{}(SortInt{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+          symbol s{}(SortKey{}, SortTag{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+          symbol k{}(SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+          symbol top{}(SortExp{}) : SortState{} [constructor{}(), functional{}()]
+          symbol res{}(SortInt{}) : SortState{} [constructor{}(), functional{}()]
+          axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+              [subsort{SortInt{}, SortExp{}}()]
+          axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+              [subsort{SortKey{}, SortExp{}}()]
+          axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Z:SortTag{}), p{}(X:SortInt{}, Z:SortTag{}))
+              [symbol-overload{}(g{}(), p{}())]
+          axiom{R} \equals{SortExp{}, R}(g{}(inj{SortKey{}, SortExp{}}(X:SortKey{}), Z:SortTag{}), s{}(X:SortKey{}, Z:SortTag{}))
+              [symbol-overload{}(g{}(), s{}())]
+          axiom{} \rewrites{SortState{}}(
+              \and{SortState{}}(top{}(p{}(X:SortInt{}, a{}())), \top{SortState{}}()),
+              res{}(X:SortInt{})
+          ) [label{}("member-match")]
+        endmodule []"#;
+    let syntax = parse_definition(source).expect("the definition parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let subject = Pattern {
+        term: internal_term(&definition, "top{}(p{}(one{}(), a{}()))"),
+        constraints: Vec::new(),
+    };
+    let mut got = Vec::new();
+    for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+        let scope = mode.map(ReadingScope::enter);
+        let mut fresh = crate::fresh::FreshCounter::default();
+        let result = rewrite_step(&definition, &subject, &mut fresh);
+        let (readings, opened) = scope
+            .as_ref()
+            .map(|scope| {
+                (
+                    scope
+                        .readings()
+                        .iter()
+                        .map(|reading| format!("{}#{}", reading.parameter, reading.reading))
+                        .collect::<Vec<_>>(),
+                    scope.opened().map(|points| {
+                        points
+                            .iter()
+                            .map(|point| point.parameter_name().to_owned())
+                            .collect::<Vec<_>>()
+                    }),
+                )
+            })
+            .unwrap_or_default();
+        drop(scope);
+        let outcome = match &result {
+            Err(_) => "stop",
+            Ok(RewriteResult::Finished(_)) => "finished",
+            Ok(RewriteResult::Stuck(_)) => "stuck",
+            Ok(RewriteResult::Branch { .. }) => "branch",
+            Ok(RewriteResult::Indeterminate { .. }) => "indeterminate",
+            Ok(_) => "other",
+        };
+        got.push((mode, outcome, readings, opened));
+    }
+    let [unscoped, default, strict] = got.as_slice() else {
+        unreachable!()
+    };
+    let ok = !matches!(unscoped.1, "finished" | "stuck")
+        && default.1 == "finished"
+        && default
+            .2
+            .iter()
+            .any(|reading| reading == "overload-uncovered-arguments#overload-equal")
+        && !matches!(strict.1, "finished" | "stuck")
+        && strict.3.as_ref().is_some_and(|points| {
+            points
+                .iter()
+                .any(|point| point == "overload-uncovered-arguments")
+        });
+    assert!(ok, "{got:?}");
+}

@@ -156,7 +156,7 @@ jobs:
       - name: Run the rule parser snapshots under the default sort inference
         run: >-
           cargo nextest run --workspace --features k-rust-fuzz/cli --locked --no-fail-fast --profile ci
-          -E 'binary_id(k-rust::inner_rules) & not test(=every_rule_test_passes_under_checked_inference)'
+          -E 'binary_id(k-rust::all) & test(/^inner_rules::/) & not test(=inner_rules::every_rule_test_passes_under_checked_inference)'
 
       - name: Run doc-tests with native Z3 inference
         run: cargo test --doc --workspace --exclude k-rust-napi --locked
@@ -208,7 +208,8 @@ jobs:
       - name: Test the portable feature set's subset
         run: >-
           cargo nextest run --locked --no-fail-fast --profile ci --no-default-features
-          -p k-rust -p k-rust-wasm --lib --test inner_parser --test definition_regex
+          -p k-rust -p k-rust-wasm --lib --test all
+          -E 'not binary_id(k-rust::all) | test(/^(inner_parser|definition_regex)::/)'
 
       - name: Test the backend without Z3
         run: >-

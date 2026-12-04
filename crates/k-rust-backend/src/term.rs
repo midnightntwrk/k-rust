@@ -816,21 +816,23 @@ pub struct SymbolAttributes {
     /// the place that discharges an application's definedness asks the reading there
     /// (`definedness::apply_ceil_equation`, `open_point::rests_on_functional_axiom`): a
     /// default-mode run records it on the result that rests on it, a strict run stops there.
-    /// Not part of the declaration: it is read from the definition's sentences once every
-    /// symbol is known, so it is false until then.
+    /// Not a field of the declaration, but read from it alone (its attributes and the written
+    /// sentences' stated facts): the load sets it where it builds the attributes
+    /// (`definition::symbol_attributes`), so no reader sees a loaded symbol without it.
     pub(crate) functional_axiom_alone: bool,
     /// The symbol is declared `constructor{}()` beside `functional{}()` (the prelude's `kseq`
     /// and `dotk`): where no written sentence states its one value, its at most one value rests
     /// on kk:t400-ctor-functional's `one-value` and on kk:t397's `functional-axiom` both, and a
     /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
-    /// from the definition's sentences as `functional_axiom_alone` is, false until then.
+    /// from the declaration and set where the attributes are built, as `functional_axiom_alone`
+    /// is.
     pub(crate) functional_constructor: bool,
     /// The symbol is declared `function{}()` beside `total{}()`: its attributes state exactly
     /// one value at every argument (kk:t465-total-with-function), whatever else states it. It
     /// tells that fact apart from `functional{}()` and from a written one-value sentence, which
     /// give the same symbol type: a record of the one value contradicted names the facts that
-    /// state it ([`Self::total_declared_with_function`]). Read from the declarations once every
-    /// symbol is known, as `functional_axiom_alone` is, false until then.
+    /// state it ([`Self::total_declared_with_function`]). Read from the declaration and set where
+    /// the attributes are built, as `functional_axiom_alone` is.
     pub(crate) total_with_function: bool,
     /// The symbol carries `injective{}()` and heads the left side of no equation of the theory
     /// (`definition::equation_left_heads`). Read by
@@ -1850,9 +1852,10 @@ impl SymbolAttributes {
     /// row. Where the symbol heads no written equation's left side it stays a free constructor
     /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
     /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
-    /// 2026-12-01). A constructor declared with `unit{}()` none of whose argument sorts is at or
-    /// below its result sort (an optional cell's symbol), or whose unit's sort is at or below
-    /// none of its argument sorts, is marked so too: no unit law is well sorted there, so it
+    /// 2026-12-01). A constructor declared with `unit{}()` none of whose argument sorts is at,
+    /// above or below its result sort (an optional cell's symbol), or whose unit's sort is at or
+    /// below none of its argument sorts, is marked so too: no unit law is well sorted there
+    /// (kk:t100-ctor-unit [ruling.kore] (2)(i)), so it
     /// heads none (not [`Self::unit_law`]), and its written no-confusion
     /// sentences are errata (kk:t100-ctor-unit [ruling.kore] (4)), so only the row's default
     /// gives its no confusion.
@@ -1870,9 +1873,11 @@ impl SymbolAttributes {
     /// separates nothing under the default and records the reading, and a strict run stops
     /// there (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01). The
     /// symbol keeps the role [`HeadRole::FreeConstructor`], so that a written sentence of no
-    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`). Not where no
-    /// argument sort is at or below the result sort, nor where the unit's sort is at or below
-    /// no argument sort ([`Self::equated_with_variable`] instead).
+    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`). So too where
+    /// the operand and the unit reach the arguments only by injection, `c : U, U -> T` with
+    /// `e : T` and `T < U` ((2)(ii), open under KK-UNIT-SHAPE). Not where no argument sort is
+    /// at, above or below the result sort, nor where the unit's sort is at or below no argument
+    /// sort ((2)(i); [`Self::equated_with_variable`] instead).
     #[must_use]
     pub(crate) fn unit_law(&self) -> bool {
         self.unit_law

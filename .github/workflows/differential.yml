@@ -52,7 +52,9 @@ jobs:
           sudo apt-get install -y /tmp/kframework.deb
 
       - name: Validate manifest and comparison oracles
-        run: cargo test -p k-rust --test differential_manifest --test reference_differential
+        run: |
+          cargo test -p k-rust --test all -- differential_manifest::
+          cargo test -p k-rust --test reference_differential
 
       - name: Compare compile artifacts
         run: >-
