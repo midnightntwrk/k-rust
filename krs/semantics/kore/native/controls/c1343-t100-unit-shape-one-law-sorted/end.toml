@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c1343-t100-unit-shape-one-law-sorted (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file. kk:t100-ctor-unit [ruling.kore] (2)(ii): a unit{}() shape where some form of the law
+# is well sorted but none is of (2)'s form (a8's ruling with KCore, 2026-12-04).
+module = "C1343-T100-UNIT-SHAPE-ONE-LAW-SORTED"
+argument = '''
+The text: sorts S and T, no subsort between them. a and go of S, e of T, and c at (S, T) : S carrying
+unit{}(e()). Every symbol carries constructor{}() and has one value at every argument by a written
+sentence. No sentence is an equation. The one rewrite axiom is go => c(a(), e()); the start is go.
+The unit law. kk:t100-ctor-unit [ruling.kore] (2)'s convention states the right and left unit laws at
+c : S, S -> S with e of result sort S; c here is (S, T) : S with e of sort T, so it is not of that form.
+But a form of the law is well sorted: c(K:S, e()) = K:S, the right unit law, both sides of sort S, e at
+the argument of its own sort. (The left law c(e(), K:S) = K:S is not: e is no pattern of S.) So this is
+(2)(ii), a shape where some law is well-sorted but not of (2)'s form: K's text states no form of the law
+there and no entry holds the point, unlike (2)(i), where no form is well sorted and the attribute states
+nothing (native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic,
+native/controls/c5153-cycunit-hartsres2-unit-sort-fits-no-argument-acyclic).
+The point parts the end. Where the right unit law holds, c(a(), e()) = a(), and go's one successor is a;
+where no law holds, c(a(), e()) is the constructor term itself, a value other than a under the no
+confusion of constructors (kk:t396-ctor-attribute-alone's default), and go's one successor is
+c(a(), e()). No entry rules which, so no catalogue end is stated here.
+The end: unsupported("KK-UNIT-SHAPE"), the ticket of a unit attribute of another shape than (2)'s
+(native/TICKETS.toml, family KK-UNIT): it names that undecided point. A value end, a or c(a(), e()),
+takes a side no entry takes.
+'''
+
+[[end]]
+unsupported = "KK-UNIT-SHAPE"
