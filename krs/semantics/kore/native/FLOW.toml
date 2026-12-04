@@ -2227,6 +2227,24 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-top], then rule [t407-overload-equal-injection-unclean]; OVLFIX7): c4997's text with its sentence's sides written \\and{Exp}(V, \\top). The sides are variable sides at Exp, so the family is not clean; closed, so the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+# OVLFIX8 (a8, 2026-12-04): the projection controls whose default end is nomodel. Measured at 7604bf1425
+# (krust 75ce2b3a34 desk-kc, answer.ts --expect).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5091-ovlfix8-projection-lookalike-function-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-left-inverse-injective], then rule [t407-overload-equal-injection-unclean]; OVLFIX8): a projection-shaped equation whose path to K passes a function h that is no injection and has no written one way, so it is no left inverse, its variable side at Exp counts, the family is not clean, and, closed, the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5092-ovlfix8-projection-narrower-domain-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; the default end is nomodel (end.toml): the projection's written domain is narrower than its image, so a member's term outside it is forced into it. A sentence of the text is of a form no equation reader reads, and the run answers the off-form ticket before the overload question: a ticket, no value"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,
