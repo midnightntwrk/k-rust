@@ -1874,6 +1874,14 @@ pub(crate) fn chosen_row(
 ///   reports the windows of the `path-set` run of the same request wherever the two explore the
 ///   same states: a merged arrival takes the windows that go on into the recorded state's
 ///   subtree (docs/compatibility.md, "Rule windows").
+///
+/// - `equationEdges`, present exactly when it is not empty: each pair of equations, by id, where
+///   the run reported the `child` applied while it evaluated the `requires` or the right-hand
+///   side of an instance of `parent`, sorted, each once ([`EquationEdgeOutput`]). An application
+///   with no parent equation is no edge. Like `applied` it is defined by the reports the run
+///   made, so it can only miss an edge, never invent one: an evaluation a memo serves, or a
+///   ground term marked `evaluated` and not simplified again, reports nothing again
+///   (`k_rust_backend::coverage::RunCoverage`).
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(bound(deserialize = "K: Deserialize<'de>"))]
@@ -1894,6 +1902,18 @@ pub struct RunCoverageOutput<K = Value> {
     pub bindings: Option<BindingsOutput>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub windows: Option<Vec<Vec<String>>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub equation_edges: Vec<EquationEdgeOutput>,
+}
+
+/// One equation application's parent ([`RunCoverageOutput::equation_edges`]): `child`, an
+/// equation reported applied, was applied while the run evaluated the `requires` or the
+/// right-hand side of an instance of the equation `parent`, both by `UNIQUE_ID`.
+#[derive(Clone, Debug, Default, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct EquationEdgeOutput {
+    pub parent: String,
+    pub child: String,
 }
 
 /// What an execute request records of its run's fired instances (wire `collectBindings`;
@@ -3074,13 +3094,17 @@ pub struct ProofLeafOutput<K> {
     /// it), taking no reading of any, in the registry's row order. Absent on every other leaf.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_points: Option<Vec<String>>,
+    /// How a leaf at [`Self::open_points`] rests on them ([`wire::OpenPointsKindOutput`]):
+    /// alternatives, joint or conditional. Present exactly where `open_points` is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open_points_kind: Option<wire::OpenPointsKindOutput>,
 }
 
 /// The parameters at which a proof leaf of `outcome` stopped open, if it did
 /// ([`ProofLeafOutput::open_point`], [`ProofLeafOutput::open_points`]).
 fn proof_leaf_open_points(
     outcome: &k_rust_backend::proof::ProofLeafOutcome,
-) -> Option<wire::OpenPointNames> {
+) -> Option<k_rust_backend::open_point::OpenPoints> {
     use k_rust_backend::proof::{ClaimIndeterminateReason, ProofIndeterminateReason};
     use k_rust_backend::rewrite::IndeterminateReason;
     let k_rust_backend::proof::ProofLeafOutcome::Indeterminate(reason) = outcome else {
@@ -3101,7 +3125,7 @@ fn proof_leaf_open_points(
         } => *points,
         _ => return None,
     };
-    Some(wire::OpenPointNames::of(points))
+    Some(points)
 }
 
 /// Where the proof left one state of the claim's search.
@@ -4905,11 +4929,14 @@ impl Backend {
                     .map(|leaf| {
                         let (outcome, detail) =
                             proof_leaf_outcome(&leaf.outcome, &leaf.pattern.term.sort())?;
-                        let (open_point, open_points) = proof_leaf_open_points(&leaf.outcome)
-                            .map_or((None, None), wire::OpenPointNames::fields);
+                        let points = proof_leaf_open_points(&leaf.outcome);
+                        let (open_point, open_points) = points.map_or((None, None), |points| {
+                            wire::OpenPointNames::of(points).fields()
+                        });
                         Ok(ProofLeafOutput {
                             open_point,
                             open_points,
+                            open_points_kind: points.and_then(wire::OpenPointsKindOutput::of),
                             state: K::from_source(&externalize::constrained_pattern(
                                 &leaf.pattern,
                             ))?,

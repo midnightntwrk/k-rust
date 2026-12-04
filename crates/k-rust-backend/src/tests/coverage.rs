@@ -10,9 +10,10 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::{
     coverage::{
-        ConditionAtom, ConditionCollection, ConditionNode, ConditionRecord, RecordedValue,
-        RuleConditions, RunCoverage, Truth, Verdict, collect, collect_offering, collect_recording,
-        note_applied, note_matched, note_offered, offer, replay, suspend,
+        ConditionAtom, ConditionCollection, ConditionNode, ConditionRecord, EquationScope,
+        RecordedValue, RuleConditions, RunCoverage, Truth, Verdict, collect, collect_offering,
+        collect_recording, note_applied, note_matched, note_offered, note_served, offer, replay,
+        suspend,
     },
     definition::BackendDefinition,
     rewrite::{
@@ -2074,4 +2075,202 @@ fn every_priority_group_selection_offers_what_it_never_tries() {
     // re-selection of the lower groups.
     eprintln!("{sites} priority group selections in runs");
     assert!(sites >= 12, "{sites} sites found");
+}
+
+/// A definition for the equation edges (`RunCoverage::equation_edges`): `ef(X) = eg(X)`, whose
+/// right-hand side calls `eg`; `eg(X) = X requires eh(X) >=Int 0`, whose `requires` calls `eh`;
+/// `eh(X) = X`; and `eu(X) = X`, applied only where a rewrite rule's right-hand side calls it.
+/// `start(A) => mid(A)` applies no equation, `mid(A) => two(ef(A), ef(A +Int 1))` evaluates two
+/// instances of `ef`, and `two(B, C) => val(eu(B))` applies `eu` after them, at the top level.
+fn edge_definition() -> BackendDefinition {
+    let zero = int(0);
+    let one = int(1);
+    let axioms = [
+        equation("eF", "ef", "SortInt{}", &format!("eg{{}}({X})"), "", ""),
+        equation(
+            "eG",
+            "eg",
+            "SortInt{}",
+            X,
+            &format!("geInt{{}}(eh{{}}({X}), {zero})"),
+            "",
+        ),
+        equation("eH", "eh", "SortInt{}", X, "", ""),
+        equation("eU", "eu", "SortInt{}", X, "", ""),
+        rule(
+            "go",
+            &format!("start{{}}({A})"),
+            &format!("mid{{}}({A})"),
+            "",
+            "",
+            "",
+        ),
+        rule(
+            "work",
+            &format!("mid{{}}({A})"),
+            &format!("two{{}}(ef{{}}({A}), ef{{}}(plus{{}}({A}, {one})))"),
+            "",
+            "",
+            "",
+        ),
+        rule(
+            "fin",
+            "two{}(B:SortInt{}, C:SortInt{})",
+            "val{}(eu{}(B:SortInt{}))",
+            "",
+            "",
+            "",
+        ),
+    ];
+    let source = format!(
+        r#"[]
+        module MAIN
+            hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+            hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+            sort SortS{{}} []
+            hooked-symbol plus{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.add"), smt-hook{{}}("+")]
+            hooked-symbol geInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.ge"), smt-hook{{}}(">=")]
+            symbol start{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol mid{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol val{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol two{{}}(SortInt{{}}, SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol ef{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+            symbol eg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+            symbol eh{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+            symbol eu{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+            {axioms}
+        endmodule []"#,
+        axioms = axioms.join("\n"),
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+fn edges(pairs: &[(&str, &str)]) -> BTreeSet<(String, String)> {
+    pairs
+        .iter()
+        .map(|(parent, child)| ((*parent).to_owned(), (*child).to_owned()))
+        .collect()
+}
+
+/// Each equation application's parent is the equation whose right-hand side or `requires` the
+/// run was evaluating: `eF`'s right-hand side applies `eG`, and `eG`'s `requires` applies `eH`.
+/// The two instances of `ef` give each edge once. `eU`, applied after a rewrite step at the top
+/// level of a rule's right-hand side, is applied with no parent: no scope of the earlier
+/// equations is still open. Collecting changes nothing else (`covered`).
+#[test]
+fn an_equation_application_records_its_parent_equation_once() {
+    let definition = edge_definition();
+    let program = format!("start{{}}({})", int(1));
+    let (result, coverage) = covered(&definition, &program);
+    assert_eq!(
+        result.leaves[0].pattern.term,
+        term(&definition, &format!("val{{}}({})", int(1)))
+    );
+    assert_eq!(
+        coverage.applied,
+        ids(&["go", "work", "fin", "eF", "eG", "eH", "eU"]),
+        "{program}: applied"
+    );
+    assert_eq!(
+        coverage.equation_edges,
+        edges(&[("eF", "eG"), ("eG", "eH")]),
+        "{program}: equation edges"
+    );
+    assert_eq!(
+        coverage.applied_counts, None,
+        "{program}: the counts were not asked for"
+    );
+}
+
+/// A run that applies no equation records no edge. Contrast, differing only in the equations
+/// the run applies: from `mid(1)` the run applies `eF`, `eG` and `eH` nested and records both
+/// edges, while from `two(1, 2)` it applies only `eU`, at the top level, and records none.
+#[test]
+fn a_run_without_nested_equations_records_no_edge() {
+    let definition = edge_definition();
+    let (_, plain) = covered(&definition, &format!("val{{}}({})", int(1)));
+    assert!(plain.applied.is_empty());
+    assert!(plain.equation_edges.is_empty());
+    let (_, top) = covered(&definition, &format!("two{{}}({}, {})", int(1), int(2)));
+    assert_eq!(top.applied, ids(&["fin", "eU"]));
+    assert!(top.equation_edges.is_empty());
+    let (_, nested) = covered(&definition, &format!("mid{{}}({})", int(1)));
+    assert_eq!(nested.equation_edges, edges(&[("eF", "eG"), ("eG", "eH")]));
+}
+
+/// The work of a stored evaluation: `top` applied with no parent of its own, and `deep` applied
+/// under `mid`'s scope.
+fn stored_evaluation() {
+    note_applied("top");
+    let _mid = EquationScope::open("mid").expect("a collection is open");
+    note_applied("deep");
+}
+
+/// A collection opened inside another one is work of the evaluation the outer one is in: an
+/// application it reports with no parent of its own becomes a child of the outer scope's
+/// equation when it closes, and its own edges are kept. Contrast, differing only in the outer
+/// scope: with none open, `top` is a root and no edge names it.
+#[test]
+fn a_nested_collection_gives_its_parentless_applications_the_outer_scope() {
+    let ((), under) = collect(|| {
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        let ((), inner) = collect(stored_evaluation);
+        assert_eq!(inner.equation_edges, edges(&[("mid", "deep")]));
+        assert_eq!(inner.roots, ids(&["top"]));
+    });
+    assert_eq!(
+        under.equation_edges,
+        edges(&[("outer", "top"), ("mid", "deep")])
+    );
+    assert!(under.roots.is_empty());
+    let (_, bare) = collect(|| collect(stored_evaluation));
+    assert_eq!(bare.equation_edges, edges(&[("mid", "deep")]));
+    assert_eq!(bare.roots, ids(&["top"]));
+}
+
+/// A stored coverage reported again (`replay`) keeps its own edges and gives the applications it
+/// reported with no parent the scope open where it is replayed, here a coverage collected
+/// apart from the run (`suspend`). Contrast, differing only in that scope: replayed with none
+/// open, `top` stays a root.
+#[test]
+fn a_replayed_coverage_gives_its_parentless_applications_the_scope_it_is_replayed_under() {
+    let ((), stored) = suspend(|| collect(stored_evaluation));
+    assert_eq!(stored.equation_edges, edges(&[("mid", "deep")]));
+    assert_eq!(stored.roots, ids(&["top"]));
+    let ((), under) = collect(|| {
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        replay(&stored);
+    });
+    assert_eq!(under.applied, ids(&["top", "deep"]));
+    assert_eq!(
+        under.equation_edges,
+        edges(&[("outer", "top"), ("mid", "deep")])
+    );
+    let ((), bare) = collect(|| replay(&stored));
+    assert_eq!(bare.equation_edges, edges(&[("mid", "deep")]));
+    assert_eq!(bare.roots, ids(&["top"]));
+}
+
+/// A served evaluation (`note_served`) makes its equation a child of the scope open at the serve
+/// where the collection holds the equation applied, and leaves `applied` and its counts alone.
+/// Contrast, differing only in the cause: an equation the collection does not hold applied gets
+/// no edge, so no edge names a child the collection lacks.
+#[test]
+fn a_served_equation_becomes_a_child_of_the_scope_open_at_the_serve() {
+    let ((), held) = collect_recording(false, true, false, None, None, || {
+        note_applied("served");
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        note_served("served");
+    });
+    assert_eq!(held.equation_edges, edges(&[("outer", "served")]));
+    assert_eq!(held.applied_counts.expect("counted")["served"], 1);
+    let ((), unheld) = collect(|| {
+        let _outer = EquationScope::open("outer").expect("a collection is open");
+        note_served("served");
+    });
+    assert!(unheld.applied.is_empty());
+    assert!(unheld.equation_edges.is_empty());
 }

@@ -1576,6 +1576,341 @@ fn a_cell_set_has_its_element_value_stated_by_its_hook() {
     );
 }
 
+/// Map and List collections at the library's sorts, at a cell collection's sort and at a sort of
+/// the text's own, in the shapes kcompile writes (t39-cell-collection-map/kore.txt,
+/// t813-list-cell-collection/kore.txt): a Map cell collection `<accts>` of `<acct>` instances
+/// keyed on `<id>`, whose generated binding symbol is `function` and not `total` with no F1
+/// sentence; a List cell collection `<ys>` of `<y>` instances, likewise; `SortZMap` with the
+/// cell map's declarations at a sort with no collection cell and its binding's F1 sentence
+/// written; `SortWList` likewise beside the List cell collection.
+fn cell_map_and_list_definition() -> BackendDefinition {
+    let cell = |name: &str, arguments: &str, sort: &str, variables: &str| {
+        format!(
+            r"symbol Lbl'-LT-'{name}'-GT-'{{}}({arguments}) : {sort}{{}}
+                [cell{{}}(), constructor{{}}(), functional{{}}(), injective{{}}()]
+            axiom{{R}} \exists{{R}}(Val:{sort}{{}}, \equals{{{sort}{{}}, R}}(Val:{sort}{{}}, Lbl'-LT-'{name}'-GT-'{{}}({variables}))) [functional{{}}()]"
+        )
+    };
+    let collection = |sort: &str, hook: &str, unit: &str, element: &str, concat: &str| {
+        format!(
+            r#"hooked-sort {sort}{{}} [concat{{}}({concat}{{}}()), element{{}}({element}{{}}()),
+                hook{{}}("{hook}.{kind}"), unit{{}}({unit}{{}}())]
+            hooked-symbol {unit}{{}}() : {sort}{{}} [function{{}}(), hook{{}}("{hook}.unit")]
+            hooked-symbol {concat}{{}}({sort}{{}}, {sort}{{}}) : {sort}{{}}
+                [element{{}}({element}{{}}()), function{{}}(), hook{{}}("{hook}.concat"),
+                 unit{{}}({unit}{{}}())]"#,
+            kind = if hook == "MAP" { "Map" } else { "List" },
+        )
+    };
+    let one_value = |symbol: &str, sort: &str, arguments: &str| {
+        format!(
+            r"axiom{{R}} \exists{{R}}(Val:{sort}{{}}, \equals{{{sort}{{}}, R}}(Val:{sort}{{}}, {symbol}{{}}({arguments}))) [functional{{}}()]"
+        )
+    };
+    let sentences = [
+        "sort SortIdCell{} [] sort SortBalCell{} [] sort SortAcctCell{} [] sort SortAcctsCell{} []"
+            .to_owned(),
+        "sort SortYCell{} [] sort SortYsCell{} []".to_owned(),
+        cell("id", "SortInt{}", "SortIdCell", "K0:SortInt{}"),
+        cell("bal", "SortInt{}", "SortBalCell", "K0:SortInt{}"),
+        cell(
+            "acct",
+            "SortIdCell{}, SortBalCell{}",
+            "SortAcctCell",
+            "K0:SortIdCell{}, K1:SortBalCell{}",
+        ),
+        cell(
+            "accts",
+            "SortAcctCellMap{}",
+            "SortAcctsCell",
+            "K0:SortAcctCellMap{}",
+        ),
+        cell("y", "SortInt{}", "SortYCell", "K0:SortInt{}"),
+        cell("ys", "SortYCellList{}", "SortYsCell", "K0:SortYCellList{}"),
+        collection(
+            "SortAcctCellMap",
+            "MAP",
+            "Lbl'Stop'AcctCellMap",
+            "LblAcctCellMapItem",
+            "Lbl'Unds'AcctCellMap'Unds'",
+        ),
+        r#"hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{}
+            [function{}(), hook{}("MAP.element")]"#
+            .to_owned(),
+        collection("SortZMap", "MAP", "zMapUnit", "zMapItem", "zMapConcat"),
+        r#"hooked-symbol zMapItem{}(SortIdCell{}, SortAcctCell{}) : SortZMap{}
+            [function{}(), hook{}("MAP.element")]"#
+            .to_owned(),
+        one_value("zMapItem", "SortZMap", "K0:SortIdCell{}, V0:SortAcctCell{}"),
+        collection(
+            "SortYCellList",
+            "LIST",
+            "Lbl'Stop'YCellList",
+            "LblYCellListItem",
+            "Lbl'Unds'YCellList'Unds'",
+        ),
+        r#"hooked-symbol LblYCellListItem{}(SortYCell{}) : SortYCellList{}
+            [function{}(), hook{}("LIST.element")]"#
+            .to_owned(),
+        collection("SortWList", "LIST", "wListUnit", "wListItem", "wListConcat"),
+        r#"hooked-symbol wListItem{}(SortYCell{}) : SortWList{}
+            [function{}(), hook{}("LIST.element")]"#
+            .to_owned(),
+        one_value("wListItem", "SortWList", "K0:SortYCell{}"),
+        collection(
+            "SortMap",
+            "MAP",
+            "Lbl'Stop'Map",
+            "LblMapItem",
+            "Lbl'Unds'Map'Unds'",
+        ),
+        r#"hooked-symbol LblMapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+            [function{}(), total{}(), hook{}("MAP.element")]"#
+            .to_owned(),
+        collection(
+            "SortList",
+            "LIST",
+            "Lbl'Stop'List",
+            "LblListItem",
+            "Lbl'Unds'List'Unds'",
+        ),
+        r#"hooked-symbol LblListItem{}(SortKItem{}) : SortList{}
+            [function{}(), total{}(), hook{}("LIST.element")]"#
+            .to_owned(),
+    ];
+    set_definition_with(&sentences.join("\n"))
+}
+
+/// What K's text states of a Map or List collection's value, by its sort (a8 Q74, answers of
+/// 2026-12-04):
+/// - the library's Map and List: `MAP.element`, `LIST.element` and `LIST.concat` have a value
+///   at every argument, `MAP.concat` exactly at two maps with no key in common
+///   (kk:t36-map-concat): no reading in either mode;
+/// - a Map cell collection's sort, by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test:
+///   the binding of the key cell's content to the instance is one element, the concatenation of
+///   two collections with no key in common their union, and a shared key no value (t405
+///   [ruling] A): no reading in either mode;
+/// - a List cell collection's sort (kk:t207-hook-result-sort (6)) and a Map or List sort of
+///   the text's own (t207 (7)): K's text states neither the element (where no F1 sentence is
+///   written) nor the concatenation, of distinct elements as of a repeated one. The value
+///   rests on the reading `hook-carries` of hook-at-declared-sort: a default-mode scope takes
+///   and records it, a strict one withholds it and leaves one opaque `\ceil` (no step depends on
+///   it here, so no stop).
+#[test]
+fn map_and_list_values_are_stated_at_library_and_cell_map_sorts_and_read_elsewhere() {
+    use k_rust_backend::term::{CollectionMetadata, CollectionSortKind};
+    let definition = cell_map_and_list_definition();
+    let kind_of = |sort: &str| {
+        definition
+            .symbols()
+            .values()
+            .find_map(|symbol| match &symbol.attributes.collection {
+                Some(CollectionMetadata::Map(map)) if map.map_sort.to_string() == sort => {
+                    Some(map.map_kind)
+                }
+                Some(CollectionMetadata::List(list)) if list.list_sort.to_string() == sort => {
+                    Some(list.set_kind)
+                }
+                _ => None,
+            })
+    };
+    assert_eq!(kind_of("SortMap"), Some(CollectionSortKind::Library));
+    assert_eq!(kind_of("SortList"), Some(CollectionSortKind::Library));
+    assert_eq!(
+        kind_of("SortAcctCellMap"),
+        Some(CollectionSortKind::CellCollection)
+    );
+    assert_eq!(
+        kind_of("SortZMap"),
+        Some(CollectionSortKind::Other {
+            element_value_written: true
+        })
+    );
+    assert_eq!(
+        kind_of("SortYCellList"),
+        Some(CollectionSortKind::Other {
+            element_value_written: false
+        })
+    );
+    assert_eq!(
+        kind_of("SortWList"),
+        Some(CollectionSortKind::Other {
+            element_value_written: true
+        })
+    );
+    let int = |n: u32| format!(r#"\dv{{SortInt{{}}}}("{n}")"#);
+    let id = |n: u32| format!("Lbl'-LT-'id'-GT-'{{}}({})", int(n));
+    let acct = |n: u32| {
+        format!(
+            "Lbl'-LT-'acct'-GT-'{{}}({}, Lbl'-LT-'bal'-GT-'{{}}({}))",
+            id(n),
+            int(0)
+        )
+    };
+    let binding = |symbol: &str, n: u32| format!("{symbol}{{}}({}, {})", id(n), acct(n));
+    let concat = |symbol: &str, left: &str, right: &str| format!("{symbol}{{}}({left}, {right})");
+    let kitem = |n: u32| format!("inj{{SortInt{{}}, SortKItem{{}}}}({})", int(n));
+    let library_binding = |n: u32| format!("LblMapItem{{}}({}, {})", kitem(n), kitem(n + 10));
+    let y = |n: u32| format!("Lbl'-LT-'y'-GT-'{{}}({})", int(n));
+    let item = |symbol: &str, n: u32| format!("{symbol}{{}}({})", y(n));
+    let cell_concat = "Lbl'Unds'AcctCellMap'Unds'";
+    let library_list_item = |n: u32| format!("LblListItem{{}}({})", kitem(n));
+    let stated = [
+        library_binding(1),
+        concat(
+            "Lbl'Unds'Map'Unds'",
+            &library_binding(1),
+            &library_binding(2),
+        ),
+        library_list_item(1),
+        concat(
+            "Lbl'Unds'List'Unds'",
+            &library_list_item(1),
+            &library_list_item(1),
+        ),
+        binding("LblAcctCellMapItem", 1),
+        concat(
+            cell_concat,
+            &binding("LblAcctCellMapItem", 1),
+            &binding("LblAcctCellMapItem", 2),
+        ),
+        // The F1 sentence of `zMapItem` is written, and one binding is no concatenation.
+        binding("zMapItem", 1),
+        item("wListItem", 1),
+    ];
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for subject in &stated {
+            assert_eq!(
+                ceil_in(&definition, subject, mode),
+                (Some(Predicate::True), vec![], None),
+                "{mode:?}: {subject}"
+            );
+        }
+        // A shared key at the library's Map: no value (kk:t36-map-concat), with no reading.
+        let shared = concat(
+            "Lbl'Unds'Map'Unds'",
+            &library_binding(1),
+            &library_binding(1),
+        );
+        assert_eq!(
+            ceil_in(&definition, &shared, mode),
+            (Some(Predicate::False), vec![], None),
+            "{mode:?}: {shared}"
+        );
+    }
+    // A shared key at the cell Map collection: two Map collections with a key in common have no
+    // concatenation (kk:t405-hook-attribute [ruling] A), so hook-at-declared-sort is not read.
+    // That the two bindings share a key is what rests on readings: the key is the content of
+    // the `<id>` cell, `Lbl'-LT-'id'-GT-'(1)`, which denotes one element only by its
+    // constructor's one value (kk:t400-ctor-functional, constructor-term-value-count) or by the
+    // meaning of its `functional` attribute with its written functional axiom
+    // (kk:t397-functional-attribute-alone, functional-attribute-meaning). A default-mode scope
+    // takes and records both; a strict one stops on both, as at any equality of two cell
+    // instances' keys.
+    let shared = concat(
+        cell_concat,
+        &binding("LblAcctCellMapItem", 1),
+        &binding("LblAcctCellMapItem", 1),
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Default),
+        (
+            Some(Predicate::False),
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("functional-attribute-meaning", "functional-axiom"),
+            ],
+            None
+        ),
+        "default: {shared}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Strict),
+        (
+            None,
+            vec![],
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
+        ),
+        "strict: {shared}"
+    );
+    // The contrasts, each differing from a stated case only in its sort.
+    let read = [
+        // The List cell collection's element: no F1 sentence, and t405 (5) states no LIST hook.
+        item("LblYCellListItem", 1),
+        concat(
+            "Lbl'Unds'YCellList'Unds'",
+            &item("LblYCellListItem", 1),
+            &item("LblYCellListItem", 2),
+        ),
+        // Distinct keys at a Map sort of the text's own: the concatenation is not stated.
+        concat(
+            "zMapConcat",
+            &binding("zMapItem", 1),
+            &binding("zMapItem", 2),
+        ),
+        // Two items of a List sort of the text's own, its element's F1 sentence written.
+        concat("wListConcat", &item("wListItem", 1), &item("wListItem", 2)),
+    ];
+    for subject in &read {
+        assert_eq!(
+            ceil_in(&definition, subject, ReadingMode::Default),
+            (
+                Some(Predicate::True),
+                vec![("hook-at-declared-sort", "hook-carries")],
+                None
+            ),
+            "default: {subject}"
+        );
+        assert_eq!(
+            ceil_in(&definition, subject, ReadingMode::Strict),
+            (
+                Some(Predicate::Ceil(internal_term(&definition, subject))),
+                vec![],
+                None
+            ),
+            "strict: {subject}"
+        );
+    }
+    // A shared key at the Map sort of the text's own: no value under `hook-carries`, which a
+    // default-mode scope takes and records, with the two readings on which the keys' equality
+    // rests, as at the cell Map above; a strict scope stops at the keys' equality, on the two
+    // points it rests on, as at the cell Map (re-recorded: an opaque `\ceil` was expected
+    // before the keys were asked).
+    let shared = concat(
+        "zMapConcat",
+        &binding("zMapItem", 1),
+        &binding("zMapItem", 1),
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Default),
+        (
+            Some(Predicate::False),
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("functional-attribute-meaning", "functional-axiom"),
+                ("hook-at-declared-sort", "hook-carries"),
+            ],
+            None
+        ),
+        "default: {shared}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Strict),
+        (
+            None,
+            vec![],
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
+        ),
+        "strict: {shared}"
+    );
+}
+
 /// A record, not an acceptance test: for each text in `KRUST_SET_SORT_KINDS` (separated by `:`),
 /// loads it and prints every `SET.Set` sort with its kind (the library's, a cell collection's or
 /// another), its element symbol and, at another sort, whether the text writes that symbol's

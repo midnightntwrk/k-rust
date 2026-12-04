@@ -1221,8 +1221,12 @@ fn clashes_at_every_instance(
 /// `rule-blocks-with-undefined-result` then decides the step: outside default mode the point is
 /// asked as a rule attempt asks it ([`crate::definedness::ask_element_value_at_step`]), and a
 /// stop there names both points (a8 Q61, 2026-12-04), hook-at-declared-sort first: the other
-/// bears only under its reading other than `hook-carries` (`open_point::BEARS_UNDER`). A
-/// default-mode step took `hook-carries` in the walk already and asks nothing more here.
+/// bears only under its reading other than `hook-carries` (`open_point::BEARS_UNDER`). The stop
+/// is joint, and so conditional (`OpenPointsKind::Conditional`): the answer needs
+/// hook-at-declared-sort, and rule-blocks-with-undefined-result only where hook-at-declared-sort
+/// is not `hook-carries`; a reading of rule-blocks-with-undefined-result alone does not answer
+/// it, so it is not alternatives. A default-mode step took `hook-carries` in the walk already and asks nothing
+/// more here.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
     if let Some(points) = blocked.opened {
@@ -1234,7 +1238,7 @@ fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
     if let Some(element) = withheld_right_side(blocked.entry) {
-        let points = crate::open_point::OpenPoints::of(element.iter().chain([point]))
+        let points = crate::open_point::OpenPoints::joint(element.iter().chain([point]))
             .expect("a stop names a point");
         return Some(IndeterminateReason::OpenPoint {
             rule_id,

@@ -5692,6 +5692,7 @@ mod tests {
             bound.cause = Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                 parameter: Some("constructor-term-value-count".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: Some(k_rust::backend::OpenPointAtOutput::End),

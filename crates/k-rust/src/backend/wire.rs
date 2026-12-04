@@ -1118,12 +1118,19 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// decided, and the stop was withdrawn: no claim rests on it (start-phase, not refuted, the
     /// end keeps the definedness) (`BackendDiagnostic::WithdrawnStartStop`). It answers nothing.
     /// A stop open at several parameters together names them in `parameters` instead, as an
-    /// `open-point` failure does ([`OpenPointNames`]): exactly one of the two is present.
+    /// `open-point` failure does ([`OpenPointNames`]): exactly one of the two is present, and
+    /// beside `parameters` the stop's kind (`pointsKind`, [`OpenPointsKindOutput`]).
     WithdrawnStartStop {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parameter: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parameters: Option<Vec<String>>,
+        #[serde(
+            default,
+            rename = "pointsKind",
+            skip_serializing_if = "Option::is_none"
+        )]
+        points_kind: Option<OpenPointsKindOutput>,
     },
     /// The path read a value of `hook` the definition leaves open, of class `class` (the names
     /// of [`ChosenValueOutput`](super::ChosenValueOutput)): in another model of the definition
@@ -1219,6 +1226,73 @@ pub enum SatisfiabilityOutput<K = Value> {
 #[serde(rename_all = "kebab-case")]
 pub enum OpenPointAtOutput {
     End,
+}
+
+/// How a stop open at several points rests on them, as the wire writes it beside their names
+/// (`pointsKind`, `open-points-kind`; `k_rust_backend::open_point::OpenPointsKind`):
+///
+/// - `alternatives`: a reading of any one of the points suffices;
+/// - `joint`: the step needs a reading of every one;
+/// - `conditional`: the step needs a reading of some outright and of each other one only where a
+///   point it bears under takes another reading than a named one. Which point bears under which,
+///   and the reading named, is a fixed relation of the registry, not of the stop
+///   (`k_rust_backend::open_point::OpenPoints::conditions`); the stop's text states it.
+///
+/// A stop at one point writes none: it is none of the three. A stop at several always writes one,
+/// so a reader of the list never has to guess, and never takes a joint or conditional stop for
+/// alternatives.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpenPointsKindOutput {
+    Alternatives,
+    Joint,
+    Conditional,
+}
+
+impl OpenPointsKindOutput {
+    /// The kind of `points`, `None` at one point.
+    pub fn of(points: k_rust_backend::open_point::OpenPoints) -> Option<Self> {
+        use k_rust_backend::open_point::OpenPointsKind;
+        points.kind().map(|kind| match kind {
+            OpenPointsKind::Alternatives => Self::Alternatives,
+            OpenPointsKind::Joint => Self::Joint,
+            OpenPointsKind::Conditional => Self::Conditional,
+        })
+    }
+
+    /// The JSON member `open-points-kind` that the RPC writes beside `open-points` at a stop at
+    /// several `points`; `None` at one point, where `open-point` stands alone.
+    pub fn member(points: k_rust_backend::open_point::OpenPoints) -> Option<(&'static str, Value)> {
+        Self::of(points).map(|kind| ("open-points-kind", Value::String(kind.name().to_owned())))
+    }
+
+    /// The wire name of the kind (`alternatives`, `joint`, `conditional`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Alternatives => "alternatives",
+            Self::Joint => "joint",
+            Self::Conditional => "conditional",
+        }
+    }
+
+    /// Whether `kind` is written as a stop at `names` writes it: absent at one point, present
+    /// at several.
+    ///
+    /// # Errors
+    /// Why `kind` is no writing of the stop's kind beside `names`.
+    pub fn check(names: &OpenPointNames, kind: Option<Self>, kind_key: &str) -> Result<(), String> {
+        match (names, kind) {
+            (OpenPointNames::One(_), None) | (OpenPointNames::Several(_), Some(_)) => Ok(()),
+            (OpenPointNames::One(_), Some(kind)) => Err(format!(
+                "`{kind_key}` is `{}` at one point: a stop at one point has no kind",
+                kind.name()
+            )),
+            (OpenPointNames::Several(_), None) => Err(format!(
+                "a stop at several points has no `{kind_key}`: whether it is alternatives, \
+                 joint or conditional is unsaid"
+            )),
+        }
+    }
 }
 
 impl OpenPointAtOutput {
@@ -1351,10 +1425,12 @@ pub enum SearchFailureOutput<K = Value> {
     /// the rule whose attempt stopped there, if a rule's did, and `term` the term the step
     /// depends on, where the failure carries it. Not a solver query.
     ///
-    /// A stop open at several parameters together (the step parts only where every one of them
-    /// takes another reading than the one that restores it) names them in `parameters`, in the
-    /// registry's row order, and has no `parameter`; a stop at one has `parameter` alone
-    /// ([`OpenPointNames`]). Exactly one of the two is present.
+    /// A stop open at several parameters names them in `parameters`, in the set's dependency
+    /// order, and has no `parameter`; a stop at one has `parameter` alone ([`OpenPointNames`]).
+    /// Exactly one of the two is present. A stop at several says in `points_kind`
+    /// (`pointsKind`) how it rests on them ([`OpenPointsKindOutput`]): alternatives (a reading
+    /// of any one suffices), joint (the step needs every one) or conditional (some only under
+    /// some readings of another); present exactly where `parameters` is.
     ///
     /// `at` is `end` where the stop stands at an end rather than a step
     /// (`k_rust_backend::rewrite::OpenPointAt::End`): the state was reached and is reported, a
@@ -1367,6 +1443,8 @@ pub enum SearchFailureOutput<K = Value> {
         parameter: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parameters: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        points_kind: Option<OpenPointsKindOutput>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1388,8 +1466,8 @@ pub enum SearchFailureOutput<K = Value> {
 /// several points together writes the list of their names, in the set's dependency order (a
 /// point after one it bears under, the registry's row order the tie-break, `OpenPoints::iter`),
 /// under the plural key instead, since such a stop is at no one of them and a reader of the
-/// one-point key must not take one of them for it. The wire does not yet say whether a list is a
-/// joint stop (`OpenPoints::is_joint`): it reads every list back as alternatives.
+/// one-point key must not take one of them for it. Beside a list the wire writes how the stop
+/// rests on its points ([`OpenPointsKindOutput`]), which these names do not carry.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OpenPointNames {
     One(String),
@@ -1485,12 +1563,21 @@ impl<'de, K: Deserialize<'de>> Deserialize<'de> for SearchFailureOutput<K> {
         if let Self::OpenPoint {
             parameter,
             parameters,
+            points_kind,
             ..
         } = &failure
         {
             const KEYS: (&str, &str) = ("parameter", "parameters");
             match OpenPointNames::from_fields(parameter.as_ref(), parameters.as_ref(), KEYS) {
-                Ok(Some(_)) => {}
+                Ok(Some(names)) => {
+                    if let Err(reason) =
+                        OpenPointsKindOutput::check(&names, *points_kind, "pointsKind")
+                    {
+                        return Err(serde::de::Error::custom(format!(
+                            "an open-point failure is no writing of a stop's kind: {reason}"
+                        )));
+                    }
+                }
                 Ok(None) => {
                     return Err(serde::de::Error::custom(
                         "an open-point failure has neither `parameter` nor `parameters`: it \
@@ -2212,6 +2299,7 @@ fn open_point_failure<K>(
     SearchFailureOutput::OpenPoint {
         parameter,
         parameters,
+        points_kind: OpenPointsKindOutput::of(points),
         rule,
         term,
         at,
@@ -2451,6 +2539,7 @@ fn diagnostic_output<K: WireKore>(
             BackendDiagnosticOutput::WithdrawnStartStop {
                 parameter,
                 parameters,
+                points_kind: OpenPointsKindOutput::of(points),
             }
         }
         BackendDiagnostic::ImplementationChosenValue { hook, class } => {
@@ -3515,6 +3604,11 @@ fn run_coverage_output<K: WireKore>(
         windows: coverage
             .windows
             .map(|windows| windows.into_iter().collect()),
+        equation_edges: coverage
+            .equation_edges
+            .into_iter()
+            .map(|(parent, child)| super::EquationEdgeOutput { parent, child })
+            .collect(),
     })
 }
 
@@ -5301,12 +5395,35 @@ endmodule []"#;
         let several_value = serde_json::to_value(&several).unwrap();
         assert_eq!(
             several_value,
-            json!({"kind": "open-point", "parameters": names})
+            json!({"kind": "open-point", "parameters": names, "pointsKind": "alternatives"})
         );
         assert_eq!(
             serde_json::from_value::<SearchFailureOutput>(several_value).unwrap(),
             several
         );
+        // The same points as a joint stop write their kind, and so does a conditional stop (a
+        // point and one that bears under it), each read back as written.
+        let hook = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        for (points, listed, kind) in [
+            (OpenPoints::joint([b, a]).unwrap(), names.to_vec(), "joint"),
+            (
+                OpenPoints::joint([blocks, hook]).unwrap(),
+                vec![hook.parameter_name(), blocks.parameter_name()],
+                "conditional",
+            ),
+        ] {
+            let failure = open_point_failure::<Value>(points, None, None, None);
+            let value = serde_json::to_value(&failure).unwrap();
+            assert_eq!(
+                value,
+                json!({"kind": "open-point", "parameters": listed, "pointsKind": kind})
+            );
+            assert_eq!(
+                serde_json::from_value::<SearchFailureOutput>(value).unwrap(),
+                failure
+            );
+        }
 
         assert_eq!(
             OpenPointNames::of(a.into()).member("open-point", "open-points"),
@@ -5335,11 +5452,15 @@ endmodule []"#;
         ] {
             let compact: String = source.split_whitespace().collect();
             assert!(compact.contains(
-                "|({kind:'open-point';rule?:string;term?:Kore}\
-                 &({parameter:string}|{parameters:string[]}))"
+                "|({kind:'open-point';rule?:string;term?:Kore;at?:'end'}\
+                 &({parameter:string}|{parameters:string[];pointsKind:OpenPointsKind}))"
             ));
+            assert!(
+                compact.contains("exporttypeOpenPointsKind='alternatives'|'joint'|'conditional'")
+            );
             assert!(compact.contains("openPoint?:string"));
             assert!(compact.contains("openPoints?:string[]"));
+            assert!(compact.contains("openPointsKind?:OpenPointsKind"));
         }
     }
 
@@ -5352,8 +5473,19 @@ endmodule []"#;
         use serde_json::json;
         let read = |value: Value| serde_json::from_value::<SearchFailureOutput>(value);
         assert!(read(json!({"kind": "open-point", "parameter": "p"})).is_ok());
-        assert!(read(json!({"kind": "open-point", "parameters": ["p", "q"]})).is_ok());
+        assert!(
+            read(json!({"kind": "open-point", "parameters": ["p", "q"], "pointsKind": "joint"}))
+                .is_ok()
+        );
         for (value, because) in [
+            (
+                json!({"kind": "open-point", "parameters": ["p", "q"]}),
+                "a stop at several points has no `pointsKind`",
+            ),
+            (
+                json!({"kind": "open-point", "parameter": "p", "pointsKind": "joint"}),
+                "`pointsKind` is `joint` at one point",
+            ),
             (
                 json!({"kind": "open-point", "parameter": "p", "parameters": ["p", "q"]}),
                 "both `parameter` and `parameters` are present",
