@@ -16,22 +16,35 @@ no-junk sentence \or{T}(\exists{T}(X0:Int, c(X0)), \bottom{T}()) [constructor{}(
 constructors go and d, their one-value and no-confusion axioms, S's no-junk sentence, and go => d. The
 start is go.
 The theory has no model. A disjunction denotes the union of what its disjuncts denote and \exists the
-union over its variable's carrier (kk:t745-propositional-connectives-quantifiers (3), settled), so T's
-no-junk sentence holds only where T's carrier is c's image, the union over the integers n of c(n), each
-one element by c's one-value axiom. initOne's one-value axiom makes initOne() one element of T, so c(n)
-for some n. At the valuation X = n, \and{T}(initOne(), c(X)) then denotes that element, and the \not
-sentence denotes T's carrier less it, not the whole carrier, while an axiom holds only where it denotes
-the whole carrier at every valuation, and carriers are not empty (kk:t192-sort-no-constructor (1),
-settled). So the \not sentence fails in every model of the other sentences: the end is nomodel
-{t192, t745}. The two equations do not help: each holds where initOne() and initTwo() are one element,
-whatever it is, so neither states a value of T that c builds.
+union over its variable's carrier (introduction-to-matching-logic.tex:732-741;
+kk:t745-propositional-connectives-quantifiers (3), settled), so T's written no-junk sentence (the
+text's \or{T}(..) [constructor{}()]) holds only where T's carrier is c's image, the union over the
+integers n of c(n). initOne's written one-value axiom makes initOne() one element of T, so it lies in
+c(n) for some n. At the valuation X = n, \and{T}(initOne(), c(X)) then denotes that element, and the
+written \not sentence denotes T's carrier less it, not the whole carrier, while an axiom holds only
+where it denotes the whole carrier at every valuation (introduction-to-matching-logic.tex:767-768). So
+the \not sentence fails in every model of the other sentences. Written facts leave initOne()'s
+application no allowed denotation: it must be some c(n) (the no-junk sentence and initOne's one-value
+axiom) and is apart from every c(X) (the \not sentence), the construct of
+kk:t836-written-facts-no-denotation (its reason (3); (4a'): the clauses are instances, not its
+boundary), which names the no-junk no model. The end is nomodel {t836} (KCore's ruling of 2026-12-04,
+NJIDS2, with k-rust-a8 agreeing; NJIDS's apart-term form outright): the no-junk sentence, the
+apartness and initOne's one-value axiom are all written, so no convention's entry is named; t745 and
+kk:t192-sort-no-constructor are premises (the meaning of \or and \exists, the non-empty carrier of
+the model definition, introduction-to-matching-logic.tex:704-707), not named. Before NJIDS2 this end
+named {t192, t745}. The end is the same in every mode, strict and default alike: the derivation
+reads only the at-least part of initOne's written one-value axiom (initOne() has an element, which
+lies in some c(n)'s set and so meets c(X) at X = n), never an at-most part, so no reading of
+kk:t400-ctor-functional or kk:t397-functional-attribute-alone, whether or not either selects initOne
+or c, changes it, and c's own one-value axiom and injectivity are not used. The two equations do not help: each holds where initOne() and initTwo() are one
+element, whatever it is, so neither states a value of T that c builds.
 Without the no-junk sentence at T the text has a model (T = c's image and one more element j, initOne()
 and initTwo() both j), and the run's end is d. So the no-junk sentence's one effect is the model's
 existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
 c takes an argument so that the written-apartness check of a no-junk sentence of nullary generators
 (rule t192-nojunk-apart-term, c3573's) does not apply: with T's one generator nullary (\or{T}(a), initOne
-apart from a) that check decides the no model before the count is asked (measured: nomodel {t192}), and
-the control would test nothing of NJINIT.
+apart from a) that check decides the no model before the count is asked (measured before NJIDS:
+nomodel {t192}; the check's id is t836's since NJIDS), and the control would test nothing of NJINIT.
 Why it is an NJINIT control. initOne and initTwo have the initializer's shape (no sort parameter, no
 hook, function{}() and not constructor{}(), a covering equation: no argument, a premise of \top's), but
 each equation's right side applies the other, a non-generator of result T, so its value is not shown to
@@ -47,4 +60,4 @@ is generator-built is admitted on this text's shape.
 '''
 
 [[end]]
-nomodel = ["kk:t192-sort-no-constructor", "kk:t745-propositional-connectives-quantifiers"]
+nomodel = ["kk:t836-written-facts-no-denotation"]

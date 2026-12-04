@@ -14,13 +14,18 @@ whose generators are a and b. The start is ys(z).
 The theory has no model. Each of a, b and c denotes exactly one element (its one-value axiom), and
 the three are pairwise distinct (the apart axioms: \not(\and(x, y)) holds where x and y share no
 element). A disjunction denotes the union of what its disjuncts denote
-(introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled; the
-three-operand \or as written, kk:t745-propositional-connectives-quantifiers (3)(a), settled: an
-n-operand \or is the union of its operands), and an axiom
+(introduction-to-matching-logic.tex:732-736; the three-operand \or as written,
+kk:t745-propositional-connectives-quantifiers (3)(a), settled: an n-operand \or is the union of its
+operands), and an axiom
 holds in a model only where it denotes the whole carrier, so every element of D is a's or b's. c's
 element is then a's or b's, which c's apart axioms deny. So no model satisfies the text, whatever the
 other sentences, and under every reading of every entry (the argument reads only written sentences,
-no attribute): the end is nomodel. The sentences at D name no symbol of the run and are at no sort of
+no attribute): the end is nomodel. Written facts leave c's application no allowed denotation, the
+construct of kk:t836-written-facts-no-denotation (its reason (3); (4a'): the clauses are instances,
+not its boundary), which names the no-junk no model (KCore's ruling of 2026-12-04, NJIDS: the ids are
+{t836}; t192 rules only its own text and states no no model). c's one-value sentence is written, so
+t400's at-least-one fact supplies nothing, and the no-junk sentence and the apartness are written,
+so no convention's id is added: the end is nomodel {t836}. The sentences at D name no symbol of the run and are at no sort of
 its terms; they bear on the run's end only by leaving the text no model. Without the no-junk sentence
 the text is c3571's without its sentence at E, whose end is c3570's conditioned list.
 What kore.k answers. kore.k does not decide that the text has no model. Its split gate (rule
@@ -35,7 +40,8 @@ not this end (FLOW.toml's waiver). Since UNSTG1 kore.k decides the no model by m
 other whole-text no-model checks before any step (rule [t192-nojunk-apart-term]: c, whose written
 one-value axiom keeps it non-empty under every reading of kk:t400-ctor-functional, is written apart
 from each of the sentence's nullary generators a and b), and answers this end (krust 48414cea98
-krun on mac-worker, answer.ts); the gate is no longer reached here.
+krun on mac-worker, answer.ts; under the id kk:t192-sort-no-constructor before NJIDS, whose check
+njApartNoModelIn names t836 since); the gate is no longer reached here.
 What this control kills. The mutation t423-condnf-nojunk-base-only-taken (MUTATIONS.toml) sets aside a
 no-junk sentence apart from the closure wherever it has a base, the rule as CONDNFNARROW wrote it:
 here a is a base, so it takes the split and answers c3570's conditioned list, ys(z) cut by ys(w) and q
@@ -45,4 +51,4 @@ nomodel before the gate is asked, under the mutation too, so this control no lon
 '''
 
 [[end]]
-nomodel = ["kk:t192-sort-no-constructor"]
+nomodel = ["kk:t836-written-facts-no-denotation"]

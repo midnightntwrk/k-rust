@@ -1,37 +1,62 @@
 # The end the native kore.k must give the control c623-keqite-instance-two-params (README.md,
-# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# "Controls"): the module whose theory is read, the ends, and the argument for them from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file. It is the probe mutant ite-signature-by-declaration's control
-# (MUTATIONS.toml).
+# beside it from this file. It was the probe mutant ite-signature-by-declaration's control
+# (MUTATIONS.toml); its default end is now a whole-text no model, which that probe does not move.
 module = "C623-KEQITE-INSTANCE-TWO-PARAMS"
 argument = '''
-Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-derivation below uses only the hand-written sentences, which the shaped text keeps.
-Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and pick's one
-value, which the conditional has; none names another value or bears on the signature test.
-The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
-constants go and c of one argument at N; a symbol pick{SortX, SortY} declared with
-hook{}("KEQUAL.ite") at (B, SortX, SortY) : SortX; the one-value axioms of go and of every c-term;
-the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom go => c(pick{N, N}(false, 1, 2)).
-No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-The signature. A symbol declared with sort parameters is one symbol for each instance, and
-kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
-(kk:t454-sort-parametric-hook-signature [ruling.kore] (2)). pick{N, N} is the instance at (B, N, N)
-: N, SortX and SortY both given N. Its sorts are an instance of the library's (Bool, Sort, Sort) :
-Sort, Sort given N at its three positions and B declared with BOOL.Bool's sort hook at Bool's, so
-the instance passes, and K's text states KEQUAL.ite there: the conditional at N (t454 [ruling];
-kk:t32-keq-ite). That the declaration is not of the library's form, its two branches of two sort
-parameters, does not bear: the test is the instance's, and t454 [ruling.kore] (2) names this
-declaration's form, {S1, S2}(SortBool{}, S1, S2) : S1 hooked KEQUAL.ite, as passing at the instances
-where S1 and S2 are one sort.
-The value. #if false #then 1 #else 2 #fi is 2 (t32's point), so the right side denotes c(2), one
-element by c's one-value axiom.
-The step. go steps to c(2) and to no other (kk:t02-step-successors); no c-term is go's element by
-the apart axiom, so c(2) is final (kk:t06-final-configuration).
-The end: the finals pattern c(\dv{N}("2")). No unsettled entry bears. Were the test read at the
-declaration's signature, (B, SortX, SortY) : SortX, whose two branches are not one sort, pick would
-not be read, and kore.k would answer KK-WAVE0-S2-PARAM.
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); a
+bare :N is a line of c623-keqite-instance-two-params.kore.
+The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool")
+(:5, :6); a sort S with no hook and in no subsort pair (:3); constants go and c of one argument at N
+(:7, :8); a symbol pick{SortX, SortY} declared with hook{}("KEQUAL.ite") at (B, SortX, SortY) : SortX,
+with function{}(), total{}() and functional{}() (:11); the one-value sentences of go and of every
+c-term (:13, :14); go apart from c (:16, :19); c one-to-one (:20); pick's one-value sentence
+axiom{R, SortX, SortY} (:21); S's no-junk sentence, every element go or a c-term (:22); and the one
+rewrite axiom go => c(pick{N, N}(false, 1, 2)) (:18). No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+The signature, per instance. A symbol declared with sort parameters is one symbol for each instance,
+and kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts,
+as by a symbol with no sort parameter (kk:t454-sort-parametric-hook-signature [ruling.kore] (2)).
+ite's Sort is one sort at all of its positions, so an instance passes where SortX and SortY are one
+sort and fails where they are two: pick{N, N} at (B, N, N) : N passes, pick{S, N} at (B, S, N) : S
+fails (t454 [ruling.kore] (2) names this declaration's form as so passing and failing).
+The one-value sentence, of every instance. :21 binds SortX and SortY, so it is stated of every
+instance of them (t454 [ruling.kore] (3), as kk:t195-ite-other-sort [ruling.kore] reads ite's
+functional axiom): pick{S, N}(K0, K1, K2) is exactly one element of S at every argument.
+The failing instance. t405 [ruling.kore] (2) sends a failing instance of the right arity to
+kk:t207-hook-result-sort (7), a production declared with hook(H) at sorts at which K's text does not
+state H: t207's open point, decided hook-carries by KCore's registry (parameter
+hook-at-declared-sort). Under hook-carries the hooked symbol there is the library operation at its
+declared sorts, and where the operation's value is no element of the declared result sort the graph
+holds no pair and the application has no value (the row's scope at (7)). At (false, s, n), s an
+element of S and n of N, the conditional's value is n. Each sort has its own carrier, and the text
+writes no subsort pair and no inj{N, S}, so n is no element of S, and pick{S, N}(false, s, n) has
+no value. Every carrier is non-empty, and go is S's element, so the argument is there.
+The default end. Take pick{S, N}(\dv{B}("false"), go, \dv{N}("1")): :21 states exactly one element
+of S and hook-carries states none. No interpretation satisfies both
+(introduction-to-matching-logic.tex:704-713), so the text has no model whatever its start: nomodel.
+kk:t836-written-facts-no-denotation is named because the written one-value sentence :21 is
+contradicted (its clause (c), the empty value stated through a hook), and it alone (KCore's ruling
+of 2026-12-04, under k-rust-a8's rule naming the entries that state the no model).
+kk:t190-eq-ens-total states a no model only where a written equation's ensures gives the no value
+beside total{}(); the text writes no equation, so the total{}() of :11 adds no entry.
+kk:t465-total-with-function's existence entry is for function{}() and total{}() with no
+functional{}() and no axiom; pick carries functional{}() (:11) and its one-value axiom (:21), so it
+is not that entry's text either. t207's hook-carries is the consumed reading, named in defaults, not
+among the ids.
+The run's step at pick{N, N} plays no part: a theory has a model or not whatever its start.
+The strict end. Under rest t207 (7) states nothing at pick{S, N}: each interpretation gives it an
+element of S or none, and :21 picks one, so a model exists. There pick{N, N} passes, #if false
+#then 1 #else 2 #fi is 2 (kk:t32-keq-ite; t454 [ruling.kore] (3)), go steps to c(2) and to no other
+(kk:t02-step-successors), and c(2) is final by the apart axiom (kk:t06-final-configuration): the end
+{c(\dv{N}("2"))}. dedup is hook-carries' at (7). The readings give two ends, so the strict end is
+open on t207, whose unsettled point bears through :21's failing instances.
 '''
 
 [[end]]
-finals = ['''Lblc{}(\dv{SortN{}}("2"))''']
+open = "kk:t207-hook-result-sort"
+
+[default_end]
+nomodel = ["kk:t836-written-facts-no-denotation"]
+defaults = { hook-at-declared-sort = "hook-carries" }
