@@ -31,8 +31,13 @@
 #   the whole carrier, and the conclusion it then demands fails. A's and B's sentences are on a cycle, so
 #   wtNjAlone fails and the family (rule wtfam-nojunk-alone-family) is what decides; it classes every read
 #   sentence at the family's sorts (rule wtfam-nojunk-read-witnessed), and this premise is of class 0, so
-#   kore.k answers KK-WHOLETEXT-NOJUNK-ALONE (no value). The mutant wtfam-nojunk-read-witnessed-dropped
-#   answers c(na), as kore.k did at bccfd650b2.
+#   the family is not taken. Since FNMEET kore.k answers KK-WHOLETEXT-FN-MEET-UNDECIDED (no value): f's two
+#   equations are a pair FNMEET reads, and their meeting is the no model itself, since the second premise
+#   holds only where A's no-junk sentence leaves A no junk element, and there both equations apply and
+#   state f() to be e1's set and e2's; no reader short of a model check decides it, so it stays a ticket.
+#   KK-WHOLETEXT-NOJUNK-ALONE, the answer before FNMEET, is taken to stay open beneath it (inferred, not
+#   measured: FNMEET reads no no-junk sentence). Before FNMEET the mutant
+#   wtfam-nojunk-read-witnessed-dropped answered c(na), as kore.k did at bccfd650b2.
 
 [inputs]
 DEF = { "$file" = "c4593-njalone2-read-exists-nomodel.kore" }

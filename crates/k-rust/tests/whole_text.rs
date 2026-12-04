@@ -748,7 +748,13 @@ const SUB_ASSOC: &str = "c4603-hookkept-t398-sub-assoc-nomodel";
 
 /// c4603's text with hsub hooked `hook` in place of `INT.sub`, nothing else changed.
 fn sub_assoc_hooked(hook: &str) -> (String, String, String) {
-    edited(SUB_ASSOC, |definition| {
+    rehooked(SUB_ASSOC, "INT.sub", hook)
+}
+
+/// The control's text with its one symbol hooked `from` hooked `hook` instead, nothing else
+/// changed.
+fn rehooked(name: &str, from: &str, hook: &str) -> (String, String, String) {
+    edited(name, |definition| {
         let mut changed = 0;
         for sentence in definition
             .modules
@@ -758,7 +764,7 @@ fn sub_assoc_hooked(hook: &str) -> (String, String, String) {
             let Sentence::SymbolDeclaration { attributes, .. } = sentence else {
                 continue;
             };
-            if attribute_string(attributes, "hook") != Some("INT.sub") {
+            if attribute_string(attributes, "hook") != Some(from) {
                 continue;
             }
             for attribute in &mut attributes.0 {
@@ -1098,6 +1104,170 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
                     .unwrap();
             assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
         }
+    }
+}
+
+/// The controls of two equation axioms of one function symbol, of one number and none of a
+/// smaller one, that both apply at one argument and state two values written one element each
+/// and written apart (kk:t836-written-facts-no-denotation, its clause (a)): the application is
+/// both values' one element, which share none, so the text has no model, whatever the run
+/// applies. c4180's run reaches the tie, but one member carries `non-executable{}()`, which the
+/// run does not apply and which is a sentence of the theory all the same (its run alone gives
+/// `b`); c4831's owise tie (kk:t210-eq-several-owise too) and c4850's unmarked one sit where no
+/// run applies `g` (their runs alone give `d`). Both modes, no reading recorded.
+#[test]
+fn an_equation_tie_of_apart_values_answers_no_model_wherever_it_sits() {
+    for name in [
+        "c4180-nomodelset2-t836-tie-nonexec-axiom",
+        "c4831-whole836-owise-unapplied-nomodel",
+        "c4850-fnmeet-ctor-values-unapplied-nomodel",
+    ] {
+        control_answers_no_model(name, UndecidedForm::EquationTieApart);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
+/// The controls of a written injectivity sentence against a shared value
+/// (kk:t836-written-facts-no-denotation (g), reason (6g)): an overload axiom `k(inj(K0), ..) =
+/// inj(s(K0, ..))` with no premise beside `k`'s written injectivity sentence, where `s`'s equation
+/// and a hook give `s` one integer at two valuations whose arguments differ, and inj{Int, Exp}'s
+/// one-value sentence is written along the written subsort. plusExp(inj(0), inj(1)) and
+/// plusExp(inj(1), inj(0)) are both inj(1) by INT.add (c1616, c4511, c4543); dblExp at 0 and at
+/// 1 is inj(0) by INT.mul's product with 0 (c4895); sqExp at 1 and at -1 is inj(1) by INT.mul's
+/// square (c4971). The arguments inj(0) and inj(1), or inj(1) and inj(-1), are apart: two
+/// integers under an injection one-to-one along the written subsort
+/// (kk:t399-inj-coherence-convention [ruling] (3)). No reading takes part, so each answers no
+/// model in both modes, from each start, recording nothing.
+#[test]
+fn an_overload_axiom_beside_written_injectivity_at_a_shared_value_answers_no_model() {
+    for name in [
+        "c1616-kdt493ctl-t330-plusexp-overload",
+        "c4511-t330fix-plusexp-injective-nomodel",
+        "c4543-wholeinj-plusexp-injective-unreached-nomodel",
+        "c4895-t332ovl-zero-factor-unapplied-nomodel",
+        "c4971-wholeinjbc-square-out-of-probe-ticket",
+    ] {
+        control_answers_no_model(name, UndecidedForm::WrittenInjectivityShared);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
+/// The contrasts, each c4850's or c4180's text with one cause taken away: c4851 writes no
+/// apartness of the two values; c4852's premises put the argument in two different constants;
+/// c4181's second member is a `simplification` claim, no sentence of the theory; and c4850 with
+/// `owise{}()` on its second equation, which then has 200 against the first's 50 and is
+/// restricted wherever the first applies (kk:t12-eq-priority-owise [ruling.kore]). In none is a
+/// tie decided false, and each mode keeps the run's own answer.
+#[test]
+fn an_equation_pair_missing_a_premise_of_the_tie_keeps_the_run() {
+    let ranked = edited("c4850-fnmeet-ctor-values-unapplied-nomodel", |definition| {
+        let mut marked = 0;
+        for sentence in &mut definition.modules[0].sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            let Pattern::Implies { right, .. } = pattern.as_ref() else {
+                continue;
+            };
+            let Pattern::Equals { right: value, .. } = right.as_ref() else {
+                continue;
+            };
+            let Pattern::And { arguments, .. } = value.as_ref() else {
+                continue;
+            };
+            if matches!(&arguments[0], Pattern::Application { symbol, .. } if symbol.name == "Lble")
+            {
+                attributes.0.push(parse_pattern("owise{}()").unwrap());
+                marked += 1;
+            }
+        }
+        assert_eq!(marked, 1);
+    });
+    for (context, inputs) in [
+        ("c4851", control("c4851-fnmeet-ctor-values-not-apart-value")),
+        ("c4852", control("c4852-fnmeet-requires-differ-value")),
+        (
+            "c4181",
+            control("c4181-nomodelset2-t836-tie-simplification-claim"),
+        ),
+        ("c4850 with owise on its second equation", ranked),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences
+                .decided_false
+                .iter()
+                .all(|found| found.form != UndecidedForm::EquationTieApart),
+            "{context}: {sentences:?}"
+        );
+        let (definition, start, module) = &inputs;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                !matches!(answer, DirectAnswer::NoModel { .. }),
+                "{context} in {mode:?}: {answer:?}"
+            );
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap();
+            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
+        }
+    }
+}
+
+/// The contrast: c4971's text with `_*Int_` hooked `INT.add` in place of `INT.mul`, nothing else
+/// changed. sqInt(I) is then I + I, a different integer at each integer, so no two valuations
+/// give the overload axiom's right side one value while sqExp's argument differs: the sentence is
+/// not decided false, and each mode keeps the run's own answer.
+#[test]
+fn an_overload_axiom_beside_written_injectivity_at_different_values_keeps_the_run() {
+    let inputs = rehooked(
+        "c4971-wholeinjbc-square-out-of-probe-ticket",
+        "INT.mul",
+        "INT.add",
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .all(|found| found.form != UndecidedForm::WrittenInjectivityShared),
+        "{sentences:?}"
+    );
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&inputs, mode).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "in {mode:?}: {answer:?}"
+        );
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        assert_eq!(answer, unrefused.answer, "in {mode:?}");
     }
 }
 
@@ -3893,6 +4063,35 @@ fn a_written_law_without_the_no_confusion_it_meets_is_no_form() {
                 .collect::<Vec<_>>(),
             [UndecidedForm::WrittenLawMeetsNoConfusion(law)],
             "{key}"
+        );
+    }
+}
+
+/// A map binding one key twice is the application of its concatenation symbol to two maps that
+/// share the key, which MAP.concat's hook gives no value (kk:t36-map-concat, settled); where a
+/// written sentence states that concatenation exactly one element at every argument, no subset
+/// of the carrier is both, and the text has no model in either mode
+/// (kk:t836-written-facts-no-denotation (c), its hook form; control c4257). The cause: c62, the
+/// same text without the written sentence, keeps its run's empty finals.
+///
+/// The entries are not pinned here: the contradicted claim answers by `claim_reason`, which names
+/// kk:t190-eq-ens-total for every `total` record, while c4257's end names t836 alone (the one
+/// value is a written sentence, not a `total` declaration). Which fact gave the one value is not
+/// carried on the record yet.
+#[test]
+fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
+    let written = control("c4257-h2none6-t36-map-concat-shared-written-one-value");
+    let unwritten = control("c62-c1-map-concat-shared");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&written, mode).answer;
+        assert!(
+            matches!(answer, DirectAnswer::NoModel { .. }),
+            "c4257 in {mode:?}: {answer:?}"
+        );
+        let answer = record(&unwritten, mode).answer;
+        assert!(
+            matches!(&answer, DirectAnswer::Finals(finals) if finals.is_empty()),
+            "c62 in {mode:?}: {answer:?}"
         );
     }
 }

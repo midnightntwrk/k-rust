@@ -347,10 +347,14 @@ pub enum ContradictingAxiom {
 }
 
 impl ContradictedTotal {
-    /// The symbol whose `total` (or `functional`) attribute is contradicted.
+    /// The symbol whose `total` (or `functional`) attribute is contradicted: the application's,
+    /// or, for a set or map holding an element or key twice ([`Self::repeated_collection`]),
+    /// its concatenation symbol, of which the collection is an application.
     pub fn symbol(&self) -> &str {
         match self.application.kind() {
             TermKind::Application { symbol, .. } => symbol.name.as_ref(),
+            TermKind::Set { definition, .. } => definition.symbols.concat.as_ref(),
+            TermKind::Map { definition, .. } => definition.symbols.concat.as_ref(),
             _ => unreachable!("a contradicted total is recorded only for an application"),
         }
     }
@@ -395,6 +399,35 @@ impl ContradictedTotal {
             origin: None,
             axiom: ContradictingAxiom::Hook(hook.to_owned()),
         })
+    }
+
+    /// The record of a set or map `collection` holding an element or key twice, where its
+    /// concatenation symbol has exactly one value at every argument by a fact of the text (its
+    /// `total` declaration or a written one-value sentence, [`is_total_application`]'s test).
+    ///
+    /// The collection is the concatenation of its items, so the repeat is an application of
+    /// the concatenation symbol whose two operands share an element or key. The symbol's hook
+    /// states that application empty (`root_builtin`: concatenation is defined only on disjoint
+    /// operands; kk:t35-set-concat-overlap, kk:t36-map-concat), and the text's fact states it
+    /// exactly one element: no subset of the carrier is both, at operands that are defined, and
+    /// the lineage notes the record only where they are (`Lineage::after_root`). Under any
+    /// bracketing of the items, the innermost concatenation that is empty has defined operands,
+    /// so the contradiction holds at an application every model has. `None` where the symbol
+    /// has no such fact, or no hook.
+    fn repeated_collection(definition: &BackendDefinition, collection: &Term) -> Option<Box<Self>> {
+        let concat = match collection.kind() {
+            TermKind::Set { definition, .. } => &definition.symbols.concat,
+            TermKind::Map { definition, .. } => &definition.symbols.concat,
+            _ => return None,
+        };
+        let symbol = definition.symbols().get(concat)?;
+        let one_value = symbol.attributes.is_computed()
+            && symbol.sort_variables.is_empty()
+            && symbol
+                .attributes
+                .has_one_value_at(crate::term::OneValue::Exactly, &[]);
+        let hook = symbol.attributes.hook.as_deref()?;
+        one_value.then(|| Self::hook(collection.clone(), hook))
     }
 }
 
@@ -10506,8 +10539,13 @@ fn root_builtin(
                 }
             }
         }
+        let mut simplification = Simplification::repeated_collection(term);
+        // The concatenation's one value, stated by the text, against the hook's no value here:
+        // noted, or not, by the lineage that took the step, as a hook's record is below.
+        simplification.contradicted_total =
+            ContradictedTotal::repeated_collection(definition, term);
         return Ok(ControlFlow::Break((
-            Simplification::repeated_collection(term),
+            simplification,
             RootStep::Other,
             None,
             None,

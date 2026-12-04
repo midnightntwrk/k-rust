@@ -44,6 +44,8 @@
 #   run's end; before KDROWS3 it forked on the three readings, whose ends {b}, {c} and no model
 #   differ, and answered open("kk:t409-priority-not-numeral"), the strict end of the written text,
 #   which [ruling.kore] still states.)
+#   FNMEET's whole-text check, case (C): e and e' disagree at a (b and c written apart) and both written premises hold there, so neither (A) nor (B) holds, but the end f(a) is exact whichever of them wins; the tie's interpretations are no models (above) and every ordered one, below or above 50, gives this one end, so the end is model-independent and fmNum reads no tie at e's open number (a value, not KK-WHOLETEXT-FN-MEET-UNDECIDED).
+#   The tie leaving no model makes the end neither nomodel nor strict-open (k-rust-a8, 2026-12-04, as distinct from c4995's ruling): there a READING, a different theory, left no model, so no model was that reading's end; here, under the one decided default, the tie's interpretations are simply not models of the text, the remaining models all agree on the end, and nomodel would be the end only if no interpretation survived.
 #   The reading the end rests on: kk:t409-priority-not-numeral#unstated, the registry's decided
 #   default, which this branch's [[end]] records in its `defaults` key (a single other key states the end).
 #   The alternatives part from it: under unread-is-50 e has 50, the tie above, no model by no settled
