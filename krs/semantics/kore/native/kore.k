@@ -7807,27 +7807,27 @@ module KORE-NATIVE
   rule wbcDoms(_, _, .List) => .List
   rule wbcDoms(Fa, St, ListItem(`kore'ElemVar`(N:KoreId, S:KoreSort)) Vs) => ListItem(wbcDom(`kore'ElemVar`(N, S), wbcCands(Fa, St, S))) wbcDoms(Fa, St, Vs)
   rule wbcDoms(Fa, St, ListItem(_) Vs) => wbcDoms(Fa, St, Vs) [owise]
-  rule wbcCands(facts(Fu, Di, In, At, Sy), St, S)
+  rule wbcCands(facts(Fu, Di, In, At, Sy), St, S:KoreSort)
     => #if domainSort(At, S, "INT.Int")
        #then wbcIntDvs(S, wbcDedup(ListItem(0) ListItem(1) ListItem(2) wbcLitsAll(At, S, wbcPats(St)), .Set))
        #else wbcConsts(facts(Fu, Di, In, At, Sy), S, symIds(At)) #fi
   rule wbcCands(_, _, _) => .List [owise]
   rule wbcConsts(_, _, .List) => .List
-  rule wbcConsts(facts(Fu, Di, In, At, Sy), S, ListItem(F:KoreSymbolId) L)
+  rule wbcConsts(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(F:KoreSymbolId) L)
     => #if (Sy:Map [ F ] orDefault F) ==K sym(.KoreSortVars, .KoreSorts, S, false) andBool ctorSym(Sy, At, F) andBool F in Fu
        #then ListItem(`kore'App`(F, .KoreSorts, .KorePatterns)) #else .List #fi
        wbcConsts(facts(Fu, Di, In, At, Sy), S, L)
-  rule wbcConsts(Fa, S, ListItem(_) L) => wbcConsts(Fa, S, L) [owise]
+  rule wbcConsts(Fa, S:KoreSort, ListItem(_) L) => wbcConsts(Fa, S, L) [owise]
   rule wbcIntDvs(_, .List) => .List
-  rule wbcIntDvs(S, ListItem(N:Int) L) => ListItem(intDv(S, N)) wbcIntDvs(S, L)
-  rule wbcIntDvs(S, ListItem(_) L) => wbcIntDvs(S, L) [owise]
+  rule wbcIntDvs(S:KoreSort, ListItem(N:Int) L) => ListItem(intDv(S, N)) wbcIntDvs(S, L)
+  rule wbcIntDvs(S:KoreSort, ListItem(_) L) => wbcIntDvs(S, L) [owise]
   rule wbcPats(.List) => .List
   rule wbcPats(ListItem(stated(_, P:KorePattern, _)) L) => ListItem(P) wbcPats(L)
   rule wbcPats(ListItem(_) L) => wbcPats(L) [owise]
   // The integer literals of S, each \dv{S}(L) of the patterns visited (subPatterns, section 1).
   rule wbcLitsAll(_, _, .List) => .List
-  rule wbcLitsAll(At, S, ListItem(\dv { S2:KoreSort } ( L:KoreString )) Ps) => wbcLitOf(S ==K S2, litOf(At, S2, L)) wbcLitsAll(At, S, Ps)
-  rule wbcLitsAll(At, S, ListItem(P:KorePattern) Ps) => wbcLitsAll(At, S, subPatterns(P) Ps) [owise]
+  rule wbcLitsAll(At, S:KoreSort, ListItem(\dv { S2:KoreSort } ( L:KoreString )) Ps) => wbcLitOf(S ==K S2, litOf(At, S2, L)) wbcLitsAll(At, S, Ps)
+  rule wbcLitsAll(At, S:KoreSort, ListItem(P:KorePattern) Ps) => wbcLitsAll(At, S, subPatterns(P) Ps) [owise]
   rule wbcLitOf(true, dvLitInt(N:Int)) => ListItem(N)
   rule wbcLitOf(_, _) => .List [owise]
   // The values: R at each valuation, in the rest's context.
