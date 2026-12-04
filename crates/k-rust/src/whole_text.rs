@@ -1686,6 +1686,8 @@ fn closure<'a>(definition: &'a Definition, module: &str) -> Vec<&'a Module> {
 struct Declared<'a> {
     hooked: bool,
     parametric: bool,
+    /// How many sort parameters the symbol is declared with.
+    sort_parameters: usize,
     argument_sorts: &'a [Sort],
     result_sort: &'a Sort,
     attributes: &'a Attributes,
@@ -1710,6 +1712,7 @@ fn declarations<'a>(modules: &[&'a Module]) -> BTreeMap<&'a str, Declared<'a>> {
                             matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "hook")
                         }),
                     parametric: !symbol.sort_parameters.is_empty(),
+                    sort_parameters: symbol.sort_parameters.len(),
                     argument_sorts,
                     result_sort,
                     attributes,
@@ -4302,11 +4305,13 @@ fn is_collection_law(
 type NoJunkVerdict = (String, Option<&'static str>);
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
-/// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
-/// symbol unless decided false by its written one-value sentence or by `function{}()` with
-/// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
-/// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
+/// each `gi` an application under existential binders, beside a symbol declared at `D` that is
+/// not hooked, no anywhere symbol and no sort injection, and no function symbol unless decided
+/// false by its written one-value sentence or by `function{}()` with `total{}()`, and that is no
+/// generator: one without sort parameters no `gi` applies, or one with sort parameters some
+/// instance of which no `gi` applies ([`unlisted_instances`]; NJINST-K, read with or without the
+/// `\bottom`, and never decided false). Each is found with its verdict where decided false
+/// ([`no_junk_false`]): the witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
 /// kk:t465-total-with-function's `total{}()` state it. A symbol written apart from every
 /// generator is found as [`UndecidedForm::NoJunkApart`]; else a constructor beside generators
 /// that are all constructors, at a sentence no erratum leaves out, as
@@ -4338,6 +4343,21 @@ fn no_junk_sentences(
             _ => None,
         })
         .collect();
+    // The text's sorts, over which a sort-parametric symbol's instances range; `None` where a sort
+    // is declared with sort parameters, whose instances are unbounded.
+    let sorts: Option<Vec<Sort>> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                name, parameters, ..
+            } => Some(parameters.is_empty().then(|| Sort::Application {
+                name: name.clone(),
+                arguments: Vec::new(),
+            })),
+            _ => None,
+        })
+        .collect();
     let mut found = Vec::new();
     for module in modules {
         for sentence in &module.sentences {
@@ -4352,18 +4372,39 @@ fn no_junk_sentences(
             if !has_attribute(attributes, "constructor") {
                 continue;
             }
-            let Some((sort, generators)) = no_junk(pattern) else {
+            let Some((sort, heads, bottom)) = no_junk_operands(pattern) else {
                 continue;
             };
+            let generators: BTreeSet<&str> = heads.iter().map(|head| head.name.as_str()).collect();
             for (&name, declared) in declarations {
                 if declared.result_sort != sort
-                    || declared.parametric
                     || declared.hooked
-                    || generators.contains(name)
                     || has_attribute(declared.attributes, "anywhere")
+                    || has_attribute(declared.attributes, "sortInjection")
                 {
                     continue;
                 }
+                // A sort-parametric symbol is listed at the instances the sentence names, each
+                // its own generator (NJINST-K): one it lists at every instance is no symbol
+                // beside the sentence, and one instance it omits is. The bottom-less form is read
+                // here alone, as the same sentence ([`no_junk_operands`]).
+                // TODO(NJINST-K, owner): a bottom-less no-junk is read by no other no-junk reader
+                // (c5326's gap); reading it everywhere moves t396's default and other pins.
+                let unlisted = if declared.parametric {
+                    match unlisted_instances(
+                        name,
+                        declared.sort_parameters,
+                        &heads,
+                        sorts.as_deref(),
+                    ) {
+                        Some(unlisted) => Some(unlisted),
+                        None => continue,
+                    }
+                } else if !bottom || generators.contains(name) {
+                    continue;
+                } else {
+                    None
+                };
                 let function = has_attribute(declared.attributes, "function");
                 let apart = generators.iter().all(|generator| {
                     axioms
@@ -4374,7 +4415,10 @@ fn no_junk_sentences(
                     .symbols()
                     .get(name)
                     .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
+                // Never decided false at a sort-parametric symbol: the apart sentences are read by
+                // symbol, not by instance, so they do not show which instance they part.
                 let verdict = (apart
+                    && unlisted.is_none()
                     && errata::matching_in(errata_declarations, sentence).is_none())
                 .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
                 .flatten();
@@ -4412,9 +4456,10 @@ fn no_junk_sentences(
                             UndecidedForm::NoJunkUnlisted
                         },
                         sentence: format!(
-                            "the no-junk axiom {} of the module {}, beside {name}",
+                            "the no-junk axiom {} of the module {}, beside {}",
                             Printer::compact().print_pattern(pattern),
-                            module.name
+                            module.name,
+                            unlisted.as_deref().unwrap_or(name)
                         ),
                     },
                     verdict,
@@ -4817,38 +4862,7 @@ fn no_junk_injection_sentences(
 /// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
 /// binders, at least one of them.
 fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
-    fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
-        match pattern {
-            Pattern::Or {
-                sort: own,
-                arguments,
-            } if own == sort => {
-                for argument in arguments {
-                    operands(argument, sort, output);
-                }
-            }
-            other => output.push(other),
-        }
-    }
-    let Pattern::Or { sort, .. } = pattern else {
-        return None;
-    };
-    let mut flat = Vec::new();
-    operands(pattern, sort, &mut flat);
-    let mut bottom = false;
-    let mut heads = Vec::new();
-    for operand in flat {
-        let mut body = operand;
-        while let Pattern::Exists { body: inner, .. } = body {
-            body = inner;
-        }
-        match body {
-            Pattern::Bottom { sort: own } if own == sort => bottom = true,
-            Pattern::Application { symbol, .. } => heads.push(symbol),
-            _ => return None,
-        }
-    }
-    (bottom && !heads.is_empty()).then_some((sort, heads))
+    no_junk_operands(pattern).and_then(|(sort, heads, bottom)| bottom.then_some((sort, heads)))
 }
 
 /// The written no-junk sentences at a sort declared `hasDomainValues{}()` with no sort hook
@@ -9822,10 +9836,84 @@ fn apart_everywhere(axiom: &Pattern, one: &str, other: &str) -> bool {
             || (first.name == other && second.name == one))
 }
 
-/// The sort and the generators' symbols of a no-junk sentence: an `\or` (nested `\or`s at one
-/// sort flattened) of at least two operands, at least one `\bottom` and the others applications
-/// under existential binders, all at one sort.
-fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
+/// The instances of the sort-parametric symbol `name`, of `arity` sort parameters, that a no-junk
+/// sentence of the generators' heads `heads` does not list, named; `None` where it lists every
+/// one. A sort-parametric declaration abbreviates the family of its instances, each a symbol of
+/// its own signature (kore-syntax.md:307, 326), and one carrying `constructor{}()` is a generator
+/// at each (kk:t396-ctor-attribute-alone (14), its sort-parametric constructors bullet, KCore's
+/// ruling of 2026-12-05 on PARPROBE, edge (b)): a disjunct `h{A}(..)` lists the instance `h{A}`
+/// and no other. The instances range over the text's sorts, `sorts`, where those are finitely many
+/// (`None` where a sort is declared with sort parameters, whose instances are not: then no
+/// listing is whole). A disjunct at a sort variable of the axiom lists, at each instance of the
+/// axiom, the one instance it names there, so it lists no instance at every instance: it is not
+/// counted.
+fn unlisted_instances(
+    name: &str,
+    arity: usize,
+    heads: &[&Symbol],
+    sorts: Option<&[Sort]>,
+) -> Option<String> {
+    let listed: BTreeSet<&[Sort]> = heads
+        .iter()
+        .filter(|head| head.name == name)
+        .map(|head| head.sort_parameters.as_slice())
+        .collect();
+    let Some(sorts) = sorts.filter(|sorts| !sorts.is_empty()) else {
+        return Some(format!(
+            "{name}, sort-parametric at sorts not all declared, at the instances it does not list"
+        ));
+    };
+    let listed_at_sorts = listed
+        .iter()
+        .filter(|instance| instance.iter().all(|sort| sorts.contains(sort)))
+        .count();
+    let instances = u32::try_from(arity)
+        .ok()
+        .and_then(|arity| sorts.len().checked_pow(arity));
+    if instances == Some(listed_at_sorts) {
+        return None;
+    }
+    // Some instance is unlisted: name the first few, in the order of `sorts`. Each step past a
+    // listed instance, so at most `listed.len()` steps pass before the first is found.
+    let mut named = Vec::new();
+    let mut index = vec![0usize; arity];
+    'instances: loop {
+        let instance: Vec<Sort> = index.iter().map(|&at| sorts[at].clone()).collect();
+        if !listed.contains(instance.as_slice()) {
+            named.push(format!(
+                "{name}{{{}}}",
+                instance
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+            if named.len() == 3 {
+                break;
+            }
+        }
+        for position in (0..arity).rev() {
+            index[position] += 1;
+            if index[position] < sorts.len() {
+                continue 'instances;
+            }
+            index[position] = 0;
+        }
+        break;
+    }
+    Some(format!(
+        "{}, instances of the sort-parametric {name} it does not list",
+        named.join(", ")
+    ))
+}
+
+/// The sort, the generators' heads (sort parameters kept) and whether a `\bottom` is among the
+/// operands, of a no-junk form: an `\or` (nested `\or`s at one sort flattened) of `\bottom`s and
+/// applications under existential binders, at least one application, all at one sort. `\or` is
+/// associative with unit `\bottom` (introduction-to-matching-logic.tex:732-741: it denotes the
+/// union of its operands), so with or without the `\bottom` the sentence states the same: every
+/// element of the sort is some listed generator's.
+fn no_junk_operands(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>, bool)> {
     fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
         match pattern {
             Pattern::Or {
@@ -9844,11 +9932,8 @@ fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
     };
     let mut flat = Vec::new();
     operands(pattern, sort, &mut flat);
-    if flat.len() < 2 {
-        return None;
-    }
     let mut bottom = false;
-    let mut generators = BTreeSet::new();
+    let mut heads = Vec::new();
     for operand in flat {
         let mut body = operand;
         while let Pattern::Exists { body: inner, .. } = body {
@@ -9856,13 +9941,11 @@ fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
         }
         match body {
             Pattern::Bottom { sort: own } if own == sort => bottom = true,
-            Pattern::Application { symbol, .. } => {
-                generators.insert(symbol.name.as_str());
-            }
+            Pattern::Application { symbol, .. } => heads.push(symbol),
             _ => return None,
         }
     }
-    (bottom && !generators.is_empty()).then_some((sort, generators))
+    (!heads.is_empty()).then_some((sort, heads, bottom))
 }
 
 /// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in

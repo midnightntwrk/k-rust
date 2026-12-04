@@ -7138,6 +7138,96 @@ fn njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused() {
     }
 }
 
+/// c5416's text with its edits marked: `{h}` is `h`'s declaration and `{n}` the operands of the
+/// written no-junk sentence n at S after `a`.
+fn njinst_text(h: &str, n: &str) -> String {
+    format!(
+        r#"[]
+module NJINST
+  sort SortS{{}} []
+  sort SortA{{}} []
+  sort SortB{{}} []
+  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblp{{}}() : SortA{{}} [constructor{{}}()]
+  symbol Lblq{{}}() : SortB{{}} [constructor{{}}()]
+  {h}
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lblp{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortB{{}}, \equals{{SortB{{}}, R}} (Val:SortB{{}}, Lblq{{}}())) []
+  axiom{{}} \or{{SortS{{}}}} (Lbla{{}}(), {n}) [constructor{{}}()]
+endmodule []
+"#
+    )
+}
+
+/// `h` sort-parametric, its parameter its argument sort, as c5415 and c5416 declare it.
+const NJINST_PARAMETRIC: &str = r"symbol Lblh{Q}(Q) : SortS{} [constructor{}()]";
+
+/// Whether `record` is the refusal at a written no-junk sentence beside an unlisted constructor
+/// (`UndecidedForm::NoJunkUnlistedConstructor`), naming `instance`, recording no reading.
+fn refused_at_unlisted_instance(
+    label: &str,
+    record: &k_rust::direct_answer::DirectRecord,
+    instance: &str,
+) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{label}: {cause}");
+            assert!(
+                cause.contains("(nojunk-unlisted-constructor)"),
+                "{label}: {cause}"
+            );
+            assert!(cause.contains(instance), "{label}: {cause}");
+        }
+        other => panic!("{label}: {other:?}"),
+    }
+    assert!(record.readings.is_empty(), "{label}: {:?}", record.readings);
+}
+
+/// NJINST-K (PARPROBE's c5415, c5416): sorts S, A, B; constructors `a : S`, `p : A`, `q : B` and
+/// the sort-parametric `h{Q}(Q) : S`; the written no-junk n, `\or{S}(a, \exists X:A. h{A}(X))`.
+/// A sort-parametric symbol carrying `constructor{}()` is a generator at each of its instances
+/// (kk:t396-ctor-attribute-alone (14)), so n lists the instance `h{A}` only: `h{B}(q)` has an
+/// element (c5415 writes its one-value sentence; at c5416 every reading of t396 gives it one), n
+/// puts it in `a`'s or `h{A}`'s image, and t396 parts it from both under every reading. KCore's
+/// end: nomodel{t396, t836}, both modes. krust answered `{a}` in both modes (a WRONG VALUE): n has
+/// no `\bottom` operand, so no no-junk reader read it, and the reader of an unlisted symbol
+/// skipped every sort-parametric symbol. It now finds `h{B}` unlisted and refuses in both modes
+/// at the no-junk count (WTONTO-K's form; a8's ruling of 2026-12-05, refuse first), as it does
+/// with a `\bottom` written in n.
+///
+/// The contrast: `h` declared without sort parameters at the argument sort A, listed whole by the
+/// same n, answers `{a}` as before.
+#[test]
+fn njinst_no_junk_listing_one_instance_of_a_parametric_constructor_is_refused() {
+    let at = |text: &str, mode| direct_record(text, "NJINST", "Lbla{}()", BUDGET, mode).unwrap();
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        for control in [
+            "c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel",
+            "c5416-parprobe-nojunk-sort-arg-instance-nomodel",
+        ] {
+            let context = format!("{control} {mode:?}");
+            assert_eq!(control_end_in(control, mode), None, "{context}");
+            refused_at_unlisted_instance(&context, &control_record(control, mode), "SortB{}");
+        }
+        let bottom = njinst_text(
+            NJINST_PARAMETRIC,
+            r"\exists{SortS{}} (X:SortA{}, Lblh{SortA{}}(X:SortA{})), \bottom{SortS{}}()",
+        );
+        refused_at_unlisted_instance(&format!("bottom {mode:?}"), &at(&bottom, mode), "SortB{}");
+        let plain = njinst_text(
+            r"symbol Lblh{}(SortA{}) : SortS{} [constructor{}()]",
+            r"\exists{SortS{}} (X:SortA{}, Lblh{}(X:SortA{})), \bottom{SortS{}}()",
+        );
+        match &at(&plain, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(finals), ["Lbla{}()"], "plain {mode:?}")
+            }
+            other => panic!("plain {mode:?}: {other:?}"),
+        }
+    }
+}
+
 /// The contrast of c5320 and c5321: one `sortInjection{}()` symbol and `s` a plain constructor
 /// (no `anywhere{}()`), so kk:t401-inj-ctor-distinct's convention selects `s` at `A < T` and
 /// states `s`'s terms apart from `inj{A, T}`'s.
