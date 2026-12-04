@@ -2610,6 +2610,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
+serve = ["bun", "adapters/reference-k-direct.mts", "--serve"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 2048
@@ -2666,6 +2667,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
+serve = ["bash", "adapters/krust-direct-capped.sh", "--serve", "default", "100"]
 memory_mb = 1024
 given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
@@ -2738,6 +2740,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "llvm-direct"
 command = ["bun", "adapters/llvm-direct.mts"]
+serve = ["bun", "adapters/llvm-direct.mts", "--serve"]
 given = "inputs"
 time_ms = 600000
 memory_mb = 2048
