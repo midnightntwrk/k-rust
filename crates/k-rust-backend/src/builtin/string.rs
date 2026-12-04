@@ -56,7 +56,7 @@ pub(super) fn evaluate(
         "STRING.int2string" => int_to_string(arguments),
         "STRING.chr" => chr(arguments),
         "STRING.ord" => ord(arguments),
-        "STRING.token2string" => token_to_string(arguments),
+        "STRING.token2string" => token_to_string(arguments, declaration),
         "STRING.string2token" => string_to_token(arguments, declaration),
         // The conversions between a `Float` and its literal text (`builtin::float`).
         "STRING.string2float" | "STRING.float2string" => super::float::evaluate(hook, arguments),
@@ -223,12 +223,11 @@ fn characters_in_range(
 ) -> HookResult<BuiltinResult> {
     let reading = crate::open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], at, || {
-        (reading? == crate::open_point::CHARACTERS_IN_RANGE)
-            .then(|| {
-                Stated::Answer(BuiltinResult::Value(string_term(code_points(
-                    value, start, end,
-                ))))
-            })
+        (reading? == crate::open_point::CHARACTERS_IN_RANGE).then(|| {
+            Stated::Answer(BuiltinResult::Value(string_term(code_points(
+                value, start, end,
+            ))))
+        })
     })
 }
 
@@ -477,6 +476,7 @@ fn empty_needle<V: FnOnce() -> BuiltinResult>(
                 ),
                 defined: super::total_at_defined_arguments(),
                 defined_at_defined_arguments: super::declared_total(),
+                at_a_silence: false,
                 point: Some(point),
             },
         )));
@@ -484,7 +484,10 @@ fn empty_needle<V: FnOnce() -> BuiltinResult>(
     let named: Vec<_> = picks
         .iter()
         .copied()
-        .chain(std::iter::once((OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH)))
+        .chain(std::iter::once((
+            OpenPoint::SEARCH_AT_LENGTH,
+            OCCURS_AT_LENGTH,
+        )))
         .map(|(of, reading)| (of, chosen_reading(of, false), reading))
         .collect();
     let computed = named
@@ -595,7 +598,13 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
             &[]
         };
         let index = search(haystack, needle, &start, reverse)?;
-        return rest_at(OpenPoint::SEARCH_AT_LENGTH, OCCURS_AT_LENGTH, also, at, index);
+        return rest_at(
+            OpenPoint::SEARCH_AT_LENGTH,
+            OCCURS_AT_LENGTH,
+            also,
+            at,
+            index,
+        );
     }
     if !reverse {
         return answered(search(haystack, needle, &start, false)?);
@@ -647,7 +656,10 @@ fn rest_at(
     use crate::open_point::{REST, chosen_or_picked, chosen_reading};
     let own = chosen_or_picked(point, false, reading);
     let readings: Vec<_> = std::iter::once((point, own))
-        .chain(also.iter().map(|other| (*other, chosen_reading(*other, false))))
+        .chain(
+            also.iter()
+                .map(|other| (*other, chosen_reading(*other, false))),
+        )
         .collect();
     super::at_open_points(point, &readings, at, || match own? {
         REST => Some(Stated::Nothing),
@@ -710,7 +722,6 @@ fn search(haystack: &str, needle: &str, start: &BigInt, reverse: bool) -> HookRe
         .and_then(|index| i64::try_from(index).ok())
         .unwrap_or(-1))
 }
-
 
 /// Byte offsets at which the code points of a `String` value, stored as UTF-8, start.
 fn code_point_offsets(value: &str) -> impl Iterator<Item = usize> + '_ {
@@ -837,10 +848,11 @@ fn off_the_characters() -> HookResult<BuiltinResult> {
 /// The reading of string-surrogate-code-points (kk:t802-string-surrogate-characters) under
 /// which `chrChar` at a surrogate's number has no value, checked against the registry when
 /// the build evaluates it.
-const SCALAR_VALUES_ONLY: crate::open_point::ParameterReading = crate::open_point::ParameterReading::at(
-    crate::open_point::OpenPoint::STRING_SURROGATE_CODE_POINTS,
-    crate::open_point::SCALAR_VALUES_ONLY,
-);
+const SCALAR_VALUES_ONLY: crate::open_point::ParameterReading =
+    crate::open_point::ParameterReading::at(
+        crate::open_point::OpenPoint::STRING_SURROGATE_CODE_POINTS,
+        crate::open_point::SCALAR_VALUES_ONLY,
+    );
 
 /// `chrChar(N)` is the string of the one code point N. A number outside the code points
 /// `[0, 0x10FFFF]` is no character: no value, [`off_the_characters`].
@@ -905,11 +917,38 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// name (`kore::string::LiteralEncoding::of_domain_value`): one byte per code point at
 /// `SortBytes`, their UTF-8 at every other name, a sort hooked `BYTES.Bytes` under another name
 /// included. So the encoding is read off the name here, not the hook.
-fn token_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
+///
+/// kk:t527-token2string states the value at a token of a sort with no hook only, where each
+/// element is given by one text, its name (t527 (2), (3)): the declaration's facts say which
+/// sort that is, its kind [`DomainKind::Token`]. At a sort with a hook (`INT.Int`, and every
+/// other) two texts may write one element, so the text is no function of the element, and t527
+/// (4) states nothing there, nor does another entry or registry row: the application is
+/// withheld, no value given and no reading recorded in either mode, the token's text not read.
+/// (Bool is the one hooked sort whose elements each have one text, but no entry states its
+/// value either, so it is withheld too.)
+/// Without a definition's facts the sort's hook is not known, so the application is not
+/// evaluated.
+fn token_to_string(arguments: &[Term], declaration: Declaration<'_>) -> HookResult<BuiltinResult> {
     expect_arity("STRING.token2string", arguments, 1)?;
     let TermKind::DomainValue { sort, value } = arguments[0].kind() else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    let Some(facts) = declaration.facts else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    match facts.domain_kind(sort) {
+        Some(DomainKind::Token) => {}
+        Some(_) => {
+            // Withheld: no value, and nothing read or recorded, no entry or registry row giving
+            // a reading here.
+            return Ok(super::withheld_at_a_silence(
+                "STRING.token2string at a token of a sort with a hook, at which no sentence \
+                 states the String (kk:t527-token2string (4))"
+                    .to_owned(),
+            ));
+        }
+        None => return Ok(BuiltinResult::NotApplicable),
+    }
     let value = if sort.is_builtin(BuiltinSort::Bytes) {
         KoreString::from(
             value
@@ -1655,8 +1694,12 @@ mod tests {
                 )
             }
         };
-        for (value, base, lower) in [(255, 16, "ff"), (-255, 16, "-ff"), (10, 11, "a"), (35, 36, "z")]
-        {
+        for (value, base, lower) in [
+            (255, 16, "ff"),
+            (-255, 16, "-ff"),
+            (10, 11, "a"),
+            (35, 36, "z"),
+        ] {
             assert_reads(
                 point,
                 LOWERCASE,
@@ -1769,7 +1812,11 @@ mod tests {
                     "{hook} {arguments:?}: {mode:?}"
                 );
             }
-            assert_eq!(evaluation().ok(), Some(expected), "{hook} {arguments:?}: outside a run");
+            assert_eq!(
+                evaluation().ok(),
+                Some(expected),
+                "{hook} {arguments:?}: outside a run"
+            );
         }
     }
 
@@ -2045,7 +2092,9 @@ mod tests {
     #[test]
     fn the_at_length_group_reads_one_shared_choice() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{AT_OR_BEFORE, DESCRIPTION, OpenPoint, ParameterReading, ReadingMode};
+        use crate::open_point::{
+            AT_OR_BEFORE, DESCRIPTION, OpenPoint, ParameterReading, ReadingMode,
+        };
         let at = |hook: &'static str, arguments: Vec<Term>| {
             move || super::evaluate(hook, &arguments, declared(None))
         };
@@ -2114,17 +2163,28 @@ mod tests {
             };
             assert_eq!(result, value, "{site}");
             for reading in &taken {
-                assert!(reading.is_decided(), "{site}: {reading:?} is no registry default");
+                assert!(
+                    reading.is_decided(),
+                    "{site}: {reading:?} is no registry default"
+                );
             }
             assert!(taken.contains(&shared), "{site}: {taken:?}");
             assert_eq!(taken.len(), readings.len(), "{site}: {taken:?}");
             for reading in &readings {
                 assert!(taken.contains(reading), "{site}: {taken:?}");
             }
-            assert_eq!(in_mode(ReadingMode::Strict, &evaluation), Err(halt), "{site}");
+            assert_eq!(
+                in_mode(ReadingMode::Strict, &evaluation),
+                Err(halt),
+                "{site}"
+            );
         }
         for (site, evaluation, value) in [
-            ("findString(abc, \"\", 1)", at("STRING.find", vec![s("abc"), s(""), i(1)]), 1),
+            (
+                "findString(abc, \"\", 1)",
+                at("STRING.find", vec![s("abc"), s(""), i(1)]),
+                1,
+            ),
             (
                 "countAllOccurrences(abab, b)",
                 at("STRING.countAllOccurrences", vec![s("abab"), s("b")]),
@@ -2524,12 +2584,16 @@ mod tests {
         }
     }
 
-    /// `Id2String` (`STRING.token2string`) reads a token's text back as a `String`. Without a
-    /// definition the result sort of `String2Id` (`STRING.string2token`) has no kind, so the
-    /// application is not decided, nor on a string the hook cannot read; with one, the token is
-    /// built by the kind of its sort (`tests::domain_values` of the crate).
+    /// Without a definition neither conversion is decided. `Id2String` (`STRING.token2string`)
+    /// has a value only at a token of a sort with no hook (kk:t527-token2string), and without the
+    /// declarations whether `SortId` carries a hook is not known. The result sort of `String2Id`
+    /// (`STRING.string2token`) has no kind, so the application is not decided, nor on a string
+    /// the hook cannot read. With a definition, `Id2String` reads the token's text and the token
+    /// of `String2Id` is built by the kind of its sort (`tests::domain_values` of the crate).
+    /// Moved: `Id2String` gave the token's text without a definition (cause: a sort with a hook
+    /// is outside t527, and only the declarations say which sorts carry one).
     #[test]
-    fn token2string_reads_a_token_and_string2token_needs_a_definition() {
+    fn token2string_and_string2token_need_a_definition() {
         let id = Sort::simple("SortId");
         for text in ["x", "_42"] {
             assert_eq!(
@@ -2537,8 +2601,8 @@ mod tests {
                     "STRING.token2string",
                     vec![Term::raw_domain_value(id, text)]
                 ),
-                BuiltinResult::Value(string_term(text)),
-                "Id2String({text:?})"
+                BuiltinResult::NotApplicable,
+                "Id2String({text:?}) without a definition"
             );
             assert_eq!(
                 super::evaluate(
@@ -2623,7 +2687,11 @@ mod tests {
             assert_eq!(
                 evaluate(
                     "STRING.find",
-                    vec![string_term("hello"), string_term(needle), int_term(start.clone())],
+                    vec![
+                        string_term("hello"),
+                        string_term(needle),
+                        int_term(start.clone())
+                    ],
                 ),
                 BuiltinResult::Value(int_term(BigInt::from(expected))),
                 "findString(hello, {needle:?}, {start})"
@@ -2644,7 +2712,11 @@ mod tests {
             assert_eq!(
                 evaluate(
                     "STRING.find",
-                    vec![string_term(haystack), string_term(needle), int_term(start.clone())],
+                    vec![
+                        string_term(haystack),
+                        string_term(needle),
+                        int_term(start.clone())
+                    ],
                 ),
                 BuiltinResult::Value(int_term(BigInt::from(-1))),
                 "findString({haystack:?}, {needle:?}, {start})"
@@ -2681,19 +2753,79 @@ mod tests {
         use crate::open_point::OpenPoint;
         let beyond_i64: BigInt = BigInt::from(1_u8) << 100;
         for (haystack, needle, start, expected) in [
-            ("hello", "l", BigInt::from(4), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", BigInt::from(2), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", BigInt::from(1), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", BigInt::from(100), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "l", beyond_i64.clone(), Err(OpenPoint::RFIND_DIRECTION)),
-            ("a🦀é🦀", "🦀", BigInt::from(2), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "", beyond_i64.clone(), Err(OpenPoint::SEARCH_AT_LENGTH)),
-            ("hello", "", BigInt::from(5), Err(OpenPoint::SEARCH_AT_LENGTH)),
+            (
+                "hello",
+                "l",
+                BigInt::from(4),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                BigInt::from(2),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                BigInt::from(1),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                BigInt::from(100),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "l",
+                beyond_i64.clone(),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "a🦀é🦀",
+                "🦀",
+                BigInt::from(2),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "",
+                beyond_i64.clone(),
+                Err(OpenPoint::SEARCH_AT_LENGTH),
+            ),
+            (
+                "hello",
+                "",
+                BigInt::from(5),
+                Err(OpenPoint::SEARCH_AT_LENGTH),
+            ),
             ("", "", BigInt::from(0), Err(OpenPoint::SEARCH_AT_LENGTH)),
-            ("hello", "h", BigInt::from(-1), Err(OpenPoint::RFIND_BELOW_ZERO)),
-            ("hello", "", -beyond_i64.clone(), Err(OpenPoint::RFIND_BELOW_ZERO)),
-            ("hello", "", BigInt::from(3), Err(OpenPoint::RFIND_DIRECTION)),
-            ("hello", "", BigInt::from(0), Err(OpenPoint::RFIND_DIRECTION)),
+            (
+                "hello",
+                "h",
+                BigInt::from(-1),
+                Err(OpenPoint::RFIND_BELOW_ZERO),
+            ),
+            (
+                "hello",
+                "",
+                -beyond_i64.clone(),
+                Err(OpenPoint::RFIND_BELOW_ZERO),
+            ),
+            (
+                "hello",
+                "",
+                BigInt::from(3),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
+            (
+                "hello",
+                "",
+                BigInt::from(0),
+                Err(OpenPoint::RFIND_DIRECTION),
+            ),
             // The contrast: where the directions agree (at 3 in "a🦀é🦀" too, moved back from
             // the byte sense's point; cause: KCore's rel51, kk:t713 settled).
             ("a🦀é🦀", "🦀", BigInt::from(3), Ok(3)),
@@ -2851,8 +2983,8 @@ endmodule []"#;
                 .unwrap_or_else(|error| panic!("{pattern}: {error}"))
         };
         let s = |text: &str| term(&format!(r#"\dv{{SortS{{}}}}("{text}")"#));
-        let evaluate = |hook: &str, arguments: Vec<Term>, result: Sort| {
-            match super::super::evaluate_declared(
+        let evaluate =
+            |hook: &str, arguments: Vec<Term>, result: Sort| match super::super::evaluate_declared(
                 hook,
                 &arguments,
                 &result,
@@ -2864,14 +2996,21 @@ endmodule []"#;
                 Ok(Ok(result)) => result,
                 Ok(Err(failure)) => panic!("{hook}: {failure:?}"),
                 Err(stop) => panic!("{hook}: stopped: {stop:?}"),
-            }
-        };
+            };
         assert_eq!(
-            evaluate("STRING.concat", vec![s("ab"), s("é")], Sort::simple("SortS")),
+            evaluate(
+                "STRING.concat",
+                vec![s("ab"), s("é")],
+                Sort::simple("SortS")
+            ),
             BuiltinResult::Value(s("abé"))
         );
         assert_eq!(
-            evaluate("STRING.length", vec![s("aé")], Sort::builtin(BuiltinSort::Int)),
+            evaluate(
+                "STRING.length",
+                vec![s("aé")],
+                Sort::builtin(BuiltinSort::Int)
+            ),
             BuiltinResult::Value(int_term(2.into()))
         );
         // `IO.logString` is no hook `evaluate_declared` takes: its reader, in the definition's

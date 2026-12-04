@@ -65,10 +65,11 @@ enum Operand<'a> {
 /// maximum of finite floats by their real values, and by kk:t814-float-max-min-zero (7) and
 /// kk:t821-float-max-min-formats (7); no entry of the catalogue states a value there, and the
 /// `smt-hook`s `fp.min` and `fp.max` state none (t523 (4); kk:t140-float-ieee-references (6)),
-/// so IEEE 754's value is no text's. No decided row reads either. Only the declaration
-/// constrains the application ([`super::declaration_reading`]: kk:t468-rand-uuid-results's `rest`
-/// unless an existence basis holds), at one format and at two alike, kk:t145-float-arith-two-
-/// formats not naming these hooks (a8's ruling (3), 2026-12-02, one format settled first). That
+/// so IEEE 754's value is no text's. No decided row reads either. The hooks are described
+/// (domains.md:1590-1591), so this is a silence of their sentences, not kk:t468-rand-uuid-results's
+/// point (which is that of a hook described nowhere): withheld, nothing read or recorded
+/// ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04), at one format and at two alike,
+/// kk:t145-float-arith-two-formats not naming these hooks (a8's ruling (3), 2026-12-02). That
 /// holds at one term twice too (`maxFloat(Infinity, Infinity)`): t523 (2)'s one datum twice is
 /// said of finite floats, and (5) leaves the infinities out. `None` elsewhere, and at an arity
 /// other than 2, which [`binary`] answers.
@@ -226,7 +227,7 @@ fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
                 .is_some_and(|value| value.not_a_number());
             Ok(nan.then(|| SomeNan {
                 point,
-                readings: vec![(point, reading)],
+                readings: beside_its_premise(point, reading).collect(),
             }))
         }
         _ => Ok(None),
@@ -698,6 +699,7 @@ fn min_max_two_formats(
             ),
             defined: true,
             defined_at_defined_arguments: true,
+            at_a_silence: false,
             point: None,
         });
     };
@@ -743,6 +745,7 @@ fn min_max_one_format<V: Datum>(
                 ),
                 defined: true,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -808,8 +811,9 @@ pub(crate) fn evident_mixed_formats(
 /// `-Float`, `*Float` and `/Float`), or by its sentence, as one of the operands
 /// (`minFloat` and `maxFloat`, kk:t523-float-max-min), or by an amendment (`floorFloat`, `ceilFloat`, `truncFloat`,
 /// AM-6), the format its `Float` operands all have; and for `rootFloat`, its radicand's format
-/// where AM-4 and AM-11 give the root its value, a positive odd degree or a positive even one at
-/// a radicand value whose sign bit is clear ([`root_described`]). `None` for a variable, for
+/// where the root has a value in it (kk:t522-float-root, kk:t819-float-root-off-domain), a
+/// finite radicand datum at a positive odd degree or, its sign bit clear, a positive even one
+/// ([`root_described`]). `None` for a variable, for
 /// every other application (a hook whose result format no text gives, such as `sinFloat`, and a
 /// root the form does not show to be described: there every `Float`, of any format, is a
 /// model's value), and for operands of two formats. `None` too for `floorFloat`, `ceilFloat`,
@@ -855,9 +859,14 @@ pub(crate) fn evident_format(
                     return None;
                 }
                 let degree = read_int(degree)?;
+                // A radicand the form does not fix to a finite datum may be an infinity or a
+                // NaN, where no entry states a root (kk:t522-float-root (6)) and the
+                // application is the declaration's reading, of any format.
                 let described = match read_float("FLOAT.root", radicand) {
-                    Ok(Some(Operand::Computed(value))) => root_described(value.as_f64(), &degree),
-                    _ => degree.is_positive() && degree.magnitude().bit(0),
+                    Ok(Some(Operand::Computed(value))) => {
+                        value.as_f64().is_finite() && root_described(value.as_f64(), &degree)
+                    }
+                    _ => false,
                 };
                 described.then(|| format(radicand)).flatten()
             }
@@ -1267,19 +1276,22 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): an
-        // infinity to itself, a zero result with the argument's sign; a NaN, of which no sentence
-        // states a value, is the declaration reading (`unary`).
+        // infinity to itself; a zero result is a zero whose sign no sentence states
+        // (kk:t247-float-round-integral (4)); a NaN, of which no sentence states a value, is the
+        // declaration reading (`unary`).
         "FLOAT.floor" => floor(hook, arguments),
         "FLOAT.ceil" => unary(hook, arguments, KFloat::ceil, generic::Integral::Ceil),
         "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc, generic::Integral::Trunc),
-        // IEEE 754's `rootn` (`docs/amendments.md`, AM-4 and AM-11 in a positive degree).
+        // The real Nth root where it is a datum (kk:t522-float-root, kk:t819-float-root-off-domain);
+        // the declaration's reading at every silence (`root`).
         "FLOAT.root" => root(hook, arguments),
         "FLOAT.min" | "FLOAT.max" => match max_min_unruled(hook, arguments)? {
-            Some(at) => super::declaration_reading(
-                at,
+            Some(_) => Ok(super::withheld_at_a_silence(
                 "maxFloat or minFloat with a NaN or an infinite operand, at which no sentence \
-                 states a value",
-            ),
+                 states a value (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7), \
+                 kk:t821-float-max-min-formats (7))"
+                    .to_owned(),
+            )),
             None => {
                 let operation = BinaryOperation::of(hook).expect("a binary Float operation");
                 binary(hook, arguments, operation)
@@ -1405,9 +1417,19 @@ fn zero_token(term: &Term) -> bool {
 
 /// An integral rounding (`direction`), whose value `operation` computes from a binary32 or
 /// binary64 value and [`generic::integral`] from a value of any other format whose fields are at
-/// least 2; at an operand of a format with a field of 1 the unsupported-hook outcome. At a zero
-/// operand the datum is read as [`at_zero_operand_signs`] says, and where the integer lies past
-/// the format's finite range as [`integer_past_range`] says.
+/// least 2; at an operand of a format with a field of 1 the unsupported-hook outcome. Where the
+/// integer lies past the format's finite range it is read as [`integer_past_range`] says.
+///
+/// Where the integer the sentence names is 0 (`floorFloat` at a zero or a positive operand below
+/// 1, `ceilFloat` at a zero or a negative one above -1, `truncFloat` at a zero or an operand
+/// strictly between -1 and 1), the value is 0, of which kk:t247-float-round-integral states no
+/// sign: the sentences name "the next lowest (highest, closest) floating-point value which is an
+/// integer", a value, and both zeros have the value 0 (`0.0 ==Float -0.0`, domains.md:1638), so
+/// they name neither zero (t247's statement and (4)). That is a zero of the operand's format
+/// whose sign no sentence states ([`zero_of_unstated_sign`]), whichever zero a zero operand is,
+/// so no zero token's sign is read there and no open point is met. Every nonzero integer is the
+/// value of one datum, which the application gives (t247 (4)); a nonzero result comes only from a
+/// nonzero operand, which no zero token is.
 fn unary(
     hook: &str,
     arguments: &[Term],
@@ -1420,36 +1442,33 @@ fn unary(
     };
     // At a NaN the three sentences (domains.md:1583-1588) name an integer next to the operand's
     // value, and a NaN is no number (1541), so they have no referent; kk:t247-float-round-integral
-    // rules integral values and kk:t143-float-special-operands's floor-infinity an infinity. So
-    // only the declaration constrains the application (K declares the three total, 1610-1612, so
-    // there one Float no sentence names, kk:t296-total-silent-hook).
+    // rules integral values and kk:t143-float-special-operands's floor-infinity an infinity. A
+    // silence of described hooks, withheld (KCore's ruling 2026-12-04): K declares the three
+    // total (1610-1612), which makes the application defined (one Float no sentence names,
+    // kk:t296-total-silent-hook); a redeclaration that is not total leaves it unknown.
     if nan_operand(&value) {
-        return super::declaration_reading(
-            &arguments[0],
-            "an integral rounding of a NaN, at which no sentence states a value",
-        );
+        return Ok(super::withheld_at_a_silence(
+            "an integral rounding of a NaN, at which no sentence states a value \
+             (kk:t247-float-round-integral)"
+                .to_owned(),
+        ));
+    }
+    fn integer<W: Datum>(hook: &str, result: W) -> BuiltinResult {
+        if result.zero() {
+            zero_of_unstated_sign(hook, INTEGRAL_ZERO)
+        } else {
+            BuiltinResult::Value(datum_term(&result))
+        }
     }
     match value {
-        Operand::Computed(value) => {
-            at_zero_operand_signs(&[(value, &arguments[0])], operation(value), |operands| {
-                Some(operation(operands[0]))
-            })
-        }
-        Operand::Generic { value, .. } => {
-            let result = match generic::integral(&value, direction) {
-                Ok(generic::Integer::Value(result)) => result,
-                Ok(generic::Integer::PastRange { negative }) => {
-                    return integer_past_range(&value.format, negative, &arguments[0]);
-                }
-                Err(_) => return Ok(beyond_bound(hook, &value.format)),
-            };
-            at_zero_operand_signs(&[(value, &arguments[0])], result, |operands| {
-                match generic::integral(&operands[0], direction) {
-                    Ok(generic::Integer::Value(result)) => Some(result),
-                    Ok(generic::Integer::PastRange { .. }) | Err(_) => None,
-                }
-            })
-        }
+        Operand::Computed(value) => Ok(integer(hook, operation(value))),
+        Operand::Generic { value, .. } => match generic::integral(&value, direction) {
+            Ok(generic::Integer::Value(result)) => Ok(integer(hook, result)),
+            Ok(generic::Integer::PastRange { negative }) => {
+                integer_past_range(&value.format, negative, &arguments[0])
+            }
+            Err(_) => Ok(beyond_bound(hook, &value.format)),
+        },
         Operand::Uncomputed {
             format,
             oversized: true,
@@ -1659,7 +1678,7 @@ fn special_operand_point(hook: &str, value: &impl Datum) -> Option<OpenPoint> {
 /// (`docs/amendments.md`, AM-6), but at an infinity, the point floor-infinity of
 /// kk:t143-float-special-operands, read as `super::at_open_point` says: `signed-limits`, the
 /// default, gives the infinity itself, and `nan-and-negative-zero` the format's NaN. Elsewhere it
-/// is [`unary`], which reads a zero token's sign, on which a zero result rests.
+/// is [`unary`], whose zero result is a zero of unstated sign.
 fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
     expect_arity(hook, arguments, 1)?;
@@ -1846,6 +1865,49 @@ fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
     }
 }
 
+/// Whether `root`, a nonzero finite float, raised to the positive `degree` is exactly `radicand`
+/// in magnitude: whether the real Nth root of `radicand`'s magnitude is `root`'s value. Both are
+/// binary64 values (a binary32 one embedded exactly). Written `m * 2^e` with `m` odd, `root^N`
+/// is `m^N * 2^(e*N)` with `m^N` odd, so it equals `radicand`'s `m' * 2^e'` exactly where
+/// `m^N = m'` and `e*N = e'`. At `m > 1`, `m^N` is at most `m'`, below 2^53, so `N` is below 64
+/// wherever they can agree.
+fn exact_root(radicand: f64, root: f64, degree: &BigInt) -> bool {
+    // `value`, positive, finite and nonzero, as an odd significand and an exponent.
+    fn odd_significand(value: f64) -> (u64, i64) {
+        let bits = value.abs().to_bits();
+        let field = i64::try_from((bits >> 52) & 0x7ff).expect("an 11-bit field");
+        let fraction = bits & ((1_u64 << 52) - 1);
+        let (significand, exponent) = if field == 0 {
+            (fraction, -1074)
+        } else {
+            (fraction | (1_u64 << 52), field - 1075)
+        };
+        let zeros = significand.trailing_zeros();
+        (significand >> zeros, exponent + i64::from(zeros))
+    }
+    if radicand == 0.0 || root == 0.0 || !radicand.is_finite() || !root.is_finite() {
+        return false;
+    }
+    let (radicand_significand, radicand_exponent) = odd_significand(radicand);
+    let (root_significand, root_exponent) = odd_significand(root);
+    if BigInt::from(root_exponent) * degree != BigInt::from(radicand_exponent) {
+        return false;
+    }
+    if root_significand == 1 {
+        return radicand_significand == 1;
+    }
+    degree
+        .to_u32()
+        .filter(|degree| *degree < 64)
+        .is_some_and(|degree| {
+            BigInt::from(root_significand).pow(degree) == BigInt::from(radicand_significand)
+        })
+}
+
+/// Why `rootFloat` at a negative operand and an even N is withheld.
+const ROOT_OF_A_NEGATIVE: &str = "an even root of a negative value, which no real number is \
+     (kk:t819-float-root-off-domain (4), kk:t844-float-root-special-operands (6))";
+
 fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 2)?;
     let Some(value) = read_float(hook, &arguments[0])? else {
@@ -1854,6 +1916,20 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(degree) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    // At N <= 0 "the Nth root" names no root (kk:t819-float-root-off-domain (6)), whatever the
+    // operand, a NaN or an infinity included (kk:t844-float-root-special-operands (3), (7): the
+    // index is taken first). The text states neither a value nor that there is none, rootFloat
+    // being no total function, and no entry or registry row gives a reading there: a silence,
+    // withheld, nothing read or recorded, no stop. Before, krust gave IEEE `rootn`'s value (a
+    // NaN, an infinity at a zero), which no sentence states, and then t468's row, which rules
+    // the world hooks' results, not this silence.
+    if !degree.is_positive() {
+        return Ok(super::withheld_at_a_silence(
+            "rootFloat at a degree N <= 0, where the sentence names no root \
+             (kk:t819-float-root-off-domain (6), kk:t844-float-root-special-operands (3))"
+                .to_owned(),
+        ));
+    }
     // At a NaN "the Nth root" names nothing, a NaN being no number (domains.md:1541), and
     // kk:t522-float-root (6) leaves a NaN operand unruled; no decided row reads rootFloat there. So
     // only the declaration constrains the application, at every format and degree.
@@ -1865,6 +1941,13 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     }
     let value = match value {
         Operand::Computed(value) => value,
+        // A negative value of another format at an even N, -Infinity included, is the silence
+        // withheld below, whatever the format: no evaluator is owed there.
+        Operand::Generic { value, .. }
+            if value.sign_negative() && !value.zero() && !degree.magnitude().bit(0) =>
+        {
+            return Ok(super::withheld_at_a_silence(ROOT_OF_A_NEGATIVE.to_owned()));
+        }
         Operand::Generic { value, .. } => {
             return Ok(arbitrary_format_arithmetic(
                 hook,
@@ -1879,10 +1962,53 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         } => return Ok(beyond_bound(hook, &format)),
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
-    // The other zero's root is compared by the description's values, not by a model's pick: one
-    // datum at both zeros only where the description states the root at each and the two agree.
-    // Where it leaves either open (an even root of -0.0, a degree of 0 or below) models give the
-    // two zeros unrelated values, so `rootFloat(0.0, 2)` (+0.0, and -0.0's even root left open)
+    let x = value.as_f64();
+    // At a negative operand and an even N no real number is a root (t819 (4)), and at -Infinity
+    // and an even N no real near that end has one (kk:t844-float-root-special-operands (6)): the
+    // text states neither a value nor that there is none, rootFloat being no total function, and
+    // no entry or registry row gives a reading, so the silence is withheld as at N <= 0 above.
+    // `sqrtFloat(-4.0)` is `rootFloat(-4.0, 2)` by its rule (domains.md:1671). Before, krust gave
+    // IEEE `rootn`'s NaN there, which no sentence states.
+    if x < 0.0 && !degree.magnitude().bit(0) {
+        return Ok(super::withheld_at_a_silence(ROOT_OF_A_NEGATIVE.to_owned()));
+    }
+    // An infinite operand is ruled by no entry (kk:t522-float-root (6), t819 (9)).
+    // TODO(kk:t844): read the infinite and NaN operands at t844's row once it is on main.
+    if x.is_infinite() {
+        return super::declaration_reading(
+            &arguments[0],
+            "rootFloat of an infinity, at which no entry states a value \
+             (kk:t522-float-root (6))",
+        );
+    }
+    // A nonzero finite operand at N >= 1, positive or negative at an odd N: the real root r
+    // (t522 (3), t819 (3)). Where r is the value of a datum of the operand's format, that datum,
+    // under every reading, nothing recorded (`rootFloat(4.0, 2)` is 2.0, `rootFloat(-8.0, 3)`
+    // -2.0). Where it is the value of no datum (t522 (4), t819 (3): `rootFloat(2.0, 2)`,
+    // `rootFloat(-2.0, 3)`), the point of kk:t843-float-root-inexact, row
+    // float-root-inexact-rounding: `nearest-even`, the registry's default, gives the datum
+    // nearest the root, which `KFloat::root` computes correctly rounded; a default-mode run
+    // records it, a strict run stops; `unnamed-or-none` states nothing. Before, krust gave that
+    // datum silently (AM-4, AM-11), reading no row.
+    if x != 0.0 {
+        use crate::open_point::NEAREST_EVEN;
+        let root = value.root(&degree);
+        if exact_root(x, root.as_f64(), &degree) {
+            return Ok(BuiltinResult::Value(datum_term(&root)));
+        }
+        let point = OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING;
+        let reading = crate::open_point::chosen_reading(point, false);
+        return super::at_open_point(point, &[reading], &arguments[0], || match reading? {
+            NEAREST_EVEN => Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+                &root,
+            )))),
+            _ => None,
+        });
+    }
+    // A zero at N >= 1 (t819 (5), row float-root-zero-sign). The other zero's root is compared
+    // by the description's values, not by a model's pick: one datum at both zeros only where the
+    // description states the root at each and the two agree. Where it leaves either open (an
+    // even root of -0.0) models give the two zeros unrelated values, so `rootFloat(0.0, 2)` (+0.0, and -0.0's even root left open)
     // reads the point. A seed chooses only the written zero's value there, never whether the
     // point is read.
     let described = root_described(value.as_f64(), &degree);
@@ -1953,13 +2079,15 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     // (domains.md:1579-1580) has no referent: a NaN is no number (1541), and the next sentence
     // speaks of a result's format where there is a result. kk:t142-float-inexact-rounding rules
     // numbers, kk:t143-float-special-operands's round-zero a zero; no decided row reads roundFloat
-    // at a NaN. So only the declaration constrains the application, at every positive-field
-    // target, one of a field of 1 included: no value is computed, so no format is read.
+    // at a NaN. A silence of a described hook, withheld, nothing read or recorded (KCore's ruling
+    // 2026-12-04), at every positive-field target, one of a field of 1 included: no value is
+    // computed, so no format is read.
     if nan_operand(&value) {
-        return super::declaration_reading(
-            &arguments[0],
-            "roundFloat of a NaN, at which no sentence states a value",
-        );
+        return Ok(super::withheld_at_a_silence(
+            "roundFloat of a NaN, at which no sentence states a value \
+             (kk:t142-float-inexact-rounding, kk:t143-float-special-operands)"
+                .to_owned(),
+        ));
     }
     // IEEE 754's convertFormat under roundTiesToEven, which is the input itself where the input is
     // a datum of the format and float-inexact-conversion's `nearest-even` elsewhere.
@@ -2627,10 +2755,12 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// (kk:t837-float-arith-nan-operand), read as [`nan_operand_at_one_format`] says: under the
 /// default `nan-propagates` the power is a NaN of the format, its datum unnamed, at the unit
 /// pairs `NaN ^Float 0.0`,
-/// `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason). Every other
-/// application is one t535 and t826 rule nothing of (their reasons (5)) and no registry parameter
-/// names: a zero operand, a negative exponent, a negative base at an exponent that is no integer
-/// (`-4.0 ^Float 0.5`), an infinite operand, and a power that is the value of no datum of the
+/// `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason). A zero or negative exponent, a
+/// zero base, a negative base at an exponent that is no integer (`-4.0 ^Float 0.5`) and an
+/// infinite operand are silences no entry reads ([`power_silence`]): withheld, nothing read or
+/// recorded, at one format and at two alike, float-arith-mixed-formats not read where its
+/// readings all agree (KCore's ruling 2026-12-04 and its answer 1c). Every other application t535 and
+/// t826 rule nothing of (their reasons (5)) is a power that is the value of no datum of the
 /// format (irrational, as `2.0 ^Float 0.5`; with more significant bits than the format holds, as
 /// `3.0 ^Float 40.0`; beyond the format's range, as `2.0 ^Float 2000.0`). There only the
 /// declaration constrains the application, function and not total (domains.md:1563): the
@@ -2641,6 +2771,8 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// with a field of 1, a text beyond its bound), and a power whose being a datum the backend's
 /// arithmetic does not decide ([`PowerRuling::Undecided`]), is left unevaluated as an unsupported
 /// hook, `NotImplemented`, its definedness unknown.
+// TODO(kk:t845): read an inexact power at t845's rounding row once it is on main; until then
+// it is the declaration's reading above, no value given.
 fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((base, exponent)) = read_operands(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
@@ -2653,7 +2785,13 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                 UnsupportedHookReason::NotImplemented,
             ));
         };
-        if !at_a_nan_operand(hook, &base_value, &exponent_value) {
+        let nan = at_a_nan_operand(hook, &base_value, &exponent_value);
+        if !nan && power_silence(&base_value, &exponent_value) {
+            // A silence at one format, whatever the format: the same silence at two, the format's
+            // row not read (its readings all agree there; KCore's answer 1c, 2026-12-04).
+            return Ok(super::withheld_at_a_silence(POWER_SILENCE.to_owned()));
+        }
+        if !nan {
             match exact_power_at_two_formats(&base_value, &exponent_value) {
                 // Ruled at every format holding both (kk:t535-float-pow-exact,
                 // kk:t826-float-pow-negative-base): that value with its format unnamed.
@@ -2701,6 +2839,9 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             unit,
         );
     }
+    if power_silence(&base_value, &exponent_value) {
+        return Ok(super::withheld_at_a_silence(POWER_SILENCE.to_owned()));
+    }
     match exact_power(&base_value, &exponent_value) {
         PowerRuling::Datum(power) => Ok(BuiltinResult::Value(datum_term(&power))),
         PowerRuling::Unruled => super::declaration_reading(
@@ -2713,6 +2854,12 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         )),
     }
 }
+
+/// Why `^Float` at a silence of its sentences ([`power_silence`]) is withheld.
+const POWER_SILENCE: &str = "^Float at a zero or negative exponent, a zero base, a negative base \
+     at an exponent that is no integer, or an infinite operand, where no sentence states a value \
+     (kk:t535-float-pow-exact (5), kk:t826-float-pow-negative-base (5), \
+     kk:t845-float-pow-inexact (7))";
 
 /// The datum of the operands' format whose value is the real power f^g of `base`'s value f to
 /// `exponent`'s value g, where both are of one format, g > 0, such a datum exists, and either
@@ -2886,6 +3033,30 @@ fn power_value(base: &FloatValue, exponent: &FloatValue, precision: Option<u64>)
     }
 }
 
+/// Whether `base ^Float exponent`, two values with no NaN among them, is at a silence of the
+/// sentence that no entry gives a reading at, whatever the format: a zero or negative exponent,
+/// a zero base, a negative base at an exponent whose value is no integer (kk:t535-float-pow-exact
+/// (5), kk:t826-float-pow-negative-base (5), kk:t845-float-pow-inexact (7)), or an infinite
+/// operand, which no entry rules and the described hook's sentence, a power of numbers, names
+/// nothing at. Every other such pair is a positive base, or a negative one at an integer
+/// exponent, to a positive finite exponent: a real power t535 or t826 states where it is a datum
+/// and kk:t845-float-pow-inexact's row reads where it is none.
+fn power_silence(base: &FloatValue, exponent: &FloatValue) -> bool {
+    use k_rust_domain::float::FloatMagnitude;
+    let integer = match &exponent.magnitude {
+        // A datum's significand is odd, so its value is an integer exactly where its quantum is
+        // not negative ([`power_value`]).
+        FloatMagnitude::Finite { quantum, .. } => !quantum.is_negative(),
+        _ => false,
+    };
+    base.zero()
+        || exponent.zero()
+        || base.infinite()
+        || exponent.infinite()
+        || exponent.sign_negative()
+        || (base.sign_negative() && !integer)
+}
+
 /// [`power_value`]'s answer.
 enum ExactPower {
     /// f^g = ±`significand` * 2^`quantum`, `significand` odd, negative where `negative`.
@@ -3016,11 +3187,12 @@ fn declaration_reading_at_two_formats(
 /// a rounding row where the value is its point ([`irrational_value`]); `NotImplemented`
 /// everywhere else, where no entry rules the operand, and at an arity other than 1.
 ///
-/// A NaN operand, at all nine, is the declaration's reading: a NaN is no number
+/// A NaN operand, at all nine, is a silence of their sentences: a NaN is no number
 /// (domains.md:1541), so "the exponential", "the logarithm" and the rest name nothing there, and
 /// no decided row reads it (kk:t725-float-exp-sin-cos-atan (5), kk:t531-float-log-tan-asin-acos
 /// (6), kk:t824-float-log-tan-asin-acos-operands (9)); `exponentFloat`'s sentence retrieves an
-/// exponent no NaN has. The other operands of the eight transcendental hooks are
+/// exponent no NaN has (kk:t728-float-exponent (6)). The hooks are described, so it is withheld,
+/// nothing read or recorded ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04). The other operands of the eight transcendental hooks are
 /// [`exp_sin_cos_atan`]'s and [`log_tan_asin_acos`]'s. An operand of a format with a field of 1
 /// (`Operand::Uncomputed`: the domain reads no such token) is `NotImplemented` at all nine,
 /// reading nothing, but at a zero token of such a format for `expFloat` and `cosFloat`, where
@@ -3070,10 +3242,9 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
         return one_at_a_zero_of_a_thin_format(hook, operand, format);
     }
     if nan_operand(&value) {
-        return super::declaration_reading(
-            operand,
-            &format!("{hook} of a NaN, which is no number"),
-        );
+        return Ok(super::withheld_at_a_silence(format!(
+            "{hook} of a NaN, which is no number, at which no sentence states a value"
+        )));
     }
     let Some(exact) = value.exact() else {
         return not_implemented();
@@ -3100,6 +3271,21 @@ const LOG_TAN_ASIN_ACOS: &[&str] = &["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FL
 /// real 0 of `logFloat`, `tanFloat`, `asinFloat` and `acosFloat`.
 const LOG_TAN_ASIN_ACOS_ZERO: &str =
     "kk:t531-float-log-tan-asin-acos (3), kk:t824-float-log-tan-asin-acos-operands (3)";
+
+/// Where kk:t247-float-round-integral states the integral value 0 of `floorFloat`, `ceilFloat`
+/// and `truncFloat`, naming neither zero ([`unary`]).
+const INTEGRAL_ZERO: &str = "kk:t247-float-round-integral (4)";
+
+/// The integral rounding `hook` names, if it is one of the three of
+/// kk:t247-float-round-integral.
+fn integral_direction(hook: &str) -> Option<generic::Integral> {
+    match hook {
+        "FLOAT.floor" => Some(generic::Integral::Floor),
+        "FLOAT.ceil" => Some(generic::Integral::Ceil),
+        "FLOAT.trunc" => Some(generic::Integral::Trunc),
+        _ => None,
+    }
+}
 
 /// Where `hook`, a transcendental hook of one operand, names the real 0 at `value`, an exact
 /// value of its operand that is no NaN, its value then a zero of the operand's format whose sign
@@ -3143,9 +3329,9 @@ fn real_zero_at(hook: &str, value: &FloatValue) -> Option<&'static str> {
 ///   ([`undescribed_unary`]).
 /// - An infinity, of every format the evaluator reads: the sentences compute a function of a real number and an
 ///   infinite value is none (domains.md:1541), so no sentence names a value there, under both
-///   readings of t725's point (t725 (5), (4a)): the declaration's reading
-///   ([`super::declaration_reading`]). Which token names the infinity does not change it (t725
-///   (5)).
+///   readings of t725's point (t725 (5), (4a)): a silence of described hooks, withheld
+///   ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04). Which token names the
+///   infinity does not change it (t725 (5)).
 /// - A finite nonzero operand, of a format krust reads: t725 (4)'s point, row
 ///   float-exp-sin-cos-atan-rounding. The real value is irrational, the value of no datum, and
 ///   the row's default `nearest-even` states the datum nearest it (t725's reading: "the datum of
@@ -3159,13 +3345,9 @@ fn real_zero_at(hook: &str, value: &FloatValue) -> Option<&'static str> {
 ///   declaration), and states nothing at a symbol declared a function alone.
 fn exp_sin_cos_atan(hook: &str, operand: &Term, value: &FloatValue) -> HookResult<BuiltinResult> {
     if value.infinite() {
-        return super::declaration_reading(
-            operand,
-            &format!(
-                "{hook} of an infinity, which is no real number (kk:t725-float-exp-sin-cos-atan \
-                 (5))"
-            ),
-        );
+        return Ok(super::withheld_at_a_silence(format!(
+            "{hook} of an infinity, which is no real number (kk:t725-float-exp-sin-cos-atan (5))"
+        )));
     }
     if let Some(source) = real_zero_at(hook, value) {
         return Ok(zero_of_unstated_sign(hook, source));
@@ -3221,13 +3403,10 @@ fn one_at_a_zero(format: &FloatFormat) -> BuiltinResult {
 ///   unevaluated with its value existing by that reading (`ValueUncomputed`). A strict run stops
 ///   at the row.
 /// - At p1x1, whose finite data under `ieee-encoding` are its two zeros, 1 is no datum, and the
-///   sentence names a value no datum has and no sentence names a rounding of it: the
-///   declaration's reading (t725 (3a)). Where an existence basis holds
-///   ([`super::declared_existence`]), the application is one Float the text does not name under
-///   both readings of the row (under `rest` too the declaration gives exactly one value), so no
-///   reading is taken: the declaration's reading as [`super::declaration_reading`] gives it.
-///   Otherwise whether there is a value is kk:t468-rand-uuid-results's point, reached under
-///   `ieee-encoding`, so both rows are recorded, or stopped at, together.
+///   sentence names a value no datum has and no sentence names a rounding of it (t725 (3a)): a
+///   silence of a described hook. Under `rest` the format's data are unstated, which states no
+///   value either, so the outcome is the same under both readings and no row is read: withheld,
+///   nothing recorded ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04).
 fn one_at_a_zero_of_a_thin_format(
     hook: &str,
     at: &Term,
@@ -3255,12 +3434,10 @@ fn one_at_a_zero_of_a_thin_format(
         "{hook} at a zero of p1x1, whose finite data are its two zeros, names the real 1, the \
          value of no datum (kk:t725-float-exp-sin-cos-atan (3a))"
     );
-    if super::declared_existence(at)? {
-        return super::declaration_reading(at, &detail);
-    }
-    let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
-    let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_points(point, &[(point, reading), thin], at, || None)
+    // Under `ieee-encoding` p1x1 holds no 1, so its sentence names a value no datum has; under
+    // `rest` its data are unstated: no reading of the row states a value, so the row is not read
+    // and the silence is withheld, nothing recorded.
+    Ok(super::withheld_at_a_silence(detail))
 }
 
 /// What the real function of `logFloat`, `tanFloat`, `asinFloat` or `acosFloat` gives at a
@@ -3284,10 +3461,9 @@ enum RealValue {
 ///   function of a real value (t531 (2)) and an infinite value is none (domains.md:1541), so no
 ///   sentence names a value there, and no sentence reads the infinities as extended reals (t820
 ///   (3), (6); kk:t725-float-exp-sin-cos-atan (5)); no decided row reads it either. So, as at a
-///   NaN and as for `expFloat` at an infinity, the declaration's reading
-///   ([`super::declaration_reading`]): the symbols are function and not total, which leaves
-///   kk:t468-rand-uuid-results's point, reached through kk:t405-hook-attribute (14) (a8's
-///   ruling, 2026-12-02). Which token names the infinity does not change it.
+///   NaN and as for `expFloat` at an infinity, a silence of described hooks, withheld
+///   ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04). Which token names the
+///   infinity does not change it.
 /// - A finite operand of another format than binary64: the ticket, reading nothing.
 ///
 /// At a finite binary64 operand, split by the real value the sentence names (t824 (2)):
@@ -3297,8 +3473,8 @@ enum RealValue {
 ///   state ([`zero_of_unstated_sign`]), no open point, in every mode.
 /// - None: `logFloat` at a value not above 0, either zero included (t820), `asinFloat` and
 ///   `acosFloat` at a value of absolute value above 1 (t531 (4), t824 (5)). No sentence says the
-///   application has a value or has none, and the declaration is not `total`: the declaration's
-///   reading ([`super::declaration_reading`]).
+///   application has a value or has none, and the declaration is not `total`: a silence,
+///   withheld ([`super::withheld_at_a_silence`]).
 /// - Irrational: every other operand (t824 (4)), t531 (4)'s listed ones included
 ///   (`logFloat(2.0)`, `tanFloat(1.0)`, `asinFloat(0.5)`, `acosFloat(0.5)`), which t531 (4) and
 ///   t824 (9) now place under t824's point (a8's ruling, 2026-12-02; landed in the catalogue at
@@ -3310,13 +3486,10 @@ enum RealValue {
 ///   ([`irrational_value`]).
 fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResult<BuiltinResult> {
     if value.infinite() {
-        return super::declaration_reading(
-            operand,
-            &format!(
-                "{hook} of an infinity, which is no real number (kk:t531-float-log-tan-asin-acos \
-                 (2), kk:t820-float-log-zero (3))"
-            ),
-        );
+        return Ok(super::withheld_at_a_silence(format!(
+            "{hook} of an infinity, which is no real number (kk:t531-float-log-tan-asin-acos \
+             (2), kk:t820-float-log-zero (3))"
+        )));
     }
     let Some(x) = value.binary64().filter(|x| x.is_finite()) else {
         return Ok(BuiltinResult::Unsupported(
@@ -3332,14 +3505,11 @@ fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResu
     };
     match real {
         RealValue::Zero => Ok(zero_of_unstated_sign(hook, LOG_TAN_ASIN_ACOS_ZERO)),
-        RealValue::None => super::declaration_reading(
-            operand,
-            &format!(
-                "{hook} at an operand outside the function's domain, where no sentence says the \
-                 application has a value or has none (kk:t824-float-log-tan-asin-acos-operands \
-                 (5), kk:t820-float-log-zero)"
-            ),
-        ),
+        RealValue::None => Ok(super::withheld_at_a_silence(format!(
+            "{hook} at an operand outside the function's domain, where no sentence says the \
+             application has a value or has none (kk:t824-float-log-tan-asin-acos-operands (5), \
+             kk:t820-float-log-zero)"
+        ))),
         RealValue::Irrational => {
             let point = OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING;
             let reading = crate::open_point::chosen_reading(point, false);
@@ -3476,9 +3646,8 @@ enum BesideAZero {
 ///   value 0 names one of its format's zeros, and kk:t290-float-literal-neg-zero leaves open
 ///   which (float-zero-literal-sign): `written-sign` names the zero of the written sign, `rest`
 ///   names neither, and then nothing is stated. A zero no token writes is the datum read.
-/// - At a zero of negative sign only the declaration constrains the application: function and
-///   not total, kk:t468-rand-uuid-results's point (its row is read, last); declared `total`,
-///   its one unnamed value, reading no row.
+/// - At a zero of negative sign the described hook's sentence is silent (t532 (6)): withheld,
+///   no row of its own read ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04).
 /// - At the positive zero the coordinates are as atan2-argument-order assigns them (t532 (4)):
 ///   the zero the ordinate gives the angle 0, the zero the abscissa pi/2, whose value is row
 ///   float-atan2-irrational-rounding's (read last).
@@ -3513,10 +3682,6 @@ fn beside_a_zero(
         return Some((BesideAZero::Unstated, rows));
     };
     if negative {
-        if !super::declared_total() {
-            let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
-            rows.push((point, chosen_reading(point, false)));
-        }
         return Some((BesideAZero::Unruled, rows));
     }
     let order = OpenPoint::ATAN2_ARGUMENT_ORDER;
@@ -3550,6 +3715,7 @@ fn zero_of_unstated_sign(hook: &str, source: &str) -> BuiltinResult {
         ),
         defined: true,
         defined_at_defined_arguments: true,
+        at_a_silence: false,
         point: None,
     })
 }
@@ -3572,6 +3738,9 @@ fn zero_of_unstated_sign(hook: &str, source: &str) -> BuiltinResult {
 ///   (3a)), and `logFloat(1.0)`, `tanFloat` and `asinFloat` at either zero and `acosFloat(1.0)`
 ///   of binary64 (kk:t531-float-log-tan-asin-acos (3), kk:t824-float-log-tan-asin-acos-operands
 ///   (3)): a zero of the operand's format, sign unstated ([`real_zero_at`]), reading nothing.
+/// - `floorFloat`, `ceilFloat` and `truncFloat` where the integer their sentence names is 0: a
+///   zero of the operand's format, sign unstated (kk:t247-float-round-integral (4); [`unary`]),
+///   reading nothing.
 struct SomeZero {
     point: Option<OpenPoint>,
     readings: Vec<(OpenPoint, Option<&'static str>)>,
@@ -3611,6 +3780,22 @@ fn some_zero(term: &Term) -> HookResult<Option<SomeZero>> {
             return Ok(None);
         };
         return Ok(real_zero_at(hook, &value).map(|_| SomeZero {
+            point: None,
+            readings: Vec::new(),
+        }));
+    }
+    if let ([operand], Some(direction)) = (arguments.as_slice(), integral_direction(hook)) {
+        let Ok(Some(operand)) = read_float(hook, operand) else {
+            return Ok(None);
+        };
+        let Some(value) = operand.exact().filter(|value| !value.not_a_number()) else {
+            return Ok(None);
+        };
+        let zero = matches!(
+            generic::integral(&value, direction),
+            Ok(generic::Integer::Value(result)) if result.zero()
+        );
+        return Ok(zero.then(|| SomeZero {
             point: None,
             readings: Vec::new(),
         }));
@@ -3724,9 +3909,8 @@ fn holds(order: Option<Ordering>, comparison: Comparison) -> bool {
 /// correctly rounded evaluator [`transcendental::angle_correctly_rounded`] computes.
 ///
 /// - A NaN operand, an infinite or negative one, and the origin, two zeros: t532 (3) and (6)
-///   rule nothing there, so only the declaration constrains the application, function and not
-///   total (domains.md:1621): its reading ([`super::declaration_reading`]; a8's ruling,
-///   2026-12-02; before, the unsupported hook).
+///   rule nothing there: a silence of the described hook, withheld, nothing read or recorded
+///   ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04).
 /// - Two positive finite operands of one format: the angle is irrational under both orders
 ///   (t532 (3a)), and row float-atan2-irrational-rounding's `nearest-even` states the datum
 ///   nearest it ([`irrational_value`]). Where the two values are equal both orders name one
@@ -3740,12 +3924,12 @@ fn holds(order: Option<Ordering>, comparison: Comparison) -> bool {
 ///   the two, no open point of its own, so the application is left unevaluated, defined, and
 ///   kept as a [`SomeZero`]. Where it is pi/2 (the positive zero the abscissa), row
 ///   float-atan2-irrational-rounding's value, the datum nearest pi/2 ([`irrational_value`]); at
-///   a zero of negative sign, which t532 (6) leaves unruled, the declaration's reading.
+///   a zero of negative sign, which t532 (6) leaves unruled, withheld as a silence.
 ///
 /// At two operands of different formats (kk:t145-float-arith-two-formats names the hook) the
 /// application reads float-arith-mixed-formats first and then the same rows at their values
-/// ([`at_two_formats`]): unruled at one format, the declaration's reading
-/// ([`declaration_reading_at_two_formats`]); at two positive operands the rounding rows, under
+/// ([`at_two_formats`]): unruled at one format, the same silence, withheld, that row not read
+/// (its readings all agree there; KCore's answer 1c, 2026-12-04); at two positive operands the rounding rows, under
 /// `nearest-even` a value of a format the text does not name, which needs no arctangent
 /// computed; beside a zero operand, nothing is claimed (the unsupported hook).
 fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -3769,10 +3953,10 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let two_formats = MIXED_FORMAT_HOOKS.contains(&hook) && left.format() != right.format();
     // A NaN operand, beside another the evaluator reads, of its format or another: "the
     // arctangent of two floats" (domains.md:1597) names no angle at what is no number (1541), and
-    // kk:t532-float-atan2 (6) leaves a NaN operand unruled. Only the declaration constrains the
-    // application. At two formats that is the one-format answer read after row
-    // float-arith-mixed-formats ([`declaration_reading_at_two_formats`]): two formats create no
-    // value where none is stated.
+    // kk:t532-float-atan2 (6) leaves a NaN operand unruled: a silence of a described hook,
+    // withheld (KCore's ruling 2026-12-04). At two formats it is the same silence: every reading
+    // of row float-arith-mixed-formats agrees with the one-format answer there, so that row is
+    // not read (KCore's answer 1c, 2026-12-04).
     let (Some(left_value), Some(right_value)) = (left.exact(), right.exact()) else {
         // Values the backend does not read: whether the one-format application is ruled there is
         // not known, so no reading is asked and no value claimed.
@@ -3785,24 +3969,17 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     } else {
         None
     };
-    if let Some(at) = nan {
-        if two_formats {
-            return declaration_reading_at_two_formats(
-                hook,
-                &left.format(),
-                &right.format(),
-                &arguments[1],
-                false,
-            );
-        }
-        return super::declaration_reading(at, "atan2Float with a NaN operand");
+    if nan.is_some() {
+        return Ok(super::withheld_at_a_silence(
+            "atan2Float with a NaN operand, which kk:t532-float-atan2 (6) leaves unruled"
+                .to_owned(),
+        ));
     }
     // kk:t532-float-atan2 (6) leaves unruled an infinite operand (the tokens `Infinity` and
     // `-Infinity` among them), a negative one and a zero of negative sign, and (3) the origin,
-    // two zeros: at those values, whichever zero a zero token names, only the declaration
-    // constrains the one-format application, function and not total (domains.md:1621): its
-    // reading, `rest`, at one format (a8's ruling, 2026-12-02; before, the unsupported hook), and
-    // after row float-arith-mixed-formats at two. Elsewhere, at finite operands not negative and
+    // two zeros: at those values, whichever zero a zero token names, a silence of the described
+    // hook, withheld at one format and at two alike (KCore's ruling 2026-12-04 and its answer
+    // 1c; before, t468's `rest`). Elsewhere, at finite operands not negative and
     // not both zero, the one-format value rests on t532's points irrational-angle and
     // argument-order, or on which zero a zero token names.
     let unruled = left_value.infinite()
@@ -3812,20 +3989,11 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             .iter()
             .any(|value| !value.zero() && value.sign_negative());
     if unruled {
-        if two_formats {
-            return declaration_reading_at_two_formats(
-                hook,
-                &left.format(),
-                &right.format(),
-                &arguments[1],
-                false,
-            );
-        }
-        return super::declaration_reading(
-            &arguments[1],
+        return Ok(super::withheld_at_a_silence(
             "atan2Float at an infinite or negative operand, or at the origin, which \
-             kk:t532-float-atan2 (3) and (6) leave unruled",
-        );
+             kk:t532-float-atan2 (3) and (6) leave unruled"
+                .to_owned(),
+        ));
     }
     if left_value.zero() || right_value.zero() {
         // A zero beside a positive operand. At two formats nothing is claimed.
@@ -3864,18 +4032,14 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
                     || nearest_datum(hook, &[ordinate.clone(), abscissa.zero_of(false)]),
                 )
             }
-            (BesideAZero::Unruled, Some(point)) if point != OpenPoint::FLOAT_ZERO_LITERAL_SIGN => {
-                // The zero is of negative sign, as its token reads under `written-sign` or as
-                // computed: only the declaration constrains the application, function and not
-                // total, kk:t468-rand-uuid-results's point (the last row), whose `rest` states
-                // nothing.
-                super::at_open_points(point, &rows, at, || None)
+            // The zero is of negative sign, as computed or as its token reads under
+            // `written-sign` (that row read to reach it): a silence of the described hook,
+            // withheld, no row of its own read (KCore's ruling 2026-12-04).
+            (BesideAZero::Unruled, None) => {
+                Ok(super::withheld_at_a_silence(UNRULED_ZERO.to_owned()))
             }
-            (BesideAZero::Unruled, None) => super::declaration_reading(at, UNRULED_ZERO),
             (BesideAZero::Unruled, Some(_)) => {
-                // Declared total: the declaration's one unnamed value, which reads no row; the
-                // token's sign is read to reach it.
-                let answer = super::declaration_reading(at, UNRULED_ZERO)?;
+                let answer = super::withheld_at_a_silence(UNRULED_ZERO.to_owned());
                 super::at_open_points(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, &rows, at, || {
                     Some(super::Stated::Answer(answer))
                 })
@@ -4049,10 +4213,12 @@ impl OneFormatAnswer {
         }
     }
 
-    /// The rows the answer rests on, the one-format point's first.
+    /// The rows the answer rests on, the one-format point's first, after the row it is stated
+    /// under, if any ([`beside_its_premise`]).
     fn readings(&self) -> impl Iterator<Item = (OpenPoint, Option<&'static str>)> + '_ {
         self.point
             .into_iter()
+            .flat_map(|(point, reading)| beside_its_premise(point, reading))
             .chain(
                 self.sign
                     .map(|sign| (OpenPoint::FLOAT_ZERO_LITERAL_SIGN, sign)),
@@ -4131,6 +4297,7 @@ fn at_two_formats(
                 detail,
                 defined: super::arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: Some(point),
             },
         )))
@@ -4694,6 +4861,7 @@ fn nan_operand_at_one_format<V: Datum>(
                     ),
                     defined: super::arguments_defined(),
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: Some(point),
                 })
             } else {
@@ -5096,9 +5264,17 @@ fn remainder_at_point(
             })
         })
         .map(|_| crate::open_point::chosen_reading(sign_point, false));
-    let mut readings = vec![(point, reading)];
+    let mut readings: Vec<_> = beside_its_premise(point, reading).collect();
     readings.extend(sign.map(|sign| (sign_point, sign)));
-    super::at_open_points(point, &readings, operands[1].1, || {
+    // A stop at float-infinity-token-order, the premise, names the infinity token it asks about,
+    // as the comparisons' stop there does (`compared`); every other stop here is renamed to the
+    // application (`super::answered_at_the_application`).
+    let at = if point.stated_under().is_some() && operands[0].0.infinite() {
+        operands[0].1
+    } else {
+        operands[1].1
+    };
+    super::at_open_points(point, &readings, at, || {
         if let Some(sign) = sign
             && sign? != WRITTEN_SIGN
         {
@@ -5114,6 +5290,25 @@ fn remainder_at_point(
             None => BuiltinResult::Bottom(super::Undefinedness::Stated),
         }))
     })
+}
+
+/// `point` and the reading `reading` its choice takes, after the row, and its reading, that
+/// `point`'s readings are stated under ([`OpenPoint::stated_under`]), where there is one: at
+/// kk:t809-float-rem-special-operands's infinite-dividend and infinite-divisor, row
+/// float-infinity-token-order's `ends`. An answer at such a point rests on both, so a default-mode
+/// run records both; recording the point's own reading alone would leave out a reading the answer
+/// rests on. The premise comes first, so a run that lacks both stops at it, whether the site's
+/// own point is this one (`open_point::halt_point`) or one read before both, as
+/// float-arith-mixed-formats is at two formats.
+fn beside_its_premise(
+    point: OpenPoint,
+    reading: Option<&'static str>,
+) -> impl Iterator<Item = (OpenPoint, Option<&'static str>)> {
+    point
+        .stated_under()
+        .map(|(premise, stated)| (premise, Some(stated)))
+        .into_iter()
+        .chain(std::iter::once((point, reading)))
 }
 
 /// The answer `reading`, a reading of kk:t809-float-rem-special-operands other than
@@ -5155,6 +5350,7 @@ fn remainder_undecided(detail: String) -> BuiltinResult {
         detail,
         defined: false,
         defined_at_defined_arguments: false,
+        at_a_silence: false,
         point: None,
     })
 }
@@ -6381,19 +6577,41 @@ mod tests {
             ),
         ];
         for (point, reading, left, right, expected) in cases {
-            // The entry has five points, so the id names the point.
-            let id = point.parameter().reading_id(reading);
-            let named = NamedReadings::from_ids(&[id.as_str()])
-                .unwrap_or_else(|error| panic!("{id}: {error}"));
+            // The entry has five points, so the id names the point. An infinite operand's
+            // points are stated under row float-infinity-token-order's `ends`
+            // (`OpenPoint::stated_under`), which is named beside them and recorded too.
+            let premise = point.stated_under();
+            let mut ids = vec![point.parameter().reading_id(reading)];
+            ids.extend(premise.map(|(row, stated)| row.parameter().reading_id(stated)));
+            let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+            let named =
+                NamedReadings::from_ids(&ids).unwrap_or_else(|error| panic!("{ids:?}: {error}"));
             let arguments = [float(left), float(right)];
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 let _run = ReadingScope::enter_named(mode, named.clone());
-                let (result, readings) = in_mode(mode, || evaluate("FLOAT.rem", &arguments))
+                // Built in the scope, which names the reading.
+                let mut taken = vec![ParameterReading::of(point, reading)];
+                taken.extend(premise.map(|(row, stated)| ParameterReading::of(row, stated)));
+                taken.sort();
+                let (result, mut readings) = in_mode(mode, || evaluate("FLOAT.rem", &arguments))
                     .unwrap_or_else(|stop| panic!("{left} % {right} {mode:?}: stopped at {stop}"));
+                readings.sort();
                 assert_eq!(
                     (result, readings),
-                    (expected.clone(), vec![ParameterReading::of(point, reading)]),
+                    (expected.clone(), taken),
                     "{left} % {right} under {reading}, {mode:?}"
+                );
+            }
+            // Contrast, the point's own reading granted alone: a strict run lacks the premise
+            // and stops at it.
+            if premise.is_some() {
+                let id = point.parameter().reading_id(reading);
+                let named = NamedReadings::from_ids(&[id.as_str()]).unwrap();
+                let _run = ReadingScope::enter_named(ReadingMode::Strict, named);
+                assert_eq!(
+                    in_mode(ReadingMode::Strict, || evaluate("FLOAT.rem", &arguments)).err(),
+                    Some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                    "{left} % {right} under {reading} alone, strict"
                 );
             }
         }
@@ -6403,8 +6621,10 @@ mod tests {
     /// infinite-divisor and nan-operand, as the entry's subject places each instance. An
     /// application is at one point, the one the entry's (8) orders first among those whose
     /// description holds: `NaN %Float ±0.0` and `±Infinity %Float NaN` are nan-operand's,
-    /// `±Infinity %Float ±0.0` infinite-dividend's. A strict run stops at that point; a
-    /// default-mode run takes its reading alone, records it, and gives the value it states:
+    /// `±Infinity %Float ±0.0` infinite-dividend's. A strict run stops at that point, or at
+    /// infinite-dividend and infinite-divisor at row float-infinity-token-order they are stated
+    /// under; a default-mode run takes its reading (beside `ends` there), records it, and gives
+    /// the value it states:
     /// `no-value` readings none, `nan` readings a NaN of the format whose datum they leave
     /// unnamed (the application left unevaluated and defined; moved: it was the format's NaN
     /// literal's element, a datum no reading names), `infinite-divisor-dividend` the dividend. Where that value is a zero-token dividend
@@ -6415,7 +6635,7 @@ mod tests {
     fn rem_at_special_operands_reads_t809_points() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{
-            INFINITE_DIVIDEND_NAN, INFINITE_DIVIDEND_NO_VALUE, INFINITE_DIVISOR_DIVIDEND,
+            ENDS, INFINITE_DIVIDEND_NAN, INFINITE_DIVIDEND_NO_VALUE, INFINITE_DIVISOR_DIVIDEND,
             INFINITE_DIVISOR_NO_VALUE, NAN_OPERAND_NAN, NAN_OPERAND_NO_VALUE, ParameterReading,
             ReadingMode, WRITTEN_SIGN, ZERO_DIVISOR_NAN, ZERO_DIVISOR_NO_VALUE, chosen_reading,
         };
@@ -6484,9 +6704,16 @@ mod tests {
             if zero_dividend && reading == INFINITE_DIVISOR_DIVIDEND {
                 expected.push(ParameterReading::of(sign_point, sign));
             }
+            // An infinite operand's points rest on row float-infinity-token-order's `ends`
+            // (the rows' "Under row float-infinity-token-order"; KCore's answer 1a, 2026-12-04):
+            // recorded beside the point's reading, and the strict stop is at it, the premise.
+            // Moved: the point's reading alone was recorded, and the stop was at the point.
+            let premise = (point == infinite_dividend || point == infinite_divisor)
+                .then_some(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER);
+            expected.extend(premise.map(|row| ParameterReading::of(row, ENDS)));
             assert_eq!(
                 in_mode(ReadingMode::Strict, evaluation),
-                Err(point),
+                Err(premise.unwrap_or(point)),
                 "{left} % {right} strict"
             );
             let (result, mut recorded) = in_mode(ReadingMode::Default, evaluation)
@@ -6503,14 +6730,15 @@ mod tests {
                 // is read as defined, `super::super::arguments_defined`.)
                 None => assert!(
                     matches!(
-                        &result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined: false,
-                            defined_at_defined_arguments: true,
-                            point: Some(at),
-                            ..
-                        }) if *at == point
-                    ),
+                                            &result,
+                                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                                defined: false,
+                                                defined_at_defined_arguments: true,
+                    at_a_silence: false,
+                                                point: Some(at),
+                                                ..
+                                            }) if *at == point
+                                        ),
                     "{left} % {right} default: {result:?}"
                 ),
             }
@@ -6521,6 +6749,57 @@ mod tests {
                     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
                 ),
                 "{left} % {right} in no scope: {result:?}"
+            );
+        }
+    }
+
+    /// `Infinityf %Float 3.0`, operands of two formats (KCore's answer 1a, 2026-12-04): the
+    /// one-format answer is infinite-dividend's, stated under row float-infinity-token-order's
+    /// `ends`, so a default-mode run records float-arith-mixed-formats's `some-value`, `ends` and
+    /// the point's reading; a strict run stops at float-arith-mixed-formats, and one granted
+    /// `some-value` at float-infinity-token-order, the premise, before infinite-dividend. The
+    /// contrast differing only in the operand, `NaNf %Float 3.0` (nan-operand's), reads no
+    /// `ends` and a strict run granted `some-value` stops at its own point.
+    #[test]
+    fn remainder_of_an_infinity_at_two_formats_records_the_infinity_token_order() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ENDS, NamedReadings, ParameterReading, ReadingMode, ReadingScope, SOME_VALUE,
+            chosen_reading,
+        };
+        let mixed = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
+        let order = OpenPoint::FLOAT_INFINITY_TOKEN_ORDER;
+        for (dividend, point, premise) in [
+            ("Infinityf", OpenPoint::FLOAT_REM_INFINITE_DIVIDEND, true),
+            ("NaNf", OpenPoint::FLOAT_REM_NAN_OPERAND, false),
+        ] {
+            let arguments = [float(dividend), float("3.0")];
+            let evaluation = || evaluate("FLOAT.rem", &arguments);
+            let reading = chosen_reading(point, false).expect("the row is decided");
+            let mut expected = vec![
+                ParameterReading::of(mixed, SOME_VALUE),
+                ParameterReading::of(point, reading),
+            ];
+            if premise {
+                expected.push(ParameterReading::of(order, ENDS));
+            }
+            expected.sort();
+            let (_, mut readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("{dividend} default: stopped at {stop}"));
+            readings.sort();
+            assert_eq!(readings, expected, "{dividend} default");
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(mixed),
+                "{dividend} strict"
+            );
+            let granted =
+                NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
+            let _run = ReadingScope::enter_named(ReadingMode::Strict, granted);
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation).err(),
+                Some(if premise { order } else { point }),
+                "{dividend} granted some-value"
             );
         }
     }
@@ -6673,13 +6952,14 @@ mod tests {
         let point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
         let some_value = |result: &BuiltinResult| {
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(found),
-                    defined_at_defined_arguments: true,
-                    ..
-                }) if *found == point
-            )
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(found),
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                ..
+                            }) if *found == point
+                        )
         };
         let granted =
             NamedReadings::from_ids(&["kk:t145-float-arith-two-formats#some-value"]).unwrap();
@@ -6771,10 +7051,11 @@ mod tests {
     /// default-mode run reads float-arith-mixed-formats first and then that row, recording
     /// `some-value` and `rest`, and leaves the application unevaluated with its definedness
     /// unknown (no longer "defined at defined arguments"); a strict run stops at
-    /// float-arith-mixed-formats. The unruled pairs: `2.0f ^Float 0.5` (an irrational power),
-    /// `0.1f ^Float 0.0` (a zero exponent), `Infinityf ^Float Infinity`; `atan2Float` at
-    /// infinities, a negative operand, the origin and a NaN operand (kk:t532-float-atan2 (3),
-    /// (6)). Contrasts differing in the ruling alone: `9.0f ^Float 0.5`, 3, whose power t535
+    /// float-arith-mixed-formats. The unruled pair: `2.0f ^Float 0.5` (an irrational power). A
+    /// silence of the sentences at one format, `0.1f ^Float 0.0` (a zero exponent),
+    /// `Infinityf ^Float Infinity`, and `atan2Float` at infinities, a negative operand, the
+    /// origin and a NaN operand (kk:t532-float-atan2 (3), (6)), is the same silence at two
+    /// formats: withheld, nothing read, no stop (KCore's answer 1c, 2026-12-04). Contrasts differing in the ruling alone: `9.0f ^Float 0.5`, 3, whose power t535
     /// states at every format holding 9 and 0.5, is a value of an unnamed format, defined,
     /// reading the format's row alone; `4.0f ^Float 0.5`, 2, stated at every format holding 4
     /// and 0.5 too, p1x3 among the least of them, reads kk:t525-float-bounds-no-positive-datum
@@ -6806,6 +7087,7 @@ mod tests {
                 BuiltinResult::Value(_)
                     | BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         defined_at_defined_arguments: true,
+                        at_a_silence: false,
                         ..
                     })
             )
@@ -6815,17 +7097,36 @@ mod tests {
             ParameterReading::of(declaration, REST),
         ];
         expected.sort();
+        // A silence at one format (a zero exponent, infinities, a negative operand, the origin,
+        // a NaN atan2 operand) is the same silence at two: withheld, nothing read, no strict
+        // stop. Every reading of the format's row agrees with the one-format answer there, so
+        // that row is not consumed (KCore's answer 1c, 2026-12-04). Re-pinned twice: t468's
+        // `rest` was read after the format's row (KCore's ruling 2026-12-04), then the format's
+        // row alone (answer 1c).
         for (hook, left, right) in [
-            ("FLOAT.pow", "2.0f", "0.5"),
             ("FLOAT.pow", "0.1f", "0.0"),
             ("FLOAT.pow", "Infinityf", "Infinity"),
-            ("FLOAT.pow", "3.0f", "20.0"),
-            ("FLOAT.pow", "3.0", "20.0f"),
-            ("FLOAT.pow", "2.0f", "3.0"),
             ("FLOAT.atan2", "Infinityf", "Infinity"),
             ("FLOAT.atan2", "-1.0f", "1.0"),
             ("FLOAT.atan2", "0.0f", "0.0"),
             ("FLOAT.atan2", "NaNf", "1.0"),
+        ] {
+            let arguments = [float(left), float(right)];
+            let evaluation = || evaluate(hook, &arguments);
+            let (result, readings) = in_mode(ReadingMode::Default, evaluation)
+                .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
+            assert!(!defined(&result), "{hook}({left}, {right}): {result:?}");
+            assert_eq!(readings, [], "{hook}({left}, {right})");
+            let (strict, readings) = in_mode(ReadingMode::Strict, evaluation)
+                .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) strict stopped at {stop}"));
+            assert_eq!(strict, result, "{hook}({left}, {right}) strict");
+            assert_eq!(readings, [], "{hook}({left}, {right}) strict");
+        }
+        for (hook, left, right) in [
+            ("FLOAT.pow", "2.0f", "0.5"),
+            ("FLOAT.pow", "3.0f", "20.0"),
+            ("FLOAT.pow", "3.0", "20.0f"),
+            ("FLOAT.pow", "2.0f", "3.0"),
         ] {
             let arguments = [float(left), float(right)];
             let evaluation = || evaluate(hook, &arguments);
@@ -6851,14 +7152,15 @@ mod tests {
             )],
             ["2.0", "3.0"],
         );
-        // The declaration's reading alone at one format.
+        // At one format the silence reads nothing (re-pinned, cause: KCore's ruling 2026-12-04;
+        // it read t468's `rest`).
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(
                 "FLOAT.atan2",
                 &[float("NaN"), float("1.0")]
             ))
             .map(|(_, readings)| readings),
-            Ok(vec![ParameterReading::of(declaration, REST)])
+            Ok(vec![])
         );
         // Two positive values: the rounding row, with the order's where they differ, read after
         // the format's row; under nearest-even a value of an unnamed format, defined, which needs
@@ -6991,13 +7293,14 @@ mod tests {
             if expected.contains(&format) {
                 assert!(
                     matches!(
-                        result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined_at_defined_arguments: true,
-                            point: Some(found),
-                            ..
-                        }) if found == OpenPoint::FLOAT_ARITH_MIXED_FORMATS
-                    ),
+                                            result,
+                                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                                defined_at_defined_arguments: true,
+                    at_a_silence: false,
+                                                point: Some(found),
+                                                ..
+                                            }) if found == OpenPoint::FLOAT_ARITH_MIXED_FORMATS
+                                        ),
                     "{hook}({left}, {right}): {result:?}"
                 );
             }
@@ -7098,6 +7401,7 @@ mod tests {
                 result,
                 BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     ..
                 })
             ),
@@ -7151,13 +7455,14 @@ mod tests {
         readings.sort();
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(found),
-                    defined_at_defined_arguments: true,
-                    ..
-                }) if found == point
-            ),
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(found),
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                ..
+                            }) if found == point
+                        ),
             "{hook}{two:?}: {result:?}"
         );
         assert_eq!(readings, expected, "{hook}{two:?}");
@@ -7419,13 +7724,14 @@ mod tests {
         assert_ne!(result, &datum(nan), "{label}");
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: true,
-                    point: Some(found),
-                    ..
-                }) if *found == OpenPoint::FLOAT_ARITH_NAN_OPERAND
-            ),
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                point: Some(found),
+                                ..
+                            }) if *found == OpenPoint::FLOAT_ARITH_NAN_OPERAND
+                        ),
             "{label}: {result:?}"
         );
     }
@@ -7558,17 +7864,10 @@ mod tests {
             )),
             Ok((datum("8.0"), Vec::new()))
         );
-        // No NaN operand: the declaration's reading, not this row (moved with a8's ruling of
-        // 2026-12-02 from `NotImplemented`).
+        // No NaN operand: a silence, withheld, not this row (re-pinned, cause: KCore's ruling
+        // 2026-12-04; before, t468's `rest`).
         for (base, exponent) in [("Infinity", "2.0"), ("2.0", "0.0")] {
-            assert_eq!(
-                in_mode(ReadingMode::Strict, || evaluate(
-                    "FLOAT.pow",
-                    &[float(base), float(exponent)]
-                )),
-                Err(OpenPoint::RANDOM_AND_UUID_RESULTS),
-                "{base} ^Float {exponent}"
-            );
+            assert_withheld_at_a_silence_at("FLOAT.pow", &[base, exponent]);
         }
         let value = |text: &str| {
             read_float("FLOAT.pow", &float(text))
@@ -7636,13 +7935,14 @@ mod tests {
         let format_point = OpenPoint::FLOAT_ARITH_MIXED_FORMATS;
         let unnamed = |result: &BuiltinResult| {
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(found),
-                    defined_at_defined_arguments: true,
-                    ..
-                }) if *found == format_point
-            )
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: Some(found),
+                                defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                ..
+                            }) if *found == format_point
+                        )
         };
         let mut both = vec![
             ParameterReading::of(point, NAN_PROPAGATES),
@@ -7831,9 +8131,37 @@ mod tests {
                 "{base} ^Float {exponent}"
             );
         }
-        // A negative base at an exponent no integer: unruled (t826 (5)), the declaration's
-        // reading (moved with a8's ruling of 2026-12-02 from `NotImplemented`).
-        assert_takes_the_declaration_reading("FLOAT.pow", "-4.0", "0.5");
+        // A negative base at an exponent no integer: unruled (t826 (5)), a silence, withheld
+        // (re-pinned, cause: KCore's ruling 2026-12-04; before, t468's `rest`).
+        assert_withheld_at_a_silence_at("FLOAT.pow", &["-4.0", "0.5"]);
+    }
+
+    /// The silences of `^Float` no entry gives a reading at (kk:t535-float-pow-exact (5),
+    /// kk:t826-float-pow-negative-base (5), kk:t845-float-pow-inexact (7)): a zero or negative
+    /// exponent, a zero base, a negative base at an exponent that is no integer, an infinite
+    /// operand. The hook is described, so each is withheld, nothing read or recorded, no stop
+    /// ([`assert_withheld_at_a_silence_at`]). Re-pinned (cause: KCore's ruling 2026-12-04):
+    /// before, kk:t468-rand-uuid-results's `rest`, recorded, and a strict stop. The contrast, an
+    /// inexact power, is a described point with a row
+    /// (`power_where_t535_states_nothing_takes_the_declaration_reading`).
+    #[test]
+    fn power_at_a_silence_is_withheld() {
+        for (base, exponent) in [
+            ("0.0", "2.0"),
+            ("-0.0", "2.0"),
+            ("2.0", "0.0"),
+            ("2.0", "-0.0"),
+            ("-2.0", "0.0"),
+            ("2.0", "-1.0"),
+            ("-2.0", "-1.0"),
+            ("-8.0", "0.5"),
+            ("-4.0", "0.5"),
+            ("Infinity", "2.0"),
+            ("-Infinity", "3.0"),
+            ("2.0", "Infinity"),
+        ] {
+            assert_withheld_at_a_silence_at("FLOAT.pow", &[base, exponent]);
+        }
     }
 
     /// Every case kk:t535-float-pow-exact and kk:t826-float-pow-negative-base leave open (their
@@ -7857,20 +8185,8 @@ mod tests {
     #[test]
     fn power_where_t535_states_nothing_takes_the_declaration_reading() {
         for (base, exponent) in [
-            ("0.0", "2.0"),
-            ("-0.0", "2.0"),
-            ("2.0", "0.0"),
-            ("2.0", "-0.0"),
-            ("-2.0", "0.0"),
-            ("2.0", "-1.0"),
-            ("-2.0", "-1.0"),
-            ("-8.0", "0.5"),
-            ("-4.0", "0.5"),
             ("-3.0", "34.0"),
             ("-2.0", "1024.0"),
-            ("Infinity", "2.0"),
-            ("-Infinity", "3.0"),
-            ("2.0", "Infinity"),
             ("2.0", "0.5"),
             ("8.0", "0.25"),
             ("3.0", "34.0"),
@@ -7935,13 +8251,14 @@ mod tests {
         );
         assert!(
             matches!(
-                result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: false,
-                    point: Some(found),
-                    ..
-                }) if found == point
-            ),
+                            result,
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                defined_at_defined_arguments: false,
+            at_a_silence: false,
+                                point: Some(found),
+                                ..
+                            }) if found == point
+                        ),
             "{hook}{operands:?}: {result:?}"
         );
         assert_eq!(
@@ -7949,6 +8266,36 @@ mod tests {
             Some(point),
             "{hook}{operands:?} strict"
         );
+    }
+
+    /// `hook` at `operands`, a described hook at a silence of its sentence that no entry gives a
+    /// reading at, is withheld ([`super::super::withheld_at_a_silence`]; KCore's ruling
+    /// 2026-12-04): no row is read or recorded in a default-mode run, a strict run does not stop,
+    /// and the application is left as written with its definedness unknown (the symbols are not
+    /// `total`) and no point named. The contrast, a declaration that is `total`, makes it
+    /// defined (`a_silence_asks_no_existence_basis`).
+    fn assert_withheld_at_a_silence_at(hook: &str, operands: &[&str]) {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        let arguments: Vec<Term> = operands.iter().map(|operand| float(operand)).collect();
+        let evaluation = || evaluate(hook, &arguments);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings) = in_mode(mode, evaluation)
+                .unwrap_or_else(|stop| panic!("{hook}{operands:?} stopped at {stop}"));
+            assert!(readings.is_empty(), "{hook}{operands:?}: {readings:?}");
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        defined: false,
+                        defined_at_defined_arguments: false,
+                        point: None,
+                        ..
+                    })
+                ),
+                "{hook}{operands:?}: {result:?}"
+            );
+        }
     }
 
     /// `^Float` reads its operands as the other binary hooks do: a symbolic operand is no
@@ -7975,9 +8322,9 @@ mod tests {
         ));
     }
 
-    /// kk:t145-float-arith-two-formats names `atan2Float`: `atan2Float(-1.0f, 1.0)`, unruled at
-    /// one format (kk:t532-float-atan2 (6)), is the point, read before the declaration's reading.
-    /// Moved (cause: a8's ruling 2026-12-02, two formats give a value only where one format has
+    /// kk:t145-float-arith-two-formats names `atan2Float`: `atan2Float(1.0f, 1.0)` is the point;
+    /// `atan2Float(-1.0f, 1.0)`, a silence at one format (kk:t532-float-atan2 (6)), is not
+    /// (below). Moved (cause: a8's ruling 2026-12-02, two formats give a value only where one format has
     /// one): `atan2Float(1.0f, 1.0)` was the point under some-value, defined at defined
     /// arguments; its one-format value rests on t532's irrational-angle and argument-order, which
     /// krust reads at no row, so nothing is claimed there now
@@ -7987,10 +8334,22 @@ mod tests {
     fn arctangent_at_two_formats_reads_float_arith_mixed_formats() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::ReadingMode;
-        assert_eq!(
+        // Re-pinned (cause: KCore's answer 1c, 2026-12-04): `atan2Float(-1.0f, 1.0)`, a silence
+        // at one format, is the same silence at two, the format's row not consumed, so a strict
+        // evaluation does not stop; it stopped at float-arith-mixed-formats. The contrast,
+        // differing in the one-format ruling alone: `atan2Float(1.0f, 1.0)`, two positive
+        // operands, reads the format's row first, and a strict evaluation stops there.
+        assert!(
             in_mode(ReadingMode::Strict, || evaluate(
                 "FLOAT.atan2",
                 &[float("-1.0f"), float("1.0")]
+            ))
+            .is_ok_and(|(_, readings)| readings.is_empty())
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(
+                "FLOAT.atan2",
+                &[float("1.0f"), float("1.0")]
             ))
             .err(),
             Some(OpenPoint::FLOAT_ARITH_MIXED_FORMATS)
@@ -8033,8 +8392,8 @@ mod tests {
     /// orders, reads no order; `atan2Float(0.0, 1.0)`, the zero the ordinate, a zero of 0 angle
     /// whose sign no sentence states, and `atan2Float(-0.0, 1.0)`, unruled
     /// (`arctangent_beside_a_zero_reads_the_order_and_the_zero_sign`); and
-    /// `atan2Float(-1.0, 1.0)` is unruled, the declaration's reading
-    /// (`arctangent_where_t532_rules_nothing_takes_the_declaration_reading`).
+    /// `atan2Float(-1.0, 1.0)` is unruled, a silence, withheld
+    /// (`arctangent_where_t532_rules_nothing_is_withheld`).
     #[test]
     fn arctangent_at_an_irrational_angle_reads_t532s_rows() {
         use crate::builtin::open_point_scopes::in_mode;
@@ -8109,21 +8468,19 @@ mod tests {
     /// left unevaluated, defined, no point of its own; `atan2Float(1.0, 0.0)` is pi/2, read at
     /// float-atan2-irrational-rounding too, the datum nearest pi/2 (moved by lane FLOATEVAL's
     /// evaluator: `ValueUncomputed`). The contrast where the zero's
-    /// sign is written negative, `atan2Float(-0.0, 1.0)`, is unruled: the declaration's reading,
-    /// kk:t468-rand-uuid-results' `rest`, definedness unknown. A strict run stops at each.
+    /// sign is written negative, `atan2Float(-0.0, 1.0)`, is unruled: a silence, withheld after
+    /// the zero's sign is read, definedness unknown. A strict run stops at each.
     #[test]
     fn arctangent_beside_a_zero_reads_the_order_and_the_zero_sign() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{
-            NEAREST_EVEN, ORDINATE_FIRST, ParameterReading, REST, ReadingMode, WRITTEN_SIGN,
+            NEAREST_EVEN, ORDINATE_FIRST, ParameterReading, ReadingMode, WRITTEN_SIGN,
         };
         let of = ParameterReading::of;
         let sign = of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
         let order = of(OpenPoint::ATAN2_ARGUMENT_ORDER, ORDINATE_FIRST);
         let rounding = OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING;
         let rounded = of(rounding, NEAREST_EVEN);
-        let declaration = OpenPoint::RANDOM_AND_UUID_RESULTS;
-        let unruled = of(declaration, REST);
         for (left, right, mut expected, halt) in [
             (
                 "0.0",
@@ -8138,7 +8495,14 @@ mod tests {
                 OpenPoint::ATAN2_ARGUMENT_ORDER,
             ),
             ("1.0", "0.0", vec![sign, order, rounded], rounding),
-            ("-0.0", "1.0", vec![sign, unruled], declaration),
+            // Re-pinned (cause: KCore's ruling 2026-12-04): a silence, withheld after the zero's
+            // sign alone; t468's `rest` was read after it.
+            (
+                "-0.0",
+                "1.0",
+                vec![sign],
+                OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+            ),
         ] {
             let arguments = [float(left), float(right)];
             let evaluation = || evaluate("FLOAT.atan2", &arguments);
@@ -8425,6 +8789,7 @@ mod tests {
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined: true,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
                 ..
             })
@@ -8497,9 +8862,9 @@ mod tests {
     /// - at 0.0p2x1 (1 a subnormal datum) and -0.0p1x3 (1 a normal one) a default-mode run
     ///   records `ieee-encoding` and leaves the application unevaluated, its value existing
     ///   (`ValueUncomputed`); a strict run stops at the row;
-    /// - at 0.0p1x1 (no datum 1), declared a function alone as here, a default-mode run records
-    ///   `ieee-encoding` and kk:t468-rand-uuid-results's `rest`, the application left with its
-    ///   definedness unknown; a strict run stops.
+    /// - at 0.0p1x1 (no datum 1) no reading of the row states a value: a silence, withheld,
+    ///   nothing read, no stop (re-pinned, cause: KCore's ruling 2026-12-04; it read the row and
+    ///   kk:t468-rand-uuid-results's `rest`).
     ///
     /// Contrasts: `sinFloat(0.0p2x1)` and `expFloat(1.0p2x1)`, differing only in the hook or
     /// in the operand being no zero token, stay the unsupported `NotImplemented`, reading
@@ -8509,9 +8874,8 @@ mod tests {
     #[test]
     fn exp_and_cos_at_a_zero_of_a_thin_format_read_its_finite_data() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{IEEE_ENCODING, ParameterReading, REST, ReadingMode};
+        use crate::open_point::{IEEE_ENCODING, ParameterReading, ReadingMode};
         let thin = OpenPoint::FLOAT_THIN_FORMAT_FINITE_DATA;
-        let declaration = OpenPoint::RANDOM_AND_UUID_RESULTS;
         for (hook, operand) in [
             ("FLOAT.exp", "0.0p2x1"),
             ("FLOAT.exp", "-0.0p1x3"),
@@ -8545,33 +8909,11 @@ mod tests {
                 "{hook}({operand}) strict"
             );
         }
+        // At p1x1 no reading of the thin row states a value (ieee-encoding holds no 1 there,
+        // rest no data): a silence, withheld, no row read. Re-pinned (cause: KCore's ruling
+        // 2026-12-04): before, the thin row and kk:t468-rand-uuid-results's `rest`.
         for hook in ["FLOAT.exp", "FLOAT.cos"] {
-            let arguments = [float("0.0p1x1")];
-            let evaluation = || evaluate(hook, &arguments);
-            let (result, readings) = in_mode(ReadingMode::Default, evaluation)
-                .unwrap_or_else(|stop| panic!("{hook}(0.0p1x1) stopped at {stop}"));
-            assert_eq!(readings.len(), 2, "{hook}(0.0p1x1): {readings:?}");
-            assert!(
-                readings.contains(&ParameterReading::of(thin, IEEE_ENCODING))
-                    && readings.contains(&ParameterReading::of(declaration, REST)),
-                "{hook}(0.0p1x1): {readings:?}"
-            );
-            assert!(
-                matches!(
-                    result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined_at_defined_arguments: false,
-                        point: Some(found),
-                        ..
-                    }) if found == declaration
-                ),
-                "{hook}(0.0p1x1): {result:?}"
-            );
-            assert_eq!(
-                in_mode(ReadingMode::Strict, evaluation).err(),
-                Some(declaration),
-                "{hook}(0.0p1x1) strict"
-            );
+            assert_withheld_at_a_silence_at(hook, &["0.0p1x1"]);
         }
         let not_implemented = |result: &BuiltinResult| {
             matches!(
@@ -8591,19 +8933,17 @@ mod tests {
     }
 
     /// kk:t725-float-exp-sin-cos-atan (5), (4a): at an infinity of every format, which is no real
-    /// number, no sentence of the four names a value, under both readings of t725's point: the
-    /// declaration's reading. Declared a function alone, as here, that is
-    /// kk:t468-rand-uuid-results's point, `rest` recorded by a default-mode run and stopped at by
-    /// a strict one (a `total` declaration, one Float none names, reading nothing, is pinned in
-    /// `hook_open_points.rs`). Moved (cause: lane FLOAT-STATED, t725 (5) applied): the
-    /// unsupported hook, reading nothing. The contrast differing only in the operand's value, a
-    /// finite nonzero one, reads the rounding row instead
-    /// (`exp_sin_cos_atan_at_a_finite_nonzero_operand_read_their_rounding_row`).
+    /// number, no sentence of the four names a value, under both readings of t725's point: a
+    /// silence of described hooks, withheld, nothing read or recorded, no stop
+    /// ([`assert_withheld_at_a_silence_at`]). Re-pinned (cause: KCore's ruling 2026-12-04):
+    /// before, kk:t468-rand-uuid-results's `rest`, recorded, and a strict stop. The contrast
+    /// differing only in the operand's value, a finite nonzero one, reads the rounding row
+    /// instead (`exp_sin_cos_atan_at_a_finite_nonzero_operand_read_their_rounding_row`).
     #[test]
-    fn exp_sin_cos_atan_at_an_infinity_take_the_declaration_reading() {
+    fn exp_sin_cos_atan_at_an_infinity_are_withheld() {
         for hook in ["FLOAT.exp", "FLOAT.sin", "FLOAT.cos", "FLOAT.atan"] {
             for operand in ["Infinity", "-Infinity", "Infinityf", "-Infinityp113x15"] {
-                assert_takes_the_declaration_reading_at(hook, &[operand]);
+                assert_withheld_at_a_silence_at(hook, &[operand]);
             }
         }
     }
@@ -8614,8 +8954,7 @@ mod tests {
     ///
     /// - 0 (t531 (3), t824 (3)): a zero of binary64 whose sign the text does not state, reading
     ///   nothing in either mode;
-    /// - no real value (t531 (4), t824 (5), t820): the declaration's reading, here `rest` of
-    ///   kk:t468-rand-uuid-results (the symbols are not `total`);
+    /// - no real value (t531 (4), t824 (5), t820): a silence, withheld, nothing read;
     /// - an irrational value (t824 (4), t531 (4)): row float-transcendental-rounding, decided
     ///   `nearest-even`, recorded by a default-mode run, the application the datum of binary64
     ///   nearest the value as the domain's correctly rounded evaluator gives it (its values are
@@ -8626,8 +8965,8 @@ mod tests {
     /// Contrasts differing only in the operand's format, reading nothing in either mode and
     /// staying the unsupported hook: finite binary32 and p113x15 operands, which every entry of
     /// the four leaves unruled (t531 (6), t824 (9), t820 (7)). The infinities, which those
-    /// paragraphs also leave unruled, take the declaration's reading
-    /// (`log_tan_asin_acos_at_an_infinity_take_the_declaration_reading`). Moved (cause: lane
+    /// paragraphs also leave unruled, are withheld as silences
+    /// (`log_tan_asin_acos_at_an_infinity_are_withheld`). Moved (cause: lane
     /// FLOAT-STATED, t824 and t531 applied): every operand but a NaN was the unsupported hook.
     #[test]
     fn log_tan_asin_acos_take_what_t531_t824_and_t820_state() {
@@ -8651,7 +8990,8 @@ mod tests {
             ("FLOAT.acos", "1.5"),
             ("FLOAT.acos", "-2.0"),
         ] {
-            assert_takes_the_declaration_reading_at(hook, &[operand]);
+            // Re-pinned (cause: KCore's ruling 2026-12-04): a silence, withheld; before, t468.
+            assert_withheld_at_a_silence_at(hook, &[operand]);
         }
         let point = OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING;
         for (hook, operand) in [
@@ -8707,28 +9047,26 @@ mod tests {
     /// evaluator reads: each sentence names a function of a real value
     /// (kk:t531-float-log-tan-asin-acos (2)), an infinity is none (domains.md:1541), and no
     /// sentence reads the infinities as extended reals (kk:t820-float-log-zero (3)), so no
-    /// sentence names a value and the declaration's reading holds (a8's ruling, 2026-12-02): the
-    /// symbols are function and not total, kk:t468-rand-uuid-results's point (through
-    /// kk:t405-hook-attribute (14)), `rest` recorded by a default-mode run and stopped at by a
-    /// strict one. The contrast differing only in the operand's value, a finite one of the same
+    /// sentence names a value: a silence of described hooks, withheld, nothing read or recorded,
+    /// no stop. Re-pinned (cause: KCore's ruling 2026-12-04): before, kk:t468-rand-uuid-results's
+    /// `rest`. The contrast differing only in the operand's value, a finite one of the same
     /// formats, is pinned in `log_tan_asin_acos_take_what_t531_t824_and_t820_state` (the rounding
-    /// row at binary64, the unsupported hook reading nothing at binary32 and p113x15). Moved
-    /// (cause: lane FLOATFWD, a8's ruling applied): the unsupported hook, reading nothing.
+    /// row at binary64, the unsupported hook reading nothing at binary32 and p113x15).
     #[test]
-    fn log_tan_asin_acos_at_an_infinity_take_the_declaration_reading() {
+    fn log_tan_asin_acos_at_an_infinity_are_withheld() {
         for hook in ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"] {
             for operand in ["Infinity", "-Infinity", "Infinityf", "-Infinityp113x15"] {
-                assert_takes_the_declaration_reading_at(hook, &[operand]);
+                assert_withheld_at_a_silence_at(hook, &[operand]);
             }
         }
     }
 
     /// `atan2Float` at one format where kk:t532-float-atan2 rules nothing, an infinite operand, a
-    /// negative one ((6)) and the origin ((3)), takes the declaration's reading, the symbol being
-    /// function and not total (domains.md:1621). Moved (cause: a8's ruling, 2026-12-02): the
-    /// backend answered `NotImplemented` there, reading nothing.
+    /// negative one ((6)) and the origin ((3)), is a silence of the described hook: withheld,
+    /// nothing read or recorded, no stop. Re-pinned (cause: KCore's ruling 2026-12-04): before,
+    /// kk:t468-rand-uuid-results's `rest`, recorded, and a strict stop.
     #[test]
-    fn arctangent_where_t532_rules_nothing_takes_the_declaration_reading() {
+    fn arctangent_where_t532_rules_nothing_is_withheld() {
         for (left, right) in [
             ("Infinity", "1.0"),
             ("1.0", "-Infinity"),
@@ -8739,7 +9077,7 @@ mod tests {
             ("Infinityf", "1.0f"),
             ("-1.0p113x15", "1.0p113x15"),
         ] {
-            assert_takes_the_declaration_reading("FLOAT.atan2", left, right);
+            assert_withheld_at_a_silence_at("FLOAT.atan2", &[left, right]);
         }
     }
 
@@ -9000,6 +9338,7 @@ mod tests {
                     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         defined: false,
                         defined_at_defined_arguments: true,
+                        at_a_silence: false,
                         point: Some(at),
                         ..
                     }),
@@ -9139,17 +9478,18 @@ mod tests {
         });
         assert!(
             matches!(
-                &maximum,
-                Ok((
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                        defined_at_defined_arguments: true,
-                        point: Some(point),
-                        ..
-                    }),
-                    readings,
-                )) if *point == thin
-                    && *readings == [ParameterReading::of(thin, IEEE_ENCODING)]
-            ),
+                            &maximum,
+                            Ok((
+                                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                    defined_at_defined_arguments: true,
+            at_a_silence: false,
+                                    point: Some(point),
+                                    ..
+                                }),
+                                readings,
+                            )) if *point == thin
+                                && *readings == [ParameterReading::of(thin, IEEE_ENCODING)]
+                        ),
             "maxValueFloat(1, 1) default: {maximum:?}"
         );
         assert_eq!(
@@ -9330,7 +9670,10 @@ mod tests {
             ("FLOAT.sign", &["-0.0f"], sign(true)),
             ("FLOAT.sign", &["-0.0p113x15"], sign(true)),
             ("FLOAT.mul", &["0.0", "2.0"], canonical("0.0")),
-            ("FLOAT.floor", &["-0.0"], canonical("-0.0")),
+            // Moved: was `floorFloat(-0.0)`, -0.0 under `written-sign`; a zero result of the
+            // integral roundings is now a zero of unstated sign whichever zero the token names
+            // (kk:t247-float-round-integral (4)), reading nothing (`unary`).
+            ("FLOAT.mul", &["-0.0", "2.0"], canonical("-0.0")),
             // `1.0e-400` is no zero token and names the positive zero (AM-8); `0.0` beside it
             // is one datum under `written-sign`, and under `rest` may be the other zero, of
             // which pair kk:t814-float-max-min-zero (4) names neither.
@@ -9703,9 +10046,9 @@ mod tests {
                 "{tie}"
             );
         }
-        // Outside the domain: another value of the format.
-        let (own, other) = floats("FLOAT.root", &[float("-4.0"), int(2)]);
-        assert!(own.is_nan() && other.as_f64() == 0.0);
+        // Outside the domain: another value of the format. (Moved: `rootFloat(-4.0, 2)` gave a
+        // NaN, another value under the seed; kk:t819-float-root-off-domain (4) states none, so it
+        // is the declaration reading now, `root`, and no class.)
         let (own, other) = floats("FLOAT.root", &[float("-0.0"), int(2)]);
         assert!(own.as_f64() == 0.0 && other.is_nan());
         // A seed chooses no value of `rootFloat(0.0, 2)`, +0.0 by the description, and does not
@@ -9757,9 +10100,8 @@ mod tests {
             ("FLOAT.root", vec![float("0.0"), int(3)]),
             ("FLOAT.root", vec![float("-0.0"), int(3)]),
             ("FLOAT.root", vec![float("0.0f"), int(2)]),
-            ("FLOAT.root", vec![float("NaN"), int(2)]),
-            ("FLOAT.root", vec![float("Infinity"), int(2)]),
-            ("FLOAT.root", vec![float("-Infinity"), int(3)]),
+            // Moved: a NaN and an infinite operand are given no value now (kk:t522-float-root
+            // (6), `root`), so they are no determined value here.
             ("FLOAT.root", vec![float("-8.0"), int(3)]),
             ("FLOAT.root", vec![float("-3.0f"), int(3)]),
         ] {
@@ -9775,12 +10117,13 @@ mod tests {
     /// `inexact_conversions_read_float_inexact_conversion`); an inexact root correctly
     /// rounded (AM-4); AM-5, `Int2Float` of 0 is `+0`; AM-6, `floorFloat`, `ceilFloat` and
     /// `truncFloat` are roundToIntegral in their direction (at a NaN, the declaration reading), an infinity to itself,
-    /// a zero result with the argument's sign. Moved: `value` evaluated in no scope, which now
+    /// a zero result a zero of unstated sign (kk:t247-float-round-integral (4), narrowing AM-6).
+    /// Moved: `value` evaluated in no scope, which now
     /// withholds an inexact conversion; it evaluates in a default-mode run.
     #[test]
     fn the_amended_conversions_roots_and_integral_roundings_are_ieee_754s() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, WRITTEN_SIGN};
+        use crate::open_point::{OpenPoint, ReadingMode};
         let value = |hook: &str, arguments: &[Term]| match in_mode(ReadingMode::Default, || {
             evaluate(hook, arguments)
         })
@@ -9864,36 +10207,13 @@ mod tests {
             // Moved: at a NaN the three gave a NaN, AM-6's IEEE value, which no sentence states;
             // they take the declaration reading now (`unary`).
             assert!(!unary(hook, "1.5").is_nan(), "{hook}");
-            // A zero result with the argument's sign rests on which zero the token `-0.0`
-            // names: a default-mode run takes `written-sign` and gives -0, and work in no
-            // scope leaves the application unevaluated (float-zero-literal-sign).
-            let (zero, readings) =
-                in_mode(ReadingMode::Default, || evaluate(hook, &[float("-0.0")]))
-                    .expect("a default-mode run takes a reading");
-            let BuiltinResult::Value(zero) = zero else {
-                panic!("{hook}(-0.0) has a value: {zero:?}");
-            };
-            assert_eq!(bits64(computed(&zero)), (-0.0_f64).to_bits(), "{hook}");
-            assert_eq!(
-                readings,
-                [ParameterReading::of(
-                    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
-                    WRITTEN_SIGN
-                )],
-                "{hook}"
-            );
-            assert!(
-                matches!(
-                    evaluate(hook, &[float("-0.0")]),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::Unspecified {
-                            point: Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
-                            ..
-                        }
-                    ))
-                ),
-                "{hook}(-0.0) in no scope"
-            );
+            // Moved: at a zero the three gave the zero of the argument's sign, -0 at `-0.0` in a
+            // default-mode run reading float-zero-literal-sign (AM-6). kk:t247-float-round-integral
+            // (4) states the value 0 there and names neither zero, whichever zero the token
+            // names: a zero of unstated sign, reading nothing, in both modes (`unary`).
+            for zero in ["-0.0", "0.0", "-0.0f", "0.0p11x4"] {
+                assert_reads_nothing(hook, zero, a_zero_of_unstated_sign);
+            }
         }
         for hook in ["FLOAT.ceil", "FLOAT.trunc"] {
             assert_eq!(
@@ -9921,12 +10241,42 @@ mod tests {
                 || evaluate("FLOAT.floor", &[float(token)]),
             );
         }
-        assert_eq!(bits64(unary("FLOAT.floor", "0.5")), 0.0_f64.to_bits());
         assert_eq!(bits64(unary("FLOAT.floor", "-0.5")), (-1.0_f64).to_bits());
-        assert_eq!(bits64(unary("FLOAT.ceil", "-0.5")), (-0.0_f64).to_bits());
         assert_eq!(bits64(unary("FLOAT.ceil", "0.5")), 1.0_f64.to_bits());
-        assert_eq!(bits64(unary("FLOAT.trunc", "-0.7")), (-0.0_f64).to_bits());
-        assert_eq!(bits32(unary("FLOAT.trunc", "0.7f")), 0.0_f32.to_bits());
+        // Moved: a non-integer whose integer is 0 gave the zero of its sign (AM-6), `+0.0` at
+        // `floorFloat(0.5)` and `truncFloat(0.7f)`, `-0.0` at `ceilFloat(-0.5)` and
+        // `truncFloat(-0.7)`. kk:t247-float-round-integral states the value 0 and names neither
+        // zero: a zero of unstated sign, reading nothing, in both modes. The contrast whose
+        // integer is not 0, `floorFloat(-0.5)` and `ceilFloat(0.5)` above, is the datum.
+        for (hook, operand) in [
+            ("FLOAT.floor", "0.5"),
+            ("FLOAT.floor", "0.5p11x5"),
+            ("FLOAT.ceil", "-0.5"),
+            ("FLOAT.ceil", "-0.5f"),
+            ("FLOAT.trunc", "-0.7"),
+            ("FLOAT.trunc", "0.7f"),
+        ] {
+            assert_reads_nothing(hook, operand, a_zero_of_unstated_sign);
+        }
+        // Its value is 0, so it equals both zeros and is below 1.0, reading nothing ([`SomeZero`]).
+        let half_floor = float_application("FLOAT.floor", vec![float("0.5")]);
+        for (hook, other, holds) in [
+            ("FLOAT.eq", "0.0", true),
+            ("FLOAT.eq", "-0.0", true),
+            ("FLOAT.lt", "1.0", true),
+            ("FLOAT.lt", "0.0", false),
+        ] {
+            let (result, readings) = in_mode(ReadingMode::Strict, || {
+                evaluate(hook, &[half_floor.clone(), float(other)])
+            })
+            .unwrap_or_else(|stop| panic!("{hook}(floorFloat(0.5), {other}) stopped at {stop}"));
+            assert_eq!(readings, [], "{hook}(floorFloat(0.5), {other})");
+            assert_eq!(
+                result,
+                BuiltinResult::Value(bool_term(holds)),
+                "{hook}(floorFloat(0.5), {other})"
+            );
+        }
     }
 
     /// kk:t142-float-inexact-rounding: an `Int2Float` or `roundFloat` whose input is no datum of
@@ -10084,13 +10434,10 @@ mod tests {
     ///   one of the two data, unnamed, so unevaluated, defined, resting on no point. (Moved:
     ///   class float-destination, k-rust's binary64 operand in an execution.)
     /// - A NaN or an infinite operand, two included, which t523 (5) and t821 (7) leave unruled:
-    ///   the declaration reading ([`max_min_unruled`], `super::declaration_reading`), at one
-    ///   format as at two (an infinity re-pinned, a8's ruling (3), 2026-12-02): under no
-    ///   declaration kk:t468-rand-uuid-results's `rest`, recorded by a default-mode run, a stop
-    ///   in a strict one. (Re-pinned at the FLOATMERGE-6 merge: main's two-format reading named
-    ///   no point here; the branch's declaration reading reaches a NaN before the formats are
-    ///   compared.) The contrast for the cause: one format reads the same point at a NaN
-    ///   (`maxFloat(1.0f, NaNf)`), so the NaN, not the second format, is what is read.
+    ///   a silence of the described hooks, withheld ([`max_min_unruled`],
+    ///   `super::withheld_at_a_silence`), at one format as at two. The contrast for the cause: one
+    ///   format is withheld the same way at a NaN (`maxFloat(1.0f, NaNf)`), so the NaN, not the
+    ///   second format, is what withholds.
     #[test]
     fn min_and_max_over_two_formats_give_the_selected_operand_and_leave_the_rest_unevaluated() {
         let result = |hook: &str, left: &str, right: &str| {
@@ -10159,16 +10506,12 @@ mod tests {
                 unevaluated(hook, left, right, true);
             }
         }
-        // A NaN or an infinity, at two formats and, the contrast, at one: the declaration
-        // reading, t468's point. The infinities re-pinned (cause: a8's ruling (3), 2026-12-02,
-        // one format first: no catalogue entry states min or max at an infinity, t523 (5), t814
-        // (7), t821 (7)): at two formats they were left unevaluated reading nothing, at one
-        // format IEEE 754's value (`maxFloat(Infinity, 1.0)` was `Infinity`); one term twice
+        // A NaN or an infinity, at two formats and, the contrast, at one: a silence of the
+        // described hooks (no catalogue entry states min or max there, t523 (5), t814 (7), t821
+        // (7)), withheld, nothing read, no stop. Re-pinned (cause: KCore's ruling 2026-12-04):
+        // before, t468's `rest`, recorded, and a strict stop. One term twice
         // (`maxFloat(Infinity, Infinity)`) too, t523 (2)'s one datum twice being said of finite
         // floats.
-        use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::ReadingMode;
-        let point = OpenPoint::RANDOM_AND_UUID_RESULTS;
         for (hook, left, right) in [
             ("FLOAT.max", "NaNf", "1.0"),
             ("FLOAT.min", "1.0f", "NaN"),
@@ -10185,39 +10528,22 @@ mod tests {
             ("FLOAT.min", "-Infinityf", "-Infinityf"),
             ("FLOAT.max", "Infinityp20x4", "1.0p20x4"),
         ] {
-            let arguments = [float(left), float(right)];
-            match in_mode(ReadingMode::Default, || evaluate(hook, &arguments)) {
-                Ok((_, readings)) => assert!(
-                    readings
-                        .iter()
-                        .any(|reading| reading.parameter == point.parameter_name()),
-                    "{hook}({left}, {right}): {readings:?}"
-                ),
-                other => panic!("{hook}({left}, {right}) default: {other:?}"),
-            }
-            assert_eq!(
-                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)),
-                Err(point),
-                "{hook}({left}, {right}) strict"
-            );
+            assert_withheld_at_a_silence_at(hook, &[left, right]);
         }
     }
 
-    /// The declaration reading asks the declaration's existence bases first
-    /// (`super::declared_existence`, a8's ruling 2026-12-02, one helper with `MINT`'s): where the
-    /// one value rests on `functional{}()` alone, a strict run not granted
-    /// kk:t397-functional-attribute-alone's `functional-axiom` stops at t397's point and asks
-    /// nothing of kk:t468-rand-uuid-results, as `MINT` at a sort that names no width does
-    /// (`a_functional_attribute_alone_is_read_only_where_the_machine_integer_answer_depends_on_it`).
-    /// Re-pinned (cause: that ruling): the `FLOAT` declaration reading stopped at t468's point
-    /// there, t397's stop recorded first. Contrasts differing in the cause alone: a totality
-    /// stated `false` stops at t468's point, and one stated `true` leaves the application
-    /// unevaluated, defined, reading nothing.
+    /// A silence of a described hook (`maxFloat(NaN, 1.0)`, kk:t523-float-max-min (5)) asks no
+    /// existence basis of the declaration and reads no row (`super::withheld_at_a_silence`;
+    /// KCore's ruling 2026-12-04): where the one value rests on `functional{}()` alone a strict
+    /// run does not stop, kk:t397-functional-attribute-alone unread, and the definedness is
+    /// unknown; a totality stated `false` leaves it unknown too, and one stated `true` makes the
+    /// application defined, the contrast differing in the cause alone. Re-pinned (cause: that
+    /// ruling): the declaration reading stopped at t397's point, and at
+    /// kk:t468-rand-uuid-results's under `false`.
     #[test]
-    fn the_declaration_reading_asks_the_existence_bases_first() {
+    fn a_silence_asks_no_existence_basis() {
         use crate::builtin::{Application, Totality};
         use crate::open_point::{ReadingMode, ReadingScope};
-        use crate::stop::Unwind;
         let arguments = [float("NaN"), float("1.0")];
         let run = |total: Totality| {
             let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -10227,26 +10553,27 @@ mod tests {
             };
             (result, scope.opened())
         };
-        let stopped_at = |result: &HookResult<BuiltinResult>| match result {
-            Err(Unwind::Fail(error)) => match &**error {
-                BuiltinError::OpenPoint { points, .. } => Some(*points),
-                _ => None,
-            },
-            _ => None,
-        };
-        let (result, opened) = run(Totality::RestsOnFunctionalAttribute);
-        assert_eq!(
-            stopped_at(&result),
-            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()),
-            "{result:?}"
-        );
-        assert_eq!(opened, Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into()));
-        let (result, _) = run(Totality::Stated(false));
-        assert_eq!(
-            stopped_at(&result),
-            Some(OpenPoint::RANDOM_AND_UUID_RESULTS.into()),
-            "{result:?}"
-        );
+        for total in [
+            Totality::RestsOnFunctionalAttribute,
+            Totality::Stated(false),
+        ] {
+            let (result, opened) = run(total);
+            assert!(
+                matches!(
+                    result,
+                    Ok(BuiltinResult::Unsupported(
+                        UnsupportedHookReason::Unspecified {
+                            defined: false,
+                            defined_at_defined_arguments: false,
+                            point: None,
+                            ..
+                        }
+                    ))
+                ),
+                "{result:?}"
+            );
+            assert_eq!(opened, None);
+        }
         let (result, opened) = run(Totality::Stated(true));
         assert!(
             matches!(
@@ -10254,6 +10581,8 @@ mod tests {
                 Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::Unspecified {
                         defined_at_defined_arguments: true,
+                        // A held final (main's f9c85d2029, kk:t841's withholding).
+                        at_a_silence: true,
                         point: None,
                         ..
                     }
@@ -10262,6 +10591,36 @@ mod tests {
             "{result:?}"
         );
         assert_eq!(opened, None);
+    }
+
+    /// `precisionFloat` and `exponentBitsFloat` at a NaN literal are stated: kk:t726-float-
+    /// precision-exponent-bits (4) leaves the NaN tokens' format to the literal-forms entry, and
+    /// kk:t90-float-literal-forms (3), in what it states under every reading, gives it: `NaN`
+    /// with a suffix names a value of the suffix's format, every NaN literal of a format one
+    /// element of that format. So t726 (1)'s fields are 53 at `NaN`, 24 at `NaNf` and 5 bits of
+    /// exponent at `NaNp10x5`, in every mode, nothing read or recorded (FLOATROWS-3 item 2: not
+    /// kk:t296-total-silent-hook's unnamed value).
+    #[test]
+    fn the_format_fields_of_a_nan_literal_are_its_suffixs() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        for (hook, operand, field) in [
+            ("FLOAT.precision", "NaN", 53),
+            ("FLOAT.precision", "NaNf", 24),
+            ("FLOAT.exponentBits", "NaNp10x5", 5),
+        ] {
+            let arguments = [float(operand)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((
+                        BuiltinResult::Value(int_term(BigInt::from(field))),
+                        Vec::new()
+                    )),
+                    "{hook}({operand}) {mode:?}"
+                );
+            }
+        }
     }
 
     /// The two-format declaration reading of `^Float` (`declaration_reading_at_two_formats`)
@@ -10324,6 +10683,7 @@ mod tests {
                         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                             defined: true,
                             defined_at_defined_arguments: true,
+                            at_a_silence: false,
                             point: None,
                             ..
                         }),
@@ -10418,13 +10778,14 @@ mod tests {
             if nan_datum(&arguments[0]) {
                 assert!(
                     matches!(
-                        &result,
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            defined_at_defined_arguments: true,
-                            point: Some(at),
-                            ..
-                        }) if *at == OpenPoint::FLOAT_ABS_NAN
-                    ),
+                                            &result,
+                                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                                defined_at_defined_arguments: true,
+                    at_a_silence: false,
+                                                point: Some(at),
+                                                ..
+                                            }) if *at == OpenPoint::FLOAT_ABS_NAN
+                                        ),
                     "{arguments:?}: {result:?}"
                 );
             } else {
@@ -10467,6 +10828,100 @@ mod tests {
             evaluate("FLOAT.add", &[float("1.5p20x8"), float("1.5p20x8")]),
             Ok(datum("3.0p20x8"))
         );
+    }
+
+    /// `rootFloat(F, N)` at a finite nonzero `F` and `N >= 1` where the real root exists
+    /// (kk:t522-float-root (3), kk:t819-float-root-off-domain (3)). Where the root is a datum it is
+    /// that datum in both modes, nothing recorded: `rootFloat(-8.0, 3)` is -2.0. Where it is no
+    /// datum, the point of kk:t843-float-root-inexact, row float-root-inexact-rounding: a
+    /// default-mode run takes `nearest-even`, the datum nearest the root, and records it; a strict
+    /// run stops there. `rootFloat(2.0, 2)` (and `sqrtFloat(2.0)`, that application by
+    /// domains.md:1671) differs from `rootFloat(4.0, 2)` only in the root being no datum. A
+    /// negative operand at an even `N` (`sqrtFloat(-4.0)`) and `N <= 0` are given no value, not a
+    /// NaN (t819 (4), (6)): the declaration's reading, read exactly as at a NaN operand, where no
+    /// sentence states a value either.
+    #[test]
+    fn an_inexact_root_reads_its_rounding_row_and_an_exact_root_nothing() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{NEAREST_EVEN, ParameterReading, ReadingMode};
+        let int = |value: i64| int_term(BigInt::from(value));
+        let root = |radicand: &str, degree: i64| {
+            let arguments = [float(radicand), int(degree)];
+            move || evaluate("FLOAT.root", &arguments)
+        };
+        let value = |value: KFloat| BuiltinResult::Value(float_term(value));
+        let rounded = ParameterReading::of(OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING, NEAREST_EVEN);
+        for (radicand, degree, nearest) in [
+            ("2.0", 2, KFloat::Binary64(2.0_f64.sqrt())),
+            ("-2.0", 3, KFloat::Binary64(-1.2599210498948732)),
+            // cbrt(2) = 1.25992104989...: between the binary32 neighbours 1.25992095 and
+            // 1.25992107, nearer the second.
+            ("2.0f", 3, KFloat::Binary32(1.2599210498948732_f64 as f32)),
+        ] {
+            assert_eq!(
+                in_mode(ReadingMode::Default, root(radicand, degree)),
+                Ok((value(nearest), vec![rounded])),
+                "rootFloat({radicand}, {degree})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, root(radicand, degree)),
+                Err(OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING),
+                "rootFloat({radicand}, {degree})"
+            );
+        }
+        for (radicand, degree, exact) in [
+            ("-8.0", 3, KFloat::Binary64(-2.0)),
+            ("4.0", 2, KFloat::Binary64(2.0)),
+            ("0.25", 2, KFloat::Binary64(0.5)),
+            ("-32.0f", 5, KFloat::Binary32(-2.0)),
+            ("7.0", 1, KFloat::Binary64(7.0)),
+            ("1.0", 1000, KFloat::Binary64(1.0)),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, root(radicand, degree)),
+                    Ok((value(exact), vec![])),
+                    "rootFloat({radicand}, {degree}) {mode:?}"
+                );
+            }
+        }
+        // Off the domain (kk:t819-float-root-off-domain (4), (6)), and N <= 0 or an even N at
+        // -Infinity at the special operands (kk:t844-float-root-special-operands (3), (6)): a
+        // silence no row reads, withheld in both modes, no value, nothing recorded, no stop.
+        // The contrast `rootFloat(-2.0, 3)` above differs from `rootFloat(-2.0, 2)` only in the
+        // degree's parity, and reads its rounding row (a strict run stops there).
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            for (radicand, degree) in [
+                ("-2.0", 2),
+                ("-4.0", 2),
+                ("-2.0f", 4),
+                ("-2.0p11x5", 2),
+                ("-Infinityp11x5", 4),
+                ("-Infinity", 2),
+                ("2.0", 0),
+                ("2.0", -1),
+                ("0.0", 0),
+                ("NaN", 0),
+                ("Infinity", 0),
+                ("-Infinity", -2),
+            ] {
+                let outcome = in_mode(mode, root(radicand, degree));
+                assert!(
+                    matches!(
+                        outcome,
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: None,
+                                defined: false,
+                                ..
+                            }),
+                            ref readings,
+                        )) if readings.is_empty()
+                    ),
+                    "rootFloat({radicand}, {degree}) {mode:?}: {outcome:?}"
+                );
+            }
+        }
     }
 
     /// `+Float`, `-Float`, `*Float` and `/Float` at one format other than binary32 and binary64:
@@ -10653,7 +11108,8 @@ mod tests {
 
     /// `floorFloat`, `ceilFloat` and `truncFloat` at a format other than binary32 and binary64:
     /// IEEE 754's roundToIntegral in each direction (`docs/amendments.md`, AM-6), an integer
-    /// result of value 0 the zero of the operand's sign, read at the same points as at binary64.
+    /// result of value 0 a zero of unstated sign (kk:t247-float-round-integral (4)), read at the
+    /// same points as at binary64.
     /// Where the integer lies past the format's finite range (`ceilFloat(3.5p11x2)` names 4, above
     /// `p11x2`'s largest value 2047/512, its `emax` being 1), the operations round it into the
     /// format (domains.md:1655-1658), kk:t537-rat2float-nearest's point `above-range`: a strict
@@ -10670,8 +11126,6 @@ mod tests {
             ("FLOAT.ceil", "2.5p3x4", "3.0p3x4"),
             ("FLOAT.trunc", "-2.5p3x4", "-2.0p3x4"),
             ("FLOAT.floor", "-0.25p3x4", "-1.0p3x4"),
-            ("FLOAT.ceil", "-0.25p3x4", "-0.0p3x4"),
-            ("FLOAT.trunc", "0.75p11x5", "0.0p11x5"),
             ("FLOAT.floor", "1000.5p11x5", "1000.0p11x5"),
             ("FLOAT.ceil", "1.0p11x5", "1.0p11x5"),
             ("FLOAT.ceil", "Infinityp3x4", "Infinityp3x4"),
@@ -10691,6 +11145,16 @@ mod tests {
                 );
             }
         }
+        // Moved: `ceilFloat(-0.25p3x4)` and `truncFloat(0.75p11x5)` gave -0.0p3x4 and 0.0p11x5,
+        // the zero of the operand's sign (AM-6). kk:t247-float-round-integral (4) states the
+        // value 0 and names neither zero: a zero of unstated sign, reading nothing in either mode.
+        for (hook, operand) in [
+            ("FLOAT.ceil", "-0.25p3x4"),
+            ("FLOAT.trunc", "0.75p11x5"),
+            ("FLOAT.floor", "0.0p3x4"),
+        ] {
+            assert_reads_nothing(hook, operand, a_zero_of_unstated_sign);
+        }
         for (hook, operand, expected) in [
             ("FLOAT.ceil", "3.5p11x2", "Infinityp11x2"),
             ("FLOAT.floor", "-3.5p11x2", "-Infinityp11x2"),
@@ -10702,24 +11166,16 @@ mod tests {
                 || evaluate(hook, &[float(operand)]),
             );
         }
-        for (hook, operand, own) in [
-            (
-                "FLOAT.floor",
-                "Infinityp3x4",
-                OpenPoint::FLOAT_FLOOR_INFINITY,
-            ),
-            ("FLOAT.floor", "0.0p3x4", OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
-        ] {
-            let arguments = [float(operand)];
-            assert_eq!(
-                in_mode(ReadingMode::Strict, || evaluate(hook, &arguments)),
-                Err(own),
-                "{hook}({operand})"
-            );
-            let (result, _) = in_mode(ReadingMode::Default, || evaluate(hook, &arguments))
-                .unwrap_or_else(|stop| panic!("{hook}({operand}) stopped at {stop}"));
-            assert_eq!(result, datum(operand), "{hook}({operand})");
-        }
+        // Moved: `floorFloat(0.0p3x4)` read float-zero-literal-sign here; its zero result is a
+        // zero of unstated sign now, reading nothing (with the zeros above).
+        let arguments = [float("Infinityp3x4")];
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate("FLOAT.floor", &arguments)),
+            Err(OpenPoint::FLOAT_FLOOR_INFINITY),
+        );
+        let (result, _) = in_mode(ReadingMode::Default, || evaluate("FLOAT.floor", &arguments))
+            .unwrap_or_else(|stop| panic!("floorFloat(Infinityp3x4) stopped at {stop}"));
+        assert_eq!(result, datum("Infinityp3x4"));
     }
 
     /// The exact path computes IEEE 754's operations: at binary32 and binary64, where the

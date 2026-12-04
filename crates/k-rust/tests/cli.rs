@@ -371,6 +371,53 @@ fn kore_exec_zero_query_run_accepts_an_inconsistent_smt_prelude() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A no-model message names the attribute the contradicted claim rests on: at `log2(0)`, hooked
+/// `INT.log2`, whose hook gives it no value, the claim of a symbol written `functional{}()`
+/// alone is that attribute's (under kk:t397-functional-attribute-alone's default reading
+/// `functional-axiom`), and the message names `functional`; the same text with `total{}()`
+/// instead names `total`.
+#[test]
+fn kore_exec_no_model_names_the_attribute_the_claim_rests_on() {
+    for attribute in ["functional", "total"] {
+        let (root, definition) = fixture();
+        fs::write(
+            &definition,
+            format!(
+                "[]\nmodule MAIN\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n  hooked-symbol Lbllog2{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), {attribute}{{}}(), hook{{}}(\"INT.log2\")]\nendmodule []\n"
+            ),
+        )
+        .unwrap();
+        let initial = root.join("initial.kore");
+        fs::write(&initial, "Lblk{}(Lbllog2{}(\\dv{SortInt{}}(\"0\")))\n").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kore-exec",
+                definition.to_str().unwrap(),
+                "--module",
+                "MAIN",
+                "--pattern",
+                initial.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{attribute}: {output:?}"
+        );
+        // The message names the fact stating the one value (`one_value_fact`, NOMODELIDS), in
+        // its opening and against the hook: `functional` with the reading it is read under,
+        // `total` bare.
+        let fact = format!("the `{attribute}` attribute");
+        assert!(
+            stderr.contains(&fact) && stderr.contains(&format!("undefined, against {fact}")),
+            "{attribute}: {stderr}"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
 #[test]
 fn kore_exec_stops_after_a_prelude_failure_before_an_unbounded_sibling() {
     let (root, definition) = fixture();
@@ -13044,21 +13091,14 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations make the
-    // overload families unclean under OVLCLEAN's first criterion, so the search stops at
-    // overload-uncovered-arguments in the start state and is incomplete, a sound precision
-    // loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean; the item restores the
-    // two decided results (S = "1\n" and S = "2\n") checked below.
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
+    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
+    // exact-domain axiom, leave the overload families clean.
     assert!(
-        !output.status.success()
-            && stderr.contains("search was incomplete")
-            && stderr.contains("open(overload-uncovered-arguments)"),
-        "{stderr}"
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
-    if std::hint::black_box(true) {
-        return;
-    }
 
     let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
     let disjuncts = match &mut result {
@@ -13112,12 +13152,10 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` make every overload family of this text unclean under OVLCLEAN's
-    // first criterion, so the step stops at overload-uncovered-arguments and no value is given,
-    // a sound precision loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean (a left
-    // inverse through kseq and inj{S,KItem}); the item restores the decided values below.
-    for (expression, _expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
+    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
+    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
+    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13138,11 +13176,21 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            !output.status.success() && stderr.contains("open(overload-uncovered-arguments)"),
-            "{expression}: {stderr}"
+            output.status.success(),
+            "{expression}: {}",
+            String::from_utf8_lossy(&output.stderr)
         );
+        let output = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
+            "{expression}: {output}"
+        );
+        assert!(
+            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
+            "{expression}: {output}"
+        );
+        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();
@@ -17800,7 +17848,10 @@ endmodule
 /// them. An inexact root is correctly rounded under roundTiesToEven, `Int2Float` of 0 is `+0`,
 /// and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result keeping the
 /// argument's sign (`docs/amendments.md`, AM-4 to AM-6), so those claims hold in every model the
-/// amended text admits: sqrt(2) rounds to `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// amended text admits: sqrt(2) rounds to `1.4142135623730951`. Moved: `fl-half` was proven, the
+/// floor of 0.5 `+0.0` by AM-6, and is undecided now (cause: kk:t247-float-round-integral (4)
+/// states the value 0 and names neither zero, so whether `floorFloat(0.5)` is the zero `0.0`
+/// names is unstated; `fl-some` stays proven).
 /// `i2f-inexact` and `i2f-some` are proven by the recorded reading
 /// `float-inexact-conversion=nearest-even`, the registry's default: 2^24 + 1 is a tie to the
 /// even 2^24. Moved: they were proven with no reading recorded, by AM-4 (cause: `Int2Float` now
@@ -17818,6 +17869,15 @@ endmodule
 /// function not declared `total`, is kk:t468-rand-uuid-results's point, row
 /// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
 /// `NaN` is one value among those the definition admits).
+///
+/// `rtf-inexact` stays proven, now by the recorded reading
+/// `float-root-inexact-rounding=nearest-even` (kk:t843-float-root-inexact), the registry's
+/// default, not by AM-4 (superseded there): sqrt(2) is no datum, and the datum nearest it is
+/// `1.4142135623730951`. `rtf-exact` and `rtf-odd-negative` are proven with the root a datum,
+/// reading nothing (kk:t522-float-root (4)). `rtf-negative` and `rtf-degree-zero` stay
+/// undecided, now because rootFloat is given no value there (kk:t819-float-root-off-domain (4),
+/// (6)), not because rootn's NaN was a chosen value: a silence no row reads, withheld with nothing
+/// recorded (a8's ruling, 2026-12-04; t468's row is not read there).
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(
@@ -17884,6 +17944,7 @@ endmodule
         "rtf-degree-zero",
         "rtf-nan",
         "ecdsa-some",
+        "fl-half",
     ] {
         assert_undecided(&verdicts, claim, &output);
     }
@@ -17902,7 +17963,6 @@ endmodule
         "i2f-inexact",
         "i2f-zero",
         "rtf-inexact",
-        "fl-half",
         "rtf-odd-negative",
         "rtf-odd-zero",
         "kec-some",
@@ -17922,10 +17982,12 @@ endmodule
         "disproved",
         "{output}"
     );
-    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict.
+    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict;
+    // `float-root-inexact-rounding=nearest-even`: the ground of `rtf-inexact`'s.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
+        "float-root-inexact-rounding=nearest-even",
         "random-and-uuid-results=rest",
     ] {
         assert!(
@@ -34185,13 +34247,47 @@ fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
     (root, text, start)
 }
 
+/// A contradicted one value's warning names the fact that states it: c4257's map concatenation,
+/// `function{}()` and no `total{}()`, whose one value only its written sentence states, and
+/// c4110's `chr`, hooked, whose written sentence states it beside `total{}()`, which on a hooked
+/// symbol is not read as stating its value (kk:t836-written-facts-no-denotation's hook form).
+/// Before, every such warning named "the `total` attribute", c4257's of a symbol that carries
+/// none. The cause: krun's contradicted-total pin
+/// (`a_contradicted_total_attribute_is_named_and_krun_answers_no_model`), at unhooked
+/// `function{}()` and `total{}()` symbols, still names the `total` attribute.
+#[test]
+fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
+    for name in [
+        "c4257-h2none6-t36-map-concat-shared-written-one-value",
+        "c4110-chrrec-t174-chr-written-one-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(name, false);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{name}: {stdout}{stderr}"
+        );
+        let warning = stderr
+            .lines()
+            .find(|line| line.starts_with("warning: ") && line.contains("is contradicted"))
+            .unwrap_or_else(|| panic!("{name}: no contradicted-claim warning in {stderr}"));
+        assert!(
+            warning.starts_with("warning: the written one-value sentence of ")
+                && !warning.contains("`total`"),
+            "{name}: {warning}"
+        );
+    }
+}
+
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
 /// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
 /// search, answers no model, naming the sentence and its entry, whatever the run applies. One
 /// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
 /// = b), which no rule applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence
-/// beside symbols written apart from every generator. The contrast c1841 differs from c4053's
+/// beside symbols written apart from every generator; c4180's tie of two equations of one number
+/// at apart values, one of them `non-executable{}()`, which the run never applies (its run alone
+/// gives the other's value). The contrast c1841 differs from c4053's
 /// sibling c1840 only in the sentence being true of the hook (or(b, true) = true), which the pair
 /// check joins: its finals are printed.
 #[test]
@@ -34212,6 +34308,11 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
                 "kk:t192-sort-no-constructor",
                 "(nojunk-apart), false ",
+            ),
+            (
+                "c4180-nomodelset2-t836-tie-nonexec-axiom",
+                "kk:t836-written-facts-no-denotation",
+                "(equation-tie-apart), false ",
             ),
         ] {
             let output = whole_text_kore_exec(name, search);
@@ -34238,6 +34339,47 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
     }
 }
 
+/// A "no model" by a sentence of the text's own decided false of every model holds under every
+/// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
+/// reading there (`--report-readings`), though its run took some on the way, as the direct
+/// record of the same text lists none. c641's written overload equality beside the written
+/// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), c3573's
+/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor), and c4831's
+/// owise tie at apart values no run applies (kk:t836's clause (a), kk:t210-eq-several-owise),
+/// whose run alone took the default of constructor-term-value-count. The cause:
+/// c4930's run, whose answer is its finals, reports the readings it took.
+#[test]
+fn kore_exec_reports_no_reading_at_the_text_s_own_no_model() {
+    let report = |name: &str| {
+        let directory = native_control(name);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command
+            .arg("kore-exec")
+            .arg(directory.join(format!("{name}.kore")))
+            .arg("--module")
+            .arg(name.to_uppercase())
+            .arg("--pattern")
+            .arg(directory.join("start.kore"))
+            .stdin(Stdio::null());
+        output_with_readings(&mut command)
+    };
+    for name in [
+        "c641-ovl-covered-down",
+        "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+        "c4831-whole836-owise-unapplied-nomodel",
+    ] {
+        let (output, readings) = report(name);
+        assert_eq!(output.status.code(), Some(3), "{name}: {output:?}");
+        assert!(readings.is_empty(), "{name}: {readings:?}");
+    }
+    let (output, readings) = report("c4930-wholeinjae-rhs-noconf-covered-value");
+    assert_eq!(output.status.code(), Some(0), "c4930: {output:?}");
+    assert!(
+        readings.contains(&"constructor-term-value-count=one-value".to_owned()),
+        "c4930: {readings:?}"
+    );
+}
+
 /// A sentence of the text's own that could leave it no model and that krust does not decide
 /// (k-rust-a8's rule of 2026-12-02): `kore-exec`, run or search, refuses at the text, whatever
 /// the run applies, rather than print finals the sentence may deny. The text differs from
@@ -34260,6 +34402,74 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
         );
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+/// A sentence of a valid text that the load neither runs nor reads as a constraint is refused as
+/// unsupported at that sentence, never as an invalid axiom, in both reading modes: each native
+/// control's text is its base's with one such sentence more (c4931: `\exists Y. z \in Q(..)`;
+/// c4982: a bare `sumEI(a, v) = c`; c4983: `d = sumEI(a, v)` first of two; c4986: a no-junk
+/// `\or` with no attributes). The cause: the bases c4930 and c4980, which differ only in the
+/// sentence, load and answer in default mode.
+#[test]
+fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
+    for (name, sentence, form) in [
+        (
+            "c4931-wholeinjae-rhs-noconf-binder-nomodel",
+            15,
+            "an \\exists",
+        ),
+        (
+            "c4982-wholeinja-rhs-apart-partner-equated-nomodel",
+            19,
+            "an \\equals",
+        ),
+        (
+            "c4983-wholeinja-rhs-apart-partner-chain-nomodel",
+            21,
+            "an \\equals",
+        ),
+        (
+            "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel",
+            15,
+            "an \\or",
+        ),
+    ] {
+        let directory = native_control(name);
+        let module = name.to_uppercase();
+        for strict in [false, true] {
+            let mut args: Vec<std::ffi::OsString> = vec![
+                "kore-exec".into(),
+                directory.join(format!("{name}.kore")).into(),
+                "--module".into(),
+                module.clone().into(),
+                "--pattern".into(),
+                directory.join("start.kore").into(),
+            ];
+            if strict {
+                args.push("--strict-readings".into());
+            }
+            let args = args.iter().map(|arg| arg.as_os_str()).collect::<Vec<_>>();
+            let (status, stdout, stderr) = krust_command(&args);
+            assert_eq!(status, Some(1), "{name}, strict {strict}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && !stderr.contains("Invalid axiom")
+                    && stderr.starts_with(&format!(
+                        "error: could not select backend module: unsupported: the axiom at \
+                         sentence {sentence} of module {module}, {form}, "
+                    ))
+                    && stderr.contains("(ticket krust-theory-sentence-unread)"),
+                "{name}, strict {strict}: {stderr}"
+            );
+        }
+    }
+    for base in [
+        "c4930-wholeinjae-rhs-noconf-covered-value",
+        "c4980-wholeinja-rhs-apart-covered-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(base, false);
+        assert_eq!(status, Some(0), "{base}: {stdout}{stderr}");
+    }
 }
 
 /// A granted reading the definition's load contradicts (`total-attribute-meaning`'s default

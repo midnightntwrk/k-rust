@@ -386,6 +386,9 @@ labels = ["KORE-NATIVE.t13-rest"]
 # t409-as-integer-taken (c21) at an equation and t409-as-integer-taken-rule (c185) at a rule;
 # unread-is-50, which the policy never picks, t409-unread-is-50-taken (c21) and
 # t409-unread-is-50-taken-rule (c185).
+# FNMEETPREM (kore.k section 5, fmNum's numOpen conjunct, no rule label) also rests on unstated: an
+# open number is no number shared with the sibling, so FNMEET reads no tie there (c21, c795; mutant
+# fnmeet-num-open-read).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"

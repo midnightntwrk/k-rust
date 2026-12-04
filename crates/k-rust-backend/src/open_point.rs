@@ -282,6 +282,14 @@ open_points! {
     /// every reading and read nothing.
     pub const FLOAT_ZERO_LITERAL_SIGN: Self = Self::at("float-zero-literal-sign");
 
+    /// kk:t764-array-sort: whether `makeArray(2, 0)` and `makeArray(2, 0) [ 0 <- 0 ]`, the arr
+    /// terms `arr(.List, 2, 0)` and `arr(ListItem(0), 2, 0)`, are one element of `Array`, where
+    /// an answer rests on it (`term::head::ReadingPair::ArrayRepresentations`: `==K`, the
+    /// apartness search, and so matching and unification). The registry decides `rest`: the
+    /// pair is apart in no answer, and a default-mode run records the reading there
+    /// ([`separates_array_pair`]).
+    pub const ARRAY_VALUE_IDENTITY: Self = Self::at("array-value-identity");
+
     /// kk:t90-float-literal-forms, point `out-of-range-literal`: a Float literal above range
     /// (IEEE 754 overflows at its exact value) is a value the text does not name, so an answer
     /// that computes with it, or compares, identifies or separates it with another value, rests
@@ -574,6 +582,15 @@ open_points! {
     /// `unnamed-or-none` gives some value or none.
     pub const FLOAT_TRANSCENDENTAL_ROUNDING: Self = Self::at("float-transcendental-rounding");
 
+    /// kk:t843-float-root-inexact's point: `rootFloat(F, N)` (and `sqrtFloat(F)`, its
+    /// application at 2) at a finite nonzero `F` and `N >= 1` where the real Nth root exists (a
+    /// positive `F`, or a negative one at an odd `N`) and is the value of no datum of `F`'s
+    /// format (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`], the
+    /// datum nearest the root, which the correctly rounded evaluator computes: a default-mode run
+    /// records it and gives that datum, a strict run stops; `unnamed-or-none` gives some value or
+    /// none.
+    pub const FLOAT_ROOT_INEXACT_ROUNDING: Self = Self::at("float-root-inexact-rounding");
+
     /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
     /// asked at two finite operands of one format, not negative and not both zero, whose angle
     /// differs between the two orders (`builtin::float`). The registry decides the row's default
@@ -790,6 +807,25 @@ impl OpenPoint {
     /// row of either table.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::listed(self.parameter).expect("an open point names a registry parameter")
+    }
+
+    /// The row, and its reading, under which this point's readings are stated, where its entry
+    /// states them only under another row's reading. kk:t809-float-rem-special-operands (5), (6)
+    /// state infinite-dividend and infinite-divisor under kk:t144-float-comparisons's `ends` (the
+    /// tokens `Infinity` and `-Infinity` name the ends of the order), and under its `rest` the
+    /// point does not arise as stated; the rows float-rem-infinite-dividend and
+    /// float-rem-infinite-divisor rest on row float-infinity-token-order so. An answer at such a
+    /// point rests on both readings: a site reads the premise's beside its own
+    /// (`builtin::float`), a default-mode run records both, and a run granted neither stops at
+    /// the premise first, the question the point's own presupposes ([`halt_point`]).
+    pub(crate) fn stated_under(self) -> Option<(Self, &'static str)> {
+        const UNDER_INFINITY_TOKEN_ORDER: [OpenPoint; 2] = [
+            OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
+            OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
+        ];
+        UNDER_INFINITY_TOKEN_ORDER
+            .contains(&self)
+            .then_some((Self::FLOAT_INFINITY_TOKEN_ORDER, ENDS))
     }
 
     /// The point of a reading a KORE list carries (`kRustAxiomReadings`, `kRustClaimReadings`, a
@@ -3561,32 +3597,38 @@ pub(crate) fn marking_functional_axiom<R>(action: impl FnOnce() -> R) -> (R, boo
 /// Where the answer is no, the caller keeps the weaker statement, which holds in every reading:
 /// the application's definedness stays an obligation.
 pub(crate) fn rests_on_functional_axiom() -> bool {
+    functional_axiom_answer() == Answer::Read
+}
+
+/// How work answers [`rests_on_functional_axiom`]'s point, by the same rules: [`Answer::Read`]
+/// where it takes the reading, [`Answer::Open`] where the run stops there (a strict run), and
+/// [`Answer::Withhold`] where it takes none and stops nowhere. A site whose outcome a stop
+/// recorded inside a refutation would leave silent (the stop is withdrawn there, [`polled`])
+/// raises the point itself on [`Answer::Open`].
+pub(crate) fn functional_axiom_answer() -> Answer {
     let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
     let reading = FUNCTIONAL_AXIOM;
     match load_dispatch() {
         Some((false, Some(run @ ReadingMode::Strict))) => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
-            let answer = SCOPE.with_borrow_mut(|scope| {
+            SCOPE.with_borrow_mut(|scope| {
                 let record = scope.as_mut().expect("the scope just read");
                 let named = record.run_named.clone();
                 answer_in(record, run, true, point, true, &[reading], &named)
-            });
-            answer == Answer::Read
+            })
         }
         Some((false, None)) | None if MARKING_FUNCTIONAL.get() == 0 => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
-            false
+            Answer::Withhold
         }
         Some((false, None)) | None => {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
             let (rested, answered) = RESTED.get();
             RESTED.set((rested, answered.wrapping_add(1)));
             FUNCTIONAL_RESTED.set(FUNCTIONAL_RESTED.get().wrapping_add(1));
-            true
+            Answer::Read
         }
-        Some((true, _) | (false, Some(ReadingMode::Default))) => {
-            answer(point, &[reading]) == Answer::Read
-        }
+        Some((true, _) | (false, Some(ReadingMode::Default))) => answer(point, &[reading]),
     }
 }
 
@@ -3675,6 +3717,12 @@ pub(crate) fn value_count_reading(facts: WrittenCountFacts) -> Option<ValueCount
         one_value_written,
         functional_written,
     } = facts;
+    // TODO(OVLREC-4924 c): KCore's ruling of 2026-12-04 on native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned reads a written one-value sentence as
+    // stating the at most one value whatever kk:t400's reading (no reading narrows a written
+    // sentence), so a selected symbol with one written would rest on no reading here; this branch
+    // still asks `one-value` there, after kk:t400 [ruling.kore] (1), (4). Changing it moves every
+    // kompiled text's record, so it waits for a8's word.
     if one_value_written {
         return selected.then_some(ValueCountReading::ConstructorOneValue);
     }
@@ -3778,6 +3826,28 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
         ATTRIBUTE_UNREAD.set(ATTRIBUTE_UNREAD.get().wrapping_add(1));
     }
     read
+}
+
+/// Whether work that would separate kk:t764-array-sort's pair, `arr(.List, 2, 0)` and
+/// `arr(ListItem(0), 2, 0)`, by arr's no-confusion instance there takes a reading that separates
+/// it. Under `representations` the instance holds and the two are apart; under `rest`, the
+/// registry's decided default of array-value-identity, the instance is held out of the theory and
+/// in each interpretation the two are one element or two (t764 [[reading]] rest, [ruling.kore]
+/// (3)), so no answer may take them apart; `maps` leaves ARRAY's sentences no model
+/// ([ruling.kore] (4)), which no site here computes, so it separates nothing either. The reading
+/// is the row's choice ([`chosen_reading`]), asked as at any other point ([`answer_readings`]): a
+/// default-mode run takes it and records it, a strict run stops there (the
+/// `open(array-value-identity)` halt), work no run answers with withholds, and a run naming
+/// another reading stops rather than compute by the choice. The pair is separated only where the
+/// reading taken is `representations`, which the decided `rest` is not. Only the pair: the class
+/// of arrays of one length, one default and one value at every index below it is not read
+/// (k-rust-a8's ruling T764VAL, 2026-11-30).
+pub(crate) fn separates_array_pair() -> bool {
+    /// kk:t764-array-sort's reading `representations`: arr's no confusion holds at the pair.
+    const REPRESENTATIONS: &str = "representations";
+    let point = OpenPoint::ARRAY_VALUE_IDENTITY;
+    let reading = chosen_reading(point, false);
+    answer_readings(point, &[reading]) == Answer::Read && reading == Some(REPRESENTATIONS)
 }
 
 /// Work whose separation rests on a free constructor's no confusion that the default
@@ -4385,7 +4455,10 @@ fn decided_at(
 /// `readings`, in the order the site passes them, that it does not take alone: a strict run
 /// granted kk:t145-float-arith-two-formats's `some-value` stops at `NaNf +Float 1.0` at
 /// float-arith-nan-operand, the row it was not granted, and granting that row is what lets it
-/// go on. Elsewhere, and where it takes each reading alone, it is `point`.
+/// go on. Where it takes neither `point`'s own reading nor that of the row `point` is stated
+/// under ([`OpenPoint::stated_under`]), passed beside it, it is that row: a strict run stops at
+/// `Infinity %Float 3.0` at float-infinity-token-order. Elsewhere, and where it takes each
+/// reading alone, it is `point`.
 fn halt_point(
     mode: ReadingMode,
     point: OpenPoint,
@@ -4404,7 +4477,16 @@ fn halt_point(
         .filter(|reading| reading.parameter == point.parameter)
         .all(&taken);
     if !own_taken {
-        return point;
+        // A point stated only under another row's reading, passed beside it
+        // ([`OpenPoint::stated_under`]): a scope that takes neither lacks that row first.
+        return point
+            .stated_under()
+            .and_then(|(premise, _)| {
+                readings
+                    .iter()
+                    .find(|reading| reading.parameter == premise.parameter && !taken(reading))
+            })
+            .map_or(point, OpenPoint::listed);
     }
     readings
         .iter()

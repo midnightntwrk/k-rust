@@ -1,0 +1,135 @@
+id = "t846-float-max-min-special-operands"
+kind = "text"
+family = "float"
+subject = "maxFloat(Float, Float) and minFloat(Float, Float) (FLOAT.max, FLOAT.min, function and not total) at two operands of one format, at least one of them a NaN or an infinity: the points that kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7) and kk:t821-float-max-min-formats (7) leave unruled. A NaN operand (point nan-operand): here maxFloat(NaN, 1.0), maxFloat(1.0, NaN), minFloat(NaN, 1.0), maxFloat(NaN, Infinity), minFloat(-0.0, NaN), maxFloat(NaN, NaN), minFloat(NaN, NaN) and maxFloat(NaNf, 1.0f). An infinite operand and no NaN (point infinite-operand): here maxFloat(Infinity, 1.0), minFloat(Infinity, 1.0), maxFloat(-Infinity, 1.0), minFloat(-Infinity, -0.0), maxFloat(Infinity, -Infinity), minFloat(Infinity, -Infinity), maxFloat(Infinity, Infinity) and maxFloat(Infinityf, 1.0f)."
+rests_on = ["kk:t140-float-ieee-references", "kk:t523-float-max-min", "kk:t814-float-max-min-zero", "kk:t821-float-max-min-formats", "kk:t144-float-comparisons", "kk:t143-float-special-operands", "kk:t837-float-arith-nan-operand", "kk:t174-chr-off-range", "kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1622-1623 (K 7.1.337)", quote = "maxFloat(Float, Float) [function, smt-hook(fp.max), hook(FLOAT.max)] | minFloat(Float, Float) [function, smt-hook(fp.min), hook(FLOAT.min)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.max", "FLOAT.min"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentences and the declarations are kk:t523-float-max-min (1)'s. "Compute the maximum `maxFloat` of two floats." and "Compute the minimum `minFloat` of two floats." (1598-1599). The hooks are FLOAT.max and FLOAT.min, function and not total (1622-1623): at most one value at each pair of arguments (manual:540-544), and no sentence asks for one at every pair. Their smt-hooks fp.max and fp.min give the term a query encodes the production by, and state nothing of its value (kk:t140-float-ieee-references (6); kk:t523-float-max-min (4)). kk:t523-float-max-min (2) reads the sentences by the operands' values: the maximum (minimum) of two numbers is one of the two, the one of the larger (smaller) value. kk:t814-float-max-min-zero and kk:t821-float-max-min-formats carry that reading to the zeros and to two formats. All three leave a NaN operand and an infinite operand unruled (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7), kk:t821-float-max-min-formats (7)), and this entry takes them, at two operands of one format.
+(2) The operands. A Float value can be Not-a-Number (1541): a NaN compares unequal to every value, itself included (1636-1638), and the token NaN with an optional suffix writes one of each format (1497). A Float value can also be infinite (1541), and the tokens Infinity and -Infinity with an optional suffix write such values (1496). Which value each token names is kk:t144-float-comparisons's point. Under its reading ends, Infinity names the value above every other value of its format and -Infinity the value below every other; under its rest, each names a value that the interpretation gives.
+(3) The silence. kk:t523-float-max-min (2) reads "the maximum of two floats" by the floats' values, the order of the reals, and (3) there names that as its step most open to reversal. A NaN has no place in that order: it is no number (1541). An infinity has no real value either. So at these points the reading of t523 (2) names no operand, and no other sentence names a value. The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references (2), (7), settled), so the standard's maximum and minimum operations are no sentence of K's text. Nor does any sentence write that maxFloat or minFloat has no value there: FLOAT writes no #False at these operands, where INT writes that division by zero is #False (1233-1234). So at every argument of this entry the text states neither a value nor its absence.
+Where the readings part: the value where an operand is a NaN (point nan-operand, (4)), and the value where an operand is an infinity and none is a NaN (point infinite-operand, (5)).
+(4) nan-operand: maxFloat(X, Y) or minFloat(X, Y) where X or Y, or both, is a NaN, at one format. The sentences name the maximum and the minimum of "two floats" (1598-1599), and a NaN is a Float value (1541, 1497), but it is no number and is ordered with none (1636-1638). Three readings each have a ground in those sentences:
+  - nan-no-value. Read with the maximum as a maximum of numbers, a NaN operand is outside what the sentence describes, as kk:t837-float-arith-nan-operand's reading nan-no-value reads the five arithmetic operations. A function that is not total is "not defined" at an input outside its domain (14-15), which reads as no value (kk:t174-chr-off-range (3), settled). So maxFloat and minFloat have no value at a NaN operand.
+  - nan-propagates. Read with the operands as the sentences name them, two floats, a NaN operand is inside, and a pair one of whose members is no number has no number as its maximum. The result is a NaN of the operands' format, as kk:t837-float-arith-nan-operand's reading nan-propagates reads the five arithmetic operations. The reading leaves open which NaN datum, since no sentence tells two NaN data apart by value (1636-1638).
+  - number-operand. Read with the maximum as the largest of the numbers among the operands: a NaN, being no number, offers no value to be the largest, and the maximum of the one number left is that number. So where exactly one operand is a NaN, the result is the other operand, the datum itself, as kk:t523-float-max-min (2) names an operand. Where both are NaNs, no number is among the operands, and the reading gives a NaN of the operands' format, as nan-propagates does. This is the sense in which a maximum is taken over the values that are present and passes over a place that holds none. It differs from the other two readings only where exactly one operand is a NaN.
+  Where the other operand is an infinity, as at maxFloat(NaN, Infinity), the point is still nan-operand. Under number-operand the result is the infinite operand itself, whichever value kk:t144-float-comparisons gives its token, since that reading names the operand and not its value.
+(5) infinite-operand: maxFloat(X, Y) or minFloat(X, Y) where X or Y, or both, is an infinity and neither is a NaN, at one format. Under kk:t144-float-comparisons's reading ends, Infinity is above every other value of its format and -Infinity below every other. The readings part on which order "the maximum" is taken in:
+  - order-extends. The maximum (minimum) of two floats is the one higher (lower) in the floats' order, which at finite operands is the order of their values (kk:t523-float-max-min (3)) and which kk:t144-float-comparisons's reading ends extends by the two ends. So maxFloat(Infinity, 1.0) and maxFloat(Infinity, -Infinity) are Infinity, minFloat(Infinity, 1.0) is 1.0, maxFloat(-Infinity, 1.0) is 1.0, minFloat(-Infinity, -0.0) and minFloat(Infinity, -Infinity) are -Infinity, and maxFloat(Infinity, Infinity), one datum twice, is that datum, as at kk:t523-float-max-min's maxFloat(1.0, 1.0). Each result is an operand, the datum itself, with no rounding and no choice of format. Unlike arithmetic at an end of the order, which no sentence states (kk:t143-float-special-operands), a maximum asks only which operand is higher, and the order states that.
+  - unnamed-or-none. Read with the maximum by the operands' real values, as kk:t523-float-max-min (2) reads it, an infinite operand has no real value, so the sentence names no operand. Where the prose states no value, the application stands as kk:t405-hook-attribute (14) places one of a symbol whose hook no sentence describes: only the declaration's other attributes constrain it. maxFloat and minFloat are function and not total, so the application has at most one value. Whether it has one is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value. The reading takes it in the sense of that entry's reading rest: in each interpretation, no value or one Float, the same at every occurrence at one pair of arguments, which the text does not name.
+  Under kk:t144-float-comparisons's reading rest, the token's value is each interpretation's, and the point does not arise as stated (as kk:t809-float-rem-special-operands (5)).
+(6) Which point an application is. A NaN operand comes first: (4)'s readings need nothing of the other operand, whether it is a number, a zero or an infinity. So an application with a NaN operand is nan-operand, and one with an infinite operand and no NaN is infinite-operand.
+(7) Consistency. This entry is the half of maxFloat and minFloat that kk:t523-float-max-min, kk:t814-float-max-min-zero and kk:t821-float-max-min-formats leave unruled, at one format. It is written apart, so that none of their rulings changes. Its readings add no statement to the text.
+(8) Not ruled here. Finite operands, which are those three entries'. A NaN or an infinite operand beside an operand of another format (kk:t821-float-max-min-formats (7) leaves them; their format question is kk:t821-float-max-min-formats's and kk:t145-float-arith-two-formats's kind). Which NaN datum a result is, and its sign as signFloat observes it. A KORE text: the entry has no [ruling.kore].
+(9) Coverage. Read: domains.md 1461-1676 (FLOAT whole), 14-17 and 1233-1234.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1598-1599 (K 7.1.337)"
+quote = "* Compute the maximum `maxFloat` of two floats. * Compute the minimum `minFloat` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1622-1623 (K 7.1.337)"
+quote = "| maxFloat(Float, Float)       [function, smt-hook(fp.max), hook(FLOAT.max)] | minFloat(Float, Float)       [function, smt-hook(fp.min), hook(FLOAT.min)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[default]]
+parameter = "float-max-min-nan-operand"
+point = "nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is ordered with nothing. The maximum of two floats is the one at least as high as both in their order (kk:t523-float-max-min (2)), and where one operand is a NaN no operand is at least as high as the other, since 1.0 is not above, below or equal to NaN. So the pair has no maximum in the order the sentence reads, and number-operand gets one only by passing over the NaN, which no sentence says to do. That leaves the two readings the registry weighs at every other operation that meets a NaN. A NaN is the value a Float takes where there is no number, and a value that is no number carries that on to where isNaN can test it: so the registry decides at +Float, -Float, *Float, /Float and ^Float (row float-arith-nan-operand), %Float (row float-rem-nan-operand), absFloat and --Float (rows float-abs-nan, float-neg-nan) and rootFloat (row float-root-nan-operand). nan-no-value would make maxFloat and minFloat stop at a NaN where those carry it. number-operand would let a NaN leave a computation without a trace: isNaN(maxFloat(X, 1.0)) would be false at a NaN X although no number was compared. So maxFloat and minFloat at a NaN operand give a NaN of the operands' format, which datum not named, whatever the other operand. The smt-hooks fp.max and fp.min state no value (kk:t140-float-ieee-references (6)). LLVM, read from source and not measured, gives number-operand (mpfr_max and mpfr_min return the other operand; kk:t846-float-max-min-special-operands [[note]] llvm): a departure, as evidence only. Java's Math.max and JavaScript's Math.max give a NaN, C's fmax the number: languages a K user implements differ, so no expectation tells the readings apart.'''
+
+[[default]]
+parameter = "float-max-min-infinite-operand"
+point = "infinite-operand"
+reading = "order-extends"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end above every other value of its format and -Infinity the end below every other, so the floats without NaN are one order with its ends. The maximum (minimum) of two floats is the one higher (lower) in their order (kk:t523-float-max-min (2), (3)), and the ends are in that order: maxFloat(Infinity, 1.0) is Infinity and minFloat(-Infinity, 1.0) is -Infinity, the operand at least as high (low) as both. No arithmetic at an end is asked for, which no sentence states (kk:t143-float-special-operands): the operation selects an operand, and the result is that datum, with no rounding and no choice of format. unnamed-or-none reads the maximum by the operands' real values only, and would leave maxFloat(Infinity, 1.0) nothing or one Float no sentence names, although the order the registry gives the ends answers which operand is higher. A K user implementing a language's max expects the infinity back. The default holds under kk:t144-float-comparisons's reading ends, and Default records row float-infinity-token-order with it; under its rest the point does not arise as stated. LLVM, read from source and not measured, gives the higher (lower) operand (kk:t846-float-max-min-special-operands [[note]] llvm), as evidence only.'''
+
+[[reading]]
+name = "nan-propagates"
+points = ["nan-operand"]
+statement = "Of nan-operand only. Where an operand of maxFloat or minFloat is a NaN, at two operands of one format, the result is a NaN of that format: a pair one of whose members is no number (domains.md:1541) has no number as its maximum or minimum. Which NaN datum is not said."
+answer = "maxFloat(NaN, 1.0), maxFloat(1.0, NaN), minFloat(NaN, 1.0), maxFloat(NaN, Infinity), minFloat(-0.0, NaN), maxFloat(NaN, NaN) and minFloat(NaN, NaN) are each a NaN of binary64, and maxFloat(NaNf, 1.0f) a NaN of binary32; which NaN datum is not named."
+consequence = "A NaN operand propagates through maxFloat and minFloat: isNaN holds of the result."
+value = { "nan-operand" = "some" }
+
+[[reading]]
+name = "nan-no-value"
+points = ["nan-operand"]
+statement = "Of nan-operand only. Where an operand of maxFloat or minFloat is a NaN, at two operands of one format, the application has no value: the sentences describe a maximum and a minimum of numbers, a NaN is not one (domains.md:1541), and a function that is not total is not defined at an input outside what its sentence describes (domains.md:14-15; kk:t174-chr-off-range (3))."
+answer = "maxFloat(NaN, 1.0), maxFloat(1.0, NaN), minFloat(NaN, 1.0), maxFloat(NaN, Infinity), minFloat(-0.0, NaN), maxFloat(NaN, NaN), minFloat(NaN, NaN) and maxFloat(NaNf, 1.0f) denote nothing."
+consequence = "A rule whose right side holds such an application has no successor there."
+value = { "nan-operand" = "none" }
+
+[[reading]]
+name = "number-operand"
+points = ["nan-operand"]
+statement = "Of nan-operand only. The maximum (minimum) of two floats is the largest (smallest) of the numbers among them: where exactly one operand is a NaN, which offers no number (domains.md:1541), the result is the other operand, the datum itself; where both operands are NaNs, the result is a NaN of their format. Which NaN datum is not said."
+answer = "maxFloat(NaN, 1.0), maxFloat(1.0, NaN) and minFloat(NaN, 1.0) are 1.0; maxFloat(NaN, Infinity) is the Infinity operand; minFloat(-0.0, NaN) is the -0.0 operand, the datum its literal names; maxFloat(NaNf, 1.0f) is 1.0f; maxFloat(NaN, NaN) and minFloat(NaN, NaN) are a NaN of binary64."
+consequence = "maxFloat and minFloat pass over a single NaN operand: isNaN holds of the result only where both operands are NaNs."
+value = { "nan-operand" = "some" }
+
+[[reading]]
+name = "order-extends"
+points = ["infinite-operand"]
+statement = "Of infinite-operand only, under kk:t144-float-comparisons's reading ends. The maximum (minimum) of two floats is the operand higher (lower) in the floats' order, which at finite operands is the order of their values and which the reading ends extends by Infinity above every other value of its format and -Infinity below every other; at one datum twice, that datum. The result is an operand, the datum itself."
+answer = "maxFloat(Infinity, 1.0), maxFloat(Infinity, -Infinity) and maxFloat(Infinity, Infinity) are Infinity; minFloat(Infinity, 1.0) and maxFloat(-Infinity, 1.0) are 1.0; minFloat(-Infinity, -0.0) and minFloat(Infinity, -Infinity) are -Infinity; maxFloat(Infinityf, 1.0f) is Infinityf."
+consequence = "maxFloat and minFloat are defined at every pair of one format with no NaN, and agree there with the comparisons' order of the floats."
+value = { "infinite-operand" = "some" }
+
+[[reading]]
+name = "unnamed-or-none"
+points = ["infinite-operand"]
+statement = "Of infinite-operand only. What the text alone gives where the sentences, read by the operands' real values (kk:t523-float-max-min (2)), name no operand because an operand is infinite and has no real value, maxFloat and minFloat being function and not total (kk:t405-hook-attribute (14); kk:t468-rand-uuid-results's point, in the sense of its reading rest). In each interpretation such an application has no value or one Float, the same at every occurrence at one pair of arguments, which the text does not name. The text holds of it only what holds under every interpretation."
+answer = "maxFloat(Infinity, 1.0), minFloat(Infinity, 1.0), maxFloat(-Infinity, 1.0), minFloat(-Infinity, -0.0), maxFloat(Infinity, -Infinity), minFloat(Infinity, -Infinity), maxFloat(Infinity, Infinity) and maxFloat(Infinityf, 1.0f) are, per interpretation, nothing or one Float, the same at every occurrence; the text names no value."
+consequence = "A consumer may not compute maxFloat or minFloat at an infinite operand from the text; a value it computes there is one interpretation's, not the text's."
+value = { "infinite-operand" = "some-or-none" }
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured. In K 7.1.337's checkout, llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:370-384, hook_FLOAT_min and hook_FLOAT_max call mpfr_min and mpfr_max, rounding MPFR_RNDN. The MPFR manual of the pin mpfr-manual-4.2.2 (specs/SPECS.toml) states at mpfr.info 2847-2858: \"Set ROP to the minimum (resp. maximum) of OP1 and OP2. If OP1 and OP2 are both NaN, then ROP is set to NaN. If OP1 or OP2 is NaN, then ROP is set to the numeric value.\", and that the functions correspond to IEEE 754-2019's minimumNumber and maximumNumber. So that implementation takes number-operand at nan-operand and order-extends at infinite-operand. Evidence only: the standard's operations are no sentence of K's text (kk:t140-float-ieee-references), and the smt-hooks fp.max and fp.min state no value (kk:t140-float-ieee-references (6))."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."

@@ -270,6 +270,23 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // no count or record its reading, so they carry no point, and their
                         // digests are the ones taken before the field.
                         | "open: None,"
+                        // `SymbolAttributes::array_constructor`, added later (T764: Array's
+                        // constructor, marked by its declaration, holds t764's pair open): no
+                        // symbol of these pins' definitions is Array's constructor, so its unset
+                        // line is left out and the digests are the ones taken before the field.
+                        | "array_constructor: false,"
+                        // `SymbolAttributes::total_with_function`, added later (NOMODELIDS: a
+                        // contradicted one value names the facts that state it). It is read from
+                        // the declared `function{}()` and `total{}()`, which the rendering shows,
+                        // so it restates them: both lines are left out and the digests are the
+                        // ones taken before the field. `ContradictedTotal::one_value`, added with
+                        // it, is new information, not a restatement: the pins T8, T9, T13 and
+                        // T16, whose results hold contradicted `total{}()` claims, were re-taken
+                        // once with it (each block `total_attribute: true`); with those blocks
+                        // left out each rendering hashes to the digest taken before the field,
+                        // so nothing else moved.
+                        | "total_with_function: false,"
+                        | "total_with_function: true,"
                 )
         })
         .collect::<Vec<_>>()
@@ -4739,7 +4756,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "89417764522668c59c9430bf71d33c75e9b451ee861ce9b116e71b43dcdf1bcd",
+        "29263ba1330c28b4123fe0c995ac6fe4499a7c6091aea380a9aa37966dbfe912",
     );
 }
 
@@ -4809,7 +4826,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "ac2e97b9153a77455fbf0020d2349a43a36bf933633c651b005d6d4a0250c483",
+        "2c481f21b592a32e4332426aa90e0ea672b0068ba2400aa68400aff41f84eb9e",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -5024,7 +5041,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "9b67fc639ac90aebdcecd7c7d3c1a11ab9c7380fabc7c2f5e1304e8295fdb981",
+        "88711a1ae84c09c3223c68bb494e0669d6bc027eb2c163430bef66d57cb1f805",
     );
 }
 
@@ -5153,7 +5170,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "2e9e21bc1c400dab9b151fa025c536a6a66e9e01d4f23a3f78725fbdeb77fccc",
+        "c48eb6bd4b53e5f67e8506900da929d1900d29365e8da1df4d1130ef823af644",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -10446,6 +10463,19 @@ fn pruned_to_growing_survivor_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
+/// Whether `diagnostic` records the contradicted claim of `dead(a)` (its equation `dead`), the
+/// record the refutation of `to-dead`'s candidate leaves on the path.
+fn is_dead_contradiction(definition: &BackendDefinition, diagnostic: &BackendDiagnostic) -> bool {
+    let dead = internal_term(definition, "dead{}(a{}())");
+    matches!(
+        diagnostic,
+        BackendDiagnostic::ContradictedClaim(claim)
+            if claim.total().is_some_and(|total| {
+                total.application == dead && total.label.as_deref() == Some("dead")
+            })
+    )
+}
+
 fn execute_pruned_to_growing_survivor(
     definition: &BackendDefinition,
     options: ExecutionOptions,
@@ -10500,14 +10530,23 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
         panic!("expected one proposed successor");
     };
     // `dead`'s claim (`functional{}()` alone) is kk:t397's reading `functional-axiom`: the
-    // contradiction of `dead(a)` that removes `to-dead` rests on that reading, so the path fact
-    // is dependent and not ground, and the leaf records the reading in place of a ground
-    // contradiction's record (moved from the `ContradictedClaim` of `dead` at `to-dead`).
+    // contradiction of `dead(a)` that removes `to-dead` rests on that reading, which the leaf
+    // records. Since ANSWERKIND-C (claims of a symbol whose one value rests on
+    // `functional{}()` alone are checked), the contradiction is also recorded, holding under the
+    // recorded reading, after it (re-recorded once; before, the reading stood in its place).
+    let [reading, contradiction] = leaf.diagnostics.as_slice() else {
+        panic!(
+            "expected the reading and the contradiction: {:?}",
+            leaf.diagnostics
+        );
+    };
     assert_eq!(
-        leaf.diagnostics,
-        [BackendDiagnostic::ParameterReading(
-            crate::support::FUNCTIONAL_AXIOM
-        )]
+        reading,
+        &BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM)
+    );
+    assert!(
+        is_dead_contradiction(&definition, contradiction),
+        "{contradiction:?}"
     );
     assert!(leaf.branch.is_empty());
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
@@ -10566,14 +10605,22 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
     // the contradiction rests on, in place of the ground contradiction's record. The terminal
     // leaf is an end, so it also records the count the step that introduced its constructors
-    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded).
+    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded), and, since ANSWERKIND-C, the
+    // contradiction of `dead(a)` itself, holding under the recorded reading (re-recorded once).
+    let [recorded @ .., contradiction] = leaf.diagnostics.as_slice() else {
+        panic!("expected diagnostics: {:?}", leaf.diagnostics);
+    };
     assert_eq!(
-        leaf.diagnostics,
+        recorded,
         [
             BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
             term_budget_exhausted(3),
             BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         ]
+    );
+    assert!(
+        is_dead_contradiction(&definition, contradiction),
+        "{contradiction:?}"
     );
     assert_observations_anchor_into_branch(leaf);
     let stream = observed(leaf);

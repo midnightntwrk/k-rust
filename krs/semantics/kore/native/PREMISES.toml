@@ -662,6 +662,9 @@ t451-values-refuses-when-one-value = ["defaults"]
 "fnmeet2-gap-undecided-silent" = ["ml-meaning"]
 "fnmeet2-int-requires-unread" = ["hooks"]
 "fnmeet2-map-unit-unread" = ["collections"]
+# FNMEETPREM: an open (t409 unstated) number read as the sibling's; the premise complement unread.
+"fnmeet-num-open-read" = ["t409"]
+"fnmeet-prem-apart-unread" = ["ml-meaning"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1073,12 +1076,19 @@ t423-unnamed-inspected-apart-taken = ["silent"]
 # reading); t468's closure-none and any-member at log/tan/asin/acos, atan2, max and min at a NaN;
 # floorFloat at a NaN taken as a NaN (a probe); String2Float at a NaN literal's string taken as some
 # NaN, not the literal's element (a probe).
+# FLOATRELABEL (2026-12-04, KCore's FLOATROWS scope ruling: t468 only at a hook no sentence describes):
+# the t468-named mutants at described FLOAT hooks are re-cited per hook and argument. At a row's point
+# ((b1): fpart t848, maxmin t846, round t847, root t844, t531-infinity t848 log-infinity) the premise is
+# the row's decided default (defaults), and each is a precision-only survivor under a FLOW.toml
+# mutation waiver; at a silence of a described hook not total in the text ((b2): exponent, atan2,
+# t824-off-domain) the unnamed value is a value where the text withholds one, K's declaration or
+# existence read in (hooks); the -declared funnel breaks both.
 t296-exponent-nan-field-taken = ["silent"]
-t468-any-member-taken-exponent = ["defaults"]
+t468-any-member-taken-exponent = ["hooks"]
 t296-declared-none-unread = ["hooks"]
-t468-closure-none-taken-declared = ["defaults"]
+t468-closure-none-taken-declared = ["defaults", "hooks"]
 t468-any-member-taken-fpart = ["defaults"]
-t468-any-member-taken-atan2 = ["defaults"]
+t468-any-member-taken-atan2 = ["hooks"]
 t468-any-member-taken-maxmin = ["defaults"]
 t296-round-integral-nan-of-format-taken = ["silent"]
 t470-string2float-nan-some-nan-taken = ["hooks"]
@@ -1210,6 +1220,7 @@ t841-inj-ctor-apart-any-injection-taken = ["conventions"]
 t841-inj-inj-apart-any-injection-taken = ["conventions"]
 t841-range-key-non-int-any-injection-taken = ["conventions"]
 t841-range-key-int-any-injection-taken = ["conventions"]
+t841-inj-link-any-injection-taken = ["conventions"]
 oneway-nojunk-reads-uncovered = ["ends"]
 wtbase2-nojunk-base-carrier-dropped = ["ends"]
 wtbase2-nojunk-alone-self-dropped = ["ends"]
@@ -1304,8 +1315,10 @@ gateread2-next-into-empty-unread = ["conventions"]
 # acos's domain, as at a NaN: K's declaration read as the text's (hooks, as t725-nan-builtin-total-taken),
 # t468's any-member against its decided rest (defaults, as t468-any-member-taken-fpart).
 t725-infinity-builtin-total-taken = ["hooks"]
+# FLOATRELABEL: t531-infinity's premise is t848's row float-log-infinity (defaults), t824-off-domain's a
+# silence with no reading (hooks), as above.
 t531-infinity-any-member-taken = ["defaults"]
-t824-off-domain-any-member-taken = ["defaults"]
+t824-off-domain-any-member-taken = ["hooks"]
 # MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
 multisort-inhabited-other-sort = ["collections"]
 multisort-h1-update-any-hook = ["collections"]
@@ -1363,3 +1376,13 @@ wholeinj-a2-injective-refused = ["defaults"]
 wholeinj-e2-injective-refused = ["defaults"]
 # CONVLAW (kore.k section 3, rule [t406-conv-law-equated]): the unless-equated criterion counts no law of t406 [ruling.kore] (5)'s conventions at assoc{}(), comm{}() and idem{}(), against t396's decided default constructors-unless-equated and the conventions t406 (5) rules.
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
+# C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.
+t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
+# CONVLAW3 (kore.k section 5, rule [convlaw3-written-terms]): the convention laws' instances read only at constants, never at the written equalities' terms.
+convlaw3-written-terms-unread = ["conventions", "ml-meaning"]
+# CONVLAW3 item 2 (kore.k section 5, rule [convlaw3-convention-replaces-written]): a law written in the convention's exact form at a symbol carrying its attribute is t836's alone, t406 not named beside it.
+convlaw3-convention-replaces-written-dropped = ["conventions", "ml-meaning"]
+# CONVPROBE (kore.k section 5, rule [convprobe-unread-instances-open]): classes the laws' instances at the terms' tops join are read as all the theory joins, an instance at an image or below a head that joins two of them unread.
+convprobe-unread-instances-consistent = ["conventions", "ml-meaning"]
+# WTONTO (kore.k section 5b, rule [t401-nojunk-inj-apart-term]): a no-junk sentence of injections only is read without t401 [ruling.kore] (6)'s convention sentence at a valued term of its sort, as if the convention added no sentence beside the written ones.
+t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]

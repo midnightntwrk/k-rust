@@ -1114,7 +1114,8 @@ fn clash_of_domain_values(pattern: &Term, subject: &Term) -> bool {
             pair.point(),
             &[Some(crate::open_point::OVERFLOW_TO_INFINITY)],
         ),
-        Some(ReadingPair::FloatAboveRangeOneInfinity) => false,
+        // No pair of domain values is kk:t764-array-sort's pair of applications.
+        Some(ReadingPair::FloatAboveRangeOneInfinity | ReadingPair::ArrayRepresentations) => false,
     }
 }
 
@@ -1191,6 +1192,11 @@ fn clashes_at_every_instance(
             }
             if pattern_symbol.name != subject_symbol.name {
                 return true;
+            }
+            // kk:t764-array-sort's pair is apart only under `representations`, which no work
+            // takes (`open_point::separates_array_pair`): no clash, the weaker answer.
+            if crate::term::array_pair(pattern, subject) {
+                return false;
             }
             pattern_sorts == subject_sorts
                 && pattern_arguments.len() == subject_arguments.len()

@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c5005-krustport-ctor-apart-written-assoc-nomodel
+# (README.md, "Controls"; KRUSTPORT, from krust's T406CONV-4): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5005-KRUSTPORT-CTOR-APART-WRITTEN-ASSOC-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5005-krustport-ctor-apart-written-assoc-nomodel.kore):
+c5004-krustport-ctor-apart-written-comm-nomodel's, with c's associativity written in kompile's form
+(kk:t406-ctor-algebraic-attribute kore.txt:37), c(c(K1, K2), K3) = c(K1, c(K2, K3)) (:9), in place of
+its commutativity: a and b constructor{}() and functional{}(), written apart by no sentence (:4, :5);
+c functional{}() alone (:6); one-value sentences of a, b and every c-term (:7, :8, :10); c one way
+(:11); a => b (:12). The start is a. This is krust's
+constructors_apart_by_their_attribute_meet_a_written_law, its assoc case
+(crates/k-rust/tests/whole_text.rs, main fa273837cc).
+a and b are apart under every reading of kk:t396-ctor-attribute-alone, as at c5004: both carry
+constructor{}(), no sentence equates their terms, neither is an overload member, and the no confusion
+at such symbols holds under every reading ([ruling] reason (11), (4)).
+The theory then has no model, using only at-least parts. As at
+c5002-krustport-written-assoc-meets-noconf-nomodel, :9, :10 and :11 give x in c(x, y) and y in
+c(x, y) for all elements x, y. With u of a and v of b (:7, :8), different by t396, u is in c(u, v) and
+in c(v, u), so by :11 in c(u and v, v and u), which is empty (introduction-to-matching-logic.tex:704-713).
+kk:t836-written-facts-no-denotation's construct, its apartness settled by kk:t396 under every
+reading (t836 reason (4a')), so not open on t396. Without that apartness the one-element model
+satisfies every sentence. Both readings of kk:t400-ctor-functional keep the no model; every other
+point can only add sentences. The end is nomodel {t396, t836}.
+What krust answered before T406CONV-4: its Default mode finals (1), the run's b, a value against this
+end.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]

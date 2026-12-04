@@ -7249,7 +7249,9 @@ module KORE-NATIVE
   // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
-  // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
+  // t192-nojunk-apart-term), a written no-junk sentence of injections only beside a valued term
+  // t401's convention sets apart from each (t401 alone, rule t401-nojunk-inj-apart-term,
+  // WTONTO; KCore's ruling of 2026-12-04), and a total function hooked INT.add at an argument sort of no integer
   // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
@@ -7320,9 +7322,12 @@ module KORE-NATIVE
          ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
+         ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
+         ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
+         ListItem(wholeIf(wieNm in wlwVerdicts(cxFa(Cx), St), writtenFactsNoDen()))      // CONVLAW3: a written law's instances against written sentences, t836 (f), (g)
          ListItem(wholeIf(wiePtNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))     // WHOLEINJ-PREC: a point's equality against f's applying equation, t836 (e)
          ListItem(wholeIf(wbcNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))       // WHOLEINJ-BC: an overload axiom at ground valuations against Q's written no-confusion, t836 (f), (g)
          .List
@@ -7598,6 +7603,26 @@ module KORE-NATIVE
   // Two bare equalities with no equation axiom at a point are read, but there the walk's own answer
   // is the bare evNoModel (rule agreed(jFails, _, false), no named entry), which WHOLE836's mapping
   // leaves undecided, so they answer the ticket.
+  // Two facts settle a pair before any point is sought (FNMEETPREM, 2026-12-04), in both classes:
+  //   - an open number (numOpen: a priority attribute of kk:t409-priority-not-numeral's form, its
+  //     decided default unstated, DEFAULTS.toml's row priority-not-a-numeral) is no number shared with
+  //     the sibling (fmNum). Under unstated each interpretation gives that equation a natural number
+  //     no sentence names (rule [t409-unstated]); in each where it differs from the sibling's, one of
+  //     the two enters restricted by the other (t12, above) and the pair never applies together. A
+  //     number other than the sibling's always exists, so the pair at most rules out the tie's
+  //     interpretations and never denies the text every model (native/controls/c21-t409-equation and
+  //     c795-resid-defined-kept-by-ite: f(a) = b at priority{}("-1") beside f(a) = c at 50).
+  //   - the premises hold together nowhere (fmPremApart): a conjunct \bottom on either side, which
+  //     denotes nothing, or a conjunct C on one side and \not(C) on the other, C a predicate (isPred's
+  //     forms) whose terms, operand sorts and binder sorts hold no sort variable (fmPredFlat) and each
+  //     of whose free variables is shared (fmShared: the whole argument at one position on both
+  //     sides). An equation's premise P makes it state its conclusion where P's set is not empty;
+  //     a predicate is the whole carrier or empty at a valuation (t745 (2)), the same at every
+  //     instance of the axiom's sort variables where no sort variable stands inside it, and at a
+  //     common argument the two valuations agree on the shared variables, so C and \not(C) are never
+  //     both non-empty there (native/controls/c4020-smalli3-nu-identity-premise, \top beside
+  //     \not(\top) after t690's reading of \nu at the identity; c4021, \bottom; c4022, an alias's
+  //     expansion X = Y beside its negation).
   // The other right sides (FNMEET2; k-rust-a8's ruling of 2026-12-04). A pair that passes the
   // numbers and owise (fmNum) and is not one sentence twice (one place, one tag: an equality listed
   // under f once per side that applies f states nothing beside itself), at least one of whose right
@@ -7623,7 +7648,8 @@ module KORE-NATIVE
   //       distinct elements); or MAP's unit beside a non-empty map pattern (fmMapApart, below). Any
   //       other pair of patterns (a variable, an injection or other parametric application, an
   //       application whose apartness is not read) is not shown apart.
-  //   (ii) the two premises hold together nowhere, by INT's comparisons (fmReqApart, below).
+  //   (ii) the two premises hold together nowhere, by INT's comparisons (fmReqApart, below), or as
+  //       FNMEETPREM's fmPremApart shows (above).
   //   (iii) the two right sides agree (fmAgree): one pattern as written, each of whose free variables
   //       stands as the whole argument at one position on both sides (fmShared). There each such
   //       variable denotes that argument's value in both sentences, so the two right sides denote one
@@ -7676,7 +7702,17 @@ module KORE-NATIVE
                  | fmWith(Ctx, KoreSymbolId, FmS, List, W836R)     [function, total, symbol(fmWith)]
                  | fmPair(Bool, Ctx, KoreSymbolId, FmS, FmS, W836R) [function, total, symbol(fmPair)]   // read, ..
                  | fmPts(Ctx, KoreSymbolId, W836P, W836P, W836R)   [function, total, symbol(fmPts)]
+                 | fmPtsBy(Bool, Ctx, KoreSymbolId, W836P, W836P, W836R) [function, total, symbol(fmPtsBy)]   // premises apart, ..
   syntax List ::= fmTag(List, Bool)                                [function, total, symbol(fmTag)]
+  syntax Bool ::= fmPremApart(List, List, Set)                     [function, total, symbol(fmPremApart)]   // each side's conjuncts, the shared variables
+                | fmCompl(List, List, Set)                         [function, total, symbol(fmCompl)]
+                | fmNegIn(KorePattern, List)                       [function, total, symbol(fmNegIn)]
+                | fmIsNot(KorePattern, KorePattern)                [function, total, symbol(fmIsNot)]
+                | fmPredFlat(KorePattern)                          [function, total, symbol(fmPredFlat)]
+                | fmPredFlats(KorePatterns)                        [function, total, symbol(fmPredFlats)]
+                | fmSortFlat(KoreSort)                             [function, total, symbol(fmSortFlat)]
+                | fmPatFlat(KorePattern)                           [function, total, symbol(fmPatFlat)]
+                | fmNowhere(List)                                  [function, total, symbol(fmNowhere)]
   syntax Bool ::= fmRead(Facts, FmS, FmS)                          [function, total, symbol(fmRead)]
                 | fmBear(Facts, KorePattern, KorePattern)          [function, total, symbol(fmBear)]
                 | fmNum(Bool, EqAx, EqAx)                          [function, total, symbol(fmNum)]   // both equation axioms, ..
@@ -7714,9 +7750,12 @@ module KORE-NATIVE
   rule fmBear(_, _, _) => false [owise]
   rule fmNum(false, _, _) => true
   rule fmNum(true, E1:EqAx, E2:EqAx) => eqNumber(E1, .Map) ==Int eqNumber(E2, .Map) andBool notBool (owiseOnly(E1) andBool owiseOnly(E2))
+                                        andBool notBool (numOpen(E1) orBool numOpen(E2))
   rule fmPair(false, Cx, _, S1:FmS, S2:FmS, R) => fmGap(fmGapRead(S1, S2, cxAt(Cx), cxSy(Cx)), Cx, S1, S2, R)
   rule [fnmeet-pair-at-point]: fmPair(true, Cx, F:KoreSymbolId, fmS(_, eqn(_, _, Ts1:KorePatterns, P1:KorePattern, _, _)), fmS(_, eqn(_, _, Ts2:KorePatterns, P2:KorePattern, _, _)), R)
-    => fmPts(Cx, F, w836Point(cxFa(Cx), Ts1, conjOf(P1)), w836Point(cxFa(Cx), Ts2, conjOf(P2)), R)
+    => fmPtsBy(fmPremApart(conjOf(P1), conjOf(P2), fmShared(Ts1, Ts2)), Cx, F, w836Point(cxFa(Cx), Ts1, conjOf(P1)), w836Point(cxFa(Cx), Ts2, conjOf(P2)), R)
+  rule fmPtsBy(true, _, _, _, _, R) => R
+  rule fmPtsBy(false, Cx, F:KoreSymbolId, W1:W836P, W2:W836P, R) => fmPts(Cx, F, W1, W2, R)
   rule fmPair(true, _, _, _, _, R) => R [owise]   // not reached: fmRead holds of eqn items only
   rule fmPts(Cx, F:KoreSymbolId, w836Pt(V1:KorePatterns), w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V1), R)
     requires V1 ==K V2
@@ -7726,6 +7765,38 @@ module KORE-NATIVE
   rule fmPts(Cx, F:KoreSymbolId, w836NoPt, w836Pt(V2:KorePatterns), R) => w836At(Cx, F, w836Pt(V2), R)
   rule [fnmeet-no-point]: fmPts(_, _, w836NoPt, w836NoPt, R) => w836Und(R)
   rule fmPts(_, _, _, _, R) => R [owise]   // not reached: w836Point ends at w836Pt or w836NoPt
+  // The premises apart (FNMEETPREM; the comment above): a \bottom conjunct, or a predicate conjunct
+  // C on one side, flat and over shared variables only, beside a conjunct \not(C) on the other.
+  rule [fnmeet-prem-apart]: fmPremApart(C1, C2, Sh) => fmNowhere(C1) orElseBool fmNowhere(C2) orElseBool fmCompl(C1, C2, Sh) orElseBool fmCompl(C2, C1, Sh)
+  rule fmNowhere(ListItem(\bottom { _:KoreSort } ( )) _) => true
+  rule fmNowhere(ListItem(_) L) => fmNowhere(L) [owise]
+  rule fmNowhere(.List) => false
+  rule fmCompl(ListItem(C:KorePattern) Cs, C2, Sh)
+    => (fmPredFlat(C) andThenBool (freeVars(C, .Set) -Set Sh) ==K .Set andThenBool fmNegIn(C, C2)) orElseBool fmCompl(Cs, C2, Sh)
+  rule fmCompl(_, _, _) => false [owise]
+  rule fmNegIn(C:KorePattern, ListItem(P:KorePattern) L) => fmIsNot(C, P) orElseBool fmNegIn(C, L)
+  rule fmNegIn(_, _) => false [owise]
+  rule fmIsNot(C:KorePattern, \not { _:KoreSort } ( P:KorePattern )) => P ==K C
+  rule fmIsNot(_, _) => false [owise]
+  // isPred's predicates (section 7) whose terms, operand sorts and binder sorts hold no sort variable
+  rule fmPredFlat(\top { _:KoreSort } ( )) => true
+  rule fmPredFlat(\bottom { _:KoreSort } ( )) => true
+  rule fmPredFlat(\equals { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A) andBool fmPatFlat(B)
+  rule fmPredFlat(\in { S:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A) andBool fmPatFlat(B)
+  rule fmPredFlat(\ceil { S:KoreSort , _:KoreSort } ( A:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A)
+  rule fmPredFlat(\floor { S:KoreSort , _:KoreSort } ( A:KorePattern )) => fmSortFlat(S) andBool fmPatFlat(A)
+  rule fmPredFlat(\not { _:KoreSort } ( P:KorePattern )) => fmPredFlat(P)
+  rule fmPredFlat(\and { _:KoreSort } ( Ps:KorePatterns )) => fmPredFlats(Ps)
+  rule fmPredFlat(\or { _:KoreSort } ( Ps:KorePatterns )) => fmPredFlats(Ps)
+  rule fmPredFlat(\implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => fmPredFlat(P) andBool fmPredFlat(Q)
+  rule fmPredFlat(\iff { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => fmPredFlat(P) andBool fmPredFlat(Q)
+  rule fmPredFlat(\exists { _:KoreSort } ( `kore'ElemVar`(_:KoreId, S:KoreSort) , P:KorePattern )) => fmSortFlat(S) andBool fmPredFlat(P)
+  rule fmPredFlat(\forall { _:KoreSort } ( `kore'ElemVar`(_:KoreId, S:KoreSort) , P:KorePattern )) => fmSortFlat(S) andBool fmPredFlat(P)
+  rule fmPredFlat(_) => false [owise]
+  rule fmPredFlats(.KorePatterns) => true
+  rule fmPredFlats(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => fmPredFlat(P) andBool fmPredFlats(Ps)
+  rule fmSortFlat(S:KoreSort) => sortVarsOf(S) ==K .Set
+  rule fmPatFlat(P:KorePattern) => patSortVars(P) ==K .Set
   // FNMEET2: the pairs whose right sides are not both ground constructor terms (the comment above).
   syntax FmIv ::= fmIv(Bool, Int, Bool, Int)                       [symbol(fmIv)]   // has a lower bound, it, has an upper bound, it (inclusive)
                 | fmBounds(Map, Map, List, KorePattern, FmIv)      [function, total, symbol(fmBounds)]   // attributes, symbols, a side's conjuncts, the argument, ..
@@ -7765,7 +7836,8 @@ module KORE-NATIVE
                conjOf(P1), conjOf(P2), andTop(Q1), andTop(Q2), R)
   rule fmGap(true, _, _, _, R) => w836Und(R) [owise]   // not reached: fmGapRead holds of eqn items only
   rule fmGapAt(Fa, At, Sy, A1:KorePatterns, A2:KorePatterns, C1:List, C2:List, Q1:KorePattern, Q2:KorePattern, R)
-    => fmGapBy(fmArgsApart(Fa, At, Sy, A1, A2) orElseBool fmReqApart(At, Sy, C1, C2, A1, A2) orElseBool fmAgree(fmShared(A1, A2), Q1, Q2), R)
+    => fmGapBy(fmArgsApart(Fa, At, Sy, A1, A2) orElseBool fmReqApart(At, Sy, C1, C2, A1, A2) orElseBool fmPremApart(C1, C2, fmShared(A1, A2))
+               orElseBool fmAgree(fmShared(A1, A2), Q1, Q2), R)
   rule fmGapBy(true, R) => R
   rule [fnmeet-gap-undecided]: fmGapBy(false, R) => w836Und(R)
   rule fmIns(.List, M) => M
@@ -7985,7 +8057,7 @@ module KORE-NATIVE
   syntax String ::= ticketWtInjEq()                                [function, total, symbol(ticketWtInjEq)]
   rule ticketWtInjEq() => "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
   rule injEqNoModel(Fa, St) => wieNm in wieVerdicts(Fa, St)
-  rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi
+  rule injEqOpen(Fa, St) => #if wieUnd in wieVerdicts(Fa, St) orBool wieUnd in wclVerdicts(Fa, St) orBool wieUnd in wlwVerdicts(Fa, St) #then SetItem(ticketWtInjEq()) #else .Set #fi   // the conventions' laws' verdicts too (C5006, wclVerdicts, below)
   rule wieVerdicts(Fa, St) => wieOf(Fa, wieRead(Fa, wovMark(Fa, St, St), 0, wieAcc(.List, .Set)))
   rule wieOf(Fa, wieAcc(L, V)) => V |Set wiePairs(Fa, L)
   rule wieOf(_, _) => .Set [owise]   // not reached: wieRead ends at a wieAcc
@@ -8100,6 +8172,375 @@ module KORE-NATIVE
   rule wieArgsApart(Di, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
     => wieApartW(Di, A, B) orBool wieArgsApart(Di, As, Bs)
   rule wieArgsApart(_, _, _) => false [owise]
+  // The conventions' laws as sentences of the theory (C5006). kk:t406-ctor-algebraic-attribute
+  // [ruling.kore] (5): assoc{}(), comm{}() and idem{}() on a symbol c each add a law as a sentence of
+  // the theory, whatever axioms the text writes; at c : S, S -> S the laws c(c(K1, K2), K3) =
+  // c(K1, c(K2, K3)), c(K1, K2) = c(K2, K1) and \ceil(c(K, K)) -> c(K, K) = K. The symbols are the
+  // ones convLawAt marks for equatedOf's criterion (rule [t406-conv-law-equated], CONVLAW), so one
+  // test names where a convention's law stands. A sentence of the theory meets the written ones
+  // whether it is written or not, so the check above reads these laws as it reads a written
+  // equality, beside the written sentences:
+  //   - each law itself, through wieSen: its sides hold variables, so it is (iv)'s form, and it is
+  //     open exactly where a side applies a symbol with a written no-confusion sentence (c with its
+  //     injectivity written, or written apart from some symbol);
+  //   - its instances at constants the written apart sentences name, and at the written
+  //     sentences' terms, each judged in the classes of terms the instances and the written
+  //     decided-form sentences join (wclChain, below; CONVLAW3). An instance holds in every model
+  //     of the theory. A pattern is the union of its elements'
+  //     values (application is extended pointwise, introduction-to-matching-logic.tex:728-730), so
+  //     the associativity and commutativity laws, holding at every valuation of elements, hold at
+  //     any patterns put for K1, K2, K3 (each side is the union over the same element tuples). The idempotency law holds at elements, so its instance at
+  //     a constant g is read only where c(g, g) has an element by written one-value sentences
+  //     (wieValued): g then denotes one element and the law's premise \ceil(c(g, g)) holds, so
+  //     c(g, g) = g. The instances read: at comm, c(g, h) = c(h, g) for g and h written apart;
+  //     at assoc, c(c(g, g), g) = c(g, c(g, g)) and at idem, c(g, g) = g, for g written apart from
+  //     c; g and h constants of S (no argument, no sort parameter). These are the instances whose
+  //     two sides can conflict by written facts alone: at comm the sides differ only by the order of
+  //     g and h, at assoc in the first argument (c(g, g) against g), at idem in the head.
+  // Where an instance's two sides conflict and have an element, the check gives wieNm, by the argument
+  // of t836 (g) or (f) above applied to the instance: at comm, the element w of c(g, h) is in
+  // c(h, g), and c's written injectivity puts w into c applied to the meet of g and h, empty by
+  // their written apartness, so w is in the empty set. Every step is a written sentence or the
+  // law, so the theory has no model whatever its rules and start, and the entry that states the
+  // added sentence, t406, names the no model (convLawEntry, the List item beside injEqNoModel's).
+  // Otherwise an instance or a law left open gives wieUnd, read by injEqOpen with the written
+  // sentences' verdicts: the ticket, never a value. At a declaration of another shape (5) states
+  // no form of the law, so the sentence it may add is unread and may equate c's terms with any
+  // pattern of the sort: open where c has a written no-confusion sentence, as (iv) reads a sentence
+  // it does not decide (wclOpen). Where c has none no law meets a written fact here, and the text
+  // keeps its answer (native/controls/c4995-convlaw-assoc-ctor-apart-undecided and c4996).
+  // A law a written sentence states (wclWritten: a no-claim \equals of exactly the law's form at c,
+  // c(X, Y) = c(Y, X), c(c(X, Y), Z) = c(X, c(Y, Z)), or c(X, X) = X, which implies the conditional
+  // law, X, Y and Z distinct element variables, either side first) adds nothing beside that
+  // sentence, which the check above reads as written, so the convention's law is not read again
+  // there: a no model the written law meets rests on the written sentences and is theirs to name.
+  // The instances meet the written sentences (CONVLAW3, wclChain below). An instance and a written
+  // decided-form sentence each state that two terms denote one set, so they chain: every term
+  // reached from t through such equalities denotes t's set in every model. The check reads the
+  // classes of terms so joined (wclClasses), each class one set. Two terms of one class that bear
+  // on a written no-confusion are judged as wieOwn judges a sentence's two sides: they conflict and
+  // the class has an element (some term of it valued by written one-value sentences, wieValued:
+  // all its terms denote that set), a no model; else open (wieUnd). Only pairs the law joins are
+  // judged here: two terms one class already without the laws (the base, wclJudge's second List)
+  // are the written sentences' own pair, read by wieVerdicts. The instances read (wclImg), at the
+  // terms of the written decided-form sentences (wclSides, wclTerms) and at the constants above
+  // (wclSeeds): at comm, c(t, u) = c(u, t); at assoc, c(c(t, u), v) = c(t, c(u, v)), either side
+  // given; at idem, c(t, t) = t where t is valued (one element u, so c(t, t) is c(u, u)) and the
+  // class of c(t, t) has an element (the law's premise \ceil(c(u, u)) then holds). The idem image
+  // depends on the classes, so the classes are closed again until no instance joins two of them
+  // (wclClose; finitely many terms, each round joins two classes). Example
+  // (native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel): idem{}() at c, c(a, a) = b
+  // written, a and b written apart and one-valued: c(a, a) is b's one element, so the premise
+  // holds, c(a, a) = a, and a, b share an element against their apartness.
+  // Not read, and left open (CONVPROBE, wclUnread below): an instance below a term's head
+  // (k(c(a, b)) = k(c(b, a)), the law under an application) and an instance of an instance's new
+  // term, where either would join two classes. Not read: terms no written decided-form sentence or
+  // constant above gives.
+  // native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel: comm{}() at c, c's
+  // injectivity written, a and b written apart and one-valued: c(a, b) = c(b, a) gives the no model.
+  // The alternative, the laws not read here (mutation t406-wie-conv-laws-unread, the rule
+  // [t406-wie-conv-laws] giving .Set): c5006 answers its value b.
+  syntax WclItem ::= wclOpen(KoreSymbolId)                          [symbol(wclOpen)]
+  syntax WclOn  ::= wclOn(Bool, Bool, Bool)                         [symbol(wclOn)]     // assoc's, comm's, idem's law read
+  syntax Set    ::= wclVerdicts(Facts, List)                        [function, total, symbol(wclVerdicts)]   // the facts, the stated List
+  syntax WieAcc ::= wclRead(Facts, List, Int, WieAcc)               [function, total, symbol(wclRead)]   // the facts, the laws and instances, the place, ..
+  syntax List   ::= wclSens(Facts, List, List)                      [function, total, symbol(wclSens)]   // the facts, the stated List, the symbols to visit
+                  | wclAt(Facts, KoreSymbolId, KItem, WclOn)        [function, total, symbol(wclAt)]     // the facts, c, c's declaration, the laws read
+                  | wclComm(Set, KoreSymbolId, KoreSymbolId, List)  [function, total, symbol(wclComm)] // the apart Set, c, g, S's constants
+                  | wclConsts(Map, KoreSort, List)                  [function, total, symbol(wclConsts)] // symbols, S, the symbols to visit
+                  | wclIf(Bool, List)                               [function, total, symbol(wclIf)]
+  syntax Bool   ::= wclConst(Map, KoreSymbolId, KoreSort)           [function, total, symbol(wclConst)]  // symbols, g, S
+                  | wclConstDecl(KItem, KoreSort)                   [function, total, symbol(wclConstDecl)]
+  syntax KorePattern ::= wclApp(KoreSymbolId, KorePattern, KorePattern) [function, total, symbol(wclApp)]
+                       | wclCon(KoreSymbolId)                       [function, total, symbol(wclCon)]
+                       | wclVar(String, KoreSort)                   [function, total, symbol(wclVar)]
+  syntax String ::= convLawEntry()                                  [function, total, symbol(convLawEntry)]
+  rule convLawEntry() => "kk:t406-ctor-algebraic-attribute"
+  rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
+    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))
+       |Set wclChain(facts(Fu, Di, In, At, Sy), wclConvLaws(facts(Fu, Di, In, At, Sy), symIds(At)),
+                     wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), wclRepl()),
+                     wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))
+  rule wclVerdicts(_, _) => .Set [owise]
+  // A written law (CONVLAW3, item 2): a no-claim \equals of exactly a law's form at c : S, S -> S,
+  // c no function symbol (wclWritten), is a written sentence, so its instances are read by the same
+  // classes (wlwVerdicts), each no model they give t836's: kk:t836-written-facts-no-denotation's
+  // clauses state the contradiction written sentences give, and here every sentence used is written.
+  // The written idempotency c(X, X) = X has no premise, so its instance c(t, t) = t is read wherever
+  // t is valued (one element u, c(t, t) being c(u, u)). Beside the convention's laws a written law is
+  // part of the base (wclChain's third argument), so a pair it already joins is not t406's; except a
+  // law the convention states at the same symbol (wclRepl, rule
+  // [convlaw3-convention-replaces-written]): that law is read as the convention's, so where the
+  // convention's law, with the rest of the text, gives the no model by itself, t406 is named beside
+  // t836, its law being an ingredient no clause of t836 admits. The convention's idempotency keeps its
+  // premise: where a no model needs the written law at a c(t, t) with no element (c(t, t) may be empty
+  // under the convention), the convention's law joins nothing and t406 is not named
+  // (native/controls/c5042-convlaw3-written-idem-unvalued-t836-only). The alternative (mutation
+  // convlaw3-convention-replaces-written-dropped, wclRepl() false): the written law stays in t406's
+  // base, and native/controls/c5003-krustport-written-idem-meets-apart-nomodel names t836 alone.
+  syntax Set  ::= wlwVerdicts(Facts, List)                  [function, total, symbol(wlwVerdicts)]   // the facts, the stated List
+  syntax List ::= wclWrLaws(Facts, List, List, Bool)        [function, total, symbol(wclWrLaws)]     // the facts, the stated List, the symbols to visit, the convention's laws left out
+  syntax Bool ::= wclRepl()                                 [function, total, symbol(wclRepl)]
+                | wclConvAt(Map, Map, KoreSymbolId, KoreId) [function, total, symbol(wclConvAt)]     // symbols, attributes, c, the attribute
+  rule [convlaw3-convention-replaces-written]: wclRepl() => true
+  rule wlwVerdicts(facts(Fu, Di, In, At, Sy), St)
+    => wclChain(facts(Fu, Di, In, At, Sy), wclWrLaws(facts(Fu, Di, In, At, Sy), St, symIds(At), false), .List,
+                wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))
+  rule wlwVerdicts(_, _) => .Set [owise]
+  rule wclWrLaws(_, _, .List, _) => .List
+  rule wclWrLaws(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L, X:Bool)
+    => wclIf(notBool fnAttr(At, F),
+             wclLawsAt(F, Sy:Map [ F ] orDefault F,
+                       wclWritten(St, F, "assoc") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("assoc", "KoreId"))),
+                       wclWritten(St, F, "comm") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("comm", "KoreId"))),
+                       wclWritten(St, F, "idem") andBool notBool (X andBool wclConvAt(Sy, At, F, #token("idem", "KoreId"))),
+                       false))
+       wclWrLaws(facts(Fu, Di, In, At, Sy), St, L, X)
+  rule wclWrLaws(Fa, St, ListItem(_) L, X) => wclWrLaws(Fa, St, L, X) [owise]
+  rule wclConvAt(Sy, At, F:KoreSymbolId, N:KoreId) => convLawAt(Sy, At, F) andBool symHasNamed(At, F, N)
+  rule wclRead(_, .List, _, A) => A
+  rule wclRead(Fa, ListItem(P:KorePattern) L, I, A) => wclRead(Fa, L, I +Int 1, wieSen(Fa, I, P, A))
+  rule wclRead(Fa, ListItem(wclOpen(F:KoreSymbolId)) L, I, wieAcc(Es, V))
+    => wclRead(Fa, L, I +Int 1, wieAcc(Es, V |Set #if ctorConfWritten(Fa, F) #then SetItem(wieUnd) #else .Set #fi))
+  rule wclRead(Fa, ListItem(_) L, I, A) => wclRead(Fa, L, I, A) [owise]
+  rule wclSens(_, _, .List) => .List
+  rule wclSens(facts(Fu, Di, In, At, Sy), St, ListItem(F:KoreSymbolId) L)
+    => wclAt(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F,
+             wclOn(symHasNamed(At, F, #token("assoc", "KoreId")) andBool notBool wclWritten(St, F, "assoc"),
+                   symHasNamed(At, F, #token("comm", "KoreId")) andBool notBool wclWritten(St, F, "comm"),
+                   symHasNamed(At, F, #token("idem", "KoreId")) andBool notBool wclWritten(St, F, "idem")))
+       wclSens(facts(Fu, Di, In, At, Sy), St, L)
+    requires convLawAt(Sy, At, F)
+  rule wclSens(Fa, St, ListItem(_) L) => wclSens(Fa, St, L) [owise]
+  rule wclAt(_, _, _, wclOn(false, false, false)) => .List
+  rule wclAt(_:Facts, F:KoreSymbolId, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _), wclOn(As:Bool, Co:Bool, Id:Bool))
+    => wclIf(As,
+             ListItem(\equals { S , S } ( wclApp(F, wclApp(F, wclVar("K1", S), wclVar("K2", S)), wclVar("K3", S)) ,
+                                          wclApp(F, wclVar("K1", S), wclApp(F, wclVar("K2", S), wclVar("K3", S))) )))
+       wclIf(Co,
+             ListItem(\equals { S , S } ( wclApp(F, wclVar("K1", S), wclVar("K2", S)) , wclApp(F, wclVar("K2", S), wclVar("K1", S)) )))
+       wclIf(Id,
+             ListItem(\implies { S } ( \ceil { S , S } ( wclApp(F, wclVar("K", S), wclVar("K", S)) ) ,
+                                       \equals { S , S } ( wclApp(F, wclVar("K", S), wclVar("K", S)) , wclVar("K", S) ) )))
+    requires As orBool Co orBool Id
+  rule wclAt(_, F:KoreSymbolId, _, _) => ListItem(wclOpen(F)) [owise]
+  // A written law (wclWritten, above): a no-claim \equals of the law's exact form at F, its sides
+  // read up to kompile's \and(_, \top) (andTop), in either order.
+  syntax Bool ::= wclWritten(List, KoreSymbolId, String)                  [function, total, symbol(wclWritten)]   // the stated List, c, the law
+                | wclIs(KorePattern, KoreSymbolId, String)                [function, total, symbol(wclIs)]
+                | wclIsEq(KorePattern, KorePattern, KoreSymbolId, String) [function, total, symbol(wclIsEq)]
+  rule wclWritten(.List, _, _) => false
+  rule wclWritten(ListItem(stated(_, P:KorePattern, As:List)) L, F:KoreSymbolId, N:String)
+    => (notBool hasNamed(As, #token("simplification", "KoreId")) andBool wclIs(P, F, N)) orBool wclWritten(L, F, N)
+  rule wclWritten(ListItem(_) L, F:KoreSymbolId, N:String) => wclWritten(L, F, N) [owise]
+  rule wclIs(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), F:KoreSymbolId, N:String)
+    => wclIsEq(andTop(X), andTop(Y), F, N) orBool wclIsEq(andTop(Y), andTop(X), F, N)
+  rule wclIs(_, _, _) => false [owise]
+  rule wclIsEq(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns))),
+               `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(Y, S), `kore'Patterns`(`kore'ElemVar`(X, S), .KorePatterns))), F, "comm")
+    => X =/=K Y
+  rule wclIsEq(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'Patterns`(`kore'ElemVar`(Y:KoreId, S), .KorePatterns))), `kore'Patterns`(`kore'ElemVar`(Z:KoreId, S), .KorePatterns))),
+               `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X, S), `kore'Patterns`(`kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(Y, S), `kore'Patterns`(`kore'ElemVar`(Z, S), .KorePatterns))), .KorePatterns))), F, "assoc")
+    => X =/=K Y andBool Y =/=K Z andBool X =/=K Z
+  rule wclIsEq(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'ElemVar`(X:KoreId, S:KoreSort), `kore'Patterns`(`kore'ElemVar`(X, S), .KorePatterns))),
+               `kore'ElemVar`(X, S), F, "idem")
+    => true
+  rule wclIsEq(_, _, _, _) => false [owise]
+  // The constant terms the laws are read at (wclSeeds), beside the written sentences' terms: the
+  // terms whose instance can conflict by written facts alone, as the head of this block lists them.
+  // At comm, c(g, h) for g and h written apart; at assoc, c(c(g, g), g), and at idem, c(g, g), for
+  // g written apart from c; g and h constants of S (the symbols of S with no argument, wclConsts,
+  // in the text's order).
+  syntax WclLaw  ::= wclLaw(KoreSymbolId, KoreSort, String, Bool)  [symbol(wclLaw)]    // c, S, the law, idem read under its premise
+  syntax WclEdge ::= wclEdge(KorePattern, KorePattern)             [symbol(wclEdge)]   // two terms one equality joins
+  syntax WclCls  ::= wclK(List)                                    [symbol(wclK)]      // a class: its terms
+  syntax List   ::= wclConvLaws(Facts, List)                       [function, total, symbol(wclConvLaws)]  // the facts, the symbols to visit
+                  | wclLawsAt(KoreSymbolId, KItem, Bool, Bool, Bool, Bool) [function, total, symbol(wclLawsAt)] // c, c's declaration, assoc, comm, idem, idem under its premise
+                  | wclEqs(WieAcc)                                 [function, total, symbol(wclEqs)]
+                  | wclSides(List)                                 [function, total, symbol(wclSides)]     // the decided-form sides (WieE)
+                  | wclTerms(List)                                 [function, total, symbol(wclTerms)]     // the equalities
+                  | wclSeeds(Facts, List)                          [function, total, symbol(wclSeeds)]     // the facts, the laws
+                  | wclSeedAt(Facts, WclLaw, List, List)           [function, total, symbol(wclSeedAt)]    // .., the constants to visit, S's constants
+                  | wclClose(Facts, List, List, List)              [function, total, symbol(wclClose)]     // the facts, the laws, the terms, the equalities
+                  | wclCloseBy(Facts, List, List, List, List)      [function, total, symbol(wclCloseBy)]   // .., the classes
+                  | wclCloseIf(Facts, List, List, List, List, List) [function, total, symbol(wclCloseIf)] // .., the classes, the new equalities
+                  | wclImgs(Facts, List, List, List)               [function, total, symbol(wclImgs)]      // the facts, the laws, the terms, the classes
+                  | wclImgsOf(Facts, WclLaw, List, List)           [function, total, symbol(wclImgsOf)]
+                  | wclImg(Facts, WclLaw, KorePattern, List)       [function, total, symbol(wclImg)]
+                  | wclAssocL(KoreSymbolId, KorePattern)           [function, total, symbol(wclAssocL)]
+                  | wclAssocR(KoreSymbolId, KorePattern)           [function, total, symbol(wclAssocR)]
+                  | wclNew(List, List)                             [function, total, symbol(wclNew)]       // the classes, the equalities
+                  | wclClasses(List, List)                         [function, total, symbol(wclClasses)]   // the equalities, the classes so far
+                  | wclMerge(List, KorePattern, KorePattern)       [function, total, symbol(wclMerge)]
+                  | wclOf(List, KorePattern)                       [function, total, symbol(wclOf)]
+                  | wclRest(List, KorePattern, KorePattern)        [function, total, symbol(wclRest)]
+                  | wclUn(List, List)                              [function, total, symbol(wclUn)]
+                  | wclAllTerms(List)                              [function, total, symbol(wclAllTerms)]  // the classes' terms
+  syntax Set    ::= wclChain(Facts, List, List, List)              [function, total, symbol(wclChain)]     // the facts, the laws added, the base's laws, the written equalities
+                  | wclChainT(Facts, List, List, List, List)       [function, total, symbol(wclChainT)]    // .., the terms
+                  | wclChainC(Facts, List, List, List)             [function, total, symbol(wclChainC)]    // the facts, the laws, the classes, the base's classes
+                  | wclUnread(Facts, List, List)                   [function, total, symbol(wclUnread)]    // the facts, the laws, the classes
+                  | wclJudge(Facts, List, List)                    [function, total, symbol(wclJudge)]     // the facts, the classes, the base's classes
+                  | wclJudgeIn(Facts, List, List, Bool)            [function, total, symbol(wclJudgeIn)]   // .., a class's terms to visit, the base's classes, the class has an element
+                  | wclJudgeWith(Facts, KorePattern, List, List, Bool) [function, total, symbol(wclJudgeWith)]
+  syntax Bool   ::= wclIn(KItem, List)                             [function, total, symbol(wclIn)]
+                  | wclSame(List, KorePattern, KorePattern)        [function, total, symbol(wclSame)]
+                  | wclHasEl(Set, List)                            [function, total, symbol(wclHasEl)]
+                  | wclGaps(Facts, List, List, List)               [function, total, symbol(wclGaps)]      // the facts, the laws, the terms to visit, the classes
+                  | wclSubGap(Facts, List, KorePatterns, List)     [function, total, symbol(wclSubGap)]    // .., the arguments to visit, ..
+                  | wclMoves(List)                                 [function, total, symbol(wclMoves)]     // an equality of two different terms among them
+  syntax KorePatterns ::= wclArgs(KorePattern)                     [function, total, symbol(wclArgs)]
+  // The laws t406 (5)'s conventions add, at each symbol convLawAt marks whose declaration is
+  // c : S, S -> S; idem under its premise.
+  rule wclConvLaws(_, .List) => .List
+  rule wclConvLaws(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
+    => wclIf(convLawAt(Sy, At, F),
+             wclLawsAt(F, Sy:Map [ F ] orDefault F, symHasNamed(At, F, #token("assoc", "KoreId")),
+                       symHasNamed(At, F, #token("comm", "KoreId")), symHasNamed(At, F, #token("idem", "KoreId")), true))
+       wclConvLaws(facts(Fu, Di, In, At, Sy), L)
+  rule wclConvLaws(Fa, ListItem(_) L) => wclConvLaws(Fa, L) [owise]
+  rule wclLawsAt(F:KoreSymbolId, sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _), As:Bool, Co:Bool, Id:Bool, Cd:Bool)
+    => wclIf(As, ListItem(wclLaw(F, S, "assoc", false))) wclIf(Co, ListItem(wclLaw(F, S, "comm", false))) wclIf(Id, ListItem(wclLaw(F, S, "idem", Cd)))
+  rule wclLawsAt(_, _, _, _, _, _) => .List [owise]
+  // The written decided-form sentences' equalities, as wieRead keeps them (wieE, each sentence twice).
+  rule wclEqs(wieAcc(L, _)) => wclSides(L)
+  rule wclEqs(_) => .List [owise]
+  rule wclSides(.List) => .List
+  rule wclSides(ListItem(wieE(_, X:KorePattern, Y:KorePattern)) L) => ListItem(wclEdge(X, Y)) wclSides(L)
+  rule wclSides(ListItem(_) L) => wclSides(L) [owise]
+  rule wclTerms(.List) => .List
+  rule wclTerms(ListItem(wclEdge(X:KorePattern, Y:KorePattern)) L) => ListItem(X) ListItem(Y) wclTerms(L)
+  rule wclTerms(ListItem(_) L) => wclTerms(L) [owise]
+  rule wclSeeds(_, .List) => .List
+  rule wclSeeds(facts(Fu, Di, In, At, Sy), ListItem(wclLaw(F:KoreSymbolId, S:KoreSort, N:String, C:Bool)) L)
+    => wclSeedAt(facts(Fu, Di, In, At, Sy), wclLaw(F, S, N, C), wclConsts(Sy, S, symIds(At)), wclConsts(Sy, S, symIds(At)))
+       wclSeeds(facts(Fu, Di, In, At, Sy), L)
+  rule wclSeeds(Fa, ListItem(_) L) => wclSeeds(Fa, L) [owise]
+  rule wclSeedAt(_, _, .List, _) => .List
+  rule wclSeedAt(Fa, wclLaw(F:KoreSymbolId, S:KoreSort, "comm", C:Bool), ListItem(G:KoreSymbolId) L, Cs)
+    => wclComm(wieDi(Fa), F, G, Cs) wclSeedAt(Fa, wclLaw(F, S, "comm", C), L, Cs)
+  rule wclSeedAt(Fa, wclLaw(F:KoreSymbolId, S:KoreSort, "assoc", C:Bool), ListItem(G:KoreSymbolId) L, Cs)
+    => wclIf(dpair(F, G) in wieDi(Fa), ListItem(wclApp(F, wclApp(F, wclCon(G), wclCon(G)), wclCon(G))))
+       wclSeedAt(Fa, wclLaw(F, S, "assoc", C), L, Cs)
+  rule wclSeedAt(Fa, wclLaw(F:KoreSymbolId, S:KoreSort, "idem", C:Bool), ListItem(G:KoreSymbolId) L, Cs)
+    => wclIf(dpair(F, G) in wieDi(Fa), ListItem(wclApp(F, wclCon(G), wclCon(G))))
+       wclSeedAt(Fa, wclLaw(F, S, "idem", C), L, Cs)
+  rule wclSeedAt(Fa, W:WclLaw, ListItem(_) L, Cs) => wclSeedAt(Fa, W, L, Cs) [owise]
+  rule wclComm(_, _, _, .List) => .List
+  rule wclComm(Di, F:KoreSymbolId, G:KoreSymbolId, ListItem(H:KoreSymbolId) L)
+    => wclIf(dpair(G, H) in Di, ListItem(wclApp(F, wclCon(G), wclCon(H)))) wclComm(Di, F, G, L)
+  rule wclComm(Di, F:KoreSymbolId, G:KoreSymbolId, ListItem(_) L) => wclComm(Di, F, G, L) [owise]
+  // The check: the classes with the laws added against the base's (wclJudge). The terms are the
+  // written sentences' (rule [convlaw3-written-terms]) and the constants'.
+  rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclTerms(E) wclSeeds(Fa, La Lb))
+  rule wclChainT(Fa, La, Lb, E, Ts) => wclChainC(Fa, La Lb, wclClose(Fa, La Lb, Ts, E), wclClose(Fa, Lb, Ts, E))
+  rule wclChainC(Fa, Ls, Cs, Bs) => wclJudge(Fa, Cs, Bs) |Set wclUnread(Fa, Ls, Cs)
+  // The instances the classes leave unread (CONVPROBE). The classes read the laws at the top of
+  // the terms Ts only, so two instances are not read: one at a term an instance gives (a law's
+  // image of an image: c(a, c(b, e)), assoc's image of c(c(a, b), e), whose comm image c(c(b, e), a)
+  // is assoc's image of c(b, c(e, a))), and one below a term's head (k(c(a, b)) = k(c(b, a)), comm
+  // under k: application is extended pointwise, so equal arguments give equal applications). Each
+  // is a sentence of every model, and it may join two classes whose terms then conflict, a no model
+  // the judge above never sees: native/controls/c5046-convprobe-assoc-comm-idem-three-steps-nomodel
+  // and c5044-convprobe-comm-below-head-idem-nomodel answered the value done({b}). So where an
+  // instance at a class's term joins two classes (wclNew of its images), or an instance at a proper
+  // subterm of a class's term moves it (wclMoves: its two sides differ), the classes are not known
+  // to be closed and the check leaves the text open (wieUnd, the ticket), never "consistent". Where
+  // no such instance stands the classes are closed under the laws' instances at every position of
+  // their terms, and the judge reads them all. The alternative (mutation
+  // convprobe-unread-instances-consistent, the rule giving .Set): c5046 answers done({b}).
+  rule [convprobe-unread-instances-open]: wclUnread(Fa, Ls, Cs) => #if wclGaps(Fa, Ls, wclAllTerms(Cs), Cs) #then SetItem(wieUnd) #else .Set #fi
+  rule wclGaps(_, _, .List, _) => false
+  rule wclGaps(Fa, Ls, ListItem(T:KorePattern) L, Cs)
+    => wclNew(Cs, wclImgs(Fa, Ls, ListItem(T), Cs)) =/=K .List orBool wclSubGap(Fa, Ls, wclArgs(T), Cs) orBool wclGaps(Fa, Ls, L, Cs)
+  rule wclGaps(Fa, Ls, ListItem(_) L, Cs) => wclGaps(Fa, Ls, L, Cs) [owise]
+  rule wclSubGap(_, _, .KorePatterns, _) => false
+  rule wclSubGap(Fa, Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), Cs)
+    => wclMoves(wclImgs(Fa, Ls, ListItem(P), Cs)) orBool wclSubGap(Fa, Ls, wclArgs(P), Cs) orBool wclSubGap(Fa, Ls, Ps, Cs)
+  rule wclArgs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => Ps
+  rule wclArgs(_) => .KorePatterns [owise]
+  rule wclMoves(.List) => false
+  rule wclMoves(ListItem(wclEdge(X:KorePattern, Y:KorePattern)) L) => X =/=K Y orBool wclMoves(L)
+  rule wclMoves(ListItem(_) L) => wclMoves(L) [owise]
+  rule wclAllTerms(.List) => .List
+  rule wclAllTerms(ListItem(wclK(Ks:List)) Cs) => Ks wclAllTerms(Cs)
+  rule wclAllTerms(ListItem(_) Cs) => wclAllTerms(Cs) [owise]
+  rule wclClose(Fa, Ls, Ts, E) => wclCloseBy(Fa, Ls, Ts, E, wclClasses(E, .List))
+  rule wclCloseBy(Fa, Ls, Ts, E, Cs) => wclCloseIf(Fa, Ls, Ts, E, Cs, wclNew(Cs, wclImgs(Fa, Ls, Ts, Cs)))
+  rule wclCloseIf(_, _, _, _, Cs, .List) => Cs
+  rule wclCloseIf(Fa, Ls, Ts, E, _, N) => wclCloseBy(Fa, Ls, Ts, E N, wclClasses(E N, .List)) [owise]
+  rule wclImgs(_, .List, _, _) => .List
+  rule wclImgs(Fa, ListItem(W:WclLaw) L, Ts, Cs) => wclImgsOf(Fa, W, Ts, Cs) wclImgs(Fa, L, Ts, Cs)
+  rule wclImgs(Fa, ListItem(_) L, Ts, Cs) => wclImgs(Fa, L, Ts, Cs) [owise]
+  rule wclImgsOf(_, _, .List, _) => .List
+  rule wclImgsOf(Fa, W, ListItem(T:KorePattern) L, Cs) => wclImg(Fa, W, T, Cs) wclImgsOf(Fa, W, L, Cs)
+  rule wclImgsOf(Fa, W, ListItem(_) L, Cs) => wclImgsOf(Fa, W, L, Cs) [owise]
+  // A law holds at every valuation of its element variables, and application is extended
+  // pointwise, so comm's and assoc's instances hold at any terms put for them. Idem's holds at
+  // elements under its premise: at a valued t (one element u) where c(t, t)'s class has an element,
+  // \ceil(c(u, u)) holds, so c(t, t) = t; written unconditionally (C false) only t's value is asked.
+  rule wclImg(_, wclLaw(F:KoreSymbolId, _, "comm", _), `kore'App`(F, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))), _)
+    => ListItem(wclEdge(wclApp(F, A, B), wclApp(F, B, A)))
+  rule wclImg(_, wclLaw(F:KoreSymbolId, _, "assoc", _), T:KorePattern, _) => wclAssocL(F, T) wclAssocR(F, T)
+  rule wclImg(Fa, wclLaw(F:KoreSymbolId, _, "idem", C:Bool), `kore'App`(F, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(A, .KorePatterns))), Cs)
+    => wclIf(wieValued(wieFu(Fa), A) andBool (notBool C orBool wclHasEl(wieFu(Fa), wclOf(Cs, wclApp(F, A, A)))),
+             ListItem(wclEdge(wclApp(F, A, A), A)))
+  rule wclImg(_, _, _, _) => .List [owise]
+  rule wclAssocL(F:KoreSymbolId, `kore'App`(F, .KoreSorts, `kore'Patterns`(`kore'App`(F, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))), `kore'Patterns`(C:KorePattern, .KorePatterns))))
+    => ListItem(wclEdge(wclApp(F, wclApp(F, A, B), C), wclApp(F, A, wclApp(F, B, C))))
+  rule wclAssocL(_, _) => .List [owise]
+  rule wclAssocR(F:KoreSymbolId, `kore'App`(F, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(`kore'App`(F, .KoreSorts, `kore'Patterns`(B:KorePattern, `kore'Patterns`(C:KorePattern, .KorePatterns))), .KorePatterns))))
+    => ListItem(wclEdge(wclApp(F, A, wclApp(F, B, C)), wclApp(F, wclApp(F, A, B), C)))
+  rule wclAssocR(_, _) => .List [owise]
+  rule wclNew(_, .List) => .List
+  rule wclNew(Cs, ListItem(wclEdge(X:KorePattern, Y:KorePattern)) L) => wclIf(notBool wclSame(Cs, X, Y), ListItem(wclEdge(X, Y))) wclNew(Cs, L)
+  rule wclNew(Cs, ListItem(_) L) => wclNew(Cs, L) [owise]
+  // The classes: each equality joins the class of one term with the other's.
+  rule wclClasses(.List, Cs) => Cs
+  rule wclClasses(ListItem(wclEdge(X:KorePattern, Y:KorePattern)) L, Cs) => wclClasses(L, wclMerge(Cs, X, Y))
+  rule wclClasses(ListItem(_) L, Cs) => wclClasses(L, Cs) [owise]
+  rule wclMerge(Cs, X, Y) => ListItem(wclK(wclUn(wclOf(Cs, X), wclOf(Cs, Y)))) wclRest(Cs, X, Y)
+  rule wclUn(A, B) => #if A ==K B #then A #else A B #fi
+  rule wclOf(.List, X) => ListItem(X)
+  rule wclOf(ListItem(wclK(Ks:List)) Cs, X) => #if wclIn(X, Ks) #then Ks #else wclOf(Cs, X) #fi
+  rule wclOf(ListItem(_) Cs, X) => wclOf(Cs, X) [owise]
+  rule wclRest(.List, _, _) => .List
+  rule wclRest(ListItem(wclK(Ks:List)) Cs, X, Y) => wclIf(notBool (wclIn(X, Ks) orBool wclIn(Y, Ks)), ListItem(wclK(Ks))) wclRest(Cs, X, Y)
+  rule wclRest(ListItem(_) Cs, X, Y) => wclRest(Cs, X, Y) [owise]
+  rule wclIn(_, .List) => false
+  rule wclIn(X, ListItem(Y) L) => X ==K Y orBool wclIn(X, L)
+  rule wclSame(Cs, X, Y) => X ==K Y orBool wclIn(Y, wclOf(Cs, X))
+  rule wclHasEl(_, .List) => false
+  rule wclHasEl(Fu, ListItem(T:KorePattern) L) => wieValued(Fu, T) orBool wclHasEl(Fu, L)
+  rule wclHasEl(Fu, ListItem(_) L) => wclHasEl(Fu, L) [owise]
+  // Each pair of a class's terms that bear and that the base does not join: wieConf's verdict.
+  rule wclJudge(_, .List, _) => .Set
+  rule wclJudge(Fa, ListItem(wclK(Ks:List)) Cs, Bs) => wclJudgeIn(Fa, Ks, Bs, wclHasEl(wieFu(Fa), Ks)) |Set wclJudge(Fa, Cs, Bs)
+  rule wclJudge(Fa, ListItem(_) Cs, Bs) => wclJudge(Fa, Cs, Bs) [owise]
+  rule wclJudgeIn(_, .List, _, _) => .Set
+  rule wclJudgeIn(Fa, ListItem(T:KorePattern) L, Bs, El) => wclJudgeWith(Fa, T, L, Bs, El) |Set wclJudgeIn(Fa, L, Bs, El)
+  rule wclJudgeIn(Fa, ListItem(_) L, Bs, El) => wclJudgeIn(Fa, L, Bs, El) [owise]
+  rule wclJudgeWith(_, _, .List, _, _) => .Set
+  rule wclJudgeWith(Fa, T1, ListItem(T2:KorePattern) L, Bs, El)
+    => #if wieBear(Fa, T1, T2) andBool notBool wclSame(Bs, T1, T2) #then wieConf(wieConflict(Fa, T1, T2), El) #else .Set #fi
+       |Set wclJudgeWith(Fa, T1, L, Bs, El)
+  rule wclJudgeWith(Fa, T1, ListItem(_) L, Bs, El) => wclJudgeWith(Fa, T1, L, Bs, El) [owise]
+  rule wclConsts(_, _, .List) => .List
+  rule wclConsts(Sy, S:KoreSort, ListItem(G:KoreSymbolId) L) => wclIf(wclConst(Sy, G, S), ListItem(G)) wclConsts(Sy, S, L)
+  rule wclConsts(Sy, S:KoreSort, ListItem(_) L) => wclConsts(Sy, S, L) [owise]
+  rule wclIf(true, L) => L
+  rule wclIf(false, _) => .List
+  rule wclConst(Sy, G:KoreSymbolId, S:KoreSort) => wclConstDecl(Sy:Map [ G ] orDefault G, S)
+    requires G in_keys(Sy)
+  rule wclConst(_, _, _) => false [owise]
+  rule wclConstDecl(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _), S:KoreSort) => R ==K S
+  rule wclConstDecl(_, _) => false [owise]
+  rule wclApp(F:KoreSymbolId, X:KorePattern, Y:KorePattern) => `kore'App`(F, .KoreSorts, `kore'Patterns`(X, `kore'Patterns`(Y, .KorePatterns)))
+  rule wclCon(G:KoreSymbolId) => `kore'App`(G, .KoreSorts, .KorePatterns)
+  rule wclVar("K1", S:KoreSort) => `kore'ElemVar`(#token("K1", "KoreId"), S)
+  rule wclVar("K2", S:KoreSort) => `kore'ElemVar`(#token("K2", "KoreId"), S)
+  rule wclVar("K3", S:KoreSort) => `kore'ElemVar`(#token("K3", "KoreId"), S)
+  rule wclVar(_, S:KoreSort) => `kore'ElemVar`(#token("K", "KoreId"), S) [owise]
   // T332OVL2 (k-rust-a8's ruling Q66 of 2026-12-04): t332's overload axiom beside Q's written
   // injectivity, decided consistent. The class (wovClass), every condition read from the text:
   //   - the sentence is an overload axiom of section 3b's function form read under overload-equal
@@ -9097,6 +9538,13 @@ module KORE-NATIVE
   // sentence (or any other) applying D stops the reader, as at c3573 (c, valued, apart from a and
   // b, no generator: the count is refuted, by meaning no model), and an equation whose right side
   // applies another non-generator at S stops it too (D's values would be that symbol's).
+  // The List holds written sentences only: a convention sentence of the theory that applies D is not
+  // in it. kk:t401-inj-ctor-distinct's ([ruling.kore] (6)) sets D apart from each injection into S
+  // where t401's scope test selects D; where every generator is such an injection and D has a
+  // written one-value sentence, no element of C can be D's and the text has no model. The
+  // whole-text check rule t401-nojunk-inj-apart-term (WTONTO, section 5b, beside
+  // t192-nojunk-apart-term) answers that before this count is read (wholeNoModel precedes
+  // wtOpenOf), so the re-choice below is never asked there (c5080).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
@@ -11086,6 +11534,69 @@ module KORE-NATIVE
   rule njApartAll(_, _, .List) => true
   rule njApartAll(Di, C:KoreSymbolId, ListItem(G:KoreSymbolId) L) => (dpair(C, G) in Di orBool dpair(G, C) in Di) andBool njApartAll(Di, C, L)
   rule njApartAll(_, _, _) => false [owise]
+  // A written no-junk sentence of injections only, beside a valued term that t401's convention makes
+  // apart from each (WTONTO; one of the whole-text checks, wholeNoModel, read beside njNoModelIn).
+  // Let \or{S}(D1, .., Dn) be a written axiom (no simplification{}()) each of whose disjuncts is
+  // \bottom{S}() or, under \exists prefixes, an application inj{A, S}(..) of a symbol carrying
+  // sortInjection{}(), at least one of them not \bottom. The axiom is a written sentence: it holds
+  // only where it denotes S's whole carrier, a disjunction denotes the union of its disjuncts, an
+  // \exists a union over its variable's carrier and an application at a set the union of its
+  // applications at the set's elements (introduction-to-matching-logic.tex:704-715, 737-741). No
+  // convention is read for it, so no entry is named for it. So every element of S lies in the image
+  // of some inj{A, S} of the disjuncts. Let c be a symbol of result S with a written one-value
+  // sentence (C in Fu, as at rule t192-nojunk-apart-term): its at-least part, which every reading of
+  // kk:t400-ctor-functional keeps, and the argument sorts' non-empty carriers give c's term an
+  // element e of S. Let t401's scope test select c at each pair A < S of the disjuncts, the text
+  // declaring exactly one sortInjection{}() symbol (injCtorApart, section 18: inj an injection
+  // symbol, A < S in the written relation closed, S not below or equal to A, t401Selected at c and
+  // S). Then the convention's sentence \not{S}(\and{S}(c(X1, .., Xn), inj{A, S}(Y0)))
+  // (kk:t401-inj-ctor-distinct [ruling.kore] (6), settled) is in the theory at each of those pairs,
+  // so e lies in no image of the disjuncts: no model. A written sentence that contradicts the
+  // convention's leaves the convention in the theory and the text no model (t401 [ruling.kore]
+  // (7)). Only written sentences and t401's settled convention are read, so the check holds under
+  // every reading of every entry (Strict included), and the id is t401's alone (njInjApartEntry):
+  // its clause (7) states the contradiction, and the other ingredients are written sentences
+  // (KCore's ruling of 2026-12-04). kk:t192-sort-no-constructor is not named: it states only that a
+  // sort with no constructor has an element, and here c supplies S's element; t836 does not cover a
+  // convention, so it is not named either. With two or more sortInjection{}()
+  // symbols the check does not hold: which one t401's convention speaks of is unstated
+  // (kk:t841-several-sort-injections (4)), so no convention sentence is read there.
+  // Control native/controls/c5080-soundprobe-onto-one-inj-apart: c of T with its one-value sentence
+  // only, A < T, \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()): nomodel of t401 alone. Without
+  // the check the count let c through as a symbol defined onto the generators (wtOnto, rule
+  // wt-nojunk-count-onto, which reads the gate's List, where t401's convention sentence is not),
+  // and the run answered {done}. Alternative (MUTATIONS.toml t401-nojunk-inj-apart-term-dropped):
+  // the check never holds.
+  syntax String ::= njInjApartEntry() [function, total, symbol(njInjApartEntry)]
+  rule njInjApartEntry() => "kk:t401-inj-ctor-distinct"
+  syntax Bool ::= njInjNoModelIn(Facts, List)                                 [function, total, symbol(njInjNoModelIn)]
+                | njInjApartAt(Facts, KorePattern)                            [function, total, symbol(njInjApartAt)]
+                | njInjOne(MaybeSym)                                          [function, total, symbol(njInjOne)]
+                | njInjApartIn(Facts, KoreSort, KorePatterns, List)           [function, total, symbol(njInjApartIn)]    // .., S, the disjuncts, the declared symbols
+                | njInjApartAll(Facts, KoreSort, KoreSymbolId, KorePatterns)  [function, total, symbol(njInjApartAll)]   // .., S, c, the disjuncts
+                | njInjApartOne(Facts, KoreSort, KoreSymbolId, KorePattern)   [function, total, symbol(njInjApartOne)]
+  rule njInjNoModelIn(_, .List) => false
+  rule njInjNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjApartAt(Fa, P) orElseBool njInjNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njInjNoModelIn(Fa, ListItem(_) L) => njInjNoModelIn(Fa, L) [owise]
+  rule [t401-nojunk-inj-apart-term]: njInjApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))
+    requires notBool njAllBottom(Ds) andBool njInjOne(injSymIn(At, symIds(At)))
+  rule njInjApartAt(_, _) => false [owise]
+  rule njInjOne(someSym(_)) => true
+  rule njInjOne(_) => false [owise]
+  rule njInjApartIn(_, _, _, .List) => false
+  rule njInjApartIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
+    => (C in Fu andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds)) orElseBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
+  rule njInjApartIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjApartIn(Fa, S, Ds, L) [owise]
+  rule njInjApartAll(_, _, _, .KorePatterns) => true
+  rule njInjApartAll(Fa, S:KoreSort, C:KoreSymbolId, `kore'Patterns`(D:KorePattern, Ds:KorePatterns))
+    => njInjApartOne(Fa, S, C, D) andBool njInjApartAll(Fa, S, C, Ds)
+  rule njInjApartOne(_, _, _, \bottom { _:KoreSort } ( )) => true
+  rule njInjApartOne(Fa, S:KoreSort, C:KoreSymbolId, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njInjApartOne(Fa, S, C, D)
+  rule njInjApartOne(Fa, S:KoreSort, C:KoreSymbolId, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns))
+    => S2 ==K S andBool injCtorApart(Fa, I, `kore'Sorts`(A, `kore'Sorts`(S2, .KoreSorts)), C, .KoreSorts)
+  rule njInjApartOne(_, _, _, _) => false [owise]
 
   // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
   // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,
@@ -32338,7 +32849,23 @@ module KORE-NATIVE
   rule injValAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => oneInj(F) in Fu andBool injValued(A, B) in Fu
   rule injValAt(_, _, _) => false [owise]
-  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injAt(Fa, F, Ss) orBool injRelAt(Fa, F, Ss)
+  // injLink is where the conventions are read: one way at a pair (oneWayAt), the triangle and one way
+  // at a chain (matchOther, injOne). A pair of the relation (injRelAt) holds only where the text
+  // declares exactly one injection (oneInj). A written pair (injAt) states one value and nothing
+  // more (kk:t399-inj-coherence-convention [ruling.kore] (2)); its one way and its triangle are
+  // t399's conventions, about the injection of K's account of subsorts, and where the text declares
+  // two or more sortInjection{}() symbols which of them that is, is unstated, with no reading
+  // (kk:t841-several-sort-injections [ruling] (4)): the written sentences keep their one value
+  // (injAt's other readers: oneValueAt's injValAt, wbcValued, the no-junk bases), and the link is
+  // none, so oneWayAt answers injUnread's ticketInj, the chain match keeps matchOther's other rule
+  // and the value stays as written (injOne's injWrap). The count is injSymIn's (section 3b),
+  // order-free, read only where injAt holds and injRelAt does not. Taking the written pair as a link
+  // at every sortInjection{}() symbol is the mutation t841-inj-link-any-injection-taken.
+  syntax Bool ::= injLinkAt(Facts, Bool) [function, total, symbol(injLinkAt)]   // facts, injAt
+  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => true requires injRelAt(Fa, F, Ss)
+  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injLinkAt(Fa, injAt(Fa, F, Ss)) [owise]
+  rule injLinkAt(_, false) => false
+  rule [t841-inj-link-unstated]: injLinkAt(Fa, true) => oneInjSym(injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))
   // A fact of F at sort arguments that nothing above gives: ticketInj where F is an injection the
   // conventions are not read for, else the missing fact's.
   syntax Why ::= injUnread(Facts, KoreSymbolId) [function, total, symbol(injUnread)]
