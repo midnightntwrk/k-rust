@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c5290-fcticket-unread-apart-pigeonhole-nomodel
+# (README.md, "Controls"; FCTICKET, k-rust-a8's ruling of 2026-12-05 on FORCEDEQ's consistency test: a
+# forced pair records only where the verdict's ticket certifies the theory silent at it). Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5290-FCTICKET-UNREAD-APART-PIGEONHOLE-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5290-fcticket-unread-apart-pigeonhole-nomodel.kore): one sort S;
+constants a, b, e, u and v of S, none carrying an attribute (:5-:9); the one-value sentences of a, b
+and e (:11-:13); the apart sentences \not(\and(a, b)) and \not(\and(a, e)) (:15, :16); the bound
+\forall X, Y, Z:S. \or(X = Y, Y = Z, X = Z) (:18); the written equalities u = b and v = e (:20, :21);
+\or{S}(\not{S}(u), \not{S}(v)) (:23); and the rewrite axiom b => a (:25). The start is e.
+The theory has no model. :18 holds only where S's carrier has at most two elements (of any three, two
+are one). a, b and e each have an element (the at-least parts of :11-:13), and a shares none with b
+or with e (:15, :16). :20 and :21 hold exactly where u's set is b's and v's set is e's
+(introduction-to-matching-logic.tex:880-885). :23 denotes the union of the complements of u's and v's
+sets, and holds where that is the whole carrier, that is where u and v share no element
+(introduction-to-matching-logic.tex:732-736): so b and e share none. a, b and e are three pairwise
+disjoint non-empty subsets of a carrier of at most two elements, which no carrier is. Only at-least
+parts, the written sentences and the denotations of \forall, \or, \not, \and and \equals are read:
+no symbol carries an attribute, so kk:t396-ctor-attribute-alone, kk:t397-functional-attribute-alone
+and kk:t493-injective-attribute-alone do not reach the text, and kk:t400-ctor-functional's point
+(its reader's test selects every symbol here) sets aside at most the at-most parts, which the
+argument does not use. So no reading of any point parts the end.
+The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+end). Every route needs no reading. kk:t842-carrier-bound-nomodel names the end: its bound of class
+(i), :18 at n = 2, beside a lower side its ruling admits, written sentences that hold in no carrier of
+at most two elements as the denotations of \forall, \or, \not, \and and \equals and the at-least parts
+of written one-value sentences show, with no at-most part and no convention (a, b and e as above). No
+other entry's class is met on a route of that rank. kk:t836-written-facts-no-denotation (f) asks
+three things of two applications: written sentences make them one set, a written sentence makes them
+share no element, and a written one-value sentence gives one of them an element. At (u, v) the third
+fails: no one-value sentence of u or of v is written. At (b, e) the second fails: no written sentence
+makes b and e share no element; :23 speaks of u and v, and reaches b and e only with :20 and :21. So
+the end is nomodel{t842} under every reading, the strict end and the default end alike.
+What this probes. FORCEDEQ (kore.k section 5, "forced equalities") makes b and e one set by the
+pigeonhole (rule [forcedeq-pigeonhole]: a is written apart from both, n - 1 = 1) and u = b, v = e by
+the written equalities (rule [forcedeq-written]); the closure joins u and v. Its consistency test asks
+the matcher at each pair without the forced facts: no apart sentence of a read form names u and v,
+b and e, or u and e, so each verdict is the unstated fact's ticket, KK-WAVE0-L3-UNSTATED, and :23,
+which states them apart, is a sentence no reader takes. Under LAWGUARD3's rule a missing fact's ticket
+counted as no clash: the pairs were recorded, rule [forcedeq-meet] took the start e as b's element,
+the run stepped to a, which is written apart from b and is final, and kore.k answered {a}, a value
+where the end is no model (measured at caac2195f6's kcompile, the mutation
+fc-consistent-fact-ticket-taken's rule). Since FCTICKET no ticket counts as no clash (rule
+[fc-consistent-theory-silent]): nothing is recorded and kore.k answers a ticket, a precision gap
+(FLOW.toml waiver).
+'''
+
+[[end]]
+nomodel = ["kk:t842-carrier-bound-nomodel"]
