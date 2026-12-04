@@ -5,7 +5,7 @@
 # hand. A stale range only mislabels a group; it never changes an answer. Keep it current when a
 # section moves; a binding route that reads comment ranges (queued with e1) is the durable source.
 
-kore_k_at = "49fe922c5e"
+kore_k_at = "728cb332a3"
 
 [[section]]
 name = "answers"
@@ -113,148 +113,148 @@ first_line = 3237
 
 [[section]]
 name = "4. matching"
-first_line = 5242
+first_line = 5370
 
 [[section]]
 name = "4b. a start with free variables (NONGROUND)"
-first_line = 5836
+first_line = 5964
 
 [[section]]
 name = "5. the search"
-first_line = 6216
+first_line = 6379
 
 [[section]]
 name = "5a. a held \\dv at the step's result (L3COND)"
-first_line = 10470
+first_line = 11181
 
 [[section]]
 name = "5a'. a held application (UNSTATED2)"
-first_line = 10708
+first_line = 11419
 
 [[section]]
 name = "5a''. a held application at a held start (UNSTATED3)"
-first_line = 10814
+first_line = 11525
 
 [[section]]
 name = "5b. conditioned ends (CONDNF)"
-first_line = 10917
+first_line = 11628
 
 [[section]]
 name = "6. equation axioms"
-first_line = 13473
+first_line = 14184
 
 [[section]]
 name = "7. evaluation"
-first_line = 14500
+first_line = 15211
 
 [[section]]
 name = "8. readings and ends"
-first_line = 16242
+first_line = 16953
 
 [[section]]
 name = "NOMODEL"
-first_line = 16476
+first_line = 17187
 
 [[section]]
 name = "a BOOL hook's own sentences (HOOKEQB)"
-first_line = 16770
+first_line = 17481
 
 [[section]]
 name = "a collection concatenation's own order sentences (HOOKEQC)"
-first_line = 17605
+first_line = 18316
 
 [[section]]
 name = "KEQUAL.ite's own sentences, per sentence (ITEINST2)"
-first_line = 17720
+first_line = 18431
 
 [[section]]
 name = "KEQUAL's own ground sentences (KEQREAD)"
-first_line = 17967
+first_line = 18678
 
 [[section]]
 name = "the library's own lemmas over its hooks (HOOKKEPT)"
-first_line = 18052
+first_line = 18763
 
 [[section]]
 name = "H2: partial INT hooks"
-first_line = 18987
+first_line = 19698
 
 [[section]]
 name = "MINTSLICE: machine integers, MInt{W}"
-first_line = 19233
+first_line = 19944
 
 [[section]]
 name = "H3: KEQUAL and left-side literals"
-first_line = 19887
+first_line = 20598
 
 [[section]]
 name = "HOOK-UNDESCRIBED: hooks K's text describes nowhere"
-first_line = 20292
+first_line = 21003
 
 [[section]]
 name = "KKWORLD: the world-dependent hooks"
-first_line = 20699
+first_line = 21410
 
 [[section]]
 name = "IOUNIT: IO.log and IO.traceTerm, .K at every argument"
-first_line = 20966
+first_line = 21677
 
 [[section]]
 name = "PRINTKORE: KREFLECTION.printKORE, one unnamed String at each term"
-first_line = 21013
+first_line = 21724
 
 [[section]]
 name = "LOGSTRING: IO.logString, one unnamed K at each string"
-first_line = 21066
+first_line = 21777
 
 [[section]]
 name = "JSONK: JSON.json2string at the terms of K's JSON sort"
-first_line = 21114
+first_line = 21825
 
 [[section]]
 name = "JSONS2J: JSON.string2json at a String literal"
-first_line = 21492
+first_line = 22203
 
 [[section]]
 name = "STRSLICE: STRING values and hooks"
-first_line = 21722
+first_line = 22433
 
 [[section]]
 name = "BYTESSLICE: BYTES values and hooks"
-first_line = 22472
+first_line = 23183
 
 [[section]]
 name = "12 (c). the total MAP and SET operations (lane KKCOLLQ)"
-first_line = 25201
+first_line = 25912
 
 [[section]]
 name = "FLOATSLICE: FLOAT values and hooks"
-first_line = 27820
+first_line = 28531
 
 [[section]]
 name = "KEQSLICE: KEQUAL.ite at an instance"
-first_line = 30487
+first_line = 31198
 
 [[section]]
 name = "KDPARAM: a silent hook at an instance"
-first_line = 30592
+first_line = 31303
 
 [[section]]
 name = "MINTWIDTH: a MINT hook at an instance"
-first_line = 30648
+first_line = 31359
 
 [[section]]
 name = "PARAM2: LIST's MInt variants at an instance"
-first_line = 30747
+first_line = 31458
 
 [[section]]
 name = "PARAM5, PARAM6: a MINT hook at an instance of no width"
-first_line = 30803
+first_line = 31514
 
 [[section]]
 name = "SUBSTSLICE: SUBSTITUTION.substOne and substMany at an instance"
-first_line = 31294
+first_line = 32005
 
 [[section]]
 name = "TOKENSLICE: hookless tokens and the token hooks"
-first_line = 31701
+first_line = 32412

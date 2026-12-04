@@ -5346,6 +5346,88 @@ mod tests {
         }
     }
 
+    /// A fresh translation states the injectivity of an occurrence's constructor (its argument
+    /// functions, `Self::state_occurrence_arguments`) only where that rests on no reading. A
+    /// member of an overload family is injective only by a written sentence
+    /// (`ConstructorGround::of_decomposition` is `Unstated` without one: kk:t396 states no
+    /// member's no confusion, kk:t407 nothing of a production against itself). Over
+    /// `tests/fixtures/overload-members-no-one-way.kore` main declared argument functions for
+    /// `p` and `s` with no sentence behind them: a wrong value, since nothing keeps `p(one, a)`
+    /// and `p(one, b)` apart. Contrasts: `k`, outside every family, keeps its two functions,
+    /// also with a member occurrence nested in it (whose own functions are not declared); `p`
+    /// over `tests/fixtures/overload-lift-arguments.kore`, stated one way by a written form F3,
+    /// keeps its three.
+    #[test]
+    fn a_fresh_translation_states_no_unwritten_injectivity_of_an_overload_member() {
+        let load = |text: &str| {
+            let syntax =
+                k_rust_kore::kore::parser::parse_definition(text).expect("the definition parses");
+            crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+                .expect("the definition loads")
+        };
+        let unwritten = load(include_str!(
+            "../tests/fixtures/overload-members-no-one-way.kore"
+        ));
+        let written = load(include_str!(
+            "../tests/fixtures/overload-lift-arguments.kore"
+        ));
+        let mut mismatches = Vec::new();
+        for (definition, left, right, expected) in [
+            (
+                &unwritten,
+                "p{}(X:SortInt{}, a{}())",
+                "p{}(one{}(), b{}())",
+                0,
+            ),
+            (
+                &unwritten,
+                "s{}(X:SortKey{}, a{}())",
+                "s{}(key{}(), b{}())",
+                0,
+            ),
+            (
+                &unwritten,
+                "k{}(X:SortExp{}, a{}())",
+                "k{}(c{}(), b{}())",
+                2,
+            ),
+            (
+                &unwritten,
+                "k{}(p{}(X:SortInt{}, a{}()), a{}())",
+                "k{}(p{}(one{}(), b{}()), a{}())",
+                2,
+            ),
+            (
+                &written,
+                "p{}(X:SortInt{}, c{}(), a{}())",
+                "p{}(one{}(), c{}(), b{}())",
+                3,
+            ),
+        ] {
+            let term = |source: &str| {
+                definition
+                    .internalize_term(
+                        &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                        &[],
+                    )
+                    .expect("the term internalizes")
+            };
+            let mut state = TranslationState::new();
+            state.occurrences = Occurrences::Fresh;
+            state.translate_term(&term(left)).unwrap();
+            state.translate_term(&term(right)).unwrap();
+            let declarations = state.occurrence_declarations().unwrap();
+            let functions = declarations
+                .iter()
+                .filter(|declaration| declaration.starts_with("(declare-fun"))
+                .count();
+            if functions != expected {
+                mismatches.push(format!("{left} {right}: {declarations:?}"));
+            }
+        }
+        assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    }
+
     /// A solver that answers every query with the next scripted answer of its kind.
     struct Scripted {
         satisfiability: std::cell::RefCell<Vec<Option<Result<Satisfiability, SmtError>>>>,

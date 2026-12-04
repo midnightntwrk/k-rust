@@ -2183,11 +2183,13 @@ misunderstanding = "kk:t396-ctor-attribute-alone's no confusion is read at overl
 
 [[mutation]]
 id = "t407-outside-meet-test-dropped"
-misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test at a member against a constructor outside every family: overload-equal is picked at every family, so an unequated member's terms are apart from such a constructor's whether or not the family is closed under meets (against the policy's reason: in a family not closed under meets overload-equal misdescribes the constructor, and the pick there is overload-equal-covered-only, which states nothing of a member's terms against a constructor outside the family; T396MEM). The site twin of t407-meet-test-dropped, which edits the linked-pair matcher only. The edit drops ovlFamClosed from rule [t407-overload-equal-outside]. native/controls/c4920-t396mem-least-member-outside-unstated is the expected killer by value: under the edit L is apart from d and f, r applies to neither, and the answer is the finals {d} against the conditioned list; native/controls/c4921-t396mem-unit-least-member-apart-nomodel too (L apart from c's unit e: nomodel({kk:t100-ctor-unit}) against {e}). KILL by value (T396MEM, 2026-12-04, kink-flow-d3137a3b2b run --only t407-outside-meet-test-dropped --full --program c4921 --program c4920, the mutant's own kcompile on the desktop over kdt396mem 8a15c09617's kore.k, KRUST_GATE_Z3=system): killed, killer c4920, killed_by c4920 and c4921 (answer projection); not yet recorded in kink.lock."
+misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test at a member against a constructor outside every family: overload-equal is picked at every family, so an unequated member's terms are apart from such a constructor's whether or not the family is closed under meets (against the policy's reason: in a family not closed under meets overload-equal misdescribes the constructor, and the pick there is overload-equal-covered-only, which states nothing of a member's terms against a constructor outside the family; T396MEM). The site twin of t407-meet-test-dropped, which edits the linked-pair matcher only. The edit drops ovlFamClosed from rule [t407-overload-equal-outside]. native/controls/c4920-t396mem-least-member-outside-unstated is the expected killer by value: under the edit L is apart from d and f, r applies to neither, and the answer is the finals {d} against the conditioned list; native/controls/c4921-t396mem-unit-least-member-apart-nomodel too (L apart from c's unit e: nomodel({kk:t100-ctor-unit}) against {e}). KILL by value (T396MEM, 2026-12-04, kink-flow-d3137a3b2b run --only t407-outside-meet-test-dropped --full --program c4921 --program c4920, the mutant's own kcompile on the desktop over kdt396mem 8a15c09617's kore.k, KRUST_GATE_Z3=system): killed, killer c4920, killed_by c4920 and c4921 (answer projection); not yet recorded in kink.lock. Find re-pointed (OVLFIX4, 2026-12-04) to the rule's OVLFIX3 form, which adds ovlOutsideFam to each disjunct; the edit still drops ovlFamClosed alone and keeps ovlOutsideFam. ovlOutsideFam holds at both killers by their texts: in c4920's and c4921's family Q, L, R no member heads an equation or claim but the two overload axioms (c4920's L(X, Y) => f is a rewrite) and none carries unit, idem, assoc or comm (c4921's unit{}() is c's, outside the family), so the edit bites there as before; not re-measured since."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F)) orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G))'''
-  replace = '''    => ovlOutside(Fa, F, G) orBool ovlOutside(Fa, G, F)'''
+  find = '''    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F) andBool ovlOutsideFam(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G) andBool ovlOutsideFam(Fa, G))'''
+  replace = '''    => (ovlOutside(Fa, F, G) andBool ovlOutsideFam(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool ovlOutsideFam(Fa, G))'''
 
 # CYCWRIT (2026-12-04): rule [t710-member-others-apart] (kore.k section 4b, cycWrittenFree) gives true.
 [[mutation]]
@@ -4774,11 +4776,13 @@ replace = "rule [whole836-owise-no-point]: w836Agree(_, R) => R [owise]"
 
 [[mutation]]
 id = "t401-inj-ctor-unread"
-misunderstanding = "kk:t401-inj-ctor-distinct (1) is not read: the written text holds no sentence that a constructor's terms and an injection's share no element ([ruling.kore] (1)), so the theory holds none, and an injection against a symbol at one place of a match asks apartWhy alone (against [ruling] (4): the convention is a sentence of the text's theory at every symbol and pair the scope test of [ruling.kore] (4) selects, \\not{S}(\\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))) by its (6)). The edit makes injCtorApart false. native/controls/c444-inj-ctor-apart kills it: S < T written, c and d constants of T selected by the test, r1: inj{S,T}(a) => c and r2: d => c, the start inj{S,T}(a); under the ruling r2's left side and the start are apart, the start steps to c, and at c r1's left side is apart from c, so the end is {c}; taken, d against inj{S,T}(a) is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
+misunderstanding = "kk:t401-inj-ctor-distinct (1) is not read: the written text holds no sentence that a constructor's terms and an injection's share no element ([ruling.kore] (1)), so the theory holds none, and an injection against a symbol at one place of a match asks apartWhy alone (against [ruling] (4): the convention is a sentence of the text's theory at every symbol and pair the scope test of [ruling.kore] (4) selects, \\not{S}(\\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))) by its (6)). The edit makes injCtorApart false. native/controls/c444-inj-ctor-apart kills it: S < T written, c and d constants of T selected by the test, r1: inj{S,T}(a) => c and r2: d => c, the start inj{S,T}(a); under the ruling r2's left side and the start are apart, the start steps to c, and at c r1's left side is apart from c, so the end is {c}; taken, d against inj{S,T}(a) is unstated and kore.k answers KK-WAVE0-L3-UNSTATED. Find widened (OVLFIX4, 2026-12-04) by injCtorApart's second line: OVLFIX2's rule [t407-overload-equal-injection] (injOvlApart) repeats the first line, which then occurred twice; the edit is unchanged."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''=> injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)'''
-  replace = '''=> false andBool injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)'''
+  find = '''=> injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+       andBool t401Selected(Sy, At, Fu, C, S)'''
+  replace = '''=> false andBool injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+       andBool t401Selected(Sy, At, Fu, C, S)'''
 
 [[mutation]]
 id = "t401-relation-written-pairs-only"
@@ -8618,6 +8622,42 @@ misunderstanding = "Two members of overload families that no overload axiom link
   file = "kore.k"
   find = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketOvlUncovered()))"
   replace = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy"
+
+# OVLFIX2 (2026-12-04): rule [t407-overload-equal-outside-clean] false (kore.k section 3b), the equatedSym guard of ovlOutside alone.
+[[mutation]]
+id = "ovlfix2-outside-clean-unread"
+misunderstanding = "A member of a meet-closed overload family that heads its family's overload axioms is read as if those axioms could equate its terms with a constructor outside every family, so kk:t407-overload-uncovered's reading overload-equal (the decided pick there, registry row overload-uncovered-arguments, policy meet-closed-family) is not read of it against that constructor. Against t407's statement: at a covered argument the overload axiom makes the general member's term a more specific member's, which overload-equal keeps apart from the constructor, and at an uncovered one the statement keeps the general member's term apart itself; where no member heads any other equation or claim, no sentence makes a member's term the constructor's. The edit makes rule [t407-overload-equal-outside-clean] false, ovlOutside's guard then notBool equatedSym(M) alone, as before OVLFIX2. Expected killer: native/controls/c4953-ovlfix2-meetclosed-general-outside-apart (the family g(Exp), p(Int), g(inj(X)) = p(X), r = top(g(X)) => fin, the start top(c())): its default end is the finals top(c()); under the mutant g against c is the unstated fact and kore.k writes t423's conditioned finals list. Measured once (OVLFIX2, kink-flow d3137a3b2b run --only this --full --program c4953): killed by c4953."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-overload-equal-outside-clean]: ovlOutsideClean(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)"
+  replace = "rule [t407-overload-equal-outside-clean]: ovlOutsideClean(_, _:KoreSymbolId) => false"
+
+# OVLFIX2 (2026-12-04): rule [t407-overload-equal-injection] false (kore.k section 3b), a member against an injection the unstated fact.
+[[mutation]]
+id = "ovlfix2-injection-unread"
+misunderstanding = "A member of a meet-closed overload family against an injection inj{A,S}(v), A strictly below S, is read as if nothing were stated of the pair, as under overload-equal-covered-only. Against kk:t407-overload-uncovered's reading overload-equal, the decided pick at a meet-closed family (registry row overload-uncovered-arguments): P(x), x covered by no overload more specific than P, shares no element with inj{S',S}(v) for S' below S and S not below or equal to S' (its statement; reason (5)), and every member's term reaches such a P(x) through the overload axioms. The edit makes rule [t407-overload-equal-injection]'s right side false (its last conjuncts replaced by false), as before OVLFIX2. Expected killer: native/controls/c4952-ovlfix2-meetclosed-least-injection-apart (the family g(Exp), p(Int), Key below Exp, r = top(p(X)) => fin, the start top(inj{Key,Exp}(key()))): its default end is the finals of the start; under the mutant p against the injection is the unstated fact and kore.k writes t423's conditioned finals list. Measured once (OVLFIX2, kink-flow d3137a3b2b run --only this --full --program c4952): killed by c4952."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "andBool ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)"
+  replace = "andBool false"
+
+# OVLFIX2 (2026-12-04): rule [t407-meet-none] requires false (kore.k section 3b), two argument sorts with no common lower sort a meet not decided.
+[[mutation]]
+id = "ovlfix2-no-meet-unread"
+misunderstanding = "Two members of an overload family whose argument sorts at some position are different, neither below the other, and have no sort at or below both are read as a pair whose meet is not decided, so kk:t407-overload-uncovered's policy meet-closed-family is not read of the family. Against settled kk:t401-inj-ctor-distinct (2): inj{A,S}(v) and inj{B,S}(w) share no element where no sort is below or equal to both A and B, so no argument is covered by both members and the pair has no meet to need a member at; the family is closed under meets where every other pair's meet is a member's. The edit makes rule [t407-meet-none]'s requires false, the pair noSorts as before OVLFIX2. Expected killer: native/controls/c4950-ovlfix2-unstated-noway-least-injection-apart (the family g(Exp), p(Int), s(Key), Int and Key with no common lower sort, r = top(p(X)) => fin, the start top(inj{Key,Exp}(key()))): its default end is the finals of the start; under the mutant the family's closure is not decided, rule [t407-overload-equal-injection] does not hold, p against the injection is the unstated fact and kore.k writes t423's conditioned finals list, another value. Not c4951 (r = top(g(X)) => fin from top(c())): there the mutant answers the ticket KK-OVL-UNCOVERED (ovlOutsideUndecided), no value, so kink-flow d3137a3b2b --only this --program c4951 measured it undecided-on-selection, not killed (OVLFIX2). Measured once (OVLFIX2, kink-flow d3137a3b2b run --only this --full --program c4950): killed by c4950."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "    requires ovlNoLower(Fu, A, B)"
+  replace = "    requires false andBool ovlNoLower(Fu, A, B)"
+
+# OVLFIX3 (2026-12-04): rule [t407-overload-equal-outside-family] true (kore.k section 3b), a member that heads no equation read apart from an outside constructor whatever its family's other members head.
+[[mutation]]
+id = "ovlfix3-mirror-member-only"
+misunderstanding = "A member of a meet-closed overload family that heads no equation is read as if only its own equations could make its terms a constructor's, so kk:t407-overload-uncovered's reading overload-equal is read of it against a constructor outside every family even where another member heads a written equation. Against the meaning of the written text: the overload axioms equate the members' terms at covered arguments, so a written g(Y) = c at the general member makes every p(i) c's element (g(inj(i)) = p(i)); overload-equal states p(i) apart from c, so under the default pick the text has no model, and the finals the apart verdict leads to hold under no reading. The edit makes rule [t407-overload-equal-outside-family] true, as before OVLFIX3 (main at 67edc486f8). Expected killer: native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel (the family g(Exp), p(Int), g(inj(X)) = p(X), a written g(Y) = c, r = top(p(X)) => fin, the start top(c())): its default end is nomodel; under the mutant p is apart from c and kore.k answers the finals top(c()), a value (measured on main 67edc486f8's kcompile, krust 75ce2b3a34). Measured once (OVLFIX4, 2026-12-04; kink-flow 8b98f27edf run --only this --full --program c4955, at kdovlfix a14bb7d5d9 after the merge of main, nice 19 on the desktop, KRUST_GATE_Z3=system): killed by c4955 (answer projection; the implied kill expectation holds): kore.k's answer cell unsupported(\"KK-OVL-UNCOVERED\") under FLOW.toml's expectation waiver, the mutant's done(SetItem(top(c()))), one final configuration each, so the mutant gives a value end, {top(c())}, against c4955's end nomodel {kk:t407-overload-uncovered}: a kill by value against the end, not the ticket."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-overload-equal-outside-family]: ovlOutsideFam(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)"
+  replace = "rule [t407-overload-equal-outside-family]: ovlOutsideFam(_, _:KoreSymbolId) => true"
 
 [[mutation]]
 id = "wholeinj-ae-alone-dropped"

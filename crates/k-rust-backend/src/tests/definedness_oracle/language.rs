@@ -48,6 +48,18 @@ pub(super) fn inj(from: &str, to: &str, pattern: Pat) -> Pat {
     Pat::Inj(from.into(), to.into(), Box::new(pattern))
 }
 
+/// The map item `key |-> value` of [`Definition::with_collections`], the `Int` key and the `Mv`
+/// value injected into the library Map's `KItem`.
+pub(super) fn map_item(key: Pat, value: Pat) -> Pat {
+    app("mapItem", vec![kitem("Int", key), kitem("Mv", value)])
+}
+
+/// `pattern` of `sort` injected into `KItem`, a key or value of [`Definition::with_collections`]'s
+/// map.
+pub(super) fn kitem(sort: &str, pattern: Pat) -> Pat {
+    inj(sort, "KItem", pattern)
+}
+
 /// The list pattern `prefix rest suffix`.
 pub(super) fn list(prefix: Vec<Pat>, rest: Option<&str>, suffix: Vec<Pat>) -> Pat {
     Pat::List(prefix, rest.map(Into::into), suffix)
@@ -203,13 +215,24 @@ type CollectionHook = (
     &'static str,
 );
 
-/// The hooked symbols of [`Definition::with_collections`].
+/// The hooked symbols of [`Definition::with_collections`]. The map's keys and values are at
+/// `KItem`, the library's Map (kk:t405-hook-attribute [ruling.kore] (2)), whose concatenation K's
+/// text states (kk:t36-map-concat); at a Map sort of the text's own its value would rest on the
+/// reading `hook-carries` of hook-at-declared-sort (kk:t207-hook-result-sort (6), (7)), which the
+/// harness does not judge. Keys are injected `Int`s and values injected `Mv`s ([`map_item`]).
 const COLLECTION_HOOKS: [CollectionHook; 10] = [
     ("mapUnit", &[], "Map", "MAP.unit", true, ""),
-    ("mapItem", &["Int", "Mv"], "Map", "MAP.element", true, ""),
+    (
+        "mapItem",
+        &["KItem", "KItem"],
+        "Map",
+        "MAP.element",
+        true,
+        "",
+    ),
     (
         "mapInKeys",
-        &["Int", "Map"],
+        &["KItem", "Map"],
         "Bool",
         "MAP.in_keys",
         true,
@@ -217,7 +240,7 @@ const COLLECTION_HOOKS: [CollectionHook; 10] = [
     ),
     (
         "mapUpdate",
-        &["Map", "Int", "Mv"],
+        &["Map", "KItem", "KItem"],
         "Map",
         "MAP.update",
         true,
@@ -344,7 +367,10 @@ impl Definition {
             });
         }
         self.sorts.push("Mv".into());
-        self.constructor("mv0", &[], "Mv")
+        self.sorts.push("KItem".into());
+        self.subsort("Int", "KItem")
+            .subsort("Mv", "KItem")
+            .constructor("mv0", &[], "Mv")
             .head("mv", &["Int"], "Mv")
             .constructor("wrap", &["Mv"], "S")
     }
@@ -838,7 +864,10 @@ impl Definition {
                 sort_kore(&symbol.result)
             )
             .unwrap();
-            if matches!(symbol.kind, Kind::Head { total: true, .. } | Kind::Functional) {
+            if matches!(
+                symbol.kind,
+                Kind::Head { total: true, .. } | Kind::Functional
+            ) {
                 // Every application of a total head, and of a `functional{}()` symbol, has
                 // exactly one value: the one-value sentence at the symbol's sorts. A rigid head
                 // or a functional symbol gets it beside `functional{}()`, as kompile writes it
@@ -930,8 +959,7 @@ impl Definition {
             overloads.iter().any(|(greater, lesser)| {
                 (greater == left && lesser == right)
                     || (greater == right && lesser == left)
-                    || (lesser == left
-                        && overloads.contains(&(greater.clone(), right.to_owned())))
+                    || (lesser == left && overloads.contains(&(greater.clone(), right.to_owned())))
             })
         };
         let constructors = self
@@ -969,7 +997,10 @@ impl Definition {
                     sort: sort(&constructor.result),
                     left: Box::new(kore::Pattern::And {
                         sort: sort(&constructor.result),
-                        arguments: vec![application(constructor, "X"), application(constructor, "Y")],
+                        arguments: vec![
+                            application(constructor, "X"),
+                            application(constructor, "Y"),
+                        ],
                     }),
                     right: Box::new(merged),
                 }));

@@ -218,12 +218,16 @@ pub fn unify_term_pairs(
     // not be the problem's. The same reading is asked there (ruling a8). Where a step rests on
     // a no confusion the default states nothing of, it is asked too, and the problem withheld
     // whatever the answer (`ConstructorGround::separates`): over-withholding, in a problem that
-    // also holds an attribute-only clash, never a step without the reading.
+    // also holds an attribute-only clash, never a step without the reading. A decomposition
+    // whose injectivity no reading states (`ConstructorGround::Unstated`: a member of an
+    // overload family without a written sentence of it) withholds the problem asking nothing.
     if unifier.default_silent
         || unifier.attribute_clash.is_some()
         || unifier.before_attribute_decomposition.is_some()
     {
-        let read = if unifier.default_silent {
+        let read = if unifier.decomposed == Some(ConstructorGround::Unstated) {
+            false
+        } else if unifier.default_silent {
             ConstructorGround::separates(Some(ConstructorGround::DefaultStatesNothing))
         } else {
             crate::open_point::rests_on_constructors_unless_equated()
