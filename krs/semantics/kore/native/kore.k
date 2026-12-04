@@ -8272,7 +8272,7 @@ module KORE-NATIVE
   // rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
-  // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), a written equation of an
+  // (t465 alone, t836 (c) leaving it to t465, rule t465-hook-no-value-no-model), a written equation of an
   // element variable to a c-term beside c apart from a valued symbol of its sort (t836, and t396
   // beside it where t396's default states the apartness, rules lawfix2-written-var-eq-apart and
   // lawfix2-written-var-eq-default-apart, LAWFIX2), and a written \next sentence
@@ -8353,8 +8353,7 @@ module KORE-NATIVE
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
          ListItem(wevIds(cxFa(Cx), St))                                               // LAWFIX2: a written V = c(..) beside c apart from a valued d; t836, t396 beside it where t396's default parts them
-         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
-         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
+         ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))              // SINGLESB3: t465 alone, t836 (c) leaving it to t465 (NAMEPREC)
          ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
@@ -8393,14 +8392,16 @@ module KORE-NATIVE
   // there t465's exactly one and the graph's none are both demanded: no interpretation satisfies
   // both, and the theory has no model whatever its rules and start. t465's statement (its reason
   // (5): a fact giving the symbol no value at some argument leaves the text no model) is the entry
-  // that states it. kk:t836-written-facts-no-denotation's clause (c) (no value beside a one-value
-  // fact, the empty value stated by K's text through the symbol's hook) states it too: t836 (c)
-  // covers existence basis (e), function{}() together with total{}() (k-rust-a8's ruling of
-  // 2026-12-02 08:30, SINGLESB3 (1)). t465 reads those attributes as stating existence, and
-  // function{}() adds at most one, so the one-value fact is stated by t465's reading, as t397's
-  // reading states it for basis (d). Both entries' statements deny the text a model, so the id set
-  // is their union (NOMODELSET; AUDIT13): the same check gives t465's id and t836's
-  // (writtenFactsNoDen) in wholeNoModel. Read only at INT.add
+  // that states it, and the id set is t465's alone (NAMEPREC; k-rust-a8, 2026-12-05, citing KCore's
+  // ruling): kk:t836-written-facts-no-denotation's clause (c) (no value beside a one-value fact)
+  // takes a written one-value sentence or the one value t397's functional-axiom states, and leaves
+  // a no value beside the one value function{}() beside total{}() states to t465 (t836 reason (6),
+  // "Narrowed (the hook form)":
+  // "(c) does not reach a no value beside it; ... the no model is the entry's that states the one
+  // value"), so t836 is not named (before NAMEPREC the check named t836 too, by SINGLESB3 (1)'s
+  // reading of basis (e), which that carve-out replaces). The hook's no value is t207's
+  // hook-carries, recorded in the end (its strict end open on t207, hook-at-declared-sort among the
+  // default end's defaults). Read only at INT.add
   // with INT.add's arity, two arguments (HOOK-PLAN section 1, rule 3, addGate's symbol); every other
   // signature and hook keeps its answer. The alternative (mutation t465-hook-no-value-unread): the
   // check never holds, and the run goes on to the gate's KK-WAVE0-S2-ADD-SIG.
