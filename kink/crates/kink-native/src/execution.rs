@@ -798,6 +798,16 @@ impl RunFacts {
     }
 }
 
+/// Whether any of `records` bears on a verdict: a record whose claim is withheld
+/// (`withheld_claim`, a `simplification` ceil equation at a hooked head no row decides) is a
+/// claim no step applied, so no step of the run rests on it, and by kk:t217 it is no sentence of
+/// the theory, so its falsity says nothing of whether the text has a model (a8 ruling A,
+/// 2026-12-04). Such a record is a specification diagnostic, reported with the rest, and never a
+/// `contradicted-claim` exclusion; every other record is one.
+pub fn contradicts_a_claim(records: &[ContradictedClaimOutput<Pattern>]) -> bool {
+    records.iter().any(|record| !record.withheld_claim)
+}
+
 /// One execution leaf with its typed halt class, diagnostics, adapted branch, and state
 /// feasibility.
 ///

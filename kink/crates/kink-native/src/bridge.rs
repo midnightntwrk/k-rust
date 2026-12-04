@@ -1312,7 +1312,7 @@ pub fn work_bound_stuck_terminals(
         // unless it is a conditional `\ceil` equation (see above).
         // The run-level exclusion refuses a run that lists one already (`exclusion`,
         // contradicted claims); the gate states the condition too.
-        || (open && !execution.facts.contradicted_claims.is_empty())
+        || (open && crate::execution::contradicts_a_claim(&execution.facts.contradicted_claims))
     {
         return Vec::new();
     }
@@ -3589,30 +3589,38 @@ mod tests {
             (vec![open(), ground()], Vec::new()),
             (vec![ground(), bound()], vec![terminal(GROUND)]),
         ] {
-            let mut contradicting = execution(leaves);
-            contradicting.facts.contradicted_claims.push(
-                k_rust::backend::ContradictedClaimOutput {
-                    claim: k_rust::backend::ContradictedClaimKind::Total,
-                    symbol: Some("Lblf".into()),
-                    k_label: None,
-                    rule_id: "f-eq".into(),
-                    rule_label: None,
-                    origin: None,
-                    application: kore(GROUND),
-                    undefined: kore(BARE_BOTTOM),
-                    rewrite_rule_id: None,
-                    rewrite_rule_label: None,
-                    rewrite_rule_origin: None,
-                    ground: true,
-                    observed_in: k_rust::backend::ObservedInOutput::Run,
-                    tie: None,
-                    withheld_claim: false,
-                },
-            );
+            let mut contradicting = execution(leaves.clone());
+            let record = |withheld_claim| k_rust::backend::ContradictedClaimOutput {
+                claim: k_rust::backend::ContradictedClaimKind::Total,
+                symbol: Some("Lblf".into()),
+                k_label: None,
+                rule_id: "f-eq".into(),
+                rule_label: None,
+                origin: None,
+                application: kore(GROUND),
+                undefined: kore(BARE_BOTTOM),
+                rewrite_rule_id: None,
+                rewrite_rule_label: None,
+                rewrite_rule_origin: None,
+                ground: true,
+                observed_in: k_rust::backend::ObservedInOutput::Run,
+                tie: None,
+                withheld_claim,
+            };
+            contradicting.facts.contradicted_claims.push(record(false));
             assert_eq!(
                 work_bound_stuck_terminals(&contradicting, &bridge_context(&sorts), &value),
                 expected,
                 "a contradicted claim on the run"
+            );
+            // A withheld claim's record (a8 ruling A) is a diagnostic: the run reads as one
+            // that lists none.
+            let mut withheld = execution(leaves.clone());
+            withheld.facts.contradicted_claims.push(record(true));
+            assert_eq!(
+                work_bound_stuck_terminals(&withheld, &bridge_context(&sorts), &value),
+                work_bound_stuck_terminals(&execution(leaves), &bridge_context(&sorts), &value),
+                "a withheld claim's record on the run"
             );
         }
         // A term that is not a definition-independent value.

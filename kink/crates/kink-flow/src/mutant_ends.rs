@@ -315,7 +315,7 @@ impl MutantEnds {
         }
         let notes = &evidence.notes;
         if notes.unjudged
-            || !notes.contradicted_claims.is_empty()
+            || kink_native::execution::contradicts_a_claim(&notes.contradicted_claims)
             || !notes.short_circuit_readings.is_empty()
         {
             return None;
