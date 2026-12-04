@@ -4118,7 +4118,7 @@ export interface KoreSections {
 /**
  * The section headers of the K file at `path` (kore.k, for one), as k-rust's outer parser reads
  * its layout comments: each `//` comment that begins its line and whose body is whitespace, a rule
- * of at least 4 dashes, whitespace and a name. A `//` inside a string or a rule's bubble is no
+ * of at least 32 dashes, whitespace and a name (a shorter rule is a sub-heading). A `//` inside a string or a rule's bubble is no
  * comment of that reading. Throws where the file is unreadable or the outer parser refuses it.
  */
 export function koreSections(path: string): KoreSections {

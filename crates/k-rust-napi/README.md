@@ -396,7 +396,7 @@ literal that does not unquote, throws.
 `koreSections(path)` returns the section headers of the K file at `path` (kore.k, for one) as
 `{ path, blob, sections: [{ name, firstLine, ruleDashes }] }`, read by k-rust's outer parser
 (`k_rust::outer::source_sections`): each `//` comment the parse reads as layout outside every
-bubble, beginning its line, whose own body is whitespace, a rule of at least 4 dashes, whitespace
+bubble, beginning its line, whose own body is whitespace, a rule of at least 32 dashes (a shorter rule is a sub-heading), whitespace
 and a name (trailing whitespace and a whitespace-led run of 3 or more dashes trimmed). `blob` is the
 git blob id of the bytes read. `koreSectionsOfText(path, text)` reads a text instead. An unreadable
 file, or one the outer parser refuses, throws.

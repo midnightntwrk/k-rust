@@ -8,17 +8,23 @@ use serde_json::{Value, json};
 
 #[test]
 fn a_text_s_table_names_its_path_blob_and_headers() {
-    let text =
-        "module A\n  // ---------------- first\n  syntax Foo\n  // ---- second ----\nendmodule\n";
-    let table: Value = serde_json::from_str(&kore_sections::of_text("a.k", text).unwrap()).unwrap();
+    // A section's rule has at least `MIN_RULE_DASHES` (32) dashes; `// ---- sub` is a sub-heading
+    // inside a section, not a section (KRS's ruling, 2026-12-04).
+    let first = "-".repeat(40);
+    let second = "-".repeat(k_rust::outer::MIN_RULE_DASHES);
+    let text = format!(
+        "module A\n  // {first} first\n  syntax Foo\n  // ---- sub\n  // {second} second ----\nendmodule\n"
+    );
+    let table: Value =
+        serde_json::from_str(&kore_sections::of_text("a.k", &text).unwrap()).unwrap();
     assert_eq!(
         table,
         json!({
             "path": "a.k",
             "blob": k_rust::outer::git_blob_id(text.as_bytes()),
             "sections": [
-                { "name": "first", "firstLine": 2, "ruleDashes": 16 },
-                { "name": "second", "firstLine": 4, "ruleDashes": 4 },
+                { "name": "first", "firstLine": 2, "ruleDashes": 40 },
+                { "name": "second", "firstLine": 5, "ruleDashes": k_rust::outer::MIN_RULE_DASHES },
             ],
         })
     );

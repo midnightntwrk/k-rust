@@ -20,8 +20,10 @@ use sha1::{Digest, Sha1};
 
 use super::{CommentKind, ParseError, parse_with_comments};
 
-/// The fewest dashes of a header's rule.
-pub const MIN_RULE_DASHES: usize = 4;
+/// The fewest dashes of a header's rule. A comment with a shorter rule, such as `// ---- name`,
+/// is a sub-heading inside a section, not a section (KRS's ruling on kore.k's sections,
+/// 2026-12-04): kore.k writes its sections with a rule of 64 dashes.
+pub const MIN_RULE_DASHES: usize = 32;
 
 /// One section header: its name, the 1-based line its comment starts on, and the number of
 /// dashes of its leading rule.
