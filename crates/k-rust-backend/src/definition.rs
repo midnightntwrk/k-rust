@@ -1593,6 +1593,12 @@ fn load_readings(
                 })
         })
     });
+    // TODO(OVLREC-4924 a): a default run lists this reading before its first step
+    // (`open_point::take_load_readings`), so a run that takes no step through an overload
+    // equation at covered arguments still records it (native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned, whose answer rests on kk:t407 at uncovered
+    // arguments only, and whose overload equation is written). Recording it only where a run's
+    // work rests on it is ticket krust-load-claims-carry-readings.
     if covered_constructor_overload {
         readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
     }
