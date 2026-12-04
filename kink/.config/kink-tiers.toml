@@ -147,25 +147,6 @@ paths = [
   "crates/k-rust-backend/tests/fixtures/**",
 ]
 light = [
-<<<<<<< HEAD
-  "binary(representation) & test(/_are_pinned$/)",
-  "binary(consistency) & test(=the_premise_k_rust_documents_is_pinned)",
-  "binary(exclusion) & test(=the_passages_the_census_leaves_to_the_run_list_are_pinned)",
-  "binary(exclusion) & test(=the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned)",
-  "binary(exclusion) & test(=implementation_chosen_hooks_are_k_rusts)",
-  "binary(census) & test(/^the_krypto_reference_is_/)",
-  "binary(run_facts) & test(/^the_passages_.*_are_pinned$/)",
-  "binary(run_facts) & test(=the_recording_path_kink_reads_is_pinned)",
-  "binary(trust_base) & test(=the_solver_reading_t_unsat_rests_on_is_pinned)",
-  "binary(data) & test(=the_data_judgement_kink_reads_is_pinned)",
-  "binary(data) & test(=a_decided_finding_is_never_assumed_and_its_name_is_refused)",
-  "binary(data) & test(=the_symbol_classes_kink_reads_are_decided_by_the_declaration)",
-  "package(kink-patch) & binary(all) & test(=claims::trusted_claims_are_pinned)",
-  "package(kink-patch) & binary(all) & test(/^claims::a_passage_pin_/)",
-  "package(kink-patch) & binary(all) & test(=premise::the_premise_passages_are_pinned)",
-  "package(kink-patch) & binary(all) & test(=grammar::a_follow_restriction_has_no_place_in_k_rust_definitions)",
-  "package(kink-patch) & binary(all) & test(=grammar::the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
-=======
   "package(kink-native) & binary(all) & test(/^representation::.*_are_pinned$/)",
   "package(kink-native) & binary(all) & test(=consistency::the_premise_k_rust_documents_is_pinned)",
   "package(kink-native) & binary(all) & test(=exclusion::the_passages_the_census_leaves_to_the_run_list_are_pinned)",
@@ -178,12 +159,11 @@ light = [
   "package(kink-native) & binary(all) & test(=data::the_data_judgement_kink_reads_is_pinned)",
   "package(kink-native) & binary(all) & test(=data::a_decided_finding_is_never_assumed_and_its_name_is_refused)",
   "package(kink-native) & binary(all) & test(=data::the_symbol_classes_kink_reads_are_decided_by_the_declaration)",
-  "package(kink-patch) & binary(claims) & test(=trusted_claims_are_pinned)",
-  "package(kink-patch) & binary(claims) & test(/^a_passage_pin_/)",
-  "binary(premise) & test(=the_premise_passages_are_pinned)",
-  "package(kink-patch) & binary(grammar) & test(=a_follow_restriction_has_no_place_in_k_rust_definitions)",
-  "package(kink-patch) & binary(grammar) & test(=the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
->>>>>>> main
+  "package(kink-patch) & binary(all) & test(=claims::trusted_claims_are_pinned)",
+  "package(kink-patch) & binary(all) & test(/^claims::a_passage_pin_/)",
+  "package(kink-patch) & binary(all) & test(=premise::the_premise_passages_are_pinned)",
+  "package(kink-patch) & binary(all) & test(=grammar::a_follow_restriction_has_no_place_in_k_rust_definitions)",
+  "package(kink-patch) & binary(all) & test(=grammar::the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
 ]
 
 # KCore's open-point registry and the catalogue entries it names (both generate the backend's
@@ -301,8 +281,7 @@ paths = [
   "kink/crates/*/build.rs",
   "kink/crates/*/Cargo.toml",
 ]
-<<<<<<< HEAD
-light = ["binary_id(kink-campaign::identity)"]
+light = ["binary_id(kink-campaign::all) & test(/^identity::/)"]
 
 # Separate test binaries: the integration-test files of a kink crate that stay binaries of their
 # own beside the crate's one binary `all` (kink/README.md, "One test binary per crate"). A crate's
@@ -324,6 +303,3 @@ bubble_cache = "asserts deltas of the process's bubble-parse cache counters (`ki
 external = "its measurement records log the process's peak resident set (`VmHWM`, a process-lifetime high-water mark), which every other test of a shared process would raise"
 
 [separate-tests.kink-flow]
-=======
-light = ["binary_id(kink-campaign::all) & test(/^identity::/)"]
->>>>>>> main
