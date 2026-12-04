@@ -14,8 +14,8 @@ sentence axiom{R} \equals{E, R}(f(inj{E, D}(X:E)), X:E); the apart axiom \not(\a
 no-junk sentence axiom{} \or{D}(a, \bottom{D}()) [constructor{}()]; no subsort attribute). The start
 is ys(w), which the rewrite axiom ys(w) => q steps with no split.
 Under kk:t400-ctor-functional's one-value (the registry's default) the theory has no model. A
-disjunction denotes the union of what its disjuncts denote (introduction-to-matching-logic.tex:732-736,
-kk:t192-sort-no-constructor (3), settled) and an axiom holds in a model only where it denotes the whole
+disjunction denotes the union of what its disjuncts denote (introduction-to-matching-logic.tex:732-736)
+and an axiom holds in a model only where it denotes the whole
 carrier, so a's set is all of D; t400's test selects a (a symbol sentence, result sort not SortK, no
 excluded attribute), so under one-value its one-value axiom stands whole and D is one element d. The
 \equals sentence is no equation axiom by kk:t12-eq-priority-owise's classification (no \implies), so
@@ -34,8 +34,8 @@ second form, through the at-most part, whose instance this control is: the one t
 constant whose written one-value sentence confines D to one element; the apartness written; that
 at-most part, at a symbol t400's test selects, a's, needed, so under one-value only, as (6i)'s
 readings say). kk:t192-sort-no-constructor states only that a carrier
-is not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no
-model.
+is not empty; it states no no model (the disjunction's denotation, one step of the argument, is the
+matching-logic introduction's, introduction-to-matching-logic.tex:732-736).
 Under t400's at-least-one, a's at-most part is set aside ([ruling.kore] (1), (4)) and the text has a
 model: D = {d1, d2}, a both, inj{E, D}(x_i) = {d_i}, f(d_i) = {x_i}, E = {x1, x2} with e1 = {x1}, e2 =
 {x2}, and c3570's model on the run's sorts (where c3570's no-junk sentences, which this text does not
