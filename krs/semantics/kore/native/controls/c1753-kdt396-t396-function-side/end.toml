@@ -75,9 +75,13 @@ still a constructor term. No carrier is empty (introduction-to-matching-logic.te
 kk:t192-sort-no-constructor (1)), so under generated, at either of those two readings, the theory
 has no model, under every reading of t400; under stated-laws-only and no-confusion, which state no
 no junk (t710 (5)), the finals k(b) stand under it as under one-step. So t710's point bears too. In
-default mode (constructors-unless-equated, one-value, generated) the theory has no model: the
-[default_end] below is nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement
-meets the non-empty carrier (kore.k section 3, rule t710-generated-no-base, before any step). Until
+default mode (constructors-unless-equated, generated) the theory has no model: the [default_end]
+below is nomodel("kk:t710-ctor-terms-finite"), the entry whose reading's statement meets the
+non-empty carrier (kore.k section 3, rule t710-generated-no-base, before any step). That route, the
+only one to no model under the default assignment, holds under every reading of t400 and uses no
+count of values, so the [default_end] records no t400 reading (DEFREC, KCore's rule Q-K2 and its
+decision of c1753, a8 2026-12-05: a t400 that bears only on a non-default assignment opens the
+strict end and records nothing in default mode). Until
 FINFOLLOW2 the [default_end] was the conditioned list, read under one-step. The control separated
 the default's widened criterion from stated-laws-only's pairwise one under one-step, which no
 in-place mutation expresses (MUTATIONS.toml, t396-constructors-for-sort-taken); under generated both
@@ -113,4 +117,4 @@ open = ["kk:t396-ctor-attribute-alone", "kk:t400-ctor-functional", "kk:t710-ctor
 
 [default_end]
 nomodel = ["kk:t710-ctor-terms-finite"]
-defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-term-value-count = "one-value", constructor-terms-finite = "generated" }
+defaults = { constructor-attribute-meaning = "constructors-unless-equated", constructor-terms-finite = "generated" }
