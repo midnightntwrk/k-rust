@@ -1,7 +1,6 @@
 //! Operator wire refusals and original-relative action interpretation.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::builtin;
 use k_rust::definition::{AttributeKey, Sentence, sentence_mut};

@@ -1,11 +1,9 @@
 //! Grammar sentences as mutation sites (PJ-34) over `testdata/k/grammar.k`: what `apply`
 //! admits, the program-parser gate, the generated forms, and the claims a grammar edit leaves.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
 
 use k_rust::definition::{AttributeKey, ProductionItem, Sentence};
 use k_rust::kast::Sort;

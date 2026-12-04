@@ -3,8 +3,7 @@
 //! a grown sort, and of those that reach one, are withdrawn; the rest stay; and an insertion whose
 //! effect is not known symbol by symbol is refused.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::definition::{AttributeKey, ProductionItem, Sentence};
 use k_rust::kast::{Label, Sort};

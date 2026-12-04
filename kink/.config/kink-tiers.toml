@@ -158,11 +158,11 @@ light = [
   "binary(data) & test(=the_data_judgement_kink_reads_is_pinned)",
   "binary(data) & test(=a_decided_finding_is_never_assumed_and_its_name_is_refused)",
   "binary(data) & test(=the_symbol_classes_kink_reads_are_decided_by_the_declaration)",
-  "package(kink-patch) & binary(claims) & test(=trusted_claims_are_pinned)",
-  "package(kink-patch) & binary(claims) & test(/^a_passage_pin_/)",
-  "binary(premise) & test(=the_premise_passages_are_pinned)",
-  "package(kink-patch) & binary(grammar) & test(=a_follow_restriction_has_no_place_in_k_rust_definitions)",
-  "package(kink-patch) & binary(grammar) & test(=the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
+  "package(kink-patch) & binary(all) & test(=claims::trusted_claims_are_pinned)",
+  "package(kink-patch) & binary(all) & test(/^claims::a_passage_pin_/)",
+  "package(kink-patch) & binary(all) & test(=premise::the_premise_passages_are_pinned)",
+  "package(kink-patch) & binary(all) & test(=grammar::a_follow_restriction_has_no_place_in_k_rust_definitions)",
+  "package(kink-patch) & binary(all) & test(=grammar::the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
 ]
 
 # KCore's open-point registry and the catalogue entries it names (both generate the backend's
@@ -245,7 +245,7 @@ light = [
   "package(kink-native) & binary(exclusion)",
   "package(kink-native) & binary(run_facts)",
   "package(kink-native) & kind(lib) & test(/^execution::tests::/)",
-  "package(kink-patch) & binary(premise)",
+  "package(kink-patch) & binary(all) & test(/^premise::/)",
   "package(kink-flow) & binary(stop)",
 ]
 kink = [
@@ -294,6 +294,7 @@ light = ["binary_id(kink-campaign::identity)"]
 [separate-tests.kink-native]
 
 [separate-tests.kink-patch]
+bubble_cache = "asserts deltas of the process's bubble-parse cache counters (`kink_patch::bubble_parse_stats`), which another test's load in the same process would move"
 
 [separate-tests.kink-campaign]
 

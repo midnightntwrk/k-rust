@@ -32,11 +32,9 @@
 //! other hook code they are checked against are pinned (`PREMISE_PASSAGES`): a change of either
 //! fails here and must be read again.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
 
 use k_rust::backend::{Backend, BackendOptions};
 use k_rust::definition::{AttributeKey, Attributes, ProductionItem, Sentence};
