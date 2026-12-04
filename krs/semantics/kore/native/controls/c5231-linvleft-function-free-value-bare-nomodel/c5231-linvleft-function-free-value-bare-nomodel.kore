@@ -1,0 +1,35 @@
+[]
+module C5231-LINVLEFT-FUNCTION-FREE-VALUE-BARE-NOMODEL
+  // c5230's text with the sentence's right side the bare variable K:T in place of \and{T}(K:T, \top{T}()): f(X0:Exp) = K:T, an equation of a left inverse's shape (an application = a value variable) whose value K is free, not determined by the argument X0, which ranges over Exp, the members' result sort
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol c2{}(SortExp{}) : SortT{} [constructor{}(), functional{}()]
+  symbol f{}(SortExp{}) : SortT{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  // one value of each symbol at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, c2{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, f{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // c2's one way, written: c2(x) and c2(y) meet only in c2(x and y)
+  axiom{} \implies{SortT{}}(\and{SortT{}}(c2{}(X0:SortExp{}), c2{}(Y0:SortExp{})), c2{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the written sentence: at every X0 and every K, f(X0) is K's element, so T is one element; c2 then takes one value on all of Exp, and by c2's one way Exp is one element, member terms and injected integers included; T is reached by no member, Exp is
+  axiom{R} \equals{SortT{}, R}(f{}(X0:SortExp{}), K:SortT{}) []
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the pattern p(X:Int), the least member, which occurs in no sentence but the family's; the start top(inj{Int,Exp}(one())), an injected integer
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []

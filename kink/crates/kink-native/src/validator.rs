@@ -14,7 +14,7 @@
 //! threads may run them at once on one shared loaded definition, each call returns what the same
 //! call returns alone on one thread, and every compile stage runs on a stack sized from the
 //! definition, so the artifacts do not depend on the calling thread's stack (k-rust 501f18b9
-//! `docs/compatibility.md`, "Concurrency"; `crates/k-rust/tests/compile_concurrency.rs`).
+//! `docs/compatibility.md`, "Concurrency"; `crates/k-rust/tests/all/compile_concurrency.rs`).
 //! Applying the patch (kink-patch [`apply`]) is not among them and runs on the calling thread, in
 //! the order the patches are given: it types each edited rule with k-rust's
 //! `SentenceTyper::typing_in`, whose recursion over the rule's terms is not stack-guarded and

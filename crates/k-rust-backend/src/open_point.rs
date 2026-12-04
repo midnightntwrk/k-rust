@@ -629,6 +629,26 @@ open_points! {
     /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value.
     pub const FLOAT_TRANSCENDENTAL_NAN_OPERAND: Self = Self::at("float-transcendental-nan-operand");
 
+    /// kk:t846-float-max-min-special-operands, point infinite-operand: `maxFloat` and `minFloat`
+    /// at two operands of one format, no NaN, one at least an infinity (`builtin::float`). The
+    /// registry decides the row's default [`ORDER_EXTENDS`], the operand higher (lower) in the
+    /// order, stated under row float-infinity-token-order's `ends` ([`Self::stated_under`]);
+    /// `unnamed-or-none` gives some value or none.
+    pub const FLOAT_MAX_MIN_INFINITE_OPERAND: Self = Self::at("float-max-min-infinite-operand");
+
+    /// kk:t847-float-round-special-operands, point infinite-operand: `roundFloat(F, P, E)` at an
+    /// infinite `F` and positive fields (`builtin::float`). The registry decides the row's
+    /// default [`INFINITY_KEPT`], the infinity of `F`'s sign in the target format, stated under
+    /// row float-infinity-token-order's `ends` ([`Self::stated_under`]); `unnamed-or-none` gives
+    /// some value or none.
+    pub const FLOAT_ROUND_INFINITE_OPERAND: Self = Self::at("float-round-infinite-operand");
+
+    /// kk:t848-float-log-tan-asin-acos-special-operands, point log-infinity: `logFloat` at
+    /// `Infinity` of binary64 (`builtin::float`). The registry decides the row's default
+    /// [`INFINITY_LIMIT`], Infinity, stated under row float-infinity-token-order's `ends`
+    /// ([`Self::stated_under`]); `unnamed-or-none` gives some value or none.
+    pub const FLOAT_LOG_INFINITY: Self = Self::at("float-log-infinity");
+
     /// kk:t849-float-arith-infinite-operand, point infinite-operand: `+Float`, `-Float`,
     /// `*Float` or `/Float` over two operands of one format, no NaN, an infinity among them,
     /// where the real operation tends to an end of the order (`Infinity +Float 1.0`,
@@ -885,12 +905,15 @@ impl OpenPoint {
     /// kk:t144-float-comparisons's reading ends"), and so do the four rows of
     /// kk:t849-float-arith-infinite-operand (each row's reason: "The default holds under
     /// kk:t144-float-comparisons's reading ends, and Default records row
-    /// float-infinity-token-order with it"). An answer at such a
+    /// float-infinity-token-order with it"), and so do float-max-min-infinite-operand,
+    /// float-round-infinite-operand and float-log-infinity (kk:t846, kk:t847 and kk:t848: each
+    /// reading is stated "under kk:t144-float-comparisons's reading ends", and each row's reason
+    /// says the same of its default). An answer at such a
     /// point rests on both readings: a site reads the premise's beside its own
     /// (`builtin::float`), a default-mode run records both, and a run granted neither stops at
     /// the premise first, the question the point's own presupposes ([`halt_point`]).
     pub(crate) fn stated_under(self) -> Option<(Self, &'static str)> {
-        const UNDER_INFINITY_TOKEN_ORDER: [OpenPoint; 7] = [
+        const UNDER_INFINITY_TOKEN_ORDER: [OpenPoint; 10] = [
             OpenPoint::FLOAT_REM_INFINITE_DIVIDEND,
             OpenPoint::FLOAT_REM_INFINITE_DIVISOR,
             OpenPoint::FLOAT_ROOT_INFINITE_OPERAND,
@@ -898,6 +921,9 @@ impl OpenPoint {
             OpenPoint::FLOAT_ARITH_INFINITE_DIVISOR,
             OpenPoint::FLOAT_ZERO_TIMES_INFINITY,
             OpenPoint::FLOAT_ARITH_INDETERMINATE,
+            OpenPoint::FLOAT_MAX_MIN_INFINITE_OPERAND,
+            OpenPoint::FLOAT_ROUND_INFINITE_OPERAND,
+            OpenPoint::FLOAT_LOG_INFINITY,
         ];
         UNDER_INFINITY_TOKEN_ORDER
             .contains(&self)
@@ -1879,8 +1905,20 @@ pub(crate) const UNIT_POWER_ONE: &str = "unit-power-one";
 /// `rootFloat(-Infinity, N)` at an odd N -Infinity, of the operand's format. Also
 /// kk:t849-float-arith-infinite-operand's reading `infinity-limit`, the default at
 /// float-arith-infinite-operand: `+Float`, `-Float`, `*Float` and `/Float` at a pair of that
-/// point give the infinity of the limit's sign, of the operands' format.
+/// point give the infinity of the limit's sign, of the operands' format. Also
+/// kk:t848-float-log-tan-asin-acos-special-operands's reading `infinity-limit`, the default at
+/// float-log-infinity: `logFloat(Infinity)` is Infinity, the logarithm's limit at the top of the
+/// order.
 pub(crate) const INFINITY_LIMIT: &str = "infinity-limit";
+/// kk:t846-float-max-min-special-operands's reading `order-extends`, the registry's default at
+/// float-max-min-infinite-operand, under kk:t144-float-comparisons's `ends`: the maximum
+/// (minimum) of two floats of one format, one at least infinite, is the operand higher (lower)
+/// in the order the two ends extend, the datum itself.
+pub(crate) const ORDER_EXTENDS: &str = "order-extends";
+/// kk:t847-float-round-special-operands's reading `infinity-kept`, the registry's default at
+/// float-round-infinite-operand, under kk:t144-float-comparisons's `ends`: `roundFloat` of an
+/// infinity is the infinity of the operand's sign in the target format.
+pub(crate) const INFINITY_KEPT: &str = "infinity-kept";
 /// kk:t849-float-arith-infinite-operand's reading `limit-signed-zero`, the default at
 /// float-arith-infinite-divisor: a finite dividend by an infinity is the zero of the product of
 /// the operands' signs (`-2.0 /Float Infinity` is `-0.0`).
@@ -5993,6 +6031,8 @@ mod tests {
             NAN_NO_VALUE,
             UNIT_POWER_ONE,
             INFINITY_LIMIT,
+            ORDER_EXTENDS,
+            INFINITY_KEPT,
             LIMIT_SIGNED_ZERO,
             INDETERMINATE_NAN,
             SOME_VALUE,

@@ -48,6 +48,14 @@
 #   What this control tells. A reading that took <2, 4>Rat as the rational 1/2, or the comment as
 #   excluding non-canonical pairs, would equate <2, 4>Rat with <1, 2>Rat and end at bad1, or leave go's
 #   right side without a value; a reading that took <4, 2>Rat as the integer 2 would end at bad2.
+#   ENDS493B (a8 with KCore, 2026-12-05): every symbol of this text that carries functional{}() without
+#   function{}() also carries injective{}(), so the at-most part used above belongs to a symbol in
+#   kk:t493-injective-attribute-alone's scope (its (9)). t493's unique-output states the functional
+#   pattern for that symbol (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is
+#   that part; t493's other readings state an injectivity or nothing, and no value count, so the model
+#   above that parts the end stands under them. So t493 joins the strict end's open set: the at-most part
+#   stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+#   pattern). This supersedes the set {t397, t400} named above; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1064-sort-rat-pairs.kore" }
