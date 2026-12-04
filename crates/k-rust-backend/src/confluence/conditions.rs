@@ -903,14 +903,115 @@ fn implied_by_integers_flat(
         .unwrap_or_else(|| Predicate::Not(Arc::new(obligation.clone())));
     conjuncts.insert(negation);
     let conjuncts = conjuncts.into_iter().collect::<Vec<_>>();
+    refuted_by_integers_flat(definition, &conjuncts)
+}
+
+/// Whether the integer readers alone refute `known`, predicates that hold on every instance
+/// considered, asking nothing, as [`implied_by_integers`] refutes its facts beside an
+/// obligation's negation: no instance satisfies every one of them. `\bottom` among them is
+/// refuted.
+#[must_use]
+pub fn refuted_by_integers(definition: &BackendDefinition, known: &[Predicate]) -> bool {
+    let mut conjuncts = BTreeSet::new();
+    for predicate in known {
+        super::flatten(predicate.clone(), &mut conjuncts);
+    }
+    conjuncts.contains(&Predicate::False)
+        || refuted_by_integers_flat(definition, &conjuncts.into_iter().collect::<Vec<_>>())
+}
+
+/// [`refuted_by_integers`] over flattened conjuncts: the integer bounds or the linear integer
+/// arithmetic refute them as they are, or with the operands their conjunctions state (module
+/// documentation, "nested conjunctions").
+fn refuted_by_integers_flat(definition: &BackendDefinition, conjuncts: &[Predicate]) -> bool {
     let refuted = |conjuncts: &[Predicate]| {
         let integers = IntegerReaders::of(definition, conjuncts);
         let nothing: Admit<'_> = &one_element_asking_nothing;
         integers.bounds(nothing) || integers.differences(nothing)
     };
-    refuted(&conjuncts)
-        || with_conjunction_operands(definition, &conjuncts)
+    refuted(conjuncts)
+        || with_conjunction_operands(definition, conjuncts)
             .is_some_and(|expanded| refuted(&expanded))
+}
+
+/// The Boolean term a predicate requires and whether it requires it true, for a predicate not
+/// under `\not` (`\equals` of the term with a Boolean literal, or the term itself); `None`
+/// otherwise. Such a predicate holds only where the term is defined and has exactly that value.
+pub(crate) fn required_boolean(
+    definition: &BackendDefinition,
+    predicate: &Predicate,
+) -> Option<(Term, bool)> {
+    if matches!(predicate, Predicate::Not(_)) {
+        return None;
+    }
+    literal(definition, predicate)
+}
+
+/// The value of the Boolean term `leaf` where the predicate `assumed` holds, read from the
+/// literal `assumed` states (not under `\not`, [`required_boolean`]) when its term is `leaf` up
+/// to `notBool`, the comparison identities and the negation `=/=` of each equality `==`
+/// (`INT.ne`, `STRING.ne`, `KEQUAL.ne`, `BOOL.ne`; module documentation, "complementary
+/// literals"): the two are one atom, required with the polarity the literal gives it. `None`
+/// where `assumed` states no literal of `leaf`'s atom. The literal states its term defined, so
+/// `leaf` is defined there too: each hook named is total on the values of its sort, and the
+/// two terms hold the same operands.
+pub(crate) fn literal_value_of(
+    definition: &BackendDefinition,
+    assumed: &Predicate,
+    leaf: &Term,
+) -> Option<bool> {
+    let (term, polarity) = required_boolean(definition, assumed)?;
+    let (stated, stated_polarity) = atom(&term, polarity);
+    let (asked, asked_polarity) = atom(leaf, true);
+    (stated == asked).then_some(stated_polarity == asked_polarity)
+}
+
+/// The value of the Boolean term `leaf` on every instance where it is defined and denotes one
+/// element, read from its atom alone: an equality of a term with itself is true and a strict
+/// comparison of a term with itself false ([`holds_where_defined`], [`fails_where_defined`]); an
+/// equality of two domain values of one sort whose domain kind is the integers, the strings or
+/// the Booleans is true exactly when they are one value (each hook is equality on its domain,
+/// and the canonical text of each value is one: `DomainKind`), and `<Int` of two integer literals
+/// is their order. `None` for any other atom.
+pub(crate) fn ground_value_of(definition: &BackendDefinition, leaf: &Term) -> Option<bool> {
+    if !one_element_asking_nothing(leaf) {
+        return None;
+    }
+    let (atom, polarity) = atom(leaf, true);
+    let value = if holds_where_defined(&atom) {
+        true
+    } else if fails_where_defined(&atom) {
+        false
+    } else {
+        match &atom {
+            Atom::Less(left, right) => integer(definition, left)? < integer(definition, right)?,
+            Atom::Equal(left, right) => match (left.kind(), right.kind()) {
+                (
+                    TermKind::DomainValue {
+                        sort: left_sort,
+                        value: left_value,
+                    },
+                    TermKind::DomainValue {
+                        sort: right_sort,
+                        value: right_value,
+                    },
+                ) if left_sort == right_sort => match definition.domain_kind(left_sort)? {
+                    DomainKind::Int => integer(definition, left)? == integer(definition, right)?,
+                    DomainKind::String | DomainKind::Bool => left_value == right_value,
+                    _ => return None,
+                },
+                _ => return None,
+            },
+            Atom::Other(_) => return None,
+        }
+    };
+    Some(value == polarity)
+}
+
+/// Whether `term` denotes at most one element with no reading taken
+/// ([`one_element_asking_nothing`]).
+pub(crate) fn one_element_without_reading(term: &Term) -> bool {
+    one_element_asking_nothing(term)
 }
 
 /// Whether `refuted` refutes the conjuncts with both readings the definedness and the one
