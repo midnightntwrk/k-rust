@@ -127,8 +127,8 @@ use crate::{
         AppliedRule, IndeterminateReason, InitialDefinedness, Pattern, RemainderBranch,
         RewriteResult, SearchPhases, SuccessorNormalization, TraceEntry, TraceKind, Truth,
         UndecidedStep, conjoins_bottom, initial_definedness, note_undefined_result,
-        path_trace::PathTrace, polled_phase, predicates_truth, rewrite_step_restricted,
-        rewrite_step_with_options, simplify_result_pattern_holding, stuck,
+        path_trace::PathTrace, polled_phase, predicates_truth, restricted_to,
+        rewrite_step_restricted, rewrite_step_with_options, simplify_result_pattern_holding, stuck,
     },
     rule::Predicate,
     simplify::{
@@ -1575,6 +1575,14 @@ fn search_graph_collecting(
         };
         current = Some((Rc::clone(&kept), incomplete.len()));
         let at_depth_bound = state.depth >= options.max_depth;
+        // A state the bound cuts before its step is an end, shown on its instances where it is
+        // defined: a start whose definedness the run left open carries those obligations
+        // (`defined_where`), as a stuck start does (`stuck_subject`), since showing it bare would
+        // claim that every instance denotes a configuration, which the run has not shown. Every
+        // other state's definedness was discharged by the step that produced it.
+        if at_depth_bound && !defined_where.is_empty() {
+            state.pattern = restricted_to(&state.pattern, &defined_where);
+        }
         // A result only the depth bound selects claims what its depth-bound entry claims.
         let by_bound = !selects_reachable_state(options.search_type, state.depth)
             && options.search_type == SearchType::Final
@@ -3250,6 +3258,11 @@ fn search_paths_collecting(
         }
 
         let at_depth_bound = path.state.depth >= options.max_depth;
+        // A state the bound cuts before its step carries the obligations its start's definedness
+        // left open, as in the graph search's loop ([`search_graph_collecting`]).
+        if at_depth_bound && !defined_where.is_empty() {
+            path.state.pattern = restricted_to(&path.state.pattern, &defined_where);
+        }
         // A witness only the depth bound selects claims what its depth-bound entry claims.
         let by_bound = !selects_reachable_state(options.search_type, path.state.depth)
             && options.search_type == SearchType::Final
