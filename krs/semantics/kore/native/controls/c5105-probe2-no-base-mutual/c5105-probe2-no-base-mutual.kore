@@ -1,0 +1,11 @@
+[]
+module C5105-PROBE2-NO-BASE-MUTUAL
+  // T and U have no hook and no domain values; s is T's one constructor and takes U, r is U's one
+  // constructor and takes T; no sort lies below T or U
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol Lbls{}(SortU{}) : SortT{} [constructor{}()]
+  symbol Lblr{}(SortT{}) : SortU{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []

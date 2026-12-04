@@ -198,7 +198,7 @@ class Selection(unittest.TestCase):
 
     def test_affected_sets_add_their_terms_where_a_trigger_matches(self):
         sets = {"identity": {"paths": ["kink/crates/*/src/**", "kink/crates/*/Cargo.toml"],
-                             "light": ["binary_id(kink-campaign::identity)"]}}
+                             "light": ["binary_id(kink-campaign::all) & test(/^identity::/)"]}}
         chosen = tier.affected_selection(["kink/crates/kink-flow/src/a/b.rs"], CRATES,
                                          sources(), sets)
         self.assertEqual((chosen["packages"], chosen["sets"]), (["kink-flow"], ["identity"]))
@@ -208,7 +208,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(chosen["sets"], [])
         expr = tier.affected_expr(["kink-flow"], [sets["identity"]])
         self.assertTrue(expr.startswith("package(kink-flow) | ("), expr)
-        self.assertIn("binary_id(kink-campaign::identity)", expr)
+        self.assertIn("binary_id(kink-campaign::all) & test(/^identity::/)", expr)
         self.assertEqual(tier.affected_expr(["kink-a", "kink-b"], []),
                          "package(kink-a) | package(kink-b)")
 
@@ -236,6 +236,39 @@ class Selection(unittest.TestCase):
     def test_the_check_commands(self):
         self.assertEqual(tier.check_command("lint", True), [tier.SCRIPT, "lint", "--portable"])
         self.assertEqual(tier.check_command("lint", False), [tier.SCRIPT, "lint"])
+
+
+class SeparateTests(unittest.TestCase):
+    def test_the_binaries_are_top_level_files_and_main_rs_directories(self):
+        self.assertEqual(tier.test_targets([
+            "tests/a.rs", "tests/all/main.rs", "tests/all/a.rs", "tests/b/main.rs",
+            "tests/support/mod.rs", "tests/data/x.k", "tests/all/deep/main.rs"]),
+            {"a", "all", "b"})
+
+    def test_a_crate_with_all_keeps_only_listed_binaries_beside_it(self):
+        targets = {"kink-a": {"all", "alloc", "stray"}}
+        self.assertEqual(tier.separate_problems(targets, {"kink-a": {"alloc": "an allocator"}}), [
+            "kink-a tests/stray.rs: a test binary beside `all` that [separate-tests.kink-a] does "
+            "not keep; make it a module of tests/all/, or add the row with the reason it needs a "
+            "process of its own"])
+        self.assertEqual(tier.separate_problems(
+            targets, {"kink-a": {"alloc": "an allocator", "stray": "set_var"}}), [])
+
+    def test_a_crate_without_all_is_not_held(self):
+        self.assertEqual(tier.separate_problems({"kink-a": {"x", "y"}}, {}), [])
+
+    def test_a_row_names_an_existing_binary_with_a_reason_of_a_kink_crate(self):
+        problems = tier.separate_problems(
+            {"kink-a": {"all", "kept"}},
+            {"kink-a": {"kept": " ", "gone": "moved"}, "kink-z": {}})
+        self.assertEqual(problems, [
+            "[separate-tests.kink-z] names no kink crate",
+            "[separate-tests.kink-a] gone: no such test binary (tests/gone.rs)",
+            "[separate-tests.kink-a] kept: the row gives no reason"])
+
+    def test_the_configuration_names_kink_crates(self):
+        separate = tier.config()[tier.SEPARATE]
+        self.assertLessEqual(set(separate), set(tier.kink_packages()))
 
 
 class Command(unittest.TestCase):

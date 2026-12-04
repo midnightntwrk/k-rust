@@ -65,9 +65,9 @@
 //! `const` or `static` whose name ends in `_VERSION` or `_DOMAIN`, whose string value ends in
 //! `/v<N>`, `/v<N>.<M>` or `-v<N>`, or whose value names such a constant) is listed in
 //! [`OUTSIDE_IDENTITY`] with the reason it cannot change a verdict on its own. kink-campaign's
-//! `tests/identity.rs` parses every workspace member's sources and fails on a versioned constant
-//! that is in neither list. Verdict code without a version constant needs no entry: the build
-//! identity guards it.
+//! `tests/all/identity.rs` parses every workspace member's sources and fails on a versioned
+//! constant that is in neither list. Verdict code without a version constant needs no entry: the
+//! build identity guards it.
 
 use kink_patch::{Sha256Digest, sha256};
 use serde_json::{Map, Value, json};
