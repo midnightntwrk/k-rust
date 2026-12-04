@@ -130,11 +130,13 @@
 //!   kk:t465-total-with-function's at-least part, and the answer names t465 beside t836.
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
-//!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
-//!   ([`no_junk_injection_sentences`], [`UndecidedForm::NoJunkInjectionApart`]). Where the
-//!   symbol's existence sentence is not written but kk:t400-ctor-functional's reader's test
-//!   selects it, each of that entry's readings states its element, and the answer names t400
-//!   beside t401 ([`FalseSentence::ingredient`]).
+//!   written ones ([ruling.kore] (6)), and the text then has no model by its (7) and by
+//!   kk:t836-written-facts-no-denotation's clause (i), whose (6i) names t401 beside t836 as the
+//!   entry supplying the apartness ([`no_junk_injection_sentences`],
+//!   [`UndecidedForm::NoJunkInjectionApart`], [`UndecidedForm::convention`]). Where the symbol's
+//!   existence sentence is not written but kk:t400-ctor-functional's reader's test selects it,
+//!   each of that entry's readings states its element, and the answer names t400 beside t836 and
+//!   t401 ([`FalseSentence::ingredient`]).
 //! - An equation at a symbol whose existence sentence is written whose evaluation, at a ground
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
@@ -742,6 +744,19 @@ impl UndecidedForm {
         }
     }
 
+    /// The entry whose convention supplies the no junk or the apartness of a no model of this
+    /// form, named beside the entry of the clause that states the no model
+    /// (kk:t836-written-facts-no-denotation (6i), narrowed; k-rust-a8's NOMODELSET id rule):
+    /// kk:t401-inj-ctor-distinct for [`Self::NoJunkInjectionApart`], whose apartness of a symbol
+    /// and an injection's image is that entry's convention, settled. `None` for every other form.
+    #[must_use]
+    pub const fn convention(self) -> Option<&'static str> {
+        match self {
+            Self::NoJunkInjectionApart => Some(INJECTION_APART_ENTRY),
+            _ => None,
+        }
+    }
+
     /// The form's name in a cause or a table.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -819,10 +834,21 @@ impl fmt::Display for FalseSentence {
             self.witness,
             self.entry
         )?;
-        if let Some(ingredient) = self.ingredient {
-            write!(formatter, ", with {ingredient}")?;
+        for beside in self.entries().skip(1) {
+            write!(formatter, ", with {beside}")?;
         }
         write!(formatter, ")")
+    }
+}
+
+impl FalseSentence {
+    /// The entries the answer names for this sentence: `entry`, then the entry whose convention
+    /// supplies its no junk or apartness ([`UndecidedForm::convention`]), then its ingredient's
+    /// ([`Self::ingredient`]), each where there is one.
+    pub fn entries(&self) -> impl Iterator<Item = &'static str> {
+        std::iter::once(self.entry)
+            .chain(self.form.convention())
+            .chain(self.ingredient)
     }
 }
 
@@ -880,13 +906,13 @@ impl fmt::Display for UnitKeyAbsent {
 }
 
 impl TextSentences {
-    /// The entries the sentences decided false leave the text no model by, each with the entry of
-    /// its ingredient where it names one ([`FalseSentence::ingredient`]): empty where none is.
+    /// The entries the sentences decided false leave the text no model by, each with the entries
+    /// named beside it where it names some ([`FalseSentence::entries`]): empty where none is.
     #[must_use]
     pub fn no_model_entries(&self) -> BTreeSet<&'static str> {
         self.decided_false
             .iter()
-            .flat_map(|sentence| std::iter::once(sentence.entry).chain(sentence.ingredient))
+            .flat_map(FalseSentence::entries)
             .collect()
     }
 }
@@ -1031,6 +1057,7 @@ pub fn read_sentences(
             &modules,
         ))
         .chain(unit_law_unread(definition, module))
+        .chain(hooked_unit_law_unread(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -1839,9 +1866,12 @@ const HOOK_VARIABLES: usize = 6;
 /// union, KCore R3, 2026-12-04), on this route and the direct one alike.
 /// None is found where a unit law is unread (`unit_law::unread_unit_laws`, [`unit_law_unread`]):
 /// a meeting at one law says nothing of another, and the answer without the unread law would be
-/// one about a different theory, so the refusal stands before it.
+/// one about a different theory, so the refusal stands before it. A hooked law beside a sentence
+/// read without it ([`hooked_unit_law_unread`]) is unread in the same way.
 fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentence> {
-    if unit_law::unread_unit_laws(definition, module).is_some() {
+    if unit_law::unread_unit_laws(definition, module).is_some()
+        || !unit_law::hooked_unit_laws_unread(definition, module).is_empty()
+    {
         return Vec::new();
     }
     // The same-rank union (KCore R3): the meetings resting on no reading, one id set with the
@@ -1885,8 +1915,13 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
 /// no model is a whole-text fact, beside [`unit_law_sentences`]' own where both are found: each
 /// stands without the other, and the answer's set is their union (`no_model_entries`). Where the
 /// element is only kk:t400-ctor-functional's existence, that entry is named beside t833, as
-/// beside t100 there.
+/// beside t100 there. None is found beside a hooked law read without a sentence that may
+/// contradict it ([`hooked_unit_law_unread`]): the variant's no model is a meeting at another
+/// law, which reads nothing of the hooked one (KCore, 2026-12-04: law by law).
 fn unit_law_variant_sentences(definition: &Definition, module: &str) -> Option<FalseSentence> {
+    if !unit_law::hooked_unit_laws_unread(definition, module).is_empty() {
+        return None;
+    }
     let found = unit_law::variant_no_model(definition, module)?;
     let ingredient = found.ingredient();
     let (other, apart_from_unit) = match found.case {
@@ -1988,6 +2023,46 @@ fn unit_law_unread(definition: &Definition, module: &str) -> Option<Found> {
         },
         None,
     ))
+}
+
+/// The unit-law form not decided at a hooked symbol ([`UndecidedForm::UnitLawUnread`]): a unit
+/// law whose symbol is hooked, beside a written sentence that krust reads without it and that
+/// applies the law's symbol or its unit (`unit_law::hooked_unit_laws_unread`), one found per law.
+///
+/// kk:t100-ctor-unit [ruling.kore] (2) states the law at a hooked symbol too (KCore's Q-T3 of
+/// 2026-12-04), and krust reads it only through the hook's computation, which the run's rules
+/// meet. A parametric variant of (4)'s erratum form, or a written fact of apartness or one way,
+/// is read as no rule: it stays in the theory beside the law, which may leave the theory no
+/// model ((4), its last point), and no check meets the two. A run's finals would be an answer
+/// about the theory without the law, so the text is refused. Deciding the meeting
+/// (kk:t405-hook-attribute (D) for the hook's values) is precision not taken here.
+fn hooked_unit_law_unread(definition: &Definition, module: &str) -> Vec<Found> {
+    unit_law::hooked_unit_laws_unread(definition, module)
+        .into_iter()
+        .map(|found| {
+            let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+            let beside = match found.silence {
+                Some(silence) => format!(
+                    "a sentence at the silence {silence} (the catalogue's KK-ERRATUM-PARAMETRIC)"
+                ),
+                None => "a written fact of apartness or one way, read without the law".to_owned(),
+            };
+            (
+                UndecidedSentence {
+                    form: UndecidedForm::UnitLawUnread,
+                    sentence: format!(
+                        "the unit law of {symbol} with {unit} ({}), {symbol} hooked and its law \
+                         read only through the hook's computation, beside the axiom {} of the \
+                         module {}: {beside}",
+                        unit_law::UNIT_LAW_ENTRY,
+                        Printer::compact().print_pattern(found.pattern),
+                        found.module
+                    ),
+                },
+                None,
+            )
+        })
+        .collect()
 }
 
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
@@ -3847,9 +3922,14 @@ fn element_stated_by(ingredient: Option<&str>) -> &'static str {
 ///
 /// No reading takes part: the convention is settled and read from the written text alone, the
 /// other sentences are written, and where `c`'s element is t400's every one of its readings states
-/// it. So the answer is `nomodel` in both modes, and it records nothing. Its entries are t401's,
-/// and t400's beside it where `c`'s element is that entry's: an ingredient no clause of t401
-/// admits (ruling a8 NOMODELSET (ii); [`FalseSentence::ingredient`]).
+/// it. So the answer is `nomodel` in both modes, and it records nothing. The no model is
+/// kk:t836-written-facts-no-denotation's clause (i), its (6i)'s first form, the membership alone:
+/// the no-junk sentence confines `S` to the generators' sets, and `c`, an application of `S` with
+/// an element, is apart from each. Its entries are t836's, t401's beside it as the entry whose
+/// convention supplies the apartness, settled (t836 (6i), narrowed: named in the end, not only
+/// recorded; [`UndecidedForm::convention`]; the control c5080's end), and t400's where `c`'s
+/// element is that entry's: an ingredient no clause of t836 admits (ruling a8 NOMODELSET (ii);
+/// [`FalseSentence::ingredient`]).
 /// Narrowed to one `sortInjection{}()` symbol in the text: with several, which of them the
 /// convention and the no-junk sentence name is kk:t841-several-sort-injections's matter, and the
 /// form is not read.
@@ -3943,7 +4023,7 @@ fn no_junk_injection_sentences(
                 };
                 found.push(FalseSentence {
                     form: UndecidedForm::NoJunkInjectionApart,
-                    entry: INJECTION_APART_ENTRY,
+                    entry: NO_JUNK_ENTRY,
                     ingredient,
                     sentence: format!(
                         "the no-junk axiom {} of the module {}, beside {name}",

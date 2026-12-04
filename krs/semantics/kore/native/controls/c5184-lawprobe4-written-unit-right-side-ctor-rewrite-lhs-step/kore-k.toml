@@ -36,19 +36,23 @@
 #   The default end, by rank. The no-model route needs t396's default reading and written sentences only
 #   (at-least parts of a's and e's one-value sentences, kept by every reading of kk:t400-ctor-functional); no
 #   route reaches an end with no reading, since t396 bears on every route. In default mode the one top-rank
-#   route is the default's, which reaches no model, so the default end is nomodel named by the entry whose
-#   reading leaves the theory none, kk:t396-ctor-attribute-alone, its reading recorded among the defaults.
-#   Whether kk:t836-written-facts-no-denotation is named beside it, as at
-#   c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel where a convention's no junk meets written facts, is
-#   not ruled for a default apart fact meeting a written equation; it is not named here.
+#   route is the default's, which reaches no model: the written law makes c(u, z) and u one set and the
+#   default states them apart, the construct of kk:t836-written-facts-no-denotation's clause (f) (written
+#   facts making two terms one set that share no element), t396's default supplying the apartness. So the
+#   default end is nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, as at
+#   c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel, t396's reading recorded among the defaults (KCore,
+#   2026-12-04, LAWFIX2).
 #   What this probes. kore.k's matcher at r's left side meets the pattern c(a(), e()) against the start's
 #   a(), two heads, and asks apartWhy, whose rule [t396-apart] decides them apart where neither symbol is
 #   equatedSym: the criterion equatedOf marks only a left side's head (rule
-#   [t493-unless-equated-equation]: equatedHead(A)), so c, which a written law equates only from the right
-#   side, passes. The apart verdict is the default's own fact; what makes a value wrong is that the default
-#   then leaves the text no model and no whole-text check sets the fact beside :20 (unitNoModel reads a
-#   unit{}() attribute only). A run that answers the start final gives a value where the default end is
-#   nomodel; {found} is stated-laws-only's end, no default. A ticket or a conditioned list is a precision gap.
+#   [t493-unless-equated-equation]: equatedHead(A)), the reading's own criterion, so c, which the written law
+#   equates only from the right side, passes. The apart verdict is the default's own fact; the default then
+#   leaves the text no model, which the whole-text check (kore.k section 5b, rule
+#   [lawfix2-written-var-eq-default-apart], LAWFIX2) decides before any step: :20's variable side makes every
+#   element of S a c-term's, a's element among them (a's written one-value sentence), and the default puts c
+#   apart from a. Without that rule (mutation lawfix2-written-var-eq-default-apart-dropped) the run answered
+#   the start's final done({check(a())}) (LAWPROBE4, measured), a value where the default end is nomodel;
+#   {found} is stated-laws-only's end, no default.
 
 [inputs]
 DEF = { "$file" = "c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step.kore" }
@@ -57,4 +61,4 @@ MODULE = "C5184-LAWPROBE4-WRITTEN-UNIT-RIGHT-SIDE-CTOR-REWRITE-LHS-STEP"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

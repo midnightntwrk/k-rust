@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4720-wtfamkill-ctor-eq-premise-exists-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A plain sort A with one constructor na, its one-value axiom and the no-junk sentence
@@ -11,20 +12,45 @@
 #     axiom{R} \forall{R}(X:E, \implies{R}(\equals{E, R}(X:E, C), \equals{K, R}(k(X), kb())))
 #   where C is \and{E}(e2(), \not{E}(\exists{E}(Y:A, \not{E}(\in{A, E}(Y, na()))))); and a run sort S with
 #   constructors go and d, their one-value and no-confusion axioms, and go => d. The start is go.
-#   The theory has no model. A disjunction denotes the union of what its disjuncts denote
-#   (kk:t745-propositional-connectives-quantifiers (3)(a), settled), so A's no-junk sentence holds only where
-#   A's carrier is what na denotes, and na's one-value axiom makes that one element n: A's carrier is {n}.
-#   \in{A, E}(Y, na()) is the whole carrier of E where Y's element lies in na's set and empty elsewhere
-#   (introduction-to-matching-logic.tex:880-885), so at the one value n of Y it is the whole carrier, its
-#   \not empty, the \exists over A's carrier {n} the empty set, and its \not the whole carrier of E
-#   (kk:t745 (2), the denotations). C is then e2's set, one element u by e2's one-value axiom. The sentence's
-#   \forall is the intersection over every value of X (kk:t745 (2)), so it holds only where its body holds at
-#   every X; at X = u its premise \equals{E, R}(X, C) holds (both
-#   sides denote {u}), so its conclusion states k(u) and kb() to be one set. The no-confusion axiom at
-#   Y0 = u states that k(u) and kb() share no element, and kb's one-value axiom gives kb() an element: two
-#   applications that written sentences make one set, beside a written sentence that makes them share no
-#   element, one of them given an element by a written one-value sentence (kk:t836-written-facts-no-denotation,
-#   its (f)). The end is nomodel {t745, t836}.
+#   The no model, and the readings it holds under. A disjunction denotes the union of what its disjuncts
+#   denote (kk:t745-propositional-connectives-quantifiers (3)(a), settled), so A's no-junk sentence holds
+#   only where A's carrier is what na denotes. \in{A, E}(Y, na()) is the whole carrier of E where Y's
+#   element lies in na's set and empty elsewhere (introduction-to-matching-logic.tex:880-885), so at every
+#   value of Y in A's carrier it is the whole carrier, its \not empty, the \exists over A's carrier the
+#   empty set, and its \not the whole carrier of E (kk:t745 (2), the denotations). C is then e2's set; this
+#   uses only the membership, none of na's count. The sentence's \forall is the intersection over every
+#   value of X (kk:t745 (2)), so it holds only where its body holds at every X. Its premise
+#   \equals{E, R}(X, C) holds at a value of X exactly where C is that one element's singleton (X is an
+#   element variable), so it holds at some X only where e2's set is one element u: the at-most part of
+#   e2's one-value axiom, the one at-most part the derivation uses. There, at X = u, its conclusion states
+#   k(u) and kb() to be one set; the no-confusion axiom at Y0 = u states that k(u) and kb() share no
+#   element, and kb's one-value axiom gives kb() an element (its at-least part): two applications that
+#   written sentences make one set, beside a written sentence that makes them share no element, one of
+#   them given an element by a written one-value sentence (kk:t836-written-facts-no-denotation, its (f)).
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects e2 (a symbol sentence at E, not
+#   SortK, with none of the attributes the test excludes), so under its one-value that part stands and
+#   under at-least-one it is set aside (its [ruling.kore] (4)); e2 declares functional{}(), and
+#   kk:t397-functional-attribute-alone's functional-axiom restores it under either t400 reading. e2 also
+#   declares injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope
+#   (its (9)), and t493's unique-output states the functional pattern for e2 (its (6);
+#   introduction-to-matching-logic.tex:960-964), which restores the at-most part too. Under at-least-one
+#   with t397's stated-laws-only and any t493 reading but unique-output the text has a model (e2 is nullary,
+#   so the injectivity pattern of t493's other readings holds in every model, t493 (7), and k is one-to-one
+#   below): A = {n} with na's set {n}; E = {w, u1,
+#   u2} with e1's set {w} and e2's set {u1, u2} (the apart axiom and both at-least parts hold); K = {k(w),
+#   k(u1), k(u2), kb}, k one-to-one and apart from kb (the injectivity and no-confusion axioms hold);
+#   C = {u1, u2} is no singleton, so the premise holds at no X and the \forall sentence holds; S's
+#   sentences hold with go and d two elements, and the run ends at d. So t397, t400 and t493 part the end
+#   together, and the strict end is open on the three, as at
+#   native/controls/c4591-njalone-apart-forall-nomodel. kk:t396-ctor-attribute-alone states no at-most
+#   part of e2's values under any reading and does not join. With t400 at one-value or t397 at
+#   functional-axiom, their defaults, the end is nomodel under every t493 reading, so the default records
+#   no t493 reading (Revised 2026-12-04, T400ENDS3, KCore's correction on t493: t493 was held not to
+#   join). Under the decided defaults (one-value; functional-axiom) the end is
+#   nomodel {t745, t836} (t836 (f), and its reason (4)-(6i): a no model that rests on an unsettled
+#   entry's point holds only under the readings that state it). (Revised 2026-12-04, T400ENDS2: this end
+#   was nomodel {t745, t836}, settled; its argument used e2's at-most part, and na's, which it does not
+#   need.)
 #   Without A's no-junk sentence the text has a model: the ground terms with one more element j of A, apart
 #   from n. There \in{A, E}(j, na()) is empty, its \not the whole carrier, the \exists the whole carrier, its
 #   \not empty, so C is empty, the premise \equals{E, R}(X, C) holds at no X and the sentence holds at every X

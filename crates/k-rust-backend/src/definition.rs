@@ -1720,10 +1720,14 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// member is counted: `top(g(Y)) = top(c())` equates `g(Y)` with `c()` through `top`'s no
 /// confusion.
 ///
-/// A left inverse (`left_inverse`, [`left_inverse_equation`]; KCore's ruling OVLCLEAN-4) counts
+/// A left inverse (`inverse`, [`left_inverse_equation`]; KCore's ruling OVLCLEAN-4) counts
 /// neither side of its equation: its right side ranges over the members' terms, but the sentence
 /// only gives its head a value at each argument, the one the argument determines, and states no
-/// equality of two members' terms.
+/// equality of two members' terms. Nor does its exact domain count any pair it asserts
+/// ([`LeftInverse::exact_domain`]): `\ceil(f(I)) = \exists K. I = P` holds with the inverse
+/// defined on the image and nowhere else in every model of the other sentences, whose members'
+/// terms stay as they are. Its `K` is reached below `P`'s injective symbols, but bound by the
+/// `\exists`, so no forcing at every `K` ([`side_positions_sorts`]) arises.
 ///
 /// An equation of a head `uses` holds ([`right_side_use_heads`]) gives that head values and
 /// claims nothing of its right side proper, which is not read (KCore's ruling of 2026-12-04,
@@ -1741,7 +1745,7 @@ fn overload_unclean_by(
     stops: &dyn Fn(&str) -> bool,
     members_below: &dyn Fn(SideSort<'_>) -> Vec<u32>,
     total: &dyn Fn(&str) -> bool,
-    left_inverse: bool,
+    inverse: InverseRole,
     uses: &BTreeMap<Name, BTreeSet<u32>>,
     unclean: &mut BTreeSet<u32>,
 ) {
@@ -1797,8 +1801,10 @@ fn overload_unclean_by(
         }
     });
     asserted_pairs(body, total, &mut |left, right, stated| {
-        if stated && left_inverse {
-            return;
+        match inverse {
+            InverseRole::Equation if stated => return,
+            InverseRole::ExactDomain => return,
+            _ => {}
         }
         let right = match right {
             Paired::Pattern(right) => right,
@@ -1854,6 +1860,18 @@ fn overload_unclean_by(
             }
         }
     });
+}
+
+/// A sentence's part in a left inverse [`overload_unclean_by`] exempts (KCore's ruling
+/// OVLCLEAN-4).
+#[derive(Clone, Copy)]
+enum InverseRole {
+    /// No part.
+    None,
+    /// The left inverse's equation ([`left_inverse_equation`]): its stated pair is not counted.
+    Equation,
+    /// Its exact domain ([`LeftInverse::exact_domain`]): no pair it asserts is counted.
+    ExactDomain,
 }
 
 /// Visit the sort of every position of `side`, a side [`overload_unclean_by`] counts, itself
@@ -6875,17 +6893,31 @@ impl BackendDefinition {
             )
         };
         let stops = |name: &str| stop_candidate(name) && !carrying.contains(&Name::from(name));
+        // Each left inverse whose head no other sentence applies but its exact domain, and those
+        // exact domains: the two state no equality of two members' terms together
+        // ([`LeftInverse::exact_domain`]; KCore's ruling OVLCLEAN-4).
+        let mut left_inverses = BTreeSet::<usize>::new();
+        let mut inverse_domains = BTreeSet::<usize>::new();
+        for (position, &(pattern, _)) in clean_check.iter().enumerate() {
+            let Some(inverse) = left_inverse_equation(pattern, &member_family, &injective) else {
+                continue;
+            };
+            let others = applying_sentences
+                .get(&Name::from(inverse.head))
+                .into_iter()
+                .flatten()
+                .copied()
+                .filter(|other| *other != position)
+                .collect::<Vec<_>>();
+            if others
+                .iter()
+                .all(|&other| inverse.exact_domain(clean_check[other].0))
+            {
+                left_inverses.insert(position);
+                inverse_domains.extend(others);
+            }
+        }
         for (position, &(pattern, attributes)) in clean_check.iter().enumerate() {
-            // A left inverse whose head no other sentence applies but its exact domain.
-            let left_inverse = left_inverse_equation(pattern, &member_family, &injective)
-                .is_some_and(|inverse| {
-                    applying_sentences
-                        .get(&Name::from(inverse.head))
-                        .into_iter()
-                        .flatten()
-                        .filter(|other| **other != position)
-                        .all(|other| inverse.exact_domain(clean_check[*other].0))
-                });
             if attributes.has(KoreAttribute::Constructor)
                 && let Some(sort) = incomplete_no_junk(pattern)
             {
@@ -6899,7 +6931,13 @@ impl BackendDefinition {
                 &stops,
                 &members_below,
                 &total,
-                left_inverse,
+                if left_inverses.contains(&position) {
+                    InverseRole::Equation
+                } else if inverse_domains.contains(&position) {
+                    InverseRole::ExactDomain
+                } else {
+                    InverseRole::None
+                },
                 &uses,
                 &mut unclean_families,
             );
