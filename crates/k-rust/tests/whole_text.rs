@@ -1275,14 +1275,22 @@ fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
 /// sibling of their number, so the text refuses there (`equation-argument-equated`, OVLAP-2:
 /// function roots and law-named symbols in an argument refuse for now; before it, d stood);
 /// c4580's world hook at List is applied by no sentence, so nothing is found and d stands.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): with the no-junk sentence the equated
+/// argument is found too. Resting on no reading, it is the refusal both modes report; the bound
+/// is still found, resting on t400's one-value alone. Before, the default refused with the
+/// no-junk count's ticket and the strict run stopped open at t400's point
+/// (`a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on` pins that at a shape
+/// with no equated argument).
 #[test]
 fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes() {
     // a declares no functional{}(), so t400's one-value alone states its at-most part (KCore
-    // Q-N2): t397's functional-axiom is neither recorded nor opened.
-    let recorded: BTreeSet<String> = [("constructor-term-value-count", "one-value")]
-        .into_iter()
-        .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
-        .collect();
+    // Q-N2): t397's functional-axiom is not rested on.
+    let one_value = ValueCountReadings {
+        one_value: true,
+        ..ValueCountReadings::default()
+    };
     for name in [
         "c4503-listhole-nojunk-list-commute-nomodel",
         "c4581-njcount-world-list-commute-nomodel",
@@ -1301,32 +1309,33 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
                 && found.sentence.contains("hooked LIST.List")),
             "{name}: {sentences:?}"
         );
-        let default = record(&inputs, ReadingModeArg::Default);
-        match &default.answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
-                assert!(cause.contains("nojunk-bound"), "{name} in Default: {cause}");
-            }
-            other => panic!("{name} in Default: {other:?}"),
-        }
-        assert_eq!(
-            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
-            recorded,
-            "{name} in Default"
+        let bounds = no_junk_bounds(&inputs);
+        assert!(
+            !bounds.is_empty() && bounds.iter().all(|(readings, _)| *readings == one_value),
+            "{name}: {bounds:?}"
         );
-        match record(&inputs, ReadingModeArg::Strict).answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
-                // The text's open set leads the cause; the run's own stop, kept after it as
-                // secondary information, is the run's.
-                assert!(
-                    cause.starts_with(
-                        "a strict run stops at the open point(s) constructor-term-value-count: "
-                    ),
-                    "{name} in Strict: {cause}"
-                );
+        assert!(
+            sentences
+                .undecided
+                .iter()
+                .any(|found| found.form == UndecidedForm::EquationArgumentEquated),
+            "{name}: {sentences:?}"
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        ticket,
+                        tickets::EQ_ARG_EQUATED,
+                        "{name} in {mode:?}: {cause}"
+                    );
+                    assert!(
+                        cause.contains("(equation-argument-equated)"),
+                        "{name} in {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
             }
-            other => panic!("{name} in Strict: {other:?}"),
         }
         let without_no_junk = edited(name, |definition| {
             remove_axioms(definition, 1, |pattern| {
@@ -1489,6 +1498,11 @@ endmodule []
 /// refuses in both modes, wherever the run goes (go => d). q's values at a() and b() are b's and
 /// c's elements, which the written no-confusion holds apart, and a() is b()'s element: under the
 /// bound the count bears on them.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): q's argument pattern at a(), a function,
+/// beside q's equation of the same number at b() is an equated argument no check decides. Both
+/// sentences are found; the equated argument rests on no reading, so both modes report it.
 #[test]
 fn a_no_junk_bound_counts_an_equation_at_a_function_generator() {
     let definition = r#"[]
@@ -1520,6 +1534,14 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblq ")),
         "{bounds:?}"
     );
+    let found = found(definition, "P2");
+    assert!(
+        found
+            .iter()
+            .any(|found| found.form == UndecidedForm::EquationArgumentEquated
+                && found.sentence.contains("applies Lbla")),
+        "{found:?}"
+    );
     for start in ["Lblgo{}()", "Lblr{}(Lblq{}(Lbla{}()))"] {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             match direct_record(definition, "P2", start, BUDGET, mode) {
@@ -1527,7 +1549,8 @@ endmodule []
                     answer: DirectAnswer::Unsupported { ticket, cause },
                     ..
                 }) => assert!(
-                    [tickets::NOJUNK_COUNT, tickets::STRICT_STOP].contains(&ticket),
+                    ticket == tickets::EQ_ARG_EQUATED
+                        && cause.contains("(equation-argument-equated)"),
                     "{start} in {mode:?}: {ticket} {cause}"
                 ),
                 Ok(record) => panic!("{start} in {mode:?}: {:?}", record.answer),
@@ -1878,6 +1901,102 @@ endmodule []
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
+/// The per-mode refusal of a no-junk bound by what it rests on, at a text with no equation (so
+/// no equated argument outranks it; lane NJONE-6-LAND): D's no-junk sentence lists a, beside h
+/// at D, no generator, which the rewrite go => r(h()) applies.
+/// - a a constructor declaring no `functional{}()`: its at-most part is t400's `one-value` alone
+///   (KCore Q-N2). The default refuses with the no-junk count's ticket recording one-value; the
+///   strict run stops open at t400's point alone.
+/// - a declared `function{}()` with its one-value sentence written: no reader selects it, the
+///   bound holds under every reading, and both modes refuse alike, recording nothing.
+#[test]
+fn a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on() {
+    let module = "NJONE-SIX-LAND";
+    let inputs = |a_attributes: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [{a_attributes}]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let one_value = ValueCountReadings {
+        one_value: true,
+        ..ValueCountReadings::default()
+    };
+    for (a_attributes, readings) in [
+        ("constructor{}()", one_value),
+        ("function{}()", ValueCountReadings::default()),
+    ] {
+        let inputs = inputs(a_attributes);
+        let bounds = no_junk_bounds(&inputs);
+        assert!(
+            !bounds.is_empty()
+                && bounds.iter().all(|(found, sentence)| {
+                    *found == readings && sentence.contains("beside Lblh ")
+                }),
+            "{a_attributes}: {bounds:?}"
+        );
+        assert!(
+            found(&inputs.0, &inputs.2)
+                .iter()
+                .all(|found| !found.form.refuses()
+                    || matches!(found.form, UndecidedForm::NoJunkBound(_))),
+            "{a_attributes}"
+        );
+        let default = record(&inputs, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{a_attributes}: {cause}");
+                assert!(cause.contains("nojunk-bound"), "{a_attributes}: {cause}");
+            }
+            other => panic!("{a_attributes} in Default: {other:?}"),
+        }
+        let recorded: BTreeSet<String> = readings
+            .one_value
+            .then(|| {
+                k_rust::direct_answer::reading_id("constructor-term-value-count", "one-value")
+                    .unwrap()
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(
+            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+            recorded,
+            "{a_attributes} in Default"
+        );
+        let strict = record(&inputs, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } if readings.is_empty() => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{a_attributes}: {cause}");
+                assert!(strict.readings.is_empty(), "{a_attributes}: {strict:?}");
+            }
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{a_attributes}: {cause}");
+                assert!(
+                    cause.starts_with(
+                        "a strict run stops at the open point(s) constructor-term-value-count: "
+                    ),
+                    "{a_attributes} in Strict: {cause}"
+                );
+            }
+            other => panic!("{a_attributes} in Strict: {other:?}"),
+        }
+    }
+}
+
 /// NJONE-5 probe 7 (KCore, 2026-12-05): an infinite no-junk sort D = z() | s(D), z and s free
 /// constructors, beside f : D -> P empty at both (f(z()) = \bottom, f(s(X)) = \bottom), h at D a
 /// one-value symbol that is no generator, go one value, and go => f(h()). Every element of D is
@@ -2128,13 +2247,22 @@ endmodule []
 ///   `functional-axiom` too, so t397 is recorded and opened beside t400 (KCore Q-N2, a8).
 ///   Elsewhere t400 alone.
 ///
-/// Without the KItem (or JSON) no-junk sentence each text has a model, nothing is found, and the
-/// run's final stands.
+/// Without the KItem (or JSON) no-junk sentence each text has a model and no bound is found.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): p's (and j2s's) equations apply a
+/// function in their argument patterns beside a sibling of their number, an equated argument no
+/// check decides, found with or without the no-junk sentence. Resting on no reading, it is the
+/// refusal both modes report (at (b), whose bound rests on no reading either, the bound is
+/// reported, first in form order), so these texts no longer show the bound's per-mode refusal; each
+/// bound is still found with the readings above. The per-mode refusal by what the bound rests on
+/// is pinned at a rewrite shape with no equated argument
+/// (`a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`,
+/// `a_rewrite_applying_a_symbol_at_a_confined_sort_withholds`). Before, the default refused with
+/// the no-junk count's ticket recording the readings, the strict run stopped open at their points
+/// (refused alike at (b)), and without the no-junk sentence the run's final stood.
 #[test]
 fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_rests_on() {
-    let id = |parameter: &str, reading: &str| {
-        k_rust::direct_answer::reading_id(parameter, reading).unwrap()
-    };
     // No generator below declares functional{}() but the functional one's, so t400's one-value
     // alone is rested on, and t397's functional-axiom joins only there (KCore Q-N2; a8).
     let one_value = ValueCountReadings {
@@ -2187,57 +2315,22 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
             !bounds.is_empty() && bounds.iter().all(|(found, _)| *found == readings),
             "{name}: {bounds:?}"
         );
-        let recorded: BTreeSet<String> = [
-            (
-                readings.one_value,
-                "constructor-term-value-count",
-                "one-value",
-            ),
-            (
-                readings.functional_axiom,
-                "functional-attribute-meaning",
-                "functional-axiom",
-            ),
-        ]
-        .into_iter()
-        .filter(|(holds, _, _)| *holds)
-        .map(|(_, parameter, reading)| id(parameter, reading))
-        .collect();
-        let default = record(&inputs, ReadingModeArg::Default);
-        match &default.answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
-                assert!(cause.contains("nojunk-bound"), "{name} in Default: {cause}");
+        // Moved (cause: OVLAP-2 meets NJONE-6): a refusal resting on no reading is the one both
+        // modes report (see the test's documentation): the equated argument, or at (b), whose
+        // bound rests on no reading either, the bound, first in form order.
+        let (expected, form) = if readings.is_empty() {
+            (tickets::NOJUNK_COUNT, "(nojunk-bound)")
+        } else {
+            (tickets::EQ_ARG_EQUATED, "(equation-argument-equated)")
+        };
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, expected, "{name} in {mode:?}: {cause}");
+                    assert!(cause.contains(form), "{name} in {mode:?}: {cause}");
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
             }
-            other => panic!("{name} in Default: {other:?}"),
-        }
-        assert_eq!(
-            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
-            recorded,
-            "{name} in Default"
-        );
-        let strict = record(&inputs, ReadingModeArg::Strict);
-        match &strict.answer {
-            DirectAnswer::Unsupported { ticket, cause } if readings.is_empty() => {
-                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Strict: {cause}");
-                assert!(strict.readings.is_empty(), "{name} in Strict: {strict:?}");
-            }
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(*ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
-                // The text's open set leads the cause, before any stop of the run's own.
-                let points = if readings.functional_axiom {
-                    "constructor-term-value-count and functional-attribute-meaning"
-                } else {
-                    "constructor-term-value-count"
-                };
-                assert!(
-                    cause.starts_with(&format!(
-                        "a strict run stops at the open point(s) {points}: "
-                    )),
-                    "{name} in Strict: {cause}"
-                );
-            }
-            other => panic!("{name} in Strict: {other:?}"),
         }
         let without_no_junk = {
             let mut parsed = parse_definition(&inputs.0).unwrap();
@@ -2261,11 +2354,12 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
             .into_iter()
             .filter(|found| found.form.refuses())
             .collect();
-        assert!(refused.is_empty(), "{name} without no-junk: {refused:?}");
-        let answer = record(&without_no_junk, ReadingModeArg::Default).answer;
         assert!(
-            matches!(answer, DirectAnswer::Finals(_)),
-            "{name} without no-junk: {answer:?}"
+            !refused.is_empty()
+                && refused
+                    .iter()
+                    .all(|found| found.form == UndecidedForm::EquationArgumentEquated),
+            "{name} without no-junk: {refused:?}"
         );
     }
 }
@@ -8260,11 +8354,26 @@ endmodule []
 /// and both texts refuse in both modes at the argument (k-rust-a8's OVLAP-2 ruling of
 /// 2026-12-04: refusing at function roots is right for now); the first text's `box(1)` is lost
 /// until the overlap is decided.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): the no-junk text also states a no-junk
+/// bound, `\or(b(), \bottom)` confining `D` to one element beside `a`, a function no sentence
+/// determines, resting on t400's one-value and t397's functional-axiom. It is found beside the
+/// equated argument, which, resting on no reading, is the refusal both modes report.
 #[test]
 fn an_equation_overlap_through_a_function_root_argument() {
-    for (name, text) in [
-        ("function root", OVERLAP_FUNCTION_ROOT),
-        ("function root, no-junk", OVERLAP_FUNCTION_ROOT_NO_JUNK),
+    let bound = UndecidedForm::NoJunkBound(ValueCountReadings::BOTH);
+    for (name, text, forms) in [
+        (
+            "function root",
+            OVERLAP_FUNCTION_ROOT,
+            &[UndecidedForm::EquationArgumentEquated][..],
+        ),
+        (
+            "function root, no-junk",
+            OVERLAP_FUNCTION_ROOT_NO_JUNK,
+            &[bound, UndecidedForm::EquationArgumentEquated][..],
+        ),
     ] {
         let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "P1".to_owned());
         refuses_inputs(
@@ -8276,11 +8385,14 @@ fn an_equation_overlap_through_a_function_root_argument() {
         let found = found(&inputs.0, &inputs.2);
         assert_eq!(
             found.iter().map(|found| found.form).collect::<Vec<_>>(),
-            [UndecidedForm::EquationArgumentEquated],
+            forms,
             "{name}: {found:?}"
         );
         assert!(
-            found[0].sentence.contains("applies Lbla"),
+            found
+                .iter()
+                .all(|found| found.form != UndecidedForm::EquationArgumentEquated
+                    || found.sentence.contains("applies Lbla")),
             "{name}: {found:?}"
         );
     }

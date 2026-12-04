@@ -842,6 +842,10 @@ fn kcompile_without_the_listing_mode_is_unchanged() {
     assert!(!stderr.contains("need Z3 sort inference"), "{stderr}");
 }
 
+/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
+/// ties, NJONE-7): EnvCell's no-junk sentence confines it finitely beside initEnvCell, whose RHS
+/// applies project/Map:lookup and is undetermined until KCore rules, so every run that reaches
+/// the text is the no-junk bound refusal; the source and artifact runs refuse alike.
 #[test]
 fn runnable_compiled_artifact_is_equivalent_and_validated() {
     let (root, definition) = fixture();
@@ -893,11 +897,7 @@ endmodule
         ])
         .output()
         .unwrap();
-    assert!(
-        source.status.success(),
-        "{}",
-        String::from_utf8_lossy(&source.stderr)
-    );
+    assert_no_junk_bound_refusal(&source, "source run");
     fs::remove_file(&definition).unwrap();
     let artifact = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args([
@@ -916,11 +916,7 @@ endmodule
         ])
         .output()
         .unwrap();
-    assert!(
-        artifact.status.success(),
-        "{}",
-        String::from_utf8_lossy(&artifact.stderr)
-    );
+    assert_no_junk_bound_refusal(&artifact, "artifact run");
     assert_eq!(artifact.stdout, source.stdout);
 
     fs::write(&definition, definition_source).unwrap();
@@ -1003,11 +999,7 @@ endmodule
         ])
         .output()
         .unwrap();
-    assert!(
-        without_pattern.status.success(),
-        "{}",
-        String::from_utf8_lossy(&without_pattern.stderr)
-    );
+    assert_no_junk_bound_refusal(&without_pattern, "run without a pattern");
     let with_pattern = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args([
             "krun",
@@ -2155,6 +2147,9 @@ fn reference_krun_defaults_the_program_grammar_to_the_syntax_module() {
     );
 }
 
+/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
+/// ties, NJONE-7): the accepted value now reaches the no-junk bound refusal beside initEnvCell
+/// (it printed `LblselectedEnv` before); the rejected one still fails before the text.
 #[test]
 fn reference_krun_honours_the_configuration_cell_parser_attribute() {
     // reference: k/result/bin/krun go.pgm --definition parser-ref -cENV=selected --output kore
@@ -2180,22 +2175,23 @@ fn reference_krun_honours_the_configuration_cell_parser_attribute() {
     };
     let output = krun("-cENV=selected");
 
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let stdout = String::from_utf8(output.stdout).unwrap();
+    // The per-cell parser accepts the value: the run reaches the text and refuses there.
+    assert_no_junk_bound_refusal(&output, "-cENV=selected");
     assert!(
         expected.contains("LblselectedEnv"),
         "reference fixture: {expected}"
     );
-    assert!(stdout.contains("LblselectedEnv"), "{stdout}");
 
     let rejected = krun("-cENV=main");
     assert!(
         !rejected.status.success(),
         "the per-cell parser unexpectedly accepted main-module-only syntax"
+    );
+    assert_ne!(
+        rejected.status.code(),
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "the main-module-only value reached the text: {}",
+        String::from_utf8_lossy(&rejected.stderr)
     );
     fs::remove_dir_all(root).unwrap();
 }
@@ -4570,6 +4566,9 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
+/// ties, NJONE-7): the run with `$ENV` bound reaches the no-junk bound refusal beside
+/// initEnvCell; before, it printed `Lblb{}()` beside `Lblready{}()`.
 #[test]
 fn krun_binds_declared_configuration_variables() {
     let (root, definition) = fixture();
@@ -4608,18 +4607,7 @@ endmodule
         .output()
         .unwrap();
 
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("Lblb{}()"), "{stdout}");
-    assert!(stdout.contains("Lblready{}()"), "{stdout}");
-    assert!(
-        !stdout.contains("\\bottom{SortGeneratedTopCell{}}("),
-        "{stdout}"
-    );
+    assert_no_junk_bound_refusal(&output, "-cENV=ready");
 
     fs::remove_dir_all(root).unwrap();
 }
@@ -8289,6 +8277,13 @@ endmodule
 /// both backends, a run performs it where it is evaluated, and the operand of a decided `#if`
 /// whose definedness depends on it is the unsupported-hook outcome, with nothing read, instead of
 /// a result constrained by the `\ceil` of an effect.
+///
+/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
+/// ties, NJONE-7): Pgm's no-junk sentence confines it to its four constants beside
+/// `project:Pgm`, no generator, and `inj` is not free-built until per-instance ties land, so
+/// every run is the no-junk bound refusal and reads nothing. Before, pRead and pMacro read 65 (and
+/// pMacro 66), and pIte and pIteEns stopped at the impure application their `#if` depends on.
+/// The compiled declarations are unchanged.
 #[test]
 fn an_effect_reached_through_an_anywhere_rule_or_an_ensures_is_impure_for_every_reader() {
     let (root, _) = fixture();
@@ -8334,26 +8329,8 @@ fn an_effect_reached_through_an_anywhere_rule_or_an_ensures_is_impure_for_every_
             b"AB",
         )
     };
-    let read =
-        |code: &str| format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{code}"))"#);
-    for program in ["pRead", "pMacro"] {
-        let output = run(program);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        assert!(output.status.success(), "{program}: {output:?}");
-        assert!(stdout.contains(&read("65")), "{program}: {stdout}");
-    }
-    assert!(String::from_utf8_lossy(&run("pMacro").stdout).contains(&read("66")));
-    for (program, symbol) in [("pIte", "Lblfa"), ("pIteEns", "LblviaEns")] {
-        let output = run(program);
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(!output.status.success(), "{program}: {stdout}{stderr}");
-        assert!(
-            stderr.contains("depends on this impure application") && stderr.contains(symbol),
-            "{program}: {stderr}"
-        );
-        assert!(!stdout.contains("\\ceil"), "{program}: {stdout}");
-        assert!(!stdout.contains(&read("65")), "{program}: {stdout}");
+    for program in ["pRead", "pMacro", "pIte", "pIteEns"] {
+        assert_no_junk_bound_refusal(&run(program), program);
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -34193,6 +34170,20 @@ fn assert_whole_text_refusal(
     );
 }
 
+/// `output` is the no-junk bound refusal (form nojunk-bound, the no-junk count's ticket).
+fn assert_no_junk_bound_refusal(output: &Output, context: &str) {
+    assert_whole_text_refusal(
+        &(
+            output.status.code(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        ),
+        k_rust::direct_answer::tickets::NOJUNK_COUNT,
+        "nojunk-bound",
+        context,
+    );
+}
+
 /// The directory of the native control `name`.
 fn native_control(name: &str) -> PathBuf {
     std::env::var_os("KRS_KORE_ROOT")
@@ -34436,6 +34427,16 @@ fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
 /// likewise: JSON's no-junk sentence of the one constant null beside s2j hooked
 /// JSON.string2json at JSON, whose values j2s's equations tell apart; krust printed `Lbld{}()`
 /// by default until NJONE-2.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): p's (and c4570's j2s's) equations apply a
+/// function in their argument patterns beside a sibling of their number, so the text also states
+/// an overlap no check decides (equation-argument-equated). That refusal rests on no reading and
+/// is the same in both modes, so both runs report it, with no final. The no-junk bound is still
+/// found there (`whole_text.rs`); the per-mode count refusal is pinned at shapes with no equated
+/// argument (`whole_text.rs`, `a_rewrite_applying_a_symbol_at_a_confined_sort_withholds` and
+/// `a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`). Before, the strict run
+/// stopped open at t400's point (exit 1) and the default refused with the no-junk count's ticket.
 #[test]
 fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
     for name in [
@@ -34459,30 +34460,12 @@ fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
             if strict {
                 args.push("--strict-readings".as_ref());
             }
-            let (status, stdout, stderr) = krust_command(&args);
-            assert!(
-                stdout.is_empty(),
-                "{name}, strict {strict}: {stdout}{stderr}"
+            assert_whole_text_refusal(
+                &krust_command(&args),
+                k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
+                "equation-argument-equated",
+                &format!("{name}, strict {strict}"),
             );
-            assert!(
-                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT") && stderr.contains("nojunk-bound"),
-                "{name}, strict {strict}: {stderr}"
-            );
-            if strict {
-                assert_eq!(status, Some(1), "{name}, strict: {stderr}");
-                assert!(
-                    stderr.contains("open-point halt open(constructor-term-value-count)")
-                        && !stderr.contains("functional-attribute-meaning"),
-                    "{name}, strict: {stderr}"
-                );
-            } else {
-                assert_eq!(
-                    status,
-                    Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
-                    "{name}: {stderr}"
-                );
-                assert!(stderr.contains("undecided text"), "{name}: {stderr}");
-            }
         }
     }
 }
