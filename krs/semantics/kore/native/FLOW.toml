@@ -949,6 +949,43 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
 reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c declared with total{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
 
+# KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED (NOT BUILT; T836NAME, t836's naming line, KCore with k-rust-a8,
+# 2026-12-05). The clause (g) controls whose collision's apartness is t399's one-to-one inj over
+# t405's two integers end nomodel{t399, t405, t836}; WHOLEINJ-BC's probe names t836 alone. A waived
+# program still kills a mutant whose ends miss the ruling where its baseline meets reaches (kink-flow's
+# "A waived program's kill"), so the value-answering mutants these controls kill keep their killers.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4511-t330fix-plusexp-injective-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
+reason = "precision; measured (T836NAME, krust krun of a definition whose kore.k is e11d237784's, answer.ts --expect: nomodel{kk:t836-written-facts-no-denotation}). The overload axiom at (1, 2) and (2, 1) through plusInt's equation and INT.add makes plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) both inj(3), and plusExp's written injectivity puts that element into plusExp at the meet of inj(1) and inj(2), empty: t836 (g), no model under every reading. The apartness of inj(1) and inj(2) is t399's one-to-one inj along the written subsort over t405's two different integers, neither written, so by t836's naming line both are named beside t836: the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a decided id set, a strict subset of the end's, precision, never a value. Closed forward by naming the witness's apartness entries beside t836 in wbcNoModel's id set"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1616-kdt493ctl-t330-plusexp-overload/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
+reason = "precision; measured (T836NAME, as c4511's: nomodel{kk:t836-written-facts-no-denotation}). c4511's text with Exp's no-junk axiom, which the derivation does not use: the same clause (g) chain, the apartness of inj(1) and inj(2) t399's over t405's, so the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a strict subset of the end's ids, precision, never a value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4543-wholeinj-plusexp-injective-unreached-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
+reason = "precision; measured (T836NAME, as c4511's: nomodel{kk:t836-written-facts-no-denotation}). c4511's text at the start inj(5), which applies no plusExp: the theory's no model is c4511's, the apartness of the colliding arguments t399's over t405's, so the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a strict subset of the end's ids, precision, never a value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4895-t332ovl-zero-factor-unapplied-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED"
+reason = "precision; measured (T836NAME, as c4511's: nomodel{kk:t836-written-facts-no-denotation}). The overload axiom with dblInt(I) = 0 *Int I makes dblExp(inj(K0)) inj(0) at every probed K0, and dblExp's written injectivity puts inj(0)'s element into dblExp at the meet of two apart arguments, empty: t836 (g). The arguments' apartness is t399's one-to-one inj over t405's two different integers, neither written, so the end is nomodel{t399, t405, t836}. kore.k's form C probe names t836 only: a strict subset of the end's ids, precision, never a value"
+
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
 # (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there
