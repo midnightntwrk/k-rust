@@ -4065,8 +4065,9 @@ module KORE-NATIVE
   // before: kompile's projections project:S(X0:SortK{}) = \and(K:S, \top) under X0 \in kseq(inj(K),
   // dotk) are left inverses, and X0's position at SortK is no claim about the members' terms beyond
   // the inverse's. The record is per sentence, made once the facts are complete (ctxWith); the one
-  // other reader of factsOf's facts (t833StepBy) reads no item of Fu, so no reader of the clean test
-  // sees an unrecorded left-inverse side. Counting more only turns a value into a ticket.
+  // other caller of factsOf (t833StepBy) reads no item of Fu. A clean test asked of facts before
+  // ovlLinvRecord (none is known; the recorders inside factsOf were not traced for one) would count
+  // linvAt(S) but not the left side's positions. Counting more only turns a value into a ticket.
   // Alternative (MUTATIONS.toml linvleft-bad-left-positions-unread): rule
   // [t407-overload-equal-clean-left-inverse-bad-sides] linvPut(Fa, ovlVarsOf(P), false) alone, the
   // left side's positions unread at a bad sentence, as before LINVLEFT.
