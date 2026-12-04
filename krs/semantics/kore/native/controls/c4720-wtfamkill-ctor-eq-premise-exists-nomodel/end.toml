@@ -33,8 +33,10 @@ SortK, with none of the attributes the test excludes), so under its one-value th
 under at-least-one it is set aside (its [ruling.kore] (4)); e2 declares functional{}(), and
 kk:t397-functional-attribute-alone's functional-axiom restores it under either t400 reading. e2 also
 declares injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope
-(its (9)), and t493's unique-output states the functional pattern for e2 (its (6);
-introduction-to-matching-logic.tex:960-964), which restores the at-most part too. Under at-least-one
+(its (9)), and t493's unique-output reads the attribute as no injectivity but as the functional
+pattern for e2 (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is that
+at-most part; t493's other readings state an injectivity or nothing, and no value count, so under
+them injective{}() gives e2 no at-most part (KCore's corrected ruling, via k-rust-a8). Under at-least-one
 with t397's stated-laws-only and any t493 reading but unique-output the text has a model (e2 is nullary,
 so the injectivity pattern of t493's other readings holds in every model, t493 (7), and k is one-to-one
 below): A = {n} with na's set {n}; E = {w, u1,

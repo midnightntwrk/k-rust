@@ -1,0 +1,40 @@
+[]
+module C5260-OWISEUSE-OWISE-SIBLING-MEMBER-PATTERN-CLAIM-NOMODEL
+  // c5021's harness with its sentence replaced by a function f of P with two equations, f(p(X)) = c3 and an owise f(X0) = d3, and a written claim c3 = f(inj{Int,Exp}(one())): the owise equation's restriction holds a member's pattern under \not
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol c3{}() : SortP{} [constructor{}(), functional{}()]
+  symbol d3{}() : SortP{} [constructor{}(), functional{}()]
+  symbol f{}(SortExp{}) : SortP{} [function{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  // one value of each constructor and member at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, c3{}())) []
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, d3{}())) []
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // c3 and d3 written apart
+  axiom{} \not{SortP{}}(\and{SortP{}}(c3{}(), d3{}())) [constructor{}()]
+  // e1: f(X0) = c3 where X0 is in p(X), no priority mark (50)
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, p{}(X:SortInt{})), \top{R}())), \equals{SortP{}, R}(f{}(X0:SortExp{}), \and{SortP{}}(c3{}(), \top{SortP{}}()))) []
+  // e2: f(X0) = d3 with owise{}(), its premise the kompiled owise shape: no argument of e1's, X0 any
+  axiom{R} \implies{R}(\and{R}(\not{R}(\or{R}(\exists{R}(X:SortInt{}, \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, p{}(X:SortInt{})), \top{R}()))), \bottom{R}())), \and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, Z:SortExp{}), \top{R}()))), \equals{SortP{}, R}(f{}(X0:SortExp{}), \and{SortP{}}(d3{}(), \top{SortP{}}()))) [owise{}()]
+  // q: the written claim, a bare \equals with no attribute: f at the injected one is c3's set
+  axiom{R} \equals{SortP{}, R}(c3{}(), f{}(inj{SortInt{}, SortExp{}}(one{}()))) []
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the pattern p(X:Int), the least member; the start top(inj{Int,Exp}(one())), an injected integer
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []

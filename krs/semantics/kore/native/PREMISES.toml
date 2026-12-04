@@ -1389,6 +1389,8 @@ topsidefix2-application-side-unread = ["ml-meaning"]
 topsidefix3-operand-sort-only = ["ml-meaning"]
 # LINVLEFT (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-bad-sides]): a sentence of a left inverse's shape read as none counted at its value's sort alone, as if its left side's positions said nothing of the elements they range over.
 linvleft-bad-left-positions-unread = ["ml-meaning"]
+# LINVPREM (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-premise]): a left inverse's premise positions counted whatever the sentence is read, as if an \implies's premise stated what its positions denote on its own.
+linvprem-premise-counted = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
 wholeinj-a-partners-dropped = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
@@ -1423,6 +1425,24 @@ acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]
 # LAWGUARD (kore.k section 3, rule [lawguard-tied-sides]): the run reads a decided apart or one-way fact beside a stated no-claim equation that ties its pair or symbol, as if the equation could not contradict it.
 lawguard-tied-sides-dropped = ["ml-meaning", "defaults", "conventions"]
+# LAWGUARD2 (kore.k section 3, rule [lawguard2-tie-closure]): two equations that speak of one element are read apart, so a tie through a third term is not read.
+lawguard2-tie-closure-dropped = ["ml-meaning", "defaults"]
+# LAWGUARD2 (rule [lawguard2-one-element-carrier]): an axiom X = Y of two variables read as stating nothing of its sort's symbols.
+lawguard2-one-element-carrier-dropped = ["ml-meaning", "defaults"]
+# LAWGUARD2 (rule [lawguard2-connective-side]): an equation's connective side read as tying the other side's head with nothing.
+lawguard2-connective-side-dropped = ["ml-meaning", "defaults"]
+# LAWGUARD2 (rule [lawguard2-one-way-free-var]): a side's variable that the other side and the premise lack read as leaving the side's head one way.
+lawguard2-one-way-free-var-dropped = ["ml-meaning", "defaults"]
+# LAWGUARD2 (rule [lawguard2-inj-inj-tied]): t401 (2)'s two injections apart read beside an equation that ties them.
+lawguard2-inj-inj-tied-dropped = ["ml-meaning", "conventions"]
+# LAWGUARD2 (rule [lawguard2-dv-tied]): an application against a literal decided apart beside an equation that ties its head to a domain value.
+lawguard2-dv-tied-dropped = ["ml-meaning"]
+# LAWGUARD2 (rule [lawguard2-t332-tied]): t332's terms-only verdict read beside a tie other than the overload axioms'.
+lawguard2-t332-tied-dropped = ["ml-meaning", "defaults"]
+# LAWGUARD2 (rule [lawguard2-rm-tied]): RANGEMAP's element one way read beside an equation that ties two r|-> terms.
+lawguard2-rm-tied-dropped = ["ml-meaning"]
+# LAWGUARD3 (kore.k section 5, rule [fc-consistent-decided]): FORCEDEQ's consistency test reads the guarded verdict and counts a withheld apart or an open point as evidence of a model, so a forced pair is recorded in a text whose decided facts and equations leave no model.
+fc-consistent-decided-dropped = ["ml-meaning", "defaults"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-default-apart]): a written V = c(..) beside c apart from a valued d of its sort by t396's default constructors-unless-equated, read without the default's apart fact, as if the equation could hold beside it (against the default reading and the equality's matching-logic meaning).
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
