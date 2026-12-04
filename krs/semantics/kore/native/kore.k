@@ -6148,7 +6148,8 @@ module KORE-NATIVE
   // one-way Set, factOf's form) and whose apart sentence against every other symbol of S that
   // carries constructor{}() is written (dpair, recorded both ways), and whose terms no other
   // generator of S may meet (cycOthersApart, below), is free as the sort's other constructors are,
-  // and keeps the sort clean.
+  // and keeps the sort clean. A member of result S carrying no constructor{}() is read too
+  // (cycMemberOpen, rule [t710-member-generator-apart], below).
   // The other generators (CYCWRIT, from OVLCTRL's finding, 2026-12-04). Acyclicity at a member G
   // (t710 (1)) rests on G's terms sharing no element with any other generator's: a least y with
   // y = G(.., y, ..) is the value of a finite term, whose head is G (then G's one way gives a
@@ -6184,11 +6185,45 @@ module KORE-NATIVE
                 | cycWrittenApart(Set, Map, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycWrittenApart)]
                 | cycOthersApart(Set, Set, Map, Map, KoreSymbolId, KoreSort)        [function, total, symbol(cycOthersApart)]   // Fu, Di, At, Sy, G, S
                 | cycMembersApart(Set, Set, Map, KoreSymbolId, KoreSort, List)      [function, total, symbol(cycMembersApart)]  // Fu, Di, Sy, G, S, ..
+                | cycMemberOpen(Facts, KoreSymbolId, KoreSort)                      [function, total, symbol(cycMemberOpen)]    // .., G, S
   rule cycSortClean(.List, _, _) => true
   rule cycSortClean(ListItem(G:KoreSymbolId) L, facts(Fu, Di, In, At, Sy), S:KoreSort)
     => notBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)
                 andBool (equatedSym(G) in Fu orBool notBool (t396Reaches(Fu, G) orBool cycWrittenFree(Fu, Di, In, At, Sy, G, S))))
+       andBool notBool cycMemberOpen(facts(Fu, Di, In, At, Sy), G, S)
        andThenBool cycSortClean(L, facts(Fu, Di, In, At, Sy), S)
+  // A member that carries no constructor{}() (CYCWRIT2). The test above reads only symbols carrying
+  // constructor{}(), but the no junk counts every member of an overload family of result S among S's
+  // generators, whatever it carries (kk:t396-ctor-attribute-alone [ruling.kore], on members: "The no
+  // junk, where a reading states it, still counts members among the sort's generators"; kompile
+  // writes the less specific member with anywhere{}() and no constructor{}(), texts/t197-overload-
+  // ctor/kore.txt:8). A generator is a non-function head (ctorSym: no function{}(), no hook, a plain
+  // declaration). Acyclicity at a constructor c of S (t710 (1)) rests on a least y with y = c(.., y,
+  // ..) being the value of a finite term whose head is c, which needs c's terms apart from such a
+  // member's: no t396 fact separates a member from anything (rule [t396-members-left-out]), and
+  // kk:t401-inj-ctor-distinct (1) leaves overloaded productions out. In native/controls/c4927-cycwrit-
+  // unmarked-member-ctor-cycle-conditioned (c of T outside every family, Q, L and R of result T with
+  // no constructor{}(), a family by attributes alone with no member at L's and R's meet, nothing
+  // written of them) T the elements z, a and c1, c2, .., c(z) = c1, c(c_n) = c_n+1, c(a) = a, Q, L and
+  // R the constant a, keeps every written sentence, t396's facts, the no junk and generated, and has
+  // y = a. So such a member keeps S clean only where
+  //   - it is written apart from every symbol of S carrying constructor{}() (cycWrittenApart) and from
+  //     every other generator (cycOthersApart: no sort below S, every other member of result S
+  //     written apart), the written facts cycWrittenFree reads at a member carrying constructor{}(),
+  //     its one way aside (a member with no constructor{}() is on no cycle's path: cycFam reads only
+  //     symbols carrying it); or
+  //   - t407's overload-equal is the pick at its family (ovlFamClosed: every member read, the family
+  //     closed under meets), under the guards rule [t407-overload-equal-outside] reads (ovlOutside: no
+  //     equation headed, no function in the family): it states the member's terms at uncovered
+  //     arguments apart from every constructor of S outside every family and from the injections into
+  //     S, and at covered ones they are a more specific member's terms, so down the finite family.
+  // Elsewhere S is not clean, the cycle reader decides nothing, and section 5b splits on the unstated
+  // fact. A family whose members are named by attributes alone is not read (ovlFamClosed false), as at
+  // c4927 and native/controls/c4923-ovlctrl-member-written-free-acyclic.
+  rule [t710-member-generator-apart]: cycMemberOpen(facts(Fu, Di, In, At, Sy), G:KoreSymbolId, S:KoreSort)
+    => overloadNamed(G) in Fu andBool notBool symHas(At, G, #token("constructor", "KoreId")) andBool ctorSym(Sy, At, G) andBool cycResIs(Sy, G, S)
+       andBool notBool ((cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S))
+                        orBool (ovlFamClosed(facts(Fu, Di, In, At, Sy), G) andBool notBool equatedSym(G) in Fu andBool notBool ovlFnHead(G) in Di))
   rule cycSortClean(ListItem(_) L, Fa:Facts, S:KoreSort) => cycSortClean(L, Fa, S) [owise]
   rule cycWrittenFree(Fu, Di, In, At, Sy, G:KoreSymbolId, S:KoreSort)
     => G in In andBool cycWrittenApart(Di, At, Sy, G, S, symIds(At)) andBool cycOthersApart(Fu, Di, At, Sy, G, S)
