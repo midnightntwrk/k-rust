@@ -4299,10 +4299,15 @@ module KORE-NATIVE
   rule linvUse(St, F:KoreSymbolId, Q:KorePattern, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns) , R:KorePattern ), Seen)
     => linvUseHead(St, F, Q, `kore'App`(H, Hs, Bs), R, Seen)
   rule linvUse(_, _, _, _, _) => false [owise]
+  // H not in Seen is the requires, not a conjunct of the right side: the right side builds
+  // Seen SetItem(H), a concatenation with no value where H is in Seen (kk:t35-set-concat-overlap),
+  // and an andBool of no value has none, whatever its other conjunct (SETAUDIT). Where H is in
+  // Seen the [owise] rule gives false, the conjunction's value there.
   rule linvUseHead(St, F:KoreSymbolId, Q:KorePattern, `kore'App`(H:KoreSymbolId, Hs:KoreSorts, Bs:KorePatterns), R:KorePattern, Seen)
-    => H =/=K F andBool notBool H in Seen andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
+    => H =/=K F andBool notBool linvApplies(`kore'App`(H, Hs, Bs), F)
        andBool notBool linvListHas(linvPremSyms(Q), F) andBool linvApplies(R, F)
        andBool linvOthers(St, St, H, Q, .List, R, Seen SetItem(H))
+    requires notBool H in Seen
   rule linvUseHead(_, _, _, _, _, _) => false [owise]
   rule linvAnyUse(St, F:KoreSymbolId, Q:KorePattern) => linvAnyUseIn(St, F, Q)
   syntax List ::= linvPremSyms(KorePattern) [function, total, symbol(linvPremSyms)]
@@ -15779,11 +15784,17 @@ module KORE-NATIVE
 
   // The split, or the verdict's ticket. Terms the search holds bare when the first split is made
   // were reached under no condition (condQueue); from then on the states seen are states under
-  // conditions alone (condSeen).
+  // conditions alone (condSeen). A split's states are queued and seen as a step's successors are
+  // (stepped): those not seen yet, each once (unseen), added to the states seen by |Set. Nothing
+  // makes a split's state apart from every state seen (two states under conditions that differ
+  // only where condCut, condTake, condUnder and condUnderAll overwrite them are one state after the split),
+  // and a Set concatenation of overlapping operands has no value (kk:t35-set-concat-overlap), so
+  // the states seen are a union, as the search means them: a state seen is spared a second visit
+  // (SETAUDIT).
   rule [t423-condnf-ticket]: <k> undecidedAt(noSplit, A:Answer, _, _, _, _, _, _, _, _) => ended(stopEnd(A)) ... </k>
   rule [t423-condnf-split]: <k> undecidedAt(split(L:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),
-                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condCut(condsOf(Sg), S, L, T, A)) SetItem(condTake(condsOf(Sg), S, L, T, A)), Fs, FL) ... </k>
+        => explore(Cx, Rs, Sg, unseen(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A))), Fs, FL) ... </k>
   syntax CState ::= condCut(CondSet, KoreSort, KorePattern, KorePattern, Answer)  [function, total, symbol(condCut)]
                   | condTake(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condTake)]
   rule condCut(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, Ps, Ns ListItem(L), A))
@@ -15792,8 +15803,8 @@ module KORE-NATIVE
   rule condTake(_, S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(condMeet(S, L, T)), .List, A)) [owise]
   // W3: T under \not{S}(P), where the requires does not hold, and T under P, where it does.
   rule [t14-condreq-split]: <k> undecidedAt(splitReq(P:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),
-                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) SetItem(condUnder(condsOf(Sg), S, P, T, A)), Fs, FL) ... </k>
+        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)), condSeen(Sg, Seen, condQueue(S, A, Q))) condQueue(S, A, Q),
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) |Set listSet(ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A))), Fs, FL) ... </k>
   syntax CState ::= condUnder(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condUnder)]
   rule condUnder(conds(_, Ps, Ns, B:Answer), S:KoreSort, P:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(P, Ps), Ns, B))
   rule condUnder(_, S:KoreSort, P:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(P), .List, A)) [owise]
@@ -15836,10 +15847,10 @@ module KORE-NATIVE
      andBool notBool premFailsIn(C, S, condPremAt(S, Ls))
   rule eqCondBy(_, _, _, _) => noSplit [owise]
   rule [t423-eq-premise-split]: <k> eqCondAt(splitEq(Ps, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
-                               ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())) condQueue(S, silentAnswer(), Q),
-                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
-                     SetItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), Fs, FL) ... </k>
+        => explore(Cx, Rs, Sg, unseen(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                                      ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) |Set listSet(ListItem(condUnder(condsOf(Sg), S, \not { S } ( condAnd(noKey, S, Ps) ), T, silentAnswer()))
+                     ListItem(condUnderAll(condsOf(Sg), S, Ps, T, silentAnswer()))), Fs, FL) ... </k>
   rule <k> eqCondAt(noSplit, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>
   syntax CState ::= condUnderAll(CondSet, KoreSort, List, KorePattern, Answer) [function, total, symbol(condUnderAll)]
   rule condUnderAll(conds(_, Ps0, Ns, B:Answer), S:KoreSort, Ps, T:KorePattern, _) => cst(T, conds(S, condAddAll(Ps, Ps0), Ns, B))
@@ -15929,8 +15940,8 @@ module KORE-NATIVE
   rule [t03-rhs-undefined-split]: <k> rhsUndefAt(rhsSplit(Cs, U:KorePattern, S:KoreSort), Cx, Rs, Sg, T:KorePattern, Res, I, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], T,
                    judgeReqs(Cx, Sg [ pCond <- condsWith(condsOf(Sg), S, ListItem(\not { S } ( condAnd(noKey, S, Cs) ))) ], dropAt(Res, I)),
-                   ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())) condQueue(S, silentAnswer(), Q),
-                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>
+                   unseen(ListItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q))) condQueue(S, silentAnswer(), Q),
+                   condSeen(Sg, Seen, condQueue(S, silentAnswer(), Q)) |Set SetItem(condUnderAll(condCarry(condsOf(Sg), T), S, Cs, U, silentAnswer())), Fs, FL) ... </k>
   rule <k> rhsUndefAt(rhsNot, Cx, Rs, Sg, T:KorePattern, Res, I, Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
   rule <k> rhsUndefAt(noRhsSplit, _, _, _, _, _, _, _, _, _, _) => ended(endOfEv(evStop(silentAnswer()))) ... </k>   // not reached: both callers require a split
@@ -16270,8 +16281,13 @@ module KORE-NATIVE
   rule alphaId(_, X:KoreId) => X [owise]
   rule canonState(canonOk(P:KorePattern), _) => P
   rule canonState(_, T:KorePattern) => T [owise]
+  // The final is added to the finals by |Set: two states seen apart can have one final (condBody
+  // reads no answer, canonState writes one form), and a term explored before the first split and
+  // explored once more under no condition reaches its final again (condSeen); a Set concatenation
+  // of overlapping operands has no value (kk:t35-set-concat-overlap), and the finals are a set
+  // (SETAUDIT). The List keeps the order they are reached in, a final reached again listed again.
   rule [t423-condnf-final]: <k> judged(Cx, Rs, Sg, St:KorePattern, Res, noLeast, Q, Seen, Fs, FL)
-        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
+        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>
        <symbols> Sy </symbols> <attrs> At </attrs> <start> P0:KorePattern </start>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
      andBool freeVars(condBody(freeNames(P0, .Set), Sy, At, condsOf(Sg), St), .Set) <=Set freeVars(P0, .Set)
