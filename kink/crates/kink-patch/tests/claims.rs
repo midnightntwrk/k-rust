@@ -816,12 +816,17 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
     // `nomodel({kk:t190-eq-ens-total})`, paths ending in nomodel under different entries answering
     // their union. That is the answer's form only; the attribute is still an axiom, so the removal
     // stands on the same ground.
+    // Re-pinned for AXIOMMARK (k-rust 12d67c24f1, a8 Q-M5 (b)): the passage's contrast with a
+    // contradicted ceil equation now splits it, a ceil claim (`simplification`) being no axiom and
+    // a ceil axiom answering as a sentence of the text (`nomodel({kk:t217-simp-ens})` where ground,
+    // possibly no model otherwise; a withheld claim's record nothing). The sentences about `total`
+    // are unchanged: it is still an axiom, so the removal stands on the same ground.
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "## A contradicted `total` attribute is named, not repaired",
         lines: 11,
-        digest: "b59afb47b3530cab1a76db3bd4ede39e3879462c38fd9c30fad41cecc56c6d32",
+        digest: "8bbae4bab2f8be39159aa53ab4caa4c12d0664da9948c91c07bd793a5f889133",
     },
     passage::Passage {
         file: "docs/compatibility.md",

@@ -1109,6 +1109,13 @@ pub(crate) enum ReadingPair {
     /// (kk:t90-float-literal-forms, `out-of-range-literal`), and the pair is two values under
     /// krust's pick `overflow-to-infinity`, which alone separates it.
     FloatAboveRange,
+    /// kk:t764-array-sort's pair (`term::array_pair`): two applications of `Array`'s constructor
+    /// that are `makeArray(2, 0)` and `makeArray(2, 0) [ 0 <- 0 ]`, `arr(.List, 2, 0)` and
+    /// `arr(ListItem(0), 2, 0)`. Not a pair of domain values, but routed as one: arr's
+    /// no-confusion instance at the pair is held open, so the two are apart only under
+    /// `representations`, and the registry's decided `rest` of array-value-identity leaves them
+    /// one element or two in each interpretation, apart in none of the work's answers.
+    ArrayRepresentations,
     /// A Float pair with an above-range side that `overflow-to-infinity` reads as one infinity
     /// (`float_class::FloatPair::AboveRangeOneInfinity`): no reading separates it.
     FloatAboveRangeOneInfinity,
@@ -1152,6 +1159,7 @@ impl ReadingPairs {
             ReadingPair::HooklessTexts,
             ReadingPair::FloatZeroSigns,
             ReadingPair::FloatAboveRange,
+            ReadingPair::ArrayRepresentations,
             ReadingPair::FloatAboveRangeOneInfinity,
         ]
         .into_iter()
@@ -1249,6 +1257,7 @@ impl ReadingPair {
             Self::FloatAboveRange | Self::FloatAboveRangeOneInfinity => {
                 OpenPoint::FLOAT_LITERAL_ABOVE_RANGE
             }
+            Self::ArrayRepresentations => OpenPoint::ARRAY_VALUE_IDENTITY,
         }
     }
 
@@ -1266,6 +1275,9 @@ impl ReadingPair {
     ///   undecided where they are one infinity ([`Self::FloatAboveRangeOneInfinity`]), which the
     ///   term layer does not identify. A strict run stops there, and work in no scope withholds.
     ///   Two literals of one stored text are one term and ask no reading.
+    /// - kk:t764-array-sort's pair: `representations` separates it, where a run names that
+    ///   reading; the registry's decided `rest` separates nothing, and is taken and recorded in
+    ///   default mode, a strict run stopping there (`open_point::separates_array_pair`).
     pub(crate) fn separates(self) -> Option<PairRead> {
         let read = self.read();
         if read.is_none() {
@@ -1293,6 +1305,9 @@ impl ReadingPair {
                 let read = open_point::answer_readings(point, &[reading]) == Answer::Read;
                 (self == Self::FloatAboveRange && read && reading == Some(OVERFLOW_TO_INFINITY))
                     .then_some(PairRead(()))
+            }
+            Self::ArrayRepresentations => {
+                open_point::separates_array_pair().then_some(PairRead(()))
             }
         }
     }
@@ -2808,25 +2823,104 @@ impl RigidCycle {
     /// `kseq`, on `free-sequences` beside it. Each is asked here: a default-mode run takes it
     /// and records it, a strict run stops there, and work no run answers with withholds, leaving
     /// the pair to its caller, which keeps it as an equation (one-step admits a solution).
+    ///
+    /// `generated` restricts a no junk to finite terms; it states nothing where no no junk is
+    /// stated (kk:t710-ctor-terms-finite (5)), and it gives acyclicity only with the no confusion
+    /// of the cycle's constructors (its (1)). So a cycle through constructors other than `kseq`
+    /// rests on two more facts, asked with `generated` as one ([`Self::refutes_through_family`]):
+    ///
+    /// - the no junk of each of their sorts: a written no-junk sentence of the sort
+    ///   ([`crate::definition::BackendDefinition::finite_constructor_heads`]) states it in every
+    ///   reading; where none is written (or no definition is at hand), the attribute
+    ///   `constructor{}()` states it under kk:t396-ctor-attribute-alone's default
+    ///   `constructors-unless-equated` alone;
+    /// - the no confusion of each constructor that is a member of an overload family, which no
+    ///   reading of kk:t396 states (its reason on members): its injectivity and its apartness from
+    ///   the sort's other generators at uncovered arguments are
+    ///   kk:t407-overload-uncovered#overload-equal's (revised 2026-12-04: in a family closed
+    ///   under meets each member is injective at every argument), asked as every separation of a
+    ///   member is ([`crate::open_point::separates_overload_family`]). A member of a family no
+    ///   reading of kk:t407 rules has no stated no confusion, so the cycle refutes nothing.
     #[must_use]
-    pub(crate) fn refutes(&self) -> bool {
+    pub(crate) fn refutes(
+        &self,
+        definition: Option<&crate::definition::BackendDefinition>,
+    ) -> bool {
+        use crate::open_point::{Answer, K_SEQUENCE_FREE_SEQUENCES, OpenPoint, answer};
+        if self.through_k_sequences_only() {
+            return answer(OpenPoint::K_SEQUENCE_FREENESS, &[K_SEQUENCE_FREE_SEQUENCES])
+                == Answer::Read;
+        }
+        self.refutes_through_family(definition)
+    }
+
+    /// [`Self::refutes`] for a cycle that passes a constructor other than `kseq`: asks
+    /// kk:t407-overload-uncovered's row where a member of an overload family is on the cycle,
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` where some sort of the
+    /// cycle's constructors writes no no junk, and kk:t710-ctor-terms-finite's `generated`
+    /// (beside `free-sequences` where the cycle passes a `kseq`). The refutation needs them all,
+    /// so they are asked as one: a default-mode run records each, a strict run stops once at the
+    /// joint set of the points it does not take
+    /// ([`crate::open_point::PendingReads::stop_jointly`]); where the scope takes not every one
+    /// otherwise (a withholding scope, a family whose pick states nothing), they are asked again
+    /// in the scope one by one, the member's row first.
+    fn refutes_through_family(
+        &self,
+        definition: Option<&crate::definition::BackendDefinition>,
+    ) -> bool {
         use crate::open_point::{
-            Answer, CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES, OpenPoint, answer,
+            Answer, CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED,
+            K_SEQUENCE_FREE_SEQUENCES, OpenPoint, OverloadSteps, answer, provisionally,
+            separates_overload_family,
         };
-        let read = if self.through_k_sequences_only() {
-            answer(OpenPoint::K_SEQUENCE_FREENESS, &[K_SEQUENCE_FREE_SEQUENCES])
-        } else if self.through_k_sequence() {
-            answer(
-                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
-                &[CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES],
-            )
+        let mut constructors = Vec::new();
+        rigid_path_constructors(&self.variable, &self.term, &mut constructors);
+        let mut members: Option<OverloadSteps> = None;
+        for symbol in &constructors {
+            if symbol.attributes.overload_family.is_none() {
+                continue;
+            }
+            let Some(steps) = OverloadSteps::of_member(symbol) else {
+                return false;
+            };
+            members = Some(members.map_or(steps, |earlier| earlier & steps));
+        }
+        let no_junk_unwritten = constructors.iter().any(|symbol| {
+            definition.is_none_or(|definition| {
+                definition
+                    .finite_constructor_heads(&symbol.result_sort)
+                    .is_none()
+            })
+        });
+        let finite: &[crate::open_point::ParameterReading] = if self.through_k_sequence() {
+            &[CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES]
         } else {
-            answer(
-                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
-                &[CONSTRUCTOR_TERMS_GENERATED],
-            )
+            &[CONSTRUCTOR_TERMS_GENERATED]
         };
-        read == Answer::Read
+        let separated = || members.is_none_or(separates_overload_family);
+        let no_junk = || {
+            !no_junk_unwritten
+                || answer(
+                    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                    &[CONSTRUCTORS_UNLESS_EQUATED],
+                ) == Answer::Read
+        };
+        let generated = || answer(OpenPoint::CONSTRUCTOR_TERMS_FINITE, finite) == Answer::Read;
+        // Every point is asked, whatever an earlier one gives, so a strict run stops at them
+        // together.
+        let (taken, asks) = provisionally(|| {
+            let separated = separated();
+            let no_junk = no_junk();
+            let generated = generated();
+            separated && no_junk && generated
+        });
+        if asks.stop_jointly() {
+            return false;
+        }
+        if asks.record() {
+            return taken;
+        }
+        separated() && no_junk() && generated()
     }
 }
 
@@ -2935,6 +3029,52 @@ pub(crate) fn rigid_occurrence(variable: &Variable, term: &Term) -> Option<Rigid
         variable: variable.clone(),
         term: term.clone(),
     })
+}
+
+/// Push to `found` the free constructors other than `kseq` on the paths through which `variable`
+/// occurs in `term` through free-constructor applications only ([`occurs_rigidly`]), and give
+/// whether such a path exists: the constructors whose sorts' no junk and whose no confusion a
+/// refutation by the cycle rests on ([`RigidCycle::refutes`]).
+#[deny(clippy::wildcard_enum_match_arm)]
+fn rigid_path_constructors(
+    variable: &Variable,
+    term: &Term,
+    found: &mut Vec<Arc<super::Symbol>>,
+) -> bool {
+    if !term.attributes().variables.contains(variable) {
+        return false;
+    }
+    match term.kind() {
+        TermKind::Variable(occurrence) => occurrence == variable,
+        TermKind::Application {
+            symbol, arguments, ..
+        } => match symbol.attributes.head_role() {
+            HeadRole::FreeConstructor => {
+                let mut on_path = false;
+                for argument in arguments.iter() {
+                    on_path |= rigid_path_constructors(variable, argument, found);
+                }
+                if on_path
+                    && !symbol.is(k_rust_kore::names::WellKnownSymbol::KSeq)
+                    && !found.iter().any(|known| known.name == symbol.name)
+                {
+                    found.push(symbol.clone());
+                }
+                on_path
+            }
+            HeadRole::EquationHead
+            | HeadRole::Function { .. }
+            | HeadRole::Uninterpreted
+            | HeadRole::Plain
+            | HeadRole::Residual => false,
+        },
+        TermKind::Injection { .. }
+        | TermKind::And(..)
+        | TermKind::DomainValue { .. }
+        | TermKind::Map { .. }
+        | TermKind::List { .. }
+        | TermKind::Set { .. } => false,
+    }
 }
 
 /// Whether `variable` is `term` or occurs in it through free-constructor applications only; a

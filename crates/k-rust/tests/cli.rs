@@ -371,6 +371,53 @@ fn kore_exec_zero_query_run_accepts_an_inconsistent_smt_prelude() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A no-model message names the attribute the contradicted claim rests on: at `log2(0)`, hooked
+/// `INT.log2`, whose hook gives it no value, the claim of a symbol written `functional{}()`
+/// alone is that attribute's (under kk:t397-functional-attribute-alone's default reading
+/// `functional-axiom`), and the message names `functional`; the same text with `total{}()`
+/// instead names `total`.
+#[test]
+fn kore_exec_no_model_names_the_attribute_the_claim_rests_on() {
+    for attribute in ["functional", "total"] {
+        let (root, definition) = fixture();
+        fs::write(
+            &definition,
+            format!(
+                "[]\nmodule MAIN\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n  hooked-symbol Lbllog2{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), {attribute}{{}}(), hook{{}}(\"INT.log2\")]\nendmodule []\n"
+            ),
+        )
+        .unwrap();
+        let initial = root.join("initial.kore");
+        fs::write(&initial, "Lblk{}(Lbllog2{}(\\dv{SortInt{}}(\"0\")))\n").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kore-exec",
+                definition.to_str().unwrap(),
+                "--module",
+                "MAIN",
+                "--pattern",
+                initial.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{attribute}: {output:?}"
+        );
+        // The message names the fact stating the one value (`one_value_fact`, NOMODELIDS), in
+        // its opening and against the hook: `functional` with the reading it is read under,
+        // `total` bare.
+        let fact = format!("the `{attribute}` attribute");
+        assert!(
+            stderr.contains(&fact) && stderr.contains(&format!("undefined, against {fact}")),
+            "{attribute}: {stderr}"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
 #[test]
 fn kore_exec_stops_after_a_prelude_failure_before_an_unbounded_sibling() {
     let (root, definition) = fixture();
@@ -34200,6 +34247,38 @@ fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
     (root, text, start)
 }
 
+/// A contradicted one value's warning names the fact that states it: c4257's map concatenation,
+/// `function{}()` and no `total{}()`, whose one value only its written sentence states, and
+/// c4110's `chr`, hooked, whose written sentence states it beside `total{}()`, which on a hooked
+/// symbol is not read as stating its value (kk:t836-written-facts-no-denotation's hook form).
+/// Before, every such warning named "the `total` attribute", c4257's of a symbol that carries
+/// none. The cause: krun's contradicted-total pin
+/// (`a_contradicted_total_attribute_is_named_and_krun_answers_no_model`), at unhooked
+/// `function{}()` and `total{}()` symbols, still names the `total` attribute.
+#[test]
+fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
+    for name in [
+        "c4257-h2none6-t36-map-concat-shared-written-one-value",
+        "c4110-chrrec-t174-chr-written-one-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(name, false);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{name}: {stdout}{stderr}"
+        );
+        let warning = stderr
+            .lines()
+            .find(|line| line.starts_with("warning: ") && line.contains("is contradicted"))
+            .unwrap_or_else(|| panic!("{name}: no contradicted-claim warning in {stderr}"));
+        assert!(
+            warning.starts_with("warning: the written one-value sentence of ")
+                && !warning.contains("`total`"),
+            "{name}: {warning}"
+        );
+    }
+}
+
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
 /// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
@@ -34323,6 +34402,74 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
         );
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+/// A sentence of a valid text that the load neither runs nor reads as a constraint is refused as
+/// unsupported at that sentence, never as an invalid axiom, in both reading modes: each native
+/// control's text is its base's with one such sentence more (c4931: `\exists Y. z \in Q(..)`;
+/// c4982: a bare `sumEI(a, v) = c`; c4983: `d = sumEI(a, v)` first of two; c4986: a no-junk
+/// `\or` with no attributes). The cause: the bases c4930 and c4980, which differ only in the
+/// sentence, load and answer in default mode.
+#[test]
+fn kore_exec_refuses_an_unread_theory_sentence_as_unsupported_in_both_modes() {
+    for (name, sentence, form) in [
+        (
+            "c4931-wholeinjae-rhs-noconf-binder-nomodel",
+            15,
+            "an \\exists",
+        ),
+        (
+            "c4982-wholeinja-rhs-apart-partner-equated-nomodel",
+            19,
+            "an \\equals",
+        ),
+        (
+            "c4983-wholeinja-rhs-apart-partner-chain-nomodel",
+            21,
+            "an \\equals",
+        ),
+        (
+            "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel",
+            15,
+            "an \\or",
+        ),
+    ] {
+        let directory = native_control(name);
+        let module = name.to_uppercase();
+        for strict in [false, true] {
+            let mut args: Vec<std::ffi::OsString> = vec![
+                "kore-exec".into(),
+                directory.join(format!("{name}.kore")).into(),
+                "--module".into(),
+                module.clone().into(),
+                "--pattern".into(),
+                directory.join("start.kore").into(),
+            ];
+            if strict {
+                args.push("--strict-readings".into());
+            }
+            let args = args.iter().map(|arg| arg.as_os_str()).collect::<Vec<_>>();
+            let (status, stdout, stderr) = krust_command(&args);
+            assert_eq!(status, Some(1), "{name}, strict {strict}: {stdout}{stderr}");
+            assert!(
+                stdout.is_empty()
+                    && !stderr.contains("Invalid axiom")
+                    && stderr.starts_with(&format!(
+                        "error: could not select backend module: unsupported: the axiom at \
+                         sentence {sentence} of module {module}, {form}, "
+                    ))
+                    && stderr.contains("(ticket krust-theory-sentence-unread)"),
+                "{name}, strict {strict}: {stderr}"
+            );
+        }
+    }
+    for base in [
+        "c4930-wholeinjae-rhs-noconf-covered-value",
+        "c4980-wholeinja-rhs-apart-covered-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(base, false);
+        assert_eq!(status, Some(0), "{base}: {stdout}{stderr}");
+    }
 }
 
 /// A granted reading the definition's load contradicts (`total-attribute-meaning`'s default

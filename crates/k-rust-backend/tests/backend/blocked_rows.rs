@@ -83,11 +83,14 @@
 //!    claim that does not mention the generated counter, beside claim-all-path in the same
 //!    `kRustClaimReadings`, and the claim's proof takes it before its first step; k-rust's
 //!    `kprove_records_the_counter_reading_of_a_claim_not_mentioning_the_counter`.)
-//! 6. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
-//!    apartness), which separates two `Array` values written by the library's private `arr`
-//!    constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
-//!    map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
-//!    ticket krust-array-value-identity.
+//! 6. (`array-value-identity` is recorded: at kk:t764-array-sort's pair, `arr(.List, 2, 0)` and
+//!    `arr(ListItem(0), 2, 0)` (`makeArray(2, 0)` and its write of 0 at 0), the term layer
+//!    separates nothing (`==K`, the apartness search under matching and unification, the
+//!    rule index's clash walk), and where an answer rests on it a default-mode run takes the
+//!    decided `rest` and records it, a strict run stopping there
+//!    (`keq_at_the_array_pair_reads_array_value_identity` below). Only the pair is read, by
+//!    a8's ruling T764VAL; the wider class of arrays of one length, default and values below
+//!    the length is not.)
 //! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec;
 //!    each can pass its start's readings as an execute or search request's `startReadings`), and
 //!    at a pattern search (`searchPattern`, `searchPatternPaths`), whose request takes no
@@ -4863,8 +4866,10 @@ fn overloading_constructor_text_with(extra: &str) -> BackendDefinition {
 /// the departing backends' answer, which a refutation by roots would give. `dblExp` here has
 /// its one value from `functional{}()` alone (no written one-value sentence), and reading its
 /// application as a value's root takes kk:t397's `functional-axiom`: a default run takes it and
-/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops first
-/// at `functional-attribute-meaning`. Neither takes a reading of the overload rows.
+/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops at
+/// that same point, which it meets first now that a functional-alone claim is asked where it is
+/// used (ANSWERKIND-D): a correct stop, since the match turns on the point, and the leaf is the
+/// subject, nothing derived. Neither takes a reading of the overload rows.
 #[test]
 fn an_overloading_constructor_in_a_left_side_gives_no_value() {
     let definition = overloading_constructor_text();
@@ -4882,7 +4887,7 @@ fn an_overloading_constructor_in_a_left_side_gives_no_value() {
             (
                 ReadingMode::Strict,
                 Vec::new(),
-                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+                OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE,
             ),
         ] {
             let leaves = run(&definition, subject, mode);
@@ -7743,7 +7748,10 @@ fn set_difference_of_the_two_zeros_reads_written_sign() {
 /// where `s`'s terms are finite (under `one-step` an element `e = s(e)` satisfies every written
 /// pattern). A default-mode run takes `generated`, records it, and finds the rule does not
 /// apply; a strict run stops at the attempt. Moved: the occurs check refuted the equation with
-/// no record and a strict run went on (ticket krust-constructor-attribute-sites).
+/// no record and a strict run went on (ticket krust-constructor-attribute-sites). `SortT` writes
+/// no no junk, which `generated` restricts (kk:t710-ctor-terms-finite (5)), so the refutation
+/// rests on kk:t396-ctor-attribute-alone's `constructors-unless-equated` too: a default run
+/// records both, a strict run stops at both together (OVLREC-4924).
 #[test]
 fn the_occurs_check_records_constructor_terms_finite() {
     let definition = load(
@@ -7766,17 +7774,23 @@ fn the_occurs_check_records_constructor_terms_finite() {
         "constructor-terms-finite".to_owned(),
         "generated".to_owned(),
     );
+    let no_junk = (
+        "constructor-attribute-meaning".to_owned(),
+        "constructors-unless-equated".to_owned(),
+    );
     let initial = internal_term(&definition, start);
     let default = read_leaves(&definition, start, ReadingMode::Default);
     assert!(
         matches!(default.as_slice(), [(term, readings, None)]
-            if *term == initial && readings.contains(&generated)),
+            if *term == initial && readings.contains(&generated) && readings.contains(&no_junk)),
         "{default:#?}"
     );
     let strict = read_leaves(&definition, start, ReadingMode::Strict);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
+            if *term == initial
+                && readings.is_empty()
+                && point == "constructor-attribute-meaning, constructor-terms-finite"),
         "{strict:#?}"
     );
 }
@@ -7787,6 +7801,9 @@ fn the_occurs_check_records_constructor_terms_finite() {
 /// and every element of `K` a finite sequence (kk:t104-kseq-attributes (c), `free-sequences`).
 /// A default-mode run takes both, records both, and finds the rule does not apply; a strict run
 /// stops at constructor-terms-finite. A cycle through `kseq` alone reads `free-sequences` only.
+/// `s`'s sort `SortKItem` writes no no junk, so the refutation rests on kk:t396's
+/// `constructors-unless-equated` too, recorded beside them and joint with
+/// constructor-terms-finite in a strict stop (OVLREC-4924).
 #[test]
 fn a_cycle_through_kseq_and_a_constructor_records_both_readings() {
     let definition = load(
@@ -7818,15 +7835,21 @@ fn a_cycle_through_kseq_and_a_constructor_records_both_readings() {
     let default = read_leaves(&definition, start, ReadingMode::Default);
     assert!(
         matches!(default.as_slice(), [(term, readings, None)]
-            if *term == initial
-                && readings.contains(&generated)
-                && readings.contains(&free_sequences)),
+        if *term == initial
+            && readings.contains(&generated)
+            && readings.contains(&free_sequences)
+            && readings.contains(&(
+                "constructor-attribute-meaning".to_owned(),
+                "constructors-unless-equated".to_owned(),
+            ))),
         "{default:#?}"
     );
     let strict = read_leaves(&definition, start, ReadingMode::Strict);
     assert!(
         matches!(strict.as_slice(), [(term, readings, Some(point))]
-            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
+            if *term == initial
+                && readings.is_empty()
+                && point == "constructor-attribute-meaning, constructor-terms-finite"),
         "{strict:#?}"
     );
 }
@@ -8716,4 +8739,188 @@ fn a_strict_refutation_the_opened_point_never_enters_stands_reading_nothing() {
             Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.into())
         )
     );
+}
+
+/// A text holding K's `Array` constructor as kompile declares it (domains.md:166): `arr` at
+/// (`SortList{}`, `SortInt{}`, `SortKItem{}`) : `array`, a constructor with its written
+/// no-confusion sentences (`load`), over the hooks `LIST.List` and `INT.Int`; `eqk` hooked
+/// `KEQUAL.eq` at two `KItem`s; and the rule `test(X, Y) => done(eqk(X, Y))`. `array` is the
+/// result sort's name, `SortArray` for K's `Array`.
+fn array_pair_text(array: &str) -> BackendDefinition {
+    load(&format!(
+        r#"
+  sort SortKItem{{}} []
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort {array}{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortInt{{}}, SortKItem{{}}}}(From:SortInt{{}})))
+      [subsort{{SortInt{{}}, SortKItem{{}}}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{{array}{{}}, SortKItem{{}}}}(From:{array}{{}})))
+      [subsort{{{array}{{}}, SortKItem{{}}}}()]
+  hooked-sort SortList{{}}
+    [hook{{}}("LIST.List"), unit{{}}(Lbl'Stop'List{{}}()), element{{}}(LblListItem{{}}()),
+     concat{{}}(Lbl'Unds'List'Unds'{{}}())]
+  hooked-symbol Lbl'Stop'List{{}}() : SortList{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+  hooked-symbol LblListItem{{}}(SortKItem{{}}) : SortList{{}}
+    [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+  hooked-symbol Lbl'Unds'List'Unds'{{}}(SortList{{}}, SortList{{}}) : SortList{{}}
+    [function{{}}(), total{{}}(), hook{{}}("LIST.concat"), assoc{{}}()]
+  symbol arr{{}}(SortList{{}}, SortInt{{}}, SortKItem{{}}) : {array}{{}} [constructor{{}}()]
+  hooked-symbol eqk{{}}(SortKItem{{}}, SortKItem{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("KEQUAL.eq")]
+  sort SortC{{}} []
+  symbol test{{}}(SortKItem{{}}, SortKItem{{}}) : SortC{{}} [constructor{{}}()]
+  symbol done{{}}(SortBool{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(test{{}}(X:SortKItem{{}}, Y:SortKItem{{}}), \top{{SortC{{}}}}()),
+      done{{}}(eqk{{}}(X:SortKItem{{}}, Y:SortKItem{{}}))) [label{{}}("test")]
+"#
+    ))
+}
+
+/// array-value-identity (kk:t764-array-sort, decided `rest`) at `==K`: `makeArray(2, 0)` and
+/// `makeArray(2, 0) [ 0 <- 0 ]`, `arr(.List, 2, 0)` and `arr(ListItem(0), 2, 0)`, are one element
+/// or two in each interpretation under `rest` (arr's no-confusion instance at that pair is held
+/// open, t764 [ruling.kore] (3)), so `==K` at them stays applied. A default-mode run takes `rest`
+/// and records it, ending at `done(eqk(A, B))`; a strict run stops at the row. The pair written
+/// as an evaluated update writes it, `.List ListItem(0)`, is the same pair. Causes, each a
+/// contrast differing in it alone: `arr(ListItem(1), 2, 0)`, a different map, is apart from
+/// `arr(.List, 2, 0)` in every reading (`false`, no reading, in both modes), and so is the pair
+/// at a result sort not named `SortArray`, whose constructor's no confusion stands at every pair.
+/// The matcher and the unifier read the pair the same way (below). Moved: `==K` gave `false`
+/// with no record and a strict run went on (representations taken silently; ticket
+/// krust-array-value-identity).
+#[test]
+fn keq_at_the_array_pair_reads_array_value_identity() {
+    use k_rust_backend::matching::UndecidedReason;
+    const REST: (&str, &str) = ("array-value-identity", "rest");
+    let item = |n: &str| format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{n}"))"#);
+    let array = |sort: &str, list: &str| {
+        format!(
+            r#"inj{{{sort}{{}}, SortKItem{{}}}}(arr{{}}({list}, \dv{{SortInt{{}}}}("2"), {}))"#,
+            item("0")
+        )
+    };
+    let empty = "Lbl'Stop'List{}()".to_owned();
+    let zero = format!("LblListItem{{}}({})", item("0"));
+    let one = format!("LblListItem{{}}({})", item("1"));
+    let updated = format!("Lbl'Unds'List'Unds'{{}}(Lbl'Stop'List{{}}(), {zero})");
+    let rest = (REST.0.to_owned(), REST.1.to_owned());
+
+    let definition = array_pair_text("SortArray");
+    for list in [&zero, &updated] {
+        let (left, right) = (array("SortArray", &empty), array("SortArray", list));
+        let start = format!("test{{}}({left}, {right})");
+        let end = format!("done{{}}(eqk{{}}({left}, {right}))");
+        let default = read_leaves(&definition, &start, ReadingMode::Default);
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == internal_term(&definition, &end) && readings.contains(&rest)),
+            "{default:#?}"
+        );
+        let strict = read_leaves(&definition, &start, ReadingMode::Strict);
+        assert!(
+            matches!(strict.as_slice(), [(_, readings, Some(point))]
+                if readings.is_empty() && point == REST.0),
+            "{strict:#?}"
+        );
+    }
+
+    // The matcher holds the refutation its decomposition would make back to the end of the
+    // match, which asks the point: undecided, recording `rest` in default mode and stopping at
+    // the row in strict mode. Against `arr(ListItem(1), 2, 0)` it refutes in both, reading
+    // nothing.
+    let point = OpenPoint::ARRAY_VALUE_IDENTITY;
+    for match_mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
+        let at = |mode, right: &str| {
+            scoped_match(
+                &definition,
+                match_mode,
+                mode,
+                &array("SortArray", &empty),
+                &array("SortArray", right),
+            )
+        };
+        let (result, readings, opened) = at(ReadingMode::Default, &zero);
+        assert!(
+            matches!(result, MatchResult::Undecided(UndecidedReason::ReadingPair(at)) if at == point)
+                && readings
+                    .iter()
+                    .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+                    .eq([rest.clone()])
+                && opened.is_none(),
+            "{match_mode:?} default: {result:?} {readings:?} {opened:?}"
+        );
+        let (result, readings, opened) = at(ReadingMode::Strict, &zero);
+        assert!(
+            matches!(result, MatchResult::Undecided(UndecidedReason::ReadingPair(at)) if at == point)
+                && readings.is_empty()
+                && opened == Some(point.into()),
+            "{match_mode:?} strict: {result:?} {readings:?} {opened:?}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = at(mode, &one);
+            assert!(
+                matches!(result, MatchResult::Failed(_)) && readings.is_empty() && opened.is_none(),
+                "{match_mode:?} {mode:?} contrast: {result:?} {readings:?} {opened:?}"
+            );
+        }
+    }
+    // The unifier keeps the pair's equation for the predicate layer, which reads the point
+    // there; it refutes the contrast.
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let unify = |right: &str| {
+            let scope = ReadingScope::enter(mode);
+            let unified = unify_term_pairs(
+                &definition,
+                Substitution::default(),
+                [(
+                    internal_term(&definition, &array("SortArray", &empty)),
+                    internal_term(&definition, &array("SortArray", right)),
+                )],
+            );
+            (unified, scope.readings(), scope.opened())
+        };
+        let (unified, readings, opened) = unify(&zero);
+        assert!(
+            matches!(unified, UnificationResult::Unified(_))
+                && readings.is_empty()
+                && opened.is_none(),
+            "{mode:?}: {unified:?}"
+        );
+        let (unified, readings, opened) = unify(&one);
+        assert!(
+            matches!(unified, UnificationResult::Bottom(_))
+                && readings.is_empty()
+                && opened.is_none(),
+            "{mode:?} contrast: {unified:?}"
+        );
+    }
+
+    let twin = array_pair_text("SortVec");
+    let contrasts = [
+        (
+            &definition,
+            array("SortArray", &empty),
+            array("SortArray", &one),
+        ),
+        (&twin, array("SortVec", &empty), array("SortVec", &zero)),
+    ];
+    for (definition, left, right) in contrasts {
+        let start = format!("test{{}}({left}, {right})");
+        let end = internal_term(definition, r#"done{}(\dv{SortBool{}}("false"))"#);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = read_leaves(definition, &start, mode);
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, point)]
+                    if *term == end
+                        && !readings.iter().any(|(row, _)| row == REST.0)
+                        && point.as_deref() != Some(REST.0)),
+                "{mode:?} {start}: {leaves:#?}"
+            );
+        }
+    }
 }

@@ -444,6 +444,15 @@ impl Unifier<'_> {
         if let TermKind::Variable(variable) = right.kind() {
             return self.bind(variable.clone(), left);
         }
+        // kk:t764-array-sort's pair, `arr(.List, 2, 0)` and `arr(ListItem(0), 2, 0)`: apart only
+        // under `representations`, which the decided `rest` is not, so the decomposition would
+        // refute it on a reading. The equation is kept, as at two values apart only by a reading,
+        // and the predicate layer that decides it reads the point there
+        // (`head::ReadingPair::ArrayRepresentations`).
+        if crate::term::array_pair(&left, &right) {
+            self.equations.push((left, right));
+            return Ok(());
+        }
 
         match (left.kind(), right.kind()) {
             (
@@ -705,10 +714,11 @@ impl Unifier<'_> {
             // entry on it (`rigid_occurrence`). Every rigid cycle refutes only where the step
             // reads the finiteness it rests on (`RigidCycle::refutes`): `k-sequence-freeness`
             // through `kseq` alone, `constructor-terms-finite` through any other free constructor
-            // (beside `k-sequence-freeness` where the path also passes a `kseq`); otherwise the
-            // equation is kept so.
+            // (beside `k-sequence-freeness` where the path also passes a `kseq`), with the no
+            // junk and the overload members' no confusion it needs; otherwise the equation is
+            // kept so.
             if let Some(cycle) = rigid_occurrence(&variable, &term)
-                && cycle.refutes()
+                && cycle.refutes(Some(self.definition))
             {
                 return Err(UnificationFailure::VariableRecursion(cycle));
             }
@@ -1403,9 +1413,14 @@ mod tests {
         }
         let scope = ReadingScope::enter(ReadingMode::Default);
         refuted();
+        // `p`'s sort writes no no junk, so the refutation rests on t396's
+        // `constructors-unless-equated` beside `generated` (`RigidCycle::refutes`).
         assert_eq!(
             scope.readings(),
-            [crate::open_point::CONSTRUCTOR_TERMS_GENERATED]
+            [
+                crate::open_point::CONSTRUCTORS_UNLESS_EQUATED,
+                crate::open_point::CONSTRUCTOR_TERMS_GENERATED,
+            ]
         );
     }
 
@@ -1462,15 +1477,34 @@ mod tests {
     /// kk:t710-ctor-terms-finite's `generated`, which no attribute of the written KORE carries
     /// (under `one-step` an element `e = g(e)` satisfies every written pattern): a default-mode
     /// run refutes it and records `generated`, a strict run stops there, and work no run answers
-    /// with keeps the equation.
+    /// with keeps the equation. `generated` restricts a no junk (kk:t710-ctor-terms-finite (5)):
+    /// where the sort writes none, the refutation rests on the no junk of
+    /// kk:t396-ctor-attribute-alone's `constructors-unless-equated` too, asked with it as one (a
+    /// default run records both, a strict run stops at both together); where the sort writes a
+    /// no-junk sentence, on `generated` alone.
     #[test]
     fn a_cycle_through_a_free_constructor_reads_constructor_terms_finite() {
         use crate::open_point::{
-            CONSTRUCTOR_TERMS_GENERATED, OpenPoint, ReadingMode, ReadingScope,
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints,
+            ReadingMode, ReadingScope,
         };
-        let cycle = || {
+        let written_no_junk = {
+            let syntax = parse_definition(
+                r#"[]
+                module MAIN
+                    sort SortS{} []
+                    symbol Lblg{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+                    symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+                    axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortS{}, Lblg{}(X0:SortS{})), Lblc{}(), \bottom{SortS{}}()) [constructor{}()]
+                endmodule []"#,
+            )
+            .expect("definition should parse");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+        };
+        assert!(written_no_junk.finite_constructor_heads(&sort()).is_some());
+        let cycle = |definition: &BackendDefinition| {
             unify_term_pairs(
-                &definition(),
+                definition,
                 Substitution::new(),
                 [(var("X"), constructor("g", vec![var("X")]))],
             )
@@ -1481,16 +1515,40 @@ mod tests {
                 UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
             )
         };
+        let unwritten = definition();
 
-        assert!(!refuted(&cycle()), "no run's scope: the equation is kept");
+        for definition in [&unwritten, &written_no_junk] {
+            assert!(
+                !refuted(&cycle(definition)),
+                "no run's scope: the equation is kept"
+            );
+        }
 
         let default = ReadingScope::enter(ReadingMode::Default);
-        assert!(refuted(&cycle()));
+        assert!(refuted(&cycle(&unwritten)));
+        let mut readings = default.readings();
+        readings.sort();
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(readings, both);
+        drop(default);
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&cycle(&written_no_junk)));
         assert_eq!(default.readings(), [CONSTRUCTOR_TERMS_GENERATED]);
         drop(default);
 
         let strict = ReadingScope::enter(ReadingMode::Strict);
-        assert!(!refuted(&cycle()));
+        assert!(!refuted(&cycle(&unwritten)));
+        assert_eq!(
+            strict.opened(),
+            OpenPoints::joint([
+                OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+            ])
+        );
+        drop(strict);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(!refuted(&cycle(&written_no_junk)));
         assert_eq!(
             strict.opened(),
             Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE.into())

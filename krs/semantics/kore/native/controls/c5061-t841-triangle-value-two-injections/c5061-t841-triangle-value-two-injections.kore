@@ -1,0 +1,15 @@
+[]
+module C5061-T841-TRIANGLE-VALUE-TWO-INJECTIONS
+  sort SortS{} []
+  sort SortT{} []
+  sort SortU{} []
+  // two symbols declared with sortInjection{}(): inj before inj2 (kk:t841-several-sort-injections's shape)
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // the subsort pairs S < T, T < U and S < U, the chain S < T < U, written with inj; no sentence names inj2
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortT{}, SortU{}} (From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortS{}, SortU{}} (From:SortS{}))) [subsort{SortS{}, SortU{}}()]
+endmodule []

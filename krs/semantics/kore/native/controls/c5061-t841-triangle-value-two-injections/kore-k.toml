@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5061-t841-triangle-value-two-injections.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c443-param-inj-triangle's sorts S, T and U and its subsort sentences of
+#   S < T, T < U and S < U written with inj, with a second symbol inj2 of the prelude's shape declared
+#   after inj, one constant b of S stated to denote one element, and no rewrite axiom. No sentence names
+#   inj2. The start is b injected through T, inj{T,U}(inj{S,T}(b)): one element, since b is one element,
+#   inj{S,T} gives each element of S one element (its subsort sentence) and inj{T,U} each element of T
+#   one (its subsort sentence).
+#   The end. No rewrite axiom applies to any element, so the start is final
+#   (kk:t02-step-successors, kk:t06-final-configuration), and the finals are the start's element. The
+#   pattern that writes it is the start, inj{T,U}(inj{S,T}(b)). Whether that element is also
+#   inj{S,U}(b) is the triangle at the chain S < T < U, kk:t399-inj-coherence-convention's convention
+#   ([ruling] (1) and (3), its [ruling.kore] (5) sentence), about the injection of K's account of
+#   subsorts; the written sentences state it nowhere (t399 [ruling.kore] (2): the subsort sentences state
+#   one element per element and nothing more; the prelude's triangle, a claim, is not in the text). Where
+#   a text declares two symbols that carry sortInjection{}(), which of them that convention is about is
+#   unstated, with no reading (kk:t841-several-sort-injections [ruling] (4)). So a model in which
+#   inj{T,U}(inj{S,T}(b)) and inj{S,U}(b) are one element and one in which they are two both satisfy
+#   every written sentence, and a final written inj{S,U}(b) would hold in the first only. The start's own
+#   pattern holds in every model: the end is {inj{SortT{}, SortU{}}(inj{SortS{}, SortT{}}(Lblb{}()))}.
+#   Nothing the end reads is open: the start is final whatever b denotes, so the count of b
+#   (kk:t400-ctor-functional) does not bear on it.
+#   What kore.k computes. The value of an injection application is the injection of its argument's value
+#   (section 16, injOne); a value inj{S,T}(b) injected along T < U is written inj{S,U}(b) only where the
+#   chain's three pairs are links of the conventions (injLink), which a written pair is only where the text
+#   declares exactly one sortInjection{}() symbol (rule [t841-inj-link-unstated]); here it declares two,
+#   so the value is written as the start writes it.
+#   Under a reading that took t399's triangle at every sortInjection{}() symbol, the end would be
+#   {inj{S,U}(b)}: a value the text does not support (the mutation t841-inj-link-any-injection-taken,
+#   kore.k before this rule). With one injection declared (c443's text) that end is right, by the triangle.
+
+[inputs]
+DEF = { "$file" = "c5061-t841-triangle-value-two-injections.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5061-T841-TRIANGLE-VALUE-TWO-INJECTIONS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortU\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

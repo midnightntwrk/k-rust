@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5044-convprobe-comm-below-head-idem-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5044-convprobe-comm-below-head-idem-nomodel.kore): one sort S;
+#   constants a, b, d and g with constructor{}() and functional{}() (:4-:7); c : S, S -> S with comm{}()
+#   and idem{}() and no other attribute (:8); k : S -> S with no attribute (:9); one-value sentences of a,
+#   b, d, g and every c-term (:10-:14); c(d, d) = k(c(a, b)) (:15) and c(g, g) = k(c(b, a)) (:16) written;
+#   d and g written apart (:17); a => b (:18). No law is written, and neither c nor k has a written
+#   no-confusion sentence. The start is a. The comm instance that closes the chain stands below k.
+#   What the attributes state. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): conventions keyed on
+#   the attributes alone, at a declaration c : S, S -> S, add c(K1, K2) = c(K2, K1) and \ceil(c(K, K)) ->
+#   c(K, K) = K as sentences of the theory, whatever axioms the text writes.
+#   The theory has no model. d denotes exactly one element u and g exactly one element v (:12, :13), and
+#   u is not v (:17). c(u, u) has an element (:14), so the idempotency law's premise holds at K = u and
+#   c(u, u) = u; c(d, d) is c(u, u) (application is extended pointwise,
+#   introduction-to-matching-logic.tex:728-730), so c(d, d) = {u}, and likewise c(g, g) = {v}. The
+#   commutativity law holds at every valuation, so at the patterns a and b: c(a, b) = c(b, a), hence
+#   k(c(a, b)) = k(c(b, a)). By :15 and :16, {u} = k(c(a, b)) = k(c(b, a)) = {v}, against :17.
+#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+#   written sentences alone have a model (the ground terms over a, b, d, g, c, k with the two written
+#   equalities oriented right to left, k(c(a, b)) to c(d, d) and k(c(b, a)) to c(g, g), a terminating
+#   system with no overlap, so its normal forms are a model; d and g are different normal forms and :17
+#   holds). t406's convention laws are the ingredients no named clause admits, and with the rest of the
+#   text they suffice, so the end names t406 alone. The one-value sentences are written and hold at every
+#   valuation (k-rust-a8's ruling 3 of 2026-12-03); a reading of any point reaching the text
+#   (kk:t396-ctor-attribute-alone at the constants, kk:t400-ctor-functional,
+#   kk:t397-functional-attribute-alone) only adds sentences. The end is nomodel {t406}.
+
+[inputs]
+DEF = { "$file" = "c5044-convprobe-comm-below-head-idem-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5044-CONVPROBE-COMM-BELOW-HEAD-IDEM-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]

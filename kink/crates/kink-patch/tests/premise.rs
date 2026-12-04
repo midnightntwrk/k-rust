@@ -846,9 +846,14 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
         lines: 29,
         digest: "39b749ddf23b2fd01ecbfcebde054ea80d2c7308fdd90ef3c5bd8b1a3c613c07",
     },
+    // Re-anchored (k-rust OTHERHOOKS `051f14eb36`): the dispatch moved, unchanged, from `evaluate`
+    // into `evaluate_hook`, which `evaluate` now calls past its repeated-element test; `evaluate`
+    // routes a decided answer through hook-at-declared-sort only where a collection sort is of kind
+    // `Other` (neither the library's nor a cell collection's). The library `Set` sort the prelude's
+    // `|Set` equation is at is no such sort, so `SET.union` is still `union`, as before.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/set.rs",
-        anchor: "pub(super) fn evaluate(",
+        anchor: "fn evaluate_hook(",
         opening: "\"SET.union\" => union(arguments, result),",
         lines: 1,
         digest: "545fa1f8f01ccaa5e8f99114e264e626356f1039aca7c923799669f551cd8f78",
@@ -915,9 +920,13 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
     // other arms are unchanged. None names `LIST.push`, which still falls to
     // `Unsupported(NotImplemented)` and is still in `builtin/evaluated.rs` `NOT_EVALUATED`, so
     // `pushList` still has no builtin and its equation is still its meaning here.
+    //
+    // Re-anchored (k-rust OTHERHOOKS `051f14eb36`): the dispatch moved, unchanged, from `evaluate`
+    // into `evaluate_hook`; `evaluate` routes a decided answer through hook-at-declared-sort only at
+    // a List sort of kind `Other`, and `LIST.push` still falls to the fallback arm.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/list.rs",
-        anchor: "pub(super) fn evaluate(",
+        anchor: "fn evaluate_hook(",
         opening: "\"LIST.concat\" => concat(arguments, result),",
         lines: 18,
         digest: "a71ab63f3e791f90769607ca7cecf363f21299b36e16e3e85d2f2eec488f5662",
@@ -935,11 +944,17 @@ const PREMISE_PASSAGES: [passage::Passage; 11] = [
     // `builtin::float`; the other arms are unchanged. Neither hook is `STRING.findChar`, which
     // still falls to `Unsupported(NotImplemented)` and is still in `builtin/evaluated.rs`
     // `NOT_EVALUATED`, so its equations are still its meaning here.
+    //
+    // Re-pin (k-rust BUILTINWV W4 `1cc8caaa91`; 3fd7f90c -> 5b32f6f8, 26 lines): only the
+    // `STRING.token2string` arm changed, now passing the declaration (`token_to_string(arguments,
+    // declaration)`: a value only at a token of a sort with no hook, withheld at a hooked sort).
+    // No arm names `STRING.findChar`, which still falls to `Unsupported(NotImplemented)`, so its
+    // equations are still its meaning here.
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/string.rs",
         anchor: "pub(super) fn evaluate(",
         opening: "\"STRING.eq\" =>",
         lines: 26,
-        digest: "3fd7f90c94fd33ab0cf6cf4931f5cc33f8b5e5978d6003c998f921ba016d390f",
+        digest: "5b32f6f8379fafc51791abf2e1eaba081846bf1dc470b4251447c81fd41de21e",
     },
 ];
