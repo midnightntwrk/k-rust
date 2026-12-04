@@ -4339,7 +4339,7 @@ endmodule []
 "#;
 
     /// A sentence of the text's own that krust decides false of every model leaves the text no
-    /// model (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model
+    /// model (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model
     /// has no final configuration in any model (kk:t340-hook-eq-values [ruling] (6)): `execute`
     /// gives no state but the runtime error a "no model" has, its `error` naming the ticket, the
     /// sentence and its entry, and no `term`, which only a claim of the run has. One control of
@@ -4362,7 +4362,7 @@ endmodule []
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                "kk:t192-sort-no-constructor",
+                "kk:t836-written-facts-no-denotation",
                 "nojunk-apart",
             ),
         ] {
