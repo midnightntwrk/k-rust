@@ -1,5 +1,6 @@
 //! Tests of `pub(crate)` entry points: the compiler stops them from naming a private item.
 
+mod algebraic_conventions;
 mod associate;
 mod bindings;
 mod cell_collection_no_junk;

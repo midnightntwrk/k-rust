@@ -9,7 +9,7 @@
 //! refusal naming the sentence ([`UndecidedForm::ticket`]), whatever the run applies: the
 //! sentence bears on every model, not only on the steps that reach its symbols.
 //!
-//! [`undecided_sentences`] finds the sentences of four forms krust does not decide; each form
+//! [`undecided_sentences`] finds the sentences of five forms krust does not decide; each form
 //! is split by what krust reads, so that the forms refused ([`UndecidedForm::refuses`]) are a
 //! choice among measured ones, not a rewrite of the detector.
 //!
@@ -69,6 +69,15 @@
 //! head. The text is valid (KORE's validity names no attribute,
 //! kk:t396-ctor-attribute-alone (1)): it is not refused at load, and every answer that presumes a
 //! model refuses, naming it, until the checks read such an axiom.
+//!
+//! On the same principle, **a law a convention adds and no written axiom states**
+//! (kk:t406-ctor-algebraic-attribute [ruling.kore] (5), lane T406CONV-2): `assoc{}()`, `comm{}()`
+//! or `idem{}()` at an unhooked symbol's declaration adds its law to the theory, whatever axioms
+//! the text writes. The load reads it only as the symbol's heading an equation, so it is no free
+//! constructor (`SymbolAttributes::constructor_equated`); no check meets the law with the text's
+//! other sentences, so beside a written injectivity or no-confusion sentence of the symbol it may
+//! leave the text no model ([`UndecidedForm::ConventionLawUnread`]). Kompile writes each such law
+//! as an axiom beside the declaration, so only written KORE holds this form.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -256,6 +265,59 @@ pub enum UndecidedForm {
     /// form whatever the clause). Last in form order, so a text with another refusing sentence
     /// names that one as before.
     CeilAxiomUnread(CeilEquationUnread),
+    /// A law a convention adds to the theory, keyed on `assoc{}()`, `comm{}()` or `idem{}()` at
+    /// an unhooked symbol's declaration, where no written axiom states it
+    /// (kk:t406-ctor-algebraic-attribute [ruling.kore] (5); [`convention_laws`]). The law is a
+    /// sentence of the theory, which the load reads only as the symbol's heading an equation
+    /// (no free constructor, no decomposition); no check meets it with the text's other
+    /// sentences, a written injectivity or no-confusion sentence among them, so it is neither
+    /// shown consistent with them nor refuted by them. Never decided here: the meetings that
+    /// leave such a theory no model are not computed yet. Last in form order, so a text with
+    /// another refusing sentence names that one as before.
+    ConventionLawUnread(ConventionLaw),
+    /// A written axiom tagged with an algebraic law (`assoc{}()`, `comm{}()`, `idem{}()` or
+    /// `unit{}()`) at an unhooked symbol declared `constructor{}()` ([`convention_laws`]). The
+    /// load reads it, as it reads [`Self::ConventionLawUnread`]'s law, only as the symbol's
+    /// heading an equation (kk:t396-ctor-attribute-alone's default `constructors-unless-equated`
+    /// then states no no confusion of it, so the constructor loads, equated), and no check meets
+    /// it with the text's other sentences: beside a written injectivity or no-confusion sentence
+    /// it may leave the text no model. Never decided here. Kompile drops `constructor{}()` at a
+    /// production whose law it writes (kk:t406 [ruling.kore] (1)), so only written KORE holds it.
+    ConstructorLawUnread(ConventionLaw),
+}
+
+/// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
+/// the attribute adds (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)): `c(c(K1, K2), K3) =
+/// c(K1, c(K2, K3))`, `c(K1, K2) = c(K2, K1)`, `\ceil(c(K, K)) -> c(K, K) = K`. `Unit` is only
+/// a written axiom's tag here ([`UndecidedForm::ConstructorLawUnread`]): the unit law of a
+/// declaration's `unit{}(e())` is kk:t100-ctor-unit's, read by [`UndecidedForm::UnitLaw`].
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum ConventionLaw {
+    Assoc,
+    Comm,
+    Idem,
+    Unit,
+}
+
+impl ConventionLaw {
+    /// The laws a convention keyed on a declaration's attribute adds, in the order a symbol's
+    /// laws are listed.
+    pub const ALL: [Self; 3] = [Self::Assoc, Self::Comm, Self::Idem];
+
+    /// Every law a written axiom's tag names.
+    pub const TAGGED: [Self; 4] = [Self::Assoc, Self::Comm, Self::Idem, Self::Unit];
+
+    /// The attribute the convention is keyed on, and the tag a written axiom stating the law
+    /// carries.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Assoc => "assoc",
+            Self::Comm => "comm",
+            Self::Idem => "idem",
+            Self::Unit => "unit",
+        }
+    }
 }
 
 impl UndecidedForm {
@@ -276,7 +338,11 @@ impl UndecidedForm {
     /// HOOKTICKET-2), and a no-junk sentence beside a symbol written apart from its generators.
     /// So is a ceil axiom no check reads ([`Self::CeilAxiomUnread`], whatever the clause it
     /// fails): an answer beside it would claim it judged consistent, which nothing did (a8's
-    /// rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04).
+    /// rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04). So is a law a convention adds where no
+    /// written axiom states it ([`Self::ConventionLawUnread`]), and a written law at a
+    /// constructor ([`Self::ConstructorLawUnread`]): sentences of the theory no check meets with
+    /// the others, on the same principle (lane T406CONV-2, item 5; a8 2026-12-04: the load's
+    /// lift lands only with these forms).
     ///
     /// The others are found and measured, each for its own reason: a simplification or ceil
     /// equation at a hooked symbol and the broad no-junk form are off by a8's ruling of
@@ -295,7 +361,9 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::HookAlgebraic
             | Self::NoJunkApart
-            | Self::CeilAxiomUnread(_) => true,
+            | Self::CeilAxiomUnread(_)
+            | Self::ConventionLawUnread(_)
+            | Self::ConstructorLawUnread(_) => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -341,6 +409,9 @@ impl UndecidedForm {
             // ticket of the unit law's sites is the one a run refusing an unread law names.
             Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
+            Self::ConventionLawUnread(_) | Self::ConstructorLawUnread(_) => {
+                crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
+            }
         }
     }
 
@@ -364,6 +435,8 @@ impl UndecidedForm {
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
+            Self::ConventionLawUnread(_) => "convention-law-unread",
+            Self::ConstructorLawUnread(_) => "constructor-law-unread",
         }
     }
 }
@@ -574,6 +647,11 @@ pub fn read_sentences(
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
         .chain(unread_ceil_axioms(loaded))
+        .chain(convention_laws(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -934,6 +1012,86 @@ pub fn unread_ceil_axiom(rule: &RewriteRule) -> Option<UndecidedSentence> {
             axiom_name(&rule.attributes)
         ),
     })
+}
+
+/// The laws conventions add where no written axiom states them
+/// ([`UndecidedForm::ConventionLawUnread`]): at each unhooked symbol declaration carrying
+/// `assoc{}()`, `comm{}()` or `idem{}()`, the law of each such attribute that no axiom of the
+/// theory writes. An axiom writes it where it is an equation tagged with the same attribute, no
+/// overload equation (the load reads an overload equation as executable, not as a law) and no
+/// compiler erratum (out of the theory, `kore::errata`), one of whose sides is an application of
+/// the symbol: the tag is the axiom's own claim to be that law, as the load reads it
+/// (`rule::algebraic_axiom_roots`), and kompile writes every such law as one beside the
+/// declaration. A hooked symbol's laws are the hook's (kk:t34-collection-values,
+/// kk:t398-hooked-algebraic-attribute) and are left to the forms above. Also each law such an
+/// axiom writes at an unhooked symbol declared `constructor{}()`
+/// ([`UndecidedForm::ConstructorLawUnread`]), which the load accepted only with these forms
+/// (a8, 2026-12-04). None is decided false.
+fn convention_laws(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    let written_axioms: Vec<(&Pattern, &Pattern, &Attributes)> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if !has_attribute(attributes, "symbol-overload")
+                && !has_attribute(attributes, "overload")
+                && errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                match pattern.as_ref() {
+                    Pattern::Equals { left, right, .. } => {
+                        Some((left.as_ref(), right.as_ref(), attributes))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .collect();
+    let applies = |side: &Pattern, name: &str| matches!(side, Pattern::Application { symbol, .. } if symbol.name == name);
+    let mut found = Vec::new();
+    for (&name, declared) in declarations {
+        if declared.hooked {
+            continue;
+        }
+        let constructor = has_attribute(declared.attributes, "constructor");
+        for law in ConventionLaw::TAGGED {
+            let key = law.key();
+            let written = written_axioms.iter().any(|(left, right, attributes)| {
+                has_attribute(attributes, key) && (applies(left, name) || applies(right, name))
+            });
+            let convention =
+                ConventionLaw::ALL.contains(&law) && has_attribute(declared.attributes, key);
+            let (form, sentence) = if convention && !written {
+                (
+                    UndecidedForm::ConventionLawUnread(law),
+                    format!(
+                        "the {key} law of {name}, which its declaration's {key}{{}}() adds \
+                         (kk:t406-ctor-algebraic-attribute (5)) and no written axiom states, \
+                         met with the text's other sentences by no check"
+                    ),
+                )
+            } else if written && constructor {
+                (
+                    UndecidedForm::ConstructorLawUnread(law),
+                    format!(
+                        "the written {key} law of the constructor {name}, met with the text's \
+                         other sentences by no check"
+                    ),
+                )
+            } else {
+                continue;
+            };
+            found.push((UndecidedSentence { form, sentence }, None));
+        }
+    }
+    found
 }
 
 /// Where the hook pair `pair` shows its equation false of the hook's values: the overlap and the

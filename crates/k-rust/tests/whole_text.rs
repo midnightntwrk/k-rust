@@ -22,8 +22,9 @@ use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
-    ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census, existence_decision,
-    read_sentences, reading_id, undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
+    ConventionLaw, ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census,
+    existence_decision, read_sentences, reading_id, undecided_existence_causes,
+    undecided_sentences, unread_ceil_axiom,
 };
 
 const BUDGET: Budget = Budget {
@@ -3246,5 +3247,219 @@ fn summary(answer: &DirectAnswer) -> String {
         DirectAnswer::CouldNotApply { points, .. } => format!("could-not-apply({points:?})"),
         DirectAnswer::Unwritable { .. } => "unwritable".to_owned(),
         DirectAnswer::Undetermined { entry, .. } => format!("undetermined({entry})"),
+    }
+}
+
+/// A hand-written text: `a`, `b` constructors of `S`, each one element; `c : S, S -> S` declared
+/// with `attributes`; the axioms `extra`; and the rewrite `a => b`, which applies no `c`. The start
+/// is `a`, whose run gives the final `b` wherever the text has a model.
+fn convention_inputs(attributes: &str, extra: &str) -> (String, String, String) {
+    (
+        format!(
+            r"[]
+module CONVENTION
+  sort SortS{{}} []
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{attributes}]
+  axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, a{{}}())) []
+  axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, b{{}}())) []
+{extra}
+  axiom{{}} \rewrites{{SortS{{}}}}(a{{}}(), b{{}}()) []
+endmodule []"
+        ),
+        "a{}()\n".to_owned(),
+        "CONVENTION".to_owned(),
+    )
+}
+
+/// `c`'s written comm law, tagged as the law.
+const WRITTEN_COMM: &str = r"  axiom{R} \equals{SortS{}, R}(c{}(X:SortS{}, Y:SortS{}), c{}(Y:SortS{}, X:SortS{})) [comm{}()]";
+
+/// `c` one element at every argument (F1), `c` one way (F3), and `a`, `b` apart (F2): beside
+/// `c`'s comm law the theory has no model. At `u` of `a` and `v` of `b`, `c(u, v)` is one element
+/// and equals `c(v, u)`; one way puts it in `c(u and v, v and u)`, which is `c` applied to the
+/// empty set, empty since `u` is not `v`.
+const COMM_NO_MODEL_FACTS: &str = r"  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, c{}(X1:SortS{}, X2:SortS{}))) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), c{}(Y1:SortS{}, Y2:SortS{})), c{}(\and{SortS{}}(X1:SortS{}, Y1:SortS{}), \and{SortS{}}(X2:SortS{}, Y2:SortS{}))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []";
+
+/// The convention-law forms of the text's sentences.
+fn convention_forms(inputs: &(String, String, String)) -> Vec<UndecidedSentence> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| matches!(found.form, UndecidedForm::ConventionLawUnread(_)))
+        .collect()
+}
+
+/// kk:t406-ctor-algebraic-attribute [ruling.kore] (5): `comm{}()` at an unhooked declaration adds
+/// the law to the theory, and where no written axiom states it no check meets it with the text's
+/// other sentences, so every answer that presumes a model refuses, naming the symbol and the law,
+/// in both modes (the `convention-law-unread` form; lane T406CONV-2's item 5, the land condition
+/// of the load accepting such a constructor). A constructor carrying the attribute loads (it is
+/// equated, no free constructor), so without this form the run would answer `b`.
+///
+/// The causes, each a contrast that differs in one place: the same text with the law written as
+/// an axiom finds no such form and gives its final; the same declaration without the attribute
+/// finds none; and a hooked symbol carrying the attribute is the hook's, not this form's.
+#[test]
+fn a_convention_law_no_axiom_states_answers_its_ticket() {
+    for law in ConventionLaw::ALL {
+        let form = UndecidedForm::ConventionLawUnread(law);
+        assert!(form.refuses(), "{law:?}");
+        assert_eq!(form.ticket(), tickets::UNREAD_CONVENTION_LAW, "{law:?}");
+        assert_eq!(form.name(), "convention-law-unread", "{law:?}");
+    }
+    assert!(tickets::ALL.contains(&tickets::UNREAD_CONVENTION_LAW));
+    for (law, key) in [
+        (ConventionLaw::Assoc, "assoc"),
+        (ConventionLaw::Comm, "comm"),
+        (ConventionLaw::Idem, "idem"),
+    ] {
+        for constructor in ["constructor{}(), ", ""] {
+            let inputs =
+                convention_inputs(&format!("{constructor}functional{{}}(), {key}{{}}()"), "");
+            let context = format!("{constructor}{key}");
+            refuses_inputs(
+                &context,
+                &inputs,
+                UndecidedForm::ConventionLawUnread(law),
+                tickets::UNREAD_CONVENTION_LAW,
+            );
+            assert_eq!(
+                convention_forms(&inputs)
+                    .into_iter()
+                    .map(|found| found.sentence)
+                    .collect::<Vec<_>>(),
+                [format!(
+                    "the {key} law of c, which its declaration's {key}{{}}() adds \
+                     (kk:t406-ctor-algebraic-attribute (5)) and no written axiom states, met \
+                     with the text's other sentences by no check"
+                )],
+                "{context}"
+            );
+        }
+    }
+    // The written law, at a symbol no `constructor{}()` marks: no form, and the run's final
+    // stands. (At a constructor the written law is `constructor-law-unread`'s, below.)
+    let written = convention_inputs("functional{}(), comm{}()", WRITTEN_COMM);
+    assert!(convention_forms(&written).is_empty());
+    let refused: Vec<UndecidedSentence> = found(&written.0, &written.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{refused:?}");
+    let answer = record(&written, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    // No attribute: no convention, no form.
+    let plain = convention_inputs("constructor{}(), functional{}()", "");
+    assert!(convention_forms(&plain).is_empty());
+    let answer = record(&plain, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    // A hooked symbol carrying the attribute: its laws are the hook's.
+    let hooked = (
+        r#"[]
+module CONVENTION
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-symbol add{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), comm{}()]
+  axiom{} \rewrites{SortInt{}}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")) []
+endmodule []"#
+            .to_owned(),
+        "\\dv{SortInt{}}(\"1\")\n".to_owned(),
+        "CONVENTION".to_owned(),
+    );
+    assert!(convention_forms(&hooked).is_empty());
+}
+
+/// The control c4984 (end: no model by kk:t406-ctor-algebraic-attribute): the constructor `sumEE`
+/// carries `idem{}()` and no axiom writes the law, which beside the overload axiom and `sumET`
+/// written apart from `c` leaves the theory no model. The constructor loads (equated), and
+/// without the whole-text step the default run answers the final `w`, a value no model supports;
+/// the convention law's refusal stands over it in both modes. krust does not yet decide that
+/// meeting, so the answer is the refusal, not the control's no model.
+#[test]
+fn the_idem_convention_control_refuses_never_its_final() {
+    let name = "c4984-wholeinja2-rhs-apart-p-idem-ticket";
+    refuses_inputs(
+        name,
+        &control(name),
+        UndecidedForm::ConventionLawUnread(ConventionLaw::Idem),
+        tickets::UNREAD_CONVENTION_LAW,
+    );
+}
+
+/// The comm law beside `c` one element at every argument, `c` one way and `a`, `b` apart leaves
+/// the theory no model ([`COMM_NO_MODEL_FACTS`]): with the law no written axiom states, the text
+/// is valid and loads (the constructor is equated), and krust does not yet decide that meeting, so
+/// the answer is the convention law's refusal in both modes, never the run's final `b`. The
+/// cause: without the whole-text step the run gives that final, which no model supports.
+#[test]
+fn a_convention_law_meeting_written_injectivity_is_refused_never_answered() {
+    let inputs = convention_inputs(
+        "constructor{}(), functional{}(), comm{}()",
+        COMM_NO_MODEL_FACTS,
+    );
+    refuses_inputs(
+        "comm with written injectivity",
+        &inputs,
+        UndecidedForm::ConventionLawUnread(ConventionLaw::Comm),
+        tickets::UNREAD_CONVENTION_LAW,
+    );
+}
+
+/// A written law at a constructor (`constructor-law-unread`): `c` declared `constructor{}()`
+/// with the comm law written as an axiom tagged `comm{}()`, with or without the attribute. The
+/// load accepts that constructor, equated (05f730c7c9), and reads the law only as `c`'s heading
+/// an equation; beside [`COMM_NO_MODEL_FACTS`] the theory has no model, and without the
+/// whole-text step the default run answers the final `b`. So the answer refuses in both modes,
+/// naming the law (a8, 2026-12-04: the lift lands only with the whole-text form). The cause: the
+/// same texts with `c` no constructor find no such form (the law at a symbol no `constructor{}()`
+/// marks is not this form, a gap named in the lane's hand-back).
+#[test]
+fn a_written_law_at_a_constructor_answers_its_ticket() {
+    let form = UndecidedForm::ConstructorLawUnread(ConventionLaw::Comm);
+    assert!(form.refuses());
+    assert_eq!(form.ticket(), tickets::UNREAD_CONVENTION_LAW);
+    assert_eq!(form.name(), "constructor-law-unread");
+    for (attributes, unmarked) in [
+        ("constructor{}(), functional{}()", "functional{}()"),
+        (
+            "constructor{}(), functional{}(), comm{}()",
+            "functional{}(), comm{}()",
+        ),
+    ] {
+        for facts in ["", COMM_NO_MODEL_FACTS] {
+            let inputs = convention_inputs(attributes, &format!("{WRITTEN_COMM}\n{facts}"));
+            let context = format!("{attributes} {}", facts.len());
+            refuses_inputs(&context, &inputs, form, tickets::UNREAD_CONVENTION_LAW);
+            let laws: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+                .into_iter()
+                .filter(|found| {
+                    matches!(
+                        found.form,
+                        UndecidedForm::ConventionLawUnread(_)
+                            | UndecidedForm::ConstructorLawUnread(_)
+                    )
+                })
+                .collect();
+            assert_eq!(
+                laws,
+                [UndecidedSentence {
+                    form,
+                    sentence: "the written comm law of the constructor c, met with the text's \
+                               other sentences by no check"
+                        .to_owned(),
+                }],
+                "{context}"
+            );
+            let plain = convention_inputs(unmarked, &format!("{WRITTEN_COMM}\n{facts}"));
+            assert!(
+                found(&plain.0, &plain.2).iter().all(|found| !matches!(
+                    found.form,
+                    UndecidedForm::ConventionLawUnread(_) | UndecidedForm::ConstructorLawUnread(_)
+                )),
+                "{context}"
+            );
+        }
     }
 }

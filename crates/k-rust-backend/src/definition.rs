@@ -4974,6 +4974,24 @@ impl BackendDefinition {
                 }
             }
         }
+        // A declaration carrying `assoc{}()`, `comm{}()` or `idem{}()`, a symbol or hooked-symbol
+        // sentence, is the key of a convention that adds the law to the theory, whatever axioms
+        // the text writes (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)): at `c : S, S -> S`
+        // `c(c(K1, K2), K3) = c(K1, c(K2, K3))`, `c(K1, K2) = c(K2, K1)` and
+        // `\ceil(c(K, K)) -> c(K, K) = K`, each with an application of the symbol as its left
+        // side. So the symbol heads an equation of the theory, as a written law's does. At a
+        // declaration of another shape the law's form is open (the same paragraph); the symbol
+        // is counted too, so that no step reads its no confusion or its injectivity as a default
+        // that rests on its heading none.
+        equated.extend(
+            [
+                KoreAttribute::Assoc,
+                KoreAttribute::Comm,
+                KoreAttribute::Idem,
+            ]
+            .into_iter()
+            .flat_map(declared_with),
+        );
         let anywhere_roots =
             anywhere_root_classes(&anywhere_equations, &symbols, &other_equation_heads);
         for (name, symbol) in &mut symbols {
@@ -7355,12 +7373,21 @@ fn symbol_attributes(
             algebraic = algebraic.union(fact);
         }
     }
-    if constructor && !algebraic.is_empty() {
-        let claim = if attributes.has(KoreAttribute::SortInjection) {
-            "sortInjection"
-        } else {
-            "constructor"
-        };
+    // A constructor with an algebraic fact loads: the laws an attribute's convention adds
+    // (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)) or a written law states head the
+    // symbol, so kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states no
+    // no confusion of it and the theory keeps a model (`SymbolAttributes::constructor_equated`;
+    // the role is no free constructor's, `SymbolAttributes::head_role`). A sort injection with
+    // one is refused as before: an injection is unary, a shape at which t406 (5) states no form
+    // of the law and leaves the point open.
+    //
+    // Follow-up (k-rust-a8, 2026-12-04, lane T406CONV-2): KORE's validity names no attribute
+    // (kk:t396-ctor-attribute-alone (1)), so this text is valid, and a load refusal of a valid
+    // text refuses before any step depends on the open point. It should become an unsupported
+    // answer naming the point, at the steps (or the whole-text sentence) that read it; kept a
+    // load refusal here until then.
+    if attributes.has(KoreAttribute::SortInjection) && !algebraic.is_empty() {
+        let claim = "sortInjection";
         let facts = [
             ("assoc", AlgebraicAxioms::assoc()),
             ("comm", AlgebraicAxioms::comm()),
@@ -8835,40 +8862,58 @@ mod tests {
     ) [comm{}()]";
 
     #[test]
-    fn algebraic_facts_refuse_constructor_and_sort_injection_claims() {
-        for (attributes, axiom, claim, tag) in [
-            (
-                "constructor{}(), functional{}(), assoc{}()",
-                "",
-                "constructor",
-                "assoc",
-            ),
-            (
-                "constructor{}(), functional{}()",
-                COMM_AXIOM,
-                "constructor",
-                "comm",
-            ),
-            ("sortInjection{}(), comm{}()", "", "sortInjection", "comm"),
-            (
-                "constructor{}(), functional{}(), assoc{}(), comm{}(), idem{}()",
-                r"axiom{R} \equals{SortS{}, R}(g{}(X:SortS{}, c{}()), X:SortS{}) [unit{}()]",
-                "constructor",
-                "assoc, comm, idem, unit",
-            ),
+    fn algebraic_facts_refuse_sort_injection_claims() {
+        for (attributes, axiom, tag) in [
+            ("sortInjection{}(), comm{}()", "", "comm"),
+            ("sortInjection{}()", COMM_AXIOM, "comm"),
         ] {
             let error = algebraic_symbol_definition(attributes, axiom)
-                .expect_err("no-confusion claims contradict algebraic application identities");
+                .expect_err("an algebraic fact at a sort injection is refused");
             let DefinitionError::MalformedAttribute(message) = error else {
-                panic!("expected a constructor/algebraic contradiction, got {error}");
+                panic!("expected a sort-injection/algebraic refusal, got {error}");
             };
             assert_eq!(
                 message,
                 format!(
-                    "symbol g is declared {claim} but algebraic axioms identify its applications: {tag}"
+                    "symbol g is declared sortInjection but algebraic axioms identify its applications: {tag}"
                 )
             );
         }
+    }
+
+    /// A constructor with an algebraic fact loads (kk:t406-ctor-algebraic-attribute
+    /// [ruling.kore] (5)): the law, an attribute's convention or a written axiom, heads the
+    /// symbol, so kk:t396's default states no no confusion of it, and the symbol is no free
+    /// constructor. Before t406 (5) the load refused these texts, though they have a model under
+    /// that default. The contrast is the same declaration without the fact: a free constructor
+    /// no equation heads.
+    #[test]
+    fn a_constructor_with_algebraic_facts_loads_as_equated() {
+        for (attributes, axiom) in [
+            ("constructor{}(), functional{}(), assoc{}()", ""),
+            ("constructor{}(), functional{}(), comm{}()", ""),
+            ("constructor{}(), functional{}(), idem{}()", ""),
+            ("constructor{}(), functional{}()", COMM_AXIOM),
+            (
+                "constructor{}(), functional{}(), assoc{}(), comm{}(), idem{}()",
+                r"axiom{R} \equals{SortS{}, R}(g{}(X:SortS{}, c{}()), X:SortS{}) [unit{}()]",
+            ),
+        ] {
+            let definition = algebraic_symbol_definition(attributes, axiom)
+                .unwrap_or_else(|error| panic!("{attributes} {axiom}: loads: {error}"));
+            let g = &definition.symbols[&Name::from("g")].attributes;
+            assert!(g.constructor_equated(), "{attributes} {axiom}");
+            assert_eq!(
+                g.head_role(),
+                HeadRole::Uninterpreted,
+                "{attributes} {axiom}"
+            );
+        }
+        let definition = algebraic_symbol_definition("constructor{}(), functional{}()", "")
+            .expect("a constructor without algebraic facts loads");
+        let g = &definition.symbols[&Name::from("g")].attributes;
+        assert!(!g.constructor_equated());
+        assert_eq!(g.head_role(), HeadRole::FreeConstructor);
     }
 
     #[test]
