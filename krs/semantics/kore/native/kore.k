@@ -3836,7 +3836,21 @@ module KORE-NATIVE
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
   rule linvPut(Fa, ListItem(_) L, B) => linvPut(Fa, L, B) [owise]
-  rule linvOk(Fa, St, P:KorePattern) => linvOkEq(Fa, St, P, linvPremL(P), linvEqOf(P))
+  rule linvOk(Fa, St, P:KorePattern) => linvOkEq(linvAug(Fa, St), St, P, linvPremL(P), linvEqOf(P))
+  // The closed subsort relation the injection test reads (subBelow, linvInjSym). ovlLinvRecord runs in
+  // ctxWith, before convFacts adds the written pairs' closure to the facts, so ctxWith hands it the
+  // closure of the stated sentences' subsort{A, B}() attributes once, as an item ahead of the stated
+  // sentences (linvClosure; every walk over that List passes over an item that is no stated(..) by
+  // its [owise] rule), and linvOk reads it into the facts it asks, recording nothing of it. Before
+  // OVLFIX8's fix-up the test asked an empty relation: no injection was injective there, and no
+  // projection through inj{S,KItem} was read as a left inverse
+  // (native/controls/c5090-ovlfix8-projection-left-inverse-clean answered KK-OVL-UNCOVERED).
+  syntax KItem ::= linvBelow(Set) [symbol(linvBelow)]
+  syntax List ::= linvClosure(List) [function, total, symbol(linvClosure)]
+  syntax Facts ::= linvAug(Facts, List) [function, total, symbol(linvAug)]
+  rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
+  rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
+  rule linvAug(Fa, _) => Fa [owise]
   rule linvOkEq(facts(Fu, Di, In, At, Sy), St, P:KorePattern, PrL,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Args:KorePatterns) , B:KorePattern ))
     => notBool overloadNamed(F) in Fu
@@ -16198,7 +16212,7 @@ module KORE-NATIVE
   rule ctxOf(St, At, Sy) => ctxBy(St, At, Sy, eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map))
   rule ctxBy(St, At, Sy, Ex, Eq) => ctxWith(St, At, Sy, Ex, Eq, hlKeep(ccKeep(hbKeep(plKeep(Ex, Ex, At, Sy), Ex, At, Sy), At, Sy), Ex, At, Sy))
   rule ctxWith(St, At, Sy, Ex, Eq, E)
-    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecord(St, St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
+    => ctxRead(St, At, Sy, Ex, Eq, E, ovlInvRecord(St, St, ovlLinvRecord(St, linvClosure(St) St, factsOf(St, facts(equatedOf(St, Sy, At) |Set unmentionedOf(symIds(At), mentionedOf(St) |Set attrMentionedOf(Sy, At, symIds(At))) |Set fnBoundOf(E, Sy, At, keysAmong(symIds(At), E)), .Set, .Set, At, Sy))), Ex, Eq))
   // The forced equalities (FORCEDEQ, section 5, "forced equalities") are recorded in the facts the context holds, once
   // the facts are complete; ovlInvSens reads the facts as before.
   // GATEREAD2's sentences (gr2Sens, section 6) are read beside them, out of the unread part of cxSens.
