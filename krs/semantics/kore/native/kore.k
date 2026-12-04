@@ -7754,18 +7754,18 @@ module KORE-NATIVE
   //     is Y it is the cycle's top), so it splits there too: native/controls/c5366 (c5364's text
   //     with M beside A above a symbol-less D, the start check(Y, c(inj{A,B}(Y)))) has no solution
   //     in any model, and its end is the conditioned list, sound, whose condition no model meets.
-  //   - Not tested: B = SortK{}, where t831 (1) states nothing (its [ruling] (1) asks S not K), so
-  //     a selected constructor of A' beside A is not parted from inj{A,SortK{}}(w) by it; no rule
-  //     here asks B not K (an open point, not probed).
-  //   - Not tested: a member of A' that cycOvlFree reads (cycCtorsSelected's third disjunct).
-  //     t407's overload-equal parts it from the injections into A', which at a mid sort suffices
-  //     (inj{A,B}(w) is an injected element of M there) but beside A says nothing of inj{A,B}(w),
-  //     and t831 (1) leaves overloaded productions out (an open point, not probed: TICKETS.toml
-  //     KK-CYCLE-INJ-UNPARTED's prose).
+  //   - Since CYCSIB2, t831 (1)'s two other conditions are read too (cycSibAt, below): B is not
+  //     SortK{} (its [ruling] (1) asks S not K), and A' holds no overload member, which t831 (1)
+  //     leaves out and t407's overload-equal parts only from the injections into A' (enough at a
+  //     mid sort, where inj{A,B}(w) is an injected element of M, but beside A it says nothing of
+  //     inj{A,B}(w)). Before CYCSIB2 both were open points, and both gave {other} where a model
+  //     keeps the cycle (native/controls/c5430, c5431, c5432).
   // Where these do not hold the reader decides nothing and section 4b splits on the unstated fact,
   // the conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
   // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted), or
-  // the sorts beside A untested (cycsib-sibling-sorts-unparted).
+  // the sorts beside A untested (cycsib-sibling-sorts-unparted), or tested without t831 (1)'s
+  // S not K (cycsib2-target-k-parted) or with members read as at a mid sort
+  // (cycsib2-sibling-member-parted).
   syntax Bool ::= cycInjParted(Facts, KoreSymbolId, KoreSort)   [function, total, symbol(cycInjParted)]       // .., c, S
                 | cycInjFree(Facts, KoreSort)                    [function, total, symbol(cycInjFree)]         // .., B
                 | cycCtorsSelected(Facts, KoreSort, List)        [function, total, symbol(cycCtorsSelected)]   // .., B, the symbols
@@ -7788,13 +7788,15 @@ module KORE-NATIVE
   // The sorts M strictly between A and B (CYCMID, the comment above), and since CYCSIB the sorts M
   // below B beside A with a sort at or below both (cycMidOrSib): each written pair's upper sort M
   // with M < B in the closed relation and one of the two is tested; a sort met at several pairs is
-  // tested at each, the same Bool.
+  // tested at each, the same Bool. A sort beside A (not above it) is tested by cycSibAt besides
+  // (CYCSIB2, below cycMidAt).
   syntax Bool ::= cycMidFree(Facts, KoreSort, KoreSort, List)   [function, total, symbol(cycMidFree)]   // .., A, B, the written pairs
                 | cycMidAt(Facts, KoreSort)                      [function, total, symbol(cycMidAt)]     // .., M
                 | cycMidOrSib(Set, KoreSort, KoreSort)           [function, total, symbol(cycMidOrSib)]  // Fu, A, M
   rule cycMidFree(_:Facts, _:KoreSort, _:KoreSort, .List) => true
   rule cycMidFree(facts(Fu, Di, In, At, Sy), A:KoreSort, B:KoreSort, ListItem(subPair(_:KoreSort, M:KoreSort)) L:List)
-    => (notBool (subBelow(M, B) in Fu andBool cycMidOrSib(Fu, A, M)) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
+    => (notBool (subBelow(M, B) in Fu andBool cycMidOrSib(Fu, A, M))
+        orBool (cycMidAt(facts(Fu, Di, In, At, Sy), M) andBool (subBelow(A, M) in Fu orBool cycSibAt(facts(Fu, Di, In, At, Sy), B, M))))
        andThenBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, L)
   rule cycMidFree(Fa:Facts, A:KoreSort, B:KoreSort, ListItem(_) L:List) => cycMidFree(Fa, A, B, L) [owise]
   // M strictly above A (a mid sort), or M beside A (CYCSIB): M not A, not below A, and a sort at or
@@ -7809,6 +7811,56 @@ module KORE-NATIVE
     => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
        andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
        andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), M, symIds(At))
+  // CYCSIB2 (2026-12-05, KCore's ruling of that day on CYCSIB's two open points): at a sort M beside
+  // A, not above it, cycMidAt's test is not enough. There it parts M's generators from the injected
+  // elements of M (t401 (1) at a selected constructor, t407's overload-equal at a member), but
+  // inj{A,B}(w) is no injected element of M, and the one fact that parts inj{M,B}(g(..)) from it is
+  // kk:t831-inj-ctor-common-lower (1) at S = B, S1 = M, which states it only where its conditions hold
+  // (cycSibAt):
+  //   - S not K (rule [t831-sibling-target-not-k]). kk:t401-inj-ctor-distinct reason (5) puts S = K
+  //     out of the projection's scope (K is not below KItem; its elements are sequences built by K's
+  //     own constructors), and t831 (1) asks the same. In native/controls/c5430 (c5366's text with
+  //     B = SortK{} and d of M carrying constructor{}() alone, the start check(Y, c(inj{A,K}(Y)))) the
+  //     interpretation inj{A,K}(e) = inj{M,K}(d()), e = c(inj{M,K}(d())) a finite term, keeps every
+  //     sentence, t401 (1) at D < A and D < M, the no junk and generated (t401 (2) at A, M < K is
+  //     silent, D being below both), and y = e is c(inj{A,K}(y)). Before CYCSIB2 the reader answered
+  //     {other} there. At B = K, cycInjFree already refuses every constructor{}() symbol of result K
+  //     (t401Selected is false at K), and a mid or sibling sort that is K is tested by cycMidAt, whose
+  //     t401Selected is false at K too, so this is the one place t831's S not K was not read.
+  //   - c not overloaded (rule [t831-sibling-no-member]): t831 (1)'s scope is t401 [ruling.kore] (4)'s
+  //     test, which leaves out every symbol named by a symbol-overload{}() attribute.
+  //     kk:t396-ctor-attribute-alone states no member's no confusion, and t407's overload-equal
+  //     (kk:t407-overload-uncovered) parts a member's terms from another member's, from a constructor
+  //     of M outside every family and from inj{S',M}(v), S' below M: all at M, none of them
+  //     inj{M,B}(P(x)) against inj{A,B}(w). In native/controls/c5431 (D < A, D < M, A < B, M < B; z of
+  //     D; the closed families {Qa, c} of A and {Qm, L} of M by symbol-overload{}() alone, c and L
+  //     carrying constructor{}(); the start check(Y, c(z(), inj{A,B}(Y)))) the interpretation
+  //     inj{A,B}(e) = inj{M,B}(L(z())), e = c(z(), inj{M,B}(L(z()))) a finite term, keeps every
+  //     sentence, t407's statements, the no junk and generated, and y = e is c(z(), inj{A,B}(y)); and
+  //     in c5432, the same with L carrying anywhere{}() and no constructor{}() (L read by cycSortClean
+  //     through cycMemberOpen, not by cycCtorsSelected). So any member of result M that is a
+  //     non-function head leaves M unparted, whether or not it carries constructor{}(). Where w is a
+  //     selected constructor's term at A, t831 (1) from A's side parts it whatever M holds (c5366); the
+  //     reader does not see w's head, so it refuses there too, the conditioned list.
+  //     Not ruled: t407's overload-equal says that "the projection" holds of each member at the
+  //     arguments no more specific overload covers, the ground of t831 (1)'s reason (2). If KCore reads
+  //     that as t831 (1) at a member's uncovered terms, c5431's and c5432's ends are {other} and the
+  //     refusal here is sound but weaker; no entry states it (t831 (1) leaves overloaded productions out).
+  // A sort above A (A < M) is a mid sort, where cycMidAt's parting from M's injected elements is the
+  // fact needed, and is not tested here. Alternatives (MUTATIONS.toml): cycsib2-target-k-parted (S not
+  // K unread) and cycsib2-sibling-member-parted (members at a sibling read as at a mid sort).
+  syntax Bool ::= cycSibAt(Facts, KoreSort, KoreSort)            [function, total, symbol(cycSibAt)]        // .., B, M
+                | cycSibPlain(Facts, KoreSort)                    [function, total, symbol(cycSibPlain)]     // .., M
+                | cycSibNoMember(Set, Map, Map, KoreSort, List)   [function, total, symbol(cycSibNoMember)]  // Fu, At, Sy, M, the symbols
+  rule [t831-sibling-target-not-k]: cycSibAt(Fa:Facts, B:KoreSort, M:KoreSort)
+    => B =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts) andBool cycSibPlain(Fa, M)
+  rule [t831-sibling-no-member]: cycSibPlain(facts(Fu, _, _, At, Sy), M:KoreSort)
+    => cycSibNoMember(Fu, At, Sy, M, symIds(At))
+  rule cycSibNoMember(_, _, _, _, .List) => true
+  rule cycSibNoMember(Fu, At, Sy, M:KoreSort, ListItem(H:KoreSymbolId) L)
+    => notBool (overloadNamed(H) in Fu andBool cycResIs(Sy, H, M) andBool ctorSym(Sy, At, H))
+       andThenBool cycSibNoMember(Fu, At, Sy, M, L)
+  rule cycSibNoMember(Fu, At, Sy, M:KoreSort, ListItem(_) L) => cycSibNoMember(Fu, At, Sy, M, L) [owise]
   // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
   // injection's target sort (cycInj) (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
   // kk:t396-ctor-attribute-alone (13)). The acyclicity above rests on every element of each sort on
