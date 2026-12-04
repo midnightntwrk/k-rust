@@ -1475,6 +1475,10 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # conditions (i), (ii), (b) and (c)): rule [t407-overload-equal-clean-occurs] reads no right side as a
 # use, stricter than the ruling; its control c5140 (f() = d(), f() = c(), d() = p(one()): (i), (ii)
 # and (b) hold of d, (c) fails at f) stops at this row (nomodel by default, kore.k a ticket).
+# TOPSIDE: a sentence side that denotes the whole sort and is no variable (\top, \exists X. X,
+# \not(\bottom)) is read by no collector of ovlFamClean. Controls c5141 to c5145 stop at this row
+# (nomodel by default); c5141 to c5143 answer KK-EQ-OFF-FORM before the clean test, c5144 and c5145
+# answer the start's finals, a wrong value (KK-TOPSIDE in FLOW.toml).
 [[default]]
 entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
