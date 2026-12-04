@@ -1798,8 +1798,11 @@ fn assert_equation_head_functional_for_backend(
         .expect("emitted partial declarations should load in the backend")
 }
 
+/// An anywhere base head states its value by its declaration (kk:t491#is-value), whatever its
+/// equation's right side. Moved: the partial right side withheld `functional` (cause: krust
+/// VPROD-B, 93a00a142f).
 #[test]
-fn an_anywhere_equation_with_a_partial_rhs_withholds_functional() {
+fn an_anywhere_equation_with_a_partial_rhs_keeps_the_declarations_functional() {
     assert_equation_head_functional(
         indoc! {r#"
         module A
@@ -1808,14 +1811,17 @@ fn an_anywhere_equation_with_a_partial_rhs_withholds_functional() {
           rule wrap(X) => mk(X /Int 0) requires X ==Int 0 [anywhere]
         endmodule
     "#},
-        &[("Lblwrap", HeadClaim::PartialValueProduction)],
+        &[("Lblwrap", HeadClaim::Functional)],
     );
 }
 
+/// Moved: the partial right side withheld `functional` (cause: krust VPROD-B, 93a00a142f: an
+/// anywhere base head states its value by its declaration, kk:t491#is-value), so both right
+/// sides now give a functional head.
 #[test]
 fn a_deprecated_source_functional_on_a_value_head_follows_the_equation_judgement() {
     for (right, claim) in [
-        ("X /Int 0", HeadClaim::PartialValueProduction),
+        ("X /Int 0", HeadClaim::Functional),
         ("X +Int 1", HeadClaim::Functional),
     ] {
         let source = format!(
@@ -1921,8 +1927,10 @@ fn partial_value_production_declarations_follow_the_target_consumer() {
         assert_equation_head_functional_for_backend(
             source,
             &[
-                ("Lblfoo", HeadClaim::PartialValueProduction),
-                ("Lblwrap", HeadClaim::PartialValueProduction),
+                // Moved: anywhere base heads state their value by the declaration (cause:
+                // krust VPROD-B, 93a00a142f; kk:t491#is-value).
+                ("Lblfoo", HeadClaim::Functional),
+                ("Lblwrap", HeadClaim::Functional),
                 ("LblfE", HeadClaim::PartialValueProduction),
                 ("Lblhalf", HeadClaim::PartialMacroProduction),
                 ("LblfI", HeadClaim::PartialFunction),
@@ -1933,9 +1941,11 @@ fn partial_value_production_declarations_follow_the_target_consumer() {
 }
 
 /// The compile-corpus case `anywhere2`: `foo(a) = foo(b)` reapplies its own head, so the least
-/// fixed point gives no evidence and `foo` stays a partial equation head.
+/// fixed point gives no evidence; `foo` is an anywhere base head, whose value its declaration
+/// states (kk:t491#is-value), so it is functional all the same. Moved: `foo` stayed a partial
+/// equation head (cause: krust VPROD-B, 93a00a142f).
 #[test]
-fn a_self_referential_anywhere_equation_withholds_functional() {
+fn a_self_referential_anywhere_equation_states_functional_by_its_declaration() {
     assert_equation_head_functional(
         indoc! {r#"
         module A
@@ -1946,7 +1956,7 @@ fn a_self_referential_anywhere_equation_withholds_functional() {
           rule foo(a => b) [anywhere]
         endmodule
     "#},
-        &[("Lblfoo", HeadClaim::PartialValueProduction)],
+        &[("Lblfoo", HeadClaim::Functional)],
     );
 }
 
@@ -1965,7 +1975,9 @@ fn anywhere_equations_with_injected_rhs_preserve_the_arguments_definedness() {
     "#},
         &[
             ("Lblwrap", HeadClaim::Functional),
-            ("LblpartialWrap", HeadClaim::PartialValueProduction),
+            // Moved: an anywhere base head states its value by its declaration whatever its
+            // right side (cause: krust VPROD-B, 93a00a142f; kk:t491#is-value).
+            ("LblpartialWrap", HeadClaim::Functional),
         ],
     );
 }
@@ -2079,9 +2091,14 @@ fn a_macro_expansion_with_a_defined_rhs_keeps_functional() {
     );
 }
 
+/// Moved (cause: krust VPROD-B, 93a00a142f "an anywhere base head states its value by
+/// functional{}() and its functional axiom", kk:t491-anywhere-production-value#is-value, the
+/// registry default): the anywhere base heads `wrap` and `foo` are now functional by their
+/// declaration whatever their equations' right sides; the heads below keep the old reading.
+///
 /// A head whose `functional` the judgement withholds loads with the type and role the backend
-/// gives a declaration that carries only the same equation marker: an anywhere head (`wrap`,
-/// the self-referential `foo`, the overload-greater `fE`) is plain, since `anywhere{}()` states
+/// gives a declaration that carries only the same equation marker: an anywhere head (the
+/// overload-greater `fE`) is plain, since `anywhere{}()` states
 /// no fact of a symbol, and stays an equation head, whose normal-form applications are values of
 /// its sort; a macro head is a partial symbol and stays residual.
 #[test]
@@ -2115,11 +2132,11 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
         endmodule
         "#},
         &[
-            ("Lblwrap", HeadClaim::PartialValueProduction),
+            ("Lblwrap", HeadClaim::Functional),
             ("Lblhalf", HeadClaim::PartialMacroProduction),
             ("LblfE", HeadClaim::PartialValueProduction),
             ("LblfI", HeadClaim::PartialFunction),
-            ("Lblfoo", HeadClaim::PartialValueProduction),
+            ("Lblfoo", HeadClaim::Functional),
         ],
     );
     // The declarations a definition states for a head with no claim and only its equation
@@ -2151,12 +2168,9 @@ fn partial_emitted_heads_load_with_the_roles_of_unclaimed_equation_heads() {
         unclaimed_role("macroHead"),
         ((false, true, true), HeadRole::Residual)
     );
-    for (name, unclaimed_head) in [
-        ("Lblwrap", "anywhereHead"),
-        ("Lblfoo", "anywhereHead"),
-        ("LblfE", "anywhereHead"),
-        ("Lblhalf", "macroHead"),
-    ] {
+    // `wrap` and `foo` are anywhere base heads, which state their value by the declaration
+    // (VPROD-B), so they are no longer among the unclaimed heads compared here.
+    for (name, unclaimed_head) in [("LblfE", "anywhereHead"), ("Lblhalf", "macroHead")] {
         // The emitted head declares `function{}()`, so it is a computed partial head with at
         // most one value by that attribute's convention, and not plain; the hand-written
         // anywhere head carries no such attribute and is plain. Both owe definedness and have
