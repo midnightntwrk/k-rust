@@ -8,9 +8,11 @@
 #   native/controls/c5431-cycsib2-sibling-member-path-member-conditioned's with L (:15) carrying
 #   anywhere{}() and no constructor{}(), so neither member of M's family {Qm, L} carries constructor{}().
 #   The start is c5431's, check(Y, c(z(), inj{A,B}(Y))).
-#   The argument is c5431's. The no junk at M under kk:t396-ctor-attribute-alone's
-#   constructors-unless-equated still counts both members among M's generators (its [ruling.kore], on
-#   members), and the facts that bear are the same: t407's overload-equal parts L's terms from Qm's and
+#   The argument is c5431's. No symbol of result M carries constructor{}(), so
+#   kk:t396-ctor-attribute-alone states no no junk at M (KCore, 2026-12-05: a sort none of whose symbols
+#   carry the attribute needs only to be non-empty, no written no-junk sentence standing here); the
+#   fixed point needs none, every element of M being the value of a finite term anyway. The facts that
+#   bear are c5431's: t407's overload-equal parts L's terms from Qm's and
 #   from inj{D,M}(v) and makes L one to one, and nothing parts inj{M,B}(L(v)) from inj{A,B}(c(x))
 #   (kk:t831-inj-ctor-common-lower (1) leaves out members, t401 (2) is silent with D below A and M). The
 #   fixed point of c5431 (inj{A,B}(e) = inj{M,B}(L(ζ)), e = c(ζ, inj{M,B}(L(ζ))) a finite term) keeps

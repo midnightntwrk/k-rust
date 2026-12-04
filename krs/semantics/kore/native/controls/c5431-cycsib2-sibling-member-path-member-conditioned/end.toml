@@ -36,12 +36,15 @@ value of a finite term of its generators (e is c(z(), inj{M,B}(L(z())))), so
 kk:t710-ctor-terms-finite's generated holds, and kk:t711-ctor-cycle-through-inj's injection-inclusion
 too (A and M share the element e beside ζ as elements of B, which t831 (2) leaves unruled at a common
 lower sort and t831 (1) does not reach at a member). Both are models under every reading of t396,
-t710, t711 and t407. c must be a member for this: a c that t401's scope test selects at A is parted
+t710 and t711, and keep every statement t407's readings enumerate (overload-equal's included; the
+clause below aside). c must be a member for this: a c that t401's scope test selects at A is parted
 from inj{M,B}(v) by t831 (1) at S1 = A, whatever M holds (native/controls/c5366).
 Not ruled, named for KCore: t407's overload-equal says that the tutorial's distinctness "and the
-projection" hold of each member at the arguments no more specific overload covers, and the projection
-is the ground of t831 (1)'s reason (2). No entry states t831 (1) at a member's uncovered terms; if one
-did, the fixed point would be excluded and the default end would be {other}.
+projection" hold of each member at the arguments no more specific overload covers, its reason (3)
+names the projection as the ground of the apartness from injected elements (t401 (1)), and the
+projection is the ground of t831 (1) too (t831 reason (2)). No entry states t831 (1) at a member's
+uncovered terms; if KCore reads the clause so, the fixed point is excluded, the default end is
+{other}, and the mutation cycsib2-sibling-member-parted is the back-out.
 The end under one value (kk:t400-ctor-functional's one-value), as at c2094 and c5366: the list of two
 finals, found under the predicate that the start meets \exists X. check(X, X), and other under the
 \not of that predicate; Y keeps its name in both, the rule's X is bound. kk:t400-ctor-functional
@@ -52,7 +55,7 @@ cycMidAt alone, which reads L free by cycOvlFree (cycCtorsSelected's third disju
 cycSortClean's cycMemberOpen, and the path's c free by cycFam and cycInjParted through cycOvlFree; so
 the cycle reader refuted y = c(z, inj{A,B}(y)) and answered {other} (measured on the kcompile of
 1c75b10b0d, krust 75ce2b3a34), an end the fixed point denies: the wrong value of KCore's point (2) of
-2026-12-05. Since CYCSIB2 (rule [t831-sibling-no-member]) a sort beside A that holds an overload
+2026-12-05 by t407's enumerated statements (pending the clause above). Since CYCSIB2 (rule [t831-sibling-no-member]) a sort beside A that holds an overload
 member which is a non-function head is not parted, the cycle reader decides nothing, and section 4b
 splits on the unstated fact. Killer of the mutation cycsib2-sibling-member-parted.
 '''

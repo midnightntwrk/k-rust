@@ -7824,9 +7824,11 @@ module KORE-NATIVE
   //     interpretation inj{A,K}(e) = inj{M,K}(d()), e = c(inj{M,K}(d())) a finite term, keeps every
   //     sentence, t401 (1) at D < A and D < M, the no junk and generated (t401 (2) at A, M < K is
   //     silent, D being below both), and y = e is c(inj{A,K}(y)). Before CYCSIB2 the reader answered
-  //     {other} there. At B = K, cycInjFree already refuses every constructor{}() symbol of result K
-  //     (t401Selected is false at K), and a mid or sibling sort that is K is tested by cycMidAt, whose
-  //     t401Selected is false at K too, so this is the one place t831's S not K was not read.
+  //     {other} there. Elsewhere at K: cycInjFree at B = K and cycMidAt at a mid or sibling sort that
+  //     is K accept no selected constructor of result K (t401Selected is false at K), but they still
+  //     accept a member of result K by cycOvlFree, on t407's overload-equal, whose inj{S',S} clause
+  //     states no S not K; and t401 (2) at a common upper sort K (two sorts with no common lower sort)
+  //     states no S not K either. Both are read as stated (open for KCore, not probed).
   //   - c not overloaded (rule [t831-sibling-no-member]): t831 (1)'s scope is t401 [ruling.kore] (4)'s
   //     test, which leaves out every symbol named by a symbol-overload{}() attribute.
   //     kk:t396-ctor-attribute-alone states no member's no confusion, and t407's overload-equal
@@ -7836,16 +7838,19 @@ module KORE-NATIVE
   //     D; the closed families {Qa, c} of A and {Qm, L} of M by symbol-overload{}() alone, c and L
   //     carrying constructor{}(); the start check(Y, c(z(), inj{A,B}(Y)))) the interpretation
   //     inj{A,B}(e) = inj{M,B}(L(z())), e = c(z(), inj{M,B}(L(z()))) a finite term, keeps every
-  //     sentence, t407's statements, the no junk and generated, and y = e is c(z(), inj{A,B}(y)); and
-  //     in c5432, the same with L carrying anywhere{}() and no constructor{}() (L read by cycSortClean
-  //     through cycMemberOpen, not by cycCtorsSelected). So any member of result M that is a
-  //     non-function head leaves M unparted, whether or not it carries constructor{}(). Where w is a
-  //     selected constructor's term at A, t831 (1) from A's side parts it whatever M holds (c5366); the
-  //     reader does not see w's head, so it refuses there too, the conditioned list.
-  //     Not ruled: t407's overload-equal says that "the projection" holds of each member at the
-  //     arguments no more specific overload covers, the ground of t831 (1)'s reason (2). If KCore reads
-  //     that as t831 (1) at a member's uncovered terms, c5431's and c5432's ends are {other} and the
-  //     refusal here is sound but weaker; no entry states it (t831 (1) leaves overloaded productions out).
+  //     sentence, t407's enumerated statements, the no junk and generated, and y = e is
+  //     c(z(), inj{A,B}(y)); and in c5432, the same with L carrying anywhere{}() and no constructor{}()
+  //     (M then has no no junk at all; L read by cycSortClean through cycMemberOpen, not by
+  //     cycCtorsSelected). So any member of result M that is a non-function head leaves M unparted,
+  //     whether or not it carries constructor{}(). Where w is a selected constructor's term at A,
+  //     t831 (1) from A's side parts it whatever M holds (c5366); the reader does not see w's head, so
+  //     it refuses there too, the conditioned list.
+  //     Not ruled: t407's overload-equal says that the projection holds of each member at the
+  //     arguments no more specific overload covers, and its reason (3) names the projection as the
+  //     ground of t401 (1), as it is of t831 (1) (t831 reason (2)). If KCore reads that as t831 (1) at
+  //     a member's uncovered terms, c5431's and c5432's ends are {other}, the refusal here is sound but
+  //     weaker, and the mutation cycsib2-sibling-member-parted is the back-out; no entry states it
+  //     (t831 (1) leaves overloaded productions out, and t407 enumerates its statements at M).
   // A sort above A (A < M) is a mid sort, where cycMidAt's parting from M's injected elements is the
   // fact needed, and is not tested here. Alternatives (MUTATIONS.toml): cycsib2-target-k-parted (S not
   // K unread) and cycsib2-sibling-member-parted (members at a sibling read as at a mid sort).
