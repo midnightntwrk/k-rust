@@ -3679,8 +3679,40 @@ module KORE-NATIVE
   // The missing fact's ticket at an unstated pair (section 3's second apartWhy rule): KK-OVL-UNCOVERED
   // where a member meets a constructor outside every family and its family's pick is not known,
   // else ovlNoConfAt's (the unstated fact, or KK-OVL-FN-NOCONF).
-  rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G)
+  rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G) orBool ovlInjUndecided(Fa, F, G)
   rule apartTicket(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => ovlNoConfAt(Di, F, G) [owise]
+  // OVLFIX7 (item 2): the injection pair at a closed family that is not clean, the twin of the outside
+  // pair's last two disjuncts above. rule [t407-overload-equal-injection] reads a member apart from an
+  // injection into its sort only where the family is clean as well; at a closed family that is not,
+  // apartAt asked apartWhy, whose ticket was the unstated fact's (the injection carries no
+  // constructor{}(), so ovlOutside never took it), and section 5b split on it wherever no unread
+  // sentence bears. That is no unstated fact: the family is closed under meets, so the pick is
+  // overload-equal (registry row overload-uncovered-arguments), which states the member's terms apart
+  // from every inj{S',S}(v), S' below S (kk:t407-overload-uncovered#overload-equal). Whether the
+  // written sentences leave the pick a model kore.k does not decide; where they do, the pair is apart,
+  // and where they do not, there is no model. Neither is a finals list conditioned on the pair, which
+  // claims a model in which the member's term may be the injection's
+  // (native/controls/c5020-ovlfix7-closed-unclean-injection-split: g(inj{Int,Exp}(X)) = p(X) with
+  // f() = p(one()) written, a read function equation that makes the family unclean and leaves the pick
+  // a model; main at 4951553644 answered there the conditioned finals of the split on p's terms
+  // against inj{Int,Exp}(one()), where the default end is the start alone). So the verdict is
+  // KK-OVL-UNCOVERED, as at ovlOutsideUndecided. The guard is injOvlApart's without its sort test (I
+  // an injection symbol, M a member as ovlOutside reads one, its family closed) and with the family
+  // not clean: apartTicket sees no sort arguments, so an injection at sorts where t407 states nothing
+  // (S' not below M's sort) is taken too. That errs toward the ticket only, never a value. Where no
+  // unread sentence bears, the split was reachable only through a read sentence that makes the family
+  // unclean (a function equation with a member on its right side); a member's own equation, a
+  // constructor's equation or a variable side is a sentence the split gate reads as bearing
+  // ([t423-condnf-unread]: c4955's and c4956's texts with the injection start answered
+  // KK-WAVE0-L3-UNSTATED on main, no split).
+  // Alternative (MUTATIONS.toml ovlfix7-injection-unclean-unstated): rule
+  // [t407-overload-equal-injection-unclean] false, the pair the unstated fact as before OVLFIX7.
+  syntax Bool ::= ovlInjUndecided(Facts, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ovlInjUndecided)]
+                | ovlInjUnclean(Facts, KoreSymbolId, KoreSymbolId)    [function, total, symbol(ovlInjUnclean)]   // .., the injection, the member
+  rule [t407-overload-equal-injection-unclean]: ovlInjUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId) => ovlInjUnclean(Fa, F, G) orBool ovlInjUnclean(Fa, G, F)
+  rule ovlInjUnclean(facts(Fu, Di, In, At, Sy), I:KoreSymbolId, M:KoreSymbolId)
+    => injSym(Sy, At, I) andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
+       andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M) andBool notBool ovlFamClean(facts(Fu, Di, In, At, Sy), M)
 
   // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
   // k-rust-a8's ruling 3 of 2026-12-03: in a KORE text every written axiom holds at every
