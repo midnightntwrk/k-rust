@@ -12823,9 +12823,9 @@ module KORE-NATIVE
   rule cbOpenIn(Fa, St, Us, ListItem(stated(_, P:KorePattern, As:List)) L) => cbOpenAt(Fa, St, Us, cbBoundOf(P)) orElseBool cbOpenIn(Fa, St, Us, L)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule cbOpenIn(Fa, St, Us, ListItem(_) L) => cbOpenIn(Fa, St, Us, L) [owise]
-  rule [t842-bound-unread-ticket]: cbOpenAt(Fa, St, Us, cbB(D, N, Ts, F)) => notBool cbFreeAt(Fa, St, Us, cbB(D, N, Ts, F))
+  rule [t842-bound-unread-ticket]: cbOpenAt(Fa, St, Us, cbB(Ds:KoreSort, N:Int, Ts:List, F:Int)) => notBool cbFreeAt(Fa, St, Us, cbB(Ds, N, Ts, F))
   rule cbOpenAt(_, _, _, _) => false [owise]
-  rule cbFreeAt(facts(Fu, Di, In, At, Sy), St, Us, cbB(D:KoreSort, N:Int, Ts:List, F:Int))
+  rule cbFreeAt(facts(Fu, Di, _In, At, Sy), St, Us, cbB(D:KoreSort, N:Int, Ts:List, F:Int))
     => finPlainSort(At, D) andBool notBool (sortHasBelow(D) in Fu)
        andBool notBool cbArgAt(Sy, D, keysAmong(symIds(At), Sy))
        andBool notBool cbUnreadAt(Sy, D, Us)
@@ -12861,13 +12861,13 @@ module KORE-NATIVE
   rule cbColour(Ap, Di, ListItem(C:KoreSymbolId) L, Gs, N:Int) => cbColourTry(Ap, Di, C, L, Gs, N, 1)
   rule cbColour(Ap, Di, ListItem(_) L, Gs, N:Int) => cbColour(Ap, Di, L, Gs, N) [owise]
   rule cbColourTry(_, _, _, _, _, N:Int, I:Int) => false requires I >Int N
-  rule cbColourTry(Ap, Di, C, L, Gs, N:Int, I:Int)
-    => (cbColourOk(Ap, Di, C, I, Gs) andThenBool cbColour(Ap, Di, L, ListItem(cbCol(C, I)) Gs, N)) orElseBool cbColourTry(Ap, Di, C, L, Gs, N, I +Int 1)
+  rule cbColourTry(Ap, Di, Cn:KoreSymbolId, L, Gs, N:Int, I:Int)
+    => (cbColourOk(Ap, Di, Cn, I, Gs) andThenBool cbColour(Ap, Di, L, ListItem(cbCol(Cn, I)) Gs, N)) orElseBool cbColourTry(Ap, Di, Cn, L, Gs, N, I +Int 1)
     [owise]
   rule cbColourOk(_, _, _, _, .List) => true
-  rule cbColourOk(Ap, Di, C, I:Int, ListItem(cbCol(E:KoreSymbolId, J:Int)) Gs) => notBool (I ==Int J andBool cbApart(Ap, Di, C, E)) andBool cbColourOk(Ap, Di, C, I, Gs)
-  rule cbColourOk(Ap, Di, C, I:Int, ListItem(_) Gs) => cbColourOk(Ap, Di, C, I, Gs) [owise]
-  rule cbApart(Ap, Di, C, E) => cbAp(C, E) in Ap orBool dpair(C, E) in Di orBool dpair(E, C) in Di
+  rule cbColourOk(Ap, Di, Cn:KoreSymbolId, I:Int, ListItem(cbCol(En:KoreSymbolId, J:Int)) Gs) => notBool (I ==Int J andBool cbApart(Ap, Di, Cn, En)) andBool cbColourOk(Ap, Di, Cn, I, Gs)
+  rule cbColourOk(Ap, Di, Cn:KoreSymbolId, I:Int, ListItem(_) Gs) => cbColourOk(Ap, Di, Cn, I, Gs) [owise]
+  rule cbApart(Ap, Di, Cn:KoreSymbolId, En:KoreSymbolId) => cbAp(Cn, En) in Ap orBool dpair(Cn, En) in Di orBool dpair(En, Cn) in Di
   // A written no-junk sentence that empties its sort (UNSTG1; two of the whole-text checks,
   // wholeNoModel, read beside the others: where another check holds too, the answer names both, by
   // k-rust-a8's whole-text union ruling of 2026-12-02 06:50, NOMODELSET). An \or{S}(D1, .., Dn) axiom holds
