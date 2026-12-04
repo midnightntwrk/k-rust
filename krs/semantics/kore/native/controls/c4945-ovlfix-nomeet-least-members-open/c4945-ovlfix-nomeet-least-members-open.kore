@@ -1,0 +1,42 @@
+[]
+module C4945-OVLFIX-NOMEET-LEAST-MEMBERS-OPEN
+  // crates/k-rust-backend/tests/fixtures/overload-members-unstated-no-meet.kore, its sentences verbatim
+  sort SortInt{} []
+  sort SortKey{} []
+  sort SortLow{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol s{}(SortKey{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortInt{}, \equals{SortInt{}, R}(V:SortInt{}, inj{SortLow{}, SortInt{}}(F:SortLow{})))
+      [subsort{SortLow{}, SortInt{}}()]
+  axiom{R} \exists{R}(V:SortKey{}, \equals{SortKey{}, R}(V:SortKey{}, inj{SortLow{}, SortKey{}}(F:SortLow{})))
+      [subsort{SortLow{}, SortKey{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortLow{}, SortExp{}}(F:SortLow{})))
+      [subsort{SortLow{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortKey{}, SortExp{}}(X:SortKey{})), s{}(X:SortKey{}))
+      [symbol-overload{}(g{}(), s{}())]
+  axiom{} \not{SortExp{}}(\and{SortExp{}}(c{}(), done{}())) [constructor{}()]
+  axiom{} \implies{SortExp{}}(\and{SortExp{}}(g{}(X0:SortExp{}), g{}(Y0:SortExp{})), g{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  axiom{} \implies{SortExp{}}(\and{SortExp{}}(p{}(X0:SortInt{}), p{}(Y0:SortInt{})), p{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{} \implies{SortExp{}}(\and{SortExp{}}(s{}(X0:SortKey{}), s{}(Y0:SortKey{})), s{}(\and{SortKey{}}(X0:SortKey{}, Y0:SortKey{}))) [constructor{}()]
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // e1 case 1: the pattern p(X:Int); the start top(s(key()))
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []
