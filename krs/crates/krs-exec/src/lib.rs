@@ -3344,6 +3344,10 @@ impl Semantics {
         clippy::too_many_lines,
         reason = "One run: the request, the path read, the proposal, the checks and the report."
     )]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "One run's request: the start and the readings it rests on, the options, the stops, the step taken, and the two oracles."
+    )]
     fn run_from(
         &mut self,
         start: &Pattern,
