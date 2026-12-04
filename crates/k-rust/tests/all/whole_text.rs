@@ -6262,12 +6262,26 @@ fn summary(answer: &DirectAnswer) -> String {
 
 /// A hand-written text: `a`, `b` constructors of `S`, each one element; `c : S, S -> S` declared
 /// with `attributes`; the axioms `extra`; and the rewrite `a => b`, which applies no `c`. The start
-/// is `a`, whose run gives the final `b` wherever the text has a model.
+/// is `a`, whose run gives the final `b` wherever the text has a model. The constructor
+/// `s : S -> S`, which no sentence applies, keeps `S` infinite under
+/// kk:t396-ctor-attribute-alone's default no junk (no no-junk sentence is written at `S`, so that
+/// default confines it, AUDIT396-4, a8's ruling (B)): with `a` and `b` its only generators, `S`
+/// would be finite and `c`'s values a count krust does not make (`nojunk-default-bound`), ahead of
+/// the forms these texts are about.
 fn convention_inputs(attributes: &str, extra: &str) -> (String, String, String) {
-    convention_inputs_with("constructor{}(), functional{}()", attributes, extra)
+    convention_inputs_with(
+        "constructor{}(), functional{}()",
+        attributes,
+        &format!("{SUCCESSOR}\n{extra}"),
+    )
 }
 
-/// [`convention_inputs`] with `a` and `b` declared with `value_attributes`.
+/// [`convention_inputs`]' constructor `s : S -> S`.
+const SUCCESSOR: &str = r"  symbol s{}(SortS{}) : SortS{} [constructor{}(), functional{}()]";
+
+/// [`convention_inputs`] with `a` and `b` declared with `value_attributes`, and no `s`: where
+/// `a` and `b` are no constructors, `s` would be `S`'s only generator, and no finite term of it is
+/// at `S` (kk:t710-ctor-terms-finite).
 fn convention_inputs_with(
     value_attributes: &str,
     attributes: &str,
