@@ -5177,12 +5177,32 @@ module KORE-NATIVE
   //     every sort, S among them; finAllTake gives false there).
   // A sort with no constructor at all is outside it: t396 states no junk only at the symbols that
   // carry the attribute, and such a sort has an element in every model, which no term denotes
-  // (kk:t192-sort-no-constructor (1), kk:t351-unbound-empty-sort (2)). Not read: sorts whose
-  // constructors take each other with no base (T's only constructor taking U and U's taking T); the
-  // run reads them as before. The alternative one-step (mutation t710-one-step-taken, its second
-  // edit: the rule gives false) states no finiteness: at c2198's sort an element e with s(e) = e
-  // meets no junk and no confusion, a model, and the run answers c2198's start. So do t396's
-  // no-confusion and stated-laws-only, which state no no junk at all.
+  // (kk:t192-sort-no-constructor (1), kk:t351-unbound-empty-sort (2)).
+  // The family (NOBASEFAM, PROBE2 (3); control c5105). A family is the constructors of a sort with
+  // those of its argument sorts that have constructors (t710 (1)), so the argument holds of the
+  // family, not of one sort: T's only constructor s(U) and U's only constructor r(T) have no finite
+  // term at T or at U, though neither takes its own sort. Rule t710-generated-no-base-family
+  // (finFamNoBase) reads it as a least fixpoint. The candidates are the sorts the rule above reads,
+  // each the result of a constructor finPlainDecl admits (no sort parameter, no hook, no domain
+  // values, no sort below it). A candidate has a finite term where one of its constructors takes
+  // only sorts that have one: a sort that is no candidate (a hooked or token sort, whose domain
+  // values are generators; a sort with a sort below it, t710 (7); a sort with a sort argument or a
+  // sort variable; a sort with no constructor, whose elements are leaves), or a candidate already
+  // found to have one. A nullary constructor gives one at once; an alias or an entry that is no
+  // SymDecl carrying constructor{}() counts as a base, as finTakes' [owise] reads it. Where a
+  // candidate is left without one at the fixpoint, every term at it has a proper subterm at a
+  // candidate left without one, so no term at it is finite: no element, and the theory no model.
+  // The rule keeps the rule above's guards and adds none: no constructor with a sort variable as
+  // its result (finFamVarFree, as finAllTake's); no equation guard (constructors-unless-equated
+  // states no junk wherever an equation stands, withholding no confusion only); function symbols
+  // are not read (under no junk their values are constructor terms). Every one-sort case of the
+  // rule above is a case of this one too. The alternative one-step (mutation t710-one-step-taken,
+  // its second and third edits: both rules give false) states no finiteness: at c2198's sort an
+  // element e with s(e) = e meets no junk and no confusion, a model, and the run answers c2198's
+  // start; at c5105, T = U = {a} with s(a) = r(a) = a, likewise. So do t396's no-confusion and
+  // stated-laws-only, which state no no junk at all.
+  syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]   // facts' Fu, attributes, symbols, the symbols to read, the candidates so far
+               | finFamPass(Map, Map, Set, Set, List)           [function, total, symbol(finFamPass)]
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
                 | finHookedCtor(Map, Map, KoreSymbolId, String) [function, total, symbol(finHookedCtor)]
                 | finHookedDecl(Map, KItem, String)           [function, total, symbol(finHookedDecl)]
@@ -5199,6 +5219,11 @@ module KORE-NATIVE
                 | finVarResult(KItem)                         [function, total, symbol(finVarResult)]
                 | finAllTake(Map, Map, KoreSort, List)          [function, total, symbol(finAllTake)]
                 | finTakes(KItem, KoreSort)                   [function, total, symbol(finTakes)]
+                | finFamNoBase(Facts)                           [function, total, symbol(finFamNoBase)]
+                | finFamVarFree(Map, Map, List)                 [function, total, symbol(finFamVarFree)]
+                | finFamFix(Map, Map, Set, Set)                 [function, total, symbol(finFamFix)]       // attributes, symbols, candidates, those with a finite term
+                | finFamNext(Map, Map, Set, Set, Set)           [function, total, symbol(finFamNext)]      // .., and after one more pass
+                | finFamBuilt(Set, Set, KoreSorts)              [function, total, symbol(finFamBuilt)]
                 | finApartOpen(Facts)                           [function, total, symbol(finApartOpen)]
                 | finApartIn(Set, Map, Map, List)               [function, total, symbol(finApartIn)]
                 | finApartAt(Bool, Set, KoreSymbolId, List)     [function, total, symbol(finApartAt)]
@@ -5303,7 +5328,7 @@ module KORE-NATIVE
   rule finDeclSorts(_) => .KoreSorts [owise]
   // A sort all of whose constructors take it (Bool-dispatched on a constructor C that takes its own
   // result sort S, S with no sort parameter, no hook, no domain values and no sort below it).
-  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At))
+  rule finBaseAny(facts(Fu, Di, In, At, Sy)) => finBaseIn(facts(Fu, Di, In, At, Sy), symIds(At)) orBool finFamNoBase(facts(Fu, Di, In, At, Sy))
   rule finBaseIn(_, .List) => false
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
@@ -5360,6 +5385,35 @@ module KORE-NATIVE
   rule finVarResult(_) => false [owise]
   rule finTakes(sym(_, As:KoreSorts, _, _), S:KoreSort) => sortAmong(S, As)
   rule finTakes(_, _) => false [owise]
+  // The family no base (NOBASEFAM; the comment before finCountNoModel's syntax): a candidate left
+  // with no finite term at the least fixpoint, where no constructor's result is a sort variable.
+  rule [t710-generated-no-base-family]: finFamNoBase(facts(Fu, _, _, At, Sy))
+    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)
+  rule finFamNoBase(_) => false [owise]
+  rule finFamVarFree(_, _, .List) => true
+  rule finFamVarFree(At, Sy, ListItem(D:KoreSymbolId) L)
+    => notBool (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)) andBool finFamVarFree(At, Sy, L)
+    requires D in_keys(Sy)
+  rule finFamVarFree(At, Sy, ListItem(_) L) => finFamVarFree(At, Sy, L) [owise]
+  // The candidates: the result sort of every constructor finPlainDecl admits.
+  rule finFamCands(_, _, _, .List, Cs:Set) => Cs
+  rule finFamCands(Fu, At, Sy, ListItem(C:KoreSymbolId) L, Cs:Set) => finFamCands(Fu, At, Sy, L, Cs |Set SetItem(resultIn(Sy:Map [ C ] orDefault C)))
+    requires C in_keys(Sy) andBool symHas(At, C, #token("constructor", "KoreId")) andBool finPlainDecl(Fu, At, Sy:Map [ C ] orDefault C)
+  rule finFamCands(Fu, At, Sy, ListItem(_) L, Cs:Set) => finFamCands(Fu, At, Sy, L, Cs) [owise]
+  // I: the candidates found to have a finite term; a pass adds the result of every constructor at
+  // a candidate whose arguments all have one. At the fixpoint (a pass adds none) the answer is
+  // whether a candidate is left out. I only grows within Cs, so the passes are at most |Cs| + 1.
+  rule finFamFix(At, Sy, Cs:Set, I:Set) => finFamNext(At, Sy, Cs, I, finFamPass(At, Sy, Cs, I, symIds(At)))
+  rule finFamNext(At, Sy, Cs:Set, I:Set, I2:Set) => finFamFix(At, Sy, Cs, I2) requires size(I2) >Int size(I)
+  rule finFamNext(_, _, Cs:Set, I:Set, _) => notBool (Cs <=Set I) [owise]
+  rule finFamPass(_, _, _, I:Set, .List) => I
+  rule finFamPass(At, Sy, Cs:Set, I:Set, ListItem(D:KoreSymbolId) L)
+    => finFamPass(At, Sy, Cs, I |Set SetItem(resultIn(Sy:Map [ D ] orDefault D)), L)
+    requires D in_keys(Sy) andBool symHas(At, D, #token("constructor", "KoreId")) andBool resultIn(Sy:Map [ D ] orDefault D) in Cs
+             andBool finFamBuilt(Cs, I, finDeclArgs(Sy:Map [ D ] orDefault D))
+  rule finFamPass(At, Sy, Cs:Set, I:Set, ListItem(_) L) => finFamPass(At, Sy, Cs, I, L) [owise]
+  rule finFamBuilt(_, _, .KoreSorts) => true
+  rule finFamBuilt(Cs:Set, I:Set, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => (A in I orBool notBool A in Cs) andBool finFamBuilt(Cs, I, As)
   // A written apart pair at a sort hooked BOOL.Bool or MINT.MInt (Bool-dispatched on a symbol of
   // such a result sort): the ticket KK-NOMODEL-FINITE-APART (k-rust-a8's ruling (c), 2026-11-30).
   rule finApartOpen(facts(_, Di, _, At, Sy)) => finApartIn(Di, At, Sy, symIds(At))
@@ -11000,7 +11054,8 @@ module KORE-NATIVE
   // The facts against a finite hooked carrier (section 3, "no model at a finite hooked carrier",
   // finNoModel), which read the facts alone too: nomodel(kk:t405-hook-attribute) where they meet it.
   // A sort with no hook and no domain values all of whose constructors take it (FINCOUNT, FINFOLLOW,
-  // rule t710-generated-no-base, finBaseAny): nomodel(kk:t710-ctor-terms-finite). The count and the
+  // rule t710-generated-no-base, finBaseAny), or such a sort with no finite term across its family
+  // (NOBASEFAM, rule t710-generated-no-base-family): nomodel(kk:t710-ctor-terms-finite). The count and the
   // one-way recursive shape at a sort hooked MINT.MInt of a literal width (finMint):
   // nomodel(kk:t810-mint-carrier). Where none of the checks holds, the two tickets: finOpen's, where
   // a constructor of a finite hooked sort is read by neither, and a written apart pair's at a finite
