@@ -4660,6 +4660,22 @@ file = "kore.k"
 find = "    => #if R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)\n       #else #if U ==K vals(ListItem(C)) #then .Set\n"
 replace = "    => #if false andBool R ==K evNoModelAt(SetItem(writtenFactsNoDen())) #then SetItem(wieNm)\n       #else #if true orBool U ==K vals(ListItem(C)) #then .Set\n"
 
+[[mutation]]
+id = "wholeinj-ovl-apart-ignored"
+misunderstanding = "WHOLEINJ-BC (k-rust-a8's ruling of 2026-12-04 on forms B and C): an overload axiom Q(inj(K)) = g(K) beside a written no-confusion of Q is taken to deny every model wherever g's value at a ground valuation is one valued term, whatever that term's head. Against the meaning of the sentences: E at the valuation puts the value's element into a Q-term, which contradicts nothing unless a written sentence keeps Q-terms and the value's terms apart (kk:t836-written-facts-no-denotation clause (f) needs the apart sentence of Q and the value's head). Where the value's head is not written apart from Q, Q's term may be that element and the text may have a model. The edit makes rule [wholeinj-ovl-apart] answer apart at every pair of heads. Killer: native/controls/c4970-wholeinjbc-capn-unapart-ticket (c1811's text with capN(z) = d, d not written apart from capGas, a model in end.toml; end finals {d}): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under its FLOW waiver); taken, nomodel(kk:t836-written-facts-no-denotation) against the value end."
+[[mutation.edit]]
+file = "kore.k"
+find = "=> wieApartW(Di, `kore'App`(Q, .KoreSorts, .KorePatterns), `kore'App`(G, .KoreSorts, .KorePatterns))"
+replace = "=> true orBool wieApartW(Di, `kore'App`(Q, .KoreSorts, .KorePatterns), `kore'App`(G, .KoreSorts, .KorePatterns))"
+
+[[mutation]]
+id = "wholeinj-ovl-miss-silent"
+misunderstanding = "WHOLEINJ-BC (k-rust-a8's ruling of 2026-12-04 on forms B and C): an overload axiom probed at ground valuations that shows no witness (no value apart from Q, no two valuations of one value at apart arguments) is taken to be consistent with Q's written no-confusion. Against the meaning of the sentences: the probe reads finitely many valuations, and E holds at every one; a collision outside the probe (K *Int K at 1 and -1) gives the text no model by kk:t836-written-facts-no-denotation clause (g) just as one inside it does, so a miss decides nothing and the sentence keeps the ticket. The edit makes rule [wholeinj-ovl-miss] add no verdict. Killer: native/controls/c4971-wholeinjbc-square-out-of-probe-ticket (sqExp(inj(K0)) = inj(sqInt(K0)), sqInt(I) = I *Int I, no literal in the text, the start inj(5); end nomodel(kk:t836-written-facts-no-denotation)): the head answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under its FLOW waiver); taken, the sentence adds no verdict and the run's value done({inj(5)}) stands against the no-model end."
+[[mutation.edit]]
+file = "kore.k"
+find = "wbcMiss() => SetItem(wieUnd)"
+replace = "wbcMiss() => .Set"
+
 # --- WHOLE836: an empty equation beside a written one value, and two owise equations, at the whole text (kore.k section 5)
 
 [[mutation]]

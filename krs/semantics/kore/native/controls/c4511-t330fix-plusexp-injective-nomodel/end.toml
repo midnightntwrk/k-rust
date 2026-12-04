@@ -34,8 +34,15 @@ The theory has no model:
 - inj{Int, Exp} is one-to-one along the written pair subsort{SortInt{}, SortExp{}}() (:13)
   (kk:t399-inj-coherence-convention [ruling] (3), [ruling.kore] (5)), so 1 and 2 are one integer,
   against kk:t405-hook-attribute [ruling.kore] (3).
-So the run ends at no model before any step, named by the two entries the argument uses:
-nomodel(kk:t399-inj-coherence-convention, kk:t405-hook-attribute).
+Those are kk:t836-written-facts-no-denotation's clause (g) (a written injectivity, written sentences
+stating plusExp(a) and plusExp(b) one set at a and b apart, and a written one-value sentence giving
+that set an element), whose ruling (reason (6g)) names this control as (g)'s chain instance; t399
+and t405 supply the clause's premises (the apartness and the values), as at clause (c)'s precedent,
+and the entry that states the no model is t836 (as at native/controls/c4543-wholeinj-plusexp-
+injective-unreached-nomodel, this text at another start). So the run ends at no model before any
+step: nomodel(kk:t836-written-facts-no-denotation). (Re-ended from nomodel(kk:t399-inj-coherence-
+convention, kk:t405-hook-attribute) at WHOLEINJ-BC, when kore.k first answered t836's id here: the
+whole-text probe, kore.k section 5, rule [wholeinj-ovl-probe], form C, at (0, 1) and (1, 0).)
 No open point bears.
 - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Its readings are of the K
   source's convention for an overload: overload-equal, that the constructor sentences hold at the
@@ -55,4 +62,4 @@ No open point bears.
 '''
 
 [[end]]
-nomodel = ["kk:t399-inj-coherence-convention", "kk:t405-hook-attribute"]
+nomodel = ["kk:t836-written-facts-no-denotation"]
