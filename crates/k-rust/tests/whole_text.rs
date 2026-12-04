@@ -7232,3 +7232,218 @@ module P1
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
 endmodule []
 "#;
+
+/// The no-junk sentence of NJONE-5's probe 7 (KCore, 2026-12-05): `D = z() | s(D)`.
+const COVERAGE_NO_JUNK: &str = r"  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), \bottom{SortD{}}()) [constructor{}()]";
+/// f's equation at z(): `f(z()) = \bottom`.
+const COVERAGE_F_AT_Z: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []";
+/// f's equation at s(X): `f(s(X)) = \bottom`.
+const COVERAGE_F_AT_S: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbls{}(X:SortD{})), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []";
+/// The rule `go => f(h())`.
+const COVERAGE_GO: &str = r"  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblf{}(Lblh{}())) []";
+/// The rule `g(z()) => a()`.
+const COVERAGE_G_AT_Z: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblz{}()), Lbla{}()) []";
+/// The rule `g(s(X)) => b()`.
+const COVERAGE_G_AT_S: &str =
+    r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(X:SortD{})), Lblb{}()) []";
+
+/// NJONE-5's probe 7 (KCore, 2026-12-05), with the sentences `sentences` beside the declarations
+/// and the one-value sentences of h and go: an infinite no-junk sort `D = z() | s(D)` of free
+/// constructors, h a one-value symbol at D that is no generator, f : D -> P a function, g : D ->
+/// P, a and b constructors at P, and go one value; started at `start`.
+fn coverage_probe(module: &str, sentences: &[&str], start: &str) -> (String, String, String) {
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lbla{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+{}
+endmodule []
+",
+        sentences.join("\n")
+    );
+    (definition, start.to_owned(), module.to_owned())
+}
+
+/// The forms of the sentences found in `inputs`' text.
+fn found_forms(inputs: &(String, String, String)) -> Vec<UndecidedForm> {
+    found(&inputs.0, &inputs.2)
+        .iter()
+        .map(|found| found.form)
+        .collect()
+}
+
+/// `inputs` refuse in both modes naming the no-junk coverage's ticket.
+fn refuses_at_coverage(context: &str, inputs: &(String, String, String)) {
+    assert!(
+        found_forms(inputs).contains(&UndecidedForm::NoJunkCoverage),
+        "{context}: {:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(inputs, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{context} in {mode:?}");
+                assert!(cause.contains("nojunk-coverage"), "{context}: {cause}");
+            }
+            other => panic!("{context} in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// NJONE-5's probe 7 (KCore, 2026-12-05; NJCOV): every element of D is z's or some s(d)'s, so
+/// f(h()) is empty, and go, which has one element, steps to nothing. No reading of the run's
+/// points yields a final: under t03's applied-blocks go has no successor and is not final, under
+/// the other reading go is final. The default run answered the final f(h()) recording
+/// applied-blocks and t400's one-value, a wrong value, through the no-junk sentence it never
+/// reads: f's equations cover both generators at its argument, which the run matches against
+/// h() as written. Now the text refuses in both modes at the coverage
+/// ([`UndecidedForm::NoJunkCoverage`]); without the refusal the run still gives that final.
+#[test]
+fn an_infinite_no_junk_sort_beside_a_rewrite_to_an_empty_application_answers_no_final() {
+    let inputs = coverage_probe(
+        "NJONE-FIVE-INFINITE",
+        &[
+            COVERAGE_NO_JUNK,
+            COVERAGE_F_AT_Z,
+            COVERAGE_F_AT_S,
+            COVERAGE_GO,
+        ],
+        "Lblgo{}()",
+    );
+    refuses_inputs(
+        "probe 7",
+        &inputs,
+        UndecidedForm::NoJunkCoverage,
+        tickets::NOJUNK_COVERAGE,
+    );
+    refuses_at_coverage("probe 7", &inputs);
+}
+
+/// The contrasts of NJONE-5's probe 7: without the no-junk sentence h() may be junk, at which f's
+/// equations state nothing, so f(h()) may have an element and the final f(h()) stands; with f
+/// stated only at z() (a partial cover) f(h()) may have an element at h() = s(d), and the text is
+/// answered as before. Neither finds the coverage form.
+#[test]
+fn an_application_beside_no_no_junk_sentence_or_a_partial_cover_keeps_its_final() {
+    for (context, inputs) in [
+        (
+            "without the no-junk sentence",
+            coverage_probe(
+                "NJCOV-NO-SENTENCE",
+                &[COVERAGE_F_AT_Z, COVERAGE_F_AT_S, COVERAGE_GO],
+                "Lblgo{}()",
+            ),
+        ),
+        (
+            "f only at z()",
+            coverage_probe(
+                "NJCOV-PARTIAL",
+                &[COVERAGE_NO_JUNK, COVERAGE_F_AT_Z, COVERAGE_GO],
+                "Lblgo{}()",
+            ),
+        ),
+    ] {
+        assert!(
+            !found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverage),
+            "{context}: {:?}",
+            found(&inputs.0, &inputs.2)
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
+/// NJONE-5's probe 7 started at f(h()) itself: the run refused at the start's undefined
+/// instances (undefined-initial-instances) in both modes; the whole text now refuses first at the
+/// coverage, keeping the run's refusal as the secondary line.
+#[test]
+fn an_infinite_no_junk_sort_started_at_the_empty_application_refuses_at_the_coverage() {
+    let inputs = coverage_probe(
+        "NJCOV-START",
+        &[
+            COVERAGE_NO_JUNK,
+            COVERAGE_F_AT_Z,
+            COVERAGE_F_AT_S,
+            COVERAGE_GO,
+        ],
+        "Lblf{}(Lblh{}())",
+    );
+    refuses_at_coverage("start f(h())", &inputs);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (definition, start, module) = &inputs;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        assert!(
+            matches!(unrefused.answer, DirectAnswer::Unsupported { .. }),
+            "start f(h()) without the refusal in {mode:?}: {:?}",
+            unrefused.answer
+        );
+    }
+}
+
+/// Rule left sides that cover every generator (NJCOV (ii)): g(z()) => a and g(s(X)) => b, started
+/// at g(h()). h() is z()'s or some s(d)'s, so g(h()) is an instance of one rule's left side and
+/// steps; a final g(h()) is a wrong value. Refused in both modes at the coverage; the run alone
+/// already refused here, at the match of g(z()) against g(h()) it leaves undecided
+/// ([`tickets::UNDECIDED`]), which the coverage's ticket now names first. The contrast: with only
+/// g(z()) => a nothing covers s, g(h()) may be g(s(d)), which no rule steps, and the text is
+/// answered as before.
+#[test]
+fn a_rule_coverage_of_every_generator_refuses_beside_an_uncomputed_symbol() {
+    let covering = coverage_probe(
+        "NJCOV-RULES",
+        &[COVERAGE_NO_JUNK, COVERAGE_G_AT_Z, COVERAGE_G_AT_S],
+        "Lblg{}(Lblh{}())",
+    );
+    refuses_at_coverage("g at z() and s(X)", &covering);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (definition, start, module) = &covering;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&unrefused),
+            format!("unsupported({})", tickets::UNDECIDED),
+            "g at z() and s(X) without the refusal in {mode:?}"
+        );
+    }
+    let partial = coverage_probe(
+        "NJCOV-RULES-PARTIAL",
+        &[COVERAGE_NO_JUNK, COVERAGE_G_AT_Z],
+        "Lblg{}(Lblh{}())",
+    );
+    assert!(
+        !found_forms(&partial).contains(&UndecidedForm::NoJunkCoverage),
+        "g at z() only: {:?}",
+        found(&partial.0, &partial.2)
+    );
+    let (definition, start, module) = &partial;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&partial, mode).answer;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&refused),
+            summary(&unrefused),
+            "g at z() only in {mode:?}"
+        );
+    }
+}

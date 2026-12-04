@@ -61,7 +61,11 @@
 //!   the element sort of a hooked collection bounds the collection's sort too
 //!   (kk:t34-collection-values), by at-most parts that rest on kk:t400-ctor-functional's
 //!   reading, a count krust does not make where a symbol at the collection's sort no hook gives
-//!   is applied: refused ([`UndecidedForm::NoJunkCollectionCount`]).
+//!   is applied: refused ([`UndecidedForm::NoJunkCollectionCount`]). Where equations' argument
+//!   patterns, or rewrite rules' left sides, cover every generator at one argument position,
+//!   the sentence decides what a symbol at `D` that no evaluation computes gives there, which
+//!   the run, matching as written, does not read: refused
+//!   ([`UndecidedForm::NoJunkCoverage`], lane NJCOV).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -543,6 +547,19 @@ pub enum UndecidedForm {
     /// modes (k-rust-a8's ruling of 2026-12-04, OVLAP: interim refusal is right). Last in form
     /// order, so a text with another refusing sentence names that one as before.
     EquationArgumentEquated,
+    /// A no-junk sentence at a sort `D` beside a symbol at `D` whose application no evaluation
+    /// computes (no generator, no hook, no function or one with no equation axiom), where the
+    /// patterns of the equation axioms' arguments, or of the rewrite axioms' left sides, cover
+    /// every generator of `D` at one argument position ([`no_junk_coverage_sentences`], lane
+    /// NJCOV).
+    ///
+    /// The sentence makes the symbol's application a generator's element, at which the covering
+    /// equations state a value or a covering rule applies; the run matches the patterns as
+    /// written, against the application neither matched nor refuted, and answers as if it could
+    /// be junk: a final the equations empty, or one a rule steps from (KCore's ruling of
+    /// 2026-12-05: a wrong value, no reading yields it). Refused in both modes. Last in form
+    /// order, so a text with another refusing sentence names that one as before.
+    NoJunkCoverage,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -670,7 +687,8 @@ impl UndecidedForm {
             | Self::FiniteCarrierApart
             | Self::UnitLawUnread
             | Self::WrittenLawMeetsSpelling(..)
-            | Self::EquationArgumentEquated => true,
+            | Self::EquationArgumentEquated
+            | Self::NoJunkCoverage => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -766,6 +784,7 @@ impl UndecidedForm {
             // The match of the pattern against an argument of another spelling, which the run
             // leaves undecided, is the step krust does not decide.
             Self::EquationArgumentEquated => crate::direct_answer::tickets::UNDECIDED,
+            Self::NoJunkCoverage => crate::direct_answer::tickets::NOJUNK_COVERAGE,
         }
     }
 
@@ -816,6 +835,7 @@ impl UndecidedForm {
             Self::UnitLawUnread => "unit-law-unread",
             Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
             Self::EquationArgumentEquated => "equation-argument-equated",
+            Self::NoJunkCoverage => "nojunk-coverage",
         }
     }
 }
@@ -1085,6 +1105,11 @@ pub fn read_sentences(
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(&errata_declarations, &modules))
+        .chain(no_junk_coverage_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -5084,6 +5109,257 @@ fn equated_argument_sentences(
                          same number, an overlap with which no check decides",
                         print(equation),
                         print(sibling)
+                    ),
+                },
+                None,
+            ));
+        }
+    }
+    found
+}
+
+/// The patterns that may cover every generator of a no-junk sort at one argument position
+/// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Cover {
+    /// The argument patterns of equation axioms ([`equation_axioms`]): the head's arguments, the
+    /// right sides of the memberships `\in(Xi, Pi)` among the conjuncts of the premise, and every
+    /// application within them. The position is a function's argument where the head is the
+    /// equation's own.
+    Equations,
+    /// The left sides of rewrite axioms, at every application within them.
+    RuleLeftSides,
+}
+
+impl Cover {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Equations => "the equation axioms' argument patterns",
+            Self::RuleLeftSides => "the rewrite axioms' left sides",
+        }
+    }
+}
+
+/// The heads of the applications written at each argument position of each application within
+/// `pattern`, noted in `heads` under `cover`.
+fn note_argument_heads<'m>(
+    heads: &mut BTreeMap<(Cover, &'m Symbol, usize), BTreeSet<&'m Symbol>>,
+    cover: Cover,
+    pattern: &'m Pattern,
+) {
+    let mut work = vec![pattern];
+    while let Some(node) = work.pop() {
+        if let Pattern::Application { symbol, arguments } = node {
+            for (position, argument) in arguments.iter().enumerate() {
+                if let Pattern::Application { symbol: head, .. } = argument {
+                    heads
+                        .entry((cover, symbol, position))
+                        .or_default()
+                        .insert(head);
+                }
+            }
+        }
+        work.extend(k_rust_kore::kore::walk::children(node));
+    }
+}
+
+/// A no-junk sentence beside a symbol whose application no evaluation computes, where written
+/// patterns cover every generator of its sort at one argument position
+/// ([`UndecidedForm::NoJunkCoverage`]), one sentence per no-junk sentence and symbol, naming the
+/// first cover, none decided false.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{D}(g1, .., gn, \bottom{D}())` ([`no_junk_heads`], the
+/// generators with their sort parameters); or, written or not, the no junk
+/// kk:t396-ctor-attribute-alone's default reading constructors-unless-equated states at `D`: every
+/// element built by a symbol at `D` carrying `constructor{}()` and heading no equation axiom, those
+/// symbols its generators (c5222, KCore 2026-12-05: there the run's final is the same wrong value,
+/// and a refusal in both modes is sound). The symbol `h` is declared at `D` with no sort
+/// parameter, is no generator, not hooked and no anywhere symbol, and is no function symbol, or
+/// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
+/// application to a generator's form, so the run leaves it as written. The cover: at one argument
+/// position of one symbol, [`Cover`]'s patterns of one kind written there are headed by every
+/// generator `gi` (each `gi` the head of some pattern there; a variable written there is no
+/// generator's form and covers none).
+///
+/// Why it bears on the answer. The sentence holds only where every element of `D` is a
+/// generator's (introduction-to-matching-logic.tex:732-741), so `h`'s application, whatever it
+/// denotes, denotes elements of the generators' forms, and an application of a symbol to it is
+/// the union of its applications to them. Where equations cover every form, that union is what
+/// the equations state at each form (an empty set where each states `\bottom`); where rule left
+/// sides cover every form, the configuration is an instance of some rule's. The run matches the
+/// patterns as written: against `h`'s application a generator's pattern is neither matched nor
+/// refuted, so it leaves the function's application unevaluated, or the configuration with no
+/// rule applied, and reads the no-junk sentence nowhere. Its answer is then given as if `h`'s
+/// application could be junk, which the sentence denies: a final the equations empty, or a final
+/// a rule steps from (KCore, 2026-12-05, lane NJCOV: no reading of the run's points yields
+/// it). krust does not decide the union, so every answer that presumes a model refuses, in both
+/// modes, whatever the run applies: an application of `h` may reach the covered position by any
+/// rule's right side or substitution, or by the start. The application of a function symbol
+/// with equations that the run leaves unevaluated at the covered position is the same hazard,
+/// which this static form does not see (it would count nearly every kompiled function at a
+/// no-junk sort).
+fn no_junk_coverage_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    let equations = equation_axioms(errata_declarations, modules);
+    let mut heads: BTreeMap<(Cover, &Symbol, usize), BTreeSet<&Symbol>> = BTreeMap::new();
+    for equation in equations.values().flatten() {
+        for argument in equation.arguments {
+            note_argument_heads(&mut heads, Cover::Equations, argument);
+        }
+        let mut conjuncts = vec![equation.premise];
+        let mut members: Vec<(&Pattern, &Pattern)> = Vec::new();
+        while let Some(conjunct) = conjuncts.pop() {
+            match conjunct {
+                Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                Pattern::In { left, right, .. } => {
+                    note_argument_heads(&mut heads, Cover::Equations, right);
+                    members.push((left.as_ref(), right.as_ref()));
+                }
+                _ => {}
+            }
+        }
+        // The head's own positions: an argument written as an application, or a variable a
+        // membership puts in an application.
+        for (position, argument) in equation.arguments.iter().enumerate() {
+            let written: Vec<&Symbol> = match argument {
+                Pattern::Application { symbol: head, .. } => vec![head],
+                Pattern::Variable(_) => members
+                    .iter()
+                    .filter(|(member, _)| *member == argument)
+                    .filter_map(|(_, pattern)| match pattern {
+                        Pattern::Application { symbol: head, .. } => Some(head),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            heads
+                .entry((Cover::Equations, equation.head, position))
+                .or_default()
+                .extend(written);
+        }
+    }
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            if errata::matching_in(errata_declarations, sentence).is_some() {
+                continue;
+            }
+            let mut work = vec![pattern.as_ref()];
+            while let Some(node) = work.pop() {
+                if let Pattern::Rewrites { left, .. } = node {
+                    note_argument_heads(&mut heads, Cover::RuleLeftSides, left);
+                } else {
+                    work.extend(k_rust_kore::kore::walk::children(node));
+                }
+            }
+        }
+    }
+    // The confinements: what states the no junk, its sort, and its generators (name and sort
+    // parameters). First the written no-junk sentences.
+    let mut confinements: Vec<(String, &Sort, Vec<(&str, &[Sort])>)> = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, generators)) = no_junk_heads(pattern) else {
+                continue;
+            };
+            confinements.push((
+                format!(
+                    "the no-junk axiom {} of the module {}",
+                    Printer::compact().print_pattern(pattern),
+                    module.name
+                ),
+                sort,
+                generators
+                    .iter()
+                    .map(|generator| {
+                        (
+                            generator.name.as_str(),
+                            generator.sort_parameters.as_slice(),
+                        )
+                    })
+                    .collect(),
+            ));
+        }
+    }
+    // Then the no junk kk:t396-ctor-attribute-alone's default reading constructors-unless-equated
+    // states at every sort: every element is built by a symbol of the sort that carries
+    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222).
+    let mut attributed: Vec<(&Sort, Vec<&str>)> = Vec::new();
+    for (&name, declared) in declarations {
+        if !has_attribute(declared.attributes, "constructor")
+            || declared.parametric
+            || equations.contains_key(name)
+        {
+            continue;
+        }
+        match attributed
+            .iter_mut()
+            .find(|(sort, _)| *sort == declared.result_sort)
+        {
+            Some((_, names)) => names.push(name),
+            None => attributed.push((declared.result_sort, vec![name])),
+        }
+    }
+    for (sort, names) in attributed {
+        confinements.push((
+            format!(
+                "the no junk kk:t396-ctor-attribute-alone's default reading \
+                 constructors-unless-equated states at {sort} by its constructors {}",
+                names.join(", ")
+            ),
+            sort,
+            names.into_iter().map(|name| (name, &[][..])).collect(),
+        ));
+    }
+    let mut found = Vec::new();
+    for (confinement, sort, generators) in &confinements {
+        let Some(((cover, context, position), _)) = heads.iter().find(|(_, written)| {
+            generators.iter().all(|(name, parameters)| {
+                written.iter().any(|head| {
+                    head.name == *name && head.sort_parameters.as_slice() == *parameters
+                })
+            })
+        }) else {
+            continue;
+        };
+        for (&name, declared) in declarations {
+            if declared.result_sort != *sort
+                || declared.parametric
+                || declared.hooked
+                || generators.iter().any(|(generator, _)| *generator == name)
+                || has_attribute(declared.attributes, "anywhere")
+                || (has_attribute(declared.attributes, "function") && equations.contains_key(name))
+            {
+                continue;
+            }
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::NoJunkCoverage,
+                    sentence: format!(
+                        "{confinement}, beside {name}, whose application no equation computes, \
+                         where {} cover every generator at the argument {position} of {}",
+                        cover.name(),
+                        context.name
                     ),
                 },
                 None,
