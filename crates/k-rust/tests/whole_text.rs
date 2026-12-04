@@ -1528,17 +1528,17 @@ endmodule []
     }
 }
 
-/// NJONE-4 (C): a text in kompile's shape of an enum sort Color, its no-junk sentence listing the
-/// constructors red and green, with a projection-like function get : Box -> Color defined by
-/// get(box(C)) = C (box a constructor, Box's no-junk sentence listing it) and applied by no other
-/// sentence, and f : Color -> Int with f(red()) = 1 and f(green()) = 2. get's equation is at a
-/// free generator's term (box is tied by no sentence and no law names it), so it does not apply
-/// get toward the bound: nothing is found and go => out(f(red())) answers out(1). A function
-/// wrap with wrap(C) = box(C) leaves box free (NJONE-5 (2): a function's term equated with box's
-/// gives wrap's value): the same answer.
+/// NJONE-4 (C), NJONE-6 (B): a text in kompile's shape of an enum sort Color, its no-junk sentence
+/// listing the constructors red and green, with a projection-like function get : Box -> Color
+/// defined by get(box(C)) = C (box a constructor, Box's no-junk sentence listing it), and
+/// f : Color -> Int with f(red()) = 1 and f(green()) = 2. get's one equation is at a free
+/// generator's term, covers Box (every element is a box(c)) and gives a bound variable: get's
+/// value is determined at every argument, so no application of it counts, the rewrite's
+/// included (B), and go => out(f(red())) answers out(1), as does go => out(f(get(box(red())))).
+/// A function wrap with wrap(C) = box(C) leaves box free (NJONE-5 (2): a function's term equated
+/// with box's gives wrap's value): the same answer.
 ///
-/// Contrasts, each found and refused: a rewrite applying get counts; an argument a requires
-/// constrains.
+/// Contrast, found and refused: an argument a requires constrains (pick is not determined).
 #[test]
 fn an_enum_with_a_function_defined_at_free_generators_answers_its_value() {
     let module = "NJONE-FOUR-ENUM";
@@ -1577,6 +1577,10 @@ endmodule []
     for (name, defined) in [
         ("defined", inputs("", plain)),
         ("box beside wrap", inputs(wrap, plain)),
+        (
+            "get applied by the rewrite",
+            inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
+        ),
     ] {
         assert!(
             no_junk_bounds(&defined).is_empty(),
@@ -1598,17 +1602,109 @@ endmodule []
     // the argument is not read as a bare variable, and the equation counts.
     let constrained = r"  symbol Lblpick{}(SortBox{}) : SortColor{} [function{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\equals{SortBox{}, R} (X0:SortBox{}, Lblbox{}(Lblred{}())), \top{R} ())), \equals{SortColor{}, R} (Lblpick{}(X0:SortBox{}), \and{SortColor{}} (Lblgreen{}(), \top{SortColor{}} ()))) []";
+    let contrast = inputs(constrained, plain);
+    let bounds = no_junk_bounds(&contrast);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblpick ")),
+        "{bounds:?}"
+    );
+    match record(&contrast, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// NJONE-6 (B, KCore 2026-12-05): an enum End = le | be in kompile's shape, with kompile's
+/// projection project : K -> End (its left inverse project(kseq(inj(V), dotk())) = V and its
+/// exact-domain \ceil sentence), a covered function flip (flip(le()) = be(), flip(be()) = le()),
+/// and go => out(code(flip(project(kseq(inj(le()), dotk()))))), code : End -> Int. Every
+/// application of a symbol that is no generator at End is determined by exempt sentences: nothing
+/// is found, and the run answers out(2).
+///
+/// Contrasts, each found and refused (the no-junk count's ticket):
+/// - q with q(le()) = be() only, applied by the rewrite: not covered;
+/// - project given a third sentence, project(dotk()) = le(): no longer the projection's two;
+/// - three constants c1, c2, c3 at End, no generators, pairwise apart by written sentences: the
+///   pigeonhole, which no equation determines.
+#[test]
+fn a_no_junk_bound_sets_apart_the_symbols_exempt_sentences_determine() {
+    let module = "NJONE-SIX-DETERMINED";
+    let inputs = |extra: &str, rewrite: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortEnd{{}} []
+  sort SortK{{}} []
+  sort SortKItem{{}} []
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblle{{}}() : SortEnd{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblbe{{}}() : SortEnd{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblproject{{}}(SortK{{}}) : SortEnd{{}} [function{{}}()]
+  symbol Lblflip{{}}(SortEnd{{}}) : SortEnd{{}} [function{{}}(), functional{{}}()]
+  symbol Lblcode{{}}(SortEnd{{}}) : SortInt{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblout{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortKItem{{}}, \equals{{SortKItem{{}}, R}} (Val:SortKItem{{}}, inj{{SortEnd{{}}, SortKItem{{}}}} (From:SortEnd{{}}))) [subsort{{SortEnd{{}}, SortKItem{{}}}}()]
+  axiom{{}} \or{{SortEnd{{}}}} (Lblle{{}}(), Lblbe{{}}(), \bottom{{SortEnd{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortK{{}}, R}} (X0:SortK{{}}, kseq{{}}(inj{{SortEnd{{}}, SortKItem{{}}}}(VarK:SortEnd{{}}), dotk{{}}())), \top{{R}} ())), \equals{{SortEnd{{}}, R}} (Lblproject{{}}(X0:SortK{{}}), \and{{SortEnd{{}}}} (VarK:SortEnd{{}}, \top{{SortEnd{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\top{{R}} (), \equals{{R, R}} (\ceil{{SortEnd{{}}, R}} (Lblproject{{}}(SelectorInput:SortK{{}})), \exists{{R}} (VarK:SortEnd{{}}, \equals{{SortK{{}}, R}} (SelectorInput:SortK{{}}, kseq{{}}(inj{{SortEnd{{}}, SortKItem{{}}}}(VarK:SortEnd{{}}), dotk{{}}()))))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblle{{}}()), \top{{R}} ())), \equals{{SortEnd{{}}, R}} (Lblflip{{}}(X0:SortEnd{{}}), \and{{SortEnd{{}}}} (Lblbe{{}}(), \top{{SortEnd{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblbe{{}}()), \top{{R}} ())), \equals{{SortEnd{{}}, R}} (Lblflip{{}}(X0:SortEnd{{}}), \and{{SortEnd{{}}}} (Lblle{{}}(), \top{{SortEnd{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblle{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblcode{{}}(X0:SortEnd{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("1"), \top{{SortInt{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblbe{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblcode{{}}(X0:SortEnd{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("2"), \top{{SortInt{{}}}} ()))) []
+{extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), {rewrite}) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let plain = "Lblout{}(Lblcode{}(Lblflip{}(Lblproject{}(kseq{}(inj{SortEnd{}, SortKItem{}}(Lblle{}()), dotk{}())))))";
+    let determined = inputs("", plain);
+    assert!(
+        no_junk_bounds(&determined).is_empty(),
+        "{:?}",
+        no_junk_bounds(&determined)
+    );
+    match record(&determined, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            let printed = format!("{finals:?}");
+            assert!(
+                printed.contains("Lblout") && printed.contains("\"2\""),
+                "{printed}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let uncovered = r"  symbol Lblq{}(SortEnd{}) : SortEnd{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortEnd{}, R} (X0:SortEnd{}, Lblle{}()), \top{R} ())), \equals{SortEnd{}, R} (Lblq{}(X0:SortEnd{}), \and{SortEnd{}} (Lblbe{}(), \top{SortEnd{}} ()))) []";
+    let third = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortK{}, R} (X0:SortK{}, dotk{}()), \top{R} ())), \equals{SortEnd{}, R} (Lblproject{}(X0:SortK{}), \and{SortEnd{}} (Lblle{}(), \top{SortEnd{}} ()))) []";
+    let pigeonhole = r"  symbol Lblc1{}() : SortEnd{} [function{}(), functional{}()]
+  symbol Lblc2{}() : SortEnd{} [function{}(), functional{}()]
+  symbol Lblc3{}() : SortEnd{} [function{}(), functional{}()]
+  axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc1{}(), Lblc2{}())) []
+  axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc1{}(), Lblc3{}())) []
+  axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc2{}(), Lblc3{}())) []";
     for (name, symbol, contrast) in [
         (
-            "get applied by the rewrite",
-            "Lblget",
-            inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
+            "q not covered",
+            "Lblq",
+            inputs(uncovered, "Lblout{}(Lblcode{}(Lblq{}(Lblle{}())))"),
         ),
         (
-            "an argument a requires constrains",
-            "Lblpick",
-            inputs(constrained, plain),
+            "a third sentence of project",
+            "Lblproject",
+            inputs(third, plain),
         ),
+        ("the pigeonhole", "Lblc1", inputs(pigeonhole, plain)),
     ] {
         let bounds = no_junk_bounds(&contrast);
         assert!(

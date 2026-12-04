@@ -4227,13 +4227,15 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
 /// A symbol applied by no sentence but its one-value sentence is not found: no sentence tells
 /// its values apart, so it takes them among the few left (c4580's world hook at List).
 ///
-/// Nor is one applied only as the left side's head of its own equations at free generators'
-/// terms ([`counted_applications`]; NJONE-4 (C), approved by k-rust-a8 on 2026-12-04): its
-/// arguments are terms of constructors that no equation and no convention law ties to another
-/// term ([`free_generators`]), so the equation only defines the symbol there, and in every model
-/// of the other sentences the symbol may be interpreted by such equations. Its right side and
-/// premise still count, a recursive application of the symbol among them, and so does every
-/// other axiom applying it, rewrites included.
+/// Nor is one whose value exempt sentences determine at every argument ([`determined_symbols`];
+/// NJONE-6, KCore's ruling B of 2026-12-05, replacing NJONE-4 (C)). The hazard of the bound is
+/// collapse: every application of a symbol that is no generator equals some generator's element,
+/// and a decided count does not say which. Where the symbol's own sentences already say which, at
+/// every argument, its applications add nothing the bound could collapse, wherever they stand.
+/// Every other symbol at `E` counts at every application, its own equations' left sides
+/// included.
+///
+/// The start of a run is not read here: a symbol at `E` applied only by the start is not found.
 fn no_junk_bound_sentences(
     errata_declarations: &errata::Declarations<'_>,
     loaded: &BackendDefinition,
@@ -4393,11 +4395,12 @@ fn no_junk_bound_sentences(
             Some((name.as_str(), hook, domain, element.argument_sorts))
         })
         .collect();
-    // The symbols an axiom of the theory applies, other than its own one-value sentence and the
-    // head of an equation defining it at free generators' terms (NJONE-4 (C)); rewrite axioms
-    // included. A simplification is a claim, no sentence of the theory: it equates nothing, so it
-    // applies nothing toward the bound (kk:t217-simp-ens, NJONE-5 (1)).
-    let free = free_generators(errata_declarations, modules, declarations);
+    // The symbols an axiom of the theory applies, other than its own one-value sentence; rewrite
+    // axioms included. A simplification is a claim, no sentence of the theory: it equates
+    // nothing, so it applies nothing toward the bound (kk:t217-simp-ens, NJONE-5 (1)). A symbol
+    // whose value exempt sentences determine at every argument is set apart below
+    // ([`determined_symbols`], NJONE-6 (B)).
+    let determined = determined_symbols(errata_declarations, modules, declarations);
     let applied: BTreeSet<&str> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -4415,10 +4418,11 @@ fn no_junk_bound_sentences(
         })
         .flat_map(|axiom| {
             let own = existence_head(axiom).map(|head| head.name.as_str());
-            counted_applications(axiom, &free)
+            applied_symbols(axiom)
                 .into_iter()
                 .filter(move |name| Some(*name) != own)
         })
+        .filter(|name| !determined.contains(name))
         .collect();
     let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
     let mut found = Vec::new();
@@ -4682,15 +4686,37 @@ fn side_head(side: &Pattern) -> Option<&str> {
     }
 }
 
-/// The symbols `axiom` counts as applying toward a no-junk bound ([`no_junk_bound_sentences`],
-/// NJONE-4 (C)): every application in it, except the head `f` of the left side of an equation
-/// `f(t1, .., tn) = R` (`\equals` at the top, or kompile's `\implies(P, \equals(f(X1, .., Xn),
-/// R))`, an ensures beside it in an `\and`) each of whose arguments is built only from free
-/// generators and element variables at every depth ([`free_built`]). In kompile's shape an
-/// argument `Xi` is the pattern of its membership `\in(Xi, Pi)` among the premise's conjuncts,
-/// each such pattern of it; an `Xi` with none is a variable. The premise, the arguments and the
-/// right side still count, so a recursive application of `f` in them counts `f`.
-fn counted_applications<'p>(axiom: &'p Pattern, free: &BTreeSet<&str>) -> BTreeSet<&'p str> {
+/// A symbol's defining equation as [`determined_symbols`] reads it: kompile's
+/// `\implies(P, \equals(f(X1, .., Xn), R))` (an ensures beside the `\equals` in an `\and`) or a
+/// bare `\equals(f(t1, .., tn), R)`.
+struct DefiningEquation<'p> {
+    /// The head `f` of the left side.
+    head: &'p Symbol,
+    /// Each argument as the equation reads it: in kompile's shape an argument variable `Xi` is
+    /// the pattern of its one membership `\in(Xi, Pi)` among the premise's conjuncts, and `Xi`
+    /// itself where it has none.
+    arguments: Vec<&'p Pattern>,
+    /// The right side, read up to its `\top` conjuncts ([`without_top`]).
+    right: &'p Pattern,
+    /// The argument variables `Xi` themselves, bound by the left side as its patterns' variables
+    /// are.
+    argument_variables: Vec<&'p Variable>,
+    /// Whether the premise and the ensures state nothing but memberships of argument variables and
+    /// `\top` (and, at an `owise{}()` equation, the negated other cases kompile writes): no
+    /// requires clause, no ensures.
+    unconditional: bool,
+    /// Whether the axiom carries `owise{}()`.
+    owise: bool,
+    /// Whether the axiom carries `priority{}(..)` without `owise{}()`.
+    prioritized: bool,
+}
+
+/// `axiom`, carrying `attributes`, read as a defining equation ([`DefiningEquation`]), where its
+/// left side is an application.
+fn defining_equation<'p>(
+    axiom: &'p Pattern,
+    attributes: &Attributes,
+) -> Option<DefiningEquation<'p>> {
     let (premise, equation) = match axiom {
         Pattern::Implies { left, right, .. } => (Some(left.as_ref()), right.as_ref()),
         other => (None, other),
@@ -4698,60 +4724,446 @@ fn counted_applications<'p>(axiom: &'p Pattern, free: &BTreeSet<&str>) -> BTreeS
     let (equals, ensures) = match equation {
         Pattern::And { arguments, .. } => match arguments.split_first() {
             Some((first @ Pattern::Equals { .. }, rest)) => (first, rest),
-            _ => return applied_symbols(axiom),
+            _ => return None,
         },
         other => (other, &[][..]),
     };
     let Pattern::Equals { left, right, .. } = equals else {
-        return applied_symbols(axiom);
+        return None;
     };
-    let Pattern::Application { arguments, .. } = left.as_ref() else {
-        return applied_symbols(axiom);
+    let Pattern::Application {
+        symbol: head,
+        arguments: written,
+    } = without_top(left)
+    else {
+        return None;
     };
-    // The premise's memberships of a variable, and the variables its other conjuncts (a requires
-    // clause among them) mention, other than `\top`.
+    let owise = has_attribute(attributes, "owise");
+    let mut unconditional = ensures
+        .iter()
+        .all(|conjunct| matches!(without_top(conjunct), Pattern::Top { .. }));
     let mut memberships: Vec<(&Variable, &Pattern)> = Vec::new();
-    let mut constrained: BTreeSet<Variable> = BTreeSet::new();
     if let Some(premise) = premise {
         let mut pending = vec![premise];
         while let Some(conjunct) = pending.pop() {
             match conjunct {
                 Pattern::And { arguments, .. } => pending.extend(arguments),
                 Pattern::Top { .. } => {}
-                Pattern::In { left, right, .. }
-                    if matches!(left.as_ref(), Pattern::Variable(_)) =>
-                {
-                    if let Pattern::Variable(variable) = left.as_ref() {
-                        memberships.push((variable, right));
-                    }
-                }
-                other => constrained.extend(other.free_variables()),
+                Pattern::In { left, right, .. } => match left.as_ref() {
+                    Pattern::Variable(variable) => memberships.push((variable, right)),
+                    _ => unconditional = false,
+                },
+                Pattern::Not { .. } if owise => {}
+                _ => unconditional = false,
             }
         }
     }
-    // An argument variable another conjunct constrains (`\equals(X0, h())`, say) is not read as
-    // a bare variable: the equation counts.
-    let defined = arguments.iter().all(|argument| match argument {
-        Pattern::Variable(variable) => {
-            variable.kind == VariableKind::Element
-                && !constrained.contains(variable)
-                && memberships
-                    .iter()
-                    .filter(|(member, _)| *member == variable)
-                    .all(|(_, pattern)| free_built(pattern, free))
+    let mut arguments = Vec::new();
+    let mut argument_variables = Vec::new();
+    for argument in written {
+        let Pattern::Variable(variable) = argument else {
+            arguments.push(argument);
+            continue;
+        };
+        argument_variables.push(variable);
+        let mut own = memberships
+            .iter()
+            .filter(|(member, _)| *member == variable)
+            .map(|(_, pattern)| *pattern);
+        match (own.next(), own.next()) {
+            (None, _) => arguments.push(argument),
+            (Some(pattern), None) => arguments.push(pattern),
+            (Some(_), Some(_)) => {
+                arguments.push(argument);
+                unconditional = false;
+            }
         }
-        other => free_built(other, free),
-    });
-    if !defined {
-        return applied_symbols(axiom);
     }
-    premise
+    // A membership of no argument variable constrains the equation as a requires would.
+    if memberships
+        .iter()
+        .any(|(member, _)| !argument_variables.contains(member))
+    {
+        unconditional = false;
+    }
+    Some(DefiningEquation {
+        head,
+        arguments,
+        right: without_top(right),
+        argument_variables,
+        unconditional,
+        owise,
+        prioritized: !owise && has_attribute(attributes, "priority"),
+    })
+}
+
+/// kompile's exact-domain sentence of a projection, `\ceil(p(Y)) = \exists V. \equals(Y, T)`
+/// (under `\implies(\top, ..)` or bare): `p`, `V` and `T`.
+fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> {
+    let body = match axiom {
+        Pattern::Implies { left, right, .. } if matches!(left.as_ref(), Pattern::Top { .. }) => {
+            right.as_ref()
+        }
+        other => other,
+    };
+    let Pattern::Equals { left, right, .. } = body else {
+        return None;
+    };
+    let Pattern::Ceil { argument, .. } = left.as_ref() else {
+        return None;
+    };
+    let Pattern::Application { symbol, arguments } = argument.as_ref() else {
+        return None;
+    };
+    let [Pattern::Variable(input)] = arguments.as_slice() else {
+        return None;
+    };
+    let Pattern::Exists { variable, body, .. } = right.as_ref() else {
+        return None;
+    };
+    let Pattern::Equals { left, right, .. } = body.as_ref() else {
+        return None;
+    };
+    match left.as_ref() {
+        Pattern::Variable(own) if own == input => Some((symbol, variable, right)),
+        _ => None,
+    }
+}
+
+/// The symbols that are no generator whose value at every argument the theory's exempt sentences
+/// determine (KCore's ruling B, NJONE-6, 2026-12-05): under a no-junk bound an application of one
+/// is the generator term those sentences give, so the bound collapses nothing through it
+/// ([`no_junk_bound_sentences`]). A symbol `p`, not hooked, is determined where:
+/// - (a) it is a projection: unary, with exactly one defining equation, the left inverse
+///   `\implies(\in(X0, T), p(X0) = V)` (no requires, no ensures, no `owise{}()`), `T` built from
+///   free generators and element variables ([`free_generators`], [`free_built`]) with `V` its one
+///   variable, of `p`'s result sort; and exactly one exact-domain sentence
+///   `\ceil(p(Y)) = \exists V. Y = T` with the same `V` and `T` ([`projection_domain`]). `p(t)`
+///   is `t`'s `V` where `t` is an instance of `T`, and empty elsewhere; or
+/// - (b) its defining equations are covered exempt equations, and no domain sentence of it
+///   stands: each equation's arguments are built from free generators and element variables,
+///   linear; its right side from generators that are no function, domain values and the
+///   variables its left side binds; no requires, no ensures, no `priority{}(..)` (an `owise{}()`
+///   equation is read as the remaining cases); no two equations of one priority whose left sides
+///   share an instance give different right sides; and the left sides cover every term of the
+///   argument sorts their no-junk sentences' generators build ([`covered`]). A symbol with no
+///   equation is not covered.
+///
+/// Outside those sentences and its own one-value sentence ([`existence_head`]), `p` stands only
+/// inside a rewrite axiom or inside an equation whose left side another symbol that is no
+/// generator heads, where it gives `p` no value. A simplification is a claim and is not read
+/// (kk:t217-simp-ens). Every sentence of another form that applies `p` leaves it not determined.
+fn determined_symbols<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> BTreeSet<&'m str> {
+    let generators = generators(errata_declarations, modules);
+    let free = free_generators(errata_declarations, modules, declarations);
+    // The generators a right side may hold: those declared no function.
+    let builders: BTreeSet<&str> = generators
+        .iter()
+        .copied()
+        .filter(|name| {
+            declarations
+                .get(name)
+                .is_some_and(|declared| !has_attribute(declared.attributes, "function"))
+        })
+        .collect();
+    let mut signatures: Vec<Vec<&Symbol>> = Vec::new();
+    let mut equations: BTreeMap<&str, Vec<DefiningEquation<'m>>> = BTreeMap::new();
+    let mut domains: BTreeMap<&str, Vec<(&Variable, &Pattern)>> = BTreeMap::new();
+    let mut unread: BTreeSet<&str> = BTreeSet::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if errata::matching_in(errata_declarations, sentence).is_some() {
+                continue;
+            }
+            if has_attribute(attributes, "constructor")
+                && let Some((_, heads)) = no_junk_heads(pattern)
+            {
+                signatures.push(heads);
+                continue;
+            }
+            if has_attribute(attributes, "simplification")
+                || matches!(pattern.as_ref(), Pattern::Rewrites { .. })
+            {
+                continue;
+            }
+            let applied = applied_symbols(pattern);
+            if let Some(own) = existence_head(pattern) {
+                unread.extend(applied.into_iter().filter(|name| *name != own.name));
+                continue;
+            }
+            if let Some((symbol, variable, shape)) = projection_domain(pattern) {
+                domains
+                    .entry(symbol.name.as_str())
+                    .or_default()
+                    .push((variable, shape));
+                unread.extend(
+                    applied_symbols(shape)
+                        .into_iter()
+                        .filter(|name| !generators.contains(name)),
+                );
+                continue;
+            }
+            let head = equation_sides(pattern)
+                .and_then(|(left, _)| side_head(left))
+                .filter(|head| !generators.contains(head));
+            let Some(head) = head else {
+                unread.extend(applied);
+                continue;
+            };
+            match defining_equation(pattern, attributes) {
+                Some(equation) if equation.head.name == head => {
+                    equations.entry(head).or_default().push(equation);
+                }
+                _ => {
+                    unread.insert(head);
+                }
+            }
+        }
+    }
+    let arity = |symbol: &Symbol| {
+        declarations
+            .get(symbol.name.as_str())
+            .map(|declared| declared.argument_sorts.len())
+    };
+    equations
         .into_iter()
-        .chain(arguments)
-        .chain([right.as_ref()])
-        .chain(ensures)
-        .flat_map(applied_symbols)
+        .filter(|(name, _)| {
+            !unread.contains(name)
+                && !generators.contains(name)
+                && declarations
+                    .get(name)
+                    .is_some_and(|declared| !declared.hooked && !declared.parametric)
+        })
+        .filter(|(name, defined)| {
+            let domain = domains.get(name).map_or(&[][..], Vec::as_slice);
+            if domain.is_empty() {
+                return covered_equations(defined, &free, &builders, &signatures, &arity);
+            }
+            let ([equation], [(bound, shape)]) = (defined.as_slice(), domain) else {
+                return false;
+            };
+            let ([argument], Pattern::Variable(value)) =
+                (equation.arguments.as_slice(), equation.right)
+            else {
+                return false;
+            };
+            equation.unconditional
+                && !equation.owise
+                && !equation.prioritized
+                && value == *bound
+                && *argument == *shape
+                && free_built(argument, &free)
+                && declarations
+                    .get(name)
+                    .is_some_and(|declared| value.sort == *declared.result_sort)
+                && argument.free_variables() == BTreeSet::from([value.clone()])
+        })
+        .map(|(name, _)| name)
         .collect()
+}
+
+/// Whether the defining equations `defined` of one symbol are covered exempt equations
+/// ([`determined_symbols`] (b)).
+fn covered_equations(
+    defined: &[DefiningEquation<'_>],
+    free: &BTreeSet<&str>,
+    builders: &BTreeSet<&str>,
+    signatures: &[Vec<&Symbol>],
+    arity: &dyn Fn(&Symbol) -> Option<usize>,
+) -> bool {
+    let exempt = defined.iter().all(|equation| {
+        // Linear: no variable stands twice among the arguments as read.
+        let mut bound: BTreeSet<Variable> = BTreeSet::new();
+        let mut linear = true;
+        for argument in &equation.arguments {
+            for variable in element_variables(argument) {
+                linear &= bound.insert(variable.clone());
+            }
+        }
+        bound.extend(
+            equation
+                .argument_variables
+                .iter()
+                .map(|variable| (*variable).clone()),
+        );
+        equation.unconditional
+            && !equation.prioritized
+            && linear
+            && equation
+                .arguments
+                .iter()
+                .all(|argument| free_built(argument, free))
+            && built_of(equation.right, builders, &bound)
+    });
+    if !exempt {
+        return false;
+    }
+    // No two equations of one priority whose left sides share an instance give different right
+    // sides: that would equate two generator terms through the symbol.
+    for (index, first) in defined.iter().enumerate() {
+        for second in &defined[index + 1..] {
+            if first.owise == second.owise
+                && first.right != second.right
+                && first
+                    .arguments
+                    .iter()
+                    .zip(&second.arguments)
+                    .all(|(one, other)| overlap(one, other))
+            {
+                return false;
+            }
+        }
+    }
+    let rows: Vec<Vec<Cell<'_>>> = defined
+        .iter()
+        .map(|equation| {
+            equation
+                .arguments
+                .iter()
+                .map(|pattern| Cell::of(pattern))
+                .collect()
+        })
+        .collect();
+    covered(rows, signatures, arity)
+}
+
+/// The element variables of `pattern`, each occurrence.
+fn element_variables(pattern: &Pattern) -> Vec<&Variable> {
+    match pattern {
+        Pattern::Variable(variable) => vec![variable],
+        Pattern::Application { arguments, .. } => {
+            arguments.iter().flat_map(element_variables).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Whether `pattern` is built from the generators `builders`, domain values and the variables
+/// `bound`.
+fn built_of(pattern: &Pattern, builders: &BTreeSet<&str>, bound: &BTreeSet<Variable>) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => bound.contains(variable),
+        Pattern::DomainValue { .. } => true,
+        Pattern::Application { symbol, arguments } => {
+            builders.contains(symbol.name.as_str())
+                && arguments
+                    .iter()
+                    .all(|argument| built_of(argument, builders, bound))
+        }
+        _ => false,
+    }
+}
+
+/// Whether two linear patterns of free generators and variables, with no variable in common,
+/// share an instance.
+fn overlap(one: &Pattern, other: &Pattern) -> bool {
+    match (one, other) {
+        (Pattern::Variable(_), _) | (_, Pattern::Variable(_)) => true,
+        (
+            Pattern::Application { symbol, arguments },
+            Pattern::Application {
+                symbol: own,
+                arguments: owns,
+            },
+        ) => {
+            symbol == own
+                && arguments.len() == owns.len()
+                && arguments
+                    .iter()
+                    .zip(owns)
+                    .all(|(one, other)| overlap(one, other))
+        }
+        _ => false,
+    }
+}
+
+/// A cell of a row of left sides ([`covered`]): any term, or a generator's application.
+#[derive(Clone, Copy)]
+enum Cell<'p> {
+    Any,
+    Built(&'p Symbol, &'p [Pattern]),
+}
+
+impl<'p> Cell<'p> {
+    fn of(pattern: &'p Pattern) -> Self {
+        match pattern {
+            Pattern::Application { symbol, arguments } => Self::Built(symbol, arguments),
+            _ => Self::Any,
+        }
+    }
+}
+
+/// Whether the rows `rows`, each a left side's arguments, cover every tuple of terms the
+/// generators build: at a column holding a generator's application, the no-junk sentence
+/// (`signatures`, the heads of each) that lists every head of the column gives the column's terms,
+/// each of which some row must cover; where none lists them, only the rows holding any term there
+/// cover it. Every element of a sort with such a sentence is one of its generators' (its no junk),
+/// so covering their terms covers the sort.
+fn covered(
+    rows: Vec<Vec<Cell<'_>>>,
+    signatures: &[Vec<&Symbol>],
+    arity: &dyn Fn(&Symbol) -> Option<usize>,
+) -> bool {
+    let Some(first) = rows.first() else {
+        return false;
+    };
+    if first.is_empty() {
+        return true;
+    }
+    let heads: Vec<&Symbol> = rows
+        .iter()
+        .filter_map(|row| match row[0] {
+            Cell::Built(symbol, _) => Some(symbol),
+            Cell::Any => None,
+        })
+        .collect();
+    let signature = (!heads.is_empty())
+        .then(|| {
+            signatures
+                .iter()
+                .find(|listed| heads.iter().all(|head| listed.contains(head)))
+        })
+        .flatten();
+    let Some(signature) = signature else {
+        let rest: Vec<Vec<Cell<'_>>> = rows
+            .iter()
+            .filter(|row| matches!(row[0], Cell::Any))
+            .map(|row| row[1..].to_vec())
+            .collect();
+        return covered(rest, signatures, arity);
+    };
+    signature.iter().all(|generator| {
+        let Some(width) = arity(generator) else {
+            return false;
+        };
+        let specialized: Vec<Vec<Cell<'_>>> = rows
+            .iter()
+            .filter_map(|row| {
+                let mut cells: Vec<Cell<'_>> = match row[0] {
+                    Cell::Any => vec![Cell::Any; width],
+                    Cell::Built(symbol, arguments) if symbol == *generator => {
+                        arguments.iter().map(Cell::of).collect()
+                    }
+                    Cell::Built(..) => return None,
+                };
+                cells.extend_from_slice(&row[1..]);
+                Some(cells)
+            })
+            .collect();
+        covered(specialized, signatures, arity)
+    })
 }
 
 /// Whether `pattern` is built only from free generators' applications and element variables at
