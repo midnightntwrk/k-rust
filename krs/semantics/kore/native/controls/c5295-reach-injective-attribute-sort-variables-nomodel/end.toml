@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c5295-reach-injective-attribute-sort-variables-nomodel
+# (README.md, "Controls"; REACH's probe of the overload clean test's reach through a symbol carrying
+# injective{}()): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5295-REACH-INJECTIVE-ATTRIBUTE-SORT-VARIABLES-NOMODEL"
+argument = '''
+The text: native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel's, with the
+constructor c2 and its written one way replaced by h, a symbol from Exp into a sort T that carries
+injective{}() and no other attribute (no constructor{}(), no function{}()), its one-value sentence
+written, no one-way sentence of h written, h heading no equation. The rest as c5232's: the two-member
+family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under
+meets; the constant one of Int; one-value sentences of one, g and p written; the sentence X:T = Y:T;
+the harness top and fin with their apart and one-way sentences written; the rewrite axiom r:
+top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())). Every position of the sentence is at T.
+Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03), so T is one element,
+and h's one-value sentence makes h(y) that element at every element y of Exp. Under
+kk:t493-injective-attribute-alone's reading injectivity-unless-equated (registry row
+injective-attribute-meaning; h heads the left side of no equation) h is one way: h(y) and h(z) meet
+only in h(\and(y, z)), so y = z, and Exp is one element; p(i) is then inj{Int,Exp}(one())'s element for
+any element i of Int. Under kk:t407-overload-uncovered's overload-equal (policy meet-closed-family,
+registry row overload-uncovered-arguments, {g, p} closed under meets) p(x) shares no element with
+inj{Int,Exp}(v) at every x and v: no model. Under t493's other reading nothing states h one way, Exp
+may have many elements (the model Int = {1}, Exp the terms over inj(1), p(1), g, T = {k}, h constant k,
+Top free over Exp with fin), and under overload-equal r does not apply: the start's finals. Under
+overload-equal-covered-only p(i) may or may not be the start's integer: open. So the strict end is
+open on both entries. The default end: the one route to no model needs both picks, overload-equal and
+injectivity-unless-equated, and no route needs a subset of them (T one element and h constant are
+written; without h one way nothing carries T's collapse to Exp; without overload-equal nothing parts
+p(i) from the injection), so its ids are both entries. No other entry separates two elements of Exp
+here (c5232's argument: g and p are members, outside kk:t401-inj-ctor-distinct's scope; one injection
+into Exp; no other constructor at Exp), and h is no constructor, so kk:t396 says nothing of it.
+'''
+
+[[end]]
+open = ["kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
+defaults = { overload-uncovered-arguments = "overload-equal", injective-attribute-meaning = "injectivity-unless-equated" }
