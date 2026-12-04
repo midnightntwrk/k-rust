@@ -7754,6 +7754,9 @@ module KORE-NATIVE
   //     is Y it is the cycle's top), so it splits there too: native/controls/c5366 (c5364's text
   //     with M beside A above a symbol-less D, the start check(Y, c(inj{A,B}(Y)))) has no solution
   //     in any model, and its end is the conditioned list, sound, whose condition no model meets.
+  //   - Not tested: B = SortK{}, where t831 (1) states nothing (its [ruling] (1) asks S not K), so
+  //     a selected constructor of A' beside A is not parted from inj{A,SortK{}}(w) by it; no rule
+  //     here asks B not K (an open point, not probed).
   //   - Not tested: a member of A' that cycOvlFree reads (cycCtorsSelected's third disjunct).
   //     t407's overload-equal parts it from the injections into A', which at a mid sort suffices
   //     (inj{A,B}(w) is an injected element of M there) but beside A says nothing of inj{A,B}(w),
