@@ -4370,3 +4370,123 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
         other => panic!("{other:?}"),
     }
 }
+
+/// The native controls c4955, c4956 and c4958: a meet-closed overload family {g, p} that is not
+/// clean, a written sentence other than the family's overload axiom equating a member's terms
+/// with another term (c4955: `g(Y) = c()` at the general member; c4956: `d() = p(one())` beside
+/// `d() = c()`, the member on a right side only; c4958: `p(Y) = g(inj{Key,Exp}(key()))`, at an
+/// argument of g no overload covers). Each end.toml argues that in every model of the written
+/// text the rule `top(p(X)) => fin` applies to the start, so the start is no final in any
+/// reading: under kk:t407-overload-uncovered's `overload-equal` the text has no model, under
+/// `overload-equal-covered-only` the end is `fin`. kk:t407's statement of a member apart from
+/// another term is a reading only of a family no other sentence reaches; a separation of `p`
+/// from the start's subterm on that row alone answers the start as a final, a value no reading
+/// gives. The strict end is open on kk:t407-overload-uncovered; the default end is no model.
+///
+/// The controls write the extra equations bare (`\equals(l, r)`) and headed by constructors,
+/// forms the load refuses (KK-KRUST-L3-AXIOM). Here each is written in kompile's shape,
+/// `\implies(\and(\top, \and(\in(X0, Y), \top)), \equals(l(X0), \and(r, \top)))`, which holds at
+/// exactly the valuations the bare one does, and the members `g`, `p` (and c4956's `d`) are
+/// declared `anywhere{}(), functional{}()` instead of `constructor{}(), functional{}()`: the
+/// family is still ruled (no `function{}()` production), each application still one element,
+/// and the arguments above do not read `constructor{}()` of a member.
+#[test]
+fn an_unclean_overload_family_never_answers_its_start_as_final() {
+    // Each equation `(arguments, left, right)`: `arguments` the `\in` conjunct binding the left
+    // side's argument variable (`\top` for none).
+    let text = |extra_symbols: &str, equations: &[(&str, &str, &str)]| {
+        let equations = equations
+            .iter()
+            .map(|(arguments, left, right)| {
+                format!(
+                    "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}({arguments}, \\top{{R}}())), \\equals{{SortExp{{}}, R}}({left}, \\and{{SortExp{{}}}}({right}, \\top{{SortExp{{}}}}()))) [anywhere{{}}()]\n"
+                )
+            })
+            .collect::<String>();
+        format!(
+            r#"[]
+module M
+  sort SortInt{{}} []
+  sort SortKey{{}} []
+  sort SortExp{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}(), injective{{}}()]
+  symbol one{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol key{{}}() : SortKey{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+{extra_symbols}  symbol g{{}}(SortExp{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}()]
+  symbol p{{}}(SortInt{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(F:SortInt{{}}))) [subsort{{SortInt{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortKey{{}}, SortExp{{}}}}(F:SortKey{{}}))) [subsort{{SortKey{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(Val:SortInt{{}}, \equals{{SortInt{{}}, R}}(Val:SortInt{{}}, one{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortKey{{}}, \equals{{SortKey{{}}, R}}(Val:SortKey{{}}, key{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, c{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, done{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, g{{}}(K0:SortExp{{}}))) [functional{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, p{{}}(K0:SortInt{{}}))) [functional{{}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(g{{}}(inj{{SortInt{{}}, SortExp{{}}}}(X:SortInt{{}})), p{{}}(X:SortInt{{}})) [symbol-overload{{}}(g{{}}(), p{{}}())]
+{equations}  sort SortTop{{}} []
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  symbol fin{{}}() : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \not{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), fin{{}}())) [constructor{{}}()]
+  axiom{{}} \implies{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), top{{}}(Y0:SortExp{{}})), top{{}}(\and{{SortExp{{}}}}(X0:SortExp{{}}, Y0:SortExp{{}}))) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(p{{}}(X:SortInt{{}})), fin{{}}()) []
+endmodule []
+"#
+        )
+    };
+    const D: &str = "  symbol d{}() : SortExp{} [anywhere{}(), functional{}()]\n  axiom{R} \\exists{R}(Val:SortExp{}, \\equals{SortExp{}, R}(Val:SortExp{}, d{}())) []\n";
+    const KEY_G: &str = "top{}(g{}(inj{SortKey{}, SortExp{}}(key{}())))";
+    let mut wrong = Vec::new();
+    for (case, definition, start) in [
+        (
+            "c4955",
+            text(
+                "",
+                &[(
+                    r"\in{SortExp{}, R}(X0:SortExp{}, Y:SortExp{})",
+                    "g{}(X0:SortExp{})",
+                    "c{}()",
+                )],
+            ),
+            "top{}(c{}())",
+        ),
+        (
+            "c4956",
+            text(
+                D,
+                &[
+                    (r"\top{R}()", "d{}()", "p{}(one{}())"),
+                    (r"\top{R}()", "d{}()", "c{}()"),
+                ],
+            ),
+            "top{}(c{}())",
+        ),
+        (
+            "c4958",
+            text(
+                "",
+                &[(
+                    r"\in{SortInt{}, R}(X0:SortInt{}, Y:SortInt{})",
+                    "p{}(X0:SortInt{})",
+                    "g{}(inj{SortKey{}, SortExp{}}(key{}()))",
+                )],
+            ),
+            KEY_G,
+        ),
+    ] {
+        let start_printed = compact(start);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&definition, "M", start, BUDGET, mode).unwrap();
+            if let DirectAnswer::Finals(finals) = &record.answer
+                && printed(finals).contains(&start_printed)
+            {
+                wrong.push(format!(
+                    "{case} {mode:?}: the start answered as a final, reading {:?}",
+                    record.readings
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
