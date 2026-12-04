@@ -21987,8 +21987,15 @@ endmodule
 /// (`whole_text`, form existence-no-value). The contrasts differ only in the cause: a divisor of
 /// `1`, and the `ensures` implied by a `requires`, give every instance a value, and each
 /// program prints its final state.
+///
+/// The entries (KCore's NOMODELSET rulings of 2026-12-04): the written existence sentence against
+/// the no value is kk:t836-written-facts-no-denotation (c) in both; kk:t190-eq-ens-total is
+/// named beside it only where the no value is the equation's `ensures` (`ens`), not an undefined
+/// term its result reaches (`divz`, `X /Int 0`). Before, both named t190 alone.
 #[test]
 fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value() {
+    const T190: &str = "no model (kk:t190-eq-ens-total)";
+    const T836: &str = "no model (kk:t836-written-facts-no-denotation)";
     let (root, _) = fixture();
     let triple = |output: Output| {
         (
@@ -21997,13 +22004,14 @@ fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_applic
             String::from_utf8(output.stderr).unwrap(),
         )
     };
-    for (name, text, module, (cause, contrast), programs) in [
+    for (name, text, module, (cause, contrast), programs, by_ensures) in [
         (
             "divz",
             NO_VALUE_ANYWHERE,
             "DIVZ",
             (("DIVISOR", "0"), ("DIVISOR", "1")),
             &["wrap(5)", "0", "mk(1)"][..],
+            false,
         ),
         (
             "ens",
@@ -22011,19 +22019,27 @@ fn krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_applic
             "ENS",
             (("GUARD", ""), ("GUARD", "requires X >Int 0")),
             &["g(5)", "0", "h(1)"][..],
+            true,
         ),
     ] {
         let false_text = text.replace(cause.0, cause.1);
         let compiled = compiled_for_execution(&root, name, &false_text, module, module);
         for program in programs {
+            let output = triple(bounded_krun(&compiled, "Exp", program, &[]));
             assert_no_model(
-                &triple(bounded_krun(&compiled, "Exp", program, &[])),
+                &output,
                 &[
                     "the text states a sentence of its own that is false of every model",
                     "(existence-no-value), false ",
-                    "no model (kk:t190-eq-ens-total)",
+                    T836,
                 ],
                 &format!("{name}: {program}"),
+            );
+            assert_eq!(
+                output.2.contains(T190),
+                by_ensures,
+                "{name}: {program}: {}",
+                output.2
             );
         }
         let true_text = text.replace(contrast.0, contrast.1);
@@ -22120,7 +22136,9 @@ fn krun_refuses_where_a_hooked_assoc_sentence_is_undecided() {
 /// reaches is reached in no model) and exits with `NO_MODEL_EXIT`, naming the symbol, the
 /// equation and the application. `go(5)` never applies `tdiv-eq` at `0`, yet the text has no
 /// model all the same, since every model has `tDiv(0)` (kk:t190-eq-ens-total (3)): the load
-/// decides it from the text (form existence-no-value) and the answer is no model there too.
+/// decides it from the text (form existence-no-value) and the answer is no model there too, by
+/// kk:t836-written-facts-no-denotation (c), the written existence sentence against the undefined
+/// `10 /Int 0` (no `ensures`, so not by t190, which it named before).
 /// Moved (lane NMWHOLE, 2026-12-03): `go(5)` printed `yes`, a final of a text with no model.
 /// [`krun_answers_no_model_off_the_path_where_an_equation_gives_an_existing_application_no_value`]
 /// holds the contrast that prints its finals.
@@ -22151,7 +22169,7 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
             &[
                 "the text states a sentence of its own that is false of every model",
                 "(existence-no-value), false ",
-                "no model (kk:t190-eq-ens-total)",
+                "no model (kk:t836-written-facts-no-denotation)",
             ],
             &format!("go(5), search {search}"),
         );
@@ -34325,7 +34343,7 @@ fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
 }
 
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
-/// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
+/// (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
 /// search, answers no model, naming the sentence and its entry, whatever the run applies. One
 /// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
@@ -34351,7 +34369,7 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                "kk:t192-sort-no-constructor",
+                "kk:t836-written-facts-no-denotation",
                 "(nojunk-apart), false ",
             ),
             (
@@ -34389,7 +34407,7 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
 /// record of the same text lists none. c641's written overload equality beside the written
 /// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), c3573's
-/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor), and c4831's
+/// no-junk sentence beside symbols written apart (kk:t836-written-facts-no-denotation (3)), and c4831's
 /// owise tie at apart values no run applies (kk:t836's clause (a), kk:t210-eq-several-owise),
 /// whose run alone took the default of constructor-term-value-count. The cause:
 /// c4930's run, whose answer is its finals, reports the readings it took.
