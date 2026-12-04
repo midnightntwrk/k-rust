@@ -1385,6 +1385,8 @@ ovlattr-cycle-member-unread = ["defaults"]
 topsidefix-whole-side-unread = ["ml-meaning"]
 # TOPSIDEFIX-2 (kore.k section 3b, rule [t407-overload-equal-clean-application-side]): an application side (a constructor's, an injection's, a function's) read by its head's symbols alone, as if a head that is no member kept the side member-free.
 topsidefix2-application-side-unread = ["ml-meaning"]
+# TOPSIDEFIX-3 (kore.k section 3b, rule [t407-overload-equal-clean-side-positions]): exemption (1) read at a side's operand sort alone, as if a side whose operand no member reaches held no member's term through its positions.
+topsidefix3-operand-sort-only = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
 wholeinj-a-partners-dropped = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).

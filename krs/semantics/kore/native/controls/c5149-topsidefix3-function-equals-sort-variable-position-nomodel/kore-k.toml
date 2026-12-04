@@ -1,0 +1,61 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5149-topsidefix3-function-equals-sort-variable-position-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel's, with
+#   c2 a symbol of one sort parameter, c2{S}(S) : T, with no attribute (no constructor, no one-value
+#   sentence), its one way written at Exp alone (\implies(\and(c2{Exp}(X0), c2{Exp}(Y0)), c2{Exp}(\and(X0,
+#   Y0)))), h a function constant of T with its one-value sentence, and the one sentence written
+#   axiom{R, R2} \equals{T, R2}(h(), c2{R}(Y:R)). The rest: the two-member family g at Exp, p at Int with the
+#   overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; the constant one of Int;
+#   one-value sentences of one, g and p written; the harness top and fin; the rewrite axiom r: top(p(X:Int))
+#   => fin. The start is top(inj{Int,Exp}(one())). The sentence's operands are at T, which no member's result
+#   sort reaches; its position Y is at the sentence's sort variable R; no member is written in it; the run
+#   applies neither h nor c2.
+#   The written text alone. Every written axiom holds at every valuation and, an axiom with sort variables,
+#   at every instance of them (k-rust-a8's ruling 3 of 2026-12-03; kore-syntax.md's sort-parametric axioms).
+#   h() is one element k by its one-value sentence, so the sentence at R = Exp (an \equals, true exactly
+#   where its two sides denote one set) makes c2{Exp}(y) the set {k} at every element y of Exp. Take two
+#   elements y, z of Exp: c2{Exp}(y) and c2{Exp}(z) are both {k}, so they meet, and by the written one way
+#   at Exp k is in c2{Exp}(\and(y, z)); were y and z different, \and(y, z) would be empty and an application
+#   is empty where an argument is (introduction-to-matching-logic.tex's propagation), so y = z. So Exp is one
+#   element, and p(i) and inj{Int,Exp}(one()) are one element, i any element of Int. So in every model of
+#   the written text r applies to the start at X = i, its successor fin is final (kk:t06-final-configuration),
+#   and the start is no final. At every other instance of R the sentence makes c2{R} constant k, which no
+#   written sentence contradicts: c2 has no one way but at Exp and no constructor attribute, so kk:t396
+#   reads nothing of it. The written text has models: Int = {1}, Exp = {e} with inj{Int,Exp}(1) = e,
+#   g(e) = e, p(1) = e, T = {k} with c2{S}(x) = k at every sort S and element x, h = k, Top free over Exp
+#   with fin; the overload axiom holds, the sentence holds at every R, c2's one way at Exp holds (one
+#   argument), and every other written sentence holds.
+#   The point. The sentence's operand sort T is reached by no member, but its position Y is at the sort
+#   variable R, which ranges over every sort, Exp among them: at R = Exp the sentence speaks of every
+#   element of Exp, the members' terms among them, and with the one way it makes p(i) every other element
+#   of Exp. p is the least member, so no overload more specific than p covers any of its arguments, and
+#   Int is below Exp while Exp is not below Int. Under kk:t407-overload-uncovered's reading overload-equal
+#   p(x) shares no element with inj{Int,Exp}(v) at every x and v, while the written text makes p(i)
+#   inj{Int,Exp}(one())'s element: under that reading the text has no model. Under
+#   overload-equal-covered-only nothing is stated of p against the injection, every model is one of the
+#   written text's, and the end is the finals fin. The policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the strict end
+#   is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other entry
+#   separates two elements of Exp here: g and p are members (kk:t396's members left out, and named by
+#   symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), the one injection
+#   into Exp is into it from one sort, and no constructor outside the family is declared at Exp. In no
+#   reading is top(inj{Int,Exp}(one())) the end: under every pick it is either fin or no model.
+#   Why a sort variable (k-rust-a8's ruling of 2026-12-04, item 2): a position at a sort variable ranges
+#   over every sort, the members' result sorts among them, so exemption (1) never exempts it; the operand
+#   sort T is reached by no member, so only the position Y at R carries the members' terms.
+#   What kore.k reaches since TOPSIDEFIX-3: the position Y is at a sort variable, recorded as reaching
+#   every member (rule [t407-overload-equal-clean-sort-variable]), so the side counts, the family is not
+#   clean and, closed, the injection pair is the ticket KK-OVL-UNCOVERED.
+
+[inputs]
+DEF = { "$file" = "c5149-topsidefix3-function-equals-sort-variable-position-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5149-TOPSIDEFIX3-FUNCTION-EQUALS-SORT-VARIABLE-POSITION-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
