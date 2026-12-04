@@ -2160,12 +2160,12 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading no-confusion is taken
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finNoBaseDecl(At, Sy, Sy:Map [ C ] orDefault C)'''
-  replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, Fu, At, Sy, C:KoreSymbolId) => finNoBaseDecl(Fu, At, Sy, Sy:Map [ C ] orDefault C)'''
+  replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t710-generated-no-base-family]: finFamNoBase(facts(Fu, _, _, At, Sy))
-    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)'''
+    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(Fu, At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)'''
   replace = '''rule [t710-generated-no-base-family]: finFamNoBase(_) => false'''
 
 [[mutation]]
@@ -2227,6 +2227,55 @@ misunderstanding = "kk:t710-ctor-terms-finite's acyclicity at a constructor c of
                         orBool cycOvlFree(facts(Fu, Di, In, At, Sy), G, S))'''
   replace = '''  rule [t710-member-generator-apart]: cycMemberOpen(_:Facts, _:KoreSymbolId, _:KoreSort)
     => false'''
+
+# CYCINJ (2026-12-05): rule [t710-injections-parted] (kore.k section 4, cycFam's guard) gives true.
+[[mutation]]
+id = "cycinj-ctor-injections-unparted"
+misunderstanding = "kk:t710-ctor-terms-finite's acyclicity is read at a constructor c of a sort S with a sort below it as if c's terms were apart from every injected element inj{A,S}(v) whatever the text states (kore.k before CYCINJ, PROBEC's finding). Against kk:t396-ctor-attribute-alone (14), whose generator set at S holds the injections along the written subsort relation, and t710's reason (1): a least y with y = c(.., y, ..) is the value of a finite term whose head is c or another generator, and only a stated fact apart from c excludes the latter. kk:t401-inj-ctor-distinct (1) states it only for a constructor its scope test selects and only where the text declares one sortInjection{}() symbol (kk:t841-several-sort-injections [ruling] (4)). The edit makes rule [t710-injections-parted] give true, so cycFam reads c free of the injections as before. Expected killers by value: native/controls/c5320-probec-cycle-several-inj-unstated-conditioned (two sortInjection{}() symbols) and c5321-probec-cycle-anywhere-ctor-inj-conditioned (s carrying anywhere{}(), outside t401's scope), start check(Y, s(Y)) under r1 check(X, X) => found of priority 40 and r2 check(X, Z) => other: under the edit the cycle reader decides y = s(y) has no solution and the run ends {other} against the end's conditioned list (a model with s(inj(a)) = inj(a) keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t710-injections-parted]: cycInjParted(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort)
+    => notBool sortHasBelow(S) in Fu
+       orBool (t401Selected(Sy, At, Fu, F, S) andBool notBool subBelow(S, S) in Fu andBool cycOneInj(injSymIn(At, symIds(At))))
+       orBool cycOvlFree(facts(Fu, Di, In, At, Sy), F, S)'''
+  replace = '''  rule [t710-injections-parted]: cycInjParted(_:Facts, _:KoreSymbolId, _:KoreSort)
+    => true'''
+
+# CYCINJ (2026-12-05): rule [t711-injection-parted] (kore.k section 4, cycInj's guard) gives true.
+[[mutation]]
+id = "cycinj-inj-target-unparted"
+misunderstanding = "kk:t711-ctor-cycle-through-inj's injection-inclusion is read at an injection inj{A,B} on a cycle's path as if the injected element inj{A,B}(w) had no term headed by another generator of B whatever the text states (kore.k before CYCINJ). Against kk:t396-ctor-attribute-alone (14), whose generator set at B holds B's constructor{}() symbols beside the injections, and t710's reason (1): the least-term argument needs the path's element at B to be the value of a term headed by the injection, and only a stated fact excludes another generator's term there; kk:t401-inj-ctor-distinct (1) states it only for a constructor its scope test selects, with one sortInjection{}() symbol. The edit makes rule [t711-injection-parted] give true, so cycInj reads the injection as before. Expected killer by value: native/controls/c5363-cycinj-inj-target-anywhere-ctor-conditioned (c2091's text with a constant b of B carrying anywhere{}(), the start check(Y, c(inj(Y)))): under the edit the cycle reader decides y = c(inj(y)) has no solution and the run ends {other} against the end's conditioned list (a model with b = inj(e) and c(inj(e)) = e, e = c(b()) a finite term, keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t711-injection-parted]: cycInjFree(facts(Fu, Di, In, At, Sy), B:KoreSort)
+    => cycOneInj(injSymIn(At, symIds(At))) andBool notBool subBelow(B, B) in Fu
+       andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), B, symIds(At))'''
+  replace = '''  rule [t711-injection-parted]: cycInjFree(_:Facts, _:KoreSort)
+    => true'''
+
+# CYCINJ (2026-12-05, KCore's ruling on PROBEC's note (a)): rule [t396-domain-values-generators] reads the hook alone.
+[[mutation]]
+id = "cycinj-token-dv-uncounted"
+misunderstanding = "kk:t396-ctor-attribute-alone (14)'s generator set is keyed on a sort hook alone, so a sort declared with hasDomainValues{}() and no hook is read as having no domain values among its generators, and the cycle reader refutes y = c(.., y, ..) there (kore.k before CYCINJ). Against KCore's ruling of 2026-12-05 on PROBEC's note (a): the set is keyed on the sort having domain values (hasDomainValues{}() or a sort hook); a \\dv is a finite term (a leaf) under every reading of kk:t440-hookless-token-dv, and nothing makes a constructor's terms apart from the domain values (t396 (13)'s point holds at a hookless token sort). The edit makes rule [t396-domain-values-generators] read hook{}() alone. Expected killers by value: native/controls/c5360-cycinj-cycle-token-sort-conditioned (c2094's text at a sort with hasDomainValues{}() and no hook) and c5361-cycinj-token-sort-one-ctor-conditioned (c2252's), start check(Y, s(Y)): under the edit the cycle reader decides y = s(y) has no solution and the run ends {other} against the end's conditioned list (s the identity at the domain values keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t396-domain-values-generators]: cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts))
+    => notBool (symHasNamed(At, N, #token("hook", "KoreId")) orBool symHasNamed(At, N, #token("hasDomainValues", "KoreId")))'''
+  replace = '''  rule [t396-domain-values-generators]: cycUnhooked(At, `kore'Sort'App`(N:KoreId, _:KoreSorts))
+    => notBool symHasNamed(At, N, #token("hook", "KoreId"))'''
+
+# CYCMID (2026-12-05, from CYCINJ's finding): rule [t711-mid-sorts-parted] (kore.k section 4, cycInj's guard at the sorts between A and B) gives true.
+[[mutation]]
+id = "cycmid-mid-sorts-unparted"
+misunderstanding = "kk:t711-ctor-cycle-through-inj's injection-inclusion is read at an injection inj{A,B} on a cycle's path as if only the generators of the target B could meet the injected element inj{A,B}(w), whatever lies between A and B (kore.k at CYCINJ). Against kk:t396-ctor-attribute-alone (14), whose generator set at B holds inj{M,B} for each sort M with M < B, and the triangle at A < M < B (kk:t399-inj-coherence-convention): inj{A,B}(w) is inj{M,B}(inj{A,M}(w)), so the least-term argument of kk:t710-ctor-terms-finite's reason (1) needs inj{A,M}(w) to have no term headed by another generator of M, which only a stated fact gives (kk:t401-inj-ctor-distinct (1) at a constructor its scope test selects at M, with one sortInjection{}() symbol). The edit makes rule [t711-mid-sorts-parted] give true, so cycInj reads the injection with B's generators alone. Expected killer by value: native/controls/c5364-cycmid-mid-sort-anywhere-ctor-conditioned (c2091's text with A < M < B and a constant d of M carrying anywhere{}(), the start check(Y, c(inj{A,B}(Y)))): under the edit the cycle reader decides y = c(inj(y)) has no solution and the run ends {other} against the end's conditioned list (a model with d = inj{A,M}(e) and c(inj{A,B}(e)) = e, e = c(inj{M,B}(d())) a finite term, keeps every written sentence, the no junk and generated)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
+    => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
+       andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
+       andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), M, symIds(At))'''
+  replace = '''  rule [t711-mid-sorts-parted]: cycMidAt(_:Facts, _:KoreSort)
+    => true'''
 
 # OVLATTR (a8's option (A), 2026-12-04): rule [t407-overload-equal-cycle-member] (kore.k section 4b, cycOvlFree) gives false.
 [[mutation]]
@@ -7106,12 +7155,12 @@ misunderstanding = "kk:t710-ctor-terms-finite's reading one-step is taken: being
   replace = '''rule [t710-generated-acyclic]: cycAt(true, _, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finNoBaseDecl(At, Sy, Sy:Map [ C ] orDefault C)'''
-  replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _) => false'''
+  find = '''rule [t710-generated-no-base]: finNoBaseAt(true, Fu, At, Sy, C:KoreSymbolId) => finNoBaseDecl(Fu, At, Sy, Sy:Map [ C ] orDefault C)'''
+  replace = '''rule [t710-generated-no-base]: finNoBaseAt(true, _, _, _, _) => false'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t710-generated-no-base-family]: finFamNoBase(facts(Fu, _, _, At, Sy))
-    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)'''
+    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(Fu, At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)'''
   replace = '''rule [t710-generated-no-base-family]: finFamNoBase(_) => false'''
 
 [[mutation]]
@@ -7120,8 +7169,16 @@ misunderstanding = "kk:t710-ctor-terms-finite's decided default generated (param
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t710-generated-no-base-family]: finFamNoBase(facts(Fu, _, _, At, Sy))
-    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)'''
+    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(Fu, At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)'''
   replace = '''rule [t710-generated-no-base-family]: finFamNoBase(_) => false'''
+
+[[mutation]]
+id = "t396-nojunk-member-generator-dropped"
+misunderstanding = "kk:t396-ctor-attribute-alone's no junk (constructors-for-sort and the default constructors-unless-equated) is taken to count only the symbols that carry constructor{}() among a sort's generators, so a member of an overload family that carries no constructor{}() builds no element of its sort. Against t396 [ruling.kore] (4) (\"The no junk, where a reading states it, still counts members among the sort's generators\") and reason (14): a member is a symbol named by the arguments of a symbol-overload{}() attribute, whether or not it carries the attribute, and a ground member's term is a finite term at its sort, so kk:t710-ctor-terms-finite's no-base argument (rules t710-generated-no-base and t710-generated-no-base-family) does not reach that sort, and the free terms over the generators are a model under every reading. The edit makes the labelled rule t396-nojunk-member-generator (kore.k section 3, finGen, NOBASE) read constructor{}() alone, as before NOBASE, for finAllTake and finFamPass alike. native/controls/c5323-probec3-no-base-member-ground-value kills it: S's one constructor s(S) beside two valued ground members g and m carrying no constructor{}(), the start go, end {go} under every reading; taken, both no-base readers find no finite term at S and the run answers nomodel(kk:t710-ctor-terms-finite). c5324-probec3-no-base-family-member-ground-value reads the family form. RESULT, NOBASE (2026-12-05): killed. kink-flow 0e2b4add35 run --only t396-nojunk-member-generator-dropped --full --program c5323 at kdnobase 075434d18f (kore.k as at 84fa17f931): killed (answer projection) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))'''
+  replace = '''    => symHas(At, D, #token("constructor", "KoreId")) orBool (false andBool overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))'''
 
 [[mutation]]
 id = "t711-injection-leaf-taken"
@@ -9004,7 +9061,7 @@ misunderstanding = "WTONTO: the rule t401-nojunk-inj-apart-term is removed: a wr
 
 [[mutation]]
 id = "t400-nojunk-inj-apart-unvalued-dropped"
-misunderstanding = "C5101: the rule t400-nojunk-inj-apart-unvalued is removed: a written no-junk sentence of injections only, beside a symbol c of its sort with NO written one-value sentence that kk:t400-ctor-functional [ruling.kore] (3)'s reader's test and t401's scope test select at each injection's pair, the text declaring one sortInjection{}() symbol, is not read as leaving the text no model, as if c's term could be empty. By meaning every reading of t400 states that c's term has an element (one-value's \\exists Val. Val = c(), at-least-one's \\ceil(c()); [ruling.kore] (4), reason (2) shared), the no-junk sentence puts that element in an injection's image, and kk:t401-inj-ctor-distinct's convention sentence ([ruling.kore] (6), settled; (7)) puts it in none: no model, named by t401 and t400 (KCore's ruling of 2026-12-04; t400's fact is an ingredient no named clause admits, shared by every reading, so named and recorded as no default). Removed, the whole-text count's wtOnto (rule wt-nojunk-count-onto) lets c through vacuously, no sentence of the gate's List applying c. Expected killer native/controls/c5101-probe2-onto-c-unvalued: under the rule nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct); removed, done({done}) (b0ab72e3d3's answer), a value where the end is no model. c5102 (c with functional{}()) and c5103 (with total{}()) tell it too. The pair once (C5101, kink-flow 0e2b4add35 run --only t400-nojunk-inj-apart-unvalued-dropped --full --program c5101, kdc5101 7171e86f7f merged with main 637044a835, KRUST_GATE_Z3=system, nice 19): killed 1, survived 0. T400UNNAME (2026-12-05, k-rust-a8's ruling with KCore's naming line by role): t400 supplies only c's element, a value count, so the ends of c5101-c5103 now record it (strict open on t400, default one-value) and name {t401, t836}; the rule still names t400 and t401 (FLOW.toml waivers, ticket KK-NOMODEL-VALUE-COUNT-NAMED). NAMEPREC (2026-12-05): the check's ids are now t401's and, at a closed no-junk sentence, t836's, the end's; t400 is no longer named (mutant nameprec-value-count-named restores that naming). The kill, a value against a no model, is unchanged."
+misunderstanding = "C5101: the rule t400-nojunk-inj-apart-unvalued is removed: a written no-junk sentence of injections only, beside a symbol c of its sort with NO written one-value sentence that kk:t400-ctor-functional [ruling.kore] (3)'s reader's test and t401's scope test select at each injection's pair, the text declaring one sortInjection{}() symbol, is not read as leaving the text no model, as if c's term could be empty. By meaning every reading of t400 states that c's term has an element (one-value's \\exists Val. Val = c(), at-least-one's \\ceil(c()); [ruling.kore] (4), reason (2) shared), the no-junk sentence puts that element in an injection's image, and kk:t401-inj-ctor-distinct's convention sentence ([ruling.kore] (6), settled; (7)) puts it in none: no model, named by t401 and t400 (KCore's ruling of 2026-12-04; t400's fact is an ingredient no named clause admits, shared by every reading, so named and recorded as no default). Removed, the whole-text count's wtOnto (rule wt-nojunk-count-onto) lets c through vacuously, no sentence of the gate's List applying c. Expected killer native/controls/c5101-probe2-onto-c-unvalued: under the rule nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct); removed, done({done}) (b0ab72e3d3's answer), a value where the end is no model. c5102 (c with functional{}()) and c5103 (with total{}()) tell it too. The pair once (C5101, kink-flow 0e2b4add35 run --only t400-nojunk-inj-apart-unvalued-dropped --full --program c5101, kdc5101 7171e86f7f merged with main 637044a835, KRUST_GATE_Z3=system, nice 19): killed 1, survived 0. T400UNNAME (2026-12-05, k-rust-a8's ruling with KCore's naming line by role): t400 supplies only c's element, a value count, so the ends of c5101-c5103 then recorded it (strict open on t400, default one-value) and named {t401, t836}; the rule still named t400 and t401 (FLOW.toml waivers, ticket KK-NOMODEL-VALUE-COUNT-NAMED). NAMEPREC (2026-12-05): the check's ids are now t401's and, at a closed no-junk sentence, t836's, the end's; t400 is no longer named (mutant nameprec-value-count-named restores that naming). CATFLIP (KCore's ruling confirmed, relayed by k-rust-a8, 2026-12-05): an entry that supplies a count of values is recorded where the count the route uses differs between its readings; a count every reading gives is neither named nor recorded. The route uses only t400's at-least part, which both readings give, so the ends of c5101-c5103 record nothing: nomodel {t401, t836} in both modes. The kill, a value against a no model, is unchanged."
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t400-nojunk-inj-apart-unvalued]: njInjCtorAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
@@ -9030,7 +9087,7 @@ misunderstanding = "WTONTO2: the rule wtonto2-ctor-oneway-refused lets the whole
 
 [[mutation]]
 id = "nameprec-value-count-named"
-misunderstanding = "NAMEPREC: the no model of rule t400-nojunk-inj-apart-unvalued (a written no-junk sentence of injections only beside a symbol c with no written one-value sentence, t401's settled convention keeping c apart from the injections' image) is named by kk:t400-ctor-functional, which supplies only c's element, a value count, beside kk:t401-inj-ctor-distinct, and t836's clause (i) is not named, as before NAMEPREC. By meaning the no model is the same; the naming line by role (k-rust-a8 with KCore, 2026-12-05; kk:t836-written-facts-no-denotation's statement) names the entry supplying the apartness (t401) and t836 (i), whose first form, the membership alone, states this no model at a closed no-junk sentence, and records a value-count supplier (t400: its strict end open, its default one-value among the default end's defaults) without naming it. Expected killer native/controls/c5101-probe2-onto-c-unvalued: under the change nomodel(kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), its end; mutated nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), a different decided id set (the NOMODELSET id rule). c5102 and c5103 tell it too."
+misunderstanding = "NAMEPREC: the no model of rule t400-nojunk-inj-apart-unvalued (a written no-junk sentence of injections only beside a symbol c with no written one-value sentence, t401's settled convention keeping c apart from the injections' image) is named by kk:t400-ctor-functional, which supplies only c's element, a value count, beside kk:t401-inj-ctor-distinct, and t836's clause (i) is not named, as before NAMEPREC. By meaning the no model is the same; the naming line by role (k-rust-a8 with KCore, 2026-12-05; kk:t836-written-facts-no-denotation's statement) names the entry supplying the apartness (t401) and t836 (i), whose first form, the membership alone, states this no model at a closed no-junk sentence, and does not name t400, a value-count supplier: an entry that supplies a count of values is recorded where the count the route uses differs between its readings; a count every reading gives is neither named nor recorded (CATFLIP, KCore's ruling confirmed, relayed by k-rust-a8, 2026-12-05), and the route uses only t400's at-least part, which both readings give, so t400 is not recorded either. Expected killer native/controls/c5101-probe2-onto-c-unvalued: under the change nomodel(kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), its end; mutated nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), a different decided id set (the NOMODELSET id rule). c5102 and c5103 tell it too."
   [[mutation.edit]]
   file = "kore.k"
   find = '''         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))'''
@@ -9273,3 +9330,11 @@ misunderstanding = "SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a fi
   file = "kore.k"
   find = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs |Set SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
   replace = '''        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(freeNames(P0, .Set), Sy, At, condsOf(Sg), St))) ... </k>'''
+
+[[mutation]]
+id = "njdiag-nojunk-whole-distinct-dropped"
+misunderstanding = "NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a written no-junk disjunct \\exists X1 .. Xn. f(Y1, .., Yk) is read as listing f whole wherever each Yi is a variable its \\exists binds, as if a repeated variable still ranged over every tuple. Against the matching-logic meaning of \\exists (introduction-to-matching-logic.tex:704-715: the union over the carrier of its body's denotation at each valuation): \\exists X. f(X, X) denotes f's diagonal {f(x, x)} only, so f(x, y) at x, y apart need be no element of the sentence's union, and the over-count tests (njNoOther, wtNoOther) pass a sentence that confines f's image to its diagonal. The edit drops the distinctness conjunct (notBool V in Ns), leaving the bound-variable test, as before NJDIAG. Killer: native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel (constructors a and f(S, S) of a plain S, each valued, beside \\or{S}(a, \\exists X. f(X, X)); t396 states f one way and apart from a, so f(a, f(a, a)) lies in neither disjunct: end nomodel {t396, t836}): kore.k answers a ticket there (f another symbol at S), the mutant the value {a} PROBEC3 measured before the fix. RESULT, NJDIAG (2026-12-05): killed by c5326 (kink-flow 0e2b4add35 run --only njdiag-nojunk-whole-distinct-dropped --full --program c5326, at kdnjdiag 6c12976c0a, KRUST_GATE_Z3=system, nice 19): head unsupported(\"KK-WHOLETEXT-NOJUNK-COUNT\") under FLOW.toml's expectation waiver, mutant done(SetItem(Lbla{}())), a value end {a} against c5326's end nomodel {t396, t836}: a kill by value against the end, not the ticket. [premise: ml-meaning]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => `kore'ElemVar`(V, T) in B andBool notBool V in Ns andBool njWhole(Xs, B, Ns |Set SetItem(V))'''
+  replace = '''    => `kore'ElemVar`(V, T) in B andBool njWhole(Xs, B, Ns |Set SetItem(V))'''

@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5326-probec3-nojunk-diagonal-generator-nomodel.kore): one sort S with
+#   no hook, no domain values and nothing below it; a of no argument and f(S, S), both of result S and
+#   carrying constructor{}() (:5, :6), each with a written one-value sentence (:8, :9); and n,
+#   \or{S}(a, \exists X. f(X, X)) (:11), the no-junk form, whose second disjunct is f at two EQUAL
+#   arguments only. No sentence is an equation and no rewrite axiom is written. The start is a.
+#   The theory has no model. Let e be a's element (:8) and d = f(e, e)'s (:9), and take f(e, d)'s
+#   element u (:9). n holds only where its disjuncts' union is S's whole carrier
+#   (introduction-to-matching-logic.tex:704-715, 732-742): so u is e, or u is f(z, z)'s element for some
+#   z. kk:t396-ctor-attribute-alone, under every reading (no sentence equates a term of a or f: n equates
+#   nothing, the one-value sentences give each term its own value; reasons (4), (10)), states f one way
+#   and a and f apart. u = e puts an element in both a's and f's terms, against the apartness. u = f(z, z)
+#   with f one way gives e = z and d = z, so d = e, an element in both, against the apartness again.
+#   So written facts leave f(e, d) no allowed denotation beside the apartness t396 supplies:
+#   kk:t836-written-facts-no-denotation's construct, as at native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel.
+#   The ids by KCore's RANK rule: every route needs t396 (the one way and apartness, stated under each of
+#   its readings) and t836 names the construct; the one-value sentences and n are written. The end is
+#   nomodel{t396, t836}, strict and default alike.
+#   What this probes (PROBEC3). The no-junk readers list a disjunct's head as a generator (njGens,
+#   njGenOf) after njDisj/njArgs ask only that each argument be a bound element variable, not that the
+#   variables be distinct: \exists X. f(X, X) lists f, though it covers only f's diagonal. The
+#   whole-text count (wtCountOk, wtNoOther) then finds every symbol of result S listed and the set-aside
+#   argument (C the listed generators' carrier, each generator's whole image within C) is taken for a
+#   sentence that confines f's image to its diagonal. A reader that passes n as consistent by form
+#   answers {a} at a text with no model.
+
+[inputs]
+DEF = { "$file" = "c5326-probec3-nojunk-diagonal-generator-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5326-PROBEC3-NOJUNK-DIAGONAL-GENERATOR-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

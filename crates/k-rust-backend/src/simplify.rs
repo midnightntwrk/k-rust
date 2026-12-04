@@ -2772,6 +2772,9 @@ fn evaluate_equation_condition(
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
+    // A `requires` is decided outside an `ensures`' equality, so that its memo holds no verdict
+    // that depends on it ([`EnsuresPosition`]).
+    let _outside = EnsuresPosition::suspend();
     crate::coverage::note_matched(rule_id);
     // The equations the decision applies are the children of this one, a memo's verdict
     // included (`coverage::RunCoverage::equation_edges`).
@@ -2985,6 +2988,54 @@ fn condition_decided(
         ConditionMemo::record(*pending, verdict, facts_from, emissions, collected, inside);
     }
     verdict.map(note_undecided_verdict)
+}
+
+thread_local! {
+    /// Whether the predicate under simplification on this thread is in a positive position of
+    /// an equation's `ensures` ([`EnsuresPosition`]).
+    static ENSURES_POSITION: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The simplification of an equation's `ensures` whose refutation gives the application no
+/// value (`NoValueSource::EquationCondition`), at the positions where an equality's falsity
+/// refutes it: the `ensures` itself, the conjuncts of a conjunction there and the disjuncts of a
+/// disjunction (the faithful form of a possibly undefined equality is one,
+/// `definedness::faithful_conditions`). An equality met there has its simplified sides compared
+/// inside [`crate::term::head::EnsuresEquality`] ([`equality_of_sides`]), where a free
+/// constructor's clash or decomposition no written sentence states rests on
+/// kk:t396-ctor-attribute-alone's reading: the sentences state the `ensures` where the
+/// application has a value, so a model that makes the two sides one element satisfies them under
+/// `stated-laws-only`.
+///
+/// Every other work under it is left outside it ([`Self::suspend`]): a predicate whose operands'
+/// separation makes it true rather than false, or mixes the two (`\not`, an implication, a
+/// quantifier, `\ceil`), the simplification of a term (a side's own, with the equations it
+/// applies), and the decision of an equation's `requires`. A separation that makes the
+/// `ensures` true is one the sentence itself states, so it rests on no reading. And no memo of
+/// a term's simplification or of a `requires`' verdict holds a result that depends on it.
+struct EnsuresPosition(bool);
+
+impl EnsuresPosition {
+    /// Enter the position where `within` holds; the guard restores what held before.
+    fn enter(within: bool) -> Self {
+        Self(ENSURES_POSITION.replace(within))
+    }
+
+    /// Leave the position for the guard's life, where the work under way is in it.
+    fn suspend() -> Option<Self> {
+        ENSURES_POSITION.get().then(|| Self::enter(false))
+    }
+
+    /// Whether the work under way is in the position.
+    fn within() -> bool {
+        ENSURES_POSITION.get()
+    }
+}
+
+impl Drop for EnsuresPosition {
+    fn drop(&mut self) {
+        ENSURES_POSITION.set(self.0);
+    }
 }
 
 thread_local! {
@@ -4307,6 +4358,16 @@ fn simplify_predicate_on_stack(
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
+    // Only an equality, a conjunction and a disjunction keep an `ensures`' positive position
+    // ([`EnsuresPosition`]); the sides are terms, simplified outside it.
+    let _outside = if matches!(
+        predicate,
+        Predicate::Equals(..) | Predicate::And(_) | Predicate::Or(_)
+    ) {
+        None
+    } else {
+        EnsuresPosition::suspend()
+    };
     stop::check()?;
     // `deferred_obligations` never states an atom over an impure application; one built
     // otherwise (a library caller's predicate) is the unsupported-hook outcome before any known
@@ -4809,10 +4870,18 @@ fn equality_of_sides(
             // only under kk:t396's `constructors-unless-equated`: a default run records it, a
             // strict run stops there, and work no run answers with keeps the equality; one the
             // default states nothing of (`ConstructorGround::DefaultStatesNothing`) keeps it
-            // after the same ask (`ConstructorGround::separates`).
-            let apart = terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
-                crate::term::head::ConstructorGround::separates(apart.constructor_ground())
-            });
+            // after the same ask (`ConstructorGround::separates`). In an `ensures`' positive
+            // position the sides are terms a sentence equates, so a free constructor's clash or
+            // decomposition between them that no written sentence states rests on that reading
+            // too (`term::head::EnsuresEquality`): only the comparison is inside it, never a
+            // simplification.
+            let in_ensures = EnsuresPosition::within();
+            let apart = {
+                let _equality = crate::term::head::EnsuresEquality::enter(in_ensures);
+                terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
+                    crate::term::head::ConstructorGround::separates(apart.constructor_ground())
+                })
+            };
             let (equality, resimplify) = match apart {
                 // R-eq: disjoint denotations are equal exactly where both are empty;
                 // a provably defined side makes that condition false.
@@ -4824,7 +4893,11 @@ fn equality_of_sides(
                 // Decomposition is an equivalence, so with the budget spent
                 // the equality is kept as it is.
                 None if *remaining > 0 => {
-                    match decompose_free_application(&left, &right, provably_defined) {
+                    let decomposed = {
+                        let _equality = crate::term::head::EnsuresEquality::enter(in_ensures);
+                        decompose_free_application(&left, &right, provably_defined)
+                    };
+                    match decomposed {
                         Some(decomposed) => (decomposed, true),
                         None => (Predicate::Equals(left, right), false),
                     }
@@ -5358,6 +5431,11 @@ fn predicate_theories(
     // above, so they are such results, and one level of normalization over them equals
     // `normalize_predicate` (`normalize_root`). An atom's simplification may conjoin the
     // conditions its terms' simplification left unsimplified, so it is normalized throughout.
+    // The normalization decides an equality of two separated terms (`predicate_truth`), so in
+    // an `ensures`' position it compares them as [`equality_of_sides`] does
+    // (`term::head::EnsuresEquality`); it simplifies nothing, and the theories below are
+    // applied outside the comparison.
+    let equality = crate::term::head::EnsuresEquality::enter(EnsuresPosition::within());
     let simplified = normalize_hooked_boolean_predicate(definition, simplified, &|obligation| {
         assumptions.contains(obligation)
     });
@@ -5379,7 +5457,9 @@ fn predicate_theories(
         | Predicate::In(..)
         | Predicate::Absent(_) => normalize_hereditary(simplified),
     };
-    match assumptions.truth(&simplified) {
+    let truth = assumptions.truth(&simplified);
+    drop(equality);
+    match truth {
         Some(true) => return Ok(Predicate::True),
         Some(false) => return Ok(Predicate::False),
         None => {}
@@ -8361,6 +8441,9 @@ fn simplify_with_budget(
     solver: &dyn SmtSolver,
     execution: Option<&mut ExecutionEvaluationContext>,
 ) -> SimplifyResult<Simplification> {
+    // A term is simplified outside an `ensures`' equality, so that the normal forms and the
+    // evaluated marks hold no result that depends on it ([`EnsuresPosition`]).
+    let _outside = EnsuresPosition::suspend();
     stop::with_stack_headroom(|| {
         simplify_on_stack(
             definition,
@@ -13971,6 +14054,11 @@ fn equation_instance_result(
     };
     let mut live = Vec::new();
     for (rhs, ensures, rhs_is_bottom) in alternatives {
+        // Where the right side is a term, a refuted `ensures` is what gives the application no
+        // value (`NoValueSource::EquationCondition`), and its equalities are compared as
+        // sentences of the theory ([`EnsuresPosition`]); a `\bottom` right side gives it none
+        // whatever the `ensures`.
+        let _position = EnsuresPosition::enter(!rhs_is_bottom);
         match evaluate_ensures(
             definition,
             rule,
@@ -14089,6 +14177,11 @@ fn evaluate_ensures(
     // not reach carries it: an open implication, no solver, a query the encoding cannot pose,
     // and an inconsistent path condition, which under the path condition alone says nothing
     // about the equation. No diagnostic is emitted here, as none was before.
+    // The decision reads the truth of the simplified equalities again (`predicates_truth`), so
+    // it compares their sides as the simplification did ([`EnsuresPosition`]); it simplifies
+    // nothing. over-ask: it does not tell a separation under `\not`, which makes the `ensures`
+    // true and so rests on no reading, from one that refutes it.
+    let _equality = crate::term::head::EnsuresEquality::enter(EnsuresPosition::within());
     match decide_condition(&ensures, known_predicates, solver)? {
         Ok(RuleCondition::Satisfied) => Ok(EnsuresVerdict::Holds),
         Ok(RuleCondition::Refuted) => Ok(EnsuresVerdict::Refuted),
