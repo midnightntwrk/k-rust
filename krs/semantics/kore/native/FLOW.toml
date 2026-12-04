@@ -2211,6 +2211,34 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-top], then rule [t407-overload-equal-injection-unclean]; OVLFIX7): c4997's text with its sentence's sides written \\and{Exp}(V, \\top). The sides are variable sides at Exp, so the family is not clean; closed, so the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+# KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
+# at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
+# desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
+# their ends and need no waiver.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5110-port2-c-equals-inj-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-PORT2-WRITTEN-EQ-INJ"
+reason = "a wrong value: kore.k answers the run's value {done} where the end is nomodel{kk:t401-inj-ctor-distinct}. The text writes c() = inj{A,T}(a1()) as kompile writes an equation of a constant, c in t401's scope (no attribute (4) reads) beside the written A < T, so the convention's sentence (6) holds c apart from inj{A,T} and the equation makes c's element inj{A,T}'s: no model by t401 (7). kore.k reads no contradiction between the written equation and the convention's sentence here (with no no-junk sentence, c5080's route does not arise), so the run's value stands. Closed forward by a whole-text reader that decides a written equation of a t401-selected symbol to an injected element against (6) (krust's WRITTENNOMODEL-5, equated-injection-apart)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5112-port2-equation-to-undefined-hook-functional-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "precision; kore.k answers the interim ticket KK-EQ-NO-MODEL, the no model left unnamed, where the default end is nomodel{kk:t836-written-facts-no-denotation} under t397's functional-axiom: f(0) = plog2(0), an undefined INT.log2 application, beside f's functional{}() alone. A ticket, no value (as c4464's mutation t836-empty-beside-functional-one-value-unnamed answers). Closed forward by naming t836 where the empty value is reached a step after the equation"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5113-port2-equation-to-empty-equation-functional-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-NO-MODEL\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-EQ-NO-MODEL"
+reason = "precision; kore.k answers the interim ticket KK-EQ-NO-MODEL, the no model left unnamed, where the default end is nomodel{kk:t836-written-facts-no-denotation} under t397's functional-axiom: g(0) = h(0) and h(0) = \\bottom, beside g's functional{}() alone. A ticket, no value. Closed forward by naming t836 where the empty value is found one equation step after the claimed symbol's own"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

@@ -1,0 +1,9 @@
+[]
+module C5111-PORT2-LOG2-HOOK-FUNCTIONAL-ALONE
+  // SortInt is Int's domain by its sort hook
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  sort SortS{} []
+  symbol Lblk{}(SortInt{}) : SortS{} []
+  // log2 is INT.log2 by its hook; it carries functional{}() beside function{}(), and no sentence of the text states its one value
+  hooked-symbol Lbllog2{}(SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.log2")]
+endmodule []
