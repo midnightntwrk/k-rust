@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c5163-acfix-comm-ctor-below-head-function-eq-nomodel
+# (README.md, "Controls"; ACFIX: c5160's construct with the comm{}() constructor below the left side's
+# head): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5163-ACFIX-COMM-CTOR-BELOW-HEAD-FUNCTION-EQ-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5163-acfix-comm-ctor-below-head-function-eq-nomodel.kore):
+c5160-acprobe-comm-ctor-function-eq-apart-nomodel's, with a constructor g : S -> S (:9) wrapping the
+c-term in the equation's left side. One sort S; constants a and b with constructor{}() and
+functional{}() (:4, :5); c : S, S -> S, K's _&_, with comm{}(), constructor{}() and functional{}()
+(:7); g with constructor{}() and functional{}() and no written injectivity (:9); first : S -> S with
+function{}() alone (:11); one-value sentences of a, b, every c-term and every g-term (:13-:16); a and
+b written apart (:18); the equation e, first(X0) = X where X0 is in g(c(X, Y)), X, Y and X0 element
+variables, in kompile's form (:20). No commutativity axiom is written, and no rewrite axiom. The start
+is first(g(c(a, b))).
+What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+attribute alone adds c(K1, K2) = c(K2, K1) as a sentence of the theory (ruled, no reading; c5160's
+argument).
+The theory has no model. a has an element u and b an element v (:13, :14, at-least parts), u not v
+(:18). c(u, v) has an element w (:15), and the law puts w in c(v, u). g(w) has an element z (:16).
+Application is extended pointwise (introduction-to-matching-logic.tex:728-730), so z is in g(c(u, v))
+and in g(c(v, u)). e holds at every valuation: at X0 = z, X = u, Y = v its premise holds, so
+first(z) = {u}; at X0 = z, X = v, Y = u, first(z) = {v}. So u is in a and in b, against :17. No
+injectivity of g is used.
+Which entries the no model names, as at c5160 (KCore's ruling of 2026-12-04 on ACPROBE): the construct
+is kk:t836-written-facts-no-denotation's (first's application at z gets a's set and b's set at the
+law-equal pair g(c(a, b)), g(c(b, a)), a and b written apart), and t406's law makes the two terms one
+argument. The written sentences alone have a model (the free term model over {u, v}, first the
+projection of g's argument's left component), so t406 is needed beside t836. The apartness is
+written, so no reading of kk:t396-ctor-attribute-alone is used; only at-least parts of the one-value
+sentences are used, so both readings of kk:t400-ctor-functional keep it. The end is nomodel
+{t406, t836}, under every reading.
+What this probes. The law below the left side's head: matching first(g(c(a, b))) against
+first(g(c(X, Y))) binds X = a, Y = b alone; the law-equal argument g(c(b, a)) binds X = b, Y = a.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute", "kk:t836-written-facts-no-denotation"]

@@ -34681,6 +34681,79 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
     }
 }
 
+/// UNITCONTRA-2 (KCore 2026-12-04, fix B): outside the fragments, a unit law with no meeting of
+/// its own is refused before any meeting at another law. The text of
+/// [`kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with`] (`c`'s law beside its
+/// equation), with a second sort `T` whose `d`, `constructor{}()` and `unit{}(e2())` beside `e2`
+/// carrying `constructor{}()`, meets the law at `d` under kk:t396's `constructors-for-sort`:
+/// `kore-exec`, run or search, refuses (exit 6, `unit-law-unread` naming `c`), where it printed
+/// `c(x, e())`'s finals before. Two laws each with its own meeting resting on no reading (`c`
+/// written one way beside `y`, apart from `e`, valued by kk:t400's existence; `d` written one way
+/// beside `z`, written one value and apart from `e2`) answer no model naming both laws and the
+/// union of their entries.
+#[test]
+fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
+    let (root, _) = fixture();
+    let one_way = |symbol: &str, sort: &str| {
+        format!(
+            r"axiom{{}} \implies{{{sort}}} (\and{{{sort}}} ({symbol}{{}}(X0:{sort}, X1:{sort}), {symbol}{{}}(Y0:{sort}, Y1:{sort})), {symbol}{{}}(\and{{{sort}}} (X0:{sort}, Y0:{sort}), \and{{{sort}}} (Y1:{sort}, X1:{sort}))) [constructor{{}}()]"
+        )
+    };
+    let unread = "[]\nmodule M\n  sort SortS{} []\n  sort SortT{} []\n  symbol Lble{}() : SortS{} []\n  \
+         symbol Lblx{}() : SortS{} []\n  \
+         symbol Lblc{}(SortS{}, SortS{}) : SortS{} [function{}(), unit{}(Lble{}())]\n  \
+         symbol Lble2{}() : SortT{} [constructor{}()]\n  \
+         symbol Lbld{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(Lble2{}())]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lblx{}())) [functional{}()]\n  \
+         axiom{} \\not{SortS{}} (\\and{SortS{}} (Lble{}(), Lblx{}())) []\n  \
+         axiom{R} \\implies{R} (\\and{R} (\\top{R}(), \\and{R} (\\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \\and{R} (\\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \\top{R}()))), \\equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \\and{SortS{}} (V1:SortS{}, \\top{SortS{}}()))) []\n\
+         endmodule []\n";
+    let both = format!(
+        "[]\nmodule M\n  sort SortS{{}} []\n  sort SortT{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+         symbol Lbly{{}}() : SortS{{}} []\n  \
+         symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+         symbol Lble2{{}}() : SortT{{}} []\n  symbol Lblz{{}}() : SortT{{}} []\n  \
+         symbol Lbld{{}}(SortT{{}}, SortT{{}}) : SortT{{}} [unit{{}}(Lble2{{}}())]\n  \
+         {}\n  {}\n  \
+         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lbly{{}}())) []\n  \
+         axiom{{R}} \\exists{{R}} (Val:SortT{{}}, \\equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblz{{}}())) [functional{{}}()]\n  \
+         axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lble2{{}}(), Lblz{{}}())) []\n\
+         endmodule []\n",
+        one_way("Lblc", "SortS{}"),
+        one_way("Lbld", "SortT{}")
+    );
+    let start = root.join("start.kore");
+    fs::write(&start, "Lblc{}(Lblx{}(), Lble{}())").unwrap();
+    let unread_definition = root.join("unread.kore");
+    fs::write(&unread_definition, unread).unwrap();
+    let both_start = root.join("both-start.kore");
+    fs::write(&both_start, "Lblc{}(Lbly{}(), Lble{}())").unwrap();
+    let both_definition = root.join("both.kore");
+    fs::write(&both_definition, both).unwrap();
+    for search in [false, true] {
+        let (status, stdout, stderr) = kore_exec_files(&unread_definition, "M", &start, search);
+        assert_eq!(status, Some(6), "unread, search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("(unit-law-unread)")
+                && stderr.contains("Lblc with Lble"),
+            "unread, search {search}: {stdout}{stderr}"
+        );
+        assert_no_model(
+            &kore_exec_files(&both_definition, "M", &both_start, search),
+            &[
+                "the unit law of Lblc with Lble",
+                "the unit law of Lbld with Lble2",
+                "kk:t100-ctor-unit",
+                "kk:t400-ctor-functional",
+            ],
+            &format!("both, search {search}"),
+        );
+    }
+}
+
 /// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
 /// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
 fn answers_the_text_over_a_load_conflict(kprove: bool) {

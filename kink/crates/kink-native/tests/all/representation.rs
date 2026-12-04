@@ -951,10 +951,11 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
                 "Where the exact sum, difference, product or quotient of `+Float`",
                 "75d6c5811d954b9b6086df00e58dc8499d516d55d29e97b8a51649baea5348e2",
             ),
+            // NAN-DOCS (453784d088): the passage names one value per spelling; the computed-NaN conclusion holds only in a text holding Float2String's declaration (t90 (3)).
             passage(
                 "## Backend scope",
-                "Each format has one NaN, and every spelling of `NaN` in one format",
-                "1dd84283101ed96fcefe6ecee7dc1eb22168c8ed6daa11e0c23bc4656f436a20",
+                "Every spelling of `NaN` in one format",
+                "11096d7389ea9a85aa0ac149c14e8b79b1b19130285c88029aa5a91cd9d5c3c5",
             ),
             // Fix round 1: the passages the further premises rest on.
             passage(

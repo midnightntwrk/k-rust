@@ -1780,9 +1780,9 @@ reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f1
 check = "expectation"
 program = "native/controls/c4591-njalone-apart-forall-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread \\not sentence's body (\\forall, \\equals) is not monotone, so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive) and the no-junk sentence at T stays undecided; the end nomodel stands, reached once a model check decides it"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread \\not sentence's body (\\forall, \\equals) is not monotone, so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive) and the no-junk sentence at T stays undecided. The ticket is sound against the strict end, open on [t397, t400] (under at-least-one with stated-laws-only T = {e1, e2} is a model, end d), and imprecise against the default end nomodel {t842} under one-value and functional-axiom, reached once a model check decides it: a precision waiver (C4591, measured 2026-12-04, krust krun of the int7 and njids kcompiles; cites t192 before C4591, which states no no model)"
 
 [[waiver]]
 check = "expectation"
@@ -2219,6 +2219,64 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-top], then rule [t407-overload-equal-injection-unclean]; OVLFIX7): c4997's text with its sentence's sides written \\and{Exp}(V, \\top). The sides are variable sides at Exp, so the family is not clean; closed, so the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+# USEAUDIT (KCore's ruling of 2026-12-04 via a8: an equation's right side is a use only under (i), (ii),
+# (b) and (c)). Measured at main 9daf0b4e40 (krust 75ce2b3a34 krun of batch3's kcompile of 58fe636085,
+# whose kore.k is 9daf0b4e40's; answer.ts --expect).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5140-useaudit-function-chain-member-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-occurs], ovlOutsideUndecided): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X), two functions f and d with the written f() = d(), f() = c() and d() = p(one()), r = top(p(X)) => fin, the start top(c()). p occurs in d's equation, so the family is not clean (kore.k reads no right side as a use, whatever its left head), and, the family being closed (the pick overload-equal), the pair p against c is the ticket. By meaning d's right side is a claim under KCore's ruling ((i), (ii) and (b) hold of d, (c) fails: f reaches p through d and f's two equations overlap), p(one()) is c's element in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+
+# TOPSIDE (2026-12-04): a sentence side that denotes the whole sort and is no variable. Measured at main
+# 9daf0b4e40 (krust 75ce2b3a34 krun of batch3's kcompile of 58fe636085, whose kore.k is 9daf0b4e40's;
+# answer.ts --expect). c5141 to c5143 write the injected one as the left side and answer KK-EQ-OFF-FORM
+# before the family's clean test is asked (precision; they do not reach the collector). c5144 and c5145
+# write a function constant h the run never applies and reach the clean test: a wrong value there at
+# 9daf0b4e40; since TOPSIDEFIX (rule [t407-overload-equal-clean-whole-side]) KK-OVL-UNCOVERED, measured by
+# kink-flow 0e2b4add35's baseline runs (KRUST_GATE_Z3=system, nice 19) at TOPSIDEFIX's kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5141-topside-inj-equals-top-whole-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; KK-EQ-OFF-FORM (UNREADEQ): c5021's text with its sentence written inj{Int,Exp}(one()) = \\top{Exp}(). The sentence is read by no reader of equations and applies inj and one, which the start's evaluation applies, so the run answers the ticket before any match. By meaning Exp is one element, p(i) is the injected one's, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. The run does not reach the overload clean test, so this control does not test the collector's whole-sort gap (c5144 does)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5142-topside-inj-equals-exists-whole-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; KK-EQ-OFF-FORM (UNREADEQ): c5141's text with the right side \\exists X:Exp. X. The unread sentence applies inj and one, which the start's evaluation applies, so the run answers the ticket before any match. By meaning the default end is nomodel, as at c5141; a ticket, no value. The collector's whole-sort gap is not reached here (c5145 reaches it)"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5143-topside-inj-equals-not-bottom-whole-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; KK-EQ-OFF-FORM (UNREADEQ): c5141's text with the right side \\not{Exp}(\\bottom{Exp}()). The unread sentence applies inj and one, which the start's evaluation applies, so the run answers the ticket before any match. By meaning the default end is nomodel, as at c5141; a ticket, no value. The collector's whole-sort gap is not reached here"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5144-topside-function-equals-top-whole-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-whole-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX): c5021's text with its sentence written h() = \\top{Exp}(), h a function constant of Exp with its one-value sentence, applied nowhere by the run. The side \\top{Exp}() is no variable and no application, so it counts as a variable side at Exp (the \\equals's operand sort): the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning the sentence makes Exp one element, p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Before TOPSIDEFIX (main at 9daf0b4e40) kore.k answered the start's finals here, a wrong value (KK-TOPSIDE). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5145-topside-function-equals-exists-whole-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-whole-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX): c5144's text with the right side \\exists X:Exp. X, which denotes all of Exp. The side is an \\exists, no variable and no application, so it counts as a variable side at Exp: the family is not clean and the injection pair is the ticket, as at c5144. By meaning the default end is nomodel, as at c5144; a ticket, no value. Before TOPSIDEFIX (main at 9daf0b4e40) kore.k answered the start's finals here, a wrong value (KK-TOPSIDE). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
 # desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
@@ -2589,52 +2647,67 @@ ticket = "KK-FLOAT-SPECIAL-ROW-UNREAD"
 reason = "precision-only: logFloat(Infinity) is Infinity by the row, so c4751-floatsup7-log-infinity-rest's end is {d}; taken, the application is one Float none names and the run gives {d} too, meeting the end; kore.k's own answer there is the conditioned final under the expectation waiver, so no value of the mutant is a kill by meaning at this control; once kore.k reads the row, a control that inspects the value (isNaN or isInfinite of the application) is its killer"
 
 
-# FLOATINF (2026-12-04; KCore's ruling relayed by a8: + - * / at an infinite operand are unruled by
-# kk:t143-float-special-operands and kk:t837-float-arith-nan-operand (6), (7), the value withheld and nothing
-# recorded, at two formats as well, kk:t145-float-arith-two-formats not consumed). c5130-c5134 end in the
-# unnamed application under t03's applied-blocks. kore.k answers the infinity ticket (fArith's owise,
-# fArithNan(false, ..) => hTicket(tLess(..)); no decided row reads arithmetic at a token Infinity): a
-# ticket, no value, so no wrong value; a precision gap. `reaches` by krust 75ce2b3a34 krun of kore.k at main
+# FLOATINF (2026-12-04), re-recorded T849ENDS: + - * / at an infinite operand are
+# kk:t849-float-arith-infinite-operand's point infinite-operand, decided infinity-limit (registry
+# float-arith-infinite-operand) under kk:t144-float-comparisons's ends (float-infinity-token-order); at
+# two formats kk:t145-float-arith-two-formats's some-value keeps that answer, its format unnamed.
+# c5130-c5133 end in {c(Infinity)} of binary64, c5134 in the unnamed application, an infinity of a
+# format the text does not name. kore.k answers the infinity ticket (fArith's owise,
+# fArithNan(false, ..) => hTicket(tLess(..)); no rule of kore.k reads t849's rows): a ticket, no value,
+# so no wrong value; a precision gap. `reaches` by krust 75ce2b3a34 krun of kore.k at main
 # e0b03cf6f4's kcompile (nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5130-floatinf-add-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity +Float 1.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 1.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads +Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves +Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity +Float 1.0 is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at +Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5131-floatinf-sub-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity -Float 1.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 1.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads -Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves -Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity -Float 1.0 is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at -Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5132-floatinf-mul-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity *Float 2.0: no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 2.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads *Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves *Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity *Float 2.0 is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at *Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5133-floatinf-div-infinity-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t143-float-special-operands"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity /Float 2.0, a nonzero divisor (not t143's point zero-divisor): no sentence names a value at an infinite operand and none writes its absence, and no default picks one (t143; t837 (6), (7)), so the default end is the unnamed application c(op(Infinity, 2.0)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise; no decided row reads /Float at a token Infinity): a ticket, no value. Closed forward by a rule that leaves /Float at an infinite operand to the declaration's reading (function, not total: one Float or none per interpretation, hDeclSilent), as FLOATSUP7 did for expFloat at an infinity (c4750)"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends); Infinity /Float 2.0, a nonzero divisor (not t143's zero-divisor), is t849's point infinite-operand, so the default end is c(Infinity) of binary64. kore.k answers the infinity ticket (fArith's owise; no rule of kore.k reads row float-arith-infinite-operand at /Float): a ticket, no value. Closed forward by a rule of kore.k that computes the row (the limit, the infinity of the operands' format and sign) at a token Infinity"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5134-floatinf-add-infinity-two-formats-withheld/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
-cites = "kk:t145-float-arith-two-formats"
+cites = "kk:t849-float-arith-infinite-operand"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
-reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"
+reason = "precision: the default end decides Infinity (t849 infinity-limit, t144 ends), an infinity of a format the text does not name (t145 some-value); Infinity +Float 1.0f, two formats: t145 keeps the one-format answer, its format unnamed, so the default end is the unnamed application c(op(Infinity, 1.0f)). kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats under t145-mixed-formats-some-value"
+
+# ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
+# _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
+# function equation's left side) are no longer waived: ACFIX (kore.k section 7, lawApply) answers their
+# ends. `reaches` by krust 75ce2b3a34 krun of kore.k 3afd602eac's kcompile (njids/kc, nice 19, desktop),
+# the answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5162-acprobe-comm-ctor-set-two-items-size-no-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at the constructor c of KItem: the law makes c(a, b) and c(b, a) one item, so the concatenation of two sets with an item in common has no value (kk:t35-set-concat-overlap, settled) and the default end is finals [] (strict open on t396, t397 and t400, KCore 2026-12-04). kore.k answers the unstated-fact ticket (no written sentence states whether the two items share an element): a ticket, neither size 1 nor size 2, no value. Closed forward by a reader that joins the two items through the law and gives the concatenation no value"
 
 # CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
 # CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
