@@ -261,6 +261,13 @@ pub struct ContradictedClaimOutput<K = Value> {
     /// [`ContradictedClaimKind::OwiseTie`]), the sibling and the two values; absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tie: Option<Box<TieOutput<K>>>,
+    /// `true` for a `ceil-equation` record whose ceil equation is a claim no site applies
+    /// (`k_rust_backend::path_facts::ContradictedCeilEquation::withheld_claim`: it carries
+    /// `simplification`, a claim by kk:t217, and no row decides it at its hooked head): a
+    /// diagnostic about the text. No step of the run rests on it, since none applied it, and it
+    /// bears on no verdict, of the run or of whether the text has a model. Absent otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub withheld_claim: bool,
 }
 
 pub(super) fn contradicted_claim_output<K: WireKore>(
@@ -359,6 +366,9 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
         ground: claim.ground,
         observed_in: claim.observed_in.into(),
         tie,
+        withheld_claim: claim
+            .ceil_equation()
+            .is_some_and(|ceil| ceil.withheld_claim),
     })
 }
 
@@ -4823,6 +4833,7 @@ mod tests {
             ground: true,
             observed_in: ObservedInOutput::Run,
             tie: None,
+            withheld_claim: false,
         });
         let value = serde_json::to_value(&output).unwrap();
         assert_eq!(
@@ -4867,6 +4878,7 @@ mod tests {
                 ground: false,
                 observed_in: ObservedInOutput::Run,
                 tie: None,
+                withheld_claim: false,
             });
         let preservation_value = serde_json::to_value(&preservation).unwrap();
         assert_eq!(
@@ -4905,6 +4917,7 @@ mod tests {
             ground: true,
             observed_in: ObservedInOutput::Run,
             tie: None,
+            withheld_claim: false,
         });
         let ceil_value = serde_json::to_value(&ceil).unwrap();
         assert_eq!(

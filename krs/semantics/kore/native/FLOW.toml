@@ -710,6 +710,14 @@ cites = "kk:t210-eq-several-owise"
 ticket = "KK-WHOLETEXT-EQ-FORM-UNDECIDED"
 reason = "KK-WHOLETEXT-EQ-FORM-UNDECIDED (WHOLE836, a8's ruling 1 of 2026-12-04): g's two owise equations g(X0) = a and g(X0) = e at every argument, a and e written apart, whose start s applies no g; the text has no model by t210 and t836 (a), its end nomodel(kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation). The whole-text check finds no point (neither equation names a ground argument with written one-value sentences) and the right sides are two terms, so it answers the ticket, no value (d before WHOLE836); closed forward by a check that takes a point from the sort's carrier where both equations apply at every argument"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4912-fnmeet2-gap-x-sx-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEET2, a8's ruling of 2026-12-04): f's two equation axioms of one number, f(X0) = X and f(X0) = succ(X) where X0 is in X, beside z's one-value sentence and z and succ written apart, whose start s applies no f; at X0 = z the two state succ(z) = z, so the text has no model by t836, its end nomodel(kk:t836-written-facts-no-denotation). The whole-text check reads the pair (right sides not ground constructor terms) and decides neither that the left sides or premises never meet nor that the right sides agree, so it answers the ticket, no value (d before FNMEET2); closed forward by a check that evaluates the pair at a point both apply at, such as z's element"
+
 # WHOLEINJ's value-to-ticket flips at overload texts (WHOLEINJ2, krust 48414cea98 krun of kdwholeinj
 # a839b32833's kore.k, desk-kc at nice 19, answer.ts --expect). Each text writes an apart sentence
 # naming the general member of an overload family (c113's :21, c and Q; each twin's apart sentence of sumEE
@@ -1834,10 +1842,10 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f and g, fu
 [[waiver]]
 check = "expectation"
 program = "native/controls/c181-tie-empty-beside-empty/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED since FNMEET2 (krust 75ce2b3a34 krun of kdfnmeet2 b8222e0dd5's kore.k, answer.ts --expect; KK-WHOLETEXT-NOJUNK-COUNT before, FIXFWD2): two open whole-text forms stand and the answer names the first in String order. FNMEET2 reads f's pair f(a) = \\and(\\bottom, \\top) beside f(a) = \\and(b, \\equals(a, b)) (right sides not ground constructor terms, one number): the left sides meet at a and the two right sides are not one pattern, so the pair is undecided by its syntactic read (both are empty by meaning, a and b written apart, which it does not evaluate). KK-WHOLETEXT-NOJUNK-COUNT still stands: f, a function of result S, is no generator of S's no-junk sentence. Value end held at the ticket; closed forward by a read that evaluates such a pair at its point (a) and by the no-junk count"
 
 [[waiver]]
 check = "expectation"
