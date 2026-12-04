@@ -910,8 +910,10 @@ fn ord(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// element is given by one text, its name (t527 (2), (3)): the declaration's facts say which
 /// sort that is, its kind [`DomainKind::Token`]. At a sort with a hook (`INT.Int`, and every
 /// other) two texts may write one element, so the text is no function of the element, and t527
-/// (4) states nothing there, nor does another entry or registry row: only the declaration
-/// constrains the application ([`super::declaration_reading`]), the token's text not read.
+/// (4) states nothing there, nor does another entry or registry row: the application is
+/// withheld, no value given and no reading recorded in either mode, the token's text not read.
+/// (Bool is the one hooked sort whose elements each have one text, but no entry states its
+/// value either, so it is withheld too.)
 /// Without a definition's facts the sort's hook is not known, so the application is not
 /// evaluated.
 fn token_to_string(arguments: &[Term], declaration: Declaration<'_>) -> HookResult<BuiltinResult> {
@@ -925,11 +927,21 @@ fn token_to_string(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
     match facts.domain_kind(sort) {
         Some(DomainKind::Token) => {}
         Some(_) => {
-            return super::declaration_reading(
-                &arguments[0],
-                "STRING.token2string at a token of a sort with a hook, at which no sentence \
-                 states the String (kk:t527-token2string (4))",
-            );
+            // Withheld: no value, and nothing read or recorded, no entry or registry row giving
+            // a reading here. A `total` declaration, stated or already asked, makes the
+            // application defined at defined arguments; otherwise its definedness is left
+            // unknown, which claims nothing.
+            let total = super::declared_total_as_asked() == Some(true);
+            return Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified {
+                    detail: "STRING.token2string at a token of a sort with a hook, at which no \
+                             sentence states the String (kk:t527-token2string (4))"
+                        .to_owned(),
+                    defined: total && super::arguments_defined_as_asked(),
+                    defined_at_defined_arguments: total,
+                    point: None,
+                },
+            ));
         }
         None => return Ok(BuiltinResult::NotApplicable),
     }
