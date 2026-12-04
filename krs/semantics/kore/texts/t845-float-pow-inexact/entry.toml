@@ -1,0 +1,83 @@
+id = "t845-float-pow-inexact"
+kind = "text"
+family = "float"
+subject = "^Float (FLOAT.pow, function and not total) at two finite operands of one format, at the arguments where kk:t535-float-pow-exact and kk:t826-float-pow-negative-base state the power when it is a datum, but where the real power is the value of no datum of the operands' format. Those arguments are a positive base with a positive exponent, and a negative base with an exponent whose value is a positive integer. Here 2.0 ^Float 0.5, 10.0 ^Float 1.5, 3.0 ^Float 40.0, -3.0 ^Float 41.0, 2.0f ^Float 0.5f, 10.0 ^Float 400.0 (beyond binary64's largest finite value) and 0.5 ^Float 2000.0 (below its smallest positive value). The open point is the value at these arguments."
+rests_on = ["kk:t140-float-ieee-references", "kk:t535-float-pow-exact", "kk:t826-float-pow-negative-base", "kk:t90-float-literal-forms", "kk:t804-float-inexact-arithmetic", "kk:t824-float-log-tan-asin-acos-operands", "kk:t843-float-root-inexact", "kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1563 (K 7.1.337)", quote = 'Float "^Float" Float [function, left, hook(FLOAT.pow)]' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.pow"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentence and the declaration are kk:t535-float-pow-exact (1)'s. "Compute the exponentation `^Float` of two floats." (1555) is read there, by its sign, as X ^Float Y being the value of X to the power of the value of Y, the left operand the base (its (2)). The hook is FLOAT.pow, function and not total, with no smt-hook (1563): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. Where the real power is the value of a datum of the operands' format, the sentence names that datum. It does so at a positive base and a positive exponent by kk:t535-float-pow-exact (3), and at a negative base and an exponent whose value is a positive integer by kk:t826-float-pow-negative-base (3), where the power is the product of that many factors equal to the base (its (2)). This entry takes the other arguments of those two kinds: the arguments where that real power is the value of no datum of the format.
+(2) The arguments of this entry. B and E are finite floats of one format. Either B is positive and E is positive, and the real power b^e of their values is one positive real (kk:t535-float-pow-exact (3)). Or B is negative and E's value is a positive integer g, and b^g is one real, negative where g is odd (kk:t826-float-pow-negative-base (2)). And that power is the value of no datum of the format, for one of four reasons:
+  - It is irrational, while a datum's value is rational (1478-1490): 2.0 ^Float 0.5 is √2 and 10.0 ^Float 1.5 is 10√10, in binary64; 2.0f ^Float 0.5f is √2 in binary32.
+  - It is an integer that the format's precision does not reach. 3^40 and 3^41 are odd integers greater than 2^53. binary64 has 53 bits of precision, its leading 1 included (1488-1490), so its data at or above 2^53 are multiples of 2. So 3.0 ^Float 40.0, which is 3^40, and -3.0 ^Float 41.0, which is -(3^41), are no datum of binary64.
+  - It is beyond the largest finite value of the format: 10.0 ^Float 400.0 is 10^400, above binary64's largest finite value, which is below 2^1024.
+  - It is positive and below the format's smallest positive value: 0.5 ^Float 2000.0 is 2^-2000, below binary64's smallest positive subnormal 2^-1074.
+  Every operand above is the value of a datum of its format (0.5, 1.5, 40.0, 41.0, 400.0 and 2000.0 are exact in binary64; kk:t90-float-literal-forms (2)).
+(3) The silence. The sentence names the exponentiation and no rounding, as the sentences of +Float, -Float, *Float and /Float name none (kk:t140-float-ieee-references (3)). The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references (2), (7), settled), and ^Float has no smt-hook to read. The declaration is not total, and no sentence of FLOAT says that ^Float has no value at these arguments. A Float is of a format and keeps it "when performing further computation" (1579-1582), and no sentence says how a computed value that is no datum of its format is brought into it. So the text states neither which datum the application is nor whether it has one. kk:t804-float-inexact-arithmetic states this silence of the four operations, and this entry states it of ^Float: kk:t535-float-pow-exact (5) and kk:t826-float-pow-negative-base (5) leave a power that is no datum unruled.
+Where the readings part: the value at the arguments of (2).
+(4) FLOAT's one sentence that brings an exact value into a format is the literal sentence. The rational "is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type", with the suffix's precision and exponent (1481-1483). nearest-even carries it to the result of ^Float at the operands' format, in the sense that kk:t90-float-literal-forms's reading overflow-to-infinity gives those words. This is how kk:t804-float-inexact-arithmetic's reading nearest-even carries it to +Float, -Float, *Float and /Float, kk:t824-float-log-tan-asin-acos-operands's to logFloat and its fellows, and kk:t843-float-root-inexact's to rootFloat. The result's format is the operands', as kk:t535-float-pow-exact (3) reads it. No sentence says that ^Float rounds as a literal is rounded: that is the choice nearest-even makes.
+(5) What the text alone gives there. Where the prose states no value, the application stands as kk:t405-hook-attribute (14) places one of a symbol whose hook no sentence describes: only the declaration's other attributes constrain it. ^Float is function and not total, so the application has at most one value. Whether it has one is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value. unnamed-or-none takes it in the sense of kk:t468-rand-uuid-results's reading rest: in each interpretation no value, or one Float, the same at every occurrence at one pair of arguments, which the text does not name. kk:t296-total-silent-hook's line, exactly one value, holds of a total hooked symbol only, and ^Float is not declared total.
+(6) The scope, and consistency. The entry keeps to the arguments at which kk:t535-float-pow-exact and kk:t826-float-pow-negative-base state the power where it is a datum, so that it rules no inexact power whose exact neighbours are unruled. Its readings add no statement to the text. They are what a reader takes where no rounding is stated, as kk:t804-float-inexact-arithmetic's, kk:t824-float-log-tan-asin-acos-operands's and kk:t843-float-root-inexact's readings are at their own inexact results.
+(7) Not ruled here. The arguments where the power is a datum, which kk:t535-float-pow-exact (3) and kk:t826-float-pow-negative-base (3) rule. A zero or negative exponent, a zero base, and a negative base at an exponent whose value is no integer, each unruled even where the power would be a datum (kk:t826-float-pow-negative-base (5)). An infinite or NaN operand (at a NaN, kk:t837-float-arith-nan-operand's). Operands of two formats (kk:t145-float-arith-two-formats). A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1555 (K 7.1.337)"
+quote = "* Compute the exponentation `^Float` of two floats."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1563 (K 7.1.337)"
+quote = '> Float "^Float" Float [function, left, hook(FLOAT.pow)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = "The value of a floating-point literal is computed as follows: First the mantissa is read as a rational number. Then it is multiplied by 10 to the power of the exponent, which is interpreted as an integer, and defaults to zero if it is not present. Finally, it is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type, with the number of bits of precision and exponent specified by the suffix. A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d` or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of `pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and `M` bits of exponent. The number of bits of precision is assumed to include any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8` is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE `binary64` format."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1579-1582 (K 7.1.337)"
+quote = "* Round a floating-point number to a specified precision and exponent range (`roundFloat`). The resulting `Float` will yield the specified values when calling `precisionFloat` and `exponentBitsFloat` and when performing further computation."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[default]
+parameter = "float-pow-inexact-rounding"
+reading = "nearest-even"
+decided_by = "KCore"
+reason = '''^Float computes "the exponentation `^Float` of two floats" (domains.md:1555), and its result is a Float of the operands' format (kk:t535-float-pow-exact (3)). At a positive base and a positive exponent, and at a negative base and an exponent whose value is a positive integer, the real power is often no datum of the format: 2.0 ^Float 0.5 is the irrational square root of 2, 3.0 ^Float 40.0 an odd integer beyond binary64's precision, 10.0 ^Float 400.0 above its largest finite value and 0.5 ^Float 2000.0 below its smallest positive one (kk:t845-float-pow-inexact (2)). So the operation has to put the power into the format, or a computation as plain as 2.0 ^Float 0.5 would have no named value, and the operation would not do what it exists for. FLOAT's one way of putting an exact value into a format is "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (domains.md:1481-1483), read as IEEE 754's roundTiesToEven with overflow to the infinity and underflow to the zero of the result's sign (row float-literal-above-range). Rows float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic), float-inexact-conversion (kk:t142-float-inexact-rounding), float-transcendental-rounding, float-exp-sin-cos-atan-rounding, float-atan2-irrational-rounding and float-root-inexact-rounding (kk:t843-float-root-inexact) carry it to the inexact results of those operations, and nearest-even carries it to ^Float, so FLOAT rounds the same way at each. Unlike a root, a power does overflow and underflow: 10.0 ^Float 400.0 is +Infinity, -10.0 ^Float 401.0 is -Infinity, 0.5 ^Float 2000.0 is 0.0 and -0.5 ^Float 2001.0 is -0.0. unnamed-or-none, what a hook that is not total and whose prose states no value gives (kk:t405-hook-attribute (14), kk:t468-rand-uuid-results), would leave 2.0 ^Float 0.5 nothing or one Float no sentence names, in each interpretation, as if no sentence said how FLOAT brings an exact value into a format. The point is silent where the power is unruled even when exact: a zero or negative exponent, a zero base, a negative base at an exponent whose value is no integer, an infinite or NaN operand, and operands of two formats (kk:t845-float-pow-inexact (7)). The section's naming of IEEE 754 states no value (kk:t140-float-ieee-references). Neither backend is measured.'''
+
+[[reading]]
+name = "nearest-even"
+statement = "Where ^Float has, at two finite operands of one format, a positive base and a positive exponent, or a negative base and an exponent whose value is a positive integer, a real power that is the value of no datum of the format, the application's value is that power rounded as the literal sentence rounds a literal's rational: \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483), at the operands' precision and exponent. Read as IEEE 754's rounding to nearest, ties to even, in the sense kk:t90-float-literal-forms's reading overflow-to-infinity gives those words: the datum of the format nearest the power, its subnormals included; at a tie, the one whose last significand bit is 0; a power that this rounding takes past the largest finite value an overflow, which gives the infinity of the power's sign; and a power that so rounds to zero the zero of the power's sign. No sentence says that ^Float rounds as a literal is rounded."
+answer = "2.0 ^Float 0.5 is the datum of binary64 nearest √2, and 2.0f ^Float 0.5f the datum of binary32 nearest it; 10.0 ^Float 1.5 the datum of binary64 nearest 10√10; 3.0 ^Float 40.0 the datum of binary64 nearest 3^40, and -3.0 ^Float 41.0 the one nearest -(3^41); 10.0 ^Float 400.0 is Infinity; 0.5 ^Float 2000.0 is 0.0."
+consequence = "At every argument of those two kinds, ^Float has one value of the operands' format: a consumer computes it as a correctly rounded power, to nearest."
+value = "some"
+
+[[reading]]
+name = "unnamed-or-none"
+statement = "What the text alone gives at a hook whose prose states no value, ^Float being function and not total (kk:t405-hook-attribute (14); kk:t468-rand-uuid-results's point, in the sense of its reading rest). In each interpretation an application of ^Float at two finite operands of one format, a positive base and a positive exponent or a negative base and an exponent whose value is a positive integer, whose real power is the value of no datum of the format, has no value or one Float, the same at every occurrence at one pair of arguments, which the text does not name. The text holds of it only what holds under every interpretation."
+answer = "2.0 ^Float 0.5, 10.0 ^Float 1.5, 3.0 ^Float 40.0, -3.0 ^Float 41.0, 2.0f ^Float 0.5f, 10.0 ^Float 400.0 and 0.5 ^Float 2000.0 are, per interpretation, nothing or one Float, the same at every occurrence; the text names no value."
+consequence = "A consumer may compute ^Float only where the power is a datum of the operands' format; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured. In K 7.1.337's checkout, llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:426-432, hook_FLOAT_pow calls mpfr_pow at the operands' format, rounding MPFR_RNDN. The MPFR manual of the pin mpfr-manual-4.2.2 (specs/SPECS.toml) states that the value stored is correctly rounded, \"as if it computed the result with an infinite precision, then rounded it to the precision of this variable\" (mpfr.info 615-618), and that MPFR_RNDN \"works like roundTiesToEven from the IEEE 754 standard\" (573). So that implementation takes nearest-even at the arguments of this entry. Evidence only: the standard's rounding is no sentence of K's text (kk:t140-float-ieee-references)."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."
