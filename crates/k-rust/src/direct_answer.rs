@@ -2499,14 +2499,17 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
 /// found or the request's readings are ones under which the theory may have a model. `named` is
 /// the request's named readings, whose ids every record names.
 ///
-/// Every route whose answer presumes a model, or holds only vacuously where there is none, reads
-/// this one function before its own work, so the routes answer one value (KCore's K1 ruling of
+/// Every route listed below, whose answer presumes a model or holds only vacuously where there is
+/// none, reads this one function before its own work, so the routes answer one value (KCore's K1 ruling of
 /// 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text whose default answer is
 /// `nomodel`, a wrong value; k-rust-a8's THEORYROUTES ruling of 2026-12-05: an implication
 /// `invalid`, a model or a disproof there is a wrong value, and one `valid`, `Unsat` or proved
 /// loses the record of the readings). The routes, each in its reading mode under its granted
-/// readings, through `backend::execution::TextAnswer::over_theory`:
-/// - the direct record (`run_record`, before the search);
+/// readings:
+/// - the direct record (`run_record`, before the search), which answers the record itself;
+///
+/// and, through `backend::execution::TextAnswer::over_theory` (a sentence of the text decided
+/// false standing first):
 /// - `krun` and `kore-exec`, run or search, before the run;
 /// - `kore-implies` (its `--strict-readings` mode, no readings) and `kore-get-model` (default
 ///   mode, no readings), before the check;
@@ -2515,8 +2518,10 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
 /// - `kore-rpc`'s `execute`, `implies` and `get-model`, in the request's mode under the server's
 ///   floor, no readings, before the request's work, answering with the runtime error.
 ///
-/// The napi binding's `textAnswer` reads the text's sentences only, not this function: it takes
-/// no mode or readings (a gap stated there).
+/// Not read: `kore-simplify`, `kore-match-disjunction` and `kore-rpc`'s `simplify`, which
+/// consult no answer of the text (whether a no model should stand over a simplification is
+/// open, THEORYROUTES hand-back); and the napi binding's `textAnswer`, which reads the text's
+/// sentences only and takes no mode or readings (a gap stated there).
 ///
 /// # Errors
 ///

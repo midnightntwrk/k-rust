@@ -5089,6 +5089,7 @@ endmodule
                   sort SortK{} []
                   symbol inj{From, To}(From) : To [sortInjection{}()]
                   symbol wrap{}(SortK{}) : SortK{} [constructor{}()]
+                  symbol dotk{}() : SortK{} [constructor{}()]
                 endmodule []"#,
             )
             .unwrap(),
