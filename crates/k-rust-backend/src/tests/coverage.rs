@@ -2226,7 +2226,7 @@ fn a_nested_collection_gives_its_parentless_applications_the_outer_scope() {
         edges(&[("outer", "top"), ("mid", "deep")])
     );
     assert!(under.roots.is_empty());
-    let ((), bare) = collect(|| collect(stored_evaluation));
+    let (_, bare) = collect(|| collect(stored_evaluation));
     assert_eq!(bare.equation_edges, edges(&[("mid", "deep")]));
     assert_eq!(bare.roots, ids(&["top"]));
 }
