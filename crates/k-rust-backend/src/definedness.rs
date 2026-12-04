@@ -8925,6 +8925,114 @@ mod tests {
         )
     }
 
+    /// A split whose case is a list of known length is decided by unifying it with an equation's
+    /// list pattern element by element (`unification::known_length_lists`, which reads nothing).
+    /// `g(X)` is `ListItem(X) ListItem(1)` where `X >=Int 0` and `ListItem(X) ListItem(2)` where
+    /// `X <Int 0`, guards that partition `SortInt`. `p2`, partial, has the one equation
+    /// `p2(ListItem(A) ListItem(B)) = A`: at each case of `g` its pattern unifies with the case's
+    /// 2-element list and applies, so `h2(X) = p2(g(X))` gives a value. `p3`, its twin, differs
+    /// only in a 3-element pattern: a 2-element list unifies with no instance of it (sequences of
+    /// different lengths), no equation of `p3` applies at either case, and `h3`'s obligation
+    /// stays owed.
+    #[test]
+    fn a_split_over_a_list_of_known_length_unifies_it_element_by_element() {
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let list = |elements: &[&str]| {
+            elements
+                .iter()
+                .rev()
+                .map(|element| format!("listItem{{}}({element})"))
+                .reduce(|tail, item| format!("listConcat{{}}({item}, {tail})"))
+                .expect("a non-empty list")
+        };
+        let mut extra = vec![
+            r#"hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+                hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol listItem{}(SortInt{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}(), unit{}(listUnit{}()), element{}(listItem{}())]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                symbol g{}(SortInt{}) : SortList{} [function{}(), total{}()]
+                symbol p2{}(SortList{}) : SortInt{} [function{}()]
+                symbol p3{}(SortList{}) : SortInt{} [function{}()]
+                symbol h2{}(SortInt{}) : SortInt{} [function{}(), total{}()]
+                symbol h3{}(SortInt{}) : SortInt{} [function{}(), total{}()]"#
+                .to_owned(),
+        ];
+        for (case, guard, second) in [
+            (
+                "ge",
+                format!("geInt{{}}(X0:SortInt{{}}, {})", int("0")),
+                "1",
+            ),
+            (
+                "lt",
+                format!("ltInt{{}}(X0:SortInt{{}}, {})", int("0")),
+                "2",
+            ),
+        ] {
+            extra.push(sorted_case(
+                "g",
+                "SortInt",
+                "SortList",
+                "X:SortInt{}",
+                &holds(&guard),
+                &list(&["X0:SortInt{}", &int(second)]),
+                &format!("g-{case}"),
+            ));
+        }
+        for (n, pattern) in [
+            ("2", list(&["A:SortInt{}", "B:SortInt{}"])),
+            ("3", list(&["A:SortInt{}", "B:SortInt{}", "C:SortInt{}"])),
+        ] {
+            extra.push(sorted_case(
+                &format!("p{n}"),
+                "SortList",
+                "SortInt",
+                &pattern,
+                r"\top{R}()",
+                "A:SortInt{}",
+                &format!("p{n}-eq"),
+            ));
+            extra.push(sorted_case(
+                &format!("h{n}"),
+                "SortInt",
+                "SortInt",
+                "X:SortInt{}",
+                r"\top{R}()",
+                &format!("p{n}{{}}(g{{}}(X0:SortInt{{}}))"),
+                &format!("h{n}-eq"),
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let row = |id: &str| {
+            definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let h2 = row("h2-eq");
+        assert_eq!(definition.equation_value_not_shown(&h2), None);
+        assert!(definition.equation_gives_a_value(&h2));
+        let owed = definition.equation_value_not_shown(&row("h3-eq"));
+        assert!(
+            matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+            "h3: {owed:?}"
+        );
+    }
+
     /// The split's two further covers (a8's ruling, 2026-12-04). `f(D)`, partial, is `0` at
     /// `D = 1` and at `D = 2`; each `h(X) = f(g(X))`.
     ///
