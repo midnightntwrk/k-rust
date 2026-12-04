@@ -6685,7 +6685,11 @@ module KORE-NATIVE
   // an odd cycle no model meets the facts: nomodel(kk:t405-hook-attribute) (finCarrierEntry), joined
   // with the other whole-text checks (wholeNoModel). Only a lower bound of one element per term is
   // read, so it holds at every reading of kk:t400-ctor-functional and kk:t397 that gives the term a
-  // value; where the edge is t396's default or the value a default, the end records that reading.
+  // value; where the edge is t396's default, the end records that reading. A value count is recorded
+  // only where the count the route uses differs between its supplier's readings: t397's
+  // functional-axiom gives the element and stated-laws-only does not, so a value t397's default
+  // gives is recorded; both readings of t400 give the one element read here, a count every reading
+  // gives, so t400 is neither named nor recorded.
   // The test is a two-colouring by a worklist (finOddCol): each uncoloured node starts a component
   // at colour 0, each neighbour of a node taken from the worklist gets the other colour, and a
   // neighbour already holding the node's own colour is an odd cycle. Whether a graph has an odd
@@ -8576,8 +8580,8 @@ module KORE-NATIVE
   // WTONTO2), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401, and t836 (i) at a sentence with no free variable,
   // rule t401-nojunk-inj-apart-term, WTONTO, NAMEPREC; the same ids where the term's element is
-  // t400's under every reading, no written one-value sentence stating it, t400 recorded, not named,
-  // rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
+  // t400's under every reading, no written one-value sentence stating it, a count every reading of
+  // t400 gives and so neither named nor recorded, rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
   // (t465 alone, t836 (c) leaving it to t465, rule t465-hook-no-value-no-model), a written equation of an
@@ -8666,7 +8670,7 @@ module KORE-NATIVE
          ListItem(njDefIds(cxFa(Cx), cxSens(Cx)))                                       // WTONTO2: the written no-junk sentence, an apart fact t396's default's; t396 and t836 (RANK), none where a written route holds
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 (7)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))       // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401 (KCore 2026-12-04)
-         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 recorded (NAMEPREC)
+         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 neither named nor recorded (T400UNNAME)
          ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))   // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
@@ -13691,16 +13695,16 @@ module KORE-NATIVE
   // free variable (njClosed), t836's, whose clause (i), (6i)'s first form, states this no model as
   // above, c's element being the at-least part every reading of t400 gives ((6i): the first form
   // uses no at-most part, so it holds under each reading of t400). t400 supplies only c's element,
-  // a value count, so it is recorded, not named: the end opens its strict form on t400 (unsettled)
-  // and lists its default one-value (constructor-term-value-count) among the default end's
-  // defaults. kore.k has no channel that records a reading in the answer (<readings> holds the
-  // hypotheses and is never rewritten; the answer cell holds the id set only), so the record is the
-  // end's, and dropping t400's id loses nothing the answer carries. The test reads no labelled
+  // a count of values, and the route uses only its at-least part, which both of t400's readings
+  // give: the count the route uses does not differ between t400's readings, so t400 is neither
+  // named nor recorded (T400UNNAME: an entry that supplies a count of values is recorded where that
+  // count differs between its readings; a count every reading gives is neither named nor recorded).
+  // Both readings give the same no model, so the strict end is not open on t400, and the end is the
+  // same in both modes. The test reads no labelled
   // default: it is ctorSelected itself, never oneValueStated, oneValueWhy, valuedAt or someIn, whose
   // rules are the labelled defaults of t400, t397 and t464 (and t400-at-least-one-taken rewrites
   // oneValueStated, though the fact read here is both readings'), so under Strict the answer is the
-  // same no model, where the strict end is open on t400 (the open form for an unsettled recorded
-  // value count; the no model itself holds under each reading). functional{}() (c5102) or total{}()
+  // same no model. functional{}() (c5102) or total{}()
   // (c5103) on c would give the value by t397's functional-axiom or t464's readings too; those are
   // value counts as well, and t400's shared at-least part suffices without them, so neither is
   // read. ctorSelected is implied by t401's selection (t401Decl and t401Excluded are stricter than
@@ -13755,9 +13759,10 @@ module KORE-NATIVE
   // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
   // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
   // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
-  // Not read here: a c with no written one-value sentence (its element t400's, which would record
-  // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
-  // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
+  // Not read here: a c with no written one-value sentence (its element t400's, a count every reading
+  // of t400 gives, which would add no id as at C5101; not read below either), and a c with
+  // arguments, which the rule t401-written-eq-inj-apart-arg below reads where the injection's side
+  // is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
   // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
@@ -20045,8 +20050,10 @@ module KORE-NATIVE
   // formed by t214's other reading). Not read here (the run keeps evNoModel, the interim KK-EQ-NO-MODEL, or
   // the empty value as before): an empty value by any other producer (an ensures, an inner
   // application with no value), and a one value or an element from any basis but a written
-  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function, which t836
-  // (6) leaves to the entry that states the one value); since SINGLESB2 clause (c) also reads
+  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function; t836 (6)
+  // leaves a no value beside t465's one value to t465, and an entry that supplies only a count of
+  // values, as t400, is never named, at most recorded where its readings differ on the count the
+  // route uses); since SINGLESB2 clause (c) also reads
   // functional{}() alone under t397's decided default (attrOne, below; a8's ruling (4)).
   syntax EvRes ::= emptyAt(Bool, Ctx, Map, List, KoreSymbolId, List, EvRes) [function, total, symbol(emptyAt)]
                  | emptyTieBy(Bool)                                          [function, total, symbol(emptyTieBy)]

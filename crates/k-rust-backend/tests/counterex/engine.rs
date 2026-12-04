@@ -558,8 +558,9 @@ fn priority_mark(symbol: &Symbol, arguments: &[Pattern], form: PriorityForm) -> 
     };
     let digits = |t: &[u8]| {
         (!t.is_empty() && t.iter().all(u8::is_ascii_digit)).then(|| {
-            t.iter()
-                .fold(0i64, |n, d| n.saturating_mul(10).saturating_add((d - b'0') as i64))
+            t.iter().fold(0i64, |n, d| {
+                n.saturating_mul(10).saturating_add((d - b'0') as i64)
+            })
         })
     };
     if let Some(n) = text.and_then(digits) {
@@ -608,7 +609,11 @@ fn number(attributes: &Attributes, reading: &Reading, rule: bool) -> Option<i64>
         TwoPriorities::Smaller => numbers.first(),
         TwoPriorities::Larger => numbers.last(),
     };
-    let beside = if rule { reading.owise_rule } else { reading.owise_eq };
+    let beside = if rule {
+        reading.owise_rule
+    } else {
+        reading.owise_eq
+    };
     Some(match (stated, owise) {
         (None, false) => 50,
         (None, true) => 200,
@@ -939,13 +944,20 @@ impl Text {
                 let lower: Vec<Vec<&String>> = a1
                     .iter()
                     .zip(a2)
-                    .map(|(x, y)| self.sorts.iter().filter(|s| leq(s, x) && leq(s, y)).collect())
+                    .map(|(x, y)| {
+                        self.sorts
+                            .iter()
+                            .filter(|s| leq(s, x) && leq(s, y))
+                            .collect()
+                    })
                     .collect();
                 let sizes: Vec<usize> = lower.iter().map(|l| l.len()).collect();
                 for t in tuples(&sizes) {
-                    let low: Vec<&String> = t.iter().enumerate().map(|(k, &j)| lower[k][j]).collect();
+                    let low: Vec<&String> =
+                        t.iter().enumerate().map(|(k, &j)| lower[k][j]).collect();
                     let between = args.iter().any(|m| {
-                        (0..m.len()).all(|k| leq(low[k], &m[k]) && leq(&m[k], &a1[k]) && leq(&m[k], &a2[k]))
+                        (0..m.len())
+                            .all(|k| leq(low[k], &m[k]) && leq(&m[k], &a1[k]) && leq(&m[k], &a2[k]))
                     });
                     if !between {
                         return false;
@@ -965,13 +977,16 @@ impl Text {
                 matches!(a, Pattern::Application { symbol, .. } if symbol.name == "priority" || symbol.name == "owise")
             })
         };
-        let any_marked =
-            self.rules.iter().any(|r| marked(&r.attributes)) || self.axioms.iter().any(|(_, _, a)| marked(a));
+        let any_marked = self.rules.iter().any(|r| marked(&r.attributes))
+            || self.axioms.iter().any(|(_, _, a)| marked(a));
         match point {
             "t407" => !self.families.is_empty(),
             "t03" => !self.rules.is_empty(),
             "t409" | "t410" | "t424" | "t425" => any_marked,
-            "t464" => self.decls.values().any(|d| d.attrs.total && !d.attrs.function),
+            "t464" => self
+                .decls
+                .values()
+                .any(|d| d.attrs.total && !d.attrs.function),
             "t801" => self
                 .decls
                 .values()
@@ -1380,7 +1395,10 @@ impl<'t> Theory<'t> {
         let refuse = |why: String| Err(form(why));
         for rule in &self.text.rules {
             if has_set_variable(&rule.left) || has_set_variable(&rule.right) {
-                return refuse("a rewrite axiom with a set variable (kk:t411-rewrite-free-set-variable)".into());
+                return refuse(
+                    "a rewrite axiom with a set variable (kk:t411-rewrite-free-set-variable)"
+                        .into(),
+                );
             }
             if let Err(e) = sort_name(&rule.sort, &none) {
                 return refuse(e);
@@ -1858,7 +1876,9 @@ impl<'t> Theory<'t> {
             let mut applies = vec![];
             for (cs, table) in &competitors {
                 if *cs != sorts {
-                    return Err("NOT CHECKABLE: t12: sibling equations at different argument sorts".into());
+                    return Err(
+                        "NOT CHECKABLE: t12: sibling equations at different argument sorts".into(),
+                    );
                 }
                 for (t, tuple) in tuples(&sizes).iter().enumerate() {
                     let mut hit = vec![table[t].clone()];
@@ -2287,8 +2307,7 @@ impl<'t> Theory<'t> {
         if reading.overload != OverloadPick::CoveredOnly {
             let mut equal = vec![];
             for family in &text.families {
-                if reading.overload == OverloadPick::MeetClosedFamily && !text.meet_closed(family)
-                {
+                if reading.overload == OverloadPick::MeetClosedFamily && !text.meet_closed(family) {
                     continue;
                 }
                 equal.push(family.clone());
@@ -2492,6 +2511,14 @@ impl<'t> Theory<'t> {
             wrong.push(and(&[or(d), or(&hit).not()]));
         }
         Ok(or(&wrong))
+    }
+
+    /// The conjunction of the theory's constraints, which [`Theory::search`] asserts beside a
+    /// query. Two theories whose conjunctions are equal by Z3's structural equality (hash-consed
+    /// in the thread's context) are equivalent: with equal queries their searches have the same
+    /// verdict, whatever readings built them.
+    pub fn encoded(&self) -> Bool {
+        and(&self.constraints)
     }
 
     /// Searches for a model of the theory and `query`, under a timeout in milliseconds.

@@ -827,6 +827,16 @@ pub enum UndecidedForm {
     /// Refused in both modes. Last in form order, so a text with another refusing sentence names
     /// that one as before.
     EquationNonLeftLinear,
+    /// An axiom carrying `constructor{}()` that the load sets aside
+    /// (`k_rust_backend::rule::constructor_axiom_set_aside`) and that no reader of the text reads
+    /// ([`unread_constructor_axioms`], lane NJUNREAD). The load builds no rule from such an
+    /// axiom, so what it states is met with the text's other sentences only where a whole-text
+    /// reader takes it; elsewhere nothing reads it, and a run's finals would stand beside a
+    /// sentence that may leave the text no model (control c5326: `\or(a, \exists X. f(X, X))`,
+    /// which with the one-value sentences of `a` and `f` and kk:t396-ctor-attribute-alone's
+    /// apartness and one way has none, and was dropped silently). Refused in both modes. Last
+    /// in form order, so a text with another refusing sentence names that one as before.
+    ConstructorAxiomUnread,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -967,7 +977,8 @@ impl UndecidedForm {
             | Self::NoJunkCoverage
             | Self::NoJunkCoverageByConstructors
             | Self::NoJunkCoverageUndecided
-            | Self::EquationNonLeftLinear => true,
+            | Self::EquationNonLeftLinear
+            | Self::ConstructorAxiomUnread => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -1092,6 +1103,7 @@ impl UndecidedForm {
             // The meeting of a non-left-linear pattern with its sibling's, which turns on a
             // unifier krust does not solve, named on its own so that step is counted apart.
             Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
+            Self::ConstructorAxiomUnread => crate::direct_answer::tickets::UNREAD_CONSTRUCTOR_AXIOM,
         }
     }
 
@@ -1154,6 +1166,7 @@ impl UndecidedForm {
             Self::NoJunkCoverageByConstructors => "nojunk-coverage-constructors",
             Self::NoJunkCoverageUndecided => "nojunk-coverage-undecided",
             Self::EquationNonLeftLinear => "equation-non-left-linear",
+            Self::ConstructorAxiomUnread => "constructor-axiom-unread",
         }
     }
 }
@@ -1698,6 +1711,11 @@ pub fn read_sentences_from(
         .chain(coverage)
         .chain(non_left_linear_sentences(
             definition,
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
+        .chain(unread_constructor_axioms(
             &errata_declarations,
             &modules,
             &declarations,
@@ -5028,10 +5046,9 @@ fn injection_apart<'a>(
     })
 }
 
-/// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
-/// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
-/// binders, at least one of them.
-fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+/// The sort of the `\or` `pattern` and its operands, nested `\or`s at that sort flattened;
+/// `None` where `pattern` is no `\or`.
+fn or_operands(pattern: &Pattern) -> Option<(&Sort, Vec<&Pattern>)> {
     fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
         match pattern {
             Pattern::Or {
@@ -5050,17 +5067,51 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
     };
     let mut flat = Vec::new();
     operands(pattern, sort, &mut flat);
+    Some((sort, flat))
+}
+
+/// The symbol whose whole image the no-junk operand `operand` lists:
+/// `\exists X1. .. \exists Xk. g(Y1, .., Ym)` whose arguments `Yi` are pairwise distinct element
+/// variables and whose binders are exactly those variables, each binding one argument (lane
+/// NJUNREAD, the brief's step 2). Such an operand denotes the union of `g`'s values over every
+/// argument tuple, `g`'s whole image (introduction-to-matching-logic.tex:704-715, `\exists` a
+/// union over its variable's carrier). Any other operand is not read as a listing: a repeated
+/// argument (`\exists X. f(X, X)`, f's diagonal), a free variable (universally quantified at the
+/// axiom, a stronger sentence), a binder no argument uses (over an empty carrier the operand is
+/// empty), or an argument that is no variable each denote less, or other, than `g`'s image.
+fn generator_listing(operand: &Pattern) -> Option<&Symbol> {
+    let mut binders = BTreeSet::new();
+    let mut body = operand;
+    while let Pattern::Exists {
+        variable,
+        body: inner,
+        ..
+    } = body
+    {
+        if !binders.insert(variable.as_ref()) {
+            return None;
+        }
+        body = inner;
+    }
+    let Pattern::Application { symbol, arguments } = body else {
+        return None;
+    };
+    let mut arguments_seen = BTreeSet::new();
+    (distinct_variables(arguments, &mut arguments_seen) && arguments_seen == binders)
+        .then_some(symbol)
+}
+
+/// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
+/// (nested `\or`s at one sort flattened) of a `\bottom` and generator listings
+/// ([`generator_listing`]), at least one of them. An `\or` with another operand is not read.
+fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+    let (sort, flat) = or_operands(pattern)?;
     let mut bottom = false;
     let mut heads = Vec::new();
     for operand in flat {
-        let mut body = operand;
-        while let Pattern::Exists { body: inner, .. } = body {
-            body = inner;
-        }
-        match body {
+        match operand {
             Pattern::Bottom { sort: own } if own == sort => bottom = true,
-            Pattern::Application { symbol, .. } => heads.push(symbol),
-            _ => return None,
+            operand => heads.push(generator_listing(operand)?),
         }
     }
     (bottom && !heads.is_empty()).then_some((sort, heads))
@@ -10536,47 +10587,142 @@ fn apart_everywhere(axiom: &Pattern, one: &str, other: &str) -> bool {
             || (first.name == other && second.name == one))
 }
 
-/// The sort and the generators' symbols of a no-junk sentence: an `\or` (nested `\or`s at one
-/// sort flattened) of at least two operands, at least one `\bottom` and the others applications
-/// under existential binders, all at one sort.
+/// The sort and the generators' names of a no-junk sentence ([`no_junk_heads`]: a `\bottom` and
+/// generator listings, at least one, all at one sort).
 fn no_junk(pattern: &Pattern) -> Option<(&Sort, BTreeSet<&str>)> {
-    fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
-        match pattern {
-            Pattern::Or {
-                sort: own,
-                arguments,
-            } if own == sort => {
-                for argument in arguments {
-                    operands(argument, sort, output);
-                }
+    let (sort, heads) = no_junk_heads(pattern)?;
+    Some((
+        sort,
+        heads.into_iter().map(|head| head.name.as_str()).collect(),
+    ))
+}
+
+/// The axioms carrying `constructor{}()` that the load sets aside
+/// ([`k_rust_backend::rule::constructor_axiom_set_aside`]) and that no reader of the text reads
+/// ([`constructor_axiom_read`]), no erratum leaving them out: each found
+/// ([`UndecidedForm::ConstructorAxiomUnread`], lane NJUNREAD). The load builds no rule from such
+/// an axiom, so where no reader takes it nothing meets what it states with the other sentences.
+fn unread_constructor_axioms<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> Vec<Found> {
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !k_rust_backend::rule::constructor_axiom_set_aside(pattern, attributes)
+                || errata::matching_in(errata_declarations, sentence).is_some()
+                || constructor_axiom_read(pattern, attributes, declarations)
+            {
+                continue;
             }
-            other => output.push(other),
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::ConstructorAxiomUnread,
+                    sentence: format!(
+                        "the axiom {} of the module {}, which carries constructor{{}}() and \
+                         which neither the load nor any whole-text reader reads",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
+                    ),
+                },
+                None,
+            ));
         }
     }
-    let Pattern::Or { sort, .. } = pattern else {
-        return None;
+    found
+}
+
+/// Whether a reader of the text reads `pattern`, an axiom the load sets aside for its
+/// `constructor{}()` ([`unread_constructor_axioms`]), each shape by what it states:
+/// - an `\or`: the no-junk sentence ([`no_junk_heads`], whose shape [`no_junk`] reads too), or
+///   an `\or` one of whose operands is `\top` at its sort, which denotes the whole carrier at
+///   every valuation and so holds in every model (introduction-to-matching-logic.tex:679,
+///   :704-715): it states nothing (kompile writes it at a sort with domain values);
+/// - a `\not`: a no-confusion sentence `\not(\and(f(X1, .., Xn), g(Y1, .., Ym)))`, `f` and `g`
+///   two symbols, the `Xi` and `Yj` pairwise distinct element variables: without sort
+///   parameters [`apart_everywhere`]'s shape, which the whole-text forms read as written; at
+///   sort parameters only where `f` and `g` both declare `constructor{}()`, whose apartness
+///   kk:t396-ctor-attribute-alone (4) states, the sentence adding nothing to it;
+/// - an `\implies`: the injectivity sentence of its conclusion's head
+///   ([`written_injectivity`]), which the whole-text forms read as written;
+/// - a `\not` or `\implies` that gives a term no value in a spelling [`no_value_shapes`] finds
+///   (`\not(\ceil(c(..)))`, or such a shape under a premise), the axiom no claim
+///   (no `simplification{}()`): [`no_value_sentences`] reads it, deciding it false, refusing
+///   it, or keeping the run where the term is not surely nonempty (a8's rulings 1 and 3 of
+///   2026-12-05, OVLTOP-4d).
+///
+/// Nothing else: a `\bottom`, an `\or` with another operand (a repeated or free argument, no
+/// `\bottom`), or a `\not` or `\implies` of another shape.
+fn constructor_axiom_read(
+    pattern: &Pattern,
+    attributes: &Attributes,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> bool {
+    let no_value = || {
+        let mut shapes = Vec::new();
+        no_value_shapes(pattern, true, &mut shapes);
+        !shapes.is_empty() && !has_attribute(attributes, "simplification")
     };
-    let mut flat = Vec::new();
-    operands(pattern, sort, &mut flat);
-    if flat.len() < 2 {
-        return None;
-    }
-    let mut bottom = false;
-    let mut generators = BTreeSet::new();
-    for operand in flat {
-        let mut body = operand;
-        while let Pattern::Exists { body: inner, .. } = body {
-            body = inner;
+    match pattern {
+        Pattern::Or { .. } => {
+            no_junk_heads(pattern).is_some()
+                || or_operands(pattern).is_some_and(|(sort, operands)| {
+                    operands
+                        .iter()
+                        .any(|operand| matches!(operand, Pattern::Top { sort: own } if own == sort))
+                })
         }
-        match body {
-            Pattern::Bottom { sort: own } if own == sort => bottom = true,
-            Pattern::Application { symbol, .. } => {
-                generators.insert(symbol.name.as_str());
-            }
-            _ => return None,
+        Pattern::Not { .. } | Pattern::Implies { .. } if no_value() => true,
+        Pattern::Not { argument, .. } => {
+            let Pattern::And { arguments, .. } = argument.as_ref() else {
+                return false;
+            };
+            let [
+                Pattern::Application { symbol: first, .. },
+                Pattern::Application { symbol: second, .. },
+            ] = arguments.as_slice()
+            else {
+                return false;
+            };
+            let constructor = |symbol: &Symbol| {
+                declarations
+                    .get(symbol.name.as_str())
+                    .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
+            };
+            first.name != second.name
+                && if first.sort_parameters.is_empty() && second.sort_parameters.is_empty() {
+                    apart_everywhere(pattern, &first.name, &second.name)
+                } else {
+                    constructor(first)
+                        && constructor(second)
+                        && apart_at_distinct_variables(arguments)
+                }
         }
+        Pattern::Implies { right, .. } => {
+            matches!(right.as_ref(), Pattern::Application { symbol, .. }
+                if written_injectivity(pattern, symbol))
+        }
+        _ => false,
     }
-    (bottom && !generators.is_empty()).then_some((sort, generators))
+}
+
+/// Whether the two applications `arguments` take pairwise distinct element variables, all of
+/// them, as arguments.
+fn apart_at_distinct_variables(arguments: &[Pattern]) -> bool {
+    let mut seen = BTreeSet::new();
+    arguments.iter().all(|application| {
+        matches!(application, Pattern::Application { arguments, .. }
+            if distinct_variables(arguments, &mut seen))
+    })
 }
 
 /// Whether `axiom` is `\not(\and(x, y))` with `x` and `y` applications of `one` and `other`, in

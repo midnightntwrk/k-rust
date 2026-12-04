@@ -12,6 +12,7 @@
 
 mod engine;
 mod sweep;
+mod sweep_krust;
 mod validation;
 
 use std::path::PathBuf;
