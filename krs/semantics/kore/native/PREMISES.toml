@@ -1367,3 +1367,5 @@ t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
 convlaw3-written-terms-unread = ["conventions", "ml-meaning"]
 # CONVLAW3 item 2 (kore.k section 5, rule [convlaw3-convention-replaces-written]): a law written in the convention's exact form at a symbol carrying its attribute is t836's alone, t406 not named beside it.
 convlaw3-convention-replaces-written-dropped = ["conventions", "ml-meaning"]
+# WTONTO (kore.k section 5b, rule [t401-nojunk-inj-apart-term]): a no-junk sentence of injections only is read without t401 [ruling.kore] (6)'s convention sentence at a valued term of its sort, as if the convention added no sentence beside the written ones.
+t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
