@@ -5943,6 +5943,14 @@ misunderstanding = "kk:t469-rangemap-element-choice-writings's reading choice-ra
   replace = '''rule [t469-choice-key]: rmChoiceBy(Cx, decItems(ListItem(X:RItem))) => rmRangeOne(Cx, rmInjSym(Cx), X) requires rmKeyCount(ListItem(X)) ==Int 1'''
 
 [[mutation]]
+id = "t469-choice-key-or-range-choice-range-taken-non-int"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading choice-range is taken at choice-key-or-range where the matcher compares ch(M), M binding two or more keys, with a value that is no Int, inj{S,T}(\\dv{S}(L)), whose sort S shares a lower sort with the range constructor's result sort R or lies at or above it: choice(M) is one of M's ranges, inj{R,T}(G(A, B)), which at R < S is inj{S,T} of an element of S no sentence parts from \\dv{S}(L), so whether the two meet rests on which range is chosen and on the injection's value (undecided, silentAnswer, as at an unnamed value) (against the registry's decided default choice-key, parameter rangemap-choice-key-or-range: ch(M) an Int key, apart from every value no Int). The edit is at rule t716-choice-non-int-key-apart (kore.k section 12 (d), lane CHOICENONINT, rmChMatch). Coarser than the reading where S and R share a lower sort and R is not at or below S (kk:t831-inj-ctor-common-lower parts them there under every reading). native/controls/c5010-choicenonint-t716-range-below-string kills it: t(\"x\") => u at t(ch(M)), Range < Str < KItem, Str hooked STRING.String; under the default the one final t(ch(M)); taken, the end conditioned on whether ch(M) is \"x\" (CHOICENONINT, 2026-12-04)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t716-choice-non-int-key-apart]: rmChMatch(Fa, rmChApp(L), rmChNonInt(P:KorePattern)) => apart requires notBool rmChRangeApart(Fa, L, P)'''
+  replace = '''rule [t716-choice-non-int-key-apart]: rmChMatch(Fa, rmChApp(L), rmChNonInt(P:KorePattern)) => undecided(silentAnswer()) requires notBool rmChRangeApart(Fa, L, P)'''
+
+[[mutation]]
 id = "t469-choice-empty-empty-some-value-taken"
 misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-some-value is taken at choice-empty: choice(.RangeMap) has one value the text does not name, as kk:t206-collection-order-choice's empty-some-value takes of Map and Set, so it is the unnamed value, the application itself (against the registry's decided default empty-no-value, parameter rangemap-choice-empty). The edit is at rule t469-choice-empty-no-value (kore.k section 12 (d), RANGE5). native/controls/c1414-range5-t469-choice-empty kills it: under the default no final; taken, the one final t(ch(runit())) (direct krust krun of the mutant, answer.ts)"
   [[mutation.edit]]
@@ -8772,3 +8780,13 @@ misunderstanding = "CONVLAW: the criterion of kk:t396-ctor-attribute-alone's con
   file = "kore.k"
   find = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)'''
   replace = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => false'''
+
+[[mutation]]
+id = "t406-wie-conv-laws-unread"
+misunderstanding = "C5006: the whole-text check of written equalities reads the written sentences only, as if assoc{}(), comm{}() and idem{}() on a symbol added no sentence the written ones could meet. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on each attribute alone adds its law at c : S, S -> S as a sentence of the theory, whatever axioms the text writes, and a sentence of the theory meets the written ones whether written or not. The edit makes rule [t406-wie-conv-laws] give .Set, so neither the laws nor their instances are read: no no model is named by t406 there and no law is left open. Killer: native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel (comm{}() at c with no commutativity axiom written, c one way and a, b apart written, a, b and every c-term one-valued; end nomodel(t406)): the head answers nomodel {t406} through the instance c(a, b) = c(b, a); taken, the run answers the value done({b}) of main 1d04e55f83, a wrong value. RESULT (C5006, 2026-12-04; kink-flow 8b98f27edf run --only t406-wie-conv-laws-unread --full --program c5006, kore.k at 4414cfc835 (kdc5006, main 2d53be6797 merged), KRUST_GATE_Z3=system, nice 19): killed by value, sole killer; head nomodel({kk:t406-ctor-algebraic-attribute}) (its expectation holds), mutant done({b})."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
+    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
+  replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
+    => .Set'''
