@@ -129,7 +129,11 @@ fn nan_datum(term: &Term) -> bool {
 /// kk:t809-float-rem-special-operands under a `nan` reading ("a NaN of the operands' format"),
 /// and `+Float`, `-Float`, `*Float`, `/Float` and `^Float` with a NaN operand under
 /// kk:t837-float-arith-nan-operand's `nan-propagates` (`unit-power-one` off `^Float`'s unit
-/// pairs): "a NaN of the operands' format ... Which NaN datum is not said". At operands of two
+/// pairs): "a NaN of the operands' format ... Which NaN datum is not said"; and `/Float` at a
+/// zero divisor where its case's reading of float-zero-divisor gives a NaN (`0.0 /Float 0.0`
+/// under `nan-and-negative-zero`, kk:t143-float-special-operands: "a zero divisor ... give[s]
+/// NaN", no datum named; t143 reads the sign of `--Float (0.0 /Float 0.0)` as unstated too). At
+/// operands of two
 /// formats such a one-format NaN is, under kk:t145-float-arith-two-formats's `some-value`, a NaN
 /// of a format the text does not name ([`some_nan_at_two_formats`]): a NaN still, F unnamed.
 /// The term stays the application; the facts the reading states are kept beside it: it is a NaN
@@ -195,6 +199,20 @@ fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
             let (Some(left), Some(right)) = (left.exact(), right.exact()) else {
                 return Ok(None);
             };
+            // A zero divisor where the reading its case takes gives a NaN, which datum not
+            // named (`0.0 /Float 0.0` under `nan-and-negative-zero`; [`binary_at_point`]).
+            if let Some((point, pick)) = binary_point(hook, &left, &right)
+                && point == OpenPoint::FLOAT_ZERO_DIVISOR
+            {
+                let reading = crate::open_point::per_case_reading(point, pick);
+                let nan = reading
+                    .and_then(|reading| point_value(point, reading, &left, &right))
+                    .is_some_and(|value| value.not_a_number());
+                return Ok(nan.then(|| SomeNan {
+                    point,
+                    readings: vec![(point, reading)],
+                }));
+            }
             if !at_a_nan_operand(hook, &left, &right) {
                 return Ok(None);
             }
@@ -1330,18 +1348,22 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 /// literal that underflows is -0), and the only NaN literal is `NaN`, without a sign.
 ///
 /// `signFloat` is "the value of the sign bit" of a `Float`, a value of an IEEE-like format, in
-/// which every value, a NaN included, has a sign bit. A format has one NaN, which every spelling
-/// of `NaN` in that format names, as the canonical text stores it (payloads are not modelled):
-/// the literal syntax writes one unsigned `NaN` lexeme per format beside signed zeros and
-/// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
-/// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"), the
-/// NaN `0.0 /Float 0.0` gives included. The description does not say which sign bit that NaN
-/// has: at a NaN of any format the sign is the point nan-literal-sign
+/// which every value, a NaN included, has a sign bit. A NaN literal (`NaN`, `NaNf`, `NaNpPxE`)
+/// names one element of its suffix's format (kk:t90-float-literal-forms (3)), and the description
+/// does not say which sign bit it has: at a NaN literal the sign is the point nan-literal-sign
 /// (kk:t90-float-literal-forms), read as `super::at_open_point` says. Its decided default
 /// `one-positive-nan` gives a positive sign, so `false`: a default-mode run takes it and records
-/// it, a strict run stops there, and work in no scope withholds. (`absFloat` and `--Float` of a
-/// NaN are the points abs-nan, neg-nan and nan-sign-after-negation of
-/// kk:t143-float-special-operands: [`negation_or_absolute_value`].)
+/// it, a strict run stops there, and work in no scope withholds.
+///
+/// That point is the literal's only. A NaN an operation gives under a row that names no datum
+/// (`0.0 /Float 0.0` under float-zero-divisor's `nan-and-negative-zero`, a NaN operand under
+/// float-arith-nan-operand's `nan-propagates`, `absFloat` and `--Float` of a NaN under abs-nan,
+/// neg-nan and nan-sign-after-negation, [`negation_or_absolute_value`]) is no token: the
+/// application stays ([`some_nan`]), so no literal's sign is read at it and `signFloat` of it is
+/// left unevaluated, defined (`signFloat` is total, kk:t296-total-silent-hook), nothing recorded
+/// (KCore's ruling of 2026-12-04). No hook writes the `NaN` token for such a NaN: where no row
+/// gives one (`Infinity +Float -Infinity`), the application is withheld
+/// ([`INFINITE_OPERANDS_SILENCE`]).
 ///
 /// At a token of value 0 the sign bit is that of the zero the token names, which
 /// kk:t290-float-literal-neg-zero leaves open: the open point float-zero-literal-sign, read as
@@ -1677,17 +1699,19 @@ fn special_operand_point(hook: &str, value: &impl Datum) -> Option<OpenPoint> {
 /// `floorFloat(X)` (`hook`): IEEE 754's roundToIntegral toward negative infinity
 /// (`docs/amendments.md`, AM-6), but at an infinity, the point floor-infinity of
 /// kk:t143-float-special-operands, read as `super::at_open_point` says: `signed-limits`, the
-/// default, gives the infinity itself, and `nan-and-negative-zero` the format's NaN. Elsewhere it
-/// is [`unary`], whose zero result is a zero of unstated sign.
+/// default, gives the infinity itself, and `nan-and-negative-zero` a NaN, which datum not named
+/// (the reading says "give NaN" and names no datum, so no `NaN` token is written for it and
+/// `signFloat` of it reads no literal's sign): the application left unevaluated, defined
+/// (`super::Stated::Unnamed`). Elsewhere it is [`unary`], whose zero result is a zero of unstated
+/// sign.
 fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
     expect_arity(hook, arguments, 1)?;
-    // At the point: the point, and the infinity itself and the format's NaN as terms.
-    fn at_point<V: Datum>(hook: &str, value: &V) -> Option<(OpenPoint, Term, Term)> {
-        special_operand_point(hook, value)
-            .map(|point| (point, datum_term(value), datum_term(&value.nan_of())))
+    // At the point: the point, and the infinity itself as a term.
+    fn at_point<V: Datum>(hook: &str, value: &V) -> Option<(OpenPoint, Term)> {
+        special_operand_point(hook, value).map(|point| (point, datum_term(value)))
     }
-    let Some((point, itself, nan)) =
+    let Some((point, itself)) =
         read_float(hook, &arguments[0])?.and_then(|operand| match operand {
             Operand::Computed(value) => at_point(hook, &value),
             Operand::Generic { value, .. } => at_point(hook, &value),
@@ -1697,13 +1721,10 @@ fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         return unary(hook, arguments, KFloat::floor, generic::Integral::Floor);
     };
     let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_point(point, &[reading], &arguments[0], || {
-        let answer = match reading? {
-            SIGNED_LIMITS => itself,
-            NAN_AND_NEGATIVE_ZERO => nan,
-            _ => return None,
-        };
-        Some(super::Stated::Answer(BuiltinResult::Value(answer)))
+    super::at_open_point(point, &[reading], &arguments[0], || match reading? {
+        SIGNED_LIMITS => Some(super::Stated::Answer(BuiltinResult::Value(itself))),
+        NAN_AND_NEGATIVE_ZERO => Some(super::Stated::Unnamed),
+        _ => None,
     })
 }
 
@@ -1814,8 +1835,15 @@ fn binary_at_point<V: Datum>(
         {
             return Some(super::Stated::Nothing);
         }
+        let answer = answer.as_ref()?;
+        // A NaN no datum of which the reading names ("a zero divisor ... gives NaN"): the
+        // application stays, a NaN of the operands' format ([`some_nan`]), not the `NaN` token,
+        // whose datum, and sign, would be the literal's.
+        if answer.not_a_number() {
+            return Some(super::Stated::Unnamed);
+        }
         Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
-            answer.as_ref()?,
+            answer,
         ))))
     })
 }
@@ -2646,6 +2674,11 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     if at_a_nan_operand(hook, &left, &right) {
         return nan_operand_at_one_format(&operands, None);
     }
+    if infinite_operands_silence(hook, &left, &right) {
+        return Ok(super::withheld_at_a_silence(
+            INFINITE_OPERANDS_SILENCE.to_owned(),
+        ));
+    }
     let result = left.binary(right, operation);
     // At one format the result is the exact one where that is a datum of the format, and
     // float-inexact-arithmetic-rounding's `nearest-even` elsewhere, asked once the value is
@@ -2694,6 +2727,11 @@ fn generic_binary(
     if at_a_nan_operand(hook, left, right) {
         return nan_operand_at_one_format(&operands, None);
     }
+    if infinite_operands_silence(hook, left, right) {
+        return Ok(super::withheld_at_a_silence(
+            INFINITE_OPERANDS_SILENCE.to_owned(),
+        ));
+    }
     let computed = match generic::arithmetic(operation, left, right) {
         Ok(Some(computed)) => computed,
         Ok(None) => unreachable!(
@@ -2708,6 +2746,22 @@ fn generic_binary(
         binary_value(hook, operation, &operands[0], &operands[1])
     })
 }
+
+/// Why `+Float`, `-Float`, `*Float` or `/Float` at two infinite operands, or an infinity and a
+/// zero, of one format and no NaN (`Infinity +Float -Infinity`, `Infinity -Float Infinity`,
+/// `0.0 *Float Infinity`, `Infinity /Float Infinity`) is withheld. The sentences name a sum,
+/// difference, product or quotient of numbers (domains.md:1556-1559), and none of these has one
+/// in the extended order kk:t144-float-comparisons's `ends` gives the tokens; no entry rules an
+/// infinite operand of the five (kk:t837-float-arith-nan-operand (6);
+/// kk:t143-float-special-operands: "as unstated as Infinity +Float 1.0"), and the hooks are not
+/// total, so this is a silence of a described hook (KCore's (b2) ruling, 2026-12-04): withheld,
+/// nothing read or recorded, its definedness unknown. IEEE 754's NaN there is no sentence of K's
+/// text (kk:t140-float-ieee-references), and writing it as the token `NaN` would name the
+/// literal's datum, whose sign `signFloat` then reads (kk:t90-float-literal-forms's
+/// nan-literal-sign), where nothing names which NaN, or that there is one.
+const INFINITE_OPERANDS_SILENCE: &str = "+Float, -Float, *Float or /Float at infinite operands \
+     whose sum, difference, product or quotient no sentence names (kk:t837-float-arith-nan-operand \
+     (6), kk:t143-float-special-operands)";
 
 /// The hooks whose application to operands of two different formats is the open point
 /// float-arith-mixed-formats ([`mixed_formats`]): exactly those kk:t145-float-arith-two-formats'
@@ -4753,38 +4807,66 @@ fn special_values_value(hook: &str, left: &FloatValue, right: &FloatValue) -> Op
     )
 }
 
-/// The zero, or NaN, that `*Float` or `/Float` (`hook`) gives at one format over `left` and
-/// `right`, values of any formats, where an operand is a zero and no operand a NaN, off
+/// The zero that `*Float` or `/Float` (`hook`) gives at one format over `left` and `right`,
+/// values of any formats, where an operand is a zero and no operand a NaN, off
 /// [`special_values_point`]'s points (a zero divisor is its point): IEEE 754's product and
-/// quotient, which `binary` computes there at one format with no row, by value alone. A zero
-/// times an infinity is a NaN; else the result is a zero whose sign is the exclusive or of the
-/// operands' signs (`-0.0 *Float 2.0` is `-0.0`, `0.0 /Float -Infinity` is `-0.0`). Written in
-/// `left`'s format; `None` elsewhere.
+/// quotient, which `binary` computes there at one format with no row, by value alone: a zero
+/// whose sign is the exclusive or of the operands' signs (`-0.0 *Float 2.0` is `-0.0`,
+/// `0.0 /Float -Infinity` is `-0.0`). Written in `left`'s format; `None` elsewhere, a zero times
+/// an infinity among them, a silence ([`infinite_operands_silence`]).
 fn zero_factor_value(hook: &str, left: &FloatValue, right: &FloatValue) -> Option<FloatValue> {
-    let product = hook == "FLOAT.mul";
     let at_a_zero = match hook {
         "FLOAT.mul" => left.zero() || right.zero(),
         "FLOAT.div" => left.zero() && !right.zero(),
         _ => false,
     };
-    if !at_a_zero || left.not_a_number() || right.not_a_number() {
+    if !at_a_zero
+        || left.not_a_number()
+        || right.not_a_number()
+        || infinite_operands_silence(hook, left, right)
+    {
         return None;
     }
-    Some(if product && (left.infinite() || right.infinite()) {
-        left.nan_of()
-    } else {
-        left.zero_of(left.sign_negative() != right.sign_negative())
-    })
+    Some(left.zero_of(left.sign_negative() != right.sign_negative()))
+}
+
+/// Whether `hook` over `left` and `right`, formats aside, is a sum, difference, product or
+/// quotient no sentence names and no row reads ([`INFINITE_OPERANDS_SILENCE`]): no NaN operand
+/// (kk:t837-float-arith-nan-operand's), and two infinities whose sum (the subtrahend negated)
+/// cancels the ends of the order, a zero and an infinity as factors, or two infinities as
+/// dividend and divisor. (A zero divisor is float-zero-divisor's, [`binary_point`].)
+fn infinite_operands_silence<V: Datum>(hook: &str, left: &V, right: &V) -> bool {
+    if left.not_a_number() || right.not_a_number() {
+        return false;
+    }
+    let infinities = left.infinite() && right.infinite();
+    match hook {
+        "FLOAT.add" => infinities && left.sign_negative() != right.sign_negative(),
+        "FLOAT.sub" => infinities && left.sign_negative() == right.sign_negative(),
+        "FLOAT.mul" => (left.zero() && right.infinite()) || (left.infinite() && right.zero()),
+        "FLOAT.div" => infinities,
+        _ => false,
+    }
 }
 
 /// [`at_two_formats`] at `hook` over `arguments`, whose operands `left` and `right` are of two
-/// formats, at the rows [`one_format_answer`] finds.
+/// formats, at the rows [`one_format_answer`] finds. Where the same operation at one format is
+/// a silence ([`infinite_operands_silence`]) the two-format answer is that silence's: withheld,
+/// float-arith-mixed-formats not read, its readings all agreeing there (KCore's ruling 1c,
+/// 2026-12-04).
 fn binary_at_two_formats(
     hook: &str,
     arguments: &[Term],
     left: &Operand<'_>,
     right: &Operand<'_>,
 ) -> HookResult<BuiltinResult> {
+    if let (Some(left), Some(right)) = (left.exact(), right.exact())
+        && infinite_operands_silence(hook, &left, &right)
+    {
+        return Ok(super::withheld_at_a_silence(
+            INFINITE_OPERANDS_SILENCE.to_owned(),
+        ));
+    }
     at_two_formats(
         hook,
         &left.format(),
@@ -5954,6 +6036,80 @@ mod tests {
         assert_eq!(rem("NaNf", "3.0f"), binary32);
     }
 
+    /// A NaN literal names its datum, whose sign is the point nan-literal-sign
+    /// (kk:t90-float-literal-forms): `signFloat` of `NaN`, `NaNf` and `NaNp30x8` is `false` under
+    /// `one-positive-nan` in a default-mode run, which records it, and a strict run stops there.
+    /// No hook writes that token for a NaN no row names: `+Float`, `-Float`, `*Float` and `/Float`
+    /// at infinite operands whose sum, difference, product or quotient no sentence names, and no
+    /// row reads (kk:t837-float-arith-nan-operand (6)), are withheld at the silence, nothing read
+    /// or recorded, no stop, at one format and at two (KCore's rulings (b2) and 1c, 2026-12-04);
+    /// before, they gave IEEE 754's NaN as the token `NaN`, in every mode, so `signFloat` of
+    /// `Infinity +Float -Infinity` was `false` (a wrong value). The withholding's detail is the
+    /// cause; the literals, differing only in being written, are the contrast.
+    #[test]
+    fn a_nan_literal_has_a_read_sign_and_no_hook_writes_one_for_a_silence() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{ONE_POSITIVE_NAN, ParameterReading, ReadingMode};
+        for nan in ["NaN", "NaNf", "NaNp30x8"] {
+            let arguments = [float(nan)];
+            let sign = || evaluate("FLOAT.sign", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, sign),
+                Ok((
+                    BuiltinResult::Value(bool_term(false)),
+                    vec![ParameterReading::of(
+                        OpenPoint::FLOAT_NAN_LITERAL_IDENTITY,
+                        ONE_POSITIVE_NAN
+                    )]
+                )),
+                "signFloat({nan})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, sign),
+                Err(OpenPoint::FLOAT_NAN_LITERAL_IDENTITY),
+                "signFloat({nan})"
+            );
+        }
+        for (hook, left, right) in [
+            ("FLOAT.add", "Infinity", "-Infinity"),
+            ("FLOAT.sub", "Infinityf", "Infinityf"),
+            ("FLOAT.sub", "-Infinity", "-Infinity"),
+            ("FLOAT.mul", "0.0", "Infinity"),
+            ("FLOAT.mul", "-Infinityf", "-0.0f"),
+            ("FLOAT.div", "Infinity", "-Infinity"),
+            ("FLOAT.add", "Infinityp30x8", "-Infinityp30x8"),
+            ("FLOAT.mul", "0.0p30x8", "Infinityp30x8"),
+            // Two formats: the one-format silence's answer, float-arith-mixed-formats unread.
+            ("FLOAT.add", "Infinityf", "-Infinity"),
+            ("FLOAT.mul", "0.0f", "Infinity"),
+        ] {
+            let arguments = [float(left), float(right)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let result = in_mode(mode, || evaluate(hook, &arguments));
+                assert!(
+                    matches!(
+                        &result,
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                detail,
+                                point: None,
+                                at_a_silence: true,
+                                ..
+                            }),
+                            read,
+                        )) if detail == INFINITE_OPERANDS_SILENCE && read.is_empty()
+                    ),
+                    "{hook}({left}, {right}) {mode:?}: {result:?}"
+                );
+            }
+            let application = float_application(hook, vec![float(left), float(right)]);
+            assert!(
+                some_nan(&application).unwrap().is_none(),
+                "{hook}({left}, {right})"
+            );
+        }
+    }
+
     /// Some NaN of a format (a8's ruling of 2026-12-01): `NaN %Float 3.0` under
     /// kk:t809-float-rem-special-operands' `nan-operand-nan` ("a NaN of the operands' format,
     /// which NaN datum not named"), `absFloat(NaN)` under abs-nan and `--Float NaN` under neg-nan
@@ -6018,7 +6174,25 @@ mod tests {
         let arithmetic = |hook: &str, left: &str, right: &str| {
             float_application(hook, vec![float(left), float(right)])
         };
+        // float-zero-divisor's `nan-and-negative-zero`, the pick at a zero or NaN dividend: "a
+        // zero divisor ... give[s] NaN", which datum not named (KCore's ruling 2026-12-04; before,
+        // the token `NaN`, so `signFloat(0.0 /Float 0.0)` read the literal's sign, a wrong value).
+        let zero_divisor = OpenPoint::FLOAT_ZERO_DIVISOR;
+        let at_zero_divisor = vec![ParameterReading::of(
+            zero_divisor,
+            crate::open_point::NAN_AND_NEGATIVE_ZERO,
+        )];
         let nans = nans.into_iter().chain([
+            (
+                arithmetic("FLOAT.div", "0.0", "0.0"),
+                zero_divisor,
+                at_zero_divisor.clone(),
+            ),
+            (
+                arithmetic("FLOAT.div", "NaNf", "-0.0f"),
+                zero_divisor,
+                at_zero_divisor.clone(),
+            ),
             (
                 arithmetic("FLOAT.add", "NaN", "1.0"),
                 nan_operand,
@@ -6114,13 +6288,13 @@ mod tests {
         assert!(some_nan(&rem("5.0", "3.0")).unwrap().is_none());
         assert!(some_nan(&float("NaN")).unwrap().is_none());
         // No NaN operand, at one format or two: a datum, or a Float of an unnamed format that is
-        // no NaN; and `NaN /Float 0.0` is float-zero-divisor's point, not t837's, whose NaN is no
-        // datum-unnamed NaN of this kind.
+        // no NaN; a zero divisor whose case's reading gives an infinity (`signed-limits` at
+        // `1.0 /Float 0.0`) is no NaN either.
         for (hook, left, right) in [
             ("FLOAT.add", "1.0", "2.0"),
             ("FLOAT.add", "1.0f", "2.0"),
             ("FLOAT.pow", "2.0f", "3.0"),
-            ("FLOAT.div", "NaN", "0.0"),
+            ("FLOAT.div", "1.0", "0.0"),
         ] {
             assert!(
                 some_nan(&arithmetic(hook, left, right)).unwrap().is_none(),
@@ -7770,26 +7944,44 @@ mod tests {
             )),
             Ok((datum("3.0"), Vec::new()))
         );
-        assert_eq!(
+        // No NaN operand: a silence (`INFINITE_OPERANDS_SILENCE`), no point read. Moved: was
+        // the token `NaN`, read nowhere.
+        assert!(matches!(
             in_mode(ReadingMode::Strict, || evaluate(
                 "FLOAT.sub",
                 &[float("Infinity"), float("Infinity")]
             )),
-            Ok((datum("NaN"), Vec::new()))
-        );
+            Ok((
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    at_a_silence: true,
+                    point: None,
+                    ..
+                }),
+                read,
+            )) if read.is_empty()
+        ));
         reads_no_part("FLOAT.max", "NaN", "1.0");
         reads_no_part("FLOAT.min", "1.0", "NaN");
         let zero_divisor = OpenPoint::FLOAT_ZERO_DIVISOR;
         for divisor in ["0.0", "-0.0"] {
             let arguments = [float("NaN"), float(divisor)];
             let evaluation = || evaluate("FLOAT.div", &arguments);
-            assert_eq!(
-                in_mode(ReadingMode::Default, evaluation),
-                Ok((
-                    datum("NaN"),
-                    vec![ParameterReading::of(zero_divisor, NAN_AND_NEGATIVE_ZERO)]
-                )),
-                "NaN / {divisor} default"
+            // A NaN no datum of which the reading names: the quotient stays (moved: was `NaN`).
+            let result = in_mode(ReadingMode::Default, evaluation);
+            assert!(
+                matches!(
+                    &result,
+                    Ok((
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            point: Some(at),
+                            ..
+                        }),
+                        readings,
+                    )) if *at == zero_divisor
+                        && *readings
+                            == vec![ParameterReading::of(zero_divisor, NAN_AND_NEGATIVE_ZERO)]
+                ),
+                "NaN / {divisor} default: {result:?}"
             );
             assert_eq!(
                 in_mode(ReadingMode::Strict, evaluation),
@@ -9329,11 +9521,12 @@ mod tests {
             // A scope lists its readings by parameter.
             expected_readings.sort_by_key(|reading| reading.parameter);
             match in_mode(ReadingMode::Default, evaluation) {
-                // abs-nan and neg-nan: a NaN of the operand's format, which datum not said, the
-                // application left unevaluated and defined. `0.0f /Float -0.0f` under
-                // nan-and-negative-zero, whose statement writes the NaN literal, is that
-                // literal's element, a value. Defined at defined arguments; `defined` is `false`
-                // outside an application under evaluation, where no argument is read.
+                // abs-nan, neg-nan, and `0.0f /Float -0.0f` under nan-and-negative-zero: a NaN
+                // of the operand's format, which datum not said, the application left
+                // unevaluated and defined. (Moved: the quotient was the NaN literal's element,
+                // a value; KCore's ruling 2026-12-04, a row's NaN names no datum.) Defined at
+                // defined arguments; `defined` is `false` outside an application under
+                // evaluation, where no argument is read.
                 Ok((
                     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         defined: false,
@@ -9343,21 +9536,14 @@ mod tests {
                         ..
                     }),
                     readings,
-                )) if reading == ABS_NAN || reading == NEG_NAN => {
+                )) if expected.is_none() => {
                     assert_eq!(at, point, "{hook}{operands:?}: default");
                     assert_eq!(readings, expected_readings, "{hook}{operands:?}: default");
                 }
-                Ok((BuiltinResult::Value(value), readings))
-                    if reading != ABS_NAN && reading != NEG_NAN =>
-                {
+                Ok((BuiltinResult::Value(value), readings)) if expected.is_some() => {
                     assert_eq!(readings, expected_readings, "{hook}{operands:?}: default");
-                    let value = computed(&value);
-                    match expected {
-                        Some(expected) => {
-                            assert_eq!(bits(value), bits(expected), "{hook}{operands:?}: default")
-                        }
-                        None => assert!(value.is_nan(), "{hook}{operands:?}: default: {value:?}"),
-                    }
+                    let (value, expected) = (computed(&value), expected.expect("a value"));
+                    assert_eq!(bits(value), bits(expected), "{hook}{operands:?}: default");
                 }
                 other => panic!("{hook}{operands:?}: default: {other:?}"),
             }

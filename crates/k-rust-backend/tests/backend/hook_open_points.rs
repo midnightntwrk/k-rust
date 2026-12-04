@@ -5746,6 +5746,13 @@ fn float_infinities_and_nans_at_unary_hooks_read_their_points() {
     }
 }
 
+/// The value [`float_zero_divisors_and_zero_results_read_the_per_case_pick`] pins where the
+/// reading gives a NaN and names no datum (`nan-and-negative-zero` at a zero or NaN dividend,
+/// "a zero divisor ... give[s] NaN"): the quotient stays, a NaN of the operands' format, not the
+/// token `NaN`, whose datum and sign are the literal's (KCore's ruling 2026-12-04). Moved: these
+/// quotients were the token `NaN` (`NaNf`).
+const UNNAMED_NAN: &str = "the application";
+
 /// The points zero-divisor and zero-result-sign of kk:t143-float-special-operands, at the
 /// partial `/Float`, `-Float` and `+Float`, whose policy `per-case` picks per instance. A strict
 /// run stops at the point before the step; a default-mode run takes the case's pick and records
@@ -5788,23 +5795,24 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             "signed-limits",
             "-Infinity",
         ),
+        // A NaN no datum of which the reading names ([`UNNAMED_NAN`]).
         (
             float_binary("divFloat", "0.0", "0.0"),
             OpenPoint::FLOAT_ZERO_DIVISOR,
             "nan-and-negative-zero",
-            "NaN",
+            UNNAMED_NAN,
         ),
         (
             float_binary("divFloat", "0.0f", "-0.0f"),
             OpenPoint::FLOAT_ZERO_DIVISOR,
             "nan-and-negative-zero",
-            "NaNf",
+            UNNAMED_NAN,
         ),
         (
             float_binary("divFloat", "NaN", "-0.0"),
             OpenPoint::FLOAT_ZERO_DIVISOR,
             "nan-and-negative-zero",
-            "NaN",
+            UNNAMED_NAN,
         ),
         (
             float_binary("subFloat", "1.0", "1.0"),
@@ -5877,7 +5885,11 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             &application,
             point,
             readings.clone(),
-            Pick::Value(float(value)),
+            Pick::Value(if value == UNNAMED_NAN {
+                application.clone()
+            } else {
+                float(value)
+            }),
         );
         // The execution's end, which `go` wrote, also records its count (re-pinned, ruling a8).
         readings.insert(0, END_COUNT);

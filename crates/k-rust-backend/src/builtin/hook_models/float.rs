@@ -789,7 +789,15 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
             }
         }
         let (format, left, right) = common();
-        Spec::value(float(format, operation(format, left, right)))
+        let result = operation(format, left, right);
+        // A NaN result with no NaN operand: two infinities that cancel, a zero times an
+        // infinity, two infinities divided (a silence, withheld), or a zero divisor under
+        // `nan-and-negative-zero` (a NaN no datum of which is named, the application kept):
+        // `Unspecified` either way, never the token `NaN` (KCore's ruling 2026-12-04).
+        if matches!(classify(format, result), Exact::Nan) {
+            return Spec::unspecified();
+        }
+        Spec::value(float(format, result))
     };
     let comparison = |holds: &dyn Fn(Ordering) -> bool| {
         let (format, left, right) = common();
