@@ -1481,7 +1481,7 @@ impl ConstructorGround {
     /// anything … of a symbol that does not carry it"): a production kk:t818's row speaks of
     /// rests on that row ([`Self::AnywhereCongruence`]), any other symbol on nothing
     /// ([`Self::Unstated`]).
-    fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
+    pub(crate) fn of_clash(left: &super::Symbol, right: &super::Symbol) -> Self {
         let carries = |symbol: &super::Symbol| {
             symbol.attributes.declares_constructor() || k_sequence_constructor(symbol)
         };
