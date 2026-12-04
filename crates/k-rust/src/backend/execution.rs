@@ -758,7 +758,9 @@ impl Error for UnitKeyUnsupported {}
 /// text no model under every reading, so such an answer is "no model" ([`NoModel`]); a sentence
 /// not decided whose form refuses may deny every model, so such an answer is refused
 /// ([`UndecidedText`]). An answer that holds in every model (a valid implication, a proved claim,
-/// a simplification) holds vacuously where there is none, and the text answers nothing of it.
+/// a simplification) holds vacuously where there is none: the undecided refusal answers nothing
+/// of it, and a route that reads the theory's answer answers a sentence decided false "no model"
+/// over it too, for the information ([`Self::decided_no_model`]).
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct TextAnswer {
     /// The sentences of the text's own decided false of every model.
@@ -1080,6 +1082,23 @@ impl TextAnswer {
         }
     }
 
+    /// "No model" where a sentence of the text's own is decided false of every model, whatever
+    /// the request would answer: the text has no model under every reading and in either mode
+    /// ([`Self::in_mode`] leaves these sentences as read), so a request whose answer holds
+    /// vacuously where there is none (a valid implication, an `Unsat` predicate, a proof)
+    /// answers "no model" too, as one that presumes a model does (k-rust-a8's THEORYROUTES-2
+    /// ruling 1, 2026-12-05). The no model is the information; the vacuous answer is not wrong.
+    ///
+    /// # Errors
+    ///
+    /// The [`NoModel`] of those sentences.
+    pub fn decided_no_model(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
+        match self.no_model_with(Vec::new(), &[]) {
+            Some(no_model) => Err(no_model.into()),
+            None => Ok(()),
+        }
+    }
+
     /// "No model" by the text's sentences decided false, those the load read and those a run
     /// refuted (`refuted`, `crate::whole_text::refuted_ceil_axiom`), with the run's claims
     /// answering "no model" (`claims`); `None` where no sentence is decided false.
@@ -1133,9 +1152,7 @@ impl TextAnswer {
         let Some(record) = theory else {
             return Ok(());
         };
-        if let Some(no_model) = self.no_model_with(Vec::new(), &[]) {
-            return Err(no_model.into());
-        }
+        self.decided_no_model()?;
         match record.answer {
             crate::direct_answer::DirectAnswer::NoModel { entries, cause } => {
                 let taken = k_rust_backend::open_point::NamedReadings::from_ids(&record.readings)

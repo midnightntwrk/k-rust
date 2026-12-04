@@ -129,6 +129,51 @@ test('textAnswer: a hooked assoc sentence true of its hook answers none', () => 
   assert.deepEqual(backendOf(XORC('INT.add'), 'XORC').textAnswer(), { kind: 'none', readings: [] })
 })
 
+// A class of `function{}()`, `functional{}()` constants written equal and apart, as KORE: no model
+// by kk:t397-functional-attribute-alone's `functional-axiom`, the default reading of
+// functional-attribute-meaning (k_rust::direct_answer::theory_no_model; the CLI's
+// `every_route_answers_the_theory_s_no_model_resting_on_a_reading`, crates/k-rust/tests/all/cli.rs).
+// k-rust-a8's THEORYROUTES ruling (2026-12-05): `textAnswer` answers through it. Default: `noModel`
+// recording the reading in `readings`, with no sentence of the text's own; strict: `stopped` at
+// the point, krun's status 1. The text goes to the binding as written.
+const APART_CLASS = (apart: boolean) => `[]
+module APART-CLASS
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \\implies{R}(\\and{R}(\\top{R}(), \\top{R}()), \\equals{SortS{}, R}(Lbla{}(), \\and{SortS{}}(Lblb{}(), \\top{SortS{}}()))) []
+${apart ? '  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lbla{}(), Lblb{}())) []\n' : ''}endmodule []
+`
+
+test("textAnswer: the theory's no model resting on a reading, by mode", () => {
+  const backend = createBackend({ definitionKore: APART_CLASS(true), moduleName: 'APART-CLASS' })
+  const answer = backend.textAnswer()
+  assert.equal(answer.kind, 'noModel', JSON.stringify(answer))
+  if (answer.kind !== 'noModel') return
+  assert.equal(answer.exit, 3)
+  assert.deepEqual(answer.sentences, [])
+  assert.deepEqual(answer.entries, ['kk:t836-written-facts-no-denotation'])
+  assert.deepEqual(answer.readings, ['kk:t397-functional-attribute-alone#functional-axiom'])
+  assert.ok(answer.message.startsWith('no model: '), answer.message)
+  assert.deepEqual(backend.textAnswer(undefined, { readingMode: 'default' }), answer)
+  const strict = backend.textAnswer(undefined, { readingMode: 'strict' })
+  assert.equal(strict.kind, 'stopped', JSON.stringify(strict))
+  if (strict.kind !== 'stopped') return
+  assert.equal(strict.exit, 1)
+  assert.equal(strict.ticket, 'KK-KRUST-E2-OPEN-SET')
+  assert.deepEqual(strict.readings, [])
+  assert.ok(
+    strict.message.includes('a strict run stops at the open point functional-attribute-meaning'),
+    strict.message,
+  )
+  const control = createBackend({ definitionKore: APART_CLASS(false), moduleName: 'APART-CLASS' })
+  for (const readingMode of ['default', 'strict'] as const) {
+    assert.deepEqual(control.textAnswer(undefined, { readingMode }), { kind: 'none', readings: [] })
+  }
+})
+
 test('textAnswer: a module the backend cannot select throws', () => {
   const backend = backendOf(DIVZ('1'), 'DIVZ')
   assert.throws(() => backend.textAnswer('NO-SUCH-MODULE'))

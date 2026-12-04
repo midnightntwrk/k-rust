@@ -2595,9 +2595,37 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
 /// found or the request's readings are ones under which the theory may have a model. `named` is
 /// the request's named readings, whose ids every record names.
 ///
-/// Every route that answers a run reads this one function, so the routes answer one value
-/// (KCore's K1 ruling of 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text
-/// whose default answer is `nomodel`, a wrong value).
+/// Every route listed below, whose answer presumes a model or holds only vacuously where there is
+/// none, reads this one function before its own work, so the routes answer one value (KCore's K1 ruling of
+/// 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text whose default answer is
+/// `nomodel`, a wrong value; k-rust-a8's THEORYROUTES ruling of 2026-12-05: an implication
+/// `invalid`, a model or a disproof there is a wrong value, and one `valid`, `Unsat` or proved
+/// loses the record of the readings). The routes, each in its reading mode under its granted
+/// readings:
+/// - the direct record (`run_record`, before the search), which answers the record itself;
+///
+/// and, through `backend::execution::TextAnswer::over_theory` (a sentence of the text decided
+/// false standing first):
+/// - `krun` and `kore-exec`, run or search, before the run;
+/// - `kore-implies` (its `--strict-readings` mode, no readings) and `kore-get-model` (default
+///   mode, no readings), before the check;
+/// - `kprove`, in the proofs' mode under their `--reading` grants, before any proof (a
+///   `--load-only` run answers no claim and does not read it);
+/// - `kore-rpc`'s `execute`, `implies` and `get-model`, in the request's mode under the server's
+///   floor, no readings, before the request's work, answering with the runtime error;
+/// - the napi binding's `textAnswer`, in the mode its host names (default where none), no
+///   readings, its document recording the readings the no model rests on.
+///
+/// A sentence of the text's own decided false is not this function's: it rests on no reading,
+/// and the text's sentences answer it (`TextAnswer::decided_no_model`). `kore-implies`,
+/// `kore-get-model`, `kprove` and `kore-rpc`'s `implies` answer it before their own work too,
+/// whatever their verdict (k-rust-a8's THEORYROUTES-2 ruling 1); `kore-rpc`'s `get-model`
+/// keeps `Unsat` there (ruling 2), and the runs answer it after the run, joining their own
+/// records.
+///
+/// Not read: `kore-simplify`, `kore-match-disjunction` and `kore-rpc`'s `simplify`, which
+/// consult no answer of the text (whether a no model should stand over a simplification is
+/// open, queued by k-rust-a8 as low-priority precision).
 ///
 /// # Errors
 ///
