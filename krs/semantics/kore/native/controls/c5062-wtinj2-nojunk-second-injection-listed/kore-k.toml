@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5062-wtinj2-nojunk-second-injection-listed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts A and T, inj and inj2 each of the prelude's shape (inj declared first), a1 of A and
+#   d and c of T, none carrying an attribute, each stated to denote one element, the subsort sentence of
+#   A < T with the attribute subsort{A, T}() written with inj, the sentence that c and d share no
+#   element, and the no-junk sentence of T, \or{T}(d, \exists V:A. inj2{A,T}(V)) [constructor{}()],
+#   which alone names inj2. A run sort S with go and done, each functional{}() with its one-value
+#   sentence, and one rewrite axiom go => done. The start is go.
+#   The point. Whether c's element lies outside inj2{A,T}'s image is stated by no written sentence. That
+#   an injection's image is apart from the terms of a symbol at the upper sort is t401's convention
+#   (kk:t401-inj-ctor-distinct (1); c is the plain symbol at T its scope test selects), about the
+#   injection of K's account of subsorts; where a text declares two symbols that carry sortInjection{}(),
+#   which of them that convention is about is unstated, with no reading (kk:t841-several-sort-injections
+#   [ruling] (4)), inj2 and inj alike, whether keyed on the first declared, on the symbol the written
+#   subsort sentence names (inj, so not inj2 either way), or on every one. So no sentence of the theory
+#   makes inj2's values apart from c's, or one-to-one.
+#   The theory has a model: S = {g, e} with go = g and done = e; A = {x}, a1 = x; T = {u, v}, d = u,
+#   c = v, inj{A,T}(x) = v and inj2{A,T}(x) = v. Every written sentence holds: each constant is one
+#   element, the subsort sentence makes inj{A,T}(x) one element, c and d share none, and T's carrier is
+#   {u} together with inj2{A,T}'s image {v} (a disjunction denotes the union of its disjuncts,
+#   kk:t745-propositional-connectives-quantifiers (3)(a); \exists the union over A's carrier). The
+#   reading of t400 that leaves c and d at least one element each keeps the model (they are one here).
+#   The no-junk sentence's one effect is the model's existence, a whole-text question (k-rust-a8's
+#   ruling on HOOKSUP2); S is not T, and the run's end is decided on S: go is one element g, the rewrite
+#   axiom's left side, so it steps to done's one element e (kk:t02-step-successors), and at e no left
+#   side has an element, so e is final (kk:t06-final-configuration). The end is {done}.
+#   Under a reading that took t401 (1) at inj2 (inj2 a free generator of T, its image apart from c's
+#   terms), c's element would be in T's carrier, apart from d's by the written sentence and apart from
+#   inj2{A,T}'s whole image by the convention, so outside the union the no-junk sentence makes the whole
+#   carrier: no model. That nomodel would rest on the unstated identity of t841 (4), so it is no end of
+#   this text.
+#   What kore.k computes. The whole-text check reads the unread no-junk sentence of T (section 5's
+#   WHOLETEXT forms). Its count admits inj2{A,T} as a listed injection (wtListedOne at any symbol that
+#   carries sortInjection{}(); wtCovered keys the written pair A < T, written with inj, on the listed
+#   source sort A), so the subsort pair is covered; c is a symbol at T that is no generator, and the
+#   written apart sentence applies it, so wtOnto does not let it through (as at c3573) and the count is
+#   not shown: KK-WHOLETEXT-NOJUNK-COUNT, where the end by meaning is the value {done}. The ticket is
+#   precision, held under a FLOW expectation waiver. It comes from c, the apart non-generator, at
+#   wtOnto, before the read forms and the alone test are asked; the count's rules on this path
+#   (wtListedOne, wtCovered, wtNoOther, wtOnto) read no one way or apartness of an injection, so the
+#   ticket does not rest on inj2's freeness, and the control does not show how the later tests take an
+#   admitted inj2.
+
+[inputs]
+DEF = { "$file" = "c5062-wtinj2-nojunk-second-injection-listed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5062-WTINJ2-NOJUNK-SECOND-INJECTION-LISTED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

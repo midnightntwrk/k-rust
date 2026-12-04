@@ -1,0 +1,51 @@
+# The end the native kore.k must give the control c5194-lawprobe5-premise-unit-law-rewrite-lhs-step
+# (README.md, "Controls"; LAWPROBE5 (ii): c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step's
+# shape, the unit law written under a satisfiable premise that is not \top): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5194-LAWPROBE5-PREMISE-UNIT-LAW-REWRITE-LHS-STEP"
+argument = '''
+The text (a bare :N is a line of c5194-lawprobe5-premise-unit-law-rewrite-lhs-step.kore):
+c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step's, line for line, with its law (:20) written
+under a premise: \implies(\in(K, a()), \equals(K, c(K, e()))), no attribute, the variable K on the
+equation's left side. e and a constants with constructor{}() and functional{}() (:5, :6), c : S, S -> S
+with constructor{}() and functional{}() (:8), check and found at P (:9, :10), one-value sentences of e, a,
+every c-term, every check-term and found (:12-:16), found written apart from every check-term (:18), r,
+check(c(a, e())) => found (:22). The start is check(a).
+The written law. a has an element u and e an element z (:12, :13). An axiom holds at every valuation, and
+at K := u the premise \in(u, a()) holds (a's set is {u}), so the conclusion holds there: c(u, z) is the set
+{u} (introduction-to-matching-logic.tex:880-885), and c(a(), e()) and a() denote one set. At any K outside
+a's set the premise fails and :20 states nothing there.
+Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
+constructor-attribute-meaning). The criterion reads an equation under a premise as it reads a bare one
+(the form \implies(P, \equals(A, B)), its left side A), and :20's left side is the variable K, which heads
+nothing; no other equation is written. So, as at c5184, the reading states c, e and a pairwise apart and
+each one way. c apart from a: c(u, z) and u share no element, and :20 makes them one set {u}: no model,
+whatever the start. The premise confines the tie to a's element, so the apartness it meets is c's with a
+(not c's with e: z is not in a's set, a and e apart).
+Under stated-laws-only: :20 equates a c-term with a variable, so c is apart from no constructor of S, and
+e and a stay apart. c5184's model satisfies :20 (c(u, z) = {u}): finals {found}, by c5184's step. Under
+no-confusion and constructors-for-sort: no model, as under the default.
+The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
+open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+The default end, by rank. As at c5184: the one top-rank route is the default's, which reaches no model by
+the construct of kk:t836-written-facts-no-denotation's clause (f) (a written sentence makes c(u, z) and u
+one set, the default states them apart), t396's default supplying the apartness; the one-value sentences
+used are written. Default end nomodel {kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation},
+as at c5184 (KCore, 2026-12-04, LAWFIX2), t396's reading recorded among the defaults.
+What this probes. The suspicion: as at c5184, kore.k's matcher at r's left side meets c(a(), e())
+against the start's a() and asks apartWhy, whose rule [t396-apart] decides them apart where neither
+symbol is equatedSym; the criterion reads :20's left side (rule [t493-unless-equated-premise]:
+equatedHead(A)), the variable K, so c passes, and a whole-text check of a bare written V = c(..) only
+does not read this form. Measured (LAWPROBE5, FLOW.toml's waiver): kore.k answers the off-form ticket
+KK-EQ-OFF-FORM before the step's matcher decides (no reader takes :20, which applies the constructor
+c), so the matcher's verdict is not reached here. A run that answers the start final gives a value
+where the default end is nomodel: a wrong value. A ticket or a conditioned list is a precision gap.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
