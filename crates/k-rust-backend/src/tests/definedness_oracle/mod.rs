@@ -641,16 +641,16 @@ fn every_axiom_instance_holds_in_the_backends_evaluation() {
 }
 
 /// The axiom-instance harness on an equation indexed at a bare variable whose sort holds an
-/// equation head (`generator::variable_indexed_head`): every model makes `mv(1)` and `mv(2)` one
-/// element, so a kept claim on `mv` is contradicted by an instance, and the load must withdraw
-/// it.
+/// equation head (`generator::variable_indexed_head`): every model makes `mv0`, `mv(2)` and
+/// `mv(3)` one element, so a kept claim on `mv` is contradicted by an instance, and the load must
+/// withdraw it.
 ///
-/// Every right-hand side holds `mv(2)`, so an instance is compared exactly where `mv(2)` is a
-/// claimed value: `mv` rigid and left untainted. The four runs show each cause apart, at each of
-/// three seeds (at the fourth, `DEFAULT_SEED + 3`, the rigid run without the switch stops
-/// outside P0: the equation applies again to its own right-hand side's value, so evaluation
-/// need not end). The constructed instance `0 |-> mv(1)` is judged or counted undecided in every
-/// run (with `mv` unclaimed the backend may leave its `requires` undecided):
+/// Every right-hand side holds `mv(2)` and `mv(3)`, so an instance is compared exactly where
+/// they are claimed values: `mv` rigid and left untainted. The four runs show each cause apart,
+/// at each of four seeds, and no run falls outside P0: the template's right-hand side's value
+/// never satisfies the `requires` the evaluator decides, so the equation never applies again to
+/// it. The constructed instance `{mv0}` is judged or counted undecided in every run (with `mv`
+/// unclaimed the backend may leave its `requires` undecided):
 ///
 /// - plain `mv`, load as is: `mv` tainted, nothing compared, no failure;
 /// - plain `mv`, `seed_heads_only` (the closure seeds no equation not rooted at a symbol, so `mv`
@@ -674,9 +674,8 @@ fn an_equation_indexed_at_a_bare_variable_keeps_no_claim_on_the_heads_its_sort_h
             seed_heads_only: true,
             ..Switches::default()
         };
-        let constructed =
-            r#"the instance mvmItem{}(\dv{SortInt{}}("0"), mv{}(\dv{SortInt{}}("1"))) of eq0"#;
-        for seed in (0..3).map(|offset| DEFAULT_SEED + offset) {
+        let constructed = r#"the instance setItem{}(mv0{}()) of eq0"#;
+        for seed in (0..4).map(|offset| DEFAULT_SEED + offset) {
             for (is_rigid, keeps_claim) in
                 [(false, false), (false, true), (true, false), (true, true)]
             {
@@ -702,8 +701,13 @@ fn an_equation_indexed_at_a_bare_variable_keeps_no_claim_on_the_heads_its_sort_h
                 let summary = tally.summary(&label);
                 assert_eq!(tainted, !keeps_claim, "{summary}");
                 assert_eq!(
-                    (tally.rejected, tally.without_model, tally.outside_totality),
-                    (0, 0, 0),
+                    (
+                        tally.rejected,
+                        tally.without_model,
+                        tally.outside_totality,
+                        tally.outside_termination
+                    ),
+                    (0, 0, 0, 0),
                     "{summary}"
                 );
                 assert!(
