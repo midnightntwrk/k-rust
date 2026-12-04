@@ -1547,8 +1547,9 @@ fn a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated() {
 /// PARPROBE-K (KRS's PARPROBE (B), c5410..c5414): a sort-parametric symbol that carries
 /// `constructor{}()` is a generator at each of its instances whose result sort is the sort
 /// (kk:t396-ctor-attribute-alone (14) read at the instances; KCore's ruling of 2026-12-05 on
-/// PARPROBE, edge (b)), beside `s(S) : S`. Measured 2026-12-05 before the fix, `kore-exec` and the
-/// direct record answered `{go}` in both modes at all five: c5413 (`h{Q}(Q) : Q`, whose one
+/// PARPROBE, edge (b)), beside `s(S) : S`. Measured 2026-12-05 before the fix, `kore-exec`
+/// answered `{go}` in both modes at all five (the direct record shares its no-model check,
+/// `theory_no_model`, and was not measured apart): c5413 (`h{Q}(Q) : Q`, whose one
 /// instance at S takes S) and c5414 (`h{Q}(Q, S) : S`, taking S at every instance) were WRONG
 /// VALUES, the no-base reader returning nothing at a constructor at a sort variable and grounding
 /// a sort-parametric constructor's result. Now both answer end.toml's `[default_end]`,
