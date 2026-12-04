@@ -25,22 +25,31 @@
 #   makes inj{B,T}(x) one element v of T; the equation (:22) at X := x, Y := y makes g(inj{B,T}(x), y) the set
 #   {v} (:880-885), so v is g's at (v, y) and inj{B,T}'s at x, which the convention's sentence denies. No
 #   model satisfies the text, under every reading of every entry: the argument reads written sentences, t401's
-#   settled convention and the non-empty carriers only (no one-value sentence is used; there is one
-#   sortInjection{}() symbol, so kk:t841-several-sort-injections (4) does not arise), so it holds under Strict
-#   too. This text is t401 [ruling.kore] (7)'s own example with the step added: a written axiom of the shape
-#   of a unit law, equating a term of a symbol the test selects with one of its arguments where that argument
-#   is an injected element. The sentences at T bear on the end only by leaving the text no model, so the end
-#   is nomodel, named by kk:t401-inj-ctor-distinct alone, as at c5110 (KCore's ruling of 2026-12-04 there):
-#   its clause (7) states the contradiction, the other ingredients are written sentences.
+#   settled convention and the non-empty carriers only (inj{B,T}(x)'s element is the written subsort
+#   sentence's, :20, inj's one-value sentence at B < T; there is one sortInjection{}() symbol, so
+#   kk:t841-several-sort-injections (4) does not arise), so it holds under Strict too. This text is t401
+#   [ruling.kore] (7)'s own example with the step added: a written axiom of the shape of a unit law, equating
+#   a term of a symbol the test selects with one of its arguments where that argument is an injected element.
+#   The sentences at T bear on the end only by leaving the text no model, so the end is nomodel. Two routes
+#   reach it, each with no reading: t401's clause (7) states the contradiction; and
+#   kk:t836-written-facts-no-denotation's clause (f) states it too: a written sentence (:22) makes two
+#   applications, g(inj{B,T}(x), y) and inj{B,T}(x), one set, an entry's settled convention (t401 (6), the
+#   apartness t836 (6f) admits, narrowed as (4a')) makes them share no element, and a written one-value
+#   sentence (:20) gives one of them an element. Both routes are reading-free and of equal rank, so both
+#   entries are named: nomodel {t401, t836}, in both modes (KCore, 2026-12-04, LAWFIX1; as at c5110, whose
+#   earlier "t401 alone" predates t836's naming).
 #   Without the equation (:22) the end is {check(inj{B,T}(b()))}: r's left side's g-term is apart from the
 #   start's injection by the convention, and the start is final.
 #   What this probes. kore.k's matcher at r's left side meets the pattern g(inj(b()), d()) against the start's
 #   inj{B,T}(b()), two heads, and asks apartAt (section 18), whose rule [t401-inj-ctor-apart] decides them
 #   apart where injCtorApart holds: its guard t401Selected/t401Excluded reads attributes only, so a symbol
 #   carrying a written law axiom passes it, as t401 (4) rules. The apart verdict is true of the convention;
-#   what makes a value wrong is that the text has no model and no whole-text check sets the convention beside
-#   this equation (WREQINJ's weqInjNoModelIn reads a nullary c only). A run that answers the start final, or
-#   any finals, gives a value where the end is nomodel: a wrong value. A ticket is a precision gap.
+#   what makes a value wrong is that the text has no model, and before LAWFIX1 no whole-text check set the
+#   convention beside this equation (WREQINJ's weqInjNoModelIn read a nullary c only). A run that answers the
+#   start final, or any finals, gives a value where the end is nomodel: a wrong value. A ticket is a precision
+#   gap. LAWFIX1's rule [t401-written-eq-inj-apart-arg] (section 5b) reads this equation: g at any arguments,
+#   the injection's side valued (X an element variable of B, inj{B,T}'s one-value sentence :20 written), and
+#   the whole-text check answers nomodel {t401, t836}.
 
 [inputs]
 DEF = { "$file" = "c5183-lawprobe4-written-unit-shape-inj-rewrite-lhs-nomodel.kore" }
@@ -49,4 +58,4 @@ MODULE = "C5183-LAWPROBE4-WRITTEN-UNIT-SHAPE-INJ-REWRITE-LHS-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

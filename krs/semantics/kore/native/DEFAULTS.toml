@@ -148,7 +148,7 @@ no-value = ["c119-kdefaults-t208-no-value"]
 entry = "kk:t396-ctor-attribute-alone"
 parameter = "constructor-attribute-meaning"
 reading = "kk:t396-ctor-attribute-alone#constructors-unless-equated"
-labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart", "KORE-NATIVE.t406-conv-law-equated"]
+labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart", "KORE-NATIVE.t406-conv-law-equated", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 
 # kore.k section 3 (oneValueWhy), section 7 (uncoveredBy) and, at a declaration with sort
 # parameters, oneValueAt's rule t397-functional-instance (T397INST, k-rust-a8's ruling of
@@ -1471,6 +1471,13 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # reads the same pick; its control c5020 stops at this row (the start's finals by default, kore.k a
 # ticket). Rule [t407-overload-equal-clean-variable-side-and-top] (a side \and{S}(V, \top) is a
 # variable side) reads OVLFIX6's condition; its control c5021 stops here (nomodel by default).
+# OVLATTR (a8's option (A), 2026-12-04): rule [t407-overload-equal-cycle-member] (section 4b) reads
+# overload-equal's statements, with T407SELF's injectivity at uncovered arguments, at a member of a
+# closed, clean family as the cycle reader's freedom (one way, apart from the injections, the outside
+# constructors and the other members), beside t396's constructors-unless-equated and t710's generated
+# (both rows list it); its controls c4923 and c4924 stop at this row (strict open on t396, t407, t710;
+# default {other}). Section 3b reads a family named by a \top overload axiom's attribute alone
+# (ovlTopRecord), so these rules decide it too.
 # OVLFIX8: rules [t407-overload-equal-clean-left-inverse-side] and
 # [t407-overload-equal-clean-left-inverse-injective] (a projection read as a left inverse keeps the
 # family clean) read the same pick; controls c5090 and c5093 (the start by default), c5091 and c5092
@@ -1491,7 +1498,7 @@ entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side", "KORE-NATIVE.t407-overload-equal-injection-unclean", "KORE-NATIVE.t407-overload-equal-clean-variable-side-and-top", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-side", "KORE-NATIVE.t407-overload-equal-clean-left-inverse-injective", "KORE-NATIVE.t407-overload-equal-clean-nojunk-complete", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
@@ -1804,7 +1811,7 @@ labels = ["KORE-NATIVE.t815-no-sentence-held", "KORE-NATIVE.t815-no-sentence-bar
 entry = "kk:t710-ctor-terms-finite"
 parameter = "constructor-terms-finite"
 reading = "kk:t710-ctor-terms-finite#generated"
-labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t710-generated-no-base-family"]
+labels = ["KORE-NATIVE.t710-generated-acyclic", "KORE-NATIVE.t710-generated-no-base", "KORE-NATIVE.t710-generated-no-base-family", "KORE-NATIVE.t407-overload-equal-cycle-member"]
 
 [[default]]
 entry = "kk:t711-ctor-cycle-through-inj"

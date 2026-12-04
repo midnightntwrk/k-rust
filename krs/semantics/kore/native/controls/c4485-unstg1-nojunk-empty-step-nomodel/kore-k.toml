@@ -8,19 +8,27 @@
 #   axiom{} \or{E}(\bottom{E}()) [constructor{}()], a no-junk sentence at E whose disjunction holds no
 #   generator; the rewrite axiom a => b. The start is a.
 #   The theory has no model. A disjunction denotes the union of what its disjuncts denote
-#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), so
-#   \or{E}(\bottom{E}()) denotes the empty set at every valuation, and an axiom holds in a model only where
-#   it denotes the whole carrier: E's carrier would be empty. Every carrier of a model is non-empty
-#   (kk:t192-sort-no-constructor (1), settled; introduction-to-matching-logic.tex:704-707). So no model
-#   satisfies the text, whatever the other sentences, and under every reading of every entry (the
-#   argument reads one written sentence and no attribute): the end is nomodel, by t192.
+#   (introduction-to-matching-logic.tex:732-736; at any number of operands,
+#   kk:t745-propositional-connectives-quantifiers (3)(a), settled) and \bottom the empty set (t745 (2)),
+#   so \or{E}(\bottom{E}()) denotes the empty set at every valuation of every model, by the connectives'
+#   denotations alone, and an axiom holds in a model only where it denotes the whole carrier, which is
+#   non-empty (introduction-to-matching-logic.tex:704-707, 767-768): E's carrier would be empty. So no
+#   model satisfies the text, whatever the other sentences, and under every reading of every entry (the
+#   argument reads one written sentence and no attribute). That is the construct of
+#   kk:t840-axiom-denotes-empty-set (settled): an axiom that enters the theory as written and denotes the
+#   empty set by the connectives alone in every model of the signature (its reason (4) names \or{S}()
+#   among its forms). The end is nomodel {t840} (KCore's ruling of 2026-12-04, NJIDS2, with k-rust-a8
+#   agreeing): t745 is t840's premise and not named; kk:t192-sort-no-constructor rules only its own text
+#   and states no no model. Before NJIDS2 this end named t192.
 #   Without the sentence at E the text has models, and in each a steps to b's element (a is a's element,
 #   kk:t02-step-successors [ruling.kore] (1) and (2)), where a's rule does not apply (a and b apart,
 #   written): the run would end in {b}, with no split asked. This is c3571's no model at a run that
 #   reaches no split, so the gate of section 5b is never asked and only a whole-text check answers it.
 #   What this control kills. kore.k decides it by rule [t192-nojunk-empty] (UNSTG1), with the other
 #   whole-text no-model checks before any step. The mutation t192-nojunk-empty-dropped (MUTATIONS.toml)
-#   removes the rule: the run steps a to b and answers {b}, a value where the end is no model.
+#   removes the rule: the run steps a to b and answers {b}, a value where the end is no model. The
+#   mutation njids2-empty-t192-taken names the rule's no model by t192 again: nomodel {t192}, a different
+#   id set where the end is {t840}.
 
 [inputs]
 DEF = { "$file" = "c4485-unstg1-nojunk-empty-step-nomodel.kore" }
@@ -29,4 +37,4 @@ MODULE = "C4485-UNSTG1-NOJUNK-EMPTY-STEP-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t840-axiom-denotes-empty-set\\\"\",\"String\")))" } }]
