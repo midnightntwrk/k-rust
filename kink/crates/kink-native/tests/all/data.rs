@@ -1233,9 +1233,14 @@ fn the_data_judgement_kink_reads_is_pinned() {
             // algebraic_pair) where it stated the pair's disequality, which holds in no model of
             // the law (kk:t35, kk:t36; KCore c5162). A stop discharges nothing, so kink's walk
             // concludes less, never more: the pin is re-recorded.
+            // GROUNDPERF (c7c7850c33): the span's only change is `KeyGroups::new` taking the sort
+            // graph, so it can set apart the text-separated keys; no pair of two different such
+            // keys is asked, because `elements_are_apart` separates them reading nothing in every
+            // scope. Each skipped pair would have given exactly that, so the walk states the same
+            // disequalities and stops at the same pairs: kink concludes the same; re-recorded.
             (
                 "ceil_term_node",
-                "f60e389cadb8fd6588b91a85ea70692738633f5483ce575520abae3d4e3934fa"
+                "4d41b35870001ece76334c1184256dc407928f7a857171f22d9dfb8bba21d86a"
             ),
             (
                 "apply_ceil_equation",

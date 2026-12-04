@@ -2662,6 +2662,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
+serve = ["bun", "adapters/reference-k-direct.mts", "--serve"]
 given = "inputs"
 time_ms = 300000
 memory_mb = 2048
@@ -2718,6 +2719,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
+serve = ["bash", "adapters/krust-direct-capped.sh", "--serve", "default", "100"]
 memory_mb = 1024
 given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
@@ -2790,6 +2792,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "llvm-direct"
 command = ["bun", "adapters/llvm-direct.mts"]
+serve = ["bun", "adapters/llvm-direct.mts", "--serve"]
 given = "inputs"
 time_ms = 600000
 memory_mb = 2048
@@ -3535,14 +3538,6 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # their waivers are dropped.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-T396-NOJUNK-APART-UNREAD"
-reason = "WRONG VALUE (default end); PROBEC3: a plain S with one constructor c and a valued ground f carrying no attribute, written apart from c, no written no-junk sentence, start go. Under t396's default constructors-unless-equated every element of S is c's ((14): f is no generator), so f's element is c's and not c's: the default end is nomodel{t396, t836}, the strict end open on t396 (stated-laws-only and no-confusion state no no junk: {go}). No reader sets t396's own no junk beside written facts, and the run answers {go} under the default. Closed forward by KK-T396-NOJUNK-APART-UNREAD"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
@@ -3551,11 +3546,35 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c5413-parprobe-no-base-var-result-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t710-ctor-terms-finite"
+ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
+reason = "WRONG VALUE (default end); PARPROBE: a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q}(Q) : Q, start go. h is a generator at its instance at S (KCore's ruling of 2026-12-05, edge (b)), h{S}(S) : S, which takes S: S has no base, so under t396's default no junk and t710's generated the default end is nomodel{t710} (strict open on t396, t710). finAllTake gives false at any constructor whose declared result is a sort variable without instantiating it (finFamVarFree likewise), and the run answers {go}. Closed forward by KK-NOBASE-VAR-RESULT-UNREAD"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5415-parprobe-nojunk-sort-arg-instance-valued-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "precision; PARPROBE, measured: a and h{Q}(Q) : S constructors, n = \\or{S}(a, \\exists X:A. h{A}(X)), and a written one-value sentence of h at the instance B, start a. h{B}'s element is a's or some h{A}(x)'s, against t396's apartness of distinct constructors of S (every reading): nomodel{t396, t836}. The whole-text count passes (njGenOf lists h at every instance, KK-NOJUNK-SORT-ARG-INSTANCE), but h{B}'s one-value sentence is a sentence at S that the reads test does not take, so the run stops at the ticket, never the value {a}. Closed forward by a model check that decides the no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOJUNK-SORT-ARG-INSTANCE"
+reason = "WRONG VALUE; PARPROBE: a and h{Q}(Q) : S constructors of a plain S beside the written no-junk sentence \\or{S}(a, \\exists X:A. h{A}(X)), which lists h at the instance A only; no sentence names h{B}, start a. h{B}(q)'s element (t396 (5), every reading) is a's or some h{A}(x)'s, and t396 (every reading) parts h{B} from a and from h{A}, distinct constructors of S (KCore's ruling of 2026-12-05, edge (b)): no model, nomodel{t396, t836}. njGenOf lists h by its id whatever the disjunct's sort arguments, so the count passes, no other sentence at S is unread, and the run answers {a}. Closed forward by KK-NOJUNK-SORT-ARG-INSTANCE"
+
+[[waiver]]
+check = "expectation"
 program = "native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
 cites = "kk:t815-dv-outside-domain"
-ticket = "KK-NOJUNK-BARE-DV-KEPT"
-reason = "WRONG VALUE (default end); PROBEC3: a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. Under t815's default no-sentence the \\dv is valid and constrained only by the text, so n puts it in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end is nomodel{t396, t836}, the strict end open on t815. The read sentences' classifier takes a \\dv as kept at any sort (wtCl's \\dv class 2; wtIn alike by form, not driven here), though at a plain S it is no generator and its set may lie outside the generators' carrier; the run answers {b}. Closed forward by KK-NOJUNK-BARE-DV-KEPT"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS (T396NJ, measured 2026-12-05 on the kcompile of 44b55ab8e5, krust 75ce2b3a34, answer.ts --expect): a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. At a plain S a \\dv is no generator (t396 (14)), so the read sentences' classifier gives it class 0 (rule t396nj-dv-plain-not-kept), e2 is not shown kept by the cut to the generators' image, and n is not set aside: the ticket, no longer PROBEC3's WRONG VALUE {b}. Under t815's default no-sentence n puts the \\dv in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end nomodel{t396, t836} stands, reached once a model check decides it: a precision waiver"
 
 # WTONTO2 (2026-12-05): the shapes wtOnto's re-choice let through beside t396's default facts, each
 # measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836}; rule

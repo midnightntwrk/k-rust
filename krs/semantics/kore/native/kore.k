@@ -5372,9 +5372,11 @@ module KORE-NATIVE
   // model of those laws against the facts. The readings part there: stated-laws-only reads the
   // associativity and commutativity laws as relating c to c only, so keeps c apart from d
   // (convPaired; native/controls/c4995-convlaw-assoc-ctor-apart-undecided and
-  // c4996-convlaw-comm-ctor-apart-undecided, strict open on t396). No junk is read by one rule only,
+  // c4996-convlaw-comm-ctor-apart-undecided, strict open on t396). No junk is read by two rules only,
   // t710-generated-no-base (FINCOUNT, FINFOLLOW, below: with t710's generated, a sort with no hook
-  // and no domain values, no sort below it, and every constructor taking it, has no element);
+  // and no domain values, no sort below it, and every constructor taking it, has no element) and
+  // t396nj-default-nojunk-apart (T396NJ, beside njApartNoModelIn: at such a sort a valued non-generator written
+  // apart from every generator has no element);
   // elsewhere an uncovered application stays kk:t13-fn-no-equation's point. The facts were
   // openAt(t396) before KDEFAULTS.
   // The alternatives:
@@ -5393,7 +5395,11 @@ module KORE-NATIVE
   //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
   //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
   //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
-  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198).
+  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198). Since
+  //     T396NJ the reading's edit also makes rule t396nj-default-nojunk-apart give no id set (it
+  //     reads t396's no junk, which no-confusion does not state; stated-laws-only states none
+  //     either), which no mutation of a reading reaches: that is
+  //     t396nj-default-nojunk-apart-dropped's edit (c5325 open on t396 in strict mode).
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
                 | ctorApart(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
   rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
@@ -8431,7 +8437,9 @@ module KORE-NATIVE
   // (t465 alone, t836 (c) leaving it to t465, rule t465-hook-no-value-no-model), a written equation of an
   // element variable to a c-term beside c apart from a valued symbol of its sort (t836, and t396
   // beside it where t396's default states the apartness, rules lawfix2-written-var-eq-apart and
-  // lawfix2-written-var-eq-default-apart, LAWFIX2), and a written \next sentence
+  // lawfix2-written-var-eq-default-apart, LAWFIX2), t396's default no junk at a plain sort beside a
+  // valued non-generator written apart from every generator (t396 and t836, rule
+  // t396nj-default-nojunk-apart, T396NJ), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
@@ -8505,7 +8513,8 @@ module KORE-NATIVE
          ListItem(wholeIf(cbLowNoModel(Sy, St, St), cbBoundEntry()))                     // T842W: bound (i) or (ii) against the lower sides (beta), (gamma)
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
-         ListItem(njDefIds(cxFa(Cx), cxSens(Cx)))                                       // WTONTO2: the same, an apart fact t396's default's; t396 and t836 (RANK), none where a written route holds
+         ListItem(t396NjIds(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), cxFa(Cx)))           // T396NJ: t396's own no junk against a non-generator written apart from each generator, t396 and t836 (KCore 2026-12-05)
+         ListItem(njDefIds(cxFa(Cx), cxSens(Cx)))                                       // WTONTO2: the written no-junk sentence, an apart fact t396's default's; t396 and t836 (RANK), none where a written route holds
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 (7)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))       // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401 (KCore 2026-12-04)
          ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 neither named nor recorded (T400UNNAME)
@@ -13172,7 +13181,79 @@ module KORE-NATIVE
   rule njApartAll(_, _, .List) => true
   rule njApartAll(Di, C:KoreSymbolId, ListItem(G:KoreSymbolId) L) => (dpair(C, G) in Di orBool dpair(G, C) in Di) andBool njApartAll(Di, C, L)
   rule njApartAll(_, _, _) => false [owise]
-  // The same sentence beside a valued term that kk:t396-ctor-attribute-alone's default sets apart from
+  // t396's own no junk beside a valued non-generator written apart from every generator (T396NJ;
+  // native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel; one of the whole-text checks,
+  // wholeNoModel, read beside njApartNoModelIn). Let S be a sort with no sort parameter that carries
+  // neither hook{}() nor hasDomainValues{}() (finPlainSort: S has no domain values), with no sort
+  // below it in the written subsort relation's closure (sortHasBelow: no injection into S), at which
+  // some symbol of result S carries constructor{}(), and let no symbol that carries constructor{}()
+  // have a sort variable as its result (such a symbol is a generator at every sort, S among them, as
+  // finAllTake reads it; the check is refused there). Under kk:t396-ctor-attribute-alone's default
+  // constructors-unless-equated (as under constructors-for-sort) the attribute states S's no junk:
+  // every element of S is an element of a term of S's generators (t396 (14)): the symbols of result S
+  // that carry constructor{}(), the overload members of result S, the injections along the written
+  // subsorts (none at S) and the domain values (S has none). An equation withholds only the no
+  // confusion (the default's statement as rule t710-generated-no-base reads it: no equation guard).
+  // Let f be a symbol of result S with no sort parameter that is no generator (no constructor{}(),
+  // not overloadNamed), with a written one-value sentence (f in Fu: only a written one-value sentence
+  // puts a bare symbol there, section 3), and written apart from every generator G by an axiom
+  // \not(\and(f(X..), G(Y..))) at distinct variables (dpair in Di: only a written apart sentence puts
+  // one there, section 3). The carriers are not empty (introduction-to-matching-logic.tex:704-707), so
+  // f's term has an element e at some argument (the one-value sentence's at-least part, which every
+  // reading of kk:t400-ctor-functional keeps). e is an element of S, so by the no junk e is an element
+  // of G's term at some elements for some generator G (an application at sets is the union of its
+  // applications at their elements, tex:704-715); the apart axiom holds at every valuation and states
+  // that no element is both an f-term's and a G-term's. So written facts leave f's application no
+  // allowed denotation beside the no junk t396 supplies, kk:t836-written-facts-no-denotation's
+  // construct: no model, whatever the start. No count and no at-most part is read. The ids, by rank
+  // (KCore's RANK rule; KCore's ruling of 2026-12-05 at c5325): every route to the no model needs
+  // t396's no junk, and t836 names the construct, so nomodel {t396, t836}, as at
+  // native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel and rule
+  // lawfix2-written-var-eq-default-apart. Where the written no-junk check njApartNoModelIn holds, the
+  // no model needs no reading and t836 alone names it (rule [t192-nojunk-apart-term]), so this check
+  // gives no id there (t396NjIds's first argument). In strict mode the end is open on t396
+  // (stated-laws-only and no-confusion state no no junk: S = {e1, e2}, c's element e1 and f's e2, is a
+  // model); kore.k answers the default end.
+  // Not read here, answering as before (KK-T396-NOJUNK-APART-UNREAD, narrowed): f kept off a
+  // generator by a written disequality \not(\equals(f(), c())) (its no model needs c's at-most part,
+  // which t400's count or t397's functional-axiom gives, recorded where it bears), f valued or apart
+  // only by a default, and T842W's model by form (cbFreeAt), which colours a non-generator nullary
+  // symbol with an element no generator's term need hold. Alternative (MUTATIONS.toml
+  // t396nj-default-nojunk-apart-dropped): the check never holds.
+  syntax Set  ::= t396NjIds(Bool, Facts)                                 [function, total, symbol(t396NjIds)]     // njApartNoModelIn's value, the facts
+                | t396NjIdsBy(Bool)                                      [function, total, symbol(t396NjIdsBy)]
+  syntax Bool ::= t396NjIn(Facts, List)                                  [function, total, symbol(t396NjIn)]      // the facts, the symbols to visit (f)
+                | t396NjAt(Facts, KoreSymbolId, KItem)                   [function, total, symbol(t396NjAt)]      // .., f, f's entry
+                | t396NjGens(Facts, KoreSymbolId, KoreSort, List, Bool)  [function, total, symbol(t396NjGens)]    // .., f, S, the symbols to visit (G), a constructor of result S met
+                | t396NjGen(Facts, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(t396NjGen)]     // .., f, S, G
+  rule t396NjIds(true, _) => .Set
+  rule t396NjIds(false, facts(Fu, Di, In, At, Sy)) => t396NjIdsBy(t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
+  rule [t396nj-default-nojunk-apart]: t396NjIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
+  rule t396NjIdsBy(false) => .Set
+  rule t396NjIn(_, .List) => false
+  rule t396NjIn(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
+    => t396NjAt(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F) orElseBool t396NjIn(facts(Fu, Di, In, At, Sy), L)
+    requires F in_keys(Sy)
+  rule t396NjIn(Fa, ListItem(_) L) => t396NjIn(Fa, L) [owise]
+  rule t396NjAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _:Bool))
+    => (F in Fu andBool notBool symHas(At, F, #token("constructor", "KoreId")) andBool notBool overloadNamed(F) in Fu
+        andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu)
+       andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, symIds(At), false)   // guard first (WTCOST, cost only): the walk only past the cheap conjuncts
+  rule t396NjAt(_, _, _) => false [owise]
+  // every G a generator at S is written apart from f, and some constructor of result S is met (no
+  // constructor at S, no no junk: t396 states it only at the symbols that carry the attribute)
+  rule t396NjGens(_, _, _, .List, Met:Bool) => Met
+  rule t396NjGens(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort, ListItem(G:KoreSymbolId) L, Met:Bool)
+    => t396NjGen(facts(Fu, Di, In, At, Sy), F, S, G)
+       andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, L, Met orBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)))
+    requires G in_keys(Sy)
+  rule t396NjGens(Fa, F:KoreSymbolId, S:KoreSort, ListItem(_) L, Met:Bool) => t396NjGens(Fa, F, S, L, Met) [owise]
+  // G is no generator at S, or f is written apart from it; a constructor whose result is a sort
+  // variable refuses the check
+  rule t396NjGen(facts(Fu, Di, _, At, Sy), F:KoreSymbolId, S:KoreSort, G:KoreSymbolId)
+    => #if symHas(At, G, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ G ] orDefault G) #then false
+       #else notBool ((symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi
+  // A written no-junk sentence beside a valued term that kk:t396-ctor-attribute-alone's default sets apart from
   // a generator (WTONTO2; one of the whole-text checks, wholeNoModel, read beside njApartNoModelIn).
   // Let \or{S}(D1, .., Dn) be a written axiom (no simplification{}()) each of whose disjuncts is
   // \bottom{S}() or a nullary application g{}(), at least one of them not \bottom (njNullaryGens, as
@@ -15297,7 +15378,8 @@ module KORE-NATIVE
   // constructor equation wtNjAlone excepts, must also be shown to hold at M' by its class at the
   // restricted sorts (wtResT: S, a collection over S, a sort written with a variable that may be S):
   // 2, its denotation at M' is M's at every valuation into M'; 1, it is M's intersected with M''s
-  // carrier of its sort; 0, neither is shown. A variable, \dv and \bottom are 2; an application of 2s
+  // carrier of its sort; 0, neither is shown. A variable and \bottom are 2, a \dv 2 but at a restricted
+  // sort with no domain values (rule [t396nj-dv-plain-not-kept] below); an application of 2s
   // is 2 (closure), of anything else 0; \top is 1; \and is 2 where an operand is 2, else 1 where every
   // operand is 1 or 2; \or the least of its operands; \not, \implies, \iff 1 of 1s (intersecting with
   // the carrier commutes with union, intersection and complement within it); \exists and \forall keep
@@ -15366,7 +15448,22 @@ module KORE-NATIVE
   rule wtClMax(_, _, _, ListItem(_) _) => 0 [owise]
   rule wtCl(_, _, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => 2
   rule wtCl(_, _, _, `kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => 2
-  rule wtCl(_, _, _, \dv { _:KoreSort } ( _:KoreString )) => 2
+  // A \dv at a restricted sort is 2 only where the sort has domain values (T396NJ; it was 2 at any
+  // sort). At a sort with a hook or hasDomainValues{}() its domain values are generators
+  // (kk:t396-ctor-attribute-alone (13)-(14)), so they lie within C and keep their denotation. At a
+  // restricted sort with neither (a plain S, which wtCountOk's finPlainSort admits) a \dv is no
+  // generator: (14) counts domain values only at a sort with domain values, and under
+  // kk:t815-dv-outside-domain's default no-sentence it is a pattern of S that no convention
+  // constrains, so in a model M of the other sentences its set may hold elements outside C, which the
+  // cut to C drops: its denotation is not kept, class 0 (a sort variable that may be S, or a sort
+  // with arguments, likewise: no domain value is shown a generator there). Control
+  // native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel: n puts g(\dv{S}("x")) = c's \dv within
+  // {a}; read as kept, the set-aside passed n and the run answered {b} where the default end is no
+  // model. Alternative (MUTATIONS.toml t396nj-dv-plain-kept): 2 at every sort, as before.
+  rule [t396nj-dv-plain-not-kept]: wtCl(At, Sy, Rs, \dv { T:KoreSort } ( _:KoreString )) => #if wtResT(At, Sy, Rs, T) andBool notBool wtDvGen(At, T) #then 0 #else 2 #fi
+  syntax Bool ::= wtDvGen(Map, KoreSort) [function, total, symbol(wtDvGen)]   // attributes, a sort: its domain values are generators
+  rule wtDvGen(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool finPlainSort(At, `kore'Sort'App`(N, .KoreSorts)) requires N in_keys(At)
+  rule wtDvGen(_, _) => false [owise]
   rule wtCl(_, _, _, \bottom { _:KoreSort } ( )) => 2
   rule wtCl(At, Sy, Rs, \top { T:KoreSort } ( )) => wtUp(At, Sy, Rs, T, 1)
   rule wtCl(At, Sy, Rs, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => #if wtClMin(At, Sy, Rs, patList(Ps)) ==Int 2 #then 2 #else 0 #fi

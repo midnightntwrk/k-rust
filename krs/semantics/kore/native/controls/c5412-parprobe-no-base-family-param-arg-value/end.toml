@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c5412-parprobe-no-base-family-param-arg-value
+# (README.md, "Controls"; PARPROBE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5412-PARPROBE-NO-BASE-FAMILY-PARAM-ARG-VALUE"
+argument = '''
+The text (a bare :N is a line of c5412-parprobe-no-base-family-param-arg-value.kore):
+native/controls/c5105-probe2-no-base-mutual's family, s(U) : T (:7) and r(T) : U (:8), T and U with
+no hook, no hasDomainValues and nothing below either, beside a sort-parametric h{Q}(Q) : T (:10); a
+sort P with go of no argument (:11). Every symbol carries constructor{}(). No sentence is an axiom.
+The start is go.
+The theory has a model under every reading. A sort-parametric symbol carrying constructor{}() is a
+generator at each of its instances whose result sort is T, and an instance taking no argument of the
+family is a base (KCore's ruling of 2026-12-05 on PARPROBE, edge (b)): h{P}(go) is a ground term at
+T, and r(h{P}(go)) one at U. Take P = {go}, T and U the finite terms over s, r and h's instances
+(h{P}, h{T}, h{U}) with go as the one leaf, all distinct, each symbol its term.
+  - kk:t396-ctor-attribute-alone. No symbol heads an equation: under every reading each is one way,
+    has at least one value, and is apart from the others; the distinct terms keep each. Where a
+    reading states no junk, T's generators are s and h's instances and U's is r (reason (14), with
+    edge (b)), and every element above is one of their terms.
+  - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of the
+    family's generators whose leaves are elements of argument sorts outside the family (go), and each
+    element above is one; one-step holds too.
+go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
+reading.
+What this probes (PARPROBE (B), the family form). The family reader (finFamPass, rule
+[t710-generated-no-base-family]) adds a constructor's result once each declared argument sort is built
+or no candidate (finFamBuilt): h's declared argument is the sort variable Q, no candidate, so T is
+built at the first pass and U at the second, and no candidate is left. A reader that dropped h, or read
+it only at its instances whose argument is in the family, would leave T and U without a finite term
+and answer nomodel(kk:t710-ctor-terms-finite) at a text with models.
+'''
+
+[[end]]
+finals = ['Lblgo{}()']
