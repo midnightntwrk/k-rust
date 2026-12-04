@@ -1555,6 +1555,68 @@ mod tests {
         );
     }
 
+    /// AUDIT396 (a8's ruling from KCore): a refutation by a cycle is a decision, so it reads the
+    /// whole generator set of kk:t396-ctor-attribute-alone's no junk (its (14)), the sort's
+    /// domain values among them wherever the sort has any: by a sort hook (`INT.Int`) or by
+    /// `hasDomainValues{}()` with no hook. No reading states a constructor apart from a domain
+    /// value (t396 (13)), so `g(v) = v` at a domain value `v` keeps everything the default
+    /// states and `X = v` solves `X = g(X)`: a default run withholds the refutation, recording
+    /// nothing, where it refuted before. The contrast: `SortS` with neither keeps the refutation
+    /// (`a_cycle_through_a_free_constructor_reads_constructor_terms_finite`).
+    ///
+    /// The loader refuses a `constructor{}()` symbol whose result sort is hooked or declares
+    /// `hasDomainValues{}()`, so no loaded text reaches that withholding through a declared
+    /// attribute today; the guard stays as the decision's side of the rule, and this pins the
+    /// refusal it rests on beside the contrast. A domain value written at a plain sort is
+    /// CYCINJ-K's case.
+    #[test]
+    fn a_cycle_constructor_at_a_sort_with_domain_values_is_refused_at_load() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        // A sort hook is declared by `hooked-sort`; a plain `sort` takes no `hook{}()`.
+        let syntax_of = |attributes: &str| {
+            let keyword = if attributes.starts_with("hook{}") {
+                "hooked-sort"
+            } else {
+                "sort"
+            };
+            parse_definition(&format!(
+                r#"[]
+                module MAIN
+                    {keyword} SortS{{}} [{attributes}]
+                    symbol g{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+                endmodule []"#
+            ))
+            .expect("definition should parse")
+        };
+        let text = |attributes: &str| {
+            BackendDefinition::internalize(&syntax_of(attributes), "MAIN")
+                .expect("definition should internalize")
+        };
+        let refuted = |definition: &BackendDefinition| {
+            matches!(
+                unify_term_pairs(
+                    definition,
+                    Substitution::new(),
+                    [(var("X"), constructor("g", vec![var("X")]))],
+                ),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            )
+        };
+        for attributes in [r#"hook{}("INT.Int")"#, "hasDomainValues{}()"] {
+            let refused = BackendDefinition::internalize(&syntax_of(attributes), "MAIN")
+                .err()
+                .map(|error| format!("{error:?}"));
+            assert!(
+                refused
+                    .as_deref()
+                    .is_some_and(|error| error.contains("must not be hooked or have domain values")),
+                "{attributes}: {refused:?}"
+            );
+        }
+        let _default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&text("")));
+    }
+
     /// A text over `SortS` with the constructors `a()` and `k(S)`, the binary
     /// constructor `g` declared with `g_attributes` beside `constructor{}(), functional{}()`,
     /// and `extra` sentences.
