@@ -24,6 +24,23 @@ pub(super) enum Pat {
     List(Vec<Pat>, Option<String>, Vec<Pat>),
 }
 
+impl Pat {
+    /// Whether the pattern applies, anywhere in it, a symbol `symbol` holds of.
+    pub(super) fn applies(&self, symbol: &impl Fn(&str) -> bool) -> bool {
+        match self {
+            Pat::App(name, arguments) => {
+                symbol(name) || arguments.iter().any(|argument| argument.applies(symbol))
+            }
+            Pat::Inj(_, _, inner) | Pat::As(inner, _, _) => inner.applies(symbol),
+            Pat::List(before, _, after) => before
+                .iter()
+                .chain(after)
+                .any(|element| element.applies(symbol)),
+            Pat::Var(..) | Pat::Int(_) => false,
+        }
+    }
+}
+
 pub(super) fn var(name: &str, sort: &str) -> Pat {
     Pat::Var(name.into(), sort.into())
 }
@@ -437,6 +454,36 @@ impl Definition {
             });
         }
         definition
+    }
+
+    /// Whether the definition's meaning rests on a collection hook at a sort where K's text
+    /// does not state it, whose value is the reading `hook-carries` of hook-at-declared-sort
+    /// (kk:t207-hook-result-sort (7)): it declares `MvMap` ([`Self::with_own_map`]), or an
+    /// equation applies a hook of the set of `Mv` elements ([`Self::with_collections`]), whose
+    /// element is at `Mv`, not `KItem`, so that it is no library sort
+    /// (kk:t405-hook-attribute [ruling.kore] (2)). The library `Map`, at `KItem, KItem`, rests
+    /// on no reading.
+    pub(super) fn rests_on_hook_carries(&self) -> bool {
+        let at_set = |name: &str| {
+            COLLECTION_HOOKS
+                .iter()
+                .any(|(symbol, arguments, result, _, _, _)| {
+                    *symbol == name && (*result == "Set" || arguments.contains(&"Set"))
+                })
+        };
+        self.own_map
+            || (self.collections
+                && self.equations.iter().any(|equation| {
+                    [
+                        Some(&equation.lhs),
+                        Some(&equation.rhs),
+                        equation.requires.as_ref(),
+                        equation.ensures.as_ref(),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .any(|pattern| pattern.applies(&at_set))
+                }))
     }
 
     pub(super) fn symbol(

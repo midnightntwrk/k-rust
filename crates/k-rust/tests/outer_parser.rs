@@ -6,8 +6,8 @@ use k_rust::definition::{
 };
 use k_rust::diagnostic::DiagnosticCode;
 use k_rust::outer::{
-    LoadOptions, Sentence, check_brackets, check_list_declarations, extract_fenced_k_code,
-    load_structured, lower, parse,
+    CommentKind, LoadOptions, Sentence, check_brackets, check_list_declarations,
+    extract_fenced_k_code, load_structured, lower, parse, parse_with_comments,
 };
 use proptest::prelude::*;
 
@@ -2126,6 +2126,90 @@ fn bracket_checks_run_before_lowering() {
     let diagnostics = check_brackets(&parsed);
     assert_outline_snapshot!(source, diagnostics_outline(&diagnostics));
     assert!(lower(&parsed, "BRACKETS").is_err());
+}
+
+/// The comments `parse_with_comments` reports are the layout comments outside the bubbles: a
+/// `//` inside a terminal's string literal is no comment, and a comment between a rule's words
+/// is the bubble's to read; the parse is `parse`'s.
+#[test]
+fn parse_with_comments_reports_the_layout_comments_outside_the_bubbles() {
+    let source = indoc! {r#"
+        // file header
+        module A
+          /* block
+             comment */ syntax Foo ::= "//" // trailing
+          // ---- section one
+          rule foo // mid
+            => bar // after the rule
+        endmodule
+    "#};
+    let (file, comments) = parse_with_comments("comments.k", source).unwrap();
+    assert_eq!(file, parse("comments.k", source).unwrap());
+    let read: Vec<(&str, CommentKind, u32, u32, bool)> = comments
+        .iter()
+        .map(|comment| {
+            (
+                &source[comment.span.start.offset..comment.span.end.offset],
+                comment.kind,
+                comment.span.start.line,
+                comment.span.start.column,
+                comment.begins_line,
+            )
+        })
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("// file header", CommentKind::Line, 1, 1, true),
+            ("/* block\n     comment */", CommentKind::Block, 3, 3, true),
+            ("// trailing", CommentKind::Line, 4, 37, false),
+            ("// ---- section one", CommentKind::Line, 5, 3, true),
+            ("// after the rule", CommentKind::Line, 7, 12, false),
+        ]
+    );
+    // The contrast: the comment between the rule's words starts inside its bubble.
+    let Sentence::Bubble(rule) = &file.modules[0].sentences[1] else {
+        panic!("the second sentence is the rule");
+    };
+    let mid = source.find("// mid").unwrap();
+    assert!(rule.span.start.offset < mid && mid < rule.span.end.offset);
+}
+
+/// On kore.k, the largest K text of the repository, recording comments leaves the parse as it
+/// is: `parse_with_comments` returns `parse`'s file, positions included, and its comments are
+/// disjoint, in order, and each a whole comment.
+#[test]
+fn parse_with_comments_leaves_the_parse_of_kore_k_unchanged() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/kore.k");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let plain = parse("kore.k", &text).unwrap();
+    let (file, comments) = parse_with_comments("kore.k", &text).unwrap();
+    assert!(
+        file == plain,
+        "parse_with_comments changed the parse of kore.k"
+    );
+    assert!(!comments.is_empty());
+    for pair in comments.windows(2) {
+        assert!(pair[0].span.end.offset <= pair[1].span.start.offset);
+    }
+    for comment in &comments {
+        let body = &text[comment.span.start.offset..comment.span.end.offset];
+        match comment.kind {
+            CommentKind::Line => assert!(body.starts_with("//") && !body.contains('\n')),
+            CommentKind::Block => assert!(body.starts_with("/*") && body.ends_with("*/")),
+        }
+    }
+    // Recorded for kore.k as it is at this pin (its byte length names it); re-record both counts
+    // when kore.k changes.
+    if text.len() == 2_927_334 {
+        let sentences: usize = file
+            .modules
+            .iter()
+            .map(|module| module.sentences.len())
+            .sum();
+        assert_eq!((sentences, comments.len()), (12016, 16798));
+    }
 }
 
 proptest! {

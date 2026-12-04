@@ -2615,6 +2615,22 @@ fn linear_constraint(
 /// whose one solution for `c = ±1` is `-c · k`. Nothing is read beyond those hooks, so the value
 /// is the unique model value and records no reading.
 ///
+/// A `\not` holds also where what it negates has no value: `\not(\equals(X =/=Int 2, true))`
+/// holds where `X =/=Int 2` is `false` and where it is `\bottom`. So it is read as `X = 2` only
+/// where the comparison it negates is shown to have a value at every argument
+/// ([`negated_comparison_defined`]): its hook's row of `builtin::HOST_HOOK_DOMAINS` is
+/// `HookDomain::Every` at the symbol's signature, and its arguments, linear forms over `X` alone,
+/// are defined in every valuation by the argument above. Elsewhere (a `BOOL.not` between the
+/// `\not` and the comparison, whose definedness no row states, or a comparison of no `Every` row)
+/// the `\not` form binds nothing. A comparison required true or false, and an ML `\equals`, hold
+/// only where their sides have values, so they need no such showing.
+///
+/// The value is a domain value, built by `definition.domain_value` and by no symbol of the
+/// definition: the form has `X` as its one atom, so `-c · k` is ground. An extension to forms with
+/// other atoms, whose solution would be a term over them, must also require every one of those
+/// atoms to denote exactly one element in every valuation (defined and one-valued): a binding to
+/// a term that may be undefined or denote several elements is no single value of `X`.
+///
 /// `None` otherwise, leaving `conjunct` as it is: a relation other than `=`; an atom other than
 /// `X` that mentions a variable of `open` (a second open variable, or `X` under an operation the
 /// form does not read, which is not linear in it); a coefficient other than `±1` (dividing by it
@@ -2630,6 +2646,9 @@ pub(crate) fn solved_unit_linear_equality(
 ) -> Option<(crate::term::Variable, Term)> {
     let (left, right, relation, _) = integer_comparison(definition, conjunct)?;
     if !matches!(relation, Relation::Equal) {
+        return None;
+    }
+    if matches!(conjunct, Predicate::Not(_)) && !negated_comparison_defined(definition, conjunct) {
         return None;
     }
     let form = linear(definition, &left).add(linear(definition, &right), -1);
@@ -2659,6 +2678,34 @@ pub(crate) fn solved_unit_linear_equality(
         .domain_value(variable.sort, value.to_string())
         .ok()?;
     Some((variable.clone(), value))
+}
+
+/// Whether `conjunct`, a `\not` that [`integer_comparison`] reads, negates something that has a
+/// value wherever its arguments do, so that it holds exactly where the comparison it negates is
+/// false: a comparison required true or false, or written as a term, directly under the `\not`,
+/// whose hook's row is `HookDomain::Every` at the symbol's signature
+/// (`builtin::defined_on_every_argument`); or a `\not` of a `\not` of a form that shows its
+/// definedness by holding (`\not\not P` is `P`). `false` for a `BOOL.not` between the `\not` and
+/// the comparison, for a comparison of no such row, and for an ML `\equals` under one `\not`
+/// (which states a disequality, and holds where a side has no value). Any other conjunct holds
+/// only where what it compares has a value, and is `true`.
+fn negated_comparison_defined(definition: &BackendDefinition, conjunct: &Predicate) -> bool {
+    let Predicate::Not(inner) = conjunct else {
+        return true;
+    };
+    let comparison = |term: &Term| crate::builtin::defined_on_every_argument(definition, term);
+    match inner.as_ref() {
+        Predicate::Not(positive) => negated_comparison_defined(definition, positive),
+        Predicate::Equals(left, right) => {
+            match (boolean(definition, left), boolean(definition, right)) {
+                (Some(_), None) => comparison(right),
+                (None, Some(_)) => comparison(left),
+                _ => false,
+            }
+        }
+        Predicate::Term(term) => comparison(term),
+        _ => false,
+    }
 }
 
 /// The two integer terms `left` and `right` a conjunct compares, as [`linear_constraint`] reads
