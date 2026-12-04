@@ -896,8 +896,10 @@ fn with_readings_report(
     let Some(target) = target else {
         return outcome;
     };
+    let readings =
+        k_rust::backend::readings::reported(outcome.as_ref().err().map(|failure| &**failure));
     match (
-        k_rust::backend::readings::write_report(&target, name),
+        k_rust::backend::readings::write_report(&target, name, &readings),
         outcome,
     ) {
         (Ok(_), outcome) => outcome,
