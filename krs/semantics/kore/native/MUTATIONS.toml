@@ -8787,6 +8787,16 @@ misunderstanding = "C5006: the whole-text check of written equalities reads the 
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(Fu, Di, In, At, Sy), St)
-    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
+    => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))
+       |Set wclChain(facts(Fu, Di, In, At, Sy), wclConvLaws(facts(Fu, Di, In, At, Sy), symIds(At)), .List,
+                     wclEqs(wieRead(facts(Fu, Di, In, At, Sy), wovMark(facts(Fu, Di, In, At, Sy), St, St), 0, wieAcc(.List, .Set))))'''
   replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
     => .Set'''
+
+[[mutation]]
+id = "convlaw3-written-terms-unread"
+misunderstanding = "CONVLAW3: the whole-text check reads t406 (5)'s convention laws only at constants c is written apart from (or two constants written apart), never at the terms of the written decided-form equalities, so a law instance meets a written fact only through an instance of its own. Against what the sentences state together: an instance of the law and a written equality each state that two terms denote one set, so a law instance at a written equality's side joins the terms that equality joins, and two of them that conflict by written facts while the class has an element give no model. The edit drops the written sentences' terms from the terms the laws are read at (rule [convlaw3-written-terms], wclTerms(E) removed). Killer: native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel (idem{}() at c, c(a, a) = b written, a and b written apart and one-valued; end nomodel(t406)): the head answers nomodel {t406} through c(a, a) = a at the written side c(a, a); taken, the run answers the value done({b}), a wrong value."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclTerms(E) wclSeeds(Fa, La Lb))'''
+  replace = '''  rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclSeeds(Fa, La Lb))'''
