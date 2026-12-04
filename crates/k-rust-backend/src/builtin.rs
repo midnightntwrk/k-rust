@@ -4269,9 +4269,10 @@ pub(super) fn undeclared_hook_site<'t>(
 /// an element of the declared sort the interpretation chooses, or none, of which krust computes
 /// nothing. So a decided answer, a value or `\bottom`, is answered at the point as every point
 /// is ([`at_open_point`]): a default-mode run takes `hook-carries` and records it, a strict run
-/// stops there, and work that takes no reading leaves the application unevaluated. An answer
-/// that decides nothing, the application left unevaluated, holds under every reading and is
-/// given as it is: no step depends on the point there.
+/// stops there, and a withholding scope leaves the application unevaluated. Work in no scope at
+/// all reads as a default-mode run ([`outside_every_scope_as_default`]). An answer that decides
+/// nothing, the application left unevaluated, holds under every reading and is given as it is:
+/// no step depends on the point there.
 pub(super) fn carried_to_declared_sort(
     at: &Term,
     computed: BuiltinResult,
@@ -4280,13 +4281,34 @@ pub(super) fn carried_to_declared_sort(
         return Ok(computed);
     }
     let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
-    let reading = crate::open_point::chosen_reading(point, false);
-    at_open_point(point, &[reading], at, || match reading? {
-        crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
-            Some(Stated::Answer(computed))
-        }
-        _ => None,
+    outside_every_scope_as_default(|| {
+        let reading = crate::open_point::chosen_reading(point, false);
+        at_open_point(point, &[reading], at, || match reading? {
+            crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
+                Some(Stated::Answer(computed))
+            }
+            _ => None,
+        })
     })
+}
+
+/// `work` at the point hook-at-declared-sort, read as a default-mode run reads it where no
+/// reading scope is open on the thread, and in the scope that is open elsewhere.
+///
+/// Outside every scope there is no run, so no strict one: the work is no strict answer, and
+/// a8's ruling (3) on kk:t207-hook-result-sort (2026-12-04) gives it the default treatment,
+/// `hook-carries` taken and recorded, not a point withheld. The scope opened for it records the
+/// reading, notes it as a fact of the path where a collection of the path's facts is under way
+/// (`crate::path_facts`), and counts the point as answered, so that no cache serves the value
+/// to work in a scope that reads otherwise. A withholding scope
+/// ([`crate::open_point::ReadingScope::withholding`]) is left as it is: its work must hold in
+/// every reading (the load, a strict run's state match), and it withholds.
+fn outside_every_scope_as_default<T>(work: impl FnOnce() -> T) -> T {
+    use crate::open_point::{ReadingMode, ReadingScope, scope_key};
+    let _scope = scope_key()
+        .is_none()
+        .then(|| ReadingScope::enter(ReadingMode::Default));
+    work()
 }
 
 /// A map argument `at` of a sort of kind `Other` that binds a key twice: its value is a
@@ -4298,12 +4320,14 @@ pub(super) fn carried_to_declared_sort(
 /// a `total` declaration of the hook excludes nothing ([`answered_at_open_point`]).
 pub(super) fn repeat_at_declared_sort(at: &Term) -> HookResult<BuiltinResult> {
     let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
-    let reading = crate::open_point::chosen_reading(point, false);
-    answered_at_open_point(point, &[(point, reading)], at, || match reading? {
-        crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
-            Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
-        }
-        _ => None,
+    outside_every_scope_as_default(|| {
+        let reading = crate::open_point::chosen_reading(point, false);
+        answered_at_open_point(point, &[(point, reading)], at, || match reading? {
+            crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
+                Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+            }
+            _ => None,
+        })
     })
 }
 
