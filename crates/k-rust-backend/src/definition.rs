@@ -5568,6 +5568,17 @@ impl BackendDefinition {
                 }
             }
         }
+        // `function{}()` beside `total{}()` states exactly one value at every argument
+        // (kk:t465-total-with-function): the fact a contradicted one value's record names
+        // (`SymbolAttributes::total_declared_with_function`).
+        for name in &totals {
+            if let Some(symbol) = symbols.get_mut(name)
+                && !symbol.attributes.is_constructed()
+                && symbol.attributes.declaration().declared_function
+            {
+                Arc::make_mut(symbol).attributes.total_with_function = true;
+            }
+        }
         // Once each symbol's class is final, and before the sides' arguments are read: each
         // member of a bounded class carries the sources of the injections apart from the whole
         // class under `congruence-apart` (`SymbolAttributes::class_apart_from_injections`).

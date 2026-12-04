@@ -825,6 +825,13 @@ pub struct SymbolAttributes {
     /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
     /// from the definition's sentences as `functional_axiom_alone` is, false until then.
     pub(crate) functional_constructor: bool,
+    /// The symbol is declared `function{}()` beside `total{}()`: its attributes state exactly
+    /// one value at every argument (kk:t465-total-with-function), whatever else states it. It
+    /// tells that fact apart from `functional{}()` and from a written one-value sentence, which
+    /// give the same symbol type: a record of the one value contradicted names the facts that
+    /// state it ([`Self::total_declared_with_function`]). Read from the declarations once every
+    /// symbol is known, as `functional_axiom_alone` is, false until then.
+    pub(crate) total_with_function: bool,
     /// The symbol carries `injective{}()` and heads the left side of no equation of the theory
     /// (`definition::equation_left_heads`). Read by
     /// [`Self::one_way_rests_on_injective_attribute`] (in the scope of kk:t493's row) and by
@@ -1124,6 +1131,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
+            total_with_function: false,
             injective_unequated: false,
             constructor_equated: false,
             equated_with_variable: false,
@@ -1172,6 +1180,7 @@ impl SymbolAttributes {
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
+            total_with_function: false,
             injective_unequated: false,
             constructor_equated: false,
             equated_with_variable: false,
@@ -1273,6 +1282,15 @@ impl SymbolAttributes {
     #[must_use]
     pub(crate) fn one_value_rests_on_functional_axiom_at(&self, sort_arguments: &[Sort]) -> bool {
         self.functional_axiom_alone && !self.stated.one_value_at(sort_arguments)
+    }
+
+    /// The symbol is declared `function{}()` beside `total{}()` (the field
+    /// `total_with_function`): its attributes state exactly one value at every argument
+    /// (kk:t465-total-with-function). It asks nothing; it names which fact states the one value,
+    /// not whether a step may conclude it ([`Self::has_one_value`]).
+    #[must_use]
+    pub fn total_declared_with_function(&self) -> bool {
+        self.total_with_function
     }
 
     /// Every instance of the symbol has exactly one value, and at most one, wherever its
@@ -1997,6 +2015,8 @@ impl SymbolAttributes {
             functional_axiom_alone: _,
             // Read from the definition's sentences, not declared by this symbol.
             functional_constructor: _,
+            // Read from the declarations once every symbol is known; kept out of the digest.
+            total_with_function: _,
             // Read from the definition's axioms, not declared by this symbol.
             injective_unequated: _,
             // Read from the definition's axioms, not declared by this symbol.

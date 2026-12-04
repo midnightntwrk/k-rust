@@ -24,7 +24,7 @@ use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
 use k_rust_backend::rule::Predicate;
-use k_rust_backend::simplify::SimplificationError;
+use k_rust_backend::simplify::{OneValueFacts, SimplificationError};
 use k_rust_backend::smt::SmtError;
 use k_rust_backend::term::{Term, TermKind};
 use k_rust_kore::kore::parser::parse_definition;
@@ -2578,6 +2578,80 @@ fn a_contradicted_total_hook_cites_the_entry_that_settles_its_no_value() {
                 .map(|claim| claim.total().and_then(|total| total.hook_entry()))
                 .collect::<Vec<_>>();
             assert_eq!(entries, [Some(entry)], "{application}: {mode:?}");
+        }
+    }
+}
+
+/// A contradicted claim's record names the facts that state the one value its hook's no value
+/// contradicts, each alone sufficing: `function{}()` beside `total{}()`
+/// (kk:t465-total-with-function), a written one-value sentence (form F1,
+/// introduction-to-matching-logic.tex:960-964), and `functional{}()` alone under the reading
+/// `functional-axiom` of kk:t397-functional-attribute-alone, which a default-mode run takes.
+/// The same hook at the same argument, `chrChar(-1)` (kk:t174-chr-off-range), under each set of
+/// facts; the record's other fields do not tell them apart. The record that rests on t397's
+/// reading is not ground: the reading is a value the definition leaves open.
+#[test]
+fn a_contradicted_total_names_the_facts_that_state_its_one_value() {
+    let symbols = r#"
+  hooked-symbol writtenChrChar{}(SortInt{}) : SortString{}
+    [function{}(), hook{}("STRING.chr")]
+  hooked-symbol functionalChrChar{}(SortInt{}) : SortString{}
+    [functional{}(), hook{}("STRING.chr")]
+  axiom{R} \exists{R}(Val:SortString{},
+    \equals{SortString{}, R}(Val:SortString{}, writtenChrChar{}(K0:SortInt{}))) []
+  axiom{R} \exists{R}(Val:SortString{},
+    \equals{SortString{}, R}(Val:SortString{}, totalChrChar{}(K0:SortInt{}))) []
+"#;
+    let facts = |total_attribute, written_sentence, functional_axiom| OneValueFacts {
+        total_attribute,
+        written_sentence,
+        functional_axiom,
+    };
+    let cases = [
+        // Without the written sentences: the attributes alone.
+        ("totalChrChar", false, facts(true, false, false), &MODES[..]),
+        ("totalChrChar", true, facts(true, true, false), &MODES[..]),
+        (
+            "writtenChrChar",
+            true,
+            facts(false, true, false),
+            &MODES[..],
+        ),
+        (
+            "functionalChrChar",
+            true,
+            facts(false, false, true),
+            &[ReadingMode::Default][..],
+        ),
+    ];
+    for (symbol, with_sentences, expected, modes) in cases {
+        let application = format!("{symbol}{{}}({})", int(-1));
+        let definition = definition(&format!(
+            "{SCALARS}\n{TOTALS}\n{}\n{}",
+            if with_sentences { symbols } else { "" },
+            go("go{}()", "doneS", &application)
+        ));
+        for mode in modes {
+            let result = run(&definition, "go{}()", *mode);
+            assert_eq!(
+                hook_contradictions(&result),
+                [(
+                    internal_term(&definition, &application),
+                    !expected.functional_axiom
+                )],
+                "{application}: {mode:?} {:#?}",
+                result.contradicted_claims
+            );
+            let recorded = result
+                .contradicted_claims
+                .iter()
+                .filter_map(|claim| claim.total().map(|total| total.one_value))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                recorded,
+                [expected],
+                "{application} ({with_sentences}): {mode:?}"
+            );
         }
     }
 }
