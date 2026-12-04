@@ -1109,6 +1109,13 @@ pub(crate) enum ReadingPair {
     /// (kk:t90-float-literal-forms, `out-of-range-literal`), and the pair is two values under
     /// krust's pick `overflow-to-infinity`, which alone separates it.
     FloatAboveRange,
+    /// kk:t764-array-sort's pair (`term::array_pair`): two applications of `Array`'s constructor
+    /// that are `makeArray(2, 0)` and `makeArray(2, 0) [ 0 <- 0 ]`, `arr(.List, 2, 0)` and
+    /// `arr(ListItem(0), 2, 0)`. Not a pair of domain values, but routed as one: arr's
+    /// no-confusion instance at the pair is held open, so the two are apart only under
+    /// `representations`, and the registry's decided `rest` of array-value-identity leaves them
+    /// one element or two in each interpretation, apart in none of the work's answers.
+    ArrayRepresentations,
     /// A Float pair with an above-range side that `overflow-to-infinity` reads as one infinity
     /// (`float_class::FloatPair::AboveRangeOneInfinity`): no reading separates it.
     FloatAboveRangeOneInfinity,
@@ -1152,6 +1159,7 @@ impl ReadingPairs {
             ReadingPair::HooklessTexts,
             ReadingPair::FloatZeroSigns,
             ReadingPair::FloatAboveRange,
+            ReadingPair::ArrayRepresentations,
             ReadingPair::FloatAboveRangeOneInfinity,
         ]
         .into_iter()
@@ -1249,6 +1257,7 @@ impl ReadingPair {
             Self::FloatAboveRange | Self::FloatAboveRangeOneInfinity => {
                 OpenPoint::FLOAT_LITERAL_ABOVE_RANGE
             }
+            Self::ArrayRepresentations => OpenPoint::ARRAY_VALUE_IDENTITY,
         }
     }
 
@@ -1266,6 +1275,9 @@ impl ReadingPair {
     ///   undecided where they are one infinity ([`Self::FloatAboveRangeOneInfinity`]), which the
     ///   term layer does not identify. A strict run stops there, and work in no scope withholds.
     ///   Two literals of one stored text are one term and ask no reading.
+    /// - kk:t764-array-sort's pair: `representations` separates it, where a run names that
+    ///   reading; the registry's decided `rest` separates nothing, and is taken and recorded in
+    ///   default mode, a strict run stopping there (`open_point::separates_array_pair`).
     pub(crate) fn separates(self) -> Option<PairRead> {
         let read = self.read();
         if read.is_none() {
@@ -1293,6 +1305,9 @@ impl ReadingPair {
                 let read = open_point::answer_readings(point, &[reading]) == Answer::Read;
                 (self == Self::FloatAboveRange && read && reading == Some(OVERFLOW_TO_INFINITY))
                     .then_some(PairRead(()))
+            }
+            Self::ArrayRepresentations => {
+                open_point::separates_array_pair().then_some(PairRead(()))
             }
         }
     }

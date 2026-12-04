@@ -124,6 +124,13 @@
 //!   argument and `s`'s written one-value sentence (entry kk:t836-written-facts-no-denotation,
 //!   its clause (f)): the one set is not empty and shares no element with itself
 //!   ([`written_equality_sentences`], [`UndecidedForm::WrittenEqualityApart`]).
+//! - Two equation axioms of one function symbol, of one number with no equation axiom of the
+//!   symbol of a smaller one, that both apply at one argument by written memberships and state
+//!   there two values written one element each and written apart (entry
+//!   kk:t836-written-facts-no-denotation, its clause (a); with kk:t210-eq-several-owise where
+//!   both are `owise` equations): the application is two sets that are one, wherever the tie
+//!   sits, applied by the run or not, and whether a member carries `non-executable{}()` or not
+//!   ([`equation_tie_sentences`], [`UndecidedForm::EquationTieApart`]).
 //! - A written equality with no premise, `k(T1, .., Tn) = R` as an overload axiom, beside `k`'s
 //!   written injectivity sentence, where two valuations of its variables at literals give `R` one
 //!   value with an element, by the text's equations and the hooks' values, while some `Ti` takes
@@ -156,7 +163,9 @@ use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust_kore::kore::stated_facts::{StatedFacts, stated_facts_of};
 use k_rust_kore::kore::unit_law;
-use k_rust_kore::names::{KoreAttribute, WellKnownSymbol};
+use k_rust_kore::names::{
+    DEFAULT_RULE_PRIORITY, KoreAttribute, OWISE_RULE_PRIORITY, WellKnownSymbol,
+};
 
 mod never_paired;
 
@@ -283,6 +292,14 @@ pub enum UndecidedForm {
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
+    /// Two equation axioms of one function symbol, of one number and none of its equation axioms
+    /// of a smaller one, that both apply at one argument by written sentences and state there two
+    /// values written one element each and written apart (kk:t836-written-facts-no-denotation,
+    /// its clause (a); [`equation_tie_sentences`]), wherever the tie sits: the run need not apply
+    /// the symbol. A member carrying `non-executable{}()` is a sentence of the theory like the
+    /// other. Found only where decided false: a pair not decided says nothing of the model. So
+    /// no refusal names it.
+    EquationTieApart,
     /// A written equality with no premise, `k(T1, .., Tn) = R` as an overload axiom, beside `k`'s
     /// written injectivity sentence, where two valuations of its variables at literals give `R`
     /// one value with an element while some `Ti` takes two values apart
@@ -425,6 +442,7 @@ impl UndecidedForm {
             | Self::CeilAxiomRefuted
             | Self::UnitLaw
             | Self::WrittenEqualityApart
+            | Self::EquationTieApart
             | Self::WrittenInjectivityShared => false,
         }
     }
@@ -466,6 +484,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenEqualityApart`]): no refusal names
             // it, and it has no ticket of its own.
             Self::WrittenEqualityApart => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::EquationTieApart`]): no refusal names it,
+            // and it has no ticket of its own.
+            Self::EquationTieApart => crate::direct_answer::tickets::UNDECIDED,
             // Found only where decided false ([`Self::WrittenInjectivityShared`]): no refusal
             // names it, and it has no ticket of its own.
             Self::WrittenInjectivityShared => crate::direct_answer::tickets::UNDECIDED,
@@ -498,6 +519,7 @@ impl UndecidedForm {
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
             Self::WrittenEqualityApart => "written-equality-apart",
+            Self::EquationTieApart => "equation-tie-apart",
             Self::WrittenInjectivityShared => "written-injectivity-shared",
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
             Self::ConventionLawUnread(_) => "convention-law-unread",
@@ -730,6 +752,7 @@ pub fn read_sentences(
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
+        .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(written_injectivity_sentences(
             &errata_declarations,
             loaded,
@@ -3251,6 +3274,333 @@ fn written_equality_sentences(
                 },
                 Some((WRITTEN_FACTS_ENTRY, reason)),
             ));
+        }
+    }
+    found
+}
+
+/// An equation axiom of a function symbol, by kk:t12-eq-priority-owise [ruling.kore]'s key (the
+/// form as written): `\implies(P, \equals(f(T1, .., Tn), Q))` with no `simplification`
+/// attribute, no erratum. `non-executable{}()` takes no axiom out of the theory.
+struct EquationAxiom<'m> {
+    pattern: &'m Pattern,
+    module: &'m str,
+    attributes: &'m Attributes,
+    premise: &'m Pattern,
+    head: &'m k_rust_kore::kore::ast::Symbol,
+    arguments: &'m [Pattern],
+    value: &'m Pattern,
+}
+
+impl EquationAxiom<'_> {
+    /// The number its marks state, as kk:t12-eq-priority-owise [ruling.kore] reads it: N for a
+    /// `priority{}("N")` of decimal digits only, [`OWISE_RULE_PRIORITY`] for `owise{}()`,
+    /// [`DEFAULT_RULE_PRIORITY`] for neither. `None` where the number is not read so: both marks
+    /// (the number is open, kk:t425-eq-owise-beside-another-priority), several priority marks,
+    /// or a string of another form (kk:t409-priority-not-numeral's point).
+    fn number(&self) -> Option<u64> {
+        let priorities = self
+            .attributes
+            .0
+            .iter()
+            .filter(|attribute| {
+                matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "priority")
+            })
+            .count();
+        let owise = has_attribute(self.attributes, "owise");
+        match (priorities, owise) {
+            (0, false) => Some(DEFAULT_RULE_PRIORITY),
+            (0, true) => Some(OWISE_RULE_PRIORITY),
+            (1, false) => attribute_string(self.attributes, "priority")
+                .filter(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
+                .and_then(|text| text.parse().ok()),
+            _ => None,
+        }
+    }
+
+    /// Where the axiom applies by written sentences alone, in the narrow form
+    /// [`equation_tie_sentences`] reads: for each argument position, the ground pattern of one
+    /// element its premise puts the argument in, or `None` where the premise leaves it free;
+    /// with what the right side states there ([`TieValue`]). `None` where the axiom is not of
+    /// that form.
+    ///
+    /// The form: no `concrete` or `symbolic` attribute; `f` without sort parameters; the `Ti`
+    /// pairwise distinct element variables; `P` a conjunction (`\and`, nested) of `\top` and of
+    /// memberships `\in(Ti, Pi)`, one at most for each `Ti`, each `Pi` variable-free and one
+    /// element by written one-value sentences ([`written_one_element`]); `Q` alone or as
+    /// `\and(Q, \top)`, an application one element at every valuation, or `\bottom`.
+    fn point(&self, theory: &[&Pattern]) -> Option<(Vec<Option<&Pattern>>, TieValue<'_>)> {
+        if has_attribute(self.attributes, "concrete")
+            || has_attribute(self.attributes, "symbolic")
+            || !self.head.sort_parameters.is_empty()
+        {
+            return None;
+        }
+        let mut bound = BTreeSet::new();
+        if !distinct_variables(self.arguments, &mut bound) {
+            return None;
+        }
+        let mut at: Vec<Option<&Pattern>> = vec![None; self.arguments.len()];
+        let mut conjuncts = vec![self.premise];
+        while let Some(conjunct) = conjuncts.pop() {
+            match conjunct {
+                Pattern::Top { .. } => {}
+                Pattern::And {
+                    arguments: inner, ..
+                } => conjuncts.extend(inner),
+                Pattern::In { left, right, .. } => {
+                    let position = self.arguments.iter().position(
+                        |argument| matches!((argument, left.as_ref()), (Pattern::Variable(argument), Pattern::Variable(member)) if argument == member),
+                    )?;
+                    if at[position].is_some()
+                        || !ground(right)
+                        || !written_one_element(theory, right)
+                    {
+                        return None;
+                    }
+                    at[position] = Some(right.as_ref());
+                }
+                _ => return None,
+            }
+        }
+        let value = match self.value {
+            Pattern::And {
+                arguments: parts, ..
+            } => match parts.as_slice() {
+                [value, Pattern::Top { .. }] => value,
+                _ => return None,
+            },
+            value => value,
+        };
+        match value {
+            Pattern::Bottom { .. } => Some((at, TieValue::Empty)),
+            Pattern::Application { .. } if written_one_element(theory, value) => {
+                Some((at, TieValue::Element(value)))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// What an equation axiom of [`EquationAxiom::point`]'s form states its application at every
+/// valuation where its premise holds.
+#[derive(Clone, Copy)]
+enum TieValue<'p> {
+    /// The set of this application, one element at every valuation by written one-value
+    /// sentences ([`written_one_element`]).
+    Element(&'p Pattern),
+    /// The empty set: the right side is `\bottom`, which denotes nothing by its form
+    /// (kk:t128-eq-rhs-bottom).
+    Empty,
+}
+
+/// Whether `pattern` is an application with no variable at any depth.
+fn ground(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Application { arguments, .. } => arguments.iter().all(ground),
+        _ => false,
+    }
+}
+
+/// The equation axioms of the theory of `modules`, by kk:t12-eq-priority-owise [ruling.kore]'s
+/// key ([`EquationAxiom`]), grouped by their function symbol, in the order written.
+fn equation_axioms<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeMap<&'m str, Vec<EquationAxiom<'m>>> {
+    let mut found: BTreeMap<&str, Vec<EquationAxiom<'_>>> = BTreeMap::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if has_attribute(attributes, "simplification")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Pattern::Implies {
+                left: premise,
+                right,
+                ..
+            } = pattern.as_ref()
+            else {
+                continue;
+            };
+            let Pattern::Equals {
+                left: applied,
+                right: value,
+                ..
+            } = right.as_ref()
+            else {
+                continue;
+            };
+            let Pattern::Application {
+                symbol: head,
+                arguments,
+            } = applied.as_ref()
+            else {
+                continue;
+            };
+            found
+                .entry(head.name.as_str())
+                .or_default()
+                .push(EquationAxiom {
+                    pattern,
+                    module: &module.name,
+                    attributes,
+                    premise,
+                    head,
+                    arguments,
+                    value,
+                });
+        }
+    }
+    found
+}
+
+/// Two equation axioms of one function symbol `f` that no model satisfies together
+/// ([`UndecidedForm::EquationTieApart`]), wherever they sit: whether a run applies `f` or not,
+/// and whether a member carries `non-executable{}()` or not.
+///
+/// The sentences, all written:
+/// - two equation axioms of `f` of one number `p`, read from their marks, and no equation axiom
+///   of `f` of a smaller number or of a number not read ([`EquationAxiom::number`]). So by
+///   kk:t12-eq-priority-owise [ruling.kore] the disjunction `A_p` that would restrict them is
+///   `\bottom`, and each enters the theory as written. A sibling of a smaller number, whether
+///   it carries `non-executable{}()` or not, leaves the pair undecided here, so kk:t214's point
+///   (whether a non-executable equation restricts) is never read. A member's own
+///   `non-executable{}()` is an attribute about a backend's use, and no sentence gives it
+///   meaning in the theory (kore-syntax.md:223-228): the axiom is a sentence of the theory
+///   (k-rust-a8's ruling NOMODELSET2 of 2026-12-01).
+/// - each of the narrow form [`EquationAxiom::point`] reads, and at each argument position at
+///   which both premises put the argument in a pattern, the same pattern;
+/// - their right sides applications of two different symbols `h1` and `h2`, each one element at
+///   every valuation by written one-value sentences, and the no-confusion of `h1` and `h2` at
+///   every argument written ([`apart_everywhere`]); or one right side `\bottom` (alone or as
+///   `\and(\bottom, \top)`), empty at every valuation by its form (kk:t128-eq-rhs-bottom), and
+///   the other such an application `h1`.
+///
+/// The derivation. Every carrier is non-empty, and each `Pi` is one element, so there is a
+/// tuple `u` of elements that is, at every position, the element of the `Pi` either premise
+/// names there, and any element where neither names one. Each axiom holds at every valuation
+/// (k-rust-a8's ruling 1 of 2026-12-04: every written axiom is a sentence of the theory, reached
+/// or not); at its arguments valued at `u` its premise holds, so `f(u)` is its right side's set
+/// there (kk:t11-eq-applies; an equality holds exactly where its two sides denote one set,
+/// introduction-to-matching-logic.tex:880-885). So `f(u)` is a one-element set of `h1`'s and a
+/// one-element set of `h2`'s, which share no element: no interpretation satisfies the sentences
+/// and the text has no model, kk:t836-written-facts-no-denotation's clause (a), two equations of
+/// one priority that both apply at an argument and state two values the text makes apart.
+/// With an empty side, `f(u)` is the empty set and a one-element set of `h1`'s: no set is both,
+/// clause (a') of the same entry (one equation states the application empty by its right
+/// side's form, the other a set a written one-value sentence gives an element). Two empty sides
+/// state one set, and are not read. Where both are `owise` equations, kk:t210-eq-several-owise [ruling] rules it too: "a text
+/// whose [owise] equations disagree where both apply has no model there"; the answer names both
+/// entries (k-rust-a8's ruling SINGLESB3 of 2026-12-02).
+///
+/// Narrowed to what is written: a premise with a `requires`, a membership in a pattern with
+/// variables, two different patterns at one position, and an apartness that rests on a
+/// convention or a reading rather than a written sentence are not read here.
+fn equation_tie_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for (symbol, equations) in equation_axioms(errata_declarations, modules) {
+        let Some(numbers) = equations
+            .iter()
+            .map(EquationAxiom::number)
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let Some(&least) = numbers.iter().min() else {
+            continue;
+        };
+        let tied: Vec<_> = equations
+            .iter()
+            .zip(&numbers)
+            .filter(|(_, number)| **number == least)
+            .filter_map(|(equation, _)| {
+                equation
+                    .point(&theory)
+                    .map(|(at, value)| (equation, at, value))
+            })
+            .collect();
+        for (index, (first, first_at, first_value)) in tied.iter().enumerate() {
+            for (second, second_at, second_value) in &tied[index + 1..] {
+                let meet = first_at.iter().zip(second_at).all(|pair| match pair {
+                    (Some(one), Some(other)) => one == other,
+                    _ => true,
+                });
+                if !meet {
+                    continue;
+                }
+                let reason = match (first_value, second_value) {
+                    (
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                        TieValue::Element(Pattern::Application { symbol: other, .. }),
+                    ) if one.name != other.name
+                        && theory
+                            .iter()
+                            .any(|axiom| apart_everywhere(axiom, &one.name, &other.name)) =>
+                    {
+                        format!(
+                            "at an argument where both premises hold, where they make {symbol}'s \
+                             application {}'s one element and {}'s, which the written \
+                             no-confusion of the two at every argument makes apart",
+                            one.name, other.name
+                        )
+                    }
+                    (
+                        TieValue::Empty,
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                    )
+                    | (
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                        TieValue::Empty,
+                    ) => {
+                        format!(
+                            "at an argument where both premises hold, where they make {symbol}'s \
+                             application the empty set, by one right side's form, and {}'s one \
+                             element",
+                            one.name
+                        )
+                    }
+                    _ => continue,
+                };
+                let print = |equation: &EquationAxiom<'_>| {
+                    format!(
+                        "{} of the module {}",
+                        Printer::compact().print_pattern(equation.pattern),
+                        equation.module
+                    )
+                };
+                let sentence = UndecidedSentence {
+                    form: UndecidedForm::EquationTieApart,
+                    sentence: format!(
+                        "the written equation axioms {} and {} of {symbol}, of the number {least}",
+                        print(first),
+                        print(second)
+                    ),
+                };
+                let owise = [first, second]
+                    .iter()
+                    .all(|equation| has_attribute(equation.attributes, "owise"));
+                if owise {
+                    found.push((
+                        sentence.clone(),
+                        Some((crate::direct_answer::OWISE_TIE, reason.clone())),
+                    ));
+                }
+                found.push((sentence, Some((crate::direct_answer::EQUATION_TIE, reason))));
+            }
         }
     }
     found

@@ -324,6 +324,18 @@ pub enum UnsupportedHookReason {
         /// (`crate::open_point`). Leaving the application unevaluated picks no reading, so the
         /// work that does so depends on none.
         point: Option<crate::open_point::OpenPoint>,
+        /// Whether the outcome is a silence of the text that no entry gives a reading at and no
+        /// registry row names (`point` `None`): which fact the hook would read is unstated, with
+        /// no reading (kk:t841-several-sort-injections [ruling.kore] (2), its (4) over the
+        /// injection a hook reads an Int through). The application held as written denotes, in
+        /// each model, what the application denotes there, its value or nothing, so it claims
+        /// no value and no definedness, and no evaluator is missing: there is nothing for one to
+        /// compute. So it is no unsupported hook whatever its definedness, and leaving it
+        /// unevaluated reads and records nothing (`simplify::root_unrewritten`,
+        /// `path_facts::note_unevaluated_hook`). `false` for every other outcome, among them a
+        /// value or definedness no entry answers yet (`mint::no_width`, which names its ticket),
+        /// an unsupported hook while definedness is unknown at defined arguments.
+        at_a_silence: bool,
     },
 }
 
@@ -2441,6 +2453,7 @@ fn evaluate_with_context(
                 // fact of `defined_at_defined_arguments` is shown.
                 defined: false,
                 defined_at_defined_arguments: false,
+                at_a_silence: false,
                 point: Some(unread_point),
             })
         }
@@ -2594,6 +2607,7 @@ fn evaluate_composed(
                 ),
                 defined: arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         )));
@@ -2680,6 +2694,7 @@ fn evaluate_composed(
                     // argument that denotes nothing makes the application denote nothing.
                     defined: chosen.defined && arguments_defined(),
                     defined_at_defined_arguments: chosen.defined,
+                    at_a_silence: false,
                     point: None,
                 },
             )));
@@ -4421,6 +4436,10 @@ pub(crate) fn withheld_at_a_silence(detail: String) -> BuiltinResult {
         defined: total && arguments_defined_as_asked(),
         defined_at_defined_arguments: total,
         point: None,
+        // A silence with no reading: the held application denotes what each model gives it,
+        // a value or none, so it is a final, not an unsupported hook (kk:t841's withholding is
+        // the same kind).
+        at_a_silence: true,
     })
 }
 
@@ -4454,6 +4473,7 @@ pub(crate) fn declaration_reading(at: &Term, detail: &str) -> HookResult<Builtin
                 ),
                 defined: arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -4489,6 +4509,7 @@ fn at_open_points(
                 ),
                 defined: arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: Some(point),
             },
         ));
@@ -4542,6 +4563,7 @@ fn at_open_points(
                     ),
                     defined: arguments_defined(),
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: Some(point),
                 },
             ));
@@ -4605,6 +4627,7 @@ fn answered_at_open_point(
             },
             defined,
             defined_at_defined_arguments: declared_total(),
+            at_a_silence: false,
             point: Some(point),
         })
     };
@@ -4622,6 +4645,7 @@ fn answered_at_open_point(
                     ),
                     defined: arguments_defined(),
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: Some(point),
                 })
             }
@@ -4928,6 +4952,7 @@ fn member_order(hook: &str) -> BuiltinResult {
         ),
         defined: arguments_defined(),
         defined_at_defined_arguments: true,
+        at_a_silence: false,
         point: Some(point),
     })
 }
@@ -8411,6 +8436,7 @@ mod tests {
                 detail,
                 defined: true,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             }))) => assert!(detail.contains(cause), "{hook}{arguments:?}: {detail}"),
             other => panic!("{hook}{arguments:?}: {other:?}"),

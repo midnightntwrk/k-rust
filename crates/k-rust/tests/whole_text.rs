@@ -1107,6 +1107,33 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
     }
 }
 
+/// The controls of two equation axioms of one function symbol, of one number and none of a
+/// smaller one, that both apply at one argument and state two values written one element each
+/// and written apart (kk:t836-written-facts-no-denotation, its clause (a)): the application is
+/// both values' one element, which share none, so the text has no model, whatever the run
+/// applies. c4180's run reaches the tie, but one member carries `non-executable{}()`, which the
+/// run does not apply and which is a sentence of the theory all the same (its run alone gives
+/// `b`); c4831's owise tie (kk:t210-eq-several-owise too) and c4850's unmarked one sit where no
+/// run applies `g` (their runs alone give `d`). Both modes, no reading recorded.
+#[test]
+fn an_equation_tie_of_apart_values_answers_no_model_wherever_it_sits() {
+    for name in [
+        "c4180-nomodelset2-t836-tie-nonexec-axiom",
+        "c4831-whole836-owise-unapplied-nomodel",
+        "c4850-fnmeet-ctor-values-unapplied-nomodel",
+    ] {
+        control_answers_no_model(name, UndecidedForm::EquationTieApart);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
 /// The controls of a written injectivity sentence against a shared value
 /// (kk:t836-written-facts-no-denotation (g), reason (6g)): an overload axiom `k(inj(K0), ..) =
 /// inj(s(K0, ..))` with no premise beside `k`'s written injectivity sentence, where `s`'s equation
@@ -1135,6 +1162,76 @@ fn an_overload_axiom_beside_written_injectivity_at_a_shared_value_answers_no_mod
                 record.readings.is_empty() && record.picks.is_empty(),
                 "{name} in {mode:?}: {record:?}"
             );
+        }
+    }
+}
+
+/// The contrasts, each c4850's or c4180's text with one cause taken away: c4851 writes no
+/// apartness of the two values; c4852's premises put the argument in two different constants;
+/// c4181's second member is a `simplification` claim, no sentence of the theory; and c4850 with
+/// `owise{}()` on its second equation, which then has 200 against the first's 50 and is
+/// restricted wherever the first applies (kk:t12-eq-priority-owise [ruling.kore]). In none is a
+/// tie decided false, and each mode keeps the run's own answer.
+#[test]
+fn an_equation_pair_missing_a_premise_of_the_tie_keeps_the_run() {
+    let ranked = edited("c4850-fnmeet-ctor-values-unapplied-nomodel", |definition| {
+        let mut marked = 0;
+        for sentence in &mut definition.modules[0].sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            let Pattern::Implies { right, .. } = pattern.as_ref() else {
+                continue;
+            };
+            let Pattern::Equals { right: value, .. } = right.as_ref() else {
+                continue;
+            };
+            let Pattern::And { arguments, .. } = value.as_ref() else {
+                continue;
+            };
+            if matches!(&arguments[0], Pattern::Application { symbol, .. } if symbol.name == "Lble")
+            {
+                attributes.0.push(parse_pattern("owise{}()").unwrap());
+                marked += 1;
+            }
+        }
+        assert_eq!(marked, 1);
+    });
+    for (context, inputs) in [
+        ("c4851", control("c4851-fnmeet-ctor-values-not-apart-value")),
+        ("c4852", control("c4852-fnmeet-requires-differ-value")),
+        (
+            "c4181",
+            control("c4181-nomodelset2-t836-tie-simplification-claim"),
+        ),
+        ("c4850 with owise on its second equation", ranked),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences
+                .decided_false
+                .iter()
+                .all(|found| found.form != UndecidedForm::EquationTieApart),
+            "{context}: {sentences:?}"
+        );
+        let (definition, start, module) = &inputs;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                !matches!(answer, DirectAnswer::NoModel { .. }),
+                "{context} in {mode:?}: {answer:?}"
+            );
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap();
+            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
         }
     }
 }
@@ -1866,7 +1963,7 @@ fn a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load() {
     assert!(
         matches!(
             BackendDefinition::internalize(&parsed, "KEQTWINS"),
-            Err(DefinitionError::Axiom(AxiomError::Unexpected))
+            Err(DefinitionError::Axiom(AxiomError::TheorySentence(_)))
         ),
         "the bound equation is not refused"
     );
@@ -3997,4 +4094,87 @@ fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
             "c62 in {mode:?}: {answer:?}"
         );
     }
+}
+
+/// c4464: `f` carries `function{}()` and `functional{}()` and no sentence states its one value;
+/// its one equation states `f(a)` the empty set (kk:t128-eq-rhs-bottom). Under the default
+/// reading `functional-axiom` of kk:t397-functional-attribute-alone, `f(a)` is one element too,
+/// and no set is both: a default run records the reading and answers no model; under the other
+/// reading `f(a)` is only empty, so the end is open on t397 and a strict run stops at its
+/// parameter (end.toml's `[[end]] open`). Before, the claim was not checked at a symbol whose
+/// one value rests on `functional{}()` alone, and both modes gave the empty finals, the strict
+/// one deciding t397 silently. The cause: the same text without `functional{}()` claims no one
+/// value, and keeps the empty finals in both modes, with no reading.
+///
+/// The entry is not pinned: the claim answers by `claim_reason`'s kk:t190-eq-ens-total, while
+/// end.toml's `[default_end]` names t836 alone; which fact gave the one value is not carried on
+/// the record yet.
+#[test]
+fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
+    const CONTROL: &str = "c4464-singlesb2-t836-c-functional-attribute";
+    const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+    let inputs = control(CONTROL);
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::NoModel { .. }),
+        "{:?}",
+        default.answer
+    );
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == FUNCTIONAL_AXIOM),
+        "{:?}",
+        default.readings
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("functional-attribute-meaning"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let unclaimed = edited(CONTROL, |definition| {
+        for module in &mut definition.modules {
+            for sentence in &mut module.sentences {
+                if let Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } = sentence
+                    && symbol.name == "Lblf"
+                {
+                    attributes.0.retain(|attribute| {
+                        !matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "functional")
+                    });
+                }
+            }
+        }
+    });
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&unclaimed, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if finals.is_empty())
+                && record.readings.is_empty(),
+            "without functional{{}}() in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with
+/// `\bottom` as its right side and the other `b`, which a written one-value sentence makes one
+/// element: `f(a)` is the empty set and one element, which no set is, so the text has no model in
+/// both modes, by kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation (a')
+/// (end.toml's set). c180 is the same tie of two unmarked equations, whose end names t836 alone.
+/// Before, an empty side was no tie the whole-text step read, and both gave the empty finals.
+/// The cause ([`answers_no_model`]): without the whole-text step the runs give their finals.
+#[test]
+fn an_equation_tie_with_one_empty_side_has_no_model() {
+    control_answers_no_model(
+        "c4465-singlesb2-t210-owise-empty-tie",
+        UndecidedForm::EquationTieApart,
+    );
+    control_answers_no_model(
+        "c180-tie-empty-beside-value",
+        UndecidedForm::EquationTieApart,
+    );
 }
