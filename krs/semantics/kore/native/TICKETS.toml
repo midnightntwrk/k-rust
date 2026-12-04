@@ -477,7 +477,7 @@ ticket = "KK-UNIT-SHAPE"
 family = "KK-UNIT"
 construct = "unit attribute of another shape"
 function = "ticketUnitShape"
-prose = "A start or right side applies a constructor or function symbol whose declaration carries a unit attribute but is not c : S, S -> S with exactly one unit{}(e{}()), e of no argument and result S (unitOf: unitOther). kk:t100-ctor-unit [ruling.kore] (2) states no form of the law there and no entry holds the point; the ticket names that undecided point (evUnit, evFnUnit). Since UNITSUB also where a left side or an equation's argument pattern holds a ground application of such a symbol: (2)(ii)'s law of another form may equate its terms with other heads' (c : U, U -> T, e : T, T < U through inj), so the match is that point (match, unitOpen, unitOpenTicket; control c5235)."
+prose = "A start or right side applies a constructor or function symbol whose declaration carries a unit attribute but is not c : S, S -> S with exactly one unit{}(e{}()), e of no argument and result S (unitOf: unitOther). kk:t100-ctor-unit [ruling.kore] (2) states no form of the law there and no entry holds the point; the ticket names that undecided point (evUnit, evFnUnit)."
 
 [[ticket]]
 ticket = "KK-UNIT-FN"

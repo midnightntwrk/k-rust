@@ -9063,12 +9063,3 @@ misunderstanding = "LAWGUARD: a decided apart or one-way fact (t396's and t493's
   file = "kore.k"
   find = '''  rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) |Set tiedSide(B, A)'''
   replace = '''  rule [lawguard-tied-sides]: tiedSides(_:KorePattern, _:KorePattern) => .Set'''
-
-[[mutation]]
-id = "unitsub-other-shape-ground-unread"
-misunderstanding = "UNITSUB: a ground left-side or argument pattern headed by a symbol whose unit{}() attribute is of another shape than kk:t100-ctor-unit [ruling.kore] (2)'s c : S, S -> S (unitOther) is matched as if no law could equate its terms with terms of other heads, so the apart fact the theory does not state is split on as kk:t423-unstated-fact-conditional-end's unstated fact. Against t100 (2)(ii) (ruling sha 115168d4c9: at c : U, U -> T with e : T, T < U the law through inj is well sorted and whether the theory holds it is open) and t423's condition that no convention adds a sentence deciding the fact: the end is the open point's ticket KK-UNIT-SHAPE, and the conditioned list takes the end as settled. The edit drops the unitOther disjunct of rule [unitsub-other-shape-open], so unitOpen holds only where the pattern holds a variable, as before UNITSUB: c5235 (check(c(inj(a()), inj(e()))) => found at the start check(a())) answers the conditioned list where kore.k answers KK-UNIT-SHAPE. [premise: conventions, ml-meaning]"
-
-[[mutation.edit]]
-file = "kore.k"
-find = "    => unitOf(Sy, At, G) =/=K noUnit andBool (freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set orBool unitOf(Sy, At, G) ==K unitOther)"
-replace = "    => unitOf(Sy, At, G) =/=K noUnit andBool freeVars(`kore'App`(G, Gs, Gp), .Set) =/=K .Set"
