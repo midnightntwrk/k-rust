@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c5410-parprobe-no-base-param-nullary-value
+# (README.md, "Controls"; PARPROBE): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5410-PARPROBE-NO-BASE-PARAM-NULLARY-VALUE"
+argument = '''
+The text (a bare :N is a line of c5410-parprobe-no-base-param-nullary-value.kore):
+native/controls/c2198-finfollow-no-base-plain-sort's sort S (no hook, no hasDomainValues, nothing
+below it) and its one constructor without sort parameters s(S) : S (:6), with a sort-parametric
+symbol h{Q}() : S of no argument carrying constructor{}() (:8); a sort P with go of no argument,
+carrying constructor{}() (:9). No sentence is an axiom. The start is go.
+The theory has a model under every reading. A sort-parametric symbol carrying constructor{}() is a
+generator at each of its instances whose result sort is S, and an instance taking no S argument is
+a base (KCore's ruling of 2026-12-05 on PARPROBE, edge (b)); h's instances h{S}() and h{P}() take no
+argument at all. Take S the finite terms over s, h{S}() and h{P}(), all distinct (h{S}(), h{P}(),
+s(h{S}()), ..), each symbol its term; P = {go}.
+  - kk:t396-ctor-attribute-alone. Every symbol carries the attribute and none heads an equation: one
+    way, at least one value, and apart from the others, under every reading; the distinct terms keep
+    each. Where a reading states no junk (constructors-for-sort, constructors-unless-equated, the
+    default), S's generators are s and h's instances (reason (14), with edge (b)): every element above
+    is one of their terms.
+  - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of those
+    generators, and each element above is one; one-step holds too.
+go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
+reading.
+What this probes (PARPROBE (B)). kore.k's no-base reader (finAllTake, rule [t710-generated-no-base])
+compares each constructor's declared result with S (cycResIs) and asks whether it takes S (finTakes):
+h's declared result is S and it takes nothing, so S has a base and the reader gives false. A reader
+that dropped the sort-parametric constructor from S's generators would find s alone, which takes S,
+and answer nomodel(kk:t710-ctor-terms-finite) at a text with models.
+'''
+
+[[end]]
+finals = ['Lblgo{}()']
