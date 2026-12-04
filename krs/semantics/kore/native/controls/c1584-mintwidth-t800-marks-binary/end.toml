@@ -48,8 +48,10 @@ kk:t423-unstated-fact-conditional-end (7)'s pair, under every reading of t03 and
 reading in play fixes a list, and the end is undetermined, naming
 kk:t423-unstated-fact-conditional-end (../SCHEMA.md 2.3).
 The strict end. t829, t815 (under marks-width) and t400 (under literal-width) each part it: open on
-the three. Under the registry's defaults the end is undetermined, the [default_end] below. kore.k
-answers it since kdmintwidth2, as at c1582 (and's one value by function{}() with total{}(), basis
+the three. Under the registry's defaults the end is undetermined, the [default_end] below. Its
+route, the pair at D1 of several elements, uses no count of c's values, so the [default_end] records
+no t400 reading (DEFREC, as at c1582); t400 parts ends only under literal-width. kore.k answers it
+since kdmintwidth2, as at c1582 (and's one value by function{}() with total{}(), basis
 (e)). Before t829 was decided this control's end was the ticket KK-WAVE0-S2-MINT-WIDTH; a ticket is
 never an end.
 What this control tells. The mutant t829-literal-width-taken takes literal-width and gives
@@ -61,4 +63,4 @@ open = ["kk:t400-ctor-functional", "kk:t815-dv-outside-domain", "kk:t829-mint-li
 
 [default_end]
 undetermined = { entry = "kk:t423-unstated-fact-conditional-end (7)" }
-defaults = { mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence", constructor-term-value-count = "one-value" }
+defaults = { mint-literal-suffix-against-marks = "marks-width", dv-outside-domain = "no-sentence" }

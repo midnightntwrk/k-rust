@@ -28,7 +28,6 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
-use k_rust::backend::execution::TextAnswer;
 use k_rust::k_rust_backend::definition::BackendDefinition;
 
 use k_rust::canonical_term::TermCanonicalizer;
@@ -312,7 +311,14 @@ impl NativeBackend {
         {
             return Ok(found.clone());
         }
-        let answer = TextAnswer::of(
+        // The binding's `textAnswer` takes no reading mode, no named readings and no start, so
+        // this is the default answer of the text's own sentences, with the readings it took
+        // (`text_answer::default_answer`, a8 RPCSTART ruling 3): a host answering a strict
+        // request must not take it as the strict answer (strict stops, t493's and t396's open
+        // points), nor as the answer of a run (the start's symbols and the bounds the run meets,
+        // `execution::met_in`). Carrying them is an API change the binding's hosts (kink, KRS)
+        // have not asked for yet.
+        let answer = text_answer::default_answer(
             backend
                 .text_sentences(module_name.as_deref())
                 .map_err(napi_error)?,

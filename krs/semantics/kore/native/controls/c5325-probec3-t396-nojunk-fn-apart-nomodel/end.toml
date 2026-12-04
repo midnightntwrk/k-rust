@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c5325-probec3-t396-nojunk-fn-apart-nomodel
+# (README.md, "Controls"; PROBEC3): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5325-PROBEC3-T396-NOJUNK-FN-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5325-probec3-t396-nojunk-fn-apart-nomodel.kore): a sort S with no
+hook, no hasDomainValues and nothing below it; c of no argument, of result S, carrying
+constructor{}() (:7), S's one such symbol; f of no argument, of result S, carrying no attribute (:8)
+and named by no symbol-overload{}() attribute; each with a written one-value sentence (:11, :12);
+and the written sentence that no element is both c's and f's (:14). No written no-junk sentence, no
+equation, no rewrite axiom; a sort P with go of no argument, carrying constructor{}(). The start is go.
+Where the readings part, kk:t396-ctor-attribute-alone alone bearing.
+  - Under constructors-for-sort and constructors-unless-equated (the default; c heads no equation)
+    the attribute states S's no junk, its generators (14): the symbols of result S that carry
+    constructor{}() (c alone), the injections along the written subsorts (none), the domain values
+    (S has none) and the overload members (none). So every element of S is c's element. f's term has
+    one element (:12), so f's element is c's, and :14 states it is not: written facts leave f's
+    application no allowed denotation beside the no junk t396 supplies, kk:t836-written-facts-no-denotation's
+    construct, as at native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel. No model:
+    nomodel{t396, t836} (RANK: every route to it needs t396's no junk, and t836 names the construct).
+  - Under stated-laws-only and no-confusion the attribute states no no junk: S = {e1, e2}, c = e1,
+    f = e2, a model of every sentence, where go is final (no rewrite axiom;
+    kk:t06-final-configuration): {go}.
+So the strict end is open on t396, and the [default_end] under constructors-unless-equated is
+nomodel{t396, t836}.
+What this probes (PROBEC3). A whole-text reader that decides consistency with no generator set at
+S, or one that builds S's carrier from the valued nullary symbols (T842W's cbFreeAt colours f its own
+element where it is written apart from c), answers {go} under the default, an end of a theory with
+no model there.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

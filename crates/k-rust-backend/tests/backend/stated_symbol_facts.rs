@@ -803,9 +803,17 @@ fn the_convention_scope_leaves_out_each_excluded_key_and_every_non_strict_pair()
             injection_sources(&definition, "h").is_empty(),
             "{attributes}"
         );
+        // `h` written `sortInjection{}()` is a second such symbol beside `inj`: which of them
+        // the convention is about is unstated (kk:t841-several-sort-injections [ruling] (4)),
+        // so it adds no sentence and `g` is out of its scope too (PROBEC-2).
+        let g_sources = if attributes == "sortInjection{}()" {
+            sorts(&[])
+        } else {
+            sorts(&["SortU"])
+        };
         assert_eq!(
             injection_sources(&definition, "g"),
-            sorts(&["SortU"]),
+            g_sources,
             "{attributes}"
         );
     }
