@@ -7081,7 +7081,7 @@ module KORE-NATIVE
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
-         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c) and t190
+         ListItem(itePNoModel(cxFa(Cx)))                                              // C623: KEQUAL.ite's written one-value schema at a failing instance, t836 (c)
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(wieNm in wclVerdicts(cxFa(Cx), St), convLawEntry()))           // C5006: a convention law of t406 (5) against written sentences
          ListItem(wholeIf(wiePtNoModel(Cx, St, Hs, At, Sy), writtenFactsNoDen()))     // WHOLEINJ-PREC: a point's equality against f's applying equation, t836 (e)
@@ -7170,28 +7170,28 @@ module KORE-NATIVE
   // every instance of the sort variables it binds), the sentence states exactly one element there and
   // the hook none: no interpretation satisfies both (introduction-to-matching-logic.tex:704-713), and
   // the theory has no model whatever its start. kk:t836-written-facts-no-denotation's clause (c)
-  // states it (the empty value stated by K's text through the hook). Where F also carries total{}(),
-  // whose at-least-one is contradicted too, kk:t190-eq-ens-total states it as well (KCore's ruling on
-  // c623, under a8's rule naming each entry that states the no model; NOMODELSET: the union). A one
-  // value stated by attributes alone is not read here (t836 (6), the narrowed hook form). Under t207's
-  // rest the failing instance states nothing and a model exists (c623's strict end, open on t207).
-  // The alternative (mutation t190-ite-instance-total-unread): total{}()'s existence not read as
-  // contradicted, the id set {t836} alone.
+  // states it (the empty value stated by K's text through the hook), and it alone (KCore's ruling of
+  // 2026-12-04 on c623): kk:t190-eq-ens-total states a no model only where a written equation's
+  // ensures gives the no value beside total{}(), and this check reads no equation (instHeld reads the
+  // inst facts factInst draws from written one-value sentences alone), so a total{}() on F adds no
+  // id here; nor is kk:t465-total-with-function's existence entry (function{}() and total{}() with no
+  // functional{}() and no axiom) reachable, since the check needs F's written one-value sentence. A
+  // one value stated by attributes alone is not read here (t836 (6), the narrowed hook form). Under
+  // t207's rest the failing instance states nothing and a model exists (c623's strict end, open on
+  // t207). The alternative (mutation t207-ite-instance-unread): the failing instance's no value not
+  // read against the written sentence, the run going on to the rules and the start.
   syntax Set ::= itePNoModel(Facts)                       [function, total, symbol(itePNoModel)]
                | itePNoModelIn(Facts, List)               [function, total, symbol(itePNoModelIn)]
-               | itePIds(Bool, Facts, KoreSymbolId)       [function, total, symbol(itePIds)]
-               | itePTotal(Bool)                          [function, total, symbol(itePTotal)]
+               | itePIds(Bool)                            [function, total, symbol(itePIds)]
   syntax Bool ::= itePFails(Facts, KoreSymbolId)          [function, total, symbol(itePFails)]
                 | itePDecl(Facts, KoreSymbolId, KItem)    [function, total, symbol(itePDecl)]   // facts, F, F's declaration
                 | itePWit(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, List)        [function, total, symbol(itePWit)]        // .., F's variables, the result's, B, the symbols left
                 | itePWitAt(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KItem)     [function, total, symbol(itePWitAt)]      // .., a symbol's declaration
                 | itePWitSorts(Facts, KoreSymbolId, KoreSortVars, KoreId, KoreSort, KoreSorts) [function, total, symbol(itePWitSorts)] // .., its sorts left
   syntax KoreSorts ::= itePInst(KoreSortVars, KoreId, KoreSort, KoreSort) [function, total, symbol(itePInst)]   // the variables, the result's, S1, B
-  syntax String ::= eqEnsTotalEntry() [function, total, symbol(eqEnsTotalEntry)]
-  rule eqEnsTotalEntry() => "kk:t190-eq-ens-total"
   rule itePNoModel(facts(Fu, Di, In, At, Sy)) => itePNoModelIn(facts(Fu, Di, In, At, Sy), symIds(At))
   rule itePNoModelIn(_, .List) => .Set
-  rule itePNoModelIn(Fa, ListItem(F:KoreSymbolId) L) => itePIds(itePFails(Fa, F), Fa, F) |Set itePNoModelIn(Fa, L)
+  rule itePNoModelIn(Fa, ListItem(F:KoreSymbolId) L) => itePIds(itePFails(Fa, F)) |Set itePNoModelIn(Fa, L)
   rule itePNoModelIn(Fa, ListItem(_) L) => itePNoModelIn(Fa, L) [owise]
   rule itePFails(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
     => hookIs(At, F, "KEQUAL.ite") andThenBool itePDecl(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F)
@@ -7219,11 +7219,8 @@ module KORE-NATIVE
   rule itePInst(.KoreSortVars, _, _, _) => .KoreSorts
   rule itePInst(`kore'SortVars`(W:KoreId, Ws:KoreSortVars), V:KoreId, S1:KoreSort, B:KoreSort)
     => `kore'Sorts`(#if W ==K V #then S1 #else B #fi, itePInst(Ws, V, S1, B))
-  rule [t207-ite-instance-off-sort-no-value]: itePIds(true, facts(_, _, _, At, _), F:KoreSymbolId)
-    => SetItem(writtenFactsNoDen()) |Set itePTotal(symHas(At, F, #token("total", "KoreId")))
-  rule itePIds(false, _, _) => .Set
-  rule [t190-ite-instance-total-no-value]: itePTotal(true) => SetItem(eqEnsTotalEntry())
-  rule itePTotal(false) => .Set
+  rule [t207-ite-instance-off-sort-no-value]: itePIds(true) => SetItem(writtenFactsNoDen())
+  rule itePIds(false) => .Set
   // An empty equation beside a written one-value sentence, and two owise equations, decided at the
   // whole text (WHOLE836; k-rust-a8's ruling 1 of 2026-12-04, binding: the whole-text rule holds of
   // each text and every run, not of the path a run takes). Before WHOLE836 the two forms were read

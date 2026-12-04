@@ -34,12 +34,17 @@ element of S and n of N, the conditional's value is n. Each sort has its own car
 writes no subsort pair and no inj{N, S}, so n is no element of S, and pick{S, N}(false, s, n) has
 no value. Every carrier is non-empty, and go is S's element, so the argument is there.
 The default end. Take pick{S, N}(\dv{B}("false"), go, \dv{N}("1")): :21 states exactly one element
-of S, the total{}() of :11 states at least one, and hook-carries states none. No interpretation
-satisfies them (introduction-to-matching-logic.tex:704-713), so the text has no model whatever its
-start: nomodel. kk:t836-written-facts-no-denotation is named because the written one-value sentence
-:21 is contradicted (its clause (c) through a hook), and kk:t190-eq-ens-total because the total{}()
-existence at :11 is (KCore's ruling on c623, under k-rust-a8's rule naming the entries that state
-the no model); t207's hook-carries is the consumed reading, named in defaults, not among the ids.
+of S and hook-carries states none. No interpretation satisfies both
+(introduction-to-matching-logic.tex:704-713), so the text has no model whatever its start: nomodel.
+kk:t836-written-facts-no-denotation is named because the written one-value sentence :21 is
+contradicted (its clause (c), the empty value stated through a hook), and it alone (KCore's ruling
+of 2026-12-04, under k-rust-a8's rule naming the entries that state the no model).
+kk:t190-eq-ens-total states a no model only where a written equation's ensures gives the no value
+beside total{}(); the text writes no equation, so the total{}() of :11 adds no entry.
+kk:t465-total-with-function's existence entry is for function{}() and total{}() with no
+functional{}() and no axiom; pick carries functional{}() (:11) and its one-value axiom (:21), so it
+is not that entry's text either. t207's hook-carries is the consumed reading, named in defaults, not
+among the ids.
 The run's step at pick{N, N} plays no part: a theory has a model or not whatever its start.
 The strict end. Under rest t207 (7) states nothing at pick{S, N}: each interpretation gives it an
 element of S or none, and :21 picks one, so a model exists. There pick{N, N} passes, #if false
@@ -53,5 +58,5 @@ open on t207, whose unsettled point bears through :21's failing instances.
 open = "kk:t207-hook-result-sort"
 
 [default_end]
-nomodel = ["kk:t190-eq-ens-total", "kk:t836-written-facts-no-denotation"]
+nomodel = ["kk:t836-written-facts-no-denotation"]
 defaults = { hook-at-declared-sort = "hook-carries" }
