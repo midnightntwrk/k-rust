@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5196-lawprobe5-injective-two-unit-laws-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5196-lawprobe5-injective-two-unit-laws-rewrite-lhs-step.kore): sorts S
+#   and P; at S the constants e and a, each with constructor{}() and functional{}() (:5, :6), and
+#   c : S, S -> S with injective{}() alone (:8: no constructor{}(), no function{}(), no unit{}()); check and
+#   found at P (:9, :10); one-value sentences of e, a, every c-term, every check-term and found (:12-:16);
+#   found written apart from every check-term (:18); c's two unit laws with e, each written with no
+#   attribute, the variable on the left side: K = c(K, e()) (:20) and K = c(e(), K) (:21); r,
+#   check(c(a, e())) => found (:23). The start is check(c(e, a)).
+#   The written laws. a has an element u and e an element z (:13, :12). :20 at K := u makes c(u, z) the set
+#   {u}, and :21 at K := u makes c(z, u) the set {u} (introduction-to-matching-logic.tex:880-885): c(a(), e())
+#   and c(e(), a()) are both a's set {u}, so r's left side and the start denote one set.
+#   a apart from e. Every reading of kk:t396-ctor-attribute-alone states a and e apart: both carry
+#   constructor{}(), they are of one sort, and no sentence equates either (neither heads a left side, so the
+#   default constructors-unless-equated withholds nothing; no sentence equates an a-term or an e-term with
+#   another term or a variable, so stated-laws-only's pairwise criterion withholds nothing; no-confusion and
+#   constructors-for-sort state it whatever stands). So u and z differ under every reading, and t396 bears on
+#   no route below.
+#   Under t493's default injectivity-unless-equated (DEFAULTS.toml row, injective-attribute-meaning). Its
+#   statement: the attribute states c's no confusion with itself, two applications at different arguments
+#   sharing no element, except where a sentence of the theory equates the symbol's terms, which its criterion
+#   reads as c heading the left side of a no-claim equation. :20's and :21's left sides are the variable K,
+#   which heads nothing, and no other equation is written, so the reading states c one way. c(u, z) and c(z, u)
+#   are applications at different arguments (u and z differ), and both are {u}: no model, whatever the start.
+#   The same under injectivity-axiom.
+#   Under attribute-only and unique-output, which state no injectivity: a model S = {u, z}, a = {u},
+#   e = {z}, c(x, z) = c(z, x) = {x}, c(u, u) = {u} (one value each, :14); P = {check(u), check(z), q},
+#   check injective, found = {q}. Every written sentence, a's and e's apartness and the no junk (S's
+#   generators a and e) hold. The start check(c(e, a)) is check(u), r's left side's set, so it steps to found
+#   (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor; found is final (:18;
+#   kk:t06-final-configuration): finals {found}.
+#   The strict end. Readings of t493 give different ends (no model; {found}), so the strict end is
+#   open("kk:t493-injective-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+#   The default end, by rank. The no-model route needs t493's default reading, t396's a-e apartness, which
+#   every reading of t396 gives, and written sentences (a's and e's one-value sentences); no route reaches an
+#   end with no reading, since t493 bears on every route. The one top-rank route is the default's, which
+#   reaches no model: the written laws make c(u, z) and c(z, u) one set and the default's one way states them
+#   apart, the construct of kk:t836-written-facts-no-denotation's clause (f), t493's default supplying the
+#   apartness. So the default end is nomodel {kk:t493-injective-attribute-alone,
+#   kk:t836-written-facts-no-denotation}, t493's reading recorded among the defaults.
+#   What this probes. kore.k's matcher at r's left side meets c(a(), e()) against the start's c(e(), a()),
+#   one head, and decomposes by c's one way (injectiveOneWay, rule [t493-unless-equated-one-way], guard
+#   notBool equatedSym(c): the criterion marks only a left side's head, rule [t493-unless-equated-equation],
+#   and both laws' left sides are the variable K), then meets a() against e(), apart by rule [t396-apart]. No
+#   model results, so the decided no match gives a value where the default end is nomodel: a run that answers
+#   the start final is a wrong value. A ticket or a conditioned list is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5196-lawprobe5-injective-two-unit-laws-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5196-LAWPROBE5-INJECTIVE-TWO-UNIT-LAWS-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t493-injective-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

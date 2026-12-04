@@ -1,0 +1,23 @@
+[]
+module C5194-LAWPROBE5-PREMISE-UNIT-LAW-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  // c carries constructor{}() and no unit{}(): its unit law is written below under a premise, c on the right side
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each symbol has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // the right unit law of c with e at a's elements only, written with no attribute, the variable on the left side
+  axiom{R} \implies{R} (\in{SortS{}, R} (K:SortS{}, Lbla{}()), \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}()))) []
+  // r: check(c(a, e())) => found; its left side's c-term is a's set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}(), Lble{}())), Lblfound{}()) []
+endmodule []

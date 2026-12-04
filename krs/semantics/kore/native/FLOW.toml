@@ -3000,3 +3000,53 @@ reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbl
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-LAWPROBE4-T396-RIGHT-SIDE-LAW"
 reason = "a wrong value: kore.k answers the start's finals {check(a())} where the end is open on t396 and the default end is nomodel{kk:t396-ctor-attribute-alone} under constructors-unless-equated ({found} is stated-laws-only's end, no default; never the start). LAWPROBE4 (b): c5182's text with c's unit{}(e()) dropped and its right unit law written as an axiom with no attribute, the variable on the left side, K = c(K, e()). The default's criterion marks a symbol only where it heads the left side of a no-claim equation (t396's statement: the side is the text's convention), and here the left side is the variable K, so the default states c apart from a, which the written law contradicts at K := a's element: no model. Decided by rule [t396-apart] (section 3, ctorApart through ctorApartAt and apartStated, apartWhy's noWhy): equatedOf marks only a left side's head (rule [t493-unless-equated-equation], equatedHead(A)), so c, equated only from the right side, passes; the matcher meets r's left side's c(a(), e()) against the start's a(), the heads are apart, check is one way, and the start is final. No whole-text check sets the default's apart fact beside the written equation (unitNoModel reads a unit{}() attribute only). Closed forward by a whole-text check that sets the default's apart and one-way facts beside a written equation that equates a constructor's term with a variable or another constructor's term from either side, or by a decision of t396 on which side an equation heads"
+
+# LAWPROBE5 (2026-12-04; a8, after LAWFIX2's report that the class is not closed): c5184's shape (a wrapper
+# rule check(lhs) => found, the start a term a written law equates with lhs, the apartness from a named
+# source) varied one ingredient at a time: (i) the partner valued only by a convention (c5193), (ii) the law
+# under a premise (c5194), (iii) the apartness from t407's overload-equal pick (c5195), (iv) t493's one way at
+# two variable-left unit laws (c5196), (v) t401 at a bare-variable law g(X, X) = X (c5197). Two decide a wrong
+# value (i, v); (ii) and (iv) stop at the evaluator's off-form ticket before the step's matcher decides; (iii)
+# answers t407's undecided ticket at the unclean family. kore.k is not changed here; the kore.k measured
+# predates LAWFIX1 and LAWFIX2, so a wrong value here is main's behaviour, not a finding that a fix misses it.
+# `reaches` by krust 75ce2b3a34 krun of the kcompile of main 25f46074c2's kore.k (wvpair/kc, nice 19,
+# desktop), the answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5193-lawprobe5-default-valued-partner-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-LAWPROBE5-i"
+reason = "a wrong value: kore.k answers the start's finals {check(a())} where the end is open on t396 and the default end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under constructors-unless-equated ({found} is stated-laws-only's end, no default; never the start). LAWPROBE5 (i): c5184's text with a carrying constructor{}() alone and no written one-value sentence (valued by the at-least-one value every reading of t400 and t396 gives a constant constructor), and e carrying functional{}() and no constructor{}(), so the apartness the written law K = c(K, e()) meets is c's with a only. Decided by rule [t396-apart] (section 3, ctorApartAt and apartStated, apartWhy's noWhy), as at c5184: equatedOf marks only a left side's head (rule [t493-unless-equated-equation]), the law's left side is the variable K, so c passes; the matcher meets r's left side's c(a(), e()) against the start's a(), the heads are apart, check is one way, and the start is final. No whole-text check sets the default's apart fact beside the written law. Closed forward by a whole-text check of a written V = c(..) beside c apart from a symbol of its sort valued by a convention's at-least-one value, not only by a written one-value sentence"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5194-lawprobe5-premise-unit-law-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; LAWPROBE5 (ii): c5184's text with the law written under a satisfiable premise, \\implies(\\in(K, a()), \\equals(K, c(K, e()))), no attribute. Strict open on t396; default end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (the premise holds at a's element, so c(a, e()) is a's set, which the default states apart from c). kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: the sentence applies the constructor c and no reader takes it, so the evaluator's gate (rule [ctorprem3-unread-ctor-ticket], section 7) stops at c's application; the step's matcher does not decide (where the gate is reached, the start or r's left side, is inferred from the ticket, not read). An early ticket, not a wrong value. Closed forward by an equation reader of the premise form, then a whole-text check of the default's apartness beside it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5195-lawprobe5-overload-member-unit-law-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; LAWPROBE5 (iii): c5184's shape with c the more specific member of an overload family {q, c} (q(K0, inj{V,W}(K1)) = c(K0, K1), V < W, no injection into c's result sort S) and a a constructor outside every family, so no reading of t396 parts c from a and t407's overload-equal pick does; c's right unit law written K = c(K, e()). Strict open on t197 and t407; default end nomodel{kk:t407-overload-uncovered, kk:t836-written-facts-no-denotation}. kore.k answers t407's undecided ticket KK-OVL-UNCOVERED, no value: apartWhy's t407 verdict (rule [t407-overload-equal-outside]) asks the family clean (ovlFamClean), and c occurs in the law, a sentence other than the overload axioms whose left side is a variable at the members' sort, so the verdict is ovlOutsideUndecided's ticket, as predicted by reading. A ticket, no value. Closed forward by a whole-text check of t407's pick beside a written law at an unclean family"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5196-lawprobe5-injective-two-unit-laws-rewrite-lhs-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
+cites = "kk:t493-injective-attribute-alone"
+ticket = "KK-EQ-OFF-FORM"
+reason = "precision; LAWPROBE5 (iv): c : S, S -> S with injective{}() alone, its two unit laws written variable-left, K = c(K, e()) and K = c(e(), K), a and e apart constructors (every reading of t396), the rewrite axiom check(c(a, e())) => found, the start check(c(e, a)). Both terms are a's set, so t493's one way forces a's element onto e's: strict open on t493, default end nomodel{kk:t493-injective-attribute-alone, kk:t836-written-facts-no-denotation}. kore.k answers the off-form ticket KK-EQ-OFF-FORM, no value: c is no constructor and heads no equation's left side, so its application is uncovered, and the laws apply c in a sentence no reader takes, so uncoveredBy's first rule (section 7) stops there; the step's matcher does not reach the one-way decomposition (rule [t493-unless-equated-one-way]) the probe asked about. An early ticket, not a wrong value. Closed forward by a reader of variable-left laws at a non-constructor, then a whole-text check of the one way beside them"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+cites = "kk:t401-inj-ctor-distinct"
+ticket = "KK-LAWPROBE5-v"
+reason = "a wrong value: kore.k answers the start's finals {check(inj{B,T}(b()))} where the end is nomodel{kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation} under every reading (Strict included). LAWPROBE5 (v): c5183's shape with the law g(X, X) = X, X an element variable of T, no injection on either side, g : T, T -> T with no attribute, B < T written with inj, the rewrite axiom check(g(inj(b()), inj(b()))) => found, the start check(inj(b())). t401's scope test reads attributes only, so it selects g, and the convention's sentence \\not(\\and(g(X1, X2), inj{B,T}(Y0))) meets the law at X := inj(x), x of B: no model. Decided by rule [t401-inj-ctor-apart] (section 18, apartAt), as at c5183: the matcher meets r's left side's g(inj(b()), inj(b())) against the start's inj{B,T}(b()), injCtorApart holds (guard t401Selected/t401Excluded, attributes only), the heads are apart, check is one way, and the start is final. No whole-text check sets the convention's sentence beside a law whose right side is a bare variable (WREQINJ reads a nullary c() = inj(t); LAWFIX1's rule reads an injection written on the right side). Closed forward by a whole-text check of t401 (7) that also reads a written equation of a selected symbol's term with a bare variable of the result sort, where that sort has an injection into it"
