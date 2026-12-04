@@ -42,10 +42,16 @@ condition: no sentence may relate that value to anything else. Here two equation
 READ items of the gate's List (kore.k's equation reader takes them; were either unread, it would apply
 the hooked s2j and answer KK-WHOLETEXT-HOOK-SENTENCE whatever the row did), and each is of a covered
 read form (njFormOk's \implies(_, \equals(_, _))), so the one test that refuses is the row's condition:
-the re-choice does not keep them, and kore.k answers the ticket KK-WHOLETEXT-NOJUNK-COUNT (waived: the
-check does not decide the text; measured at 8325915797). Without the condition (wtUnapplied dropped from
-the row) the check passes and the run ends at d, a value at a text with no model, so this control kills
-that mutant by value.
+the re-choice does not keep them, and the count's KK-WHOLETEXT-NOJUNK-COUNT stands (measured at
+8325915797, then kore.k's answer). Since FNMEETPAIRS (measured at main 4e9c55f13e) kore.k answers
+KK-WHOLETEXT-FN-MEET-UNDECIDED, the least name of its open set, with KK-WHOLETEXT-NOJUNK-COUNT still
+open beneath it (waived: the check does not decide the text): j2s's two equations, of one number, are
+the pair FNMEET's read leaves undecided, and rightly, since their meeting at n is this text's very no
+model, which only the no-junk carrier argument shows. So without the condition (wtUnapplied dropped
+from the row) the count passes but FN-MEET stays open, the run ends at that ticket, and a ticket is
+no kill: this control no longer kills that mutant by value (its recorded kill, measured before
+FNMEET, is kept as recorded; no re-run). An unmasked NOJUNK-COUNT killer is
+native/controls/c4960-njkill-count-world-apart-nomodel, at another rule of the count.
 '''
 
 [[end]]

@@ -1596,6 +1596,29 @@ cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne apart from every c(X) while T is c's image), reached once a model check decides it"
 
+# NJKILL (2026-12-04; HEAD-equivalent kore.k of main 430a26317a, desktop kcompile of e941e6f22f whose
+# kore.k and kore-syntax.k are main's, krust 75ce2b3a34 krun at nice 19, answer.ts --expect, <wholeOpen>
+# read through the binding). Two no-model controls where the NOJUNK ticket is the one open whole-text
+# name, so a mutant that drops only that check reaches a value: the unmasked killers FNMEETPAIRS left
+# wanting (c4503, c4504, c4570, c4581, c4660 and c4871 answer FN-MEET above the NOJUNK ticket). Neither
+# text's no model passes through two sentences of one function symbol: each ties a written apart
+# axiom (a fact) to a value the no-junk sentence forces.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4960-njkill-count-world-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJKILL, measured; <wholeOpen> holds that name alone): w, a UNIFICATION world hook at T, is applied by the written apart axiom \\not(\\and(w(K0), a())) as well as by its one-value sentence, so rule njcount-kept-hook does not admit it (wtOneValOnly fails) and w is an over-count of T's no-junk sentence of one generator a. The end nomodel stands (T = {a's element} makes w(k1) and a() one set, which the apart axiom makes share none: t836 (f)), reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4961-njkill-reads-exists-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS (NJKILL, measured; <wholeOpen> holds that name alone, beside the wtOneWayOnly marker, no ticket): f's one equation axiom, f() = e2 under not (exists X:T. h(X) = e2), holds its exists over T, the one no-junk sort, in positive position with no term witness, so the cut to the generators' image is not shown to keep it (rule singlewit-nojunk-read-witnessed). f has no second equation or equality, so FNMEET meets nothing. The end nomodel stands (T = {a's element} makes the premise hold, f() = e2, against the written apart axiom of f and e2: t836 (f)), reached once a model check decides it"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4882-njnest-cycle-no-joint-base/kore-k.toml"
