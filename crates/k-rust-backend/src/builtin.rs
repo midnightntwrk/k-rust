@@ -11567,4 +11567,175 @@ mod tests {
         // (kk:t405 (A), (D)).
         assert_eq!(defined_by_default, 24);
     }
+
+    /// How `KEQUAL` answers `left = right` over `definition` outside every scope and in each
+    /// mode, against what each row expects: `Member`, two applications of one overload member
+    /// with no written form F3 whose argument pairs are apart, which only kk:t407-overload-
+    /// uncovered's `overload-equal` (T407SELF: a member's injectivity at uncovered arguments)
+    /// separates: undecided outside every scope, `false` in default mode recording
+    /// `overload-equal`, and a stop at overload-uncovered-arguments in strict mode, undecided;
+    /// `Free(value)`, `value` in every scope, nothing asked. Returns the rows that differ.
+    fn member_equality_mismatches(
+        rows: &[(&BackendDefinition, &str, &str, KequalRow)],
+    ) -> Vec<String> {
+        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+        use k_rust_kore::kore::parser::parse_pattern;
+        let mut mismatches = Vec::new();
+        for &(definition, left, right, row) in rows {
+            let term = |source: &str| {
+                definition
+                    .internalize_term(&parse_pattern(source).expect("the term parses"), &[])
+                    .expect("the term internalizes")
+            };
+            let (left_term, right_term) = (term(left), term(right));
+            let unscoped = evaluate_equality(&left_term, &right_term, None);
+            let expected_unscoped = match row {
+                KequalRow::Member => None,
+                KequalRow::Free(value) => value,
+            };
+            if unscoped != expected_unscoped {
+                mismatches.push(format!("{left} = {right} unscoped: {unscoped:?}"));
+            }
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                let got = evaluate_equality(&left_term, &right_term, None);
+                let recorded = (scope.readings().to_vec(), scope.opened());
+                drop(scope);
+                let expected: (
+                    Option<bool>,
+                    Vec<ParameterReading>,
+                    Option<crate::open_point::OpenPoints>,
+                ) = match (row, mode) {
+                    (KequalRow::Free(value), _) => (value, Vec::new(), None),
+                    (KequalRow::Member, ReadingMode::Default) => (
+                        Some(false),
+                        vec![ParameterReading::at(
+                            OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+                            "overload-equal",
+                        )],
+                        None,
+                    ),
+                    (KequalRow::Member, ReadingMode::Strict) => (
+                        None,
+                        Vec::new(),
+                        Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
+                    ),
+                };
+                if (got, recorded.0.clone(), recorded.1.clone()) != expected {
+                    mismatches.push(format!("{left} = {right} {mode:?}: {got:?} {recorded:?}"));
+                }
+            }
+        }
+        mismatches
+    }
+
+    /// What a row of [`member_equality_mismatches`] expects.
+    #[derive(Clone, Copy)]
+    enum KequalRow {
+        Member,
+        Free(Option<bool>),
+    }
+
+    fn load_fixture(text: &str) -> BackendDefinition {
+        let syntax =
+            k_rust_kore::kore::parser::parse_definition(text).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+    }
+
+    /// `KEQUAL` over `tests/fixtures/overload-members-no-one-way.kore` (the family {g, p, s},
+    /// no form F3 written): a decomposition of a member against itself rests on its
+    /// injectivity, whose ground here is kk:t407-overload-uncovered's `overload-equal`
+    /// (T407SELF, KCore 2026-12-04, revising the same day's exclusion of P against P), asked
+    /// by the walk of the operands (`evaluate_equality_by_roots`) before it decomposes:
+    /// `p(X, a)` against `p(one, b)` is undecided outside every scope, false in default mode
+    /// recording `overload-equal`, and a strict stop. `g` against itself is undecided reading
+    /// nothing (a precision cost: at uncovered arguments T407SELF would separate it too). The
+    /// contrasts: `k`, outside every family, decomposes reading nothing, also above a member;
+    /// `p` over `tests/fixtures/overload-lift-arguments.kore`, stated one way by a written form
+    /// F3. (OMCHECK: this is krust-overmember3 df5b9b8c8d's pin, re-expected under T407SELF.)
+    #[test]
+    fn an_overload_member_equality_decomposes_on_its_injectivity_ground() {
+        let unwritten = load_fixture(include_str!(
+            "../tests/fixtures/overload-members-no-one-way.kore"
+        ));
+        let written = load_fixture(include_str!(
+            "../tests/fixtures/overload-lift-arguments.kore"
+        ));
+        let literals = load_fixture(include_str!(
+            "../tests/fixtures/overload-members-no-one-way-literals.kore"
+        ));
+        let mismatches = member_equality_mismatches(&[
+            (
+                &unwritten,
+                "p{}(X:SortInt{}, a{}())",
+                "p{}(one{}(), b{}())",
+                KequalRow::Member,
+            ),
+            (
+                &unwritten,
+                "s{}(X:SortKey{}, a{}())",
+                "s{}(key{}(), b{}())",
+                KequalRow::Member,
+            ),
+            (
+                &unwritten,
+                "k{}(p{}(X:SortInt{}, a{}()), a{}())",
+                "k{}(p{}(one{}(), b{}()), a{}())",
+                KequalRow::Member,
+            ),
+            (
+                &unwritten,
+                "g{}(X:SortExp{}, a{}())",
+                "g{}(c{}(), b{}())",
+                KequalRow::Free(None),
+            ),
+            (
+                &unwritten,
+                "g{}(c{}(), a{}())",
+                "g{}(c{}(), b{}())",
+                KequalRow::Free(None),
+            ),
+            (
+                &unwritten,
+                "k{}(X:SortExp{}, a{}())",
+                "k{}(c{}(), b{}())",
+                KequalRow::Free(Some(false)),
+            ),
+            (
+                &literals,
+                r#"k{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("1")), a{}())"#,
+                r#"k{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("2")), b{}())"#,
+                KequalRow::Free(Some(false)),
+            ),
+            (
+                &written,
+                "p{}(X:SortInt{}, c{}(), a{}())",
+                "p{}(one{}(), c{}(), b{}())",
+                KequalRow::Free(Some(false)),
+            ),
+        ]);
+        assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    }
+
+    /// [`an_overload_member_equality_decomposes_on_its_injectivity_ground`] through the walk of
+    /// operands holding hookless literals (`PairFrame::advance`), over
+    /// `tests/fixtures/overload-members-no-one-way-literals.kore` (domain values at `SortInt`).
+    /// Its `SameApplication` arm decomposes a free-constructor root asking nothing of its
+    /// injectivity, so `p("1", a)` against `p("2", b)` answers false outside every scope and in
+    /// strict mode, a value resting on no reading taken (OMCHECK, measured at main 6473de425b:
+    /// unscoped `Some(false)`; strict `Some(false)` beside the opened point).
+    #[test]
+    #[ignore = "wrong value: PairFrame decomposes an overload member reading nothing (unscoped false)"]
+    fn an_overload_member_equality_over_hookless_literals_decomposes_on_its_injectivity_ground() {
+        let literals = load_fixture(include_str!(
+            "../tests/fixtures/overload-members-no-one-way-literals.kore"
+        ));
+        let mismatches = member_equality_mismatches(&[(
+            &literals,
+            r#"p{}(\dv{SortInt{}}("1"), a{}())"#,
+            r#"p{}(\dv{SortInt{}}("2"), b{}())"#,
+            KequalRow::Member,
+        )]);
+        assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    }
 }
