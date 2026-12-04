@@ -268,6 +268,15 @@ pub struct ContradictedClaimOutput<K = Value> {
     /// bears on no verdict, of the run or of whether the text has a model. Absent otherwise.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub withheld_claim: bool,
+    /// `true` for a `ceil-equation` record whose ceil equation is an axiom
+    /// (`k_rust_backend::path_facts::ContradictedCeilEquation::axiom`: it carries no
+    /// `simplification`, so it is a sentence of the theory, true in every model, kk:t217
+    /// [ruling.kore]). A ground such record is a refutation of a sentence of the text at an input
+    /// that exists, so the text has no model; a non-ground one rests on the path's condition, as a
+    /// non-ground `total` record does. Never `true` together with `withheldClaim`. Absent
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub axiom: bool,
 }
 
 pub(super) fn contradicted_claim_output<K: WireKore>(
@@ -369,6 +378,7 @@ pub(super) fn contradicted_claim_output<K: WireKore>(
         withheld_claim: claim
             .ceil_equation()
             .is_some_and(|ceil| ceil.withheld_claim),
+        axiom: claim.ceil_equation().is_some_and(|ceil| ceil.axiom),
     })
 }
 
@@ -4928,6 +4938,7 @@ mod tests {
             observed_in: ObservedInOutput::Run,
             tie: None,
             withheld_claim: false,
+            axiom: false,
         });
         let value = serde_json::to_value(&output).unwrap();
         assert_eq!(
@@ -4973,6 +4984,7 @@ mod tests {
                 observed_in: ObservedInOutput::Run,
                 tie: None,
                 withheld_claim: false,
+                axiom: false,
             });
         let preservation_value = serde_json::to_value(&preservation).unwrap();
         assert_eq!(
@@ -5012,8 +5024,10 @@ mod tests {
             observed_in: ObservedInOutput::Run,
             tie: None,
             withheld_claim: false,
+            axiom: true,
         });
         let ceil_value = serde_json::to_value(&ceil).unwrap();
+        // An axiom's record carries the mark (`axiom`), which reads back.
         assert_eq!(
             ceil_value,
             serde_json::json!({
@@ -5026,7 +5040,8 @@ mod tests {
                 "rewriteRuleId": "r",
                 "rewriteRuleLabel": "MAIN.r",
                 "ground": true,
-                "observedIn": "run"
+                "observedIn": "run",
+                "axiom": true
             })
         );
         assert_eq!(
@@ -5071,6 +5086,7 @@ mod tests {
                 "rewriteRuleOrigin?:",
                 "ground:",
                 "observedIn:",
+                "axiom?:",
             ] {
                 assert!(
                     shared.contains(field),

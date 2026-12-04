@@ -231,6 +231,14 @@ pub enum UndecidedForm {
     /// nothing of whether the theory has a model, and one that rests on a reading is a run's
     /// (`direct_answer`). So no refusal names it.
     UnitLaw,
+    /// An unconditional ceil axiom, `\ceil(l) = C` with no `requires` and no `simplification`,
+    /// that a run refutes at a ground instance where `C` holds ([`refuted_ceil_axiom`]): an equation of the text or a hook
+    /// reduces to `\bottom` an instance of `l` the axiom states defined. Found only where decided
+    /// false, and only by a run's claim check, at the instances the run reaches; the load does
+    /// not judge such an axiom against the text's other sentences, so one no run refutes is
+    /// neither found nor refused (an open question of the load's reading). So no refusal names
+    /// it.
+    CeilAxiomRefuted,
     /// A ceil axiom with a condition, `\ceil(l) = C requires R` carrying no `simplification`
     /// (module documentation): a sentence of the theory the claim check and the definedness walk
     /// do not read, since they read only unconditional ceil equations. It is never decided here:
@@ -284,7 +292,8 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
             | Self::ExistenceNoValue
-            | Self::UnitLaw => false,
+            | Self::UnitLaw
+            | Self::CeilAxiomRefuted => false,
         }
     }
 
@@ -319,6 +328,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
             // ticket of the unit law's sites is the one a run refusing an unread law names.
             Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
+            // Found only where decided false ([`Self::CeilAxiomRefuted`]): no refusal names it,
+            // and it has no ticket of its own.
+            Self::CeilAxiomRefuted => crate::direct_answer::tickets::UNDECIDED,
             Self::CeilAxiomConditional => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
         }
     }
@@ -341,6 +353,7 @@ impl UndecidedForm {
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
             Self::UnitLaw => "unit-law",
+            Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::CeilAxiomConditional => "ceil-axiom-conditional",
         }
     }
@@ -402,6 +415,60 @@ impl TextSentences {
             .map(|sentence| sentence.entry)
             .collect()
     }
+}
+
+/// The sentence of the text's own a run's contradicted claim `claim` decides false of every
+/// model, where it is a ground record of an unconditional ceil axiom
+/// ([`UndecidedForm::CeilAxiomRefuted`]); `None` for every other record.
+///
+/// The axiom carries no `simplification`, so it is no claim but a sentence of the theory, true in
+/// every model (`k_rust_backend::path_facts::ContradictedCeilEquation::axiom`, the mark the
+/// definedness gate gives it from the loaded rule). The record's `application` is an instance of
+/// its left side, and the run reduced it to `\bottom` by an equation of the text or a hook, each
+/// an axiom that holds in every model. A ground record is that reduction at a variable-free input
+/// under no assumption, so the instance exists in every model and the two axioms disagree there:
+/// no model holds both, and the text has none (kk:t217-simp-ens [ruling.kore]: read without the
+/// attribute, the ceil sentence and the equations are axioms of one theory, with no common model
+/// where they disagree). A non-ground record rests on the path's condition, which no fact shows
+/// satisfiable, so it decides nothing of the text (`backend::execution::claim_answer`).
+#[must_use]
+pub fn refuted_ceil_axiom(
+    claim: &k_rust_backend::path_facts::ContradictedClaim,
+) -> Option<FalseSentence> {
+    let ceil = claim
+        .ceil_equation()
+        .filter(|ceil| ceil.axiom && !ceil.withheld_claim && claim.ground)?;
+    let head = match ceil.application.kind() {
+        TermKind::Application { symbol, .. } => format!(" at {}", symbol.name),
+        _ => String::new(),
+    };
+    let label = ceil
+        .label
+        .as_deref()
+        .map(|label| format!(" ({label})"))
+        .unwrap_or_default();
+    let print =
+        |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
+    let observed = match (&claim.rule, claim.observed_in) {
+        (_, k_rust_backend::path_facts::ObservedIn::Load) => {
+            ", observed when the definition was loaded".to_owned()
+        }
+        (Some(rule), k_rust_backend::path_facts::ObservedIn::Run) => format!(
+            ", observed by rule {}",
+            rule.label.as_deref().unwrap_or(&rule.unique_id)
+        ),
+        (None, k_rust_backend::path_facts::ObservedIn::Run) => String::new(),
+    };
+    Some(FalseSentence {
+        form: UndecidedForm::CeilAxiomRefuted,
+        entry: crate::direct_answer::CEIL_AXIOM_REFUTED,
+        sentence: format!("the ceil axiom {}{label}{head}", ceil.rule_id),
+        witness: format!(
+            "at {}, which the text's equations and hooks reduce to bottom (undefined at {}){observed}",
+            print(&ceil.application),
+            print(&ceil.undefined_term)
+        ),
+    })
 }
 
 /// Every sentence of the theory of `module` in `definition`, as `loaded` reads it, that could
