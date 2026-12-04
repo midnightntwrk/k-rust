@@ -1,0 +1,69 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4926-cycwrit-member-open-family-cycle-conditioned.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c4923-ovlctrl-member-written-free-acyclic's, with a third member. Sorts T,
+#   V and P, V below T (inj{SortV{}, SortT{}}, the subsort axiom). v of V and z of T, constants carrying
+#   constructor{}(); Q at (T, T) and R at (T, V), each declared with anywhere{}() and no constructor{}(),
+#   and L at (V, T), carrying constructor{}(); check(T, T), found and other of P, carrying
+#   constructor{}(). Each symbol has one value at every argument by a written sentence. Q, L and R are
+#   one overload family of result sort T by their attributes alone: two axioms \top carry
+#   symbol-overload{}(Q, L) and symbol-overload{}(Q, R), and no overload equation is written, so no
+#   argument of any member is covered (kk:t407-overload-uncovered [ruling.kore] (2): members are the
+#   arguments of the attribute, coverage what an axiom's left side writes). Written beside it: L's no
+#   confusion with itself (the \implies of two L-terms to L of the meets: L one way) and L's no
+#   confusion with z (\not of the conjunction). No symbol heads an equation. r1 check(X, X) => found of
+#   priority 40, r2 check(X, Z) => other. The start is check(Y, L(v, Y)), Y an element variable of T.
+#   The point. r2 matches the start at every valuation; r1 where y = L(v, y) (check one way, and found
+#   and other apart from check's terms, under every reading of kk:t396-ctor-attribute-alone: check,
+#   found and other are no members and head no equation). As at c4923, under t396's default
+#   constructors-unless-equated and kk:t710-ctor-terms-finite's default generated every element of T is
+#   the value of a finite term of z, L, Q, R and inj{V,T} at v (the no junk counts members among the
+#   generators, kk:t396-ctor-attribute-alone [ruling.kore], on members), and y = L(v, y) has no solution
+#   exactly where L is one way and apart from every other generator's terms: z's, inj{V,T}(v)'s, Q's and
+#   R's. L's one way and L apart from z are written, and a written sentence holds at every valuation
+#   (kk:t197-overload-ctor [ruling.kore] (3)); t396 states no no confusion of a member under any reading
+#   (rule [t396-members-left-out]), and kk:t401-inj-ctor-distinct (1) leaves overloaded productions out
+#   (kk:t407-overload-uncovered (3)). L apart from inj{V,T}(v), from Q's terms and from R's is no written
+#   sentence; only t407's overload-equal would state it.
+#   The default pick. The family is not closed under meets on its sorts: L's argument sorts (V, T) and
+#   R's (T, V) meet at (V, V), where no member stands. The policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal-covered-only, which states nothing of uncovered
+#   terms (t407's statement of that reading: the distinctness "does not reach overloaded productions at
+#   all"), and every argument is uncovered. So y = L(v, y) is excluded by no fact: T the elements z,
+#   a and k1, k2, ..., a = inj(v), L(v, z) = k1, L(v, k_n) = k_n+1, L(v, a) = a, Q and R the constant z,
+#   keeps every written sentence (one value of each symbol; L one way, its images a, k1, k2, ... being
+#   distinct; L apart from z, which is no image of L), t396's no junk and t710's generated (z, a = inj(v),
+#   k_n = L(v, ... L(v, z)), each a finite term), and has y = a a solution; the free model has none.
+#   The end's form. Whether the start meets \exists X. check(X, X) is a fact the decided theory does not
+#   state, of kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)); every other fact the
+#   step uses is written (one value of each symbol) or stated by t396 (check's one way, found and other
+#   apart from it), so t423's limit (7) is not met. The finals at every valuation are the list: found
+#   under the predicate that the start meets \exists X. check(X, X), and other under its \not, as at
+#   native/controls/c4924-ovlctrl-member-unwritten-cycle-conditioned.
+#   The readings. Under t407's overload-equal or distinct (no overload axiom is written, so neither
+#   contradicts a sentence) L is apart from inj{V,T}(v), Q's and R's terms, y = L(v, y) has no solution
+#   under t396's default and t710's generated, and the end is {other}; under t710's one-step, or t396's
+#   stated-laws-only or no-confusion (no no junk, so no finiteness, kk:t710-ctor-terms-finite (5)), an
+#   element e = L(v, e) beside the finite terms is a model, and the end is the list. So the strict end
+#   is open on t407, t396 and t710, and the default end is the list.
+#   What kore.k reaches. Before CYCWRIT the cycle reader (cycleIn, rule [t710-generated-acyclic]) took
+#   L as a constructor of the family by cycFam, T clean by cycSortClean, L's one way and its apartness
+#   from z, T's other symbol carrying constructor{}(), being written (cycWrittenFree, cycWrittenApart):
+#   check(X, X) did not match and the run ended {other}, a value the default theory does not give.
+#   Since CYCWRIT, rule [t710-member-others-apart] asks L apart from every other generator: T has a
+#   sort below it (V), and L apart from Q and from R is not written, so T is not clean, the cycle reader
+#   decides nothing, and section 5b splits on the unstated fact. kore.k does not read this family's
+#   closure (its members are named by attributes alone, ovlAllRead false): it abstains under every
+#   pick. The mutant t710-member-others-apart-dropped gives {other} again, a kill by value.
+
+[inputs]
+DEF = { "$file" = "c4926-cycwrit-member-open-family-cycle-conditioned.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4926-CYCWRIT-MEMBER-OPEN-FAMILY-CYCLE-CONDITIONED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
