@@ -2248,11 +2248,12 @@ fn krun_at_kitem_matches_krun_at_the_concrete_sort() {
 /// and the word a rule matched out of the list. The concatenation's production carries
 /// `unit(.WL)`, which writes the sort's `unit{}()` key and the unit sentence.
 fn machine_word_list(element: &str, got: &str) -> String {
-    machine_word_list_with(element, got, "unit(.WL), ")
+    machine_word_list_with(element, got, "unit(.WL), ", "hook(LIST.unit), ")
 }
 
-/// [`machine_word_list`] with `unit` written before the concatenation's `element(wItem)`.
-fn machine_word_list_with(element: &str, got: &str, unit: &str) -> String {
+/// [`machine_word_list`] with `unit` written before the concatenation's `element(wItem)`, and
+/// `unit_hook` before the unit production's `symbol(.WL)`.
+fn machine_word_list_with(element: &str, got: &str, unit: &str, unit_hook: &str) -> String {
     format!(
         r#"
 module MAIN
@@ -2261,7 +2262,7 @@ module MAIN
   syntax MInt{{64}}
   syntax WL [hook(LIST.List)]
   syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, {unit}element(wItem)]
-  syntax WL ::= ".WL" [function, total, hook(LIST.unit), symbol(.WL)]
+  syntax WL ::= ".WL" [function, total, {unit_hook}symbol(.WL)]
   syntax WL ::= wItem({element}) [function, total, hook(LIST.element), symbol(wItem)]
   syntax {got} ::= WL "[" Int "]" [function, hook(LIST.get), symbol(wGet)]
   syntax Int ::= wSize(WL) [function, total, hook(LIST.size), symbol(wSize)]
@@ -2345,22 +2346,29 @@ fn krun_runs_a_list_of_machine_words() {
 
 /// The lists of [`krun_runs_a_list_of_machine_words`] with `unit(.WL)` left off the
 /// concatenation's production: the sort's declaration carries no `unit{}()` key and the text no
-/// unit sentence. The text is valid, and the key states no sentence
-/// (kk:t794-collection-sort-keys): the definition loads, its unit the symbol hooked `LIST.unit`,
-/// and `krun` answers krust's unsupported case naming `KK-KRUST-L3-COLLECTION-UNIT` (k-rust-a8's
-/// ruling A(i), 2026-12-04), its status `1` as at krust's other unsupported texts, and never the
-/// load refusal "Malformed collection". The cause: the `KItem` element list differs from the one
-/// that runs there in the attribute alone. At the `MInt{64}` element list the text loads too, and
-/// no unit sentence is written, but the `assoc` attribute still writes the associativity sentence
-/// at a concatenation hooked `LIST.concat` at a sort that is no collection sort at which K's text
-/// states the hook (as there), a sentence krust does not decide: its refusal, the undecided
-/// text naming that sentence (`UNDECIDED_TEXT_EXIT`), stands over this ticket, as an undecided
-/// sentence stands over every other refusal (`execution::TextAnswer`).
+/// unit sentence. The text is valid, and the key states no sentence: the unit is the symbol at
+/// the sort hooked `LIST.unit` (kk:t794-collection-sort-keys [ruling] and its (3)), so the text
+/// means what the keyed one means, and at the `KItem` element list `krun` gives the same final
+/// as there (k-rust-a8's ruling CLIREDS-9, 2026-12-04, lifting A(i)'s ticket where the unit is
+/// resolved), never the load refusal "Malformed collection". The residue: with `hook(LIST.unit)`
+/// also left off `.WL`, no symbol at the sort is hooked `LIST.unit`, so it has no one symbol to
+/// build its unit with; the text loads, and `krun` answers krust's unsupported case naming
+/// `KK-KRUST-L3-COLLECTION-UNIT` and the missing hook, its status `1` as at krust's other
+/// unsupported texts. The cause: the two texts differ in that hook alone. At the `MInt{64}`
+/// element list the text loads too, and no unit sentence is written, but the `assoc` attribute
+/// still writes the associativity sentence at a concatenation hooked `LIST.concat` at a sort that
+/// is no collection sort at which K's text states the hook (as there), a sentence krust does not
+/// decide: its refusal, the undecided text naming that sentence (`UNDECIDED_TEXT_EXIT`), stands
+/// (`execution::TextAnswer`).
 #[test]
-fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
-    let run = |element: &str| {
+fn krun_runs_a_list_sort_without_a_unit_key_by_its_hooked_unit() {
+    let run = |element: &str, unit_hook: &str| {
         let (root, definition) = fixture();
-        fs::write(&definition, machine_word_list_with(element, element, "")).unwrap();
+        fs::write(
+            &definition,
+            machine_word_list_with(element, element, "", unit_hook),
+        )
+        .unwrap();
         let compiled = root.join("compiled");
         kcompile_for_krun(&definition, &["--main-module", "MAIN"], &compiled);
         let program = root.join("go.main");
@@ -2381,7 +2389,21 @@ fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
         )
     };
 
-    let (status, stdout, stderr) = run("KItem");
+    let (status, stdout, stderr) = run("KItem", "hook(LIST.unit), ");
+    assert_eq!(status, Some(0), "{stdout}{stderr}");
+    let compact: String = stdout.split_whitespace().collect();
+    assert!(
+        compact.contains(
+            r#"Lbldone{}(\dv{SortInt{}}("2"),inj{SortMInt{Sort64{}},SortKItem{}}(\dv{SortMInt{Sort64{}}}("5p64")),\dv{SortMInt{Sort64{}}}("7p64"))"#
+        ),
+        "{stdout}"
+    );
+    assert!(
+        !stderr.contains(k_rust::direct_answer::tickets::COLLECTION_UNIT),
+        "{stderr}"
+    );
+
+    let (status, stdout, stderr) = run("KItem", "");
     assert_eq!(status, Some(1), "{stdout}{stderr}");
     assert!(
         stdout.is_empty()
@@ -2390,13 +2412,13 @@ fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
             && stderr.lines().any(|line| {
                 line.starts_with(
                     "error: unsupported: the collection sort SortWL names its element and \
-                     concatenation and no unit{}() (its unit by the hook is Lbl'Stop'WL)",
+                     concatenation and no unit{}(), and no symbol at it is hooked LIST.unit",
                 ) && line.contains(k_rust::direct_answer::tickets::COLLECTION_UNIT)
             }),
         "{stderr}"
     );
 
-    let (status, stdout, stderr) = run("MInt{64}");
+    let (status, stdout, stderr) = run("MInt{64}", "hook(LIST.unit), ");
     assert_eq!(
         status,
         Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),

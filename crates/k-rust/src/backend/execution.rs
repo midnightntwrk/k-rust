@@ -578,9 +578,10 @@ impl fmt::Display for UndecidedText {
 impl Error for UndecidedText {}
 
 /// The refusal of a request whose answer presumes a model, over a text with a collection sort
-/// declared with no `unit{}()` key (`crate::whole_text::UnitKeyAbsent`): the text is valid and
-/// loads, and krust answers no final over it, naming
-/// [`crate::direct_answer::tickets::COLLECTION_UNIT`] (k-rust-a8's ruling A(i), 2026-12-04).
+/// declared with no `unit{}()` key and no one symbol hooked with its unit hook
+/// (`crate::whole_text::UnitKeyAbsent`): the text is valid and loads, and krust answers no final
+/// over it, naming [`crate::direct_answer::tickets::COLLECTION_UNIT`] (k-rust-a8's rulings A(i)
+/// and CLIREDS-9, 2026-12-04).
 /// It is krust's unsupported case, so `krun` exits `1`, as at its other unsupported texts.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UnitKeyUnsupported {
@@ -602,7 +603,7 @@ impl fmt::Display for UnitKeyUnsupported {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "unsupported: {}; krust does not run a collection sort whose declaration names no unit, so no final state is established and none is reported ({})",
+            "unsupported: {}; krust does not run a collection sort with no unit, so no final state is established and none is reported ({})",
             self.found,
             self.ticket()
         )?;

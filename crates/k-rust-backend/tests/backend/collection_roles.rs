@@ -320,55 +320,74 @@ fn hooked_roles(keys: &str) -> String {
 
 /// A list sort whose declaration names its element and concatenation and carries no `unit{}()`
 /// key is a valid text, and the key states no sentence (kk:t794-collection-sort-keys): it loads,
-/// its unit the symbol at the sort hooked `LIST.unit`, which builds the empty list, and the sort
-/// is reported with that symbol. The same sort with the key written loads and is not reported;
-/// the two texts differ in the key alone.
+/// its unit the symbol at the sort hooked `LIST.unit`, which builds the empty list, as with the
+/// key written: the text means what it means with the key, so the sort is not reported. The
+/// same sort with the key written loads alike; the two texts differ in the key alone.
 #[test]
 fn a_collection_sort_without_a_unit_key_loads_its_unit_by_the_hook() {
-    let without = internalize(&hooked_roles(
+    for keys in [
         "element{}(liItem{}()), concat{}(liConcat{}())",
-    ))
-    .expect("a list sort without a unit key should load");
-    let unit = internal_term(&without, "dotLI{}()");
-    assert!(
-        matches!(unit.kind(), TermKind::List { .. }),
-        "{:?}",
-        unit.kind()
-    );
-    let reported = without.collection_sorts_without_unit_key();
-    assert_eq!(
-        reported
-            .iter()
-            .map(|(sort, unit)| (&**sort, &**unit))
-            .collect::<Vec<_>>(),
-        [("SortLI", "dotLI")]
-    );
-    assert!(without.unwritten_collection_roles().is_empty());
-
-    let with_key = internalize(&hooked_roles(
         "unit{}(dotLI{}()), element{}(liItem{}()), concat{}(liConcat{}())",
-    ))
-    .expect("the list sort with its keys should load");
-    assert!(with_key.collection_sorts_without_unit_key().is_empty());
+    ] {
+        let loaded = internalize(&hooked_roles(keys)).expect("the list sort should load");
+        let unit = internal_term(&loaded, "dotLI{}()");
+        assert!(
+            matches!(unit.kind(), TermKind::List { .. }),
+            "{keys}: {:?}",
+            unit.kind()
+        );
+        assert!(
+            loaded.collection_sorts_without_a_unit().is_empty(),
+            "{keys}"
+        );
+        assert!(loaded.unwritten_collection_roles().is_empty(), "{keys}");
+    }
 }
 
-/// Without the key and with no symbol at the sort hooked `LIST.unit`, the sort has no symbol to
-/// build its unit with: the load still refuses it. The contrast differs from the loading text in
-/// the unit symbol's hook alone.
+/// Without the key, and with no symbol at the sort hooked `LIST.unit` or with two, the sort has
+/// no one symbol to build its unit with. The text is still valid, so it loads, the sort with no
+/// collection, and is reported with the hook and the symbols so hooked, for a host to answer:
+/// `dotLI{}()` then builds no list. The causes: the first text differs from the one of
+/// [`a_collection_sort_without_a_unit_key_loads_its_unit_by_the_hook`] in the unit symbol's hook
+/// alone, the second in a second symbol hooked `LIST.unit` alone.
 #[test]
-fn a_collection_sort_without_a_unit_key_or_a_hooked_unit_is_refused() {
-    let source = hooked_roles("element{}(liItem{}()), concat{}(liConcat{}())").replace(
-        r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#,
-        UNIT,
+fn a_collection_sort_without_a_unit_key_or_one_hooked_unit_loads_and_is_reported() {
+    let without_key = hooked_roles("element{}(liItem{}()), concat{}(liConcat{}())");
+    let hooked_unit =
+        r#"hooked-symbol dotLI{}() : SortLI{} [function{}(), total{}(), hook{}("LIST.unit")]"#;
+    let none_hooked = without_key.replace(hooked_unit, UNIT);
+    let two_hooked = without_key.replace(
+        hooked_unit,
+        &format!(
+            "{hooked_unit}\n  hooked-symbol dotLI2{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.unit\")]"
+        ),
     );
-    match internalize(&source) {
-        Err(DefinitionError::MalformedCollection(message)) => {
-            assert!(
-                message.contains("SortLI") && message.contains("LIST.unit"),
-                "{message}"
-            );
-        }
-        Ok(_) => panic!("the definition loaded"),
-        Err(error) => panic!("the definition was refused for another reason: {error}"),
+    for (source, hooked) in [
+        (none_hooked, &[][..]),
+        (two_hooked, &["dotLI", "dotLI2"][..]),
+    ] {
+        let loaded = internalize(&source).expect("a valid text should load");
+        let reported = loaded.collection_sorts_without_a_unit();
+        assert_eq!(
+            reported
+                .iter()
+                .map(|(sort, unresolved)| (
+                    &**sort,
+                    unresolved.hook.as_str(),
+                    unresolved
+                        .hooked
+                        .iter()
+                        .map(|name| &**name)
+                        .collect::<Vec<_>>()
+                ))
+                .collect::<Vec<_>>(),
+            [("SortLI", "LIST.unit", hooked.to_vec())]
+        );
+        let unit = internal_term(&loaded, "dotLI{}()");
+        assert!(
+            !matches!(unit.kind(), TermKind::List { .. }),
+            "{:?}",
+            unit.kind()
+        );
     }
 }
