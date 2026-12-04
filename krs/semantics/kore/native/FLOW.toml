@@ -3135,3 +3135,28 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\
 cites = "kk:t03-applied-rule-blocks"
 ticket = "KK-EQ-SILENT"
 reason = "precision; COVERAGE: c5220's text with h a function symbol (function{}(), no equation, its one-value sentence written), the form kompile gives a non-constructor, so c5220's constructor-premise gate does not stop at h(). f(h()) is empty in every model (the written no-junk covers h()'s element, f's equations give \\bottom at each case) and the default end is {} (open on t03; c5223's end). kore.k answers the silent ticket KK-EQ-SILENT, no value (inferred: h() is an unnamed value and f's equations are not decided at it; the firing rule is not traced). Closed forward by the no-junk cover reader of c5220's waiver at an unnamed argument"
+
+# OWISEUSE (2026-12-05; KCore's refinement of the use test's item (ii): an owise equation is a use only where
+# every smaller sibling's arguments are linear with a variable at every position a member reaches, its
+# restriction \not A_p holding no \in at a member-reached position with a pattern that is no variable).
+# c5260: the owise sibling of f(p(X)) = c3, with the written claim c3 = f(inj{Int,Exp}(one())), a no model
+# under overload-equal; c5261: the contrast, the sibling's arguments a variable at Exp and a constant at a
+# sort no member reaches, the claim harmless, the default end the start. kore.k reads no use (TOPSIDEFIX-2's
+# exemption (2) exempts nothing), so both answer t407's ticket, never a value; kore.k is not changed.
+# `reaches` by krust 75ce2b3a34 krun of the kcompile of main's ovl code (OVLFIX8 and TOPSIDEFIX-3; nice 19,
+# desktop), the answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5260-owiseuse-owise-sibling-member-pattern-claim-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; OWISEUSE: c5021's harness with f : Exp -> P, e1 f(X0) = c3 where X0 is in p(X), e2 f(X0) = d3 with owise{}() and kompile's owise premise \\not(\\exists X. X0 \\in p(X)), and the written bare \\equals c3() = f(inj{Int,Exp}(one())); c3 and d3 written apart. By meaning e2 gives d3 at every X0 in no p-term, so the claim forces the injected one into a p-term in every model, which overload-equal contradicts: the default end is nomodel {t407, t836 (e)} (end.toml), the strict end open on t407. kore.k answers KK-OVL-UNCOVERED, no value (inferred: p occurs in e1 and in e2's premise, rule [t407-overload-equal-clean-occurs], and e1, e2 and the claim each have a side position at Exp, rule [t407-overload-equal-clean-side-positions]; any one leaves the family not clean, and, closed, the injection pair is the ticket; the firing rule is not traced). The start's finals done({top(inj{Int,Exp}(one()))}), the family read clean, would be a wrong value: a reader of uses that took e2 as a use because its sibling is restricted away would give it. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5261-owiseuse-owise-sibling-unreached-sort-claim/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; OWISEUSE, c5260's contrast: f : Exp, B -> P, e1 f(X0, X1) = c3 where X0 is in X:Exp and X1 in a (B a sort no member reaches), e2 the owise f(X0, X1) = d3, and the claim c3() = f(inj{Int,Exp}(one()), a()), which e1 already states. By meaning no sentence relates p's terms to the injection, so the default end is the start's finals top(inj{Int,Exp}(one())) (end.toml; strict open on t407, as at c5090). e2 passes the refined use test (its restriction's \\in at Exp has a variable pattern), but the claim's side has a position at Exp and counts under every test read so far. kore.k answers KK-OVL-UNCOVERED, no value (inferred: e1, e2 and the claim each have a side position at Exp, rule [t407-overload-equal-clean-side-positions]; the firing rule is not traced). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
