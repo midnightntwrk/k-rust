@@ -23,7 +23,7 @@ use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
     ConventionLaw, ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census,
-    existence_decision, read_sentences, reading_id, undecided_existence_causes,
+    existence_decision, hook_silence, read_sentences, reading_id, undecided_existence_causes,
     undecided_sentences, unread_ceil_axiom,
 };
 
@@ -5696,5 +5696,59 @@ fn literal_classes_whose_apartness_is_unruled_refuse() {
             UndecidedForm::FiniteCarrierApart,
             tickets::FINITE_APART,
         );
+    }
+}
+
+/// A hooked `INT.add` declared at `(L, L) : N`, `L` with no hook, so the hook gives it no value
+/// there under `hook-carries`, declared `function{}()`, `total{}()` and `functional{}()`:
+/// kk:t465-total-with-function states its one value at every argument with `functional{}()`
+/// present (function's at-most part and total's at-least part hold verbatim beside it; KCore,
+/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 beside t836, a
+/// default run answers that no model recording `hook-carries` alone (no t397 reading), and a
+/// strict run stops at hook-at-declared-sort, not at t397's point. Before, `functional{}()` set
+/// the t465 fact aside.
+#[test]
+fn a_hook_silence_beside_function_total_and_functional_names_t465() {
+    let text = r#"[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortL{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  hooked-symbol Lblplus{}(SortL{}, SortL{}) : SortN{} [function{}(), total{}(), functional{}(), hook{}("INT.add")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []
+"#;
+    let parsed = parse_definition(text).unwrap();
+    let found = hook_silence(&parsed, "M").expect("plus's hook is silent at (L, L)");
+    assert_eq!(
+        found.entries,
+        BTreeSet::from([
+            "kk:t465-total-with-function",
+            "kk:t836-written-facts-no-denotation"
+        ]),
+        "{found:?}"
+    );
+    let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "M".to_owned());
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(&default.answer, DirectAnswer::NoModel { .. })
+            && !default.readings.is_empty()
+            && default
+                .readings
+                .iter()
+                .all(|id| id.ends_with("hook-carries")),
+        "{default:?}"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("hook-at-declared-sort"), "{cause}");
+        }
+        other => panic!("strict: {other:?}"),
     }
 }
