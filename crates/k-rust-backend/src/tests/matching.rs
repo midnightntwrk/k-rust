@@ -4186,3 +4186,90 @@ fn diagnose_anywhere_pair_of_a_kompiled_text() {
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject)
     );
 }
+
+/// The written route through two overload lifts at an argument pair that only kk:t396's
+/// `constructors-unless-equated` holds apart (k-rust-a8's ruling Q-O3 of 2026-12-04). The text
+/// is `tests/fixtures/overload-lift-arguments.kore`, whose integration pin
+/// (`tests/backend/blocked_rows.rs`,
+/// `the_written_lift_route_decides_by_its_most_apart_argument_pair`) has the cases the loaded
+/// text reaches. There `a` and `b` are free constructors no sentence equates, so every reading
+/// of t396 holds them apart (`ConstructorGround::ReadingFree`), and `p(X, c(), a())` against
+/// `s(key(), c(), b())` is refuted with nothing recorded.
+///
+/// Here `a` and `b` are marked as constructors a written sentence equates with a variable of
+/// their sort (`SymbolAttributes::equated_with_variable`, t396 (4): "a variable side speaks of c
+/// against every constructor of the sort"). No text the backend loads writes `X = b()` (ruling
+/// a8 2026-12-02), so the mark is set on the loaded symbol table. That mark is the only
+/// difference from the integration pin, and it makes the pair's ground
+/// `ConstructorGround::AttributeOnly`.
+///
+/// - Not closed under meets (`Low` below `Int` and `Key`): the first argument pair can meet, so
+///   the `a()`/`b()` pair decides. A default scope refutes and records
+///   `constructors-unless-equated` alone. A strict scope stops once, at
+///   constructor-attribute-meaning. kk:t407-overload-uncovered is undecided in this family, so it
+///   offers no alternative route.
+/// - Closed under meets (no `Low`): `inj{Int, Exp}(X)` and `inj{Key, Exp}(key())` are apart by
+///   the settled kk:t401-inj-ctor-distinct (2), so the route is refuted with nothing recorded,
+///   whatever the `a()`/`b()` pair rests on.
+#[test]
+fn the_written_lift_route_holds_a_constructor_reading_pair_back() {
+    use crate::open_point::{
+        CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints, ReadingMode, ReadingScope,
+    };
+    let load = |text: &str| {
+        let syntax = parse_definition(text).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition loads")
+            .with_constructors_equated_with_variable(&["a", "b"])
+    };
+    let not_closed = load(include_str!(
+        "../../tests/fixtures/overload-lift-arguments.kore"
+    ));
+    let closed = load(include_str!(
+        "../../tests/fixtures/overload-lift-arguments-meet-closed.kore"
+    ));
+    let pattern = "p{}(X:SortInt{}, c{}(), a{}())";
+    let subject = "s{}(key{}(), c{}(), b{}())";
+    let constructor_point: OpenPoints = OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into();
+    let mut mismatches = Vec::new();
+    for (definition, by_reading) in [(&not_closed, true), (&closed, false)] {
+        let (a, b) = (
+            internal_term(definition, "a{}()"),
+            internal_term(definition, "b{}()"),
+        );
+        assert_eq!(
+            crate::term::head::ConstructorGround::of_differing_roots(&a, &b),
+            Some(crate::term::head::ConstructorGround::AttributeOnly)
+        );
+        let pattern_term = internal_term(definition, pattern);
+        let subject_term = internal_term(definition, subject);
+        for match_mode in [MatchMode::Evaluate, MatchMode::Rewrite] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                let result =
+                    match_terms_in_definition(match_mode, definition, &pattern_term, &subject_term);
+                let recorded = (scope.readings(), scope.opened());
+                drop(scope);
+                let failed = matches!(result, MatchResult::Failed(_));
+                let open = matches!(
+                    result,
+                    MatchResult::Indeterminate { .. } | MatchResult::Undecided(_)
+                );
+                let holds = match (by_reading, mode) {
+                    (false, _) => failed && recorded == (Vec::new(), None),
+                    (true, ReadingMode::Default) => {
+                        failed && recorded == (vec![CONSTRUCTORS_UNLESS_EQUATED], None)
+                    }
+                    (true, _) => open && recorded == (Vec::new(), Some(constructor_point.clone())),
+                };
+                if !holds {
+                    mismatches.push(format!(
+                        "{match_mode:?} {mode:?} by_reading={by_reading}: got {result:?} \
+                         {recorded:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}

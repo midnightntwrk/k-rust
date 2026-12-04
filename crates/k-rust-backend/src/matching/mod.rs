@@ -3297,6 +3297,16 @@ impl<'a> Matcher<'a> {
                         )));
                     }
                     WrittenLifts::ByConstructorReading => {
+                        // Only this route's reading is recorded, not kk:t407-overload-uncovered's
+                        // beside it, because t407 never decides this pair under another reading
+                        // ([`Self::written_lifts_apart`]; k-rust-a8 accepted the argument on
+                        // 2026-12-04). Where the two members share no covered argument,
+                        // kk:t401-inj-ctor-distinct (2) settles the route first
+                        // ([`WrittenLifts::Apart`] above). Where they share one, t407 needs the
+                        // same t396 fact. If a change ever lets two routes decide one pair under
+                        // DIFFERENT readings, they must be recorded as alternatives
+                        // (`open_point::answer_either`), never just one: recording one alone
+                        // would be a silent pick of the other route's parameter.
                         let ground = ConstructorGround::weakest(
                             Some(ConstructorGround::AttributeOnly),
                             self.constructor_decomposed,
@@ -4084,7 +4094,8 @@ impl<'a> Matcher<'a> {
     ///
     /// So either t396 is not needed at all, or t407 needs it too, and the reading is recorded
     /// alone (k-rust-a8's ruling Q-O3 (b) of 2026-12-04: one route deciding records that one
-    /// alone).
+    /// alone; k-rust-a8 accepted this argument the same day, superseding Q-O3 (b)'s
+    /// alternatives).
     fn written_lifts_apart(&self, pattern: &Term, subject: &Term) -> WrittenLifts {
         let Some(same) = crate::term::head::SameApplication::of_stated_one_way(pattern, subject)
         else {
@@ -4109,11 +4120,17 @@ impl<'a> Matcher<'a> {
     /// - a written no-confusion sentence of the two roots' symbols, form F2
     ///   ([`crate::term::head::Apart::of_stated_symbols`]), which the text states in every
     ///   reading (k-rust-a8's ruling Q-O3 (a) of 2026-12-04);
-    /// - two different free constructors, neither of them in an overload family, that every
-    ///   reading of kk:t396-ctor-attribute-alone holds apart because no sentence equates either
-    ///   of them (`ConstructorGround::ReadingFree`;
+    /// - two different free constructors that every reading of kk:t396-ctor-attribute-alone
+    ///   holds apart (`ConstructorGround::ReadingFree`;
     ///   krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml:24, "Where no sentence
-    ///   stands against it, it holds").
+    ///   stands against it, it holds"). That takes three things, each checked: both carry
+    ///   `constructor{}()` and their terms are of one sort (`ConstructorGround::of_clash`'s
+    ///   `carries`, `of_constructor_clash`'s sort test; a bare `assoc{}()`/`comm{}()` production
+    ///   carries none, t396 (6)); neither is a member of an overload family (the
+    ///   `overloaded_application` test here); and no equation of the theory, written or added by
+    ///   a convention, heads either or equates it with a variable of its sort
+    ///   (`SymbolAttributes::constructor_equated`, `unit_law` for kk:t100-ctor-unit's unit law,
+    ///   `equated_with_variable`; a simplification equates nothing, kk:t217-simp-ens).
     ///
     /// Two such roots that only t396's `constructors-unless-equated` holds apart
     /// (`ConstructorGround::AttributeOnly`: a written sentence equates one of them with a
