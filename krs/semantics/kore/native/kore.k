@@ -5650,9 +5650,41 @@ module KORE-NATIVE
   rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
   rule tMeetForm(_) => false [owise]
   rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
-  rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
-    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
-  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, andTop(B), freeVars(B, .Set))) [owise]
+  // A conditioned side (C19TIE). A side \and{S}(T, P) whose one operand P is a predicate (an
+  // \equals, \in, \ceil, \floor, \top or \bottom: it denotes the empty set or S's whole carrier,
+  // introduction-to-matching-logic.tex:704-736) and whose other operand T is none denotes T's set
+  // where P holds and the empty set elsewhere: a subset of T's set. So every element the side shares
+  // with the other side is an element of T, and the side ties exactly what T would, never another
+  // head's element: it is read as T (tSideCore), not as a connective that may denote any element
+  // (rule [lawguard2-connective-side], which stays the reading of every other \and, \or, \not, ..).
+  // This is kompile's shape of an equation's right side under an ensures, \and(rhs, ensures)
+  // (native/controls/c19-two-open-points: f(X0) = \and(c, a = b) beside f(X0) = b joined b with
+  // every head of the sort). P itself is no stated sentence, it holds only where the side is not
+  // empty; its ties are still read as a sentence's (tiedBy(P): a may-share item, the safe
+  // direction), so a = b under an ensures ties a with b as it would written alone. \and(T, \top)
+  // is the case P = \top, which ties nothing (andTop's reading, kept).
+  // Mutation lawguard2-condition-side-dropped (the side read as a connective again); killer c19.
+  rule [lawguard2-condition-side]: tiedSide(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) ), B:KorePattern)
+    => tiedSide(T, B) tiedBy(P)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tiedSide(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) ), B:KorePattern)
+    => tiedBy(P) tiedSide(T, B)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tiedSide(A:KorePattern, B:KorePattern) => ListItem(tside(A, tSideCore(B), freeVars(B, .Set))) [owise]
+  syntax KorePattern ::= tSideCore(KorePattern)            [function, total, symbol(tSideCore)]   // the other side, read as tiedSide reads a side
+  syntax Bool ::= tSideCond(KorePattern)                   [function, total, symbol(tSideCond)]
+  rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(T:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => tSideCore(T)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tSideCore(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(T:KorePattern, .KorePatterns)) )) => tSideCore(T)
+    requires tSideCond(P) andBool notBool tSideCond(T)
+  rule tSideCore(P:KorePattern) => P [owise]
+  rule tSideCond(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tSideCond(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tSideCond(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tSideCond(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tSideCond(\top { _:KoreSort } ( )) => true
+  rule tSideCond(\bottom { _:KoreSort } ( )) => true
+  rule tSideCond(_) => false [owise]
   rule tiedPrem(Q:KorePattern, Ss:List) => tiedPremAll(freeVars(Q, .Set), Ss)
   rule tiedPremAll(_, .List) => .List
   rule tiedPremAll(Vs:Set, ListItem(tside(A:KorePattern, B:KorePattern, Ws:Set)) L) => ListItem(tside(A, B, Ws |Set Vs)) tiedPremAll(Vs, L)
