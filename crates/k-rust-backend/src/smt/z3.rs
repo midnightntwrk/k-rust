@@ -4854,7 +4854,7 @@ mod tests {
 
     /// GAP K29: a query over a partial symbol whose domain the definition states as a closed
     /// formula is exact, so its model is a K valuation. `half(X) = 3` is read as
-    /// `D(half(X)) ∧ div(X, 2) = 3` with `D(half(X))` the ceil equation's `even(X) = true`, so
+    /// `D(half(X)) ∧ div(X, 2) = 3` with `D(half(X))` the ceil axiom's `even(X) = true`, so
     /// every model has `X = 6`: `X = 7`, where `div` is 3 too, is refuted by the domain, and
     /// `get-model` gives `X = 6`. Without a ceil equation the domain is a domain function a model
     /// may set true where `half2(X)` is undefined, and the query stays approximate.
@@ -4871,7 +4871,7 @@ mod tests {
                 axiom{Q} \implies{Q}(\top{Q}(), \equals{Q, Q}(
                     \ceil{SortInt{}, Q}(half{}(X:SortInt{})),
                     \and{Q}(\equals{SortBool{}, Q}(even{}(X:SortInt{}), \dv{SortBool{}}("true")), \top{Q}())))
-                    [simplification{}()]
+                    []
             endmodule []"#,
         )
         .expect("definition should parse");

@@ -2758,7 +2758,8 @@ const IDENTITY: &str = r#"
     "#;
 
 /// `discard` is a total function whose equation discards its argument; the ceil theory decides
-/// `\ceil(f("undefined"))` as `\bottom` and `\ceil(f("defined"))` as `\top`.
+/// `\ceil(f("undefined"))` as `\bottom` and `\ceil(f("defined"))` as `\top`, by two ceil axioms
+/// (a `simplification` ceil claim at the unhooked `f` is withheld, kk:t217-simp-ens).
 fn discard_definition() -> BackendDefinition {
     definition(
         r#"
@@ -2768,10 +2769,10 @@ fn discard_definition() -> BackendDefinition {
             )) [label{}("discard"), simplification{}()]
             axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
                 \ceil{SortS{}, R}(f{}(\dv{SortS{}}("undefined"))), \and{R}(\bottom{R}(), \top{R}())
-            )) [simplification{}()]
+            )) []
             axiom{R} \implies{R}(\top{R}(), \equals{R, R}(
                 \ceil{SortS{}, R}(f{}(\dv{SortS{}}("defined"))), \and{R}(\top{R}(), \top{R}())
-            )) [simplification{}()]
+            )) []
             "#,
     )
 }
@@ -3534,7 +3535,8 @@ fn a_ceil_conjunct_beside_a_sibling_equality_is_not_decided_valid() {
 }
 
 /// GAP K11: the partial symbols of the sibling-equality tests below. `p`, `half`, `gg` and `ff`
-/// have no equations but `gg(0) = 0` and a ceil equation stating `ff(0)` defined. `half`'s
+/// have no equations but `gg(0) = 0` and a ceil axiom stating `ff(0)` defined (an axiom: a
+/// `simplification` ceil claim at the unhooked `ff` is withheld, kk:t217-simp-ens). `half`'s
 /// `smt-hook` is SMT-LIB's `div`, which has a value at 1 where the definition leaves `half(1)`
 /// open, and `gg`'s is `(* 0 #1)`, which is 0 wherever SMT-LIB gives its argument a value.
 fn sibling_equality_definition() -> BackendDefinition {
@@ -3552,7 +3554,7 @@ fn sibling_equality_definition() -> BackendDefinition {
              [label{}("gg-zero")]
            axiom{R, Q} \implies{R}(\top{R}(), \equals{Q, R}(
              \ceil{SortInt{}, Q}(ff{}(\dv{SortInt{}}("0"))), \and{Q}(\top{Q}(), \top{Q}())))
-             [simplification{}()]"#,
+             []"#,
     )
 }
 
@@ -3661,6 +3663,8 @@ fn a_ceil_atom_beside_a_sibling_equality_is_not_decided_valid_through_its_smt_re
 /// GAP K12: a conditional ceil equation `\ceil(hh(Y)) = \top requires Y ==Int 0` on a partial
 /// `hh`, and `half`, partial with `smt-hook` SMT-LIB's `div`, which has a value at 1 where the
 /// definition leaves `half(1)` open; for K13 also a partial `zz` with the equation `zz(Y) = 0`.
+/// The ceil equation is an axiom: a `simplification` ceil claim at the unhooked `hh` is withheld
+/// (kk:t217-simp-ens), and these tests are about how a used ceil equation is applied.
 fn conditional_ceil_definition() -> BackendDefinition {
     definition(
         r#"hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
@@ -3672,7 +3676,7 @@ fn conditional_ceil_definition() -> BackendDefinition {
              \equals{SortBool{}, R}(
                eqInt{}(Y:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")),
              \equals{Q, R}(\ceil{SortInt{}, Q}(hh{}(Y:SortInt{})), \and{Q}(\top{Q}(), \top{Q}())))
-             [label{}("ceil-hh"), simplification{}()]
+             [label{}("ceil-hh")]
            symbol zz{}(SortInt{}) : SortInt{} [function{}()]
            axiom{R} \implies{R}(
              \and{R}(\top{R}(), \and{R}(
@@ -4146,6 +4150,8 @@ fn applies_simplification_rules_to_ml_predicates() {
     assert_eq!(definition.predicate_simplification_theory().len(), 1);
 }
 
+/// A conditional ceil axiom applies where the known predicates state its condition. (An axiom: a
+/// `simplification` ceil claim at the unhooked `fun` is withheld, kk:t217-simp-ens.)
 #[test]
 fn applies_conditional_ceil_equations_under_known_predicates() {
     let syntax = parse_definition(
@@ -4164,7 +4170,7 @@ fn applies_conditional_ceil_equations_under_known_predicates() {
                         \ceil{SortInt{}, Q}(fun{}(X:SortInt{})),
                         \and{Q}(\top{Q}(), \top{Q}())
                     )
-                ) [label{}("ceil-fun"), simplification{}()]
+                ) [label{}("ceil-fun")]
             endmodule []"#,
     )
     .expect("definition should parse");
@@ -9273,14 +9279,15 @@ fn a_simplification_with_an_unbound_result_variable_is_passed_over() {
 
 /// A ceil or predicate equation whose result has a variable its left-hand side does not bind
 /// is not used: the subject simplifies as it does without the equation, and no equation
-/// variable reaches the result.
+/// variable reaches the result. The ceil equation is an axiom, so the claim gate (which withholds
+/// a `simplification` ceil claim at the unhooked `p`) is not what keeps it out.
 #[test]
 fn ceil_and_predicate_equations_with_an_unbound_result_variable_are_not_used() {
     let ceil_equation = r#"
         axiom{R, Q} \implies{R}(\top{R}(), \equals{Q, R}(
             \ceil{SortS{}, Q}(p{}(X:SortS{})),
             \and{Q}(\equals{SortS{}, Q}(X:SortS{}, Y:SortS{}), \top{Q}())))
-            [label{}("unbound-ceil"), simplification{}()]"#;
+            [label{}("unbound-ceil")]"#;
     let predicate_equation = r#"
         axiom{R, Q} \implies{R}(\top{R}(), \equals{Q, R}(
             \equals{SortS{}, Q}(p{}(X:SortS{}), \dv{SortS{}}("v")),

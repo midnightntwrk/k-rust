@@ -1184,7 +1184,7 @@ fn a_key_whose_answer_was_refused_is_not_simplified_again() {
 }
 
 /// `w(Y) = m(z) requires \ceil(f(Y))` beside `w(Y) = m(s(z))` and `w(Y) = m(s(s(z)))`, with
-/// the lemma `\ceil(f(X)) = \exists Z. X = s(Z)`: the first equation's two root pairs have
+/// the ceil axiom `\ceil(f(X)) = \exists Z. X = s(Z)`: the first equation's two root pairs have
 /// the same condition with differently named variables, so one memo key, and that key's answer
 /// has a quantifier, which the memo refuses under a renamed key. Each condition is answered in
 /// one way (from the memo, through its key, or as written), and the key is simplified once: the
@@ -1206,7 +1206,7 @@ fn a_check_simplifies_a_refused_key_once_and_counts_every_condition() {
         axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
             \ceil{{SortNat{{}}, R}}(f{{}}(X:SortNat{{}})),
             \and{{R}}(\exists{{R}}(Z:SortNat{{}}, \equals{{SortNat{{}}, R}}(X:SortNat{{}}, s{{}}(Z:SortNat{{}}))), \top{{R}}())))
-            [simplification{{}}()]"#,
+            []"#,
         w(
             r"\ceil{SortNat{}, R}(f{}(Y:SortNat{}))",
             "m{}(z{}())",
