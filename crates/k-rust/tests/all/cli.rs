@@ -23119,6 +23119,132 @@ endmodule []
     fs::remove_dir_all(root).unwrap();
 }
 
+/// whole_text's NJONE-SEVEN-UNFREE text (NJONE-7, KCore's t396 bullet): D = z | s(D) | e, e a
+/// function generator tied to s(z), so D's generators are not all free and h, applied by
+/// go => r(h()), is not determined. A default request answers under t396's
+/// constructors-unless-equated and records it; a strict one takes no reading of
+/// constructor-attribute-meaning and stops open there (`TextAnswer::in_mode`). Pinned on the
+/// routes that consult the text only where their answer presumes a model (STRICTROUTES):
+/// `kore-implies`' invalid verdict (go is not r(z)) and `kprove`'s disproof (begin => done
+/// reaches the stuck end, never done; the text's own rewrites are as whole_text's otherwise).
+/// Before, both answered a strict request as a default one.
+#[test]
+fn kore_implies_and_kprove_answer_the_text_in_their_reading_mode() {
+    let (root, _) = fixture();
+    let definition = root.join("unfree.kore");
+    fs::write(
+        &definition,
+        r#"[]
+module NJONE-SEVEN-UNFREE
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}() : SortD{} [function{}(), functional{}()]
+  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbegin{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblend{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  alias weakAlwaysFinally{S}(S) : S
+    where weakAlwaysFinally{S}(@X:S) := @X:S []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}())) [functional{}()]
+  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lbls{}(Lblz{}()), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblr{}(Lblh{}())) []
+  axiom{} \rewrites{SortP{}} (Lblbegin{}(), Lblend{}()) []
+  claim{} \implies{SortP{}}(
+    \and{SortP{}}(Lblbegin{}(), \top{SortP{}}()),
+    weakAlwaysFinally{SortP{}}(Lbldone{}())
+  ) [label{}("begin-done")]
+endmodule []
+"#,
+    )
+    .unwrap();
+    let antecedent = root.join("antecedent.kore");
+    let consequent = root.join("consequent.kore");
+    fs::write(&antecedent, "Lblgo{}()").unwrap();
+    fs::write(&consequent, "Lblr{}(Lblz{}())").unwrap();
+    let report = root.join("readings.json");
+    let reads_t396 = || {
+        let readings =
+            serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&report).unwrap())
+                .unwrap();
+        readings.as_array().unwrap().iter().any(|row| {
+            row["parameter"] == "constructor-attribute-meaning"
+                && row["reading"] == "constructors-unless-equated"
+        })
+    };
+    let strict_stop = |output: &std::process::Output, route: &str| {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{route}: {output:?}");
+        assert!(
+            stderr.contains("open-point halt open(constructor-attribute-meaning)"),
+            "{route}: {stderr}"
+        );
+    };
+    let implies = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .arg("kore-implies")
+            .arg(&definition)
+            .args(["--module", "NJONE-SEVEN-UNFREE", "--antecedent"])
+            .arg(&antecedent)
+            .arg("--consequent")
+            .arg(&consequent)
+            .arg("--report-readings")
+            .arg(&report)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let default = implies(&[]);
+    assert!(default.status.success(), "kore-implies: {default:?}");
+    let result = serde_json::from_slice::<serde_json::Value>(&default.stdout).unwrap();
+    assert_eq!(result["status"], "invalid", "{result:#}");
+    assert!(reads_t396(), "kore-implies default records t396's reading");
+    let strict = implies(&["--strict-readings"]);
+    strict_stop(&strict, "kore-implies");
+    assert!(strict.stdout.is_empty(), "kore-implies: {strict:?}");
+    assert!(
+        !reads_t396(),
+        "kore-implies strict takes no reading of t396"
+    );
+
+    let kprove = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .args(["kprove", "--compiled-definition"])
+            .arg(&definition)
+            .args(["--main-module", "NJONE-SEVEN-UNFREE", "--report-readings"])
+            .arg(&report)
+            .args(extra)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let default = kprove(&[]);
+    let stdout = String::from_utf8_lossy(&default.stdout);
+    assert!(
+        stdout.starts_with("claim begin-done: disproved"),
+        "kprove: {default:?}"
+    );
+    assert!(reads_t396(), "kprove default records t396's reading");
+    let strict = kprove(&["--strict-readings"]);
+    strict_stop(&strict, "kprove");
+    let stdout = String::from_utf8_lossy(&strict.stdout);
+    assert!(
+        stdout.starts_with("claim begin-done: in-process backend halted")
+            && stdout.contains("open-point halt open(constructor-attribute-meaning)"),
+        "kprove: {strict:?}"
+    );
+    assert!(!reads_t396(), "kprove strict takes no reading of t396");
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn kprove_recalls_the_same_claim_from_another_spec_module() {
     let (root, _) = fixture();
