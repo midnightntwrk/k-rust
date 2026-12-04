@@ -870,7 +870,22 @@ program = "native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel/k
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward"
+reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note"
+
+# T836I (2026-12-04; KCore's t836 (i) ruling, merged at 505a6defe5): c5080's end is nomodel {t401,
+# t836}, t401's convention supplying the apartness and t836's clause (i) (its (6i), first form, the
+# membership alone) stating the no model of the carrier T's written no-junk sentence confines. kore.k's
+# rule [t401-nojunk-inj-apart-term] decides the no model and names t401 alone (njInjApartEntry). The
+# answer is true and withholds an id the ruling names: a precision gap, ranked under soundness (a8),
+# never the wrong value {done}. `reaches` is c5080's expectation before T836I, which kore.k met; the
+# ticket is a work name, no TICKETS.toml row (no kore.k function answers it).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5080-soundprobe-onto-one-inj-apart/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
+reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t401-inj-ctor-distinct}). The written no-junk sentence \\or{T}(\\exists V:A. inj{A,T}(V), \\bottom{T}()) puts every element of T in inj{A,T}'s image, c's element among them (its written one-value sentence's at-least part), and t401's settled convention keeps c apart from that image: no model, under every reading. t401 supplies the apartness and t836 (i) states the no model of the confined carrier, so the end names both (t836 (6i), narrowed: the entry whose convention supplies the apartness is named beside t836, in the end where settled). kore.k's check names njInjApartEntry's t401 alone: a true no model with t836's id withheld, no value. Closed forward by naming t836 beside t401 in that check's id set"
 
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken

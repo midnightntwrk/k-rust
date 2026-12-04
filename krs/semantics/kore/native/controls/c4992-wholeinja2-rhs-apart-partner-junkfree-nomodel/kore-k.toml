@@ -14,28 +14,46 @@
 #   only written no-confusion; the overload axiom q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p())
 #   (:27); s = v => w (:29). The start is v, which applies neither q nor p.
 #   The default end. Under kk:t396-ctor-attribute-alone's decided default constructors-unless-equated
-#   the attribute states no junk at every sort: every element of SortR is built by one of the symbols of
-#   SortR that carry constructor{}(), here c alone, a constant, so SortR's carrier is c's one element
-#   (c heads no equation, so the reading's narrowing does not bear). g is one element of SortR (:19), so
-#   c's; p(v) is one element of SortR (:22), so c's too. :27 at K0 = v makes q(inj(v)) the set p(v), so
-#   q(inj(v)) and g share that element, and :25 says no element is both a q term and g: no interpretation
-#   satisfies the text and the reading, reached or not: nomodel, by t396's no junk with the written
-#   sentences (kk:t836-written-facts-no-denotation, clause (f), once the reading's sentence stands).
+#   (its DEFAULTS.toml row, constructor-attribute-meaning; t396 is unsettled) the attribute states no junk
+#   at every sort: every element of SortR is in the set of one of the symbols of SortR that carry
+#   constructor{}(), here c alone, a constant (c heads no equation, so the reading's narrowing does not
+#   bear). That is a no-junk sentence an entry's convention states, \or{SortR}(c, \bottom{SortR}()), which
+#   kk:t836-written-facts-no-denotation's clause (i) admits beside written ones (its (6i), narrowed,
+#   naming this control). Its second form, through the at-most part: the one t_i, c, is a ground
+#   application whose one symbol has the at-most part of a one-value fact, its written one-value sentence
+#   (:18), which kk:t400-ctor-functional's test selects (a symbol sentence of result sort SortR with none
+#   of the excluded attributes) and keeps whole under its decided default one-value, and which
+#   kk:t397-functional-attribute-alone's decided default functional-axiom states again, c declaring
+#   functional{}() (:8); so SortR's carrier is c's one element. g is one element of SortR (:19), so c's;
+#   p(v) is one element of SortR (:22), so c's too. :27 at K0 = v makes q(inj(v)) the set p(v), so
+#   q(inj(v)) and g are each {c's element}, and :25 says no element is both a q term and g: at the
+#   confined carrier the written facts make two applications one set and share no element, one of them
+#   given an element by a written one-value sentence (t836's clause (f), read at the confined carrier, as
+#   (6i) reads it). No interpretation
+#   satisfies the text and the reading, reached or not. The entry whose convention supplies the no junk,
+#   t396, rests on an unsettled point, so it is named beside t836 in the default end, its reading recorded
+#   among the defaults (t836 (6i), narrowed; KCore, 2026-12-04): nomodel {t396, t836} under
+#   constructors-unless-equated.
 #   The same reading reaches the no model a second way, without :25: p(v) is c's element, while
 #   kk:t407-overload-uncovered's overload-equal (the pick at the meet-closed family {q, p}) holds p's terms
-#   apart from c, a constructor outside every family that heads no equation.
+#   apart from c, a constructor outside every family that heads no equation. That way's apartness is
+#   t407's pick, not a written sentence; the end's ids are the first way's, as KCore's ruling of
+#   2026-12-04 reads this control.
 #   The strict end. Under t396's readings whose statement holds no no-junk sentence (stated-laws-only,
-#   no-confusion) SortR may hold elements besides c's: take g's element and p(v)'s, p(w)'s apart from it, q at uncovered
-#   arguments a further element apart from g; every written sentence then holds (q apart from g at every
-#   argument, :27 by construction, the one-value sentences), and t407's overload-equal, which holds p's
-#   terms apart from c, holds as well. s applies to the start and w is final (no rewrite axiom applies to
-#   w; kk:t06-final-configuration): {w}. So t396 moves the end, and the strict end is open on it.
+#   no-confusion) no sentence confines SortR, and SortR may hold elements besides c's: take g's element and
+#   p(v)'s, p(w)'s apart from it, q at uncovered arguments a further element apart from g; every written
+#   sentence then holds (q apart from g at every argument, :27 by construction, the one-value sentences),
+#   and t407's overload-equal, which holds p's terms apart from c, holds as well. s applies to the start
+#   and w is final (no rewrite axiom applies to w; kk:t06-final-configuration): {w}. So t396 moves the
+#   end, and the strict end is open on it; t836's clause (i) states no no model there, having no no-junk
+#   sentence to read.
 #   How kore.k reads it. q is in no sentence but :27 and its apart sentence (:25), and p in none but :27
 #   and its one-value sentence, so form A's alone tests pass at both. g carries no constructor{}(), so
 #   t407's outside reading does not part p from g ([t407-overload-equal-outside] asks the outside symbol
 #   to carry constructor{}()), nor does a written sentence or t396 (p is a member, and g no constructor):
 #   form A's partner test fails at g, :27 stays case (iv)'s, and the run answers the ticket
-#   KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value. No written no-junk
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver; measured again at T836I, krust
+#   krun of a definition whose kore.k is main 505a6defe5's, answer.ts), never a value. No written no-junk
 #   sentence stands, so no no-junk check reads the text. The alternative, that test dropped (mutation
 #   wholeinj-a-partners-dropped), marks :27 consistent and the run answers the value {w}, a value where
 #   the default end has no model.
@@ -47,4 +65,4 @@ MODULE = "C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
