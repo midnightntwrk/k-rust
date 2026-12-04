@@ -16957,8 +16957,253 @@ module KORE-NATIVE
   // decides its point, and valued takes the default (nonExecInOrder, below).
   rule applyEqs(_, _, _, _, _, Es) => evStop(unsupported(ticketAttr()))
     requires anyEqNum(Es, unreadNum)
-  rule applyEqs(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => numNeed(Cx, Sg, Stk, F, Vs, Es, openOf(Es, .List))
+  rule applyEqs(Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => lawApply(lawSymsOf(Cx, F, Es, false), lawSymsOf(Cx, F, Es, true), Cx, Sg, Stk, F, Vs, Es)
     requires notBool anyEqNum(Es, unreadNum)
+
+  // ---- the conventions' laws at an equation's left side (ACFIX)
+  //
+  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5): assoc{}(), comm{}() and idem{}() on a symbol c
+  // each add a law as a sentence of the theory, whatever axioms the text writes (ruled, no reading:
+  // READINGS.toml has no t406 hypothesis; DEFAULTS.toml names the law only as the label
+  // KORE-NATIVE.t406-conv-law-equated of kk:t396-ctor-attribute-alone#constructors-unless-equated and
+  // kk:t493-injective-attribute-alone#injectivity-unless-equated, what the law withholds of c). At
+  // c : S, S -> S comm's law is c(K1, K2) = c(K2, K1). It holds at every valuation, and application is
+  // extended pointwise (introduction-to-matching-logic.tex:728-730), so two ground terms that differ
+  // only by the order of c's two arguments at some of c's applications, anywhere in them, denote one
+  // set in every model: they are law-equal. An equation states its value at the elements its
+  // patterns and premise admit, whichever term denotes them. The matcher (section 4) reads the term
+  // written: matching f(c(a, b)) against a left side f(c(X, Y)) binds X = a, Y = b alone, though
+  // f(c(b, a)) denotes the same element and binds X = b, Y = a. So where an equation's left side
+  // applies such a c the value at one term is not known to be the value at the element: the
+  // equation may state another value at a law-equal term, or apply there where the written term
+  // fails it (native/controls/c5160-acprobe-comm-ctor-function-eq-apart-nomodel: first(X0) = X with
+  // X0 in c(X, Y), start first(c(a, b)), a and b apart: the value {a} at c(a, b), {b} at c(b, a),
+  // and no model; kore.k answered done({a}) before ACFIX).
+  // The test is structural and counts an equation as law-sensitive unless it applies no law symbol:
+  // lawSymsOf takes every symbol that f's equation axioms and equalities apply in their left side,
+  // f itself, the argument patterns Ts and the whole premise P (its \in conjuncts are the left side's
+  // patterns in kompile's form, any depth: f(g(c(X, Y))) is read as f(c(X, Y)) is), never their right
+  // side (a law symbol there names a value and is matched against nothing). A law symbol (lawSym) is
+  // one convLawAt marks (section 3, rule [t406-conv-law-equated]) that carries no hook: a hooked
+  // symbol's values are the hook's (kk:t405-hook-attribute (A)), and the matcher reads its terms in a
+  // left side either as a collection pattern at every split of the value (section 12) or not at all
+  // (ctorTerms' ticket, the gate's HOOK-LHS). Where f's equations apply no law symbol the application
+  // is as before.
+  // Where they apply one, the application is judged at every law-equal term of its arguments that
+  // comm's law gives (lawVariants: each c-node of the arguments in both orders, and at f's own top
+  // where f is a law symbol), each judged as the application itself is (numNeed, under the same
+  // readings, every variant's application on the stack so that a re-entry at a law-equal term is the
+  // cycle it is). Every such term denotes the arguments' element, so:
+  //   - where every variant gives the same answer, it is the answer (each variant's least applying
+  //     number gives that answer, the element's among them);
+  //   - where two variants state values that are apart, both stated by equations of the one number
+  //     f's equations all have (lawOneNumOf: no restriction between them, every member applies at the
+  //     element), each value a term with a written one-value sentence at every argument and the
+  //     arguments so too (writtenSome: an element exists, by written sentences under every reading of
+  //     kk:t400-ctor-functional), f's application at that element denotes two apart sets and the text
+  //     has no model: kk:t836-written-facts-no-denotation's construct (two values an applying equation
+  //     states at one argument, the text making them apart), with t406's law the sentence that makes
+  //     the two terms one argument (KCore's ruling of 2026-12-04 on ACPROBE). The apartness is read
+  //     from the written facts (written apart heads, written injectivity, lawApart: level 1; ids
+  //     {t406, t836}) or from kk:t396-ctor-attribute-alone's decided default constructors-unless-equated
+  //     where a written fact does not give it (ctorApartAt, ctorOneWayAt: level 2; ids {t396, t406,
+  //     t836}); a and b, constructors heading no equation, are apart under each reading of t396
+  //     (native/controls/c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel). Rule
+  //     [acfix-law-variants-apart-no-model];
+  //   - otherwise the ticket KK-EQ-CONVLAW-LHS, never one variant's value; a fork or a settled no
+  //     model a variant meets stands as worseEv ranks it.
+  // Not read, and the ticket (lawBy): a law symbol carrying assoc{}() or idem{}(), or of another
+  // declaration than c : S, S -> S, applied in the arguments' values or being f (their law-equal
+  // terms are not enumerated here: assoc's rebracketings, idem's c(t, t) = t under its premise); a
+  // value whose law symbols stand below a pattern other than an application or a \dv; more than three
+  // law nodes (eight variants). An assoc or idem symbol of the left side that no argument value
+  // applies leaves the arguments without law-equal terms of its own (assoc and comm relate c-terms
+  // only), and idem's c(t, t) = t is read by the matcher's head verdicts, which take c apart from no
+  // symbol by the default (c heads its law) and from a written-apart one soundly (c(t, t) then has no
+  // element). Not covered by ACFIX: a comm law written as an axiom at a symbol without the
+  // attribute, the unit law (kk:t100-ctor-unit) at an equation's left side, and a rewrite axiom's
+  // left side applying a law symbol (the step's matcher, section 5). The alternative, no equation
+  // law-sensitive (mutation acfix-law-at-lhs-unread, rule [acfix-law-at-lhs] giving .Set): c5160
+  // answers done({a}).
+  syntax EvRes ::= lawApply(Set, Set, Ctx, Map, List, KoreSymbolId, KorePatterns, List)          [function, total, symbol(lawApply)]   // the law symbols, the hard ones, ..
+                 | lawBy(Bool, Set, Ctx, Map, List, KoreSymbolId, KorePatterns, List)           [function, total, symbol(lawBy)]      // not read, the law symbols, ..
+                 | lawJoin(List, Int, EvRes)                                                    [function, total, symbol(lawJoin)]    // the variants' answers, the apart level, the stops
+  syntax Set ::= lawSymsOf(Ctx, KoreSymbolId, List, Bool)        [function, total, symbol(lawSymsOf)]    // .., f's equations, the hard ones only
+               | lawSymsEqs(Map, Map, Bool, List)                [function, total, symbol(lawSymsEqs)]   // symbols, attributes, hard only, the eqns
+               | lawSymsIn(Map, Map, Bool, KorePattern)          [function, total, symbol(lawSymsIn)]
+               | lawSymsInAll(Map, Map, Bool, List)              [function, total, symbol(lawSymsInAll)]
+               | lawIds(Int)                                     [function, total, symbol(lawIds)]
+  syntax Bool ::= lawSym(Map, Map, KoreSymbolId)                 [function, total, symbol(lawSym)]
+                | lawComm(Map, Map, KoreSymbolId)                [function, total, symbol(lawComm)]
+                | lawCommDecl(KItem)                             [function, total, symbol(lawCommDecl)]
+                | lawKeep(Map, Map, Bool, KoreSymbolId)          [function, total, symbol(lawKeep)]
+                | lawLeafOk(Set, KorePattern)                    [function, total, symbol(lawLeafOk)]
+                | lawLeafOkAll(Set, KorePatterns)                [function, total, symbol(lawLeafOkAll)]
+                | lawSame(EvRes, List)                           [function, total, symbol(lawSame)]
+                | lawOneNumOf(List, Map)                         [function, total, symbol(lawOneNumOf)]
+                | lawOneNum(List, Map, Int)                      [function, total, symbol(lawOneNum)]
+  syntax Int ::= lawNodes(Set, KorePattern)                      [function, total, symbol(lawNodes)]
+               | lawNodesAll(Set, KorePatterns)                  [function, total, symbol(lawNodesAll)]
+               | lawLevel(Bool, Facts, KorePatterns, List)       [function, total, symbol(lawLevel)]     // one number, the facts, the arguments, the answers
+               | lawPairs(Facts, List)                           [function, total, symbol(lawPairs)]
+               | lawPairsWith(Facts, KorePattern, List)          [function, total, symbol(lawPairsWith)]
+               | lawApart(Facts, KorePattern, KorePattern)       [function, total, symbol(lawApart)]
+               | lawApartArgs(Facts, KorePatterns, KorePatterns) [function, total, symbol(lawApartArgs)]
+               | lawHeads(Facts, KoreSymbolId, KoreSymbolId)     [function, total, symbol(lawHeads)]
+               | lawOneWay(Facts, KoreSymbolId)                  [function, total, symbol(lawOneWay)]
+               | lawMin(Int, Int)                                [function, total, symbol(lawMin)]
+               | lawBelow(Int, Int)                              [function, total, symbol(lawBelow)]
+  syntax List ::= lawVariants(Set, KoreSymbolId, KorePatterns)   [function, total, symbol(lawVariants)]  // the law symbols, f, the arguments: the argument tuples
+                | lawVars(Set, KorePattern)                      [function, total, symbol(lawVars)]
+                | lawVarsAll(Set, KorePatterns)                  [function, total, symbol(lawVarsAll)]
+                | lawCross(List, List)                           [function, total, symbol(lawCross)]
+                | lawCrossOne(KorePattern, List)                 [function, total, symbol(lawCrossOne)]
+                | lawAppVars(Set, KoreSymbolId, KoreSorts, List) [function, total, symbol(lawAppVars)]
+                | lawSwapIf(Bool, KorePatterns)                  [function, total, symbol(lawSwapIf)]
+                | lawTops(Bool, List)                            [function, total, symbol(lawTops)]
+                | lawApps(KoreSymbolId, List)                    [function, total, symbol(lawApps)]
+                | lawEvs(Ctx, Map, List, KoreSymbolId, List, List) [function, total, symbol(lawEvs)]   // .., the tuples, f's equations
+                | lawVals(Facts, List)                           [function, total, symbol(lawVals)]
+  syntax EvRes ::= lawStops(List, EvRes)                         [function, total, symbol(lawStops)]
+  syntax String ::= ticketEqConvLaw()                            [function, total, symbol(ticketEqConvLaw)]
+  rule ticketEqConvLaw() => "KK-EQ-CONVLAW-LHS"
+  rule [acfix-law-at-lhs]: lawSymsOf(Cx, F:KoreSymbolId, Es, H:Bool)
+    => lawSymsEqs(cxSy(Cx), cxAt(Cx), H, Es cxEqualities(Cx, F))
+  rule lawSymsEqs(_, _, _, .List) => .Set
+  rule lawSymsEqs(Sy, At, H, ListItem(eqn(_, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, _, _)) Es)
+    => lawSymsIn(Sy, At, H, `kore'App`(F, .KoreSorts, Ts)) |Set lawSymsIn(Sy, At, H, P) |Set lawSymsEqs(Sy, At, H, Es)
+  rule lawSymsEqs(Sy, At, H, ListItem(_) Es) => lawSymsEqs(Sy, At, H, Es) [owise]
+  // symsIn's walk (section 6), each symbol kept where it is a law symbol (hard only: one whose law
+  // lawVariants does not enumerate).
+  rule lawSymsIn(Sy, At, H, `kore'App`(G:KoreSymbolId, _:KoreSorts, Ps:KorePatterns))
+    => #if lawKeep(Sy, At, H, G) #then SetItem(G) #else .Set #fi |Set lawSymsInAll(Sy, At, H, patList(Ps))
+  rule lawSymsIn(Sy, At, H, P:KorePattern) => lawSymsInAll(Sy, At, H, subPatterns(P)) [owise]
+  rule lawSymsInAll(_, _, _, .List) => .Set
+  rule lawSymsInAll(Sy, At, H, ListItem(P:KorePattern) L) => lawSymsIn(Sy, At, H, P) |Set lawSymsInAll(Sy, At, H, L)
+  rule lawSymsInAll(Sy, At, H, ListItem(_) L) => lawSymsInAll(Sy, At, H, L) [owise]
+  rule lawKeep(Sy, At, H, G:KoreSymbolId) => lawSym(Sy, At, G) andBool (notBool H orBool notBool lawComm(Sy, At, G))
+  rule lawSym(Sy, At, G:KoreSymbolId) => convLawAt(Sy, At, G) andBool notBool symHasNamed(At, G, #token("hook", "KoreId"))
+  rule lawComm(Sy, At, G:KoreSymbolId)
+    => symHasNamed(At, G, #token("comm", "KoreId")) andBool notBool symHasNamed(At, G, #token("assoc", "KoreId"))
+       andBool notBool symHasNamed(At, G, #token("idem", "KoreId")) andBool lawCommDecl(Sy:Map [ G ] orDefault G)
+  rule lawCommDecl(sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _)) => true
+  rule lawCommDecl(_) => false [owise]
+  // No law symbol: the application as before.
+  rule lawApply(Ls, _, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es) => numNeed(Cx, Sg, Stk, F, Vs, Es, openOf(Es, .List))
+    requires Ls ==K .Set
+  rule lawApply(Ls, Hs, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => lawBy(F in Hs orBool intersectSet(Hs, symsInAll(patList(Vs))) =/=K .Set
+             orBool notBool lawLeafOkAll(Ls, Vs)
+             orBool lawNodesAll(Ls, Vs) +Int #if F in Ls #then 1 #else 0 #fi >Int 3,
+             Ls, Cx, Sg, Stk, F, Vs, Es)
+    requires Ls =/=K .Set
+  rule lawBy(true, _, _, _, _, _, _, _) => evStop(unsupported(ticketEqConvLaw()))
+  rule lawBy(false, Ls, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Es)
+    => lawJoinOf(lawOneNumOf(Es, Sg), cxFa(Cx), Vs, lawRun(Cx, Sg, Stk, F, lawVariants(Ls, F, Vs), Es))
+  syntax List ::= lawRun(Ctx, Map, List, KoreSymbolId, List, List)  [function, total, symbol(lawRun)]   // .., the tuples, f's equations
+  syntax EvRes ::= lawJoinOf(Bool, Facts, KorePatterns, List)      [function, total, symbol(lawJoinOf)] // one number, the facts, the arguments, the answers
+  rule lawRun(Cx, Sg, Stk, F:KoreSymbolId, Wss, Es) => lawEvs(Cx, Sg, Stk lawApps(F, Wss), F, Wss, Es)
+  rule lawJoinOf(B:Bool, Fa, Vs:KorePatterns, Rs) => lawJoin(Rs, lawLevel(B, Fa, Vs, Rs), lawStops(Rs, evNoMember))
+  // The variants: every argument tuple law-equal to Vs by comm's law at the law symbols Ls, Vs first.
+  rule lawVariants(Ls, F:KoreSymbolId, Vs:KorePatterns) => lawTops(F in Ls, lawVarsAll(Ls, Vs))
+  rule lawVars(Ls, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => lawAppVars(Ls, G, Ss, lawVarsAll(Ls, Ps))
+  rule lawVars(_, P:KorePattern) => ListItem(P) [owise]
+  rule lawVarsAll(_, .KorePatterns) => ListItem(.KorePatterns)
+  rule lawVarsAll(Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lawCross(lawVars(Ls, P), lawVarsAll(Ls, Ps))
+  rule lawCross(.List, _) => .List
+  rule lawCross(ListItem(P:KorePattern) L, Ts) => lawCrossOne(P, Ts) lawCross(L, Ts)
+  rule lawCross(ListItem(_) L, Ts) => lawCross(L, Ts) [owise]
+  rule lawCrossOne(_, .List) => .List
+  rule lawCrossOne(P:KorePattern, ListItem(Ps:KorePatterns) L) => ListItem(`kore'Patterns`(P, Ps)) lawCrossOne(P, L)
+  rule lawCrossOne(P:KorePattern, ListItem(_) L) => lawCrossOne(P, L) [owise]
+  rule lawAppVars(_, _, _, .List) => .List
+  rule lawAppVars(Ls, G:KoreSymbolId, Ss:KoreSorts, ListItem(Ps:KorePatterns) L)
+    => ListItem(`kore'App`(G, Ss, Ps)) lawAppsOf(G, Ss, lawSwapIf(G in Ls, Ps)) lawAppVars(Ls, G, Ss, L)
+  rule lawAppVars(Ls, G:KoreSymbolId, Ss:KoreSorts, ListItem(_) L) => lawAppVars(Ls, G, Ss, L) [owise]
+  syntax List ::= lawAppsOf(KoreSymbolId, KoreSorts, List) [function, total, symbol(lawAppsOf)]
+  rule lawAppsOf(_, _, .List) => .List
+  rule lawAppsOf(G:KoreSymbolId, Ss:KoreSorts, ListItem(Ps:KorePatterns) L) => ListItem(`kore'App`(G, Ss, Ps)) lawAppsOf(G, Ss, L)
+  rule lawAppsOf(G:KoreSymbolId, Ss:KoreSorts, ListItem(_) L) => lawAppsOf(G, Ss, L) [owise]
+  // c's two arguments the other way, where they differ.
+  rule lawSwapIf(true, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => ListItem(`kore'Patterns`(B, `kore'Patterns`(A, .KorePatterns)))
+    requires A =/=K B
+  rule lawSwapIf(_, _) => .List [owise]
+  rule lawTops(false, L) => L
+  rule lawTops(true, .List) => .List
+  rule lawTops(true, ListItem(Ps:KorePatterns) L) => ListItem(Ps) lawSwapIf(true, Ps) lawTops(true, L)
+  rule lawTops(true, ListItem(_) L) => lawTops(true, L) [owise]
+  rule lawApps(_, .List) => .List
+  rule lawApps(F:KoreSymbolId, ListItem(Ps:KorePatterns) L) => ListItem(`kore'App`(F, .KoreSorts, Ps)) lawApps(F, L)
+  rule lawApps(F:KoreSymbolId, ListItem(_) L) => lawApps(F, L) [owise]
+  rule lawEvs(_, _, _, _, .List, _) => .List
+  rule lawEvs(Cx, Sg, Stk, F:KoreSymbolId, ListItem(Ws:KorePatterns) L, Es)
+    => ListItem(numNeed(Cx, Sg, Stk, F, Ws, Es, openOf(Es, .List))) lawEvs(Cx, Sg, Stk, F, L, Es)
+  rule lawEvs(Cx, Sg, Stk, F:KoreSymbolId, ListItem(_) L, Es) => lawEvs(Cx, Sg, Stk, F, L, Es) [owise]
+  // The law nodes of the values, and whether every law symbol stands below applications and \dv's only.
+  rule lawNodes(Ls, `kore'App`(G:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => #if G in Ls #then 1 #else 0 #fi +Int lawNodesAll(Ls, Ps)
+  rule lawNodes(_, _) => 0 [owise]
+  rule lawNodesAll(_, .KorePatterns) => 0
+  rule lawNodesAll(Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lawNodes(Ls, P) +Int lawNodesAll(Ls, Ps)
+  rule lawLeafOk(Ls, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => lawLeafOkAll(Ls, Ps)
+  rule lawLeafOk(_, \dv { _:KoreSort } ( _:KoreString )) => true
+  rule lawLeafOk(Ls, P:KorePattern) => intersectSet(symsIn(P), Ls) ==K .Set [owise]
+  rule lawLeafOkAll(_, .KorePatterns) => true
+  rule lawLeafOkAll(Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => lawLeafOk(Ls, P) andBool lawLeafOkAll(Ls, Ps)
+  // The answers combined: a fork first; then two apart values (the no model); then one answer of
+  // every variant; else the ticket, beside the stops met (worseEv: a settled no model stands).
+  rule lawStops(.List, A) => A
+  rule lawStops(ListItem(R:EvRes) Rs, A) => lawStops(Rs, #if isValue(R) #then A #else worseEv(A, R) #fi)
+  rule lawStops(ListItem(_) Rs, A) => lawStops(Rs, A) [owise]
+  rule lawJoin(_, _, E) => E requires isNeeds(E)
+  rule [acfix-law-variants-apart-no-model]: lawJoin(_, Lv:Int, E) => worseEv(evNoModelAt(lawIds(Lv)), E)
+    requires notBool isNeeds(E) andBool Lv >Int 0
+  rule lawJoin(ListItem(R:EvRes) Rs, 0, E) => R
+    requires notBool isNeeds(E) andBool lawSame(R, Rs)
+  rule lawJoin(_, _, E) => worseEv(evStop(unsupported(ticketEqConvLaw())), E) [owise]
+  rule lawSame(_, .List) => true
+  rule lawSame(R, ListItem(R2) Rs) => R ==K R2 andBool lawSame(R, Rs)
+  rule lawIds(Lv) => SetItem(convLawEntry()) |Set SetItem(writtenFactsNoDen()) |Set #if Lv >=Int 2 #then SetItem(ctorAlone()) #else .Set #fi
+  // One number: every equation of f of one decided number (none open), so none restricts another.
+  rule lawOneNumOf(.List, _) => true
+  rule lawOneNumOf(ListItem(E:EqAx) Es, Sg) => lawOneNum(ListItem(E) Es, Sg, eqNumber(E, Sg)) requires notBool numOpen(E)
+  rule lawOneNumOf(_, _) => false [owise]
+  rule lawOneNum(.List, _, _) => true
+  rule lawOneNum(ListItem(E:EqAx) Es, Sg, N) => notBool numOpen(E) andThenBool eqNumber(E, Sg) ==Int N andThenBool lawOneNum(Es, Sg, N)
+  rule lawOneNum(_, _, _) => false [owise]
+  // The apart level of two stated values: 0 not known apart, 1 apart by written facts, 2 apart with
+  // t396's decided default (section 3: apartStated, oneWayWhy read the same facts).
+  rule lawLevel(false, _, _, _) => 0
+  rule lawLevel(true, Fa, Vs:KorePatterns, Rs) => #if writtenSomeAll(Fa, Vs) #then lawPairs(Fa, lawVals(Fa, Rs)) #else 0 #fi
+  rule lawVals(_, .List) => .List
+  rule lawVals(Fa, ListItem(vals(ListItem(V:KorePattern))) Rs) => #if writtenSome(Fa, V) #then ListItem(V) #else .List #fi lawVals(Fa, Rs)
+  rule lawVals(Fa, ListItem(_) Rs) => lawVals(Fa, Rs) [owise]
+  rule lawPairs(_, .List) => 0
+  rule lawPairs(Fa, ListItem(V:KorePattern) L) => lawMin(lawPairsWith(Fa, V, L), lawPairs(Fa, L))
+  rule lawPairs(Fa, ListItem(_) L) => lawPairs(Fa, L) [owise]
+  rule lawPairsWith(_, _, .List) => 0
+  rule lawPairsWith(Fa, V:KorePattern, ListItem(W:KorePattern) L) => lawMin(lawApart(Fa, V, W), lawPairsWith(Fa, V, L))
+  rule lawPairsWith(Fa, V:KorePattern, ListItem(_) L) => lawPairsWith(Fa, V, L) [owise]
+  rule lawApart(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => lawHeads(Fa, F, G)
+    requires F =/=K G
+  rule lawApart(Fa, `kore'App`(F:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(F, .KoreSorts, Bs:KorePatterns))
+    => lawBelow(lawOneWay(Fa, F), lawApartArgs(Fa, As, Bs))
+  rule lawApart(_, _, _) => 0 [owise]
+  rule lawApartArgs(Fa, `kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => lawMin(lawApart(Fa, A, B), lawApartArgs(Fa, As, Bs))
+  rule lawApartArgs(_, _, _) => 0 [owise]
+  rule lawHeads(facts(Fu, Di, _, At, _), F:KoreSymbolId, G:KoreSymbolId)
+    => #if ovlBoth(Di, F, G) orBool ovlFnHead(F) in Di orBool ovlFnHead(G) in Di #then 0
+       #else #if dpair(F, G) in Di orBool dpair(G, F) in Di #then 1
+       #else #if ctorApartAt(Fu, At, F, G) #then 2 #else 0 #fi #fi #fi
+  rule lawHeads(_, _, _) => 0 [owise]
+  rule lawOneWay(facts(Fu, _, In, At, _), F:KoreSymbolId)
+    => #if F in In #then 1 #else #if ctorOneWayAt(Fu, At, F) #then 2 #else 0 #fi #fi
+  rule lawOneWay(_, _) => 0 [owise]
+  rule lawMin(X, Y) => #if X ==Int 0 #then Y #else #if Y ==Int 0 #then X #else minInt(X, Y) #fi #fi
+  rule lawBelow(X, Y) => #if X ==Int 0 orBool Y ==Int 0 #then 0 #else maxInt(X, Y) #fi
 
   // The equations of Es whose number is open.
   syntax List ::= openOf(List, List) [function, total, symbol(openOf)]

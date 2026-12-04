@@ -2694,6 +2694,19 @@ cites = "kk:t145-float-arith-two-formats"
 ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
 reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a result's format, and the one-format answer (c5130's) is withheld, so two formats create no value and t145 is not consumed; the default end is the unnamed application c(op(Infinity, 1.0f)) under applied-blocks. kore.k answers the infinity ticket (fArith's owise, the lesser ticket of the two operands; t145-mixed-formats-some-value is not reached, the token being no held number): a ticket, no value. Closed forward with c5130's rule, at two formats as at one"
 
+# ACPROBE (2026-12-04; a8, after KCore's unhooked assoc/comm ruling): t406 (5)'s comm law at a constructor
+# _&_ against a Set literal of two items the law makes one (c5162). c5160 and c5161 (the law against a
+# function equation's left side) are no longer waived: ACFIX (kore.k section 7, lawApply) answers their
+# ends. `reaches` by krust 75ce2b3a34 krun of kore.k 3afd602eac's kcompile (njids/kc, nice 19, desktop),
+# the answer cell printed by the binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5162-acprobe-comm-ctor-set-two-items-size-no-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t406-ctor-algebraic-attribute"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "precision; the start r(sz(cat(el(c(a, b)), el(c(b, a))))), comm{}() at the constructor c of KItem: the law makes c(a, b) and c(b, a) one item, so the concatenation of two sets with an item in common has no value (kk:t35-set-concat-overlap, settled) and the default end is finals [] (strict open on t396, t397 and t400, KCore 2026-12-04). kore.k answers the unstated-fact ticket (no written sentence states whether the two items share an element): a ticket, neither size 1 nor size 2, no value. Closed forward by a reader that joins the two items through the law and gives the concatenation no value"
+
 # CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
 # CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
 # `reaches` by krust 75ce2b3a34 krun of the kcompile of kore.k before C5101 and NOBASEFAM (neither bears on

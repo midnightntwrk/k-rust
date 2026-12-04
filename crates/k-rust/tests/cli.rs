@@ -6968,77 +6968,37 @@ module ALG-EQ
 endmodule
 "#;
 
-/// An equation whose argument pattern holds the algebraic symbol applies where the argument is
-/// an instance of the compiled pattern: an equation holds at every instance of its sides, and
-/// an argument that applies the symbol to the pattern's arguments is one, whatever the symbol's
-/// axioms are. So `f(1 & 2)` is `5`; `g(1 & 2) => 1`, whose pattern shares `1` as
-/// `\and(1, _Gen)`, gives `1` at `_Gen = 1`; and `k(I:Int & _)` gives `1` at `k(1 & 2)` and `2` at
-/// `k(2 & 1)`, each by its own instance. An argument the pattern spells otherwise (`2 & 1` for
-/// `f` and `g`) is no instance as written and is not shown apart from one, so the application
-/// stays unevaluated. No argument of the sort is shown apart from the pattern, so each `owise`
-/// equation's premise is undecided on every argument applying no function symbol, `nil` and `3`
-/// included, and a run stops there.
+/// Function equations whose argument patterns apply the unhooked algebraic symbol `&`.
 ///
 /// Moved: `ALGEBRAIC_EQUATIONS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an unread
-/// unit law refuses the text); the answers pin matching modulo `assoc` and `comm` by identity.
-/// The text with the unit law is pinned refused below.
+/// unit law refuses the text). The text with the unit law is pinned refused below.
 ///
-/// This pins what krust shows today, not answers known right. KCore (2026-12-04) ruled that a
-/// function equation whose left-hand side applies an unhooked `assoc`/`comm` symbol is to be
-/// refused: by `comm`, `1 & 2` and `2 & 1` are one argument, so `k(I:Int & _) => I` states both
-/// `1` and `2` of it and is many-valued, and the `k` values here are wrong values. Lane ACREFUSE
-/// moves this test to that refusal. Without `unit`, `3` is apart from every application of `&`
-/// (kk:t401-inj-ctor-distinct [ruling] (1)), so the `owise` premise at `f(3)` and `k(3)` is
-/// decidable; the run still stops there, which states no value.
+/// Moved: each program below answered by the identity reading (`f(1 & 2)` 5, `g(1 & 2)` 1,
+/// `k(1 & 2)` 1, `k(2 & 1)` 2, the `2 & 1` applications unevaluated, `f(3)`, `k(nil)`, `k(3)`
+/// stopped at the `owise` premise); now every run refuses (exit 6, no final), naming the written
+/// assoc law of `&` met by no check with an equation whose left side applies it (cause:
+/// ACNOMODEL, KCore's ruling of 2026-12-04). Kompile writes `&`'s assoc law as an axiom and its
+/// comm law nowhere (kk:t406-ctor-algebraic-attribute [ruling] (3)), so the law met is assoc:
+/// `k(I:Int & _) => I` gives `k((1 & 2) & 3)` the value `1 & 2` and `k(1 & (2 & 3))` the value
+/// `1`, one argument by the law, which no check meets. The refusal is per text, whatever the
+/// program; an AC-invariance check that lets well-behaved equations through is the precision
+/// ticket.
 #[test]
-fn a_function_equation_over_an_unhooked_algebraic_argument_applies_only_at_an_instance_of_its_pattern()
- {
+fn a_function_equation_over_an_unhooked_algebraic_argument_is_refused() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg-eq", ALGEBRAIC_EQUATIONS, "ALG-EQ", "ALG-EQ");
-    let run = |program: &str| {
-        let output = bounded_krun(&compiled, "Int", program, &[]);
-        assert!(output.status.success(), "{program}: {output:?}");
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .split_whitespace()
-            .collect::<String>()
-    };
-    for (program, value) in [
-        ("f(1 & 2)", "5"),
-        ("g(1 & 2)", "1"),
-        ("k(1 & 2)", "1"),
-        ("k(2 & 1)", "2"),
+    for program in [
+        "f(1 & 2)", "g(1 & 2)", "k(1 & 2)", "k(2 & 1)", "f(2 & 1)", "f(3)", "k(nil)",
     ] {
-        assert_eq!(
-            run(program),
-            unconstrained_final(&format!(
-                r#"inj{{SortInt{{}},SortKItem{{}}}}(\dv{{SortInt{{}}}}("{value}"))"#
-            )),
-            "{program}"
-        );
-    }
-    // The matching of each equation over the algebraic pattern is undecided at these
-    // applications, so the premise of the `owise` equation beside it is undecided too. Where the
-    // argument applies no function symbol (`3`, `nil`) no evaluation of it is to come: the run
-    // stops there, taking no reading of the premise, instead of reporting the unevaluated
-    // application as the function's value. An argument that applies the unhooked bag operation
-    // to arguments the pattern does not spell (`2 & 1` against `1 & 2`), which the backend reads
-    // as a function symbol, is not shown a value, and the application stays unevaluated.
-    for (program, head) in [("f(2 & 1)", "Lblf{}("), ("g(2 & 1)", "Lblg{}(")] {
-        let stdout = run(program);
-        assert!(
-            stdout.starts_with("Lbl'-LT-'generatedTop'-GT-'{}(")
-                && stdout.contains(&format!("kseq{{}}(inj{{SortInt{{}},SortKItem{{}}}}({head}")),
-            "{program}: {stdout}"
-        );
-    }
-    for program in ["f(3)", "k(nil)", "k(3)"] {
         let output = bounded_krun(&compiled, "Int", program, &[]);
         let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(6), "{program}: {output:?}");
         assert!(
-            !output.status.success()
-                && stderr.contains("whose owise equation's premise is undecided there"),
-            "{program}: {output:?}"
+            output.stdout.is_empty()
+                && stderr.contains("(KK-KRUST-L3-UNREAD-CONVENTION-LAW)")
+                && stderr.contains("the written assoc law of LblbagCat")
+                && stderr.contains("(written-law-meets-spelling)"),
+            "{program}: {stderr}"
         );
     }
     fs::remove_dir_all(root).unwrap();
@@ -34442,6 +34402,57 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
     }
 }
 
+/// NJWRONG's two no-junk controls at `kore-exec`, in both modes: neither prints a final (krust
+/// printed `Lbla{}()` at c4500 in both modes and `Lbld{}()` at c4883 by default until NJWRONG).
+/// c4883's function initOne, written one value and written apart from T's one generator, leaves
+/// the text no model under every reading (`nomodel {t836}`, KCore's ruling of 2026-12-04); c4500's
+/// no-junk sentence beside the unlisted pair F < S is a count krust does not make, so the run is
+/// refused as an undecided text with the no-junk count's ticket.
+#[test]
+fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
+    for strict in [false, true] {
+        let run = |name: &str| {
+            let directory = native_control(name);
+            let definition = directory.join(format!("{name}.kore"));
+            let start = directory.join("start.kore");
+            let module = name.to_uppercase();
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            krust_command(&args)
+        };
+        assert_no_model(
+            &run("c4883-njinit-unknown-value-nomodel"),
+            &[
+                "(nojunk-apart), false ",
+                "no model (kk:t836-written-facts-no-denotation)",
+            ],
+            &format!("c4883, strict {strict}"),
+        );
+        let (status, stdout, stderr) = run("c4500-ovlinj-nojunk-unlisted-inj-nomodel");
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "c4500, strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
+                && stderr.contains("nojunk-injection-unlisted"),
+            "c4500, strict {strict}: {stdout}{stderr}"
+        );
+    }
+}
+
 /// A "no model" by a sentence of the text's own decided false of every model holds under every
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
@@ -34675,6 +34686,79 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
                 "{name}, search {search}: {stdout}{stderr}"
             );
         }
+    }
+}
+
+/// UNITCONTRA-2 (KCore 2026-12-04, fix B): outside the fragments, a unit law with no meeting of
+/// its own is refused before any meeting at another law. The text of
+/// [`kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with`] (`c`'s law beside its
+/// equation), with a second sort `T` whose `d`, `constructor{}()` and `unit{}(e2())` beside `e2`
+/// carrying `constructor{}()`, meets the law at `d` under kk:t396's `constructors-for-sort`:
+/// `kore-exec`, run or search, refuses (exit 6, `unit-law-unread` naming `c`), where it printed
+/// `c(x, e())`'s finals before. Two laws each with its own meeting resting on no reading (`c`
+/// written one way beside `y`, apart from `e`, valued by kk:t400's existence; `d` written one way
+/// beside `z`, written one value and apart from `e2`) answer no model naming both laws and the
+/// union of their entries.
+#[test]
+fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
+    let (root, _) = fixture();
+    let one_way = |symbol: &str, sort: &str| {
+        format!(
+            r"axiom{{}} \implies{{{sort}}} (\and{{{sort}}} ({symbol}{{}}(X0:{sort}, X1:{sort}), {symbol}{{}}(Y0:{sort}, Y1:{sort})), {symbol}{{}}(\and{{{sort}}} (X0:{sort}, Y0:{sort}), \and{{{sort}}} (Y1:{sort}, X1:{sort}))) [constructor{{}}()]"
+        )
+    };
+    let unread = "[]\nmodule M\n  sort SortS{} []\n  sort SortT{} []\n  symbol Lble{}() : SortS{} []\n  \
+         symbol Lblx{}() : SortS{} []\n  \
+         symbol Lblc{}(SortS{}, SortS{}) : SortS{} [function{}(), unit{}(Lble{}())]\n  \
+         symbol Lble2{}() : SortT{} [constructor{}()]\n  \
+         symbol Lbld{}(SortT{}, SortT{}) : SortT{} [constructor{}(), unit{}(Lble2{}())]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]\n  \
+         axiom{R} \\exists{R} (Val:SortS{}, \\equals{SortS{}, R} (Val:SortS{}, Lblx{}())) [functional{}()]\n  \
+         axiom{} \\not{SortS{}} (\\and{SortS{}} (Lble{}(), Lblx{}())) []\n  \
+         axiom{R} \\implies{R} (\\and{R} (\\top{R}(), \\and{R} (\\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \\and{R} (\\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \\top{R}()))), \\equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \\and{SortS{}} (V1:SortS{}, \\top{SortS{}}()))) []\n\
+         endmodule []\n";
+    let both = format!(
+        "[]\nmodule M\n  sort SortS{{}} []\n  sort SortT{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+         symbol Lbly{{}}() : SortS{{}} []\n  \
+         symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+         symbol Lble2{{}}() : SortT{{}} []\n  symbol Lblz{{}}() : SortT{{}} []\n  \
+         symbol Lbld{{}}(SortT{{}}, SortT{{}}) : SortT{{}} [unit{{}}(Lble2{{}}())]\n  \
+         {}\n  {}\n  \
+         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lbly{{}}())) []\n  \
+         axiom{{R}} \\exists{{R}} (Val:SortT{{}}, \\equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblz{{}}())) [functional{{}}()]\n  \
+         axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lble2{{}}(), Lblz{{}}())) []\n\
+         endmodule []\n",
+        one_way("Lblc", "SortS{}"),
+        one_way("Lbld", "SortT{}")
+    );
+    let start = root.join("start.kore");
+    fs::write(&start, "Lblc{}(Lblx{}(), Lble{}())").unwrap();
+    let unread_definition = root.join("unread.kore");
+    fs::write(&unread_definition, unread).unwrap();
+    let both_start = root.join("both-start.kore");
+    fs::write(&both_start, "Lblc{}(Lbly{}(), Lble{}())").unwrap();
+    let both_definition = root.join("both.kore");
+    fs::write(&both_definition, both).unwrap();
+    for search in [false, true] {
+        let (status, stdout, stderr) = kore_exec_files(&unread_definition, "M", &start, search);
+        assert_eq!(status, Some(6), "unread, search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("(unit-law-unread)")
+                && stderr.contains("Lblc with Lble"),
+            "unread, search {search}: {stdout}{stderr}"
+        );
+        assert_no_model(
+            &kore_exec_files(&both_definition, "M", &both_start, search),
+            &[
+                "the unit law of Lblc with Lble",
+                "the unit law of Lbld with Lble2",
+                "kk:t100-ctor-unit",
+                "kk:t400-ctor-functional",
+            ],
+            &format!("both, search {search}"),
+        );
     }
 }
 
