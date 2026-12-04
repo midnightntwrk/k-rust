@@ -9,11 +9,16 @@
 //! them running at a time in the order queued, and then the pass every N makes, which judges each
 //! row in manifest order and writes what it writes (the answer cache, the committed records, the
 //! lock) in that order, as one run after another does, taking a queued run's answer where its
-//! request is the one it builds ([`Runs::run`]). Nothing but the processes runs concurrently.
+//! request is the one it builds ([`Runs::run`]). Nothing but the processes runs concurrently,
+//! and a fill's record conversations, below.
 //! A leg whose backend calls are memoized has no run to queue: its row's adapter converses with
 //! the command; the first pass queues its *walk* instead ([`Runs::queue_walk`]: its conversation
 //! under misses `stop`, which makes no backend call and writes nothing; `super::staged`, "The
-//! schedule"), and the judging pass takes it in the row's turn ([`Runs::walked`]).
+//! schedule"), and the judging pass takes it in the row's turn ([`Runs::walked`]). Under
+//! `--fill`, a walk with a call that had no record is followed, on the pool, by the row's record
+//! conversation, queued by the walk's slot behind every run waiting and admitted at the leg's
+//! `calls.memory_mb` (or one at a time, *sole*, where it declares none); it writes call records,
+//! by `super::staged`'s rules, and the judging pass takes it in the row's turn as it takes a walk.
 //!
 //! A queued run's clock starts when the run starts, inside [`run_process`], not when it was
 //! queued: no answer is charged for the wait. A request a record or the cache answers is never
@@ -24,7 +29,8 @@
 //!
 //! N is a ceiling, not a count the host is promised: a run waiting for a slot starts only when
 //! [`admits`] says the host's memory holds it beside the runs in flight, each counted at its
-//! implementation's declared peak (`memory_mb`, 0 where undeclared), with a reserve kept free.
+//! implementation's declared peak (`memory_mb`, 0 where undeclared; a record conversation's,
+//! `calls.memory_mb`), with a reserve kept free, and a sole job never beside another sole job.
 //! A run in flight is counted at its whole peak even when it has allocated nothing yet, so a
 //! burst of starts cannot overshoot; that may admit fewer runs than fit, never more. With no
 //! run of the pool in flight the next run starts whatever the memory, so every queued run is
@@ -33,7 +39,7 @@
 //! the ceiling alone admits. Waiting for memory changes when a run starts, never what it
 //! answers, so the rows, the records and the lock are those of any N.
 
-use super::staged::{Walk, Walked};
+use super::staged::{Calls, Walk, Walked};
 use super::*;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Condvar, Mutex};
@@ -130,11 +136,14 @@ pub(crate) const fn reserve_of(reserve_kib: Option<u64>, memory: Memory) -> u64 
     }
 }
 
-/// One job of a slot: a run of an implementation ([`run_process`]), or a memoized leg's walk
-/// ([`super::staged::Walked`]), each sending what it gives where its row reads it; and its
-/// declared peak.
+/// One job of a slot: a run of an implementation ([`run_process`]), or a memoized leg's walk or
+/// record conversation ([`super::staged::Walked`]), each sending what it gives where its row
+/// reads it; its declared peak; and whether it is *sole*: a record conversation of a leg that
+/// declares no peak for it (`calls.memory_mb`), which starts only where no other sole job is in
+/// flight.
 struct Job {
     peak_kib: u64,
+    sole: bool,
     work: Box<dyn FnOnce() + Send>,
 }
 
@@ -153,6 +162,7 @@ impl Job {
         let (command, directory) = (command.to_vec(), directory.to_path_buf());
         Self {
             peak_kib,
+            sole: false,
             work: Box::new(move || {
                 let _ = answer.send(run_process(&command, &directory, request, limit));
             }),
@@ -171,6 +181,8 @@ struct Waiting {
     /// How many [`Permit`]s are asked for and not yet admitted: first in line, so no waiting run
     /// starts before them.
     permits: usize,
+    /// Whether a sole job ([`Job`]) is in flight.
+    sole: bool,
 }
 
 /// What admits a run: the most in flight, the reserve (`None`: a tenth of the total) and where
@@ -183,8 +195,12 @@ struct Admission {
 }
 
 impl Admission {
-    /// Whether `waiting`'s next run may start ([`admits`]).
-    fn admits(&self, waiting: &Waiting, next_kib: u64) -> bool {
+    /// Whether `waiting`'s next run, of peak `next_kib`, may start ([`admits`]); a sole one
+    /// never beside another sole one.
+    fn admits(&self, waiting: &Waiting, next_kib: u64, sole: bool) -> bool {
+        if sole && waiting.sole {
+            return false;
+        }
         // With nothing in flight the memory is not read: the run starts.
         if waiting.in_flight == 0 {
             return true;
@@ -223,6 +239,7 @@ impl Pool {
                         let _ended = Ended {
                             waiting: &waiting,
                             peak_kib: job.peak_kib,
+                            sole: job.sole,
                         };
                         (job.work)();
                     }
@@ -238,18 +255,28 @@ impl Pool {
 
     /// Queue `job` behind every run waiting (`first`: before them).
     fn push(&self, job: Job, first: bool) {
-        let (lock, ready) = &*self.waiting;
-        let mut waiting = lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if first {
-            waiting.jobs.push_front(job);
-        } else {
-            waiting.jobs.push_back(job);
-        }
-        // Every slot asks again: the run first in line may be another.
-        ready.notify_all();
+        push(&self.waiting, job, first);
     }
+}
+
+/// Queue `job` on the pool `waiting` behind every run waiting (`first`: before them); where the
+/// pool is closed (the command is ending) the job is dropped, and with it the sender its row
+/// would read.
+fn push(waiting: &Shared, job: Job, first: bool) {
+    let (lock, ready) = &**waiting;
+    let mut waiting = lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if waiting.closed {
+        return;
+    }
+    if first {
+        waiting.jobs.push_front(job);
+    } else {
+        waiting.jobs.push_back(job);
+    }
+    // Every slot asks again: the run first in line may be another.
+    ready.notify_all();
 }
 
 /// The next run a slot makes, once one waits and is admitted, counted in flight from then; runs
@@ -262,12 +289,13 @@ fn next(waiting: &(Mutex<Waiting>, Condvar), admission: &Admission) -> Option<Jo
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     loop {
         if waiting.permits == 0
-            && let Some(peak_kib) = waiting.jobs.front().map(|job| job.peak_kib)
-            && admission.admits(&waiting, peak_kib)
+            && let Some((peak_kib, sole)) = waiting.jobs.front().map(|job| (job.peak_kib, job.sole))
+            && admission.admits(&waiting, peak_kib, sole)
         {
             let job = waiting.jobs.pop_front().expect("a run waits");
             waiting.in_flight += 1;
             waiting.in_flight_kib = waiting.in_flight_kib.saturating_add(peak_kib);
+            waiting.sole |= sole;
             return Some(job);
         }
         if waiting.closed && waiting.jobs.is_empty() {
@@ -280,11 +308,12 @@ fn next(waiting: &(Mutex<Waiting>, Condvar), admission: &Admission) -> Option<Jo
     }
 }
 
-/// A run in flight, of peak `peak_kib`: once dropped it is in flight no more, and every slot
-/// asks again.
+/// A run in flight, of peak `peak_kib` (and sole, [`Job`]): once dropped it is in flight no
+/// more, and every slot asks again.
 struct Ended<'a> {
     waiting: &'a (Mutex<Waiting>, Condvar),
     peak_kib: u64,
+    sole: bool,
 }
 
 impl Drop for Ended<'_> {
@@ -295,6 +324,9 @@ impl Drop for Ended<'_> {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         waiting.in_flight = waiting.in_flight.saturating_sub(1);
         waiting.in_flight_kib = waiting.in_flight_kib.saturating_sub(self.peak_kib);
+        if self.sole {
+            waiting.sole = false;
+        }
         ready.notify_all();
     }
 }
@@ -324,6 +356,7 @@ impl Drop for Pool {
 pub(super) struct Permit {
     waiting: Shared,
     peak_kib: u64,
+    sole: bool,
 }
 
 impl Drop for Permit {
@@ -331,6 +364,7 @@ impl Drop for Permit {
         drop(Ended {
             waiting: &self.waiting,
             peak_kib: self.peak_kib,
+            sole: self.sole,
         });
     }
 }
@@ -348,8 +382,12 @@ pub(super) struct Runs {
     queued: HashMap<Slot, (String, mpsc::Receiver<RunAnswer>)>,
     /// The answer keys of the requests queued ([`AnswerKey::name`]).
     keys: HashSet<String>,
-    /// Per row of a memoized leg queued: the digest of its request, and where its walk comes.
+    /// Per row of a memoized leg queued: the digest of its request, and where its walk (or its
+    /// record conversation) comes.
     walks: HashMap<Slot, (String, mpsc::Receiver<Walked>)>,
+    /// The calls of the memoized legs' record conversations in flight, and the records they
+    /// wrote (`super::staged`, "The schedule").
+    calls: Arc<Calls>,
 }
 
 impl Runs {
@@ -368,21 +406,32 @@ impl Runs {
             queued: HashMap::new(),
             keys: HashSet::new(),
             walks: HashMap::new(),
+            calls: Arc::default(),
         }
+    }
+
+    /// The calls of the record conversations of this compare (`super::staged`, "The schedule").
+    pub(super) fn calls(&self) -> &Calls {
+        &self.calls
     }
 
     /// A [`Permit`] for a run of declared peak `memory_mb` made on this thread, once [`admits`]
     /// says it may start beside the runs in flight: first in line, as a run [`Runs::run`] makes
     /// now is. `None` with N one, where nothing else is in flight.
     pub(super) fn permit(&self, memory_mb: Option<u64>) -> Option<Permit> {
+        self.permit_of(peak_kib(memory_mb), false)
+    }
+
+    /// A [`Permit`] for a run of peak `peak_kib` made on this thread, sole where `sole` ([`Job`]),
+    /// as [`Self::permit`] gives one.
+    pub(super) fn permit_of(&self, peak_kib: u64, sole: bool) -> Option<Permit> {
         let pool = self.pool.as_ref()?;
-        let peak_kib = peak_kib(memory_mb);
         let (lock, ready) = &*pool.waiting;
         let mut waiting = lock
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         waiting.permits += 1;
-        while !pool.admission.admits(&waiting, peak_kib) {
+        while !pool.admission.admits(&waiting, peak_kib, sole) {
             waiting = ready
                 .wait(waiting)
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -390,11 +439,13 @@ impl Runs {
         waiting.permits -= 1;
         waiting.in_flight += 1;
         waiting.in_flight_kib = waiting.in_flight_kib.saturating_add(peak_kib);
+        waiting.sole |= sole;
         // The runs waiting behind it ask again.
         ready.notify_all();
         Some(Permit {
             waiting: Arc::clone(&pool.waiting),
             peak_kib,
+            sole,
         })
     }
 
@@ -442,7 +493,10 @@ impl Runs {
     }
 
     /// Queue the walk of the memoized leg's row at `slot` ([`super::staged::Walked`]), admitted
-    /// at its leg's declared peak `memory_mb`, which bounds its adapter's. With N one nothing is
+    /// at its leg's declared peak `memory_mb`, which bounds its adapter's. Under `record`
+    /// ([`Walk::records`]) a walk with a call that had no record is not sent: the slot queues the
+    /// row's record conversation in its place ([`Walk::record`]), behind every run waiting,
+    /// admitted at its own peak ([`Walk::record_peak`]), and that is sent. With N one nothing is
     /// queued.
     pub(super) fn queue_walk(&mut self, slot: Slot, memory_mb: Option<u64>, walk: Walk) {
         let Some(pool) = &self.pool else {
@@ -450,11 +504,30 @@ impl Runs {
         };
         let (send, receiver) = mpsc::channel();
         let request_sha256 = walk.request_sha256().to_owned();
+        let waiting = Arc::clone(&pool.waiting);
+        let calls = Arc::clone(&self.calls);
         pool.push(
             Job {
                 peak_kib: peak_kib(memory_mb),
+                sole: false,
                 work: Box::new(move || {
-                    let _ = send.send(walk.walk());
+                    let walked = walk.walk();
+                    if !walk.records() || walked.stands(super::staged::Miss::Record) {
+                        let _ = send.send(walked);
+                        return;
+                    }
+                    let (peak_kib, sole) = walk.record_peak();
+                    push(
+                        &waiting,
+                        Job {
+                            peak_kib,
+                            sole,
+                            work: Box::new(move || {
+                                let _ = send.send(walk.record(&calls));
+                            }),
+                        },
+                        false,
+                    );
                 }),
             },
             false,

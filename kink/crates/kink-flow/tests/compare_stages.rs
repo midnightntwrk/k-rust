@@ -852,3 +852,184 @@ fn a_fill_at_n_jobs_walks_programs_and_keeps_what_one_job_keeps() {
     );
     assert_eq!(written[0]["program"], "p1", "{filled:#}");
 }
+
+/// An adapter of two sessions whose calls several programs share: call 1 of session `def-A`
+/// (every program's), call 2 of `def-A`, whose bytes are the request line's length with the
+/// `misses` word's own length taken out (`stop` and `live` are two bytes shorter than `record`),
+/// so programs of distinct lengths make distinct calls 2 and a walk states the calls its record
+/// conversation makes, and call 1 of `def-B` (every program's). A call made writes its bytes to
+/// a file of its own under `runs/` after a third of a second; a session is started lazily, as
+/// [`ADAPTER`]'s, its earlier requests replayed first. Under `record`, with a `meet` file, the
+/// conversation first waits until two have started (each marks `started/`, at most five
+/// seconds), so two record conversations that may overlap do; each writes its start and end
+/// under `convs/`.
+const SHARED: &str = r#"#!/bin/sh
+read -r req
+printf '%s\n' "$req" >> requests
+case "$req" in
+  *'"calls"'*) ;;
+  *) echo '{"end":"final","readings":[]}'; exit 0 ;;
+esac
+n=${#req}
+record=no
+case "$req" in *'"misses":"record"'*) record=yes ;; *) n=$((n + 2)) ;; esac
+start=$(date +%s%N)
+if [ $record = yes ] && [ -e meet ]; then
+  mkdir -p started; mktemp started/c.XXXXXX > /dev/null
+  i=0
+  while [ "$(ls started | wc -l)" -lt 2 ] && [ $i -lt 100 ]; do sleep 0.05; i=$((i + 1)); done
+fi
+started_A=no; started_B=no; pending_A=""; pending_B=""
+call() {
+  printf '{"call":{"session":"def-%s","request":"%s"}}\n' "$1" "$2"
+  read -r reply
+  case "$reply" in
+    *'"run":true'*)
+      eval "started=\$started_$1; pending=\$pending_$1"
+      if [ "$started" = no ]; then
+        mkdir -p sessions; mktemp sessions/s.XXXXXX > /dev/null; eval "started_$1=yes"
+      fi
+      for sent in $pending; do
+        printf '{"replayed":"ran %s"}\n' "$sent"
+        read -r go
+        case "$go" in *'"continue":true'*) ;; *) exit 0 ;; esac
+      done
+      eval "pending_$1=''"
+      sleep 0.3
+      mkdir -p runs; printf '%s\n' "$2" > "$(mktemp runs/run.XXXXXX)"
+      printf '{"raw":"ran %s"}\n' "$2" ;;
+    *'"raw"'*) eval "pending_$1=\"\$pending_$1 $2\"" ;;
+    *) exit 0 ;;
+  esac
+}
+call A call-1
+call A "call-2-$n"
+call B call-3
+if [ $record = yes ]; then
+  mkdir -p convs; echo "$start $(date +%s%N)" > "$(mktemp convs/c.XXXXXX)"
+fi
+echo '{"end":"final","readings":[]}'
+"#;
+
+/// Five programs, `p3` the same text as `p1` (so the same request: every call, and the answer
+/// note, shared), the others of distinct lengths, under `ref` declaring a peak for its record
+/// conversations (`calls.memory_mb`), so that they are made at once.
+const SHARED_MANIFEST: &str = concat!(
+    "[spec]\nentry = \"ends.k\"\nmain_module = \"ENDS\"\n\
+    syntax_module = \"ENDS-SYNTAX\"\n\n\
+    [[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n\
+    [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n\
+    [[program]]\nid = \"p1\"\ntext = \"print 1 ;\"\n\n\
+    [[program]]\nid = \"p2\"\ntext = \"print 22 ;\"\n\n\
+    [[program]]\nid = \"p3\"\ntext = \"print 1 ;\"\n\n\
+    [[program]]\nid = \"p4\"\ntext = \"print 333 ;\"\n\n\
+    [[program]]\nid = \"p5\"\ntext = \"print 4444 ;\"\n\n\
+    [[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n\
+    [[implementation]]\nname = \"ref\"\ncommand = [\"./adapter\"]\ngiven = \"inputs\"\n\
+    identity = { file = \"adapter\" }\nanswers = \"answers-ref\"\n\
+    calls = { identity = { files = [\"pin\"] }, memory_mb = 1 }\n\
+    time_ms = 30000\nviews = [{ projection = \"acc\", required = true }]\n\n\
+    [[implementation]]\nname = \"other\"\ncommand = [\"./other\"]\ngiven = \"inputs\"\n\
+    identity = { file = \"other\" }\nviews = [{ projection = \"acc\", required = true }]\n\n\
+    [[check]]\nname = \"agree\"\nprojection = \"acc\"\nsubjects = [\"ref\", \"other\"]\n"
+);
+
+/// A flow of [`SHARED_MANIFEST`] whose adapter is [`SHARED`].
+fn shared_flow(name: &str) -> PathBuf {
+    let dir = flow_of(name, SHARED_MANIFEST);
+    write(&dir.join("adapter"), SHARED);
+    dir
+}
+
+/// The bytes of every call the fake backend made, sorted.
+fn made(dir: &Path) -> Vec<String> {
+    let mut made = fs::read_dir(dir.join("runs"))
+        .map(|entries| {
+            entries
+                .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    made.sort();
+    made
+}
+
+/// The most record conversations of `dir`'s adapter in flight at one instant (`convs/`).
+fn most_at_once(dir: &Path) -> usize {
+    let mut edges = Vec::new();
+    for entry in fs::read_dir(dir.join("convs")).unwrap() {
+        let text = fs::read_to_string(entry.unwrap().path()).unwrap();
+        let (start, end) = text.trim().split_once(' ').unwrap();
+        edges.push((start.parse::<u128>().unwrap(), 1_i64));
+        edges.push((end.parse::<u128>().unwrap(), -1_i64));
+    }
+    edges.sort_unstable();
+    let (mut now, mut most) = (0_i64, 0_i64);
+    for (_, edge) in edges {
+        now += edge;
+        most = most.max(now);
+    }
+    usize::try_from(most).unwrap()
+}
+
+/// KFILL-2: with N above one the record conversations of a fill are made at once on the pool
+/// (`compare/staged.rs`, "The schedule"), and keep what `--jobs 1` keeps. Every call misses, and
+/// calls are shared: call 1 of each session by every program, and every call (with the answer
+/// note) by `p1` and `p3`. At N four two record conversations overlap, each call is made exactly
+/// once (a call in flight is awaited, then served from the record its maker wrote), and the
+/// document (each row's source, `records.written` with each record under the program `--jobs 1`
+/// makes it in, in that order), the records and the notes, byte for byte, are `--jobs 1`'s. A
+/// plain compare of either then reads every call and gives the same rows.
+#[test]
+fn a_fill_at_n_jobs_makes_its_record_conversations_at_once_and_keeps_what_one_job_keeps() {
+    let one = shared_flow("shared-1");
+    let many = shared_flow("shared-4");
+    write(&many.join("meet"), "");
+    let (serial, serial_status) = compare(&one, &["--fill", "--jobs", "1"]);
+    let (parallel, parallel_status) = compare(&many, &["--fill", "--jobs", "4"]);
+    assert_eq!(serial_status, EXIT_YES, "{serial:#}");
+    assert_eq!(parallel_status, serial_status, "{parallel:#}");
+    assert_eq!(
+        without_jobs(parallel.clone()),
+        without_jobs(serial.clone()),
+        "{parallel:#}"
+    );
+    assert_eq!(answers(&many), answers(&one), "{serial:#}");
+    // `--jobs 1` makes each distinct call once: call 1 of each session, and the four distinct
+    // calls 2 (`p3`'s is `p1`'s).
+    let calls = made(&one);
+    assert_eq!(calls.len(), 6, "{calls:?}");
+    let mut distinct = calls.clone();
+    distinct.dedup();
+    assert_eq!(distinct, calls, "{calls:?}");
+    assert_eq!(made(&many), calls, "each shared call is made exactly once");
+    let written = serial["records"]["written"].as_array().unwrap();
+    assert_eq!(written.len(), 6 + 4, "six calls and four notes: {serial:#}");
+    let programs = written
+        .iter()
+        .map(|entry| entry["program"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    // p1 makes its three calls and writes its note; p2, p4 and p5 their call 2 and note; p3
+    // nothing, served by p1's records and note.
+    assert_eq!(
+        programs,
+        ["p1", "p1", "p1", "p1", "p2", "p2", "p4", "p4", "p5", "p5"],
+        "{serial:#}"
+    );
+    let sources = serial["implementations"][0]["present"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["source"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(sources, ["fill", "fill", "calls", "fill", "fill"], "{serial:#}");
+    assert_eq!(most_at_once(&one), 1);
+    assert!(most_at_once(&many) >= 2, "{parallel:#}");
+    // Every call has its record: a plain compare of either makes none and gives the same rows.
+    let (compared, _) = compare(&one, &["--jobs", "1"]);
+    let (compared_n, _) = compare(&many, &["--jobs", "4"]);
+    assert_eq!(without_jobs(compared_n), without_jobs(compared.clone()));
+    assert_eq!(compared["records"]["missing"], json!([]), "{compared:#}");
+    assert_eq!(compared["records"]["moved"], json!([]), "{compared:#}");
+    assert_eq!(made(&many), calls);
+}

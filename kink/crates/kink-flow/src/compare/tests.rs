@@ -4283,3 +4283,142 @@ fn a_failure_quotes_both_ends_of_a_long_stderr() {
         2 * STDERR_QUOTED + format!("\n[.. {left_out} bytes left out ..]\n").len()
     );
 }
+
+/// A memoized fake (`super::staged`) that states one call per program, its bytes the length of
+/// the request line with the `misses` word's own length taken out (`stop` is two bytes shorter
+/// than `record`), so programs of distinct lengths make distinct calls and a walk states the
+/// call its record conversation makes. A call made live (`record`) waits until `want` calls have
+/// started (each marks `started/`, at most 30 seconds), sleeps `seconds`, writes its start and
+/// end under `runs/` as [`sleeping`] does, and replies; then the fake answers.
+fn staged_meeting(want: usize, seconds: f64) -> String {
+    format!(
+        "read -r req\nn=${{#req}}\ncase \"$req\" in *'\"misses\":\"record\"'*) ;; *) n=$((n + 2)) ;; \
+         esac\nprintf '{{\"call\":{{\"session\":\"s\",\"request\":\"%s\"}}}}\\n' \"$n\"\nread -r \
+         reply\ncase \"$reply\" in\n  *'\"run\":true'*)\n    start=$(date +%s%N)\n    mktemp \
+         started/run.XXXXXX > /dev/null\n    i=0\n    while [ \"$(ls started | wc -l)\" -lt {want} \
+         ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i + 1)); done\n    sleep {seconds}\n    \
+         run=$(mktemp runs/run.XXXXXX)\n    echo \"$start $(date +%s%N)\" > \"$run\"\n    printf \
+         '{{\"raw\":\"ran %s\"}}\\n' \"$n\" ;;\n  *'\"raw\"'*) ;;\n  *) exit 0 ;;\nesac\n\
+         {FAKE_ANSWER}\n"
+    )
+}
+
+/// Four programs of distinct lengths: four distinct calls of [`staged_meeting`].
+const FOUR_LENGTHS: [(&str, &str); 4] = [
+    ("one", "emit(1)"),
+    ("two", "emit(22)"),
+    ("three", "emit(333)"),
+    ("four", "emit(4444)"),
+];
+
+/// The memoized leg `a` (`a.sh`, its identities the file `pin`, so that fakes that wait alike
+/// share their records), its record conversations declared at `calls_memory`
+/// (`calls.memory_mb`, none where empty), and `b`, which accepts every program: the check's other
+/// subject, so that a fill asks `a` on every program.
+fn staged_pair(calls_memory: &str) -> String {
+    format!(
+        "\n[[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n[[implementation]]\nname = \
+         \"a\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"a.sh\"]\nidentity = {{ file = \"pin\" \
+         }}\nanswers = \"answers-a\"\ncalls = {{ identity = {{ file = \"pin\" }}{calls_memory} \
+         }}\ntime_ms = 60000\nviews = [{{ projection = \"acc\", required = true }}]\n\n\
+         [[implementation]]\nname = \"b\"\ngiven = \"inputs\"\ncommand = [\"sh\", \"b.sh\"]\n\
+         identity = {{ file = \"b.sh\" }}\nviews = [{{ projection = \"acc\", required = true \
+         }}]\n\n[[check]]\nname = \"agree\"\nprojection = \"acc\"\nsubjects = [\"a\", \"b\"]\n"
+    )
+}
+
+/// `compare --fill --only a` of [`FOUR_LENGTHS`] under `implementations` with `a.sh` the
+/// script `script`, at `--jobs jobs` with `reserve_kib` kept free, on a host whose memory is
+/// `memory`: the document, the call records' (name, bytes), and the most calls in flight at once.
+fn filled_with(
+    name: &str,
+    implementations: &str,
+    script: &str,
+    jobs: usize,
+    reserve_kib: Option<u64>,
+    memory: jobs::MemoryReader,
+) -> (Value, Vec<(String, Vec<u8>)>, usize) {
+    with_memory(memory);
+    let dir = jobs_flow(
+        name,
+        &FOUR_LENGTHS,
+        implementations,
+        &[
+            ("a.sh", script.to_owned()),
+            ("b.sh", FAKE_ANSWER.to_owned()),
+            ("pin", "1\n".to_owned()),
+        ],
+    );
+    let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
+    let options = CompareOptions {
+        only: vec!["a".to_owned()],
+        jobs: std::num::NonZeroUsize::new(jobs),
+        memory_reserve_kib: reserve_kib,
+        ..CompareOptions::default()
+    };
+    let (document, status) = fill::command(&manifest, &options, Some(&Texts));
+    assert_eq!(status, EXIT_YES, "{document:#}");
+    let mut records = std::fs::read_dir(dir.join("answers-a"))
+        .unwrap()
+        .map(|entry| {
+            let path = entry.unwrap().path();
+            (
+                path.file_name().unwrap().to_str().unwrap().to_owned(),
+                std::fs::read(&path).unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    records.sort();
+    let most = most_at_once(&dir);
+    std::fs::remove_dir_all(&dir).unwrap();
+    (document, records, most)
+}
+
+/// The record pass of `compare --fill --jobs N` (`super::staged`, "The schedule") admits each
+/// record conversation at its declared `calls.memory_mb`, the adapter with every backend it
+/// starts: with room for two conversations of 1000 MiB beside a reserve of 50 MiB, exactly two of
+/// four programs' calls are made at once under a ceiling of four (the calls wait for a second,
+/// so two that may overlap do). Undeclared, the conversations are made one at a time, whatever
+/// the memory. The documents and records are those of `--jobs 1` either way.
+#[test]
+fn a_fill_admits_its_record_conversations_at_their_declared_peak() {
+    let declared = staged_pair(", memory_mb = 1000");
+    let (serial, serial_records, serial_most) = filled_with(
+        "fill-record-1",
+        &declared,
+        &staged_meeting(1, 0.1),
+        1,
+        None,
+        ample_memory,
+    );
+    assert_eq!(serial_most, 1);
+    assert_eq!(
+        serial_records.len(),
+        8,
+        "four calls and four notes: {serial:#}"
+    );
+    let (two, two_records, two_most) = filled_with(
+        "fill-record-2",
+        &declared,
+        &staged_meeting(2, 0.3),
+        4,
+        Some(50 * 1024),
+        memory_for_two,
+    );
+    assert_eq!(two_most, 2, "{two:#}");
+    let (sole, sole_records, sole_most) = filled_with(
+        "fill-record-sole",
+        &staged_pair(""),
+        &staged_meeting(1, 0.3),
+        4,
+        None,
+        ample_memory,
+    );
+    assert_eq!(sole_most, 1, "{sole:#}");
+    for (document, records) in [(two, two_records), (sole, sole_records)] {
+        let mut document = document;
+        document.as_object_mut().unwrap().remove(ADMITTED_ON_RESERVE);
+        assert_eq!(document, serial);
+        assert_eq!(records, serial_records);
+    }
+}
