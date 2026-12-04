@@ -2477,7 +2477,7 @@ const HOOK_CARRIES: ParameterReading =
 
 /// The answer of a request whose theory has a hooked symbol whose hook gives it no value at some
 /// argument under [`HOOK_CARRIES`] while a fact of the text gives it one value at every argument
-/// (`crate::whole_text::hook_silence`): `nomodel` of the two entries that state it, resting on
+/// (`crate::whole_text::hook_silence`): `nomodel` of the entries that each state it, resting on
 /// that reading ([`no_model_resting_on`]). A request that names the point's other reading
 /// (`rest`, under which the hook states nothing at that argument and the symbol keeps its
 /// models) is not answered here: `None`, and the run goes on as where nothing is found.

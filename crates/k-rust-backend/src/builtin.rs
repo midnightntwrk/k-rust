@@ -9744,6 +9744,32 @@ mod tests {
         ));
     }
 
+    /// An operation is said to be defined only at builtin values at a position only where the
+    /// dispatch evaluates it at the symbol's arity: `INT.add` at two arguments, `BOOL.and` at two, `KEQUAL.ite`'s condition at three. The same operations at another arity, a name in
+    /// `INT` the dispatch does not know, and `KEQUAL.ite`'s branches (any term) are not.
+    #[test]
+    fn an_operation_is_defined_only_at_builtin_values_at_its_own_arity() {
+        for (hook, arity, position) in [("INT.add", 2, 0), ("BOOL.and", 2, 1), ("KEQUAL.ite", 3, 0)]
+        {
+            assert!(
+                defined_only_at_builtin_values(hook, arity, position),
+                "{hook}/{arity} at {position}"
+            );
+        }
+        for (hook, arity, position) in [
+            ("INT.add", 3, 0),
+            ("INT.add", 2, 2),
+            ("INT.noSuchOperation", 2, 0),
+            ("KEQUAL.ite", 3, 1),
+            ("KEQUAL.ite", 2, 0),
+        ] {
+            assert!(
+                !defined_only_at_builtin_values(hook, arity, position),
+                "{hook}/{arity} at {position}"
+            );
+        }
+    }
+
     #[test]
     fn reports_wrong_builtin_arity() {
         let term = hooked(
