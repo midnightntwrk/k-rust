@@ -863,7 +863,7 @@ mod tests {
     /// file that is no module the loader admits refuses it there, reason `refused`, and its
     /// record names each module by path and identity whether or not it is admitted; a manifest
     /// without modules has a record without the member. (Until HM-41c admission refused every
-    /// module, reason `unsupported`; tests/hook_modules.rs admits a valid one.)
+    /// module, reason `unsupported`; tests/all/hook_modules.rs admits a valid one.)
     #[test]
     fn admission_loads_modules_and_its_record_names_them() {
         let dir = directory("admission", &[("a.wasm", b"\0asm one")]);
