@@ -604,6 +604,31 @@ open_points! {
     /// ([`Self::stated_under`]); `unnamed-or-none` gives some value or none.
     pub const FLOAT_ROOT_INFINITE_OPERAND: Self = Self::at("float-root-infinite-operand");
 
+    /// kk:t819-float-root-off-domain, point (5): which zero `rootFloat(F, N)` (and
+    /// `sqrtFloat(F)`) is at a zero `F` and `N >= 1` (`builtin::float`). The readings part only
+    /// at a negative zero: the registry decides the row's default [`OPERAND_SIGN`], the operand
+    /// itself, a negative zero; `exact-value-sign` gives the positive zero of the format.
+    pub const FLOAT_ROOT_ZERO_SIGN: Self = Self::at("float-root-zero-sign");
+
+    /// kk:t846-float-max-min-special-operands, point nan-operand: `maxFloat` and `minFloat` at
+    /// two operands of one format, one at least a NaN (`builtin::float`). The registry decides
+    /// the row's default [`NAN_PROPAGATES`], a NaN of the operands' format, which datum not
+    /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value; `number-operand`
+    /// the operand that is a number, which krust does not compute.
+    pub const FLOAT_MAX_MIN_NAN_OPERAND: Self = Self::at("float-max-min-nan-operand");
+
+    /// kk:t847-float-round-special-operands, point nan-operand: `roundFloat(F, P, E)` at a NaN
+    /// `F` and positive fields (`builtin::float`). The registry decides the row's default
+    /// [`NAN_PROPAGATES`], a NaN of the target format, which datum not named: the application
+    /// stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_ROUND_NAN_OPERAND: Self = Self::at("float-round-nan-operand");
+
+    /// kk:t848-float-log-tan-asin-acos-special-operands, point nan-operand: `logFloat`,
+    /// `tanFloat`, `asinFloat` and `acosFloat` at a NaN of binary64 (`builtin::float`). The
+    /// registry decides the row's default [`NAN_PROPAGATES`], a NaN of binary64, which datum not
+    /// named: the application stays, a NaN; [`NAN_NO_VALUE`] gives no value.
+    pub const FLOAT_TRANSCENDENTAL_NAN_OPERAND: Self = Self::at("float-transcendental-nan-operand");
+
     /// kk:t849-float-arith-infinite-operand, point infinite-operand: `+Float`, `-Float`,
     /// `*Float` or `/Float` over two operands of one format, no NaN, an infinity among them,
     /// where the real operation tends to an end of the order (`Infinity +Float 1.0`,
@@ -1876,6 +1901,10 @@ pub(crate) const ENDS: &str = "ends";
 /// kk:t290-float-literal-neg-zero's reading `written-sign`: a Float token of value 0 names the
 /// zero of its written sign, `-0.0` the negative zero and `0.0` the positive one.
 pub(crate) const WRITTEN_SIGN: &str = "written-sign";
+/// kk:t819-float-root-off-domain's reading `operand-sign`, the registry's default at
+/// float-root-zero-sign: the root of a zero at `N >= 1` is the operand itself, the zero of its
+/// sign (`rootFloat(-0.0, 2)` is `-0.0`).
+pub(crate) const OPERAND_SIGN: &str = "operand-sign";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";

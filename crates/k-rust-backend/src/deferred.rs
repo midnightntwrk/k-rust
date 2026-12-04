@@ -170,6 +170,15 @@ impl DeferredOutcome {
         outcome
     }
 
+    /// A map or set two of whose keys (elements) no step shows apart, one of which applies
+    /// `application`, an unhooked symbol with an algebraic fact
+    /// ([`crate::definedness::AlgebraicPair`]): whether the two denote one element rests on a
+    /// law the backend reads by syntactic identity alone, so the collection's definedness is
+    /// neither stated nor conditioned on, and the step that needs it stops here.
+    pub(crate) fn algebraic_pair(application: &Term) -> Self {
+        Self::new(application, ALGEBRAIC_PAIR)
+    }
+
     /// The hook of the impure application, or its symbol's name when it has none.
     pub(crate) fn hook(&self) -> &str {
         &self.hook
@@ -193,6 +202,10 @@ impl From<DeferredOutcome> for SimplificationError {
 
 const IMPURE_UNDER_OBLIGATION: &str = "the definedness of an operand that #if, andThenBool or \
      orElseBool does not evaluate depends on this impure application, which is not performed";
+
+const ALGEBRAIC_PAIR: &str = "two keys of a map or set, one applying this unhooked symbol with \
+     an algebraic law, are neither shown apart nor equal under the law, so the collection's \
+     definedness is not decided";
 
 const CONSOLE_OUTSIDE_DOMAIN: &str = "a console operation in an operand that #if, andThenBool or \
      orElseBool does not evaluate, on arguments outside the console's domain; it is not performed";

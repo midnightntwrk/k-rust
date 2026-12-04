@@ -5884,13 +5884,22 @@ fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
 /// theory holds `c(K, e()) = K = c(e(), K)`, kk:t100-ctor-unit [ruling.kore] (2)), beside the
 /// sentences `extra`; its start `c(x, e())`, which the law makes `x`.
 fn unit_text(c_attributes: &str, extra: &[&str]) -> (String, String, String) {
+    unit_text_of(c_attributes, true, extra)
+}
+
+/// [`unit_text`], with `e` and `x` written apart where `apart` holds and not otherwise.
+fn unit_text_of(c_attributes: &str, apart: bool, extra: &[&str]) -> (String, String, String) {
     let text = format!(
         "[]\nmodule M\n  sort SortS{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
          symbol Lblx{{}}() : SortS{{}} []\n  \
          symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{c_attributes}]\n  \
          axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lble{{}}())) [functional{{}}()]\n  \
-         axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) [functional{{}}()]\n  \
-         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lblx{{}}())) []\n{}endmodule []\n",
+         axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) [functional{{}}()]\n{}{}endmodule []\n",
+        if apart {
+            "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lble{}(), Lblx{}())) []\n"
+        } else {
+            ""
+        },
         extra
             .iter()
             .map(|sentence| format!("  {sentence}\n"))
@@ -5961,10 +5970,13 @@ fn a_unit_laws_exact_errata_leave_the_text_its_finals() {
 ///   under a `\top` premise, and (a) with `e()` for a variable: the load reads none of them and
 ///   refuses the text (ticket krust-theory-sentence-unread);
 /// - an equation `c(X0, X1) = X1` at `c` declared `function{}()` (so `c(x, e())` is `e` by it and
-///   `x` by the law), and (a) under `axiom{R}` (t100's sort-parameter silence, where the
-///   statement is open): the load reads both, and the whole text finds the law not decided
-///   ([`UndecidedForm::UnitLawUnread`]), so every answer that presumes a model refuses. Before
-///   that form, `kore-exec` answered `e` and `c(x, e())` as finals here.
+///   `x` by the law), and (a) under `axiom{R}` at `d = y`, a symbol nothing gives an element
+///   (kk:t833-erratum-parametric-variant (5): "where no application of d has an element, the
+///   variant holds and this entry states no no model"): the load reads both, and the whole text
+///   finds the law not decided ([`UndecidedForm::UnitLawUnread`]), so every answer that presumes
+///   a model refuses. Before that form, `kore-exec` answered `e` and `c(x, e())` as finals here.
+///   (a) under `axiom{R}` at `d = x`, which has an element, is decided
+///   ([`a_parametric_unit_variant_with_an_element_leaves_no_model`]).
 #[test]
 fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
     let modes = [ReadingModeArg::Default, ReadingModeArg::Strict];
@@ -6017,21 +6029,24 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
             }
         }
     }
-    for (context, c_attributes, sentence, names) in [
+    for (context, c_attributes, sentences, names) in [
         (
             "equation",
             "function{}(), unit{}(Lble{}())",
-            r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
+            [
+                r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
+            ]
+            .as_slice(),
             "function",
         ),
         (
-            "sort parameter",
+            "sort parameter, no element",
             UNIT_ATTRIBUTE,
-            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+            [UNIT_NO_ELEMENT_SYMBOL, UNIT_VARIANT_NO_ELEMENT].as_slice(),
             "KK-ERRATUM-PARAMETRIC",
         ),
     ] {
-        let inputs = unit_text(c_attributes, &[sentence]);
+        let inputs = unit_text(c_attributes, sentences);
         let parsed = parse_definition(&inputs.0).unwrap();
         let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
         let sentences = read_sentences(&parsed, &inputs.2, &loaded);
@@ -6064,6 +6079,262 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
             }
         }
     }
+}
+
+/// A symbol `y` of `S` with no sentence of its value, declared `anywhere{}()`, which takes it out
+/// of kk:t400-ctor-functional's reader's test ([ruling.kore] (3)): nothing gives it an element.
+const UNIT_NO_ELEMENT_SYMBOL: &str = r"symbol Lbly{}() : SortS{} [anywhere{}()]";
+
+/// kk:t100-ctor-unit [ruling.kore] (4)(a)'s form at `c` and `d = y` under `axiom{R}`, `R` unused.
+const UNIT_VARIANT_NO_ELEMENT: &str =
+    r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lbly{}())) []";
+
+/// kk:t100-ctor-unit [ruling.kore] (4)(a)'s form at `c` and `d = x` under `axiom{R}`, `R` unused.
+const UNIT_VARIANT_APART_X: &str =
+    r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []";
+
+/// kk:t100-ctor-unit [ruling.kore] (4)(b)'s form at `c` under `axiom{R}`, `R` unused.
+const UNIT_VARIANT_ONE_WAY: &str = r"axiom{R} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}), \and{SortS{}} (X1:SortS{}, Y1:SortS{}))) []";
+
+const PARAMETRIC_VARIANT: &str = "kk:t833-erratum-parametric-variant";
+
+/// `inputs`' text has no model by kk:t833-erratum-parametric-variant (5) alone, with `ingredient`
+/// beside it: [`read_sentences`] decides the unit law false naming t833 ([`UndecidedForm::UnitLaw`])
+/// and finds nothing undecided, and the run answers `nomodel` of t833 (and the ingredient) in both
+/// modes, recording no reading.
+fn answers_variant_no_model(
+    context: &str,
+    inputs: &(String, String, String),
+    ingredient: Option<&str>,
+) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == PARAMETRIC_VARIANT
+                && found.ingredient == ingredient),
+        "{context}: {sentences:?}"
+    );
+    assert!(sentences.undecided.is_empty(), "{context}: {sentences:?}");
+    let expected: BTreeSet<String> = std::iter::once(PARAMETRIC_VARIANT)
+        .chain(ingredient)
+        .map(str::to_owned)
+        .collect();
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{context} {mode:?}"), &record.answer),
+            expected,
+            "{context} {mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{context} {mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// `inputs`' text holds a parametric variant kk:t833-erratum-parametric-variant gives no no model
+/// at: nothing decides it false, and no answer is a value, in either mode.
+fn refuses_variant(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    if let Ok(loaded) = BackendDefinition::internalize(&parsed, &inputs.2) {
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        assert!(
+            sentences
+                .undecided
+                .iter()
+                .any(|found| found.form == UndecidedForm::UnitLawUnread),
+            "{context}: {sentences:?}"
+        );
+    }
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(inputs, mode).answer {
+            DirectAnswer::Unsupported { .. } | DirectAnswer::Refused { .. } => {}
+            other => panic!("{context}, {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// A sentence of kk:t100-ctor-unit [ruling.kore] (4)(a)'s form under `axiom{R}`, `R` unused, is
+/// no erratum and states its fact, `c` apart from `d` (kk:t833-erratum-parametric-variant (2),
+/// (3)); beside the unit law it leaves the text no model where an application of `d` has an
+/// element `y`, `c(y, e1)` being `{y}` for an element `e1` of `e()` ((5)). Each answers `nomodel`
+/// of t833 in both modes: `d = x`, whose one-value sentence is written, in either order of the
+/// conjuncts; `d = e` and `d = c`, whose elements the law gives (every `a` is in `c(a, e())`); and
+/// `d = y`, a symbol with no attribute and no sentence of its value, whose element is
+/// kk:t400-ctor-functional's existence alone, named beside t833. (4)(b)'s form under `axiom{R}`
+/// states `c` one way, and leaves the text no model where `S` has an element `y` outside `e()`
+/// ((5)): `x`, written one value and apart from `e`, answers t833; `y`, written apart from `e`
+/// with its element t400's alone, t833 and t400. Without the variant the text is
+/// `unit_text`'s, which has its finals (`c` neither one way nor apart from anything). The cause:
+/// at `d = y` declared `anywhere{}()`, which t400's test leaves out, nothing gives `y` an element,
+/// t833 states no no model, and the text is refused ([`refuses_variant`]).
+#[test]
+fn a_parametric_unit_variant_with_an_element_leaves_no_model() {
+    for (context, extra, ingredient) in [
+        ("d = x", vec![UNIT_VARIANT_APART_X], None),
+        (
+            "d = x, exchanged",
+            vec![
+                r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblx{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) []",
+            ],
+            None,
+        ),
+        (
+            "d = e",
+            vec![
+                r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) []",
+            ],
+            None,
+        ),
+        (
+            "d = c",
+            vec![
+                r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{}))) []",
+            ],
+            None,
+        ),
+        (
+            "d = y, t400",
+            vec![
+                r"symbol Lbly{}() : SortS{} []",
+                r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lbly{}())) []",
+            ],
+            Some("kk:t400-ctor-functional"),
+        ),
+    ] {
+        answers_variant_no_model(context, &unit_text(UNIT_ATTRIBUTE, &extra), ingredient);
+    }
+    answers_variant_no_model(
+        "(4)(b), x apart from e",
+        &unit_text(UNIT_ATTRIBUTE, &[UNIT_VARIANT_ONE_WAY]),
+        None,
+    );
+    answers_variant_no_model(
+        "(4)(b), y apart from e, t400",
+        &unit_text_of(
+            UNIT_ATTRIBUTE,
+            false,
+            &[
+                r"symbol Lbly{}() : SortS{} []",
+                r"axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbly{}())) []",
+                UNIT_VARIANT_ONE_WAY,
+            ],
+        ),
+        Some("kk:t400-ctor-functional"),
+    );
+    refuses_variant(
+        "d = y, anywhere",
+        &unit_text(
+            UNIT_ATTRIBUTE,
+            &[UNIT_NO_ELEMENT_SYMBOL, UNIT_VARIANT_NO_ELEMENT],
+        ),
+    );
+    let (definition, start, module) = unit_text(UNIT_ATTRIBUTE, &[]);
+    match direct_record(
+        &definition,
+        &module,
+        &start,
+        BUDGET,
+        ReadingModeArg::Default,
+    )
+    .unwrap()
+    .answer
+    {
+        DirectAnswer::Finals(_) => {}
+        other => panic!("without the variant: {other:?}"),
+    }
+}
+
+/// A parametric variant kk:t833-erratum-parametric-variant gives no no model at, or that krust
+/// does not read as t833 rules it, is refused in both modes, never answered a value; each differs
+/// from the decided `d = x` variant ([`a_parametric_unit_variant_with_an_element_leaves_no_model`])
+/// only in the cause:
+///
+/// - `d` an alias of `x`: t833 (6) reads the sentence with the alias expanded, and krust does not
+///   expand it here, so the sentence as written is not read;
+/// - the other operand `\exists Z:R. x()`, which uses `R`: no instance-by-instance copy of a
+///   sentence with an empty list, which (5) does not rule;
+/// - (4)(b)'s variant where nothing gives `S` an element outside `e()` (`x` not written apart
+///   from `e`): the variant and the law alone may hold, and (5) states no no model there; with
+///   `x` written apart from `e` it is decided (the test above).
+#[test]
+fn a_parametric_unit_variant_with_no_ruled_no_model_is_refused() {
+    for (context, inputs) in [
+        (
+            "alias",
+            unit_text(
+                UNIT_ATTRIBUTE,
+                &[
+                    r"alias Lbly{}() : SortS{} where Lbly{}() := Lblx{}() []",
+                    UNIT_VARIANT_NO_ELEMENT,
+                ],
+            ),
+        ),
+        (
+            "sort variable",
+            unit_text(
+                UNIT_ATTRIBUTE,
+                &[
+                    r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), \exists{SortS{}} (Z:R, Lblx{}()))) []",
+                ],
+            ),
+        ),
+        (
+            "(4)(b), no element outside e",
+            unit_text_of(UNIT_ATTRIBUTE, false, &[UNIT_VARIANT_ONE_WAY]),
+        ),
+    ] {
+        refuses_variant(context, &inputs);
+    }
+}
+
+/// c4225: c106's text, whose unit law meets the written facts by t100 (3)'s steps, with (4)(a)'s
+/// variant under `axiom{R}` at `d = x`, which leaves the text no model by t833 (5)'s steps. Each
+/// no model stands without the other, so the answer's set is their union, `{kk:t100-ctor-unit,
+/// kk:t833-erratum-parametric-variant}` (end.toml), in both modes, recording no reading. The
+/// cause: c106, the text without the variant, names t100 alone ([`answers_unit_law_no_model`]).
+#[test]
+fn a_parametric_unit_variant_joins_the_unit_laws_own_no_model() {
+    let inputs = control("c4225-errparam2-t833-mixed-union");
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert_eq!(
+        sentences.no_model_entries(),
+        BTreeSet::from(["kk:t100-ctor-unit", PARAMETRIC_VARIANT]),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            BTreeSet::from([
+                "kk:t100-ctor-unit".to_owned(),
+                PARAMETRIC_VARIANT.to_owned()
+            ]),
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
 }
 
 /// The unit-law form not decided is found only outside the fragments where the theory has a
@@ -6169,8 +6440,8 @@ fn second_unit_law(meeting: &str) -> Vec<String> {
 
 /// UNITCONTRA-2 (KCore 2026-12-04, fix B): outside the fragments, every unit law needs a meeting
 /// of its own, or the text is refused. `c`'s law beside its equation `c(X0, X1) = X1` (`c(x, e())`
-/// is `e` by it and `x` by the law) or beside t100's (a) under `axiom{R}` meets no fact the check
-/// reads, and the text has no model or rests on an open point. A second law `d` at another sort
+/// is `e` by it and `x` by the law) meets no fact the check reads, and the text has no model or
+/// rests on an open point. A second law `d` at another sort
 /// whose own meeting leaves the theory no model, resting on `constructors-for-sort`, on
 /// `one-value` or on no reading, says nothing of `c`'s: its no model names `d`'s entries
 /// without `c`'s, an answer about the theory without `c`'s law. So the whole text finds
@@ -6179,12 +6450,15 @@ fn second_unit_law(meeting: &str) -> Vec<String> {
 /// `d`'s meeting as the theory's: kore-exec answered `c(x, e())`'s finals (the whole text found
 /// nothing), and the direct route answered `nomodel` (a reading the run takes, or none) or a
 /// strict stop at `constructor-attribute-meaning`. Without `d` the text is refused as before.
+/// Moved: the rows beside t100's (a) under `axiom{R}` are now
+/// [`a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting`] (cause:
+/// T833READ; KCore merge rule 2026-12-04): the t833 reader decides that variant false, which is
+/// `c`'s own meeting, so only the equation rows still have none.
 #[test]
 fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
-    for (context, c_attributes, sentence) in [
-        ("equation", "function{}(), unit{}(Lble{}())", UNIT_EQUATION),
-        ("sort parameter", UNIT_ATTRIBUTE, UNIT_PARAMETRIC),
-    ] {
+    for (context, c_attributes, sentence) in
+        [("equation", "function{}(), unit{}(Lble{}())", UNIT_EQUATION)]
+    {
         for meeting in [
             None,
             Some("constructor"),
@@ -6235,6 +6509,96 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
                     record.readings
                 );
             }
+        }
+    }
+}
+
+/// Moved: the "sort parameter" rows of
+/// [`a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting`] (cause:
+/// T833READ; KCore merge rule 2026-12-04: a variant the reader decides counts as its own law's
+/// meeting). t100's (a) at `c` under `axiom{R}` states `c` apart from `x`
+/// (kk:t833-erratum-parametric-variant (2), (3)), and beside `c`'s unit law it leaves the text
+/// no model, `c(x, e1)` being `{x}` for an element `e1` of `e()` ((5)). That is `c`'s own
+/// meeting and rests on no reading, so `unit-law-unread` at `c` is no longer the answer: the
+/// whole text decides the variant false naming t833, finds nothing undecided, and every row
+/// answers `nomodel`, never a value. Per `d`'s meeting:
+/// - none: `nomodel{t833}` in both modes, recording no reading;
+/// - "written" (`d`'s meeting rests on no reading): the whole text decides `d`'s law false too
+///   and both modes answer the union `nomodel{t100, t833}`, recording no reading;
+/// - "constructor" and "one-value" (`d`'s meeting needs kk:t396's `constructors-for-sort` or
+///   kk:t400's `one-value`): the whole text decides `c`'s variant alone, and Strict answers
+///   `nomodel{t833}` with no reading. Default answers `nomodel{t833}` with no reading at
+///   "constructor", as K2/K3 give (its cause shows the request's own refusal at `c`, not `d`'s
+///   meeting ranked below, so it may agree with K2/K3 by accident), but at "one-value" today
+///   answers `nomodel{t100, t833}` recording `kk:t400-ctor-functional#one-value`, where KCore
+///   K2/K3 (the top rank is the minimal reading sets; reading-free outranks) gives
+///   `nomodel{t833}` with no reading: UNITCONTRA-4 moves this row.
+#[test]
+fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting() {
+    const T100: &str = "kk:t100-ctor-unit";
+    const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
+    // (d's meeting, d's law decided false, Default's (ids beside t833, readings), Strict's ids
+    // beside t833; Strict records no reading).
+    type Row = (
+        Option<&'static str>,
+        bool,
+        (&'static [&'static str], &'static [&'static str]),
+        &'static [&'static str],
+    );
+    let rows: [Row; 4] = [
+        (None, false, (&[], &[]), &[]),
+        (Some("constructor"), false, (&[], &[]), &[]),
+        // UNITCONTRA-4 moves this row's Default to (&[], &[]).
+        (Some("one-value"), false, (&[T100], &[ONE_VALUE]), &[]),
+        (Some("written"), true, (&[T100], &[]), &[T100]),
+    ];
+    for (meeting, d_decided, default, strict) in rows {
+        let context = format!("d's meeting {meeting:?}");
+        let mut extra = vec![UNIT_PARAMETRIC.to_owned()];
+        extra.extend(meeting.map(second_unit_law).unwrap_or_default());
+        let extra = extra.iter().map(String::as_str).collect::<Vec<_>>();
+        let inputs = unit_text(UNIT_ATTRIBUTE, &extra);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(sentences.undecided.is_empty(), "{context}: {sentences:?}");
+        let mut expected_false = vec![(
+            UndecidedForm::UnitLaw,
+            PARAMETRIC_VARIANT,
+            "an axiom whose sort parameters its pattern does not use states Lblc apart from \
+             Lblx, beside the unit law of Lblc with Lble",
+        )];
+        if d_decided {
+            expected_false.push((
+                UndecidedForm::UnitLaw,
+                T100,
+                "the unit law of Lbld with Lble2",
+            ));
+        }
+        assert_eq!(
+            sentences
+                .decided_false
+                .iter()
+                .map(|found| (found.form, found.entry, found.sentence.as_str()))
+                .collect::<Vec<_>>(),
+            expected_false,
+            "{context}: {sentences:?}"
+        );
+        for (mode, (ids, readings)) in [
+            (ReadingModeArg::Default, default),
+            (ReadingModeArg::Strict, (strict, &[][..])),
+        ] {
+            let record = record(&inputs, mode);
+            let expected: BTreeSet<String> = std::iter::once(PARAMETRIC_VARIANT)
+                .chain(ids.iter().copied())
+                .map(str::to_owned)
+                .collect();
+            assert_eq!(
+                no_model_entries(&format!("{context}, {mode:?}"), &record.answer),
+                expected,
+                "{context}, {mode:?}"
+            );
+            assert_eq!(record.readings, readings, "{context}, {mode:?}");
         }
     }
 }

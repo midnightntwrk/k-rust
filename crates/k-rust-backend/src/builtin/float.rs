@@ -65,7 +65,10 @@ enum Operand<'a> {
 /// maximum of finite floats by their real values, and by kk:t814-float-max-min-zero (7) and
 /// kk:t821-float-max-min-formats (7); no entry of the catalogue states a value there, and the
 /// `smt-hook`s `fp.min` and `fp.max` state none (t523 (4); kk:t140-float-ieee-references (6)),
-/// so IEEE 754's value is no text's. No decided row reads either. The hooks are described
+/// so IEEE 754's value is no text's. A NaN at one format is
+/// kk:t846-float-max-min-special-operands's row float-max-min-nan-operand, read by the caller
+/// ([`max_min_nan_operand`]); no decided row krust reads yet reads the rest (t846's
+/// infinite-operand row is still to read). The hooks are described
 /// (domains.md:1590-1591), so this is a silence of their sentences, not kk:t468-rand-uuid-results's
 /// point (which is that of a hook described nowhere): withheld, nothing read or recorded
 /// ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04), at one format and at two alike,
@@ -247,14 +250,36 @@ fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
             if !at_a_nan || !read_int(degree).is_some_and(|degree| degree.is_positive()) {
                 return Ok(None);
             }
-            let point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
-            let reading = chosen_reading(point, false);
-            Ok(
-                (reading == Some(crate::open_point::NAN_PROPAGATES)).then(|| SomeNan {
-                    point,
-                    readings: vec![(point, reading)],
-                }),
-            )
+            Ok(nan_propagates(OpenPoint::FLOAT_ROOT_NAN_OPERAND))
+        }
+        // kk:t846-float-max-min-special-operands's nan-operand, at one format only, as
+        // [`max_min_nan_operand`] guards the evaluator.
+        ("FLOAT.min" | "FLOAT.max", [_, _]) => Ok(if max_min_nan_operand(hook, arguments)? {
+            nan_propagates(OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND)
+        } else {
+            None
+        }),
+        // kk:t847-float-round-special-operands's nan-operand, a NaN of the target format, at
+        // positive fields of a format with no field of 1, as [`round`] guards it.
+        ("FLOAT.round", [operand, precision, exponent_bits]) => {
+            let FormatArguments::Format(format) = read_format(precision, exponent_bits) else {
+                return Ok(None);
+            };
+            let at_a_nan = read_float(hook, operand)?.is_some_and(|operand| nan_operand(&operand));
+            Ok(if at_a_nan && !format.has_a_field_of_one() {
+                nan_propagates(OpenPoint::FLOAT_ROUND_NAN_OPERAND)
+            } else {
+                None
+            })
+        }
+        // kk:t848-float-log-tan-asin-acos-special-operands's nan-operand, at a NaN of binary64
+        // only, as [`undescribed_unary`] guards it.
+        (_, [operand]) if LOG_TAN_ASIN_ACOS.contains(&hook) => {
+            Ok(if binary64_nan(read_float(hook, operand)?.as_ref()) {
+                nan_propagates(OpenPoint::FLOAT_TRANSCENDENTAL_NAN_OPERAND)
+            } else {
+                None
+            })
         }
         ("FLOAT.rem", [_, _]) => {
             let Some((left, right)) = read_operands(hook, arguments)? else {
@@ -281,6 +306,54 @@ fn some_nan(term: &Term) -> HookResult<Option<SomeNan>> {
         }
         _ => Ok(None),
     }
+}
+
+/// The [`SomeNan`] at a nan-operand `point` whose reading `nan-propagates` states "a NaN of
+/// ... Which NaN datum is not said" (rows float-root-nan-operand, float-max-min-nan-operand,
+/// float-round-nan-operand, float-transcendental-nan-operand), where the point's choice takes
+/// it; `None` under another reading.
+fn nan_propagates(point: OpenPoint) -> Option<SomeNan> {
+    let reading = crate::open_point::chosen_reading(point, false);
+    (reading == Some(crate::open_point::NAN_PROPAGATES)).then(|| SomeNan {
+        point,
+        readings: vec![(point, reading)],
+    })
+}
+
+/// Whether `operand`, as read, is a NaN of binary64: the one format
+/// kk:t848-float-log-tan-asin-acos-special-operands rules.
+fn binary64_nan(operand: Option<&Operand<'_>>) -> bool {
+    matches!(operand, Some(Operand::Computed(value @ KFloat::Binary64(_))) if value.is_nan())
+}
+
+/// Whether `maxFloat` or `minFloat` (`hook`) over `arguments` is at
+/// kk:t846-float-max-min-special-operands's point nan-operand: two operands of one format the
+/// evaluator reads, one at least a NaN. At two formats a NaN stays kk:t821-float-max-min-formats
+/// (7)'s silence, which no row reads.
+fn max_min_nan_operand(hook: &str, arguments: &[Term]) -> HookResult<bool> {
+    let Some((left, right)) = read_operands(hook, arguments)? else {
+        return Ok(false);
+    };
+    Ok(left.format() == right.format() && (nan_operand(&left) || nan_operand(&right)))
+}
+
+/// `hook` at a NaN operand `at`, the point `point` of a nan-operand row (float-root-nan-operand,
+/// float-max-min-nan-operand, float-round-nan-operand, float-transcendental-nan-operand), read
+/// as `super::at_open_point` says. `nan-propagates`, each row's decided default, states a NaN
+/// of the format the row names and names no datum: the application stays, a NaN
+/// ([`some_nan`]), defined; `nan-no-value` gives none; another reading (t846's
+/// `number-operand`) is none krust computes. A default-mode run records the reading, a strict
+/// run stops, work in no scope withholds.
+fn nan_operand_row(point: OpenPoint, at: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::{NAN_NO_VALUE, NAN_PROPAGATES};
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || match reading? {
+        NAN_PROPAGATES => Some(super::Stated::Unnamed),
+        NAN_NO_VALUE => Some(super::Stated::Answer(BuiltinResult::Bottom(
+            super::Undefinedness::Stated,
+        ))),
+        _ => None,
+    })
 }
 
 /// The [`SomeNan`] `hook` over `arguments` is, if any, a hook of [`NAN_OPERAND_HOOKS`] or
@@ -920,6 +993,14 @@ pub(crate) fn evident_format(
                 };
                 described.then(|| format(radicand)).flatten()
             }
+            // At a NaN of binary64 row float-transcendental-nan-operand's readings state a NaN of
+            // binary64 (nan-propagates) or no value (kk:t848 (3)).
+            (hook, [operand]) if LOG_TAN_ASIN_ACOS.contains(&hook) => {
+                let read = read_float(hook, operand).ok().flatten();
+                binary64_nan(read.as_ref())
+                    .then(|| format(operand))
+                    .flatten()
+            }
             ("FLOAT.rem", [left, right]) => same(left, right),
             (hook, [left, right]) if BinaryOperation::of(hook).is_some() => same(left, right),
             _ => None,
@@ -972,7 +1053,10 @@ pub(crate) fn float2int_tie(arguments: &[Term]) -> bool {
 /// IEEE `rootn` value is k-rust's pick: a degree of 0 or below, an even root of a negative value
 /// (no real root; the hook is declared partial, as the block declares every function with a
 /// restricted real domain), and an even root of `-0.0`, where `rootn` gives `+0.0` and IEEE
-/// 754's squareRoot, which `sqrtFloat`'s rule ties to the degree 2, gives `-0.0`.
+/// 754's squareRoot, which `sqrtFloat`'s rule ties to the degree 2, gives `-0.0`. Of these only
+/// the last still reaches the class (the others are silences, withheld, `root`); there the value
+/// is row float-root-zero-sign's, `-0.0` under its default, and since every model gives a zero
+/// (kk:t819-float-root-off-domain (5)) a seed's other value is the other zero ([`sampled_root`]).
 pub(crate) fn root_outside_domain(arguments: &[Term]) -> bool {
     let [radicand, degree] = arguments else {
         return false;
@@ -1120,8 +1204,8 @@ impl KFloat {
     /// `rootFloat(x, n)`, "the Nth integer root": IEEE 754 `rootn(x, n)` rounded to nearest in
     /// `x`'s format ([`root`](mod@root)). Its special cases (`n = 0`, a NaN, a zero, an infinity, a negative
     /// `x` with an even `n`) are IEEE's; degree 1 is `x`, degree -1 the IEEE division `1/x`,
-    /// degree 2 IEEE `squareRoot` (the even root of -0 being +0, so `sqrtFloat(-0.0)`, the K rule
-    /// `rootFloat(F, 2)`, is +0), and every other degree is rounded exactly.
+    /// degree 2 IEEE `squareRoot`, and every other degree is rounded exactly. The hook does not
+    /// read this at a zero: which zero is row float-root-zero-sign's question ([`root`](mod@root)).
     fn root(self, degree: &BigInt) -> Self {
         match self {
             Self::Binary32(value) => {
@@ -1336,6 +1420,12 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         // the declaration's reading at every silence (`root`).
         "FLOAT.root" => root(hook, arguments),
         "FLOAT.min" | "FLOAT.max" => match max_min_unruled(hook, arguments)? {
+            // A NaN at one format: kk:t846-float-max-min-special-operands's nan-operand
+            // ([`nan_operand_row`]), read at the NaN `max_min_unruled` names first. Moved: a
+            // silence, withheld (cause: FLOATROWS-5, t846's decided row).
+            Some(at) if max_min_nan_operand(hook, arguments)? => {
+                nan_operand_row(OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND, at)
+            }
             Some(_) => Ok(super::withheld_at_a_silence(
                 "maxFloat or minFloat with a NaN or an infinite operand, at which no sentence \
                  states a value (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7), \
@@ -1902,27 +1992,27 @@ fn point_value<V: Datum>(point: OpenPoint, reading: &str, left: &V, right: &V) -
     })
 }
 
-/// `rootFloat(F, N)` ([`KFloat::root`]). Under a `choice_sampling` seed, outside the domain
-/// the description covers ([`root_outside_domain`]) the value is the one the seed chooses (class
-/// `outside-domain`): k-rust's, or another value of the format, `+0.0` for k-rust's NaN and NaN
-/// otherwise.
+/// `rootFloat(F, N)` at a negative zero `F` and N >= 1, the one caller's case, under row
+/// float-root-zero-sign's `operand-sign`: `F` itself. Under a `choice_sampling` seed, outside the
+/// domain the description covers ([`root_outside_domain`]: an even N) the value is the one the
+/// seed chooses (class `outside-domain`): that zero, or the other zero of the format. Every model
+/// gives a zero there (kk:t819-float-root-off-domain (5)); the seed's other value is the seed's
+/// alternative, never Default's. Moved: the seed's own value was IEEE `rootn`'s positive zero
+/// (cause: FLOATROOT) and its other the format's NaN token, which no reading gives at a zero
+/// (cause: FLOATROWS-5 item 0).
 fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
-    let root = value.root(degree);
     let Some(seed) = choice_sampling::seed() else {
-        return root;
+        return value;
     };
     if root_described(value.as_f64(), degree) {
-        return root;
+        return value;
     }
     choice_sampling::taken(super::ChosenClass::OutsideDomain);
     if !choice_sampling::bit(seed) {
-        return root;
+        return value;
     }
-    if root.is_nan() {
-        root.positive_zero()
-    } else {
-        root.nan()
-    }
+    debug_assert!(value.as_f64() == 0.0, "a root of a zero is a zero");
+    value.neg()
 }
 
 /// Whether `root`, a nonzero finite float, raised to the positive `degree` is exactly `radicand`
@@ -1969,21 +2059,10 @@ const ROOT_OF_A_NEGATIVE: &str = "an even root of a negative value, which no rea
      (kk:t819-float-root-off-domain (4), kk:t844-float-root-special-operands (6))";
 
 /// `rootFloat` at a NaN `operand` and N >= 1: kk:t844-float-root-special-operands's point
-/// nan-operand, row float-root-nan-operand, read as `super::at_open_point` says.
-/// `nan-propagates`, the registry's default, states a NaN of the operand's format and names no
-/// datum: the application stays, a NaN ([`some_nan`]), defined; `nan-no-value` gives none. A
-/// default-mode run records the reading, a strict run stops, work in no scope withholds.
+/// nan-operand, row float-root-nan-operand ([`nan_operand_row`]): `nan-propagates`, the
+/// registry's default, a NaN of the operand's format.
 fn root_at_a_nan(operand: &Term) -> HookResult<BuiltinResult> {
-    use crate::open_point::{NAN_NO_VALUE, NAN_PROPAGATES};
-    let point = OpenPoint::FLOAT_ROOT_NAN_OPERAND;
-    let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_point(point, &[reading], operand, || match reading? {
-        NAN_PROPAGATES => Some(super::Stated::Unnamed),
-        NAN_NO_VALUE => Some(super::Stated::Answer(BuiltinResult::Bottom(
-            super::Undefinedness::Stated,
-        ))),
-        _ => None,
-    })
+    nan_operand_row(OpenPoint::FLOAT_ROOT_NAN_OPERAND, operand)
 }
 
 /// `rootFloat` at an infinite `operand` (written `itself`) and N >= 1, `-Infinity` only at an
@@ -2106,21 +2185,43 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             _ => None,
         });
     }
-    // A zero at N >= 1 (t819 (5), row float-root-zero-sign). The other zero's root is compared
-    // by the description's values, not by a model's pick: one datum at both zeros only where the
-    // description states the root at each and the two agree. Where it leaves either open (an
-    // even root of -0.0) models give the two zeros unrelated values, so `rootFloat(0.0, 2)` (+0.0, and -0.0's even root left open)
-    // reads the point. A seed chooses only the written zero's value there, never whether the
-    // point is read.
-    let described = root_described(value.as_f64(), &degree);
-    at_zero_operand_signs(
-        &[(value, &arguments[0])],
-        sampled_root(value, &degree),
-        |operands| {
-            (described && root_described(operands[0].as_f64(), &degree))
-                .then(|| operands[0].root(&degree))
-        },
-    )
+    // A zero at N >= 1 (t819 (5)). The root of 0 is 0, so the one question is which zero, row
+    // float-root-zero-sign's: `operand-sign`, the default, gives the operand itself;
+    // `exact-value-sign` the positive zero. At the positive zero both give it, and the row is not
+    // read: the result rests only on which zero a zero token names (float-zero-literal-sign),
+    // since the other zero's root is the row's question, no one datum every model gives.
+    if !value.sign_negative() {
+        return at_zero_operand_signs(&[(value, &arguments[0])], value, |operands| {
+            (!operands[0].sign_negative()).then_some(operands[0])
+        });
+    }
+    // At the negative zero the readings part, so the row is read, at every N >= 1. Under
+    // `operand-sign` the result is the operand, so it rests on which zero a zero token names as
+    // well (the other zero's root is the positive zero under every reading): that point is read
+    // with this one, and its `rest` names no zero, as at `--Float` of a zero.
+    use crate::open_point::{OPERAND_SIGN, WRITTEN_SIGN};
+    let point = OpenPoint::FLOAT_ROOT_ZERO_SIGN;
+    let reading = crate::open_point::chosen_reading(point, false);
+    let sign_point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+    let sign = (zero_token(&arguments[0]) && reading == Some(OPERAND_SIGN))
+        .then(|| crate::open_point::chosen_reading(sign_point, false));
+    let mut readings = vec![(point, reading)];
+    readings.extend(sign.map(|sign| (sign_point, sign)));
+    // A seed's choice is made before the point is answered, as every sampled value is.
+    let sampled = sampled_root(value, &degree);
+    super::at_open_points(point, &readings, &arguments[0], || {
+        if let Some(sign) = sign
+            && sign? != WRITTEN_SIGN
+        {
+            return Some(super::Stated::Nothing);
+        }
+        match reading? {
+            OPERAND_SIGN => Some(super::Stated::Answer(BuiltinResult::Value(datum_term(
+                &sampled,
+            )))),
+            _ => None,
+        }
+    })
 }
 
 /// `roundFloat`, `Int2Float`, `maxValueFloat` or `minValueFloat` at the format arguments
@@ -2176,13 +2277,15 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(format) = format else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // At a NaN, "Round a floating-point number to a specified precision and exponent range"
-    // (domains.md:1579-1580) has no referent: a NaN is no number (1541), and the next sentence
-    // speaks of a result's format where there is a result. kk:t142-float-inexact-rounding rules
-    // numbers, kk:t143-float-special-operands's round-zero a zero; no decided row reads roundFloat
-    // at a NaN. A silence of a described hook, withheld, nothing read or recorded (KCore's ruling
-    // 2026-12-04), at every positive-field target, one of a field of 1 included: no value is
-    // computed, so no format is read.
+    // At a NaN and positive fields: kk:t847-float-round-special-operands's point nan-operand,
+    // row float-round-nan-operand ([`nan_operand_row`]), whose default `nan-propagates` states a
+    // NaN of the target format, which datum not named. Moved: a silence, withheld (cause:
+    // FLOATROWS-5, t847's decided row). At a target with a field of 1 whether the format has a
+    // NaN datum at all is kk:t141-float-thin-formats's question, which krust does not read:
+    // withheld as before, nothing read or recorded.
+    if nan_operand(&value) && !format.has_a_field_of_one() {
+        return nan_operand_row(OpenPoint::FLOAT_ROUND_NAN_OPERAND, &arguments[0]);
+    }
     if nan_operand(&value) {
         return Ok(super::withheld_at_a_silence(
             "roundFloat of a NaN, at which no sentence states a value \
@@ -3353,7 +3456,9 @@ fn declaration_reading_at_two_formats(
 /// a rounding row where the value is its point ([`irrational_value`]); `NotImplemented`
 /// everywhere else, where no entry rules the operand, and at an arity other than 1.
 ///
-/// A NaN operand, at all nine, is a silence of their sentences: a NaN is no number
+/// A NaN of binary64 at `logFloat`, `tanFloat`, `asinFloat` and `acosFloat` is
+/// kk:t848-float-log-tan-asin-acos-special-operands's point nan-operand ([`nan_operand_row`]).
+/// Every other NaN operand, at all nine, is a silence of their sentences: a NaN is no number
 /// (domains.md:1541), so "the exponential", "the logarithm" and the rest name nothing there, and
 /// no decided row reads it (kk:t725-float-exp-sin-cos-atan (5), kk:t531-float-log-tan-asin-acos
 /// (6), kk:t824-float-log-tan-asin-acos-operands (9)); `exponentFloat`'s sentence retrieves an
@@ -3406,6 +3511,14 @@ fn undescribed_unary(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult
         && zero_body(body)
     {
         return one_at_a_zero_of_a_thin_format(hook, operand, format);
+    }
+    // logFloat, tanFloat, asinFloat and acosFloat at a NaN of binary64:
+    // kk:t848-float-log-tan-asin-acos-special-operands's point nan-operand, row
+    // float-transcendental-nan-operand ([`nan_operand_row`]), a NaN of binary64 under its
+    // default `nan-propagates`. Moved: a silence, withheld (cause: FLOATROWS-5, t848's decided
+    // row). A NaN of another format, and the other five hooks at a NaN, stay silences.
+    if LOG_TAN_ASIN_ACOS.contains(&hook) && binary64_nan(Some(&value)) {
+        return nan_operand_row(OpenPoint::FLOAT_TRANSCENDENTAL_NAN_OPERAND, operand);
     }
     if nan_operand(&value) {
         return Ok(super::withheld_at_a_silence(format!(
@@ -10616,8 +10729,16 @@ mod tests {
         // Outside the domain: another value of the format. (Moved: `rootFloat(-4.0, 2)` gave a
         // NaN, another value under the seed; kk:t819-float-root-off-domain (4) states none, so it
         // is the declaration reading now, `root`, and no class.)
+        // Moved: own was IEEE `rootn`'s positive zero (cause: FLOATROOT) and other the NaN token
+        // (cause: FLOATROWS-5 item 0); Default's value is row float-root-zero-sign's
+        // `operand-sign`, -0.0, and the seed's other the other zero, since every model gives a
+        // zero there (kk:t819-float-root-off-domain (5)).
         let (own, other) = floats("FLOAT.root", &[float("-0.0"), int(2)]);
-        assert!(own.as_f64() == 0.0 && other.is_nan());
+        assert!(
+            own.as_f64() == 0.0 && other.as_f64() == 0.0,
+            "{own:?} {other:?}"
+        );
+        assert!(own.as_f64().is_sign_negative() && !other.as_f64().is_sign_negative());
         // A seed chooses no value of `rootFloat(0.0, 2)`, +0.0 by the description, and does not
         // move whether its zero token's sign is read: -0.0's even root is left open whatever
         // the seed, so every run reads float-zero-literal-sign there.
@@ -11002,9 +11123,12 @@ mod tests {
     ///   class float-destination, k-rust's binary64 operand in an execution.)
     /// - A NaN or an infinite operand, two included, which t523 (5) and t821 (7) leave unruled:
     ///   a silence of the described hooks, withheld ([`max_min_unruled`],
-    ///   `super::withheld_at_a_silence`), at one format as at two. The contrast for the cause: one
-    ///   format is withheld the same way at a NaN (`maxFloat(1.0f, NaNf)`), so the NaN, not the
-    ///   second format, is what withholds.
+    ///   `super::withheld_at_a_silence`), at two formats, and at one at an infinity. The contrast
+    ///   for the cause: one format is withheld the same way at an infinity
+    ///   (`maxFloat(Infinity, 1.0)`), so the infinity, not the second format, is what withholds.
+    ///   Moved: a NaN at one format (`maxFloat(1.0f, NaNf)`, `minFloat(NaN, 1.0)`) was withheld
+    ///   too; it reads kk:t846-float-max-min-special-operands's row float-max-min-nan-operand now
+    ///   (cause: FLOATROWS-5), while a NaN at two formats stays t821 (7)'s silence.
     #[test]
     fn min_and_max_over_two_formats_give_the_selected_operand_and_leave_the_rest_unevaluated() {
         let result = |hook: &str, left: &str, right: &str| {
@@ -11083,8 +11207,6 @@ mod tests {
             ("FLOAT.max", "NaNf", "1.0"),
             ("FLOAT.min", "1.0f", "NaN"),
             ("FLOAT.max", "NaNf", "NaN"),
-            ("FLOAT.max", "1.0f", "NaNf"),
-            ("FLOAT.min", "NaN", "1.0"),
             ("FLOAT.max", "Infinityf", "1.0"),
             ("FLOAT.min", "1.0f", "-Infinity"),
             ("FLOAT.max", "Infinityf", "Infinity"),
@@ -11099,7 +11221,9 @@ mod tests {
         }
     }
 
-    /// A silence of a described hook (`maxFloat(NaN, 1.0)`, kk:t523-float-max-min (5)) asks no
+    /// A silence of a described hook (`maxFloat(NaNf, 1.0)`, a NaN at two formats,
+    /// kk:t821-float-max-min-formats (7); moved from `maxFloat(NaN, 1.0)`, which reads t846's
+    /// row now, FLOATROWS-5) asks no
     /// existence basis of the declaration and reads no row (`super::withheld_at_a_silence`;
     /// KCore's ruling 2026-12-04): where the one value rests on `functional{}()` alone a strict
     /// run does not stop, kk:t397-functional-attribute-alone unread, and the definedness is
@@ -11111,7 +11235,7 @@ mod tests {
     fn a_silence_asks_no_existence_basis() {
         use crate::builtin::{Application, Totality};
         use crate::open_point::{ReadingMode, ReadingScope};
-        let arguments = [float("NaN"), float("1.0")];
+        let arguments = [float("NaNf"), float("1.0")];
         let run = |total: Totality| {
             let scope = ReadingScope::enter(ReadingMode::Strict);
             let result = {
@@ -11448,6 +11572,175 @@ mod tests {
                 "rootFloat({radicand}, {n})"
             );
         }
+    }
+
+    /// kk:t819-float-root-off-domain (5), row float-root-zero-sign, decided `operand-sign`: the
+    /// root of a zero at N >= 1 is the operand itself. At a negative zero the readings part
+    /// (`exact-value-sign` gives the positive zero), so a default-mode run gives the negative
+    /// zero and records the row, beside float-zero-literal-sign's `written-sign` where the
+    /// operand is a zero token (the result rests on which zero it names); a strict run stops at
+    /// the row. `sqrtFloat(-0.0)` is `rootFloat(-0.0, 2)` by its rule (domains.md:1671). At the
+    /// positive zero both readings give the positive zero: the row is not read, only the token's
+    /// sign. Moved: `rootFloat(-0.0, 2)` was the positive zero, IEEE `rootn`'s, reading only
+    /// float-zero-literal-sign, and `rootFloat(-0.0, 3)` read no root row (cause: FLOATROOT).
+    #[test]
+    fn a_root_of_a_zero_is_that_zero_reading_float_root_zero_sign() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OPERAND_SIGN, ParameterReading, ReadingMode, WRITTEN_SIGN};
+        let degree = |degree: i64| int_term(BigInt::from(degree));
+        let token_sign = ParameterReading::of(OpenPoint::FLOAT_ZERO_LITERAL_SIGN, WRITTEN_SIGN);
+        let mut both = vec![
+            ParameterReading::of(OpenPoint::FLOAT_ROOT_ZERO_SIGN, OPERAND_SIGN),
+            token_sign,
+        ];
+        both.sort_by_key(|reading| reading.parameter);
+        for (radicand, n) in [("-0.0", 2), ("-0.0", 3), ("-0.0f", 2), ("-0.0f", 5)] {
+            let arguments = [float(radicand), degree(n)];
+            let evaluation = || evaluate("FLOAT.root", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((datum(radicand), both.clone())),
+                "rootFloat({radicand}, {n})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_ROOT_ZERO_SIGN),
+                "rootFloat({radicand}, {n})"
+            );
+        }
+        for (radicand, n) in [("0.0", 2), ("0.0", 3), ("0.0f", 2)] {
+            let arguments = [float(radicand), degree(n)];
+            let evaluation = || evaluate("FLOAT.root", &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((datum(radicand), vec![token_sign])),
+                "rootFloat({radicand}, {n})"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                "rootFloat({radicand}, {n})"
+            );
+        }
+    }
+
+    /// The nan-operand rows of kk:t846-float-max-min-special-operands (maxFloat, minFloat at one
+    /// format), kk:t847-float-round-special-operands (roundFloat at positive fields, a NaN of the
+    /// target format) and kk:t848-float-log-tan-asin-acos-special-operands (logFloat, tanFloat,
+    /// asinFloat, acosFloat at a NaN of binary64), each decided `nan-propagates`: a NaN, which
+    /// datum not named, the application left unevaluated and defined, `isNaN` of it true at that
+    /// reading; a strict run stops at the row. Moved: each was a silence, withheld, nothing read
+    /// (cause: FLOATROWS-5). The contrasts, differing only in what the rows leave out, stay
+    /// silences, withheld with no point: a NaN at two formats (t821 (7)), a NaN of binary32 at
+    /// logFloat (t848 rules binary64), a round to a format with a field of 1 (t141's question),
+    /// and expFloat at a NaN (no row).
+    #[test]
+    fn a_nan_operand_reads_the_max_min_round_and_log_rows() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{NAN_PROPAGATES, ParameterReading, ReadingMode};
+        let int = |value: i64| int_term(BigInt::from(value));
+        let max_min = OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND;
+        let round = OpenPoint::FLOAT_ROUND_NAN_OPERAND;
+        let transcendental = OpenPoint::FLOAT_TRANSCENDENTAL_NAN_OPERAND;
+        let cases = [
+            ("FLOAT.max", vec![float("NaN"), float("1.0")], max_min),
+            ("FLOAT.max", vec![float("1.0"), float("NaN")], max_min),
+            ("FLOAT.min", vec![float("-0.0"), float("NaN")], max_min),
+            ("FLOAT.max", vec![float("NaN"), float("Infinity")], max_min),
+            ("FLOAT.min", vec![float("NaN"), float("NaN")], max_min),
+            ("FLOAT.max", vec![float("NaNf"), float("1.0f")], max_min),
+            (
+                "FLOAT.max",
+                vec![float("NaNp11x5"), float("1.0p11x5")],
+                max_min,
+            ),
+            ("FLOAT.round", vec![float("NaN"), int(24), int(8)], round),
+            ("FLOAT.round", vec![float("NaNf"), int(53), int(11)], round),
+            ("FLOAT.round", vec![float("NaN"), int(2), int(3)], round),
+            ("FLOAT.log", vec![float("NaN")], transcendental),
+            ("FLOAT.tan", vec![float("NaN")], transcendental),
+            ("FLOAT.asin", vec![float("NaN")], transcendental),
+            ("FLOAT.acos", vec![float("NaNp53x11")], transcendental),
+        ];
+        for (hook, arguments, point) in cases {
+            let evaluation = || evaluate(hook, &arguments);
+            let result = in_mode(ReadingMode::Default, evaluation);
+            assert!(
+                matches!(
+                    &result,
+                    Ok((
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            point: Some(at),
+                            defined_at_defined_arguments: true,
+                            at_a_silence: false,
+                            ..
+                        }),
+                        readings,
+                    )) if *at == point
+                        && *readings == vec![ParameterReading::of(point, NAN_PROPAGATES)]
+                ),
+                "{hook}{arguments:?}: {result:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(point),
+                "{hook}{arguments:?}"
+            );
+            let application = float_application(hook, arguments.clone());
+            assert!(
+                some_nan(&application).unwrap().is_some(),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Default, || evaluate(
+                    "FLOAT.isNaN",
+                    std::slice::from_ref(&application)
+                )),
+                Ok((
+                    BuiltinResult::Value(bool_term(true)),
+                    vec![ParameterReading::of(point, NAN_PROPAGATES)]
+                )),
+                "isNaN({hook}{arguments:?})"
+            );
+        }
+        for (hook, operands) in [
+            ("FLOAT.max", &["NaNf", "1.0"][..]),
+            ("FLOAT.min", &["1.0f", "NaN"][..]),
+            ("FLOAT.log", &["NaNf"][..]),
+            ("FLOAT.exp", &["NaN"][..]),
+        ] {
+            assert_withheld_at_a_silence_at(hook, operands);
+            let application = float_application(
+                hook,
+                operands.iter().map(|operand| float(operand)).collect(),
+            );
+            assert!(
+                some_nan(&application).unwrap().is_none(),
+                "{hook}{operands:?}"
+            );
+        }
+        let thin = [float("NaN"), int(1), int(3)];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert!(
+                matches!(
+                    in_mode(mode, || evaluate("FLOAT.round", &thin)),
+                    Ok((
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            at_a_silence: true,
+                            point: None,
+                            ..
+                        }),
+                        readings,
+                    )) if readings.is_empty()
+                ),
+                "roundFloat(NaN, 1, 3) {mode:?}"
+            );
+        }
+        assert!(
+            some_nan(&float_application("FLOAT.round", thin.to_vec()))
+                .unwrap()
+                .is_none()
+        );
     }
 
     /// `rootFloat` at a format other than binary32 and binary64 is refused with the ticket
