@@ -15,6 +15,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as readline from "node:readline";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const native = path.resolve(here, "..");
@@ -49,8 +50,8 @@ function oneShot(argv: string[], stdin: string): Row {
 class Server {
   private lines: AsyncIterator<string>;
   private child;
-  constructor(argv: string[]) {
-    this.child = spawn("bun", argv, { cwd: native, stdio: ["pipe", "pipe", "inherit"] });
+  constructor(argv: string[], env: NodeJS.ProcessEnv = process.env) {
+    this.child = spawn("bun", argv, { cwd: native, env, stdio: ["pipe", "pipe", "inherit"] });
     this.lines = readline.createInterface({ input: this.child.stdout!, crlfDelay: Infinity })[Symbol.asyncIterator]();
   }
   async next(): Promise<any> {
@@ -61,9 +62,17 @@ class Server {
   async ready(): Promise<any> {
     return this.next();
   }
-  async ask(line: string): Promise<{ row: Row & { oneshot?: boolean; restart?: boolean } }> {
+  // The row's response; under memoized calls, each line before it is answered by `kink`.
+  async ask(line: string, kink?: Kink): Promise<{ row: Row & { oneshot?: boolean; restart?: boolean }; said: string[] }> {
     this.child.stdin!.write(line + "\n");
-    return this.next();
+    const said: string[] = [];
+    for (;;) {
+      const value = await this.next();
+      if ("row" in value) return { row: value.row, said };
+      said.push(JSON.stringify(value));
+      if (!kink) throw new Error(`a line before the row's response, with no conversation: ${said.at(-1)!.slice(0, 200)}`);
+      this.child.stdin!.write(JSON.stringify(kink(value)) + "\n");
+    }
   }
   close() {
     this.child.stdin!.end();
@@ -126,3 +135,112 @@ describe("krust-direct: serve mode answers each row as the one-shot run does", (
     server.close();
   }, MINUTES);
 });
+
+// kink's side of memoized calls (kink-flow README, "Memoized backend calls"), served from the
+// committed call records of a leg's answers directory: each record's key members (the digests of
+// the call's session, of the session's earlier requests and of its request) name its reply,
+// whatever identity wrote it. A call with no record is `unrecorded`, as under a plain compare; a
+// `stopAt` call is answered with a stop instead. Fresh per row.
+type Kink = (said: any) => unknown;
+const sha256 = (text: string) => createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex");
+function recordsOf(dir: string): Map<string, unknown> {
+  const replies = new Map<string, unknown>();
+  for (const file of fs.readdirSync(path.join(native, dir))) {
+    if (!file.endsWith(".json")) continue;
+    const record = JSON.parse(fs.readFileSync(path.join(native, dir, file), "utf8"));
+    if (record.version !== "kink-flow/implementation-call/v1") continue;
+    replies.set(JSON.stringify([record.session_sha256, record.earlier_sha256, record.request_sha256]), record.raw);
+  }
+  return replies;
+}
+function kinkOf(replies: Map<string, unknown>, served: { calls: number }, stopAt?: number): Kink {
+  const earlier = new Map<string, string[]>();
+  let asked = 0;
+  return (said) => {
+    if (!said.call) throw new Error(`the adapter said ${JSON.stringify(said).slice(0, 200)}, and kink makes no call`);
+    if (asked++ === stopAt) return { stop: "replay-diverged" };
+    const session = sha256(said.call.session);
+    const before = earlier.get(session) ?? [];
+    const key = JSON.stringify([session, before, sha256(said.call.request)]);
+    if (!replies.has(key)) return { unrecorded: true };
+    earlier.set(session, [...before, sha256(said.call.request)]);
+    served.calls++;
+    return { raw: replies.get(key) };
+  };
+}
+
+// A one-shot run under memoized calls: the request line, each call answered by `kink`, and stdin
+// closed once the adapter writes a line that is no call (its answer); with no `kink`, stdin is
+// closed after the request, as kink does for a plain request.
+async function oneShotConversation(argv: string[], line: string, env: NodeJS.ProcessEnv, kink?: Kink): Promise<{ row: Row; said: string[] }> {
+  const child = spawn("bun", argv, { cwd: native, env, stdio: ["pipe", "pipe", "pipe"] });
+  let stderr = "";
+  child.stderr!.on("data", (chunk) => (stderr += chunk));
+  const exited = new Promise<number>((resolve) => child.on("close", (code, signal) => resolve(code ?? (signal ? -1 : -1))));
+  child.stdin!.write(line + "\n");
+  if (!kink) child.stdin!.end();
+  const said: string[] = [];
+  let stdout = "";
+  let answering = !!kink;
+  for await (const out of readline.createInterface({ input: child.stdout!, crlfDelay: Infinity })) {
+    if (answering) {
+      const value = JSON.parse(out);
+      if (value && typeof value === "object" && "call" in value) {
+        said.push(JSON.stringify(value));
+        const reply = kink!(value);
+        child.stdin!.write(JSON.stringify(reply) + "\n");
+        if (!("raw" in (reply as object))) child.stdin!.end();
+        continue;
+      }
+      answering = false;
+      child.stdin!.end();
+    }
+    stdout += out + "\n";
+  }
+  return { row: { status: await exited, stdout, stderr }, said };
+}
+
+for (const [leg, answers, bindingVariable] of [
+  ["reference-k-direct", "answers-l2", "KORE_K_BINDING"],
+  ["llvm-direct", "answers-llvm", "LLVM_DIRECT_BINDING"],
+] as const) {
+  describe(`${leg}: serve mode answers each row and its conversation as the one-shot run does`, () => {
+    const adapter = `adapters/${leg}.mts`;
+    // No reference K on this host for the test: a row that would start a backend is unavailable,
+    // and every backend reply is a committed record.
+    const env = { ...process.env, K_KOMPILE: "" };
+    const replies = recordsOf(answers);
+    const calls = (line: string) => JSON.stringify({ ...JSON.parse(line), calls: { protocol: "kink-implementation-calls/1", misses: "stop" } });
+    const controls = ["c111-guard-hookless-items", "c113-t407-not-meet-closed", "c114-kdefaults-t493-injective-value", "c1-t409-alone", "c75-dd-t03-applied-blocks"];
+    type Asked = { what: string; line: string; conversation: boolean; stopAt?: number };
+    const rows: Asked[] = [
+      ...controls.map((c) => ({ what: `${c} under memoized calls`, line: calls(request(c)), conversation: true })),
+      { what: "a request of another protocol (exit 2)", line: request("c111-guard-hookless-items", "kore-k.toml", "kink-implementation/5"), conversation: false },
+      { what: "c111 stopped by kink at its first call", line: calls(request("c111-guard-hookless-items")), conversation: true, stopAt: 0 },
+      { what: "c111 again, after the stop", line: calls(request("c111-guard-hookless-items")), conversation: true },
+      { what: "a DEF that is no KORE definition (could-not-apply)", line: JSON.stringify({ protocol: PROTOCOL, inputs: { DEF: { $text: "no-such-definition" }, PGM: { $text: "x" }, MODULE: { $text: "M" } } }), conversation: false },
+      { what: "c111 with no calls: no reference K here (unavailable where a backend would start)", line: request("c111-guard-hookless-items"), conversation: false },
+      { what: "no JSON (exit 2)", line: "not a request", conversation: false },
+      { what: "c113 again", line: calls(request("c113-t407-not-meet-closed")), conversation: true },
+    ];
+
+    test("one server, rows in sequence, each byte-identical to its one-shot run, call lines included", async () => {
+      expect(process.env[bindingVariable]).toBeTruthy();
+      const child = new Server([adapter, "--serve"], env);
+      expect(await child.ready()).toEqual({ serve: "kink-adapter-serve/1", leg });
+      const served = { calls: 0 };
+      const answered: string[] = [];
+      for (const { what, line, conversation, stopAt } of rows) {
+        const asked = await child.ask(line, conversation ? kinkOf(replies, served, stopAt) : undefined);
+        const once = await oneShotConversation([adapter], line, env, conversation ? kinkOf(replies, { calls: 0 }, stopAt) : undefined);
+        expect({ what, ...asked.row, said: asked.said }).toEqual({ what, ...once.row, said: once.said });
+        if (asked.row.status === 0 && asked.row.stdout !== "") answered.push(JSON.parse(asked.row.stdout).end);
+      }
+      child.close();
+      // The sequence holds a conversation served from the records, and answers of several ends.
+      expect(served.calls).toBeGreaterThan(0);
+      expect(answered).toContain("final");
+      expect(answered).toContain("could-not-apply");
+    }, MINUTES);
+  });
+}

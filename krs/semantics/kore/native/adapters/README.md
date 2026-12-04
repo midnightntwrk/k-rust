@@ -21,7 +21,7 @@ The serve command is the one-shot command with `--serve` before the adapter's ow
 
 A server runs in the manifest's directory with kink's environment, as a one-shot run does; it has no per-row arguments or environment, so one server answers the rows of one (command, environment).
 Its first stdout line is the handshake, `{"serve":"kink-adapter-serve/1","leg":"<name>"}`, written once it has loaded the binding and opened the definition (a warm-up that fails is ignored: each row then meets the failure as a one-shot run does, `unavailable` included).
-A first line that is anything else (an adapter without serve mode answers `--serve` as a malformed command, exit 2, or ignores it) says that the leg has no serve mode: kill it and run the leg one-shot.
+Ask for a server only where the leg declares one (below, "Detecting support"), and send no row before the handshake: an adapter without serve mode answers `--serve` as a malformed command (krust-direct before this mode: exit 2) or ignores it and waits for a request on stdin (reference-k-direct and llvm-direct before it), so a first line that is not the handshake, or none within the leg's `time_ms`, says the leg has no serve mode: kill it and run the leg one-shot.
 
 ### Framing
 
