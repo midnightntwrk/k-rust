@@ -4728,6 +4728,12 @@ impl CeilClaimGate {
         matches!(self, Self::Withheld)
     }
 
+    /// Whether the equation is an axiom of the text and no claim ([`Self::Axiom`]): a sentence
+    /// of the theory, true in every model, whose refutation leaves the text no model.
+    pub(crate) fn axiom(self) -> bool {
+        matches!(self, Self::Axiom)
+    }
+
     /// Whether the site that would apply the equation now leaves it unapplied: where it is
     /// [`Self::withheld`], and where it is [`Self::Validated`] by a proof whose readings the
     /// work's scope does not take, asked here together (`claim_validation::Proof::read`: a

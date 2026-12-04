@@ -277,39 +277,25 @@ pub const NO_MODEL_EXIT: u8 = 3;
 /// the `error: possibly no model` line.
 pub const POSSIBLY_NO_MODEL_EXIT: u8 = 4;
 
-/// The process status of a `krun` or `kore-exec` run whose answer is "a ceil lemma is
-/// contradicted" ([`NoModelAnswer::ContradictedCeilLemma`]): distinct from [`POSSIBLY_NO_MODEL_EXIT`],
-/// and for now from [`NO_MODEL_EXIT`] too, though on its one live path it means the same (below),
-/// and from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
-/// together with an empty standard output and the `error: contradicted ceil lemma` line.
-///
-/// Its one live path is a ceil axiom, a ceil sentence without `simplification` (a claim carrying
-/// it is withheld and answers nothing, `k_rust_backend::definedness::ceil_claim_gate`). There,
-/// status 5 means the text has no model: an axiom holds in every model, so a sound refutation of
-/// one of its instances shows that no model exists (a8 ruling Q-M5, interim). Answering it in the
-/// whole-text form, [`NO_MODEL_EXIT`], is a planned follow-up, once a record marks an axiom apart
-/// from a claim; until then the status and its pin stay.
-pub const CONTRADICTED_CEIL_LEMMA_EXIT: u8 = 5;
-
 /// What a run answers for a contradicted claim on its path, in order of precedence: where the
 /// claims of a result answer differently, the least answer is the run's ([`NoModel::of`]). The
 /// direct answer orders them alike (`direct_answer::claim_reason`): "no model" is `nomodel(..)`,
-/// which comes before any `unsupported`, and between the other two the least ticket in String
-/// order wins, KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA before KK-KRUST-L3-POSSIBLY-NO-MODEL.
+/// which comes before any `unsupported`.
+///
+/// A contradicted ceil axiom has no answer of its own: a ground record of one is a sentence of the
+/// text decided false of every model (`crate::whole_text::refuted_ceil_axiom`), so the run's
+/// answer is the text's "no model" ([`withheld`]), and a non-ground one rests on the path's
+/// condition as a `total` record does. The status a "contradicted ceil lemma" answer once had,
+/// `5`, is retired: a withheld claim's record answers nothing, an axiom's answers as above, and
+/// the other claims a site applies give no record while their deciders are sound
+/// ([`claim_answer`]; a8's ruling 1 on MAINFIX-4 and ruling Q-M5, 2026-12-04).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum NoModelAnswer {
-    /// A ground `total` record: the definition has no model ([`claim_means_no_model`]).
+    /// A ground `total` or tie record: the definition has no model ([`claim_means_no_model`]).
+    /// A ground ceil axiom's record answers it too, as the text's ([`withheld`]).
     NoModel,
-    /// A ceil-equation record, ground or not: an unconditional `#Ceil` simplification is a
-    /// sentence about the models of the definition's equations, true in some and false in others,
-    /// and it restricts none (kk:t243-ceil-lemma-fn-undecided). A record that one reduces to
-    /// `\bottom` an application it states defined shows the lemma false there (ground), or where
-    /// the path's condition holds (non-ground), never that the definition has no model. The
-    /// finals are withheld all the same, since the run's work may rest on the false lemma: a sound
-    /// answer would come from the equations without it, which krust does not compute.
-    ContradictedCeilLemma,
-    /// A non-ground `total` record: the definition may have no model on the path, undecided
-    /// ([`claim_means_no_model`]).
+    /// A non-ground `total`, tie or ceil axiom record: the definition may have no model on the
+    /// path, undecided ([`claim_means_no_model`]).
     PossiblyNoModel,
 }
 
@@ -326,7 +312,16 @@ pub fn claim_answer(
     // A tie of two equations of one priority group with values that share no element is two
     // written equations no interpretation satisfies together, as a `total` record is
     // (kk:t836-written-facts-no-denotation, kk:t210-eq-several-owise): ground, no model.
-    if claim.total().is_some() || claim.equation_tie().is_some() {
+    //
+    // A ceil axiom (no `simplification`, the record's `axiom` mark) is a sentence of the theory,
+    // true in every model, as an equation is (kk:t217-simp-ens [ruling.kore]): an equation or a
+    // hook that reduces to `\bottom` an instance it states defined disagrees with it there, so a
+    // ground record leaves the text no model, the text's own answer
+    // (`crate::whole_text::refuted_ceil_axiom`, which [`withheld`] reads), and a non-ground one
+    // rests on the path's condition as a `total` record does
+    // (`krun_answers_a_contradicted_ceil_axiom_written_in_kore` in tests/cli.rs).
+    let axiom = claim.ceil_equation().is_some_and(|ceil| ceil.axiom);
+    if claim.total().is_some() || claim.equation_tie().is_some() || axiom {
         Some(if claim.ground {
             NoModelAnswer::NoModel
         } else {
@@ -336,33 +331,35 @@ pub fn claim_answer(
         // A withheld claim (`withheld_claim`) is no sentence and no step applied it: its record
         // is a diagnostic of the text and answers nothing (a8 ruling A, 2026-12-04).
         //
-        // A record that is not withheld is of one of three equations (`ceil_claim_gate`):
+        // Any other record is of a claim a site applies (`ceil_claim_gate`), which gives no
+        // record while its decider is sound (a8's ruling 1 on MAINFIX-4):
         // - a claim a row decides (`DecidedBy`): the row states the claim's condition from the
         //   hook's settled entry, so where the claim states the application defined the hook
-        //   gives it a value, and no record of it arises while the row is sound;
+        //   gives it a value;
         // - k-rust's own power equation (`OpenPointReading`): it states the application defined
         //   where the reading it is read under gives the power a value, so likewise;
-        // - an axiom (no `simplification`), which K source cannot write but KORE can: a sentence
-        //   of the theory a step rests on, so its refutation reaches this answer
-        //   (`krun_answers_a_contradicted_ceil_axiom_written_in_kore` in tests/cli.rs).
-        // That last is the live path (MAINFIX-5). a8's ruling 1 of 2026-12-04 reads it as the
-        // whole text's no-model question; the record carries no axiom mark to answer it so.
-        (!ceil.withheld_claim).then_some(NoModelAnswer::ContradictedCeilLemma)
+        // - a claim at an unhooked head its equations prove (`Validated`): the proof shows the
+        //   claim true in every model of those equations under the readings it took.
+        // Were one found, the claim rests on its decider and on the readings it took, so its
+        // refutation shows no model only under them, never in every model, and is never
+        // nothing: "possibly no model", the finals withheld.
+        (!ceil.withheld_claim).then_some(NoModelAnswer::PossiblyNoModel)
     } else {
         None
     }
 }
 
 /// Whether a contradicted claim establishes that the definition has no model: a ground `total`
-/// (or `functional`) record.
+/// (or `functional`), tie or ceil axiom record.
 ///
 /// A `total` declaration is an axiom of the definition, as its equations and its hooks' settled
 /// meanings are (kk:t190-eq-ens-total): a symbol so declared denotes exactly one element at every
 /// defined argument, at every valuation of its variables. Where one of those meanings reduces
 /// such an application to `\bottom` at a valuation that exists, two axioms disagree there, and no
-/// model holds both, so the definition has no model at all. An unconditional ceil equation is no
-/// such axiom: it restricts no model of the equations, so its refutation answers
-/// [`NoModelAnswer::ContradictedCeilLemma`], ground or not.
+/// model holds both, so the definition has no model at all. A ceil axiom, a ceil sentence without
+/// `simplification`, is an axiom alike (kk:t217-simp-ens [ruling.kore]); a ceil claim carrying it
+/// restricts no model of the equations (kk:t243-ceil-lemma-fn-undecided), and its record never
+/// answers "no model" ([`claim_answer`]).
 ///
 /// That needs the valuation to exist. A [`ground`](k_rust_backend::path_facts::ContradictedClaim::ground)
 /// record has one: its application is variable-free and the work that found it `\bottom` assumed
@@ -388,10 +385,6 @@ pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClai
 /// - "no model" ([`NoModelAnswer::NoModel`]): no model of the definition reaches a final state,
 ///   so the run has none to report; `krun` exits with [`NO_MODEL_EXIT`] and names
 ///   [`tickets::NO_MODEL`](crate::direct_answer::tickets::NO_MODEL).
-/// - "contradicted ceil lemma" ([`NoModelAnswer::ContradictedCeilLemma`]): a final reported
-///   may rest on the false lemma, so it is not established; `krun` exits with
-///   [`CONTRADICTED_CEIL_LEMMA_EXIT`] and names
-///   [`tickets::CONTRADICTED_CEIL_LEMMA`](crate::direct_answer::tickets::CONTRADICTED_CEIL_LEMMA).
 /// - "possibly no model" ([`NoModelAnswer::PossiblyNoModel`]): the definition may have no model
 ///   on this path, undecided, so a final reported as an answer would rest on a theory that may
 ///   have no model there and is no more established than the absence; `krun` exits with
@@ -401,9 +394,10 @@ pub fn claim_means_no_model(claim: &k_rust_backend::path_facts::ContradictedClai
 ///   ([`tickets::PATH_INSTANCE_CHECK`](crate::direct_answer::tickets::PATH_INSTANCE_CHECK)).
 ///
 /// A text one of whose own sentences krust decides false of every model
-/// (`crate::whole_text::read_sentences`) has no model whatever the run reaches, so its answer is
-/// "no model" too, naming each such sentence ([`Self::sentences`]) and the entry that leaves the
-/// text no model by it, beside any claim of the run that answers "no model" ([`withheld`]).
+/// (`crate::whole_text::read_sentences`, or a ceil axiom the run refutes at a ground input,
+/// `crate::whole_text::refuted_ceil_axiom`) has no model whatever the run reaches, so its answer
+/// is "no model" too, naming each such sentence ([`Self::sentences`]) and the entry that leaves
+/// the text no model by it, beside any claim of the run that answers "no model" ([`withheld`]).
 #[derive(Debug)]
 pub struct NoModel {
     /// The answer: the least of the claims' answers ([`NoModelAnswer`]'s order), and
@@ -421,12 +415,21 @@ pub struct NoModel {
 
 impl NoModel {
     /// The answer of a result whose list of contradicted claims is `claims`, when one of them
-    /// answers ([`claim_answer`]).
+    /// answers ([`claim_answer`]) as a claim of the run's path: a ground ceil axiom's record is a
+    /// sentence of the text decided false (`crate::whole_text::refuted_ceil_axiom`), which
+    /// [`withheld`] answers as the text's, so it is left out here.
     pub fn of(claims: &[k_rust_backend::path_facts::ContradictedClaim]) -> Option<Self> {
-        let answer = claims.iter().filter_map(claim_answer).min()?;
+        let path_answer = |claim: &k_rust_backend::path_facts::ContradictedClaim| {
+            if crate::whole_text::refuted_ceil_axiom(claim).is_some() {
+                None
+            } else {
+                claim_answer(claim)
+            }
+        };
+        let answer = claims.iter().filter_map(path_answer).min()?;
         let claims = claims
             .iter()
-            .filter(|claim| claim_answer(claim) == Some(answer))
+            .filter(|claim| path_answer(claim) == Some(answer))
             .map(contradicted_claim_message)
             .collect::<Vec<_>>();
         Some(Self {
@@ -437,12 +440,10 @@ impl NoModel {
         })
     }
 
-    /// The process status of the answer: [`NO_MODEL_EXIT`], [`CONTRADICTED_CEIL_LEMMA_EXIT`] or
-    /// [`POSSIBLY_NO_MODEL_EXIT`].
+    /// The process status of the answer: [`NO_MODEL_EXIT`] or [`POSSIBLY_NO_MODEL_EXIT`].
     pub fn exit(&self) -> u8 {
         match self.answer {
             NoModelAnswer::NoModel => NO_MODEL_EXIT,
-            NoModelAnswer::ContradictedCeilLemma => CONTRADICTED_CEIL_LEMMA_EXIT,
             NoModelAnswer::PossiblyNoModel => POSSIBLY_NO_MODEL_EXIT,
         }
     }
@@ -498,12 +499,6 @@ impl NoModel {
                 crate::direct_answer::tickets::NO_MODEL,
                 self.claims.join("; ")
             ),
-            NoModelAnswer::ContradictedCeilLemma => write!(
-                formatter,
-                "contradicted ceil lemma: a ceil equation the run's work may rest on is contradicted on the run's path, so no final state is established and none is reported ({}): {}",
-                crate::direct_answer::tickets::CONTRADICTED_CEIL_LEMMA,
-                self.claims.join("; ")
-            ),
             NoModelAnswer::PossiblyNoModel => write!(
                 formatter,
                 "possibly no model: the definition may contradict itself on the run's path, undecided, since the condition the contradiction rests on is not established satisfiable; no final state is reported ({}): {}",
@@ -519,9 +514,9 @@ impl Error for NoModel {}
 /// The process status of a `krun` or `kore-exec` run refused at the whole text
 /// ([`UndecidedText`]): distinct from [`NO_MODEL_EXIT`], since the absence of a model is not
 /// decided, from [`POSSIBLY_NO_MODEL_EXIT`], whose question is a path's condition and not a
-/// sentence of the text, and from [`CONTRADICTED_CEIL_LEMMA_EXIT`], `1`, `2` and `111` as those
-/// are. As there, what tells such a run apart is the status together with an empty standard
-/// output and the `error: undecided text` line.
+/// sentence of the text, and from `1`, `2` and `111` as those are (status `5`, a retired
+/// answer's, [`NoModelAnswer`], is left unused). As there, what tells such a run apart is the
+/// status together with an empty standard output and the `error: undecided text` line.
 pub const UNDECIDED_TEXT_EXIT: u8 = 6;
 
 /// The refusal of a run whose text states a sentence of its own that could leave it no model
@@ -655,7 +650,7 @@ impl TextAnswer {
     ///
     /// The [`NoModel`] or the [`UndecidedText`] that withholds such an answer.
     pub fn presuming_a_model(&self) -> Result<(), Box<dyn Error + Send + Sync>> {
-        if let Some(no_model) = self.no_model_with(Vec::new()) {
+        if let Some(no_model) = self.no_model_with(Vec::new(), &[]) {
             return Err(no_model.into());
         }
         match (&self.undecided, &self.unit_key) {
@@ -672,7 +667,7 @@ impl TextAnswer {
     /// decided whose form refuses refuses whatever the request asks, keeping `refusal` as
     /// secondary information; otherwise `refusal` itself. Every case is an error.
     pub fn over_refusal(&self, refusal: String) -> Box<dyn Error + Send + Sync> {
-        if let Some(mut no_model) = self.no_model_with(Vec::new()) {
+        if let Some(mut no_model) = self.no_model_with(Vec::new(), &[]) {
             no_model.over = Some(refusal);
             return no_model.into();
         }
@@ -691,13 +686,24 @@ impl TextAnswer {
         }
     }
 
-    /// "No model" by the text's sentences decided false, with the run's claims answering "no
-    /// model" (`claims`); `None` where no sentence is decided false.
-    fn no_model_with(&self, claims: Vec<String>) -> Option<NoModel> {
-        (!self.no_model.is_empty()).then(|| NoModel {
+    /// "No model" by the text's sentences decided false, those the load read and those a run
+    /// refuted (`refuted`, `crate::whole_text::refuted_ceil_axiom`), with the run's claims
+    /// answering "no model" (`claims`); `None` where no sentence is decided false.
+    fn no_model_with(
+        &self,
+        claims: Vec<String>,
+        refuted: &[crate::whole_text::FalseSentence],
+    ) -> Option<NoModel> {
+        let sentences: Vec<String> = self
+            .no_model
+            .iter()
+            .chain(refuted)
+            .map(ToString::to_string)
+            .collect();
+        (!sentences.is_empty()).then_some(NoModel {
             answer: NoModelAnswer::NoModel,
             claims,
-            sentences: self.no_model.iter().map(ToString::to_string).collect(),
+            sentences,
             over: None,
         })
     }
@@ -711,10 +717,18 @@ impl TextAnswer {
 /// answers of a contradicted claim, a halted leaf and the finals; after it the refusal at a
 /// collection sort declared with no unit key ([`UnitKeyUnsupported`]); then those answers
 /// ([`NoModel`]). `None` where nothing withholds them.
+///
+/// A ground record of a ceil axiom on `claims` is a sentence of the text decided false of every
+/// model (`crate::whole_text::refuted_ceil_axiom`): it joins the text's own, so the answer is the
+/// text's "no model", naming the axiom, under every reading.
 pub fn withheld(
     claims: &[k_rust_backend::path_facts::ContradictedClaim],
     text: &TextAnswer,
 ) -> Option<Box<dyn Error>> {
+    let refuted: Vec<crate::whole_text::FalseSentence> = claims
+        .iter()
+        .filter_map(crate::whole_text::refuted_ceil_axiom)
+        .collect();
     let no_model = NoModel::of(claims);
     let decided = no_model
         .as_ref()
@@ -723,6 +737,7 @@ pub fn withheld(
         decided
             .map(|no_model| no_model.claims.clone())
             .unwrap_or_default(),
+        &refuted,
     ) {
         return Some(text_no_model.into());
     }
@@ -744,8 +759,10 @@ pub fn withheld(
 /// A ground `total` record is [`contradicted_total_message`]: the claim is false at that input in
 /// every model that agrees with the request's inputs (on the I/O route, the console state too)
 /// and with k-rust's order of console effects, and a ground `preserves-definedness` record says
-/// the same of the rule's result. A ground ceil-equation record says the lemma is false at that
-/// input, which restricts no model of the equations ([`NoModelAnswer::ContradictedCeilLemma`]), so
+/// the same of the rule's result. A ground record of a ceil axiom (no `simplification`) says the
+/// axiom is false at that input, so the text has no model: an axiom holds in every model
+/// (`crate::whole_text::refuted_ceil_axiom`). A ground record of any other ceil equation a site
+/// applies says the claim is false at that input, which restricts no model of the equations, so
 /// it shows no inconsistency either. A non-ground record rests on something that may differ between
 /// models of the definition (the state's variables, an assumption that may hold nowhere, a value
 /// the definition leaves open), so it shows no inconsistency and is worded as a contradiction
@@ -767,7 +784,12 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
         (attribute, finding, "attribute")
     } else if let Some(ceil) = claim.ceil_equation() {
         let (equation, finding) = contradicted_ceil_equation(ceil);
-        (equation, finding, "ceil equation")
+        let claimant = if ceil.axiom {
+            "ceil axiom"
+        } else {
+            "ceil equation"
+        };
+        (equation, finding, claimant)
     } else if let Some(tie) = claim.equation_tie() {
         let (equations, finding) = contradicted_tie(tie);
         (equations, finding, "pair of equations")
@@ -790,6 +812,10 @@ pub fn contradicted_claim_message(claim: &k_rust_backend::path_facts::Contradict
                 "{attribute}: {finding}; the refutation is not ground (it rests on the state's variables, an assumption or a value the definition leaves open), so the claim is contradicted only where those hold, which may be nowhere; {withheld}"
             )
         }
+    } else if claim.ground && claim.ceil_equation().is_some_and(|ceil| ceil.axiom) {
+        format!(
+            "{attribute} on this input: {finding}; the ceil equation is an axiom (it carries no `simplification`), a sentence of the theory true in every model, so the text has no model under k-rust's order of console effects"
+        )
     } else if claim.ground && claim.ceil_equation().is_some() {
         format!(
             "{attribute} on this input: {finding}; the ceil equation is false at this input under k-rust's order of console effects; it restricts none of the equations' models, but no result that rests on it is established"
