@@ -2227,6 +2227,17 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-variable-side-and-top], then rule [t407-overload-equal-injection-unclean]; OVLFIX7): c4997's text with its sentence's sides written \\and{Exp}(V, \\top). The sides are variable sides at Exp, so the family is not clean; closed, so the injection pair is the ticket. By meaning Exp has one element and overload-equal has no model, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
+# USEAUDIT (KCore's ruling of 2026-12-04 via a8: an equation's right side is a use only under (i), (ii),
+# (b) and (c)). Measured at main 9daf0b4e40 (krust 75ce2b3a34 krun of batch3's kcompile of 58fe636085,
+# whose kore.k is 9daf0b4e40's; answer.ts --expect).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5140-useaudit-function-chain-member-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-occurs], ovlOutsideUndecided): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X), two functions f and d with the written f() = d(), f() = c() and d() = p(one()), r = top(p(X)) => fin, the start top(c()). p occurs in d's equation, so the family is not clean (kore.k reads no right side as a use, whatever its left head), and, the family being closed (the pick overload-equal), the pair p against c is the ticket. By meaning d's right side is a claim under KCore's ruling ((i), (ii) and (b) hold of d, (c) fails: f reaches p through d and f's two equations overlap), p(one()) is c's element in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,
 # desktop), the answer cell printed by the binding (answer.ts's reader). c5111, c5114 and c5115 answer
