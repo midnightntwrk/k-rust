@@ -34343,6 +34343,57 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
     }
 }
 
+/// NJWRONG's two no-junk controls at `kore-exec`, in both modes: neither prints a final (krust
+/// printed `Lbla{}()` at c4500 in both modes and `Lbld{}()` at c4883 by default until NJWRONG).
+/// c4883's function initOne, written one value and written apart from T's one generator, leaves
+/// the text no model under every reading (`nomodel {t836}`, KCore's ruling of 2026-12-04); c4500's
+/// no-junk sentence beside the unlisted pair F < S is a count krust does not make, so the run is
+/// refused as an undecided text with the no-junk count's ticket.
+#[test]
+fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
+    for strict in [false, true] {
+        let run = |name: &str| {
+            let directory = native_control(name);
+            let definition = directory.join(format!("{name}.kore"));
+            let start = directory.join("start.kore");
+            let module = name.to_uppercase();
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            krust_command(&args)
+        };
+        assert_no_model(
+            &run("c4883-njinit-unknown-value-nomodel"),
+            &[
+                "(nojunk-apart), false ",
+                "no model (kk:t836-written-facts-no-denotation)",
+            ],
+            &format!("c4883, strict {strict}"),
+        );
+        let (status, stdout, stderr) = run("c4500-ovlinj-nojunk-unlisted-inj-nomodel");
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+            "c4500, strict {strict}: {stdout}{stderr}"
+        );
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
+                && stderr.contains("nojunk-injection-unlisted"),
+            "c4500, strict {strict}: {stdout}{stderr}"
+        );
+    }
+}
+
 /// A "no model" by a sentence of the text's own decided false of every model holds under every
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct

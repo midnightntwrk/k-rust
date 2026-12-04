@@ -996,6 +996,138 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
+/// c4883 (NJWRONG): initOne, declared `function{}()` in kompile's initializer shape, is written
+/// one value and written apart from T's one generator c at every argument, beside T's no-junk
+/// sentence: its element is some c(n)'s and none's, so the text has no model by its written
+/// sentences alone (kk:t836-written-facts-no-denotation; KCore's ruling of 2026-12-04: reading-free,
+/// t745 a premise not named), `nomodel {t836}` in both modes. Until NJWRONG the no-junk form
+/// skipped every function symbol, and the run answered d (default) or stopped open (strict). The
+/// standing control: without the whole-text step the default run gives finals.
+///
+/// The contrast: the same text without the apart sentence. initOne is then a function no
+/// written sentence holds apart, which the form does not find (a function's value is commonly a
+/// generator's), and the finals stand.
+#[test]
+fn a_no_junk_sentence_beside_a_function_written_one_value_and_apart_answers_no_model() {
+    let name = "c4883-njinit-unknown-value-nomodel";
+    answers_no_model(
+        name,
+        &control(name),
+        UndecidedForm::NoJunkApart,
+        &no_junk_no_model(),
+    );
+    let inputs = edited(name, |definition| {
+        remove_axioms(definition, 1, |pattern| {
+            matches!(pattern, Pattern::Not { argument, .. }
+                if matches!(argument.as_ref(), Pattern::And { arguments, .. }
+                    if arguments.iter().any(|argument| matches!(argument,
+                        Pattern::Application { symbol, .. } if symbol.name == "LblinitOne"))))
+        });
+    });
+    let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{name} without the apart: {refused:?}");
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name} without the apart: {answer:?}"
+    );
+}
+
+/// c4500 (NJWRONG): S's no-junk sentence lists a and inj{E, S}, not inj{F, S}, beside the
+/// written pair F < S and three elements of F written apart. Whether the text has a model is a
+/// count, S's at most two elements against inj{F, S}'s three (kk:t399-inj-coherence-convention's
+/// injectivity), whose upper side rests on the at-most parts of a's and e's one-value sentences
+/// (KCore's ruling of 2026-12-04: not reading-free, the c4591 situation). krust does not make the
+/// count (kk:t842's construct is not wired for it), so it withholds: the default refuses with
+/// the no-junk count's ticket, recording the two readings the no model would rest on; the strict
+/// run stops open at their two points. Never the final a, which the run alone gives (the standing
+/// control).
+///
+/// The contrast: without the pair F < S the text has a model (S = {a, inj(e)}), nothing is
+/// found, and the finals stand.
+#[test]
+fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
+    let name = "c4500-ovlinj-nojunk-unlisted-inj-nomodel";
+    let inputs = control(name);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(sentences.decided_false.is_empty(), "{name}: {sentences:?}");
+    assert!(
+        sentences
+            .undecided
+            .iter()
+            .any(|found| found.form == UndecidedForm::NoJunkInjectionUnlisted),
+        "{name}: {sentences:?}"
+    );
+    let default = record(&inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, .. } => assert_eq!(*ticket, tickets::NOJUNK_COUNT),
+        other => panic!("{name} in Default: {other:?}"),
+    }
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    assert_eq!(
+        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+        recorded,
+        "{name} in Default"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+            assert!(
+                cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count"),
+                "{name} in Strict: {cause}"
+            );
+        }
+        other => panic!("{name} in Strict: {other:?}"),
+    }
+    let (definition, start, module) = &inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "{name} without the whole-text step: {:?}",
+        unrefused.answer
+    );
+    let without_pair = edited(name, |definition| {
+        remove_axioms(definition, 1, |pattern| {
+            matches!(pattern, Pattern::Exists { body, .. }
+                if matches!(body.as_ref(), Pattern::Equals { right, .. }
+                    if matches!(right.as_ref(), Pattern::Application { symbol, .. }
+                        if symbol.name == "inj"
+                            && matches!(symbol.sort_parameters.first(),
+                                Some(Sort::Application { name, .. }) if name == "SortF"))))
+        });
+    });
+    let refused: Vec<UndecidedSentence> = found(&without_pair.0, &without_pair.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{name} without F < S: {refused:?}");
+    let answer = record(&without_pair, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name} without F < S: {answer:?}"
+    );
+}
+
 /// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
 /// operands `generators` and `c`'s attributes `c_attributes`, and the sentences `extra` added:
 /// sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol `inj`, `a1` of A
