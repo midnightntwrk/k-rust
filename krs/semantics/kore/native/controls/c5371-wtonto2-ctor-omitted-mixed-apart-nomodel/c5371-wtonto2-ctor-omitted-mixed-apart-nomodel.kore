@@ -1,0 +1,16 @@
+[]
+module C5371-WTONTO2-CTOR-OMITTED-MIXED-APART-NOMODEL
+  sort SortS{} []
+  // a, b and d: constructors of S, none heading an equation
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lbld{}() : SortS{} [constructor{}()]
+  // each denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // d is written apart from a; no sentence names d against b
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbld{}(), Lbla{}())) []
+  // n: every element of S is a's or b's (the no-junk form), d not listed
+  axiom{} \or{SortS{}} (Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -1,0 +1,12 @@
+[]
+module C5412-PARPROBE-NO-BASE-FAMILY-PARAM-ARG-VALUE
+  // T and U have no hook and no domain values and nothing lies below either; s and r, their constructors without sort parameters, take each other's sort
+  sort SortT{} []
+  sort SortU{} []
+  sort SortP{} []
+  symbol Lbls{}(SortU{}) : SortT{} [constructor{}()]
+  symbol Lblr{}(SortT{}) : SortU{} [constructor{}()]
+  // h: sort-parametric, its argument sort the parameter, result T
+  symbol Lblh{Q}(Q) : SortT{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []

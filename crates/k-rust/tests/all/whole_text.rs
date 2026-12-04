@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 use k_rust::backend::ReadingModeArg;
 use k_rust::direct_answer::{
-    Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
+    Budget, DirectAnswer, DirectRecord, direct_record, direct_record_under,
+    direct_record_unrefused, tickets,
 };
 use k_rust::k_rust_backend::definedness::{
     CeilEquationUnread, ValueNotShown, ceil_equation_unread,
@@ -181,6 +182,93 @@ fn answers_no_model(
         }
     }
     let (definition, start, module) = inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "{context} without the whole-text step: {:?}",
+        unrefused.answer
+    );
+}
+
+/// kk:t400-ctor-functional's decided default, as a record's reading id.
+const ONE_VALUE_ID: &str = "kk:t400-ctor-functional#one-value";
+
+/// `inputs` answer as a no model resting on an element only kk:t400-ctor-functional's reader's
+/// test gives (t836's naming line, 2026-12-05; a8's OVLTOP-4d ruling 2): a sentence of `form` is
+/// decided false recording that entry's value count; the default run answers `nomodel` of
+/// `entries`, t400 not among them, recording [`ONE_VALUE_ID`]; the strict run, naming no reading
+/// of constructor-term-value-count, stops open there (`unsupported`, the strict stop's ticket),
+/// recording nothing; a run naming `one-value` answers the default's no model in either mode.
+/// The cause, where `cause`: without the whole-text step the default run gives finals.
+fn answers_value_count_no_model(
+    context: &str,
+    inputs: &(String, String, String),
+    form: UndecidedForm,
+    entries: &BTreeSet<String>,
+) {
+    answers_value_count_no_model_with(context, inputs, form, entries, true);
+}
+
+/// [`answers_value_count_no_model`], checking its cause only where `cause`.
+fn answers_value_count_no_model_with(
+    context: &str,
+    inputs: &(String, String, String),
+    form: UndecidedForm,
+    entries: &BTreeSet<String>,
+    cause: bool,
+) {
+    assert!(!entries.contains("kk:t400-ctor-functional"), "{context}");
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == form
+                && found.value_count_recorded()
+                && entries.contains(found.entry)),
+        "{context}: {sentences:?}"
+    );
+    let (definition, start, module) = inputs;
+    for (mode, named) in [
+        (ReadingModeArg::Default, &[] as &[&str]),
+        (ReadingModeArg::Default, &[ONE_VALUE_ID]),
+        (ReadingModeArg::Strict, &[ONE_VALUE_ID]),
+    ] {
+        let record = direct_record_under(definition, module, start, BUDGET, mode, named).unwrap();
+        match &record.answer {
+            DirectAnswer::NoModel { entries: given, .. } => {
+                let given: BTreeSet<String> =
+                    given.iter().map(|entry| (*entry).to_owned()).collect();
+                assert_eq!(&given, entries, "{context} in {mode:?} naming {named:?}");
+            }
+            other => panic!("{context} in {mode:?} naming {named:?}: {other:?}"),
+        }
+        assert_eq!(
+            record.readings,
+            [ONE_VALUE_ID],
+            "{context} in {mode:?} naming {named:?}"
+        );
+    }
+    let strict = record(inputs, ReadingModeArg::Strict);
+    assert!(
+        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP && cause.contains("constructor-term-value-count"))
+            && strict.readings.is_empty(),
+        "{context} in Strict: {strict:?}"
+    );
+    if !cause {
+        return;
+    }
     let unrefused = direct_record_unrefused(
         definition,
         module,
@@ -944,8 +1032,9 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
 /// kk:t400-ctor-functional's reader's test selects it, and each of that entry's readings states
 /// that c has an element (the at-least part both share): that element is a generator's by the
 /// no-junk sentence and no generator's by the apart sentences, so the sentence is decided false
-/// and the answer names t400 beside t836 in both modes (KCore's rulings of 2026-12-04; WNM-7,
-/// WNM-8). Until
+/// (KCore's rulings of 2026-12-04; WNM-7, WNM-8). t400 supplies only that value count, so it is
+/// recorded and not named (t836 naming line, 2026-12-05): the default end is nomodel{t836}
+/// recording t400's one-value, and the strict end is open on t400. Until
 /// WNM-7 the sentence was found and not decided and the run refused with the count's ticket, on
 /// the premise that nothing states c's element, which t400's shared part does.
 ///
@@ -954,7 +1043,7 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
 /// apart sentences hold: the sentence is found and not decided, and the run refuses with the
 /// count's ticket in both modes.
 #[test]
-fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_is_refused() {
+fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_records_t400_or_is_refused() {
     let name = "c3573-condnfnarrow2-nojunk-three-apart-nomodel";
     let without_existence = |definition: &mut Definition| {
         remove_axioms(definition, 1, |pattern| {
@@ -964,14 +1053,11 @@ fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_i
                         if symbol.name == "Lblc")))
         });
     };
-    answers_no_model(
+    answers_value_count_no_model(
         name,
         &edited(name, without_existence),
         UndecidedForm::NoJunkApart,
-        &BTreeSet::from([
-            "kk:t836-written-facts-no-denotation".to_owned(),
-            "kk:t400-ctor-functional".to_owned(),
-        ]),
+        &BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]),
     );
     let macro_attributes = match &parse_definition(
         "[]\nmodule Z\n  sort SortD{} []\n  symbol Lblc{}() : SortD{} [macro{}()]\nendmodule []\n",
@@ -1420,6 +1506,213 @@ endmodule []
     );
 }
 
+/// AUDIT396-2, a8's ruling G2: a written no-junk sentence `\or(a(), \bottom)` at a sort E declared
+/// `hasDomainValues{}()` with no sort hook lists no domain value, though E's domain values are its
+/// elements and none is stated apart from a constructor's term (kk:t396-ctor-attribute-alone (13),
+/// (14)): whether the text has a model is not decided, so every run refuses in both modes, naming
+/// the form's own ticket, and none answers `nomodel`. Contrast: the same text without
+/// `hasDomainValues{}()` answers its final d as before. a is declared `functional{}()`, not
+/// `constructor{}()`: the load refuses a constructor at a sort with domain values (AUDIT396-3), so
+/// a written no-junk there lists symbols of no constructor attribute, and nothing states them
+/// apart from a domain value either.
+#[test]
+fn a_no_junk_sentence_at_a_hookless_sort_with_domain_values_refuses() {
+    let module = "AUDIT396-TWO-DV";
+    let text = |attributes: &str| {
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortE{{}} [{attributes}]
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortE{{}} [functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortE{{}}}} (Lbla{{}}(), \bottom{{SortE{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+            ),
+            "Lblgo{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let valued = text("hasDomainValues{}()");
+    refuses_inputs(
+        "hasDomainValues",
+        &valued,
+        UndecidedForm::NoJunkDomainValues,
+        tickets::NOJUNK_DOMAIN_VALUES,
+    );
+    assert!(tickets::ALL.contains(&tickets::NOJUNK_DOMAIN_VALUES));
+    let plain = text("");
+    assert!(
+        !found_forms(&plain).contains(&UndecidedForm::NoJunkDomainValues),
+        "{:?}",
+        found(&plain.0, &plain.2)
+    );
+    match record(&plain, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            assert!(format!("{finals:?}").contains("Lbld"), "{finals:?}");
+        }
+        other => panic!("plain: {other:?}"),
+    }
+}
+
+/// AUDIT396-2, a8's ruling G1, and AUDIT396-4, a8's ruling (B): NJONE reads
+/// kk:t396-ctor-attribute-alone's default no junk at each sort with constructors and no written
+/// no-junk sentence (t396 bears only where no written sentence decides the fact, t816 (3)). F has the constructors a and b and no written no-junk sentence; E's
+/// written one lists g(F); h at E, a function with no equation, is applied by the start r(h()).
+/// Under the default F is a or b (t396 (14)), so E is finite and h's value is among g(a), g(b):
+/// a count krust does not make, refused in both modes (`nojunk-default-bound`, the no-junk
+/// count's ticket). The written sentences alone confine nothing, and the run answers r(h()).
+/// - F's own no junk, no sentence written anywhere: k at F, a function with no equation, applied
+///   by the start p(k()), refuses alike at F.
+/// - F also written as `a | b | kk(F)`, kk a function generator: that written sentence alone is
+///   F's confinement (ruling (B)), with kk(F) among its generators, so F is not finite, E is not
+///   either, nothing fires and the run answers r(h()). (Under G1's reading, t396's no junk beside
+///   it confined F to a or b and the case refused.)
+/// - F with a recursive constructor s(F): the seeding confines nothing, and the run answers
+///   r(h()) as before. (F declared `hasDomainValues{}()` beside its constructors is no text: the
+///   load refuses a constructor at a sort with domain values.)
+/// - q : F -> E with the equations q(a) = g(a) and q(b) = g(b), applied by the start r(q(a())):
+///   its left sides cover t396's generators of F, so q is determined under that no junk as it
+///   would be under a written one (AUDIT396-3, a8's ruling G1: determinedness reads the
+///   default's generators too), nothing fires, and the run answers r(g(a)).
+#[test]
+fn a_no_junk_bound_reads_t396s_default_no_junk_only_where_none_is_written() {
+    let module = "AUDIT396-TWO-DEFAULT";
+    let text = |f_attributes: &str, f_symbols: &str, e_written: bool, start: &str| {
+        let e_no_junk = if e_written {
+            r"  axiom{} \or{SortE{}} (\exists{SortE{}} (X0:SortF{}, Lblg{}(X0:SortF{})), \bottom{SortE{}}()) [constructor{}()]"
+        } else {
+            ""
+        };
+        (
+            format!(
+                r#"[]
+module {module}
+  sort SortF{{}} [{f_attributes}]
+  sort SortE{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortF{{}} [constructor{{}}(), functional{{}}()]
+{f_symbols}
+  symbol Lblg{{}}(SortF{{}}) : SortE{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortE{{}} [function{{}}()]
+  symbol Lblk{{}}() : SortF{{}} [function{{}}()]
+  symbol Lblr{{}}(SortE{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblp{{}}(SortF{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+{e_no_junk}
+endmodule []
+"#
+            ),
+            start.to_owned(),
+            module.to_owned(),
+        )
+    };
+    // The symbol is applied by the start only, so the text's sentences alone keep its firing for
+    // where the run meets it (`run_met`); the run with the start finds it.
+    let refused = |name: &str, inputs: &(String, String, String), beside: &str| {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(sentences.decided_false.is_empty(), "{name}: {sentences:?}");
+        assert!(
+            sentences
+                .undecided
+                .iter()
+                .chain(sentences.run_met.iter().map(|met| &met.found))
+                .any(|found| found.form == UndecidedForm::NoJunkDefaultBound),
+            "{name}: {sentences:?}"
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(inputs, mode).answer;
+            let DirectAnswer::Unsupported { ticket, cause, .. } = answer else {
+                panic!("{name} in {mode:?}: {answer:?}")
+            };
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name} in {mode:?}");
+            assert!(
+                cause.contains("(nojunk-default-bound)") && cause.contains(beside),
+                "{name} in {mode:?}: {cause}"
+            );
+        }
+        // The cause: without the refusal the run gives its finals.
+        let (definition, start, module) = inputs;
+        let unrefused = direct_record_unrefused(
+            definition,
+            module,
+            start,
+            BUDGET,
+            ReadingModeArg::Default,
+            &[] as &[&str],
+        )
+        .unwrap();
+        assert!(
+            matches!(unrefused.answer, DirectAnswer::Finals(_)),
+            "{name} without the refusal: {:?}",
+            unrefused.answer
+        );
+    };
+    let answers = |name: &str, inputs: &(String, String, String), value: &str| {
+        assert!(
+            !found_forms(inputs).contains(&UndecidedForm::NoJunkDefaultBound),
+            "{name}: {:?}",
+            found(&inputs.0, &inputs.2)
+        );
+        match record(inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains(value), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    };
+    let example = text("", "", true, "Lblr{}(Lblh{}())");
+    refused("F and E", &example, "beside Lblh at SortE{}");
+    refused(
+        "F alone",
+        &text("", "", false, "Lblp{}(Lblk{}())"),
+        "beside Lblk at SortF{}",
+    );
+    let function_generator = r"  symbol Lblkk{}(SortF{}) : SortF{} [function{}()]
+  axiom{} \or{SortF{}} (Lbla{}(), Lblb{}(), \exists{SortF{}} (X0:SortF{}, Lblkk{}(X0:SortF{})), \bottom{SortF{}}()) [constructor{}()]";
+    answers(
+        "F written with a function generator",
+        &text("", function_generator, true, "Lblr{}(Lblh{}())"),
+        "Lblh",
+    );
+    answers(
+        "F recursive",
+        &text(
+            "",
+            "  symbol Lbls{}(SortF{}) : SortF{} [constructor{}(), functional{}()]",
+            true,
+            "Lblr{}(Lblh{}())",
+        ),
+        "Lblh",
+    );
+    let q_equation = |generator: &str| {
+        format!(
+            r"  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortF{{}}, R}} (X0:SortF{{}}, {generator}{{}}()), \top{{R}} ())), \equals{{SortE{{}}, R}} (Lblq{{}}(X0:SortF{{}}), \and{{SortE{{}}}} (Lblg{{}}({generator}{{}}()), \top{{SortE{{}}}} ()))) []"
+        )
+    };
+    let q_defined = format!(
+        "  symbol Lblq{{}}(SortF{{}}) : SortE{{}} [function{{}}()]\n{}\n{}",
+        q_equation("Lbla"),
+        q_equation("Lblb")
+    );
+    // Without k: k at F, which no equation computes, beside q's equations covering F's generators
+    // is the no-junk coverage's refusal (`nojunk-coverage`), another form.
+    let (definition, start, module) = text("", &q_defined, true, "Lblr{}(Lblq{}(Lbla{}()))");
+    let without_k = (
+        definition.replace("  symbol Lblk{}() : SortF{} [function{}()]\n", ""),
+        start,
+        module,
+    );
+    assert!(!without_k.0.contains("Lblk{}"), "{}", without_k.0);
+    answers("q covering F's default generators", &without_k, "Lblg");
+}
+
 /// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
 /// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
 /// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two
@@ -1572,6 +1865,13 @@ endmodule []
 ///
 /// Contrast: an argument a requires constrains (pick is not determined), found and refused only
 /// where the run meets pick at an argument the requires excludes (NJONE-9's demand route).
+///
+/// NJCOV meets NJONE-6: wrap declared with no equation is a function whose application no
+/// evaluation computes, at Box, whose one generator get's equation covers at get's argument. No
+/// sentence applies it, so the bound finds nothing, but a start may apply it beneath get, where
+/// the run leaves get's application as written though the no-junk sentence makes it a color: the
+/// text refuses at the coverage (`nojunk-coverage`). Moved: wrap's declaration was written in
+/// every case here, unequated but in the wrap case; it is now written only beside its equation.
 #[test]
 fn an_enum_with_a_function_defined_at_free_generators_answers_its_value() {
     let module = "NJONE-FOUR-ENUM";
@@ -1590,7 +1890,6 @@ module {module}
   symbol Lblf{{}}(SortColor{{}}) : SortInt{{}} [function{{}}()]
   symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol Lblout{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
-  symbol Lblwrap{{}}(SortColor{{}}) : SortBox{{}} [function{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblred{{}}())) [functional{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblgreen{{}}())) [functional{{}}()]
   axiom{{}} \or{{SortColor{{}}}} (Lblred{{}}(), Lblgreen{{}}(), \bottom{{SortColor{{}}}}()) [constructor{{}}()]
@@ -1606,10 +1905,14 @@ endmodule []
         (definition, "Lblgo{}()".to_owned(), module.to_owned())
     };
     let plain = "Lblout{}(Lblf{}(Lblred{}()))";
-    let wrap = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortColor{}, R} (X0:SortColor{}, C:SortColor{}), \top{R} ())), \equals{SortBox{}, R} (Lblwrap{}(X0:SortColor{}), \and{SortBox{}} (Lblbox{}(C:SortColor{}), \top{SortBox{}} ()))) []";
+    let wrap_declared = r"  symbol Lblwrap{}(SortColor{}) : SortBox{} [function{}()]";
+    let wrap = format!(
+        r"{wrap_declared}
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortColor{{}}, R}} (X0:SortColor{{}}, C:SortColor{{}}), \top{{R}} ())), \equals{{SortBox{{}}, R}} (Lblwrap{{}}(X0:SortColor{{}}), \and{{SortBox{{}}}} (Lblbox{{}}(C:SortColor{{}}), \top{{SortBox{{}}}} ()))) []"
+    );
     for (name, defined) in [
         ("defined", inputs("", plain)),
-        ("box beside wrap", inputs(wrap, plain)),
+        ("box beside wrap", inputs(&wrap, plain)),
         (
             "get applied by the rewrite",
             inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
@@ -1635,7 +1938,11 @@ endmodule []
     // pick is not determined. Moved (NJONE-9, KCore's demand route): its own equation, which
     // gives pick(X0)'s value where the requires holds, demands nothing of it, so nothing is found
     // before the run and the run that never meets pick answers out(1); a run that meets
-    // pick(box(green())), where the requires fails, refuses there.
+    // pick(box(green())), where the requires fails, refuses there. Moved (NJCOV-2b, the coverage
+    // checked at every state the run visits): the run reaches f(pick(box(green()))) unevaluated,
+    // though Color's written no-junk sentence makes pick's application red's or green's element,
+    // at each of which f's equations give a value. That refusal rests on no reading and is named
+    // ahead of the no-junk count's bound beside pick: the ticket moves to the coverage's.
     let constrained = r"  symbol Lblpick{}(SortBox{}) : SortColor{} [function{}()]
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\equals{SortBox{}, R} (X0:SortBox{}, Lblbox{}(Lblred{}())), \top{R} ())), \equals{SortColor{}, R} (Lblpick{}(X0:SortBox{}), \and{SortColor{}} (Lblgreen{}(), \top{SortColor{}} ()))) []";
     let contrast = inputs(constrained, plain);
@@ -1660,13 +1967,30 @@ endmodule []
     );
     match record(&met, ReadingModeArg::Default).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{cause}");
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{cause}");
             assert!(
-                cause.contains("beside Lblpick ") && cause.contains("which the run meets"),
+                cause.contains("beside Lblpick, whose application the run reached unevaluated")
+                    && cause.contains("(nojunk-coverage)"),
                 "{cause}"
             );
         }
         other => panic!("{other:?}"),
+    }
+    // NJCOV meets NJONE-6: wrap declared, no equation.
+    let unequated = inputs(wrap_declared, plain);
+    assert!(
+        no_junk_bounds(&unequated).is_empty(),
+        "{:?}",
+        no_junk_bounds(&unequated)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&unequated, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(cause.contains("beside Lblwrap,"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
     }
 }
 
@@ -1685,6 +2009,13 @@ endmodule []
 ///   exact-domain sentence demands a value of it);
 /// - three constants c1, c2, c3 at End, no generators, pairwise apart by written sentences: the
 ///   pigeonhole, which no equation determines.
+///
+/// NJCOV meets NJONE-6 at the pigeonhole: c1 is a function with no equation at End, whose
+/// generators code's equations cover at code's argument, so the no-junk coverage is found beside
+/// it too. Its refusal rests on no reading (the run leaves code(c1()) as written whatever the
+/// generators' count), the bound's on t400's and t397's: the reading-free refusal is named first
+/// ([`k_rust::whole_text::refusing_sentence`]), and the bound is still found. Moved: the
+/// pigeonhole's ticket from the no-junk count's to the coverage's.
 #[test]
 fn a_no_junk_bound_sets_apart_the_symbols_exempt_sentences_determine() {
     let module = "NJONE-SIX-DETERMINED";
@@ -1751,7 +2082,11 @@ endmodule []
     // Moved (NJONE-9, KCore's demand route): q is not covered, but only its own equation and the
     // rewrite's right side apply it, so nothing is found before the run. Met at le(), where its
     // equation gives be(), the run answers out(2); met at be(), which no equation covers, q(be())
-    // stays unevaluated in the final and the run refuses there.
+    // stays unevaluated in the final and the run refuses there. Moved (NJCOV-2b, the coverage
+    // checked at every state the run visits): the run reaches code(q(be())) unevaluated, though
+    // End's written no-junk sentence makes q(be()) le's or be's element, at each of which code's
+    // equations give a value. That refusal rests on no reading and is named ahead of the no-junk
+    // count's bound beside q: the ticket moves from the count's to the coverage's.
     let met_covered = inputs(uncovered, "Lblout{}(Lblcode{}(Lblq{}(Lblle{}())))");
     assert!(
         no_junk_bounds(&met_covered).is_empty(),
@@ -1775,21 +2110,28 @@ endmodule []
     .answer
     {
         DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::NOJUNK_COUNT, "q met at be: {cause}");
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "q met at be: {cause}");
             assert!(
-                cause.contains("beside Lblq ") && cause.contains("which the run meets"),
+                cause.contains("beside Lblq, whose application the run reached unevaluated")
+                    && cause.contains("(nojunk-coverage)"),
                 "q met at be: {cause}"
             );
         }
         other => panic!("q met at be: {other:?}"),
     }
-    for (name, symbol, contrast) in [
+    for (name, symbol, contrast, expected) in [
         (
             "a third sentence of project",
             "Lblproject",
             inputs(third, plain),
+            tickets::NOJUNK_COUNT,
         ),
-        ("the pigeonhole", "Lblc1", inputs(pigeonhole, plain)),
+        (
+            "the pigeonhole",
+            "Lblc1",
+            inputs(pigeonhole, plain),
+            tickets::NOJUNK_COVERAGE,
+        ),
     ] {
         let bounds = no_junk_bounds(&contrast);
         assert!(
@@ -1800,7 +2142,7 @@ endmodule []
         );
         match record(&contrast, ReadingModeArg::Default).answer {
             DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name}: {cause}");
+                assert_eq!(ticket, expected, "{name}: {cause}");
             }
             other => panic!("{name}: {other:?}"),
         }
@@ -2278,10 +2620,30 @@ endmodule []
 /// no generator, f : D -> P is partial with f(a()) = \bottom, and go => f(h()). Under the bound
 /// h() is a's element, f(h()) is empty and the step's target is nothing; without it h() may be
 /// another element and the run ends at f(h()). The bound rests on t400's one-value (a is selected)
-/// and t397's functional-axiom (a declares functional{}()): the default refuses, recording both,
-/// and the strict run stops open at both points. Without D's no-junk sentence the finals stand.
-/// Since NJONE-9 (KCore's demand route, 2026-12-05) a rewrite's right side demands nothing before
-/// the run: the bound is found where the run meets h() (`run_met`), and refuses there.
+/// and t397's functional-axiom (a declares functional{}()), and it is found under both. Since
+/// NJONE-9 (KCore's demand route, 2026-12-05) a rewrite's right side demands nothing before the
+/// run: the bound is found where the run meets h() (`run_met`). Without D's no-junk sentence the
+/// bound is not found.
+///
+/// NJCOV meets NJONE-6: f's one equation covers D's one generator at f's argument, and h, no
+/// function, is an application no evaluation computes, so the no-junk coverage is found beside
+/// h too. f(h()) is empty whatever a's count is (every element of D is among a's, and f is empty
+/// at each), so that refusal rests on no reading: it is named first in both modes
+/// ([`k_rust::whole_text::refusing_sentence`]) and records nothing. The per-mode refusal of the
+/// bound by its readings is pinned at a text with no equation
+/// (`a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`). Without D's no-junk
+/// sentence, kk:t396-ctor-attribute-alone's default reading constructors-unless-equated still
+/// states D's no junk from a's `constructor{}()` (a heads no equation; c5222's case), so f(h())
+/// is empty there too and the coverage refuses. The coverage, found before the run, outranks
+/// both the bound the run meets and the strict run's own stop at f(h()) (its one equation blocks
+/// with an undefined result at a()). Moved (merge of NJONE-9 into NJCOV): on main the default
+/// refused at the run-met bound recording one-value and functional-axiom, the strict run stopped
+/// at rule-blocks-with-undefined-result, and the text without D's no-junk sentence answered the
+/// run's final f(h()); every one is now the coverage's reading-free refusal. Moved again
+/// (AUDIT396-5): without D's no-junk sentence, t396's default no junk is read by the no-junk
+/// count too (a8's ruling G1), and its bound beside h, which rests on no reading either, is
+/// named ahead of the coverage in form order where the run meets h (the default run; a strict
+/// run stops first and names the coverage as before).
 #[test]
 fn a_rewrite_applying_a_symbol_at_a_confined_sort_withholds() {
     let module = "NJONE-THREE-REWRITE";
@@ -2323,42 +2685,75 @@ endmodule []
             .any(|(readings, sentence)| *readings == both && sentence.contains("beside Lblh ")),
         "{bounds:?}"
     );
-    let default = record(&bounded, ReadingModeArg::Default);
-    match &default.answer {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{cause}");
-            assert!(cause.contains("nojunk-bound"), "{cause}");
-        }
-        other => panic!("Default: {other:?}"),
-    }
-    let recorded: BTreeSet<String> = [
-        ("constructor-term-value-count", "one-value"),
-        ("functional-attribute-meaning", "functional-axiom"),
-    ]
-    .into_iter()
-    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
-    .collect();
-    assert_eq!(
-        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
-        recorded
+    assert!(
+        found_forms(&bounded).contains(&UndecidedForm::NoJunkCoverage),
+        "{:?}",
+        found_forms(&bounded)
     );
-    match record(&bounded, ReadingModeArg::Strict).answer {
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&bounded, mode);
+        match &refused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("beside Lblh,") && cause.contains("(nojunk-coverage)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        assert!(
+            refused.readings.is_empty(),
+            "{mode:?}: {:?}",
+            refused.readings
+        );
+    }
+    let free = inputs("");
+    assert!(no_junk_bounds(&free).is_empty());
+    assert!(run_met_bounds(&free).is_empty());
+    // Re-pinned (NJCOV-2b): with no no-junk sentence written at D, the coverage is found by
+    // t396's route alone, the form of a coverage of t396's default confinement
+    // (`NoJunkCoverageByConstructors`), not the written sentence's form.
+    assert!(
+        found_forms(&free).contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "{:?}",
+        found_forms(&free)
+    );
+    // Re-pinned (AUDIT396-5, ticket order): the default no junk that makes the coverage refuse
+    // also confines D to a's element beside h, no generator, which the run meets (a8's ruling
+    // G1, AUDIT396-2: t396's default no junk confines SortD). Both refusals rest on no reading,
+    // and the bound's form is named first in form order in the default run. A strict run stops
+    // before it meets h, so there the coverage, found before the run, is named as before. No
+    // value moved.
+    match record(&free, ReadingModeArg::Default).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
-            // Since NJONE-9 nothing is found before the run, and the strict run stops at its own
-            // open point at f(h()), whose one equation blocks with an undefined result at a().
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{cause}");
+            assert!(
+                cause.contains("kk:t396-ctor-attribute-alone's default no junk at SortD{}")
+                    && cause.contains("beside Lblh at SortD{}")
+                    && cause.contains("(nojunk-default-bound)"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    // Re-pinned (NJCOV-2b): the coverage found there is t396's route's, which rests on the no
+    // junk constructors-unless-equated states; a strict run, which takes no reading of
+    // constructor-attribute-meaning, stops open there naming it, as at
+    // `a_coverage_of_t396s_confinement_bears_only_where_no_no_junk_is_written`. No value moved.
+    match record(&free, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
             assert!(
-                cause.contains("strict stop at the parameter rule-blocks-with-undefined-result"),
+                cause.contains("constructor-attribute-meaning")
+                    && cause.contains("constructors-unless-equated")
+                    && cause.contains("beside Lblh,")
+                    && cause.contains("(nojunk-coverage-constructors)"),
                 "Strict: {cause}"
             );
         }
         other => panic!("Strict: {other:?}"),
     }
-    let free = inputs("");
-    assert!(no_junk_bounds(&free).is_empty());
-    assert!(run_met_bounds(&free).is_empty());
-    let answer = record(&free, ReadingModeArg::Default).answer;
-    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
 /// The per-mode refusal of a no-junk bound by what it rests on, at a text with no equation (so
@@ -2369,6 +2764,11 @@ endmodule []
 ///   strict run stops open at t400's point alone.
 /// - a declared `function{}()` with its one-value sentence written: no reader selects it, the
 ///   bound holds under every reading, and both modes refuse alike, recording nothing.
+///
+/// P's constructor s : P -> P, which no sentence applies, keeps P infinite under
+/// kk:t396-ctor-attribute-alone's default no junk (P has no written no-junk sentence): without
+/// it the default confines P to r(a)'s element, and go, no generator, refuses there first
+/// (AUDIT396-5), which is incidental to this pin.
 #[test]
 fn a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on() {
     let module = "NJONE-SIX-LAND";
@@ -2382,6 +2782,7 @@ module {module}
   symbol Lblh{{}}() : SortD{{}} []
   symbol Lblgo{{}}() : SortP{{}} []
   symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbls{{}}(SortP{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
@@ -2555,7 +2956,9 @@ endmodule []
 /// `injective-attribute-meaning` after t400's and t397's points. The default reading
 /// (`injectivity-unless-equated`) states no value count: the default record is unchanged, t400's
 /// one-value and t397's functional-axiom alone. D's no-junk sentence lists the constructor a,
-/// beside h at D, no generator, which the rewrite go => r(h()) applies.
+/// beside h at D, no generator, which the rewrite go => r(h()) applies. P's unused constructor
+/// s : P -> P keeps P infinite under kk:t396-ctor-attribute-alone's default no junk, as in
+/// `a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on` (AUDIT396-5).
 #[test]
 fn a_no_junk_bound_at_an_injective_generator_opens_t493_in_strict_only() {
     let module = "NJONE-FOUR-INJECTIVE";
@@ -2568,6 +2971,7 @@ module {module}
   symbol Lblh{{}}() : SortD{{}} []
   symbol Lblgo{{}}() : SortP{{}} []
   symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbls{{}}(SortP{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
@@ -2631,6 +3035,9 @@ endmodule []
 /// declares no `functional{}()`), beside h at D, no generator, which go => r(h()) applies. The
 /// default (`injectivity-unless-equated`, no value count) has no bound and answers the final
 /// r(h()), recording that reading; the strict run stops open at injective-attribute-meaning alone.
+/// P's unused constructor s : P -> P keeps P infinite under kk:t396-ctor-attribute-alone's default
+/// no junk, as in `a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`
+/// (AUDIT396-5).
 #[test]
 fn a_no_junk_bound_resting_on_t493_alone_answers_by_default_and_opens_t493_in_strict() {
     let module = "NJONE-SIX-T493";
@@ -2643,6 +3050,7 @@ module {module}
   symbol Lblh{{}}() : SortD{{}} []
   symbol Lblgo{{}}() : SortP{{}} []
   symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbls{{}}(SortP{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
   axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
   axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
@@ -3012,7 +3420,9 @@ fn an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answer
         "c = inj(a1)",
         &inputs,
         UndecidedForm::EquatedInjectionApart,
-        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+        // c5110's end: t401's (7) and t836's (f), a tie of apart values (a8's OVLTOP-4d ruling 2
+        // (b)).
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
@@ -3140,13 +3550,11 @@ fn a_no_junk_sentence_onto_an_injection_without_the_conventions_apartness_keeps_
     }
 }
 
-/// The entries of a no model whose contradiction is kk:t401-inj-ctor-distinct's (7) and whose
-/// other ingredient, `c`'s element, is kk:t400-ctor-functional's under each of its readings.
+/// The entries a no model names whose contradiction is kk:t401-inj-ctor-distinct's (7) and whose
+/// other ingredient, `c`'s element, is kk:t400-ctor-functional's under each of its readings: t401
+/// alone, t400 being recorded and not named (t836 naming line, 2026-12-05).
 fn count_and_injection_entries() -> BTreeSet<String> {
-    BTreeSet::from([
-        "kk:t400-ctor-functional".to_owned(),
-        "kk:t401-inj-ctor-distinct".to_owned(),
-    ])
+    BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()])
 }
 
 /// c5080's text with no sentence stating c's element, c carrying `c_attributes` and the
@@ -3160,11 +3568,12 @@ fn onto_one_injection_unvalued(c_attributes: &str, extra: &str) -> (String, Stri
     )
 }
 
-/// The given texts answer `nomodel` of t400 and t401, and of the entries `beside`, in both modes,
-/// recording no reading: the contradiction is t401's (7), and c's element, stated by no written
-/// sentence, is kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4):
-/// `one-value` and `at-least-one` share the at-least part), so it rests on no reading and the
-/// entry is named as a convention ingredient no clause of t401 admits.
+/// The given texts answer `nomodel` of t401 and of the entries `beside`: the contradiction is
+/// t401's (7), and c's element, stated by no written sentence, is kk:t400-ctor-functional's under
+/// each of its readings ([ruling.kore] (2), (4): `one-value` and `at-least-one` share the
+/// at-least part). t400 supplies only that value count, so it is recorded and not named (t836
+/// naming line, 2026-12-05; before, it was named in both modes): the default end records its
+/// one-value and the strict end is open on it ([`answers_value_count_no_model`]).
 fn answers_no_model_of_count_and_injection(
     cases: &[(&str, (String, String, String))],
     form: UndecidedForm,
@@ -3173,16 +3582,7 @@ fn answers_no_model_of_count_and_injection(
     let mut entries = count_and_injection_entries();
     entries.extend(beside.iter().map(|entry| (*entry).to_owned()));
     for (context, inputs) in cases {
-        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let record = record(inputs, mode);
-            assert!(
-                matches!(record.answer, DirectAnswer::NoModel { .. })
-                    && record.readings.is_empty()
-                    && record.picks.is_empty(),
-                "{context} in {mode:?}: {record:?}"
-            );
-        }
-        answers_no_model(context, inputs, form, &entries);
+        answers_value_count_no_model(context, inputs, form, &entries);
     }
 }
 
@@ -3190,10 +3590,11 @@ fn answers_no_model_of_count_and_injection(
 /// `total{}()` alone): c5080 with no written sentence stating c's element. kk:t400-ctor-functional
 /// [ruling.kore] (3)'s reader's test selects c in each (it reads neither attribute), and both of
 /// its readings give c an element; t401's convention holds c apart from inj{A,T}'s image, onto
-/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401, t836}`
-/// (t836's clause (i), the membership alone, t401 named beside it as the entry supplying the
-/// apartness, t836 (6i); the controls' end.toml), in both modes, recording nothing. The cause:
-/// without the whole-text step the run gives finals {done}.
+/// which the no-junk sentence puts every element of T. No model (t836's clause (i), the
+/// membership alone, t401 named beside it as the entry supplying the apartness, t836 (6i)), t400
+/// recorded and not named (T400UNNAME's ends): default `nomodel{t401, t836}` recording
+/// one-value, strict open on t400. The cause: without the whole-text step the run gives finals
+/// {done}.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
     answers_no_model_of_count_and_injection(
@@ -3258,7 +3659,7 @@ fn an_equation_of_a_symbol_the_count_reader_values_to_an_injected_element_answer
             one_injection_text_of(EQUATED_MODULE, "", false, C_EQUALS_INJECTED),
         )],
         UndecidedForm::EquatedInjectionApart,
-        &[],
+        &[T836],
     );
 }
 
@@ -3297,8 +3698,9 @@ fn an_overload_axiom_beside_written_no_confusion_and_one_value_answers_no_model(
 /// sentence nothing written gives p(v) an element (its element would rest on functional{}()
 /// alone, kk:t397-functional-attribute-alone: c4537's text); without the no-confusion nothing
 /// written keeps q's terms apart from p's; without the overload axiom nothing written makes
-/// them one set. In each the sentence is not decided false, and the answer is today's, the run's
-/// own, in both modes.
+/// them one set. In each the sentence is not decided false, and no mode answers nomodel. Since
+/// AUDIT396-5 each refuses in both modes at t396's default no junk of E (the text writes none),
+/// where the run's own answer stood before.
 #[test]
 fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() {
     type Drop = fn(&Pattern) -> bool;
@@ -3334,18 +3736,11 @@ fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() 
                 .all(|found| found.form != UndecidedForm::WrittenEqualityApart),
             "{context}: {sentences:?}"
         );
-        let (definition, start, module) = &inputs;
-        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let answer = record(&inputs, mode).answer;
-            assert!(
-                !matches!(answer, DirectAnswer::NoModel { .. }),
-                "{context} in {mode:?}: {answer:?}"
-            );
-            let unrefused =
-                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
-                    .unwrap();
-            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
-        }
+        // Re-pinned (AUDIT396-5): E has no written no-junk sentence, and t396's default no junk
+        // confines it to the elements of a, p(v) and inj{V,E}(v) beside q, no generator, whose
+        // functional axiom demands a value (AUDIT396-2 G1: t396's default no junk confines
+        // SortE): a refusal gained in each contrast, in both modes, no value.
+        keeps_the_run_or_refuses_at_a_default_bound(&context, &inputs, Some("SortE{}"));
     }
 }
 
@@ -3377,7 +3772,8 @@ fn an_overload_axiom_reaching_an_apart_value_through_an_equation_answers_no_mode
 /// The contrasts: c1810's text with capN's equation under a requires, `\bottom` in place of its
 /// `\top`, which holds at no valuation, so the equation states nothing of capN(z) and capN(z) may
 /// be any element apart from inf; and c4510's text, c1810's without capGas's no-confusion with inf.
-/// In neither is the overload axiom decided false, and each mode keeps the run's own answer.
+/// In neither is the overload axiom decided false. The first keeps the run's own answer in each
+/// mode; c4510 refuses in both at t396's default no junk of Gas (AUDIT396-5).
 #[test]
 fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run() {
     let unapplied = edited("c1810-kdoverload-t330-capgas-overload", |definition| {
@@ -3400,11 +3796,16 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
         }
         assert_eq!(changed, 1);
     });
-    for (context, inputs) in [
-        ("c1810 under a requires that fails", unapplied),
+    // Re-pinned (AUDIT396-5): c4510's Gas has no written no-junk sentence, and t396's default no
+    // junk confines it to the elements of inf and inj{N,Gas}(z) (N confined to z's) beside
+    // capGas, no generator, whose functional axiom demands a value (AUDIT396-2 G1: t396's
+    // default no junk confines SortGas): a refusal gained, in both modes, no value.
+    for (context, inputs, default_bound) in [
+        ("c1810 under a requires that fails", unapplied, None),
         (
             "c4510",
             control("c4510-c1810end-t330-written-overload-decides"),
+            Some("SortGas{}"),
         ),
     ] {
         let parsed = parse_definition(&inputs.0).unwrap();
@@ -3417,18 +3818,44 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
                 .all(|found| found.form != UndecidedForm::WrittenEqualityApart),
             "{context}: {sentences:?}"
         );
-        let (definition, start, module) = &inputs;
-        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let answer = record(&inputs, mode).answer;
-            assert!(
-                !matches!(answer, DirectAnswer::NoModel { .. }),
-                "{context} in {mode:?}: {answer:?}"
-            );
-            let unrefused =
-                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
-                    .unwrap();
-            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
+        keeps_the_run_or_refuses_at_a_default_bound(context, &inputs, default_bound);
+    }
+}
+
+/// In both modes `inputs` answer the run's own answer, no nomodel; or, where `default_bound`
+/// names a sort, refuse with the no-junk count's ticket at t396's default no junk there
+/// ([`UndecidedForm::NoJunkDefaultBound`], AUDIT396-2 G1).
+fn keeps_the_run_or_refuses_at_a_default_bound(
+    context: &str,
+    inputs: &(String, String, String),
+    default_bound: Option<&str>,
+) {
+    let (definition, start, module) = inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(inputs, mode).answer;
+        assert!(
+            !matches!(answer, DirectAnswer::NoModel { .. }),
+            "{context} in {mode:?}: {answer:?}"
+        );
+        if let Some(sort) = default_bound {
+            match &answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{context} in {mode:?}");
+                    assert!(
+                        cause.contains(&format!(
+                            "kk:t396-ctor-attribute-alone's default no junk at {sort}"
+                        )) && cause.contains("(nojunk-default-bound)"),
+                        "{context} in {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{context} in {mode:?}: {other:?}"),
+            }
+            continue;
         }
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
     }
 }
 
@@ -3649,7 +4076,7 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
     let decided = no_junk_no_model();
-    let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    let unit_law = unit_law_ids();
     answers_unit_law_no_model(
         "c106-kerr-t100-b-swapped",
         &control("c106-kerr-t100-b-swapped"),
@@ -3680,9 +4107,19 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     }
 }
 
+/// The ids of a unit law's no model: kk:t100-ctor-unit, and kk:t836-written-facts-no-denotation,
+/// whose construct, a tie of apart values, every meeting is, the law among its sentences (KCore's
+/// ruling of 2026-12-05; a8's OVLTOP-4d ruling 2 (b); c106's and c4058's ends on main).
+fn unit_law_ids() -> BTreeSet<String> {
+    BTreeSet::from([
+        "kk:t100-ctor-unit".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ])
+}
+
 /// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
 /// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
-/// of that entry alone in both modes, recording no reading.
+/// of that entry and t836 ([`unit_law_ids`]) in both modes, recording no reading.
 fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
@@ -3699,7 +4136,7 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
         let record = record(inputs, mode);
         assert_eq!(
             no_model_entries(&format!("{context} {mode:?}"), &record.answer),
-            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            unit_law_ids(),
             "{context} {mode:?}"
         );
         assert!(
@@ -3712,45 +4149,26 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
 
 /// The unit law's entries named by which elements the meeting uses (KCore's ruling of 2026-12-04):
 /// c106 as written meets `x` apart from `.E`, `x` one element by its written sentence and `.E`'s
-/// element the law's, so the no model is kk:t100-ctor-unit's alone ([`answers_unit_law_no_model`],
-/// the control of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
+/// element the law's, so the no model is {t100, t836} ([`answers_unit_law_no_model`], the control
+/// of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
 /// its element by kk:t400-ctor-functional's reader's test alone, the at-least part both readings
-/// share: the meeting still rests on no reading and is decided false, and the answer names t400
-/// beside t100, in both modes, recording no reading. The cause: with the sentence written, t400 is
-/// not named.
+/// share: the meeting is decided false, and t400, supplying only that value count, is recorded
+/// and not named beside t100 and t836, which supply the law and the construct (t836 naming line,
+/// 2026-12-05; a8's OVLTOP-4d ruling 2 (i), (b)): the default end nomodel{t100, t836} recording
+/// one-value, the strict end open on t400 (before, both modes named t400 beside t100). The cause:
+/// with the sentence written, the meeting uses no element of t400's and records nothing.
 #[test]
-fn a_unit_law_meeting_names_t400_where_it_uses_an_element_only_t400_gives() {
+fn a_unit_law_meeting_records_t400_where_it_uses_an_element_only_t400_gives() {
     let inputs = edited("c106-kerr-t100-b-swapped", |definition| {
         remove_axioms(definition, 1, |pattern| one_value_of(pattern, "Lblx"));
     });
-    let parsed = parse_definition(&inputs.0).unwrap();
-    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
-    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
-    assert!(
-        sentences
-            .decided_false
-            .iter()
-            .any(|found| found.form == UndecidedForm::UnitLaw
-                && found.entry == "kk:t100-ctor-unit"
-                && found.ingredient == Some("kk:t400-ctor-functional")),
-        "{sentences:?}"
+    answers_value_count_no_model_with(
+        "c106 without x's one-value sentence",
+        &inputs,
+        UndecidedForm::UnitLaw,
+        &unit_law_ids(),
+        false,
     );
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let record = record(&inputs, mode);
-        assert_eq!(
-            no_model_entries(&format!("{mode:?}"), &record.answer),
-            BTreeSet::from([
-                "kk:t100-ctor-unit".to_owned(),
-                "kk:t400-ctor-functional".to_owned()
-            ]),
-            "{mode:?}"
-        );
-        assert!(
-            record.readings.is_empty(),
-            "{mode:?}: {:?}",
-            record.readings
-        );
-    }
     answers_unit_law_no_model(
         "c106-kerr-t100-b-swapped",
         &control("c106-kerr-t100-b-swapped"),
@@ -6000,12 +6418,26 @@ fn summary(answer: &DirectAnswer) -> String {
 
 /// A hand-written text: `a`, `b` constructors of `S`, each one element; `c : S, S -> S` declared
 /// with `attributes`; the axioms `extra`; and the rewrite `a => b`, which applies no `c`. The start
-/// is `a`, whose run gives the final `b` wherever the text has a model.
+/// is `a`, whose run gives the final `b` wherever the text has a model. The constructor
+/// `s : S -> S`, which no sentence applies, keeps `S` infinite under
+/// kk:t396-ctor-attribute-alone's default no junk (no no-junk sentence is written at `S`, so that
+/// default confines it, AUDIT396-4, a8's ruling (B)): with `a` and `b` its only generators, `S`
+/// would be finite and `c`'s values a count krust does not make (`nojunk-default-bound`), ahead of
+/// the forms these texts are about.
 fn convention_inputs(attributes: &str, extra: &str) -> (String, String, String) {
-    convention_inputs_with("constructor{}(), functional{}()", attributes, extra)
+    convention_inputs_with(
+        "constructor{}(), functional{}()",
+        attributes,
+        &format!("{SUCCESSOR}\n{extra}"),
+    )
 }
 
-/// [`convention_inputs`] with `a` and `b` declared with `value_attributes`.
+/// [`convention_inputs`]' constructor `s : S -> S`.
+const SUCCESSOR: &str = r"  symbol s{}(SortS{}) : SortS{} [constructor{}(), functional{}()]";
+
+/// [`convention_inputs`] with `a` and `b` declared with `value_attributes`, and no `s`: where
+/// `a` and `b` are no constructors, `s` would be `S`'s only generator, and no finite term of it is
+/// at `S` (kk:t710-ctor-terms-finite).
 fn convention_inputs_with(
     value_attributes: &str,
     attributes: &str,
@@ -7216,42 +7648,34 @@ endmodule []
 /// on the cycle of four, `a = b` with the two written apart: `nomodel{t836}`, not the carrier's
 /// ticket (before, it refused; the carrier's size takes no part). Where no sentence of `a` or `b`
 /// is written and kk:t400-ctor-functional's reader's test selects them (no attribute), each of
-/// its readings states an element: t400 is named beside t836 (ruling a8 NOMODELSET (ii)). Before,
+/// its readings states an element: t400, supplying only that value count, is recorded and not
+/// named (t836 naming line, 2026-12-05; before, it was named beside t836 by ruling a8 NOMODELSET
+/// (ii)): the default end nomodel{t836} recording one-value, the strict end open on t400. Before,
 /// the plain-sort texts answered go's finals. The cause ([`answers_no_model`]): without the
 /// whole-text step the runs give their finals.
 #[test]
 fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
     let t836 = BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]);
-    let with_t400 = BTreeSet::from([
-        "kk:t400-ctor-functional".to_owned(),
-        "kk:t836-written-facts-no-denotation".to_owned(),
-    ]);
-    for (context, inputs, entries) in [
+    for (context, inputs) in [
         (
             "a = b, a apart from b",
             apart_class_text("function{}()", true, A_EQUATION_B, ("Lbla", "Lblb")),
-            &t836,
         ),
         (
             "a = b at Bool on the cycle of four",
             even_cycle(&[
                 r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
             ]),
-            &t836,
-        ),
-        (
-            "a = b, a apart from b, elements t400's",
-            apart_class_text("", false, A_EQUATION_B, ("Lbla", "Lblb")),
-            &with_t400,
         ),
     ] {
-        answers_no_model(
-            context,
-            &inputs,
-            UndecidedForm::WrittenEqualityApart,
-            entries,
-        );
+        answers_no_model(context, &inputs, UndecidedForm::WrittenEqualityApart, &t836);
     }
+    answers_value_count_no_model(
+        "a = b, a apart from b, elements t400's",
+        &apart_class_text("", false, A_EQUATION_B, ("Lbla", "Lblb")),
+        UndecidedForm::WrittenEqualityApart,
+        &t836,
+    );
 }
 
 /// A text of one sort `S` with `e` and `x` of no argument, each written one value and written
@@ -7365,7 +7789,11 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
         let record = record(&one_pair_exchanged, mode);
         match &record.answer {
             DirectAnswer::NoModel { entries, .. } => {
-                assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]), "{mode:?}");
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]),
+                    "{mode:?}"
+                );
             }
             other => panic!("one pair exchanged, {mode:?}: {other:?}"),
         }
@@ -7634,10 +8062,18 @@ fn answers_variant_no_model(
         "{context}: {sentences:?}"
     );
     assert!(sentences.undecided.is_empty(), "{context}: {sentences:?}");
-    let expected: BTreeSet<String> = std::iter::once(PARAMETRIC_VARIANT)
-        .chain(ingredient)
-        .map(str::to_owned)
-        .collect();
+    let expected = BTreeSet::from([PARAMETRIC_VARIANT.to_owned()]);
+    // t400 recorded, not named (t836 naming line, 2026-12-05; before, named beside t833).
+    if ingredient.is_some() {
+        answers_value_count_no_model_with(
+            context,
+            inputs,
+            UndecidedForm::UnitLaw,
+            &expected,
+            false,
+        );
+        return;
+    }
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(inputs, mode);
         assert_eq!(
@@ -7686,10 +8122,12 @@ fn refuses_variant(context: &str, inputs: &(String, String, String)) {
 /// of t833 in both modes: `d = x`, whose one-value sentence is written, in either order of the
 /// conjuncts; `d = e` and `d = c`, whose elements the law gives (every `a` is in `c(a, e())`); and
 /// `d = y`, a symbol with no attribute and no sentence of its value, whose element is
-/// kk:t400-ctor-functional's existence alone, named beside t833. (4)(b)'s form under `axiom{R}`
+/// kk:t400-ctor-functional's existence alone, recorded and not named beside t833 (t836 naming
+/// line, 2026-12-05: default nomodel{t833} recording one-value, strict open on t400; before,
+/// named). (4)(b)'s form under `axiom{R}`
 /// states `c` one way, and leaves the text no model where `S` has an element `y` outside `e()`
 /// ((5)): `x`, written one value and apart from `e`, answers t833; `y`, written apart from `e`
-/// with its element t400's alone, t833 and t400. Without the variant the text is
+/// with its element t400's alone, t833 recording t400. Without the variant the text is
 /// `unit_text`'s, which has its finals (`c` neither one way nor apart from anything). The cause:
 /// at `d = y` declared `anywhere{}()`, which t400's test leaves out, nothing gives `y` an element,
 /// t833 states no no model, and the text is refused ([`refuses_variant`]).
@@ -7816,27 +8254,27 @@ fn a_parametric_unit_variant_with_no_ruled_no_model_is_refused() {
 /// c4225: c106's text, whose unit law meets the written facts by t100 (3)'s steps, with (4)(a)'s
 /// variant under `axiom{R}` at `d = x`, which leaves the text no model by t833 (5)'s steps. Each
 /// no model stands without the other, so the answer's set is their union, `{kk:t100-ctor-unit,
-/// kk:t833-erratum-parametric-variant}` (end.toml), in both modes, recording no reading. The
-/// cause: c106, the text without the variant, names t100 alone ([`answers_unit_law_no_model`]).
+/// kk:t833-erratum-parametric-variant, kk:t836-written-facts-no-denotation}` (end.toml; t836 by
+/// t100's route, a tie of apart values, the variant's naming its own entry alone), in both modes,
+/// recording no reading. The cause: c106, the text without the variant, names {t100, t836}
+/// ([`answers_unit_law_no_model`]).
 #[test]
 fn a_parametric_unit_variant_joins_the_unit_laws_own_no_model() {
     let inputs = control("c4225-errparam2-t833-mixed-union");
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
     let sentences = read_sentences(&parsed, &inputs.2, &loaded);
-    assert_eq!(
-        sentences.no_model_entries(),
-        BTreeSet::from(["kk:t100-ctor-unit", PARAMETRIC_VARIANT]),
-        "{sentences:?}"
-    );
+    let union = BTreeSet::from([
+        "kk:t100-ctor-unit",
+        PARAMETRIC_VARIANT,
+        "kk:t836-written-facts-no-denotation",
+    ]);
+    assert_eq!(sentences.no_model_entries(), union, "{sentences:?}");
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
         assert_eq!(
             no_model_entries(&format!("{mode:?}"), &record.answer),
-            BTreeSet::from([
-                "kk:t100-ctor-unit".to_owned(),
-                PARAMETRIC_VARIANT.to_owned()
-            ]),
+            union.iter().map(|entry| (*entry).to_owned()).collect(),
             "{mode:?}"
         );
         assert!(
@@ -8050,6 +8488,8 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
 #[test]
 fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting() {
     const T100: &str = "kk:t100-ctor-unit";
+    // A t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)); t833's variant is not.
+    const T836: &str = "kk:t836-written-facts-no-denotation";
     const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
     // (d's meeting, d's law decided false, Default's (ids beside t833, readings), Strict's ids
     // beside t833; Strict records no reading).
@@ -8063,8 +8503,8 @@ fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting
         (None, false, (&[], &[]), &[]),
         (Some("constructor"), false, (&[], &[]), &[]),
         // UNITCONTRA-4 moves this row's Default to (&[], &[]).
-        (Some("one-value"), false, (&[T100], &[ONE_VALUE]), &[]),
-        (Some("written"), true, (&[T100], &[]), &[T100]),
+        (Some("one-value"), false, (&[T100, T836], &[ONE_VALUE]), &[]),
+        (Some("written"), true, (&[T100, T836], &[]), &[T100, T836]),
     ];
     for (meeting, d_decided, default, strict) in rows {
         let context = format!("d's meeting {meeting:?}");
@@ -8148,9 +8588,11 @@ fn c4226_is_refused_at_its_unread_unit_law() {
 /// meeting resting on no reading, each a sentence decided false, and the no model names the
 /// union of their entries. `c` at `S` is written one way and `y`, written apart from `e` with no
 /// one-value sentence, has a value by kk:t400's existence (an element both its readings state):
-/// meeting (b), naming t400 beside t100. `d` at `T` meets (b) with `z` written one value: t100
-/// alone. So the answer is `nomodel{t100, t400}` in both modes, recording no reading; the first
-/// law's meeting alone (`d`'s, found in the first pass) would name t100 alone.
+/// meeting (b), t400 recorded and not named (t836 naming line, 2026-12-05). `d` at `T` meets (b)
+/// with `z` written one value: {t100, t836}, recording nothing (every meeting is t836's construct,
+/// a8's OVLTOP-4d ruling 2 (b)). The reading-free meeting outranks the one recording t400 (KCore
+/// R3), so the answer is `nomodel{t100, t836}` in both modes, recording no reading (before the
+/// naming line, `nomodel{t100, t400}`).
 #[test]
 fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
     let mut sentences = vec![
@@ -8206,7 +8648,7 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
         match &record.answer {
             DirectAnswer::NoModel { entries, cause } => assert_eq!(
                 entries,
-                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t400-ctor-functional"]),
+                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]),
                 "{mode:?}: {cause}"
             ),
             other => panic!("{mode:?}: {other:?}"),
@@ -8231,8 +8673,9 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
 ///   alone, a reading. It ranks below `c`'s, so the answer is `nomodel{t100}`, and no mode
 ///   records `one-value`, since the answer does not rest on it.
 /// - (B) `"existence"`: `d`'s own meeting (b) uses `z`'s element, which only kk:t400's existence
-///   supplies (the at-least part both its readings share): no reading, so it ranks with `c`'s,
-///   and the answer is `nomodel{t100, t400}`.
+///   supplies (the at-least part both its readings share). t400, supplying only that value
+///   count, is recorded and not named (t836 naming line, 2026-12-05), so the meeting ranks below
+///   `c`'s reading-free one and adds nothing: `nomodel{t100}` (before, `nomodel{t100, t400}`).
 ///
 /// Each text is checked to be what it claims (`unit_law_meetings`), then both routes are asked in
 /// both modes: the whole text's decided no model (`read_sentences`) and the direct record name
@@ -8240,10 +8683,14 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
 #[test]
 fn both_routes_answer_the_same_rank_union_of_unit_law_meetings() {
     for (meeting, expected) in [
-        ("one-value", vec!["kk:t100-ctor-unit"]),
+        // Every t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)).
+        (
+            "one-value",
+            vec!["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
+        ),
         (
             "existence",
-            vec!["kk:t100-ctor-unit", "kk:t400-ctor-functional"],
+            vec!["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
         ),
     ] {
         let one_way_c = one_way("Lblc", "SortS{}");
@@ -8619,7 +9066,8 @@ fn literal_classes_whose_apartness_is_unruled_refuse() {
 /// there under `hook-carries`, declared `function{}()`, `total{}()` and `functional{}()`:
 /// kk:t465-total-with-function states its one value at every argument with `functional{}()`
 /// present (function's at-most part and total's at-least part hold verbatim beside it; KCore,
-/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 beside t836, a
+/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 alone (the entry
+/// that states the no model there, not t836: a8's OVLTOP-4d ruling 2 (ii)), a
 /// default run answers that no model recording `hook-carries` alone (no t397 reading), and a
 /// strict run stops at hook-at-declared-sort, not at t397's point. Before, `functional{}()` set
 /// the t465 fact aside.
@@ -8643,10 +9091,7 @@ endmodule []
     let found = hook_silence(&parsed, "M").expect("plus's hook is silent at (L, L)");
     assert_eq!(
         found.entries,
-        BTreeSet::from([
-            "kk:t465-total-with-function",
-            "kk:t836-written-facts-no-denotation"
-        ]),
+        BTreeSet::from(["kk:t465-total-with-function"]),
         "{found:?}"
     );
     let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "M".to_owned());
@@ -8833,8 +9278,13 @@ endmodule []
 /// - [`OVERLAP_FUNCTION_ROOT`]: no sentence fixes `a`'s element. In a model where it is `b`'s,
 ///   both equations apply at it and state 1 and 2, so that interpretation is no model
 ///   (kk:t836-written-facts-no-denotation (a)); in every model `a()` is apart from `b()`, only
-///   the first equation applies at `a()`, and the answer is `box(1)`.
-/// - [`OVERLAP_FUNCTION_ROOT_NO_JUNK`]: the same with the no-junk sentence `\or(b(), \bottom)`.
+///   the first equation applies at `a()`, and the answer is `box(1)`. Its constructor
+///   `s : D -> D`, which no sentence applies, keeps `D` infinite under
+///   kk:t396-ctor-attribute-alone's default no junk (`D` has no written no-junk sentence):
+///   without it the default confines `D` to `b`'s element, the text is the no-junk one below,
+///   and `a`, no generator, refuses there first (AUDIT396-5).
+/// - [`OVERLAP_FUNCTION_ROOT_NO_JUNK`]: the same without `s`, with the no-junk sentence
+///   `\or(b(), \bottom)`.
 ///   Every element of `D` is then `b`'s, so `a()` is `b()` in every interpretation, both
 ///   equations apply there and state two values: no model under every reading (t836 (a)).
 ///
@@ -9001,6 +9451,7 @@ module P1
   sort SortP{} []
   symbol Lbla{}() : SortD{} [function{}(), functional{}()]
   symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}()]
   symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
   symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
   symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
@@ -9012,7 +9463,7 @@ module P1
 endmodule []
 "#;
 
-/// [`OVERLAP_FUNCTION_ROOT`] with the no-junk sentence of `D` listing `b` alone.
+/// [`OVERLAP_FUNCTION_ROOT`] with the no-junk sentence of `D` listing `b` alone (and no `s`).
 const OVERLAP_FUNCTION_ROOT_NO_JUNK: &str = r#"[]
 module P1
   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
@@ -9031,6 +9482,175 @@ module P1
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
 endmodule []
 "#;
+
+/// The no-junk sentence of NJONE-5's probe 7 (KCore, 2026-12-05): `D = z() | s(D)`.
+const COVERAGE_NO_JUNK: &str = r"  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), \bottom{SortD{}}()) [constructor{}()]";
+/// f's equation at z(): `f(z()) = \bottom`.
+const COVERAGE_F_AT_Z: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []";
+/// f's equation at s(X): `f(s(X)) = \bottom`.
+const COVERAGE_F_AT_S: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbls{}(X:SortD{})), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []";
+/// The rule `go => f(h())`.
+const COVERAGE_GO: &str = r"  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblf{}(Lblh{}())) []";
+/// The rule `g(z()) => a()`.
+const COVERAGE_G_AT_Z: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblz{}()), Lbla{}()) []";
+/// The rule `g(s(X)) => b()`.
+const COVERAGE_G_AT_S: &str =
+    r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(X:SortD{})), Lblb{}()) []";
+/// A hooked `Bool` and a condition `c()` on it, which no equation computes.
+const COVERAGE_CONDITION: &str = r#"  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  symbol Lblc{}() : SortBool{} [function{}(), functional{}()]"#;
+/// f's equation at z() under the condition: `f(z()) = \bottom requires c()`.
+const COVERAGE_F_AT_Z_REQUIRES: &str = r#"  axiom{R} \implies{R} (\and{R} (\equals{SortBool{}, R} (Lblc{}(), \dv{SortBool{}}("true")), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) []"#;
+/// f's equation at z() otherwise: `f(z()) = \bottom [owise]`, its premise the negation of the
+/// other's beside its own membership.
+const COVERAGE_F_AT_Z_OWISE: &str = r#"  axiom{R} \implies{R} (\and{R} (\not{R} (\or{R} (\and{R} (\equals{SortBool{}, R} (Lblc{}(), \dv{SortBool{}}("true")), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \bottom{R} ())), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblz{}()), \top{R} ())), \equals{SortP{}, R} (Lblf{}(X0:SortD{}), \and{SortP{}} (\bottom{SortP{}} (), \top{SortP{}} ()))) [owise{}()]"#;
+/// The rule `g(s(z())) => b()`.
+const COVERAGE_G_AT_S_Z: &str =
+    r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(Lblz{}())), Lblb{}()) []";
+/// The rule `g(s(s(X))) => b()`.
+const COVERAGE_G_AT_S_S: &str =
+    r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(Lbls{}(X:SortD{}))), Lblb{}()) []";
+
+/// NJONE-5's probe 7 (KCore, 2026-12-05), with the sentences `sentences` beside the declarations
+/// and the one-value sentences of h and go: z and s free constructors at D, h a one-value symbol
+/// at D that is no generator, f : D -> P a function, g : D -> P, a and b constructors at P, and go
+/// one value; started at `start`.
+fn coverage_probe(module: &str, sentences: &[&str], start: &str) -> (String, String, String) {
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lbla{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+{}
+endmodule []
+",
+        sentences.join("\n")
+    );
+    (definition, start.to_owned(), module.to_owned())
+}
+
+/// The forms of the sentences found in `inputs`' text.
+fn found_forms(inputs: &(String, String, String)) -> Vec<UndecidedForm> {
+    found(&inputs.0, &inputs.2)
+        .iter()
+        .map(|found| found.form)
+        .collect()
+}
+
+/// `inputs` refuse in both modes naming the no-junk coverage's ticket.
+fn refuses_at_coverage(context: &str, inputs: &(String, String, String)) {
+    assert!(
+        found_forms(inputs).contains(&UndecidedForm::NoJunkCoverage),
+        "{context}: {:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(inputs, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{context} in {mode:?}");
+                assert!(cause.contains("nojunk-coverage"), "{context}: {cause}");
+            }
+            other => panic!("{context} in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// KRS's COVERAGE controls (main 6473de425b), whose end is {} by default: no reading of the
+/// run's points yields a final, and krust printing the final f(h()) is the wrong value (KCore,
+/// 2026-12-05; NJCOV). D's elements are z's and s-terms', so h()'s element is covered by f's
+/// equations, each `\bottom`: f(h()) is empty, and go, one element, has no successor under t03's
+/// applied-blocks and is not final. The cover is stated by
+/// - c5220: a written no-junk sentence (NJONE-5's probe 7);
+/// - c5223: the same, h a function with no equation;
+/// - c5222: no written no-junk sentence: kk:t396-ctor-attribute-alone's default reading
+///   constructors-unless-equated states it from z's and s's `constructor{}()` (open on t03 and
+///   t396; a refusal in both modes is sound, e1 2026-12-05).
+///
+/// The default run answered the final f(h()), matching f's patterns against h() as written; now
+/// c5220 and c5223 refuse in both modes at the coverage ([`UndecidedForm::NoJunkCoverage`]), and
+/// without the refusal the run still gives that final, which the refusal withholds. c5222's
+/// coverage rests on t396's default reading ([`UndecidedForm::NoJunkCoverageByConstructors`],
+/// NJCOV-2 (2)): its default run refuses at the coverage recording the reading, and its strict
+/// run, naming no reading of constructor-attribute-meaning, stops open there (moved from the
+/// coverage's refusal in Strict: that refusal took the reading's no junk silently).
+#[test]
+fn the_coverage_controls_refuse_where_the_no_junk_empties_the_application() {
+    for name in [
+        "c5220-coverage-nojunk-fn-empty-every-generator",
+        "c5223-coverage-nojunk-fn-empty-at-function-arg",
+    ] {
+        let inputs = control(name);
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::NoJunkCoverage,
+            tickets::NOJUNK_COVERAGE,
+        );
+        refuses_at_coverage(name, &inputs);
+    }
+    let name = "c5222-coverage-ctor-attr-nojunk-fn-empty";
+    let inputs = control(name);
+    assert!(
+        found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "{name}: {:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    for (mode, ticket) in [
+        (ReadingModeArg::Default, tickets::NOJUNK_COVERAGE),
+        (ReadingModeArg::Strict, tickets::STRICT_STOP),
+    ] {
+        match record(&inputs, mode).answer {
+            DirectAnswer::Unsupported {
+                ticket: given,
+                cause,
+            } => {
+                assert_eq!(given, ticket, "{name} in {mode:?}: {cause}");
+                assert!(cause.contains("nojunk-coverage-constructors"), "{cause}");
+            }
+            other => panic!("{name} in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// c5221, the over-reach guard of the coverage (KRS COVERAGE): no no-junk sentence and no
+/// `constructor{}()` on z or s, so nothing states that h()'s element is covered, and f(h()) may
+/// have one where it is junk. Its default end is the residual `\and(f(h()), \not(go))`, which
+/// krust's run gives: the form is not found, and the answer is the run's own, a final.
+#[test]
+fn the_coverage_guard_with_no_stated_no_junk_keeps_its_residual_final() {
+    let name = "c5221-coverage-plain-generators-fn-junk-residual";
+    let inputs = control(name);
+    assert!(
+        !found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverage),
+        "{name}: {:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&inputs, mode).answer;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(summary(&refused), summary(&unrefused), "{name} in {mode:?}");
+        if mode == ReadingModeArg::Default {
+            assert!(
+                matches!(refused, DirectAnswer::Finals(_)),
+                "{name}: {refused:?}"
+            );
+        }
+    }
+}
 
 /// OVLAP-3's probe of c5184's shape ([`OVERLAP_UNIT_VARIABLE_SIDE`]): the written unit law
 /// `K = c(K, e())` makes `d()` the set of `c(d(), e())`, so both of `f`'s equations apply at
@@ -9071,6 +9691,441 @@ fn a_unit_law_with_a_variable_side_over_an_equation_argument_is_refused_at_the_l
             }
         }
     }
+}
+
+/// A partial cover (f stated only at z()): f(h()) may have an element at h() = s(d), so the
+/// coverage form is not found and the text is answered as before.
+#[test]
+fn a_partial_coverage_keeps_the_run() {
+    let inputs = coverage_probe(
+        "NJCOV-PARTIAL",
+        &[COVERAGE_NO_JUNK, COVERAGE_F_AT_Z, COVERAGE_GO],
+        "Lblgo{}()",
+    );
+    assert!(
+        !found_forms(&inputs).contains(&UndecidedForm::NoJunkCoverage),
+        "{:?}",
+        found(&inputs.0, &inputs.2)
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
+/// NJONE-5's probe 7 started at f(h()) itself: the run refused at the start's undefined instances
+/// (undefined-initial-instances) in both modes; the whole text now refuses first at the coverage,
+/// keeping the run's refusal as the secondary line.
+#[test]
+fn a_no_junk_coverage_started_at_the_empty_application_refuses() {
+    let inputs = coverage_probe(
+        "NJCOV-START",
+        &[
+            COVERAGE_NO_JUNK,
+            COVERAGE_F_AT_Z,
+            COVERAGE_F_AT_S,
+            COVERAGE_GO,
+        ],
+        "Lblf{}(Lblh{}())",
+    );
+    refuses_at_coverage("start f(h())", &inputs);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (definition, start, module) = &inputs;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        assert!(
+            matches!(unrefused.answer, DirectAnswer::Unsupported { .. }),
+            "start f(h()) without the refusal in {mode:?}: {:?}",
+            unrefused.answer
+        );
+    }
+}
+
+/// Rule left sides that cover every generator (NJCOV (ii)): g(z()) => a and g(s(X)) => b, started
+/// at g(h()). h() is z()'s or some s(d)'s, so g(h()) is an instance of one rule's left side and
+/// steps; a final g(h()) is a wrong value. Refused in both modes at the coverage; the run alone
+/// already refused here, at the match of g(z()) against g(h()) it leaves undecided
+/// ([`tickets::UNDECIDED`]), which the coverage's ticket now names first. The contrast: with only
+/// g(z()) => a nothing covers s, g(h()) may be g(s(d)), which no rule steps, and the text is
+/// answered as before.
+#[test]
+fn a_rule_coverage_of_every_generator_refuses_beside_an_uncomputed_symbol() {
+    let covering = coverage_probe(
+        "NJCOV-RULES",
+        &[COVERAGE_NO_JUNK, COVERAGE_G_AT_Z, COVERAGE_G_AT_S],
+        "Lblg{}(Lblh{}())",
+    );
+    refuses_at_coverage("g at z() and s(X)", &covering);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (definition, start, module) = &covering;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&unrefused),
+            format!("unsupported({})", tickets::UNDECIDED),
+            "g at z() and s(X) without the refusal in {mode:?}"
+        );
+    }
+    let partial = coverage_probe(
+        "NJCOV-RULES-PARTIAL",
+        &[COVERAGE_NO_JUNK, COVERAGE_G_AT_Z],
+        "Lblg{}(Lblh{}())",
+    );
+    assert!(
+        !found_forms(&partial).contains(&UndecidedForm::NoJunkCoverage),
+        "g at z() only: {:?}",
+        found(&partial.0, &partial.2)
+    );
+    let (definition, start, module) = &partial;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&partial, mode).answer;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&refused),
+            summary(&unrefused),
+            "g at z() only in {mode:?}"
+        );
+    }
+}
+
+/// Heads alone are no cover (lane NJCOV-LAND): `g(z()) => a` and `g(s(z())) => b` write z and s
+/// at g's argument, yet g(h()) may be g(s(s(d))), an instance of neither, which no rule steps; the
+/// form is not found and the run's answer stands, in both modes. With `g(s(s(X))) => b` beside
+/// them, every form at s's argument under g(s(_)) is covered, so every form at g's argument is,
+/// and the text refuses at the coverage.
+#[test]
+fn a_rule_coverage_by_heads_alone_is_no_cover() {
+    let partial = coverage_probe(
+        "NJCOV-HEADS",
+        &[COVERAGE_NO_JUNK, COVERAGE_G_AT_Z, COVERAGE_G_AT_S_Z],
+        "Lblg{}(Lblh{}())",
+    );
+    assert!(
+        !found_forms(&partial).contains(&UndecidedForm::NoJunkCoverage),
+        "g at z() and s(z()): {:?}",
+        found(&partial.0, &partial.2)
+    );
+    let (definition, start, module) = &partial;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&partial, mode).answer;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&refused),
+            summary(&unrefused),
+            "g at z() and s(z()) in {mode:?}"
+        );
+    }
+    let nested = coverage_probe(
+        "NJCOV-NESTED",
+        &[
+            COVERAGE_NO_JUNK,
+            COVERAGE_G_AT_Z,
+            COVERAGE_G_AT_S_Z,
+            COVERAGE_G_AT_S_S,
+        ],
+        "Lblg{}(Lblh{}())",
+    );
+    refuses_at_coverage("g at z(), s(z()) and s(s(X))", &nested);
+}
+
+/// Conditions are set aside, never a reason to miss a cover (e1, 2026-12-05, lane NJCOV-LAND):
+/// `f(z()) = \bottom requires c()` beside its `owise` twin states `\bottom` at z() whatever c()
+/// is, and with `f(s(X)) = \bottom` every form of D at f's argument is covered, so f(h()) is
+/// empty and the final f(h()) a wrong value. krust does not decide that the two conditions are
+/// exhaustive together; it counts both, and the text refuses at the coverage in both modes.
+#[test]
+fn a_cover_under_conditions_that_are_exhaustive_together_refuses() {
+    let inputs = coverage_probe(
+        "NJCOV-OWISE",
+        &[
+            COVERAGE_CONDITION,
+            COVERAGE_NO_JUNK,
+            COVERAGE_F_AT_Z_REQUIRES,
+            COVERAGE_F_AT_Z_OWISE,
+            COVERAGE_F_AT_S,
+            COVERAGE_GO,
+        ],
+        "Lblgo{}()",
+    );
+    refuses_at_coverage("f at z() requires c() and owise, and at s(X)", &inputs);
+}
+
+/// NJCOV-2 (1)'s text (k-rust-a8, 2026-12-05): D = z | s(D) written, so infinite (no no-junk
+/// bound bears on D), a and b constructors of E, h : E -> D a function with the one equation
+/// h(a()) = z() and a one-value sentence, f : D -> P with a one-value sentence and
+/// f(z()) = done() and f(s(X)) = done(), go, other, fin and out : P -> Q constructors of Q, and
+/// the rules `rules`.
+///
+/// Moved (NJCOV-2b): f's equations stated `\bottom`, and the rules rewrote go, no constructor, to
+/// f(..) at go's own sort: the unevaluated function application may be go(), so the rule applied
+/// again by narrowing and the run never ended. Now the stuck application sits under the
+/// constructor out, apart from go(), and f has one value (done()) at every generator.
+fn met_coverage_text(module: &str, rules: &[&str]) -> (String, String, String) {
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortE{{}} []
+  sort SortP{{}} []
+  sort SortQ{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbla{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortE{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}(SortE{{}}) : SortD{{}} [function{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  symbol Lbldone{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblgo{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblother{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblfin{{}}() : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblout{{}}(SortP{{}}) : SortQ{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}(K0:SortE{{}}))) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblf{{}}(K0:SortD{{}}))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortE{{}}, R}} (X0:SortE{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblh{{}}(X0:SortE{{}}), \and{{SortD{{}}}} (Lblz{{}}(), \top{{SortD{{}}}} ()))) []
+{COVERAGE_NO_JUNK}
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblz{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lbldone{{}}(), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbls{{}}(X:SortD{{}})), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lbldone{{}}(), \top{{SortP{{}}}} ()))) []
+{}
+endmodule []
+",
+        rules.join("\n")
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// NJCOV-2 (1), the run-time coverage (k-rust-a8, 2026-12-05): h has an equation, so the static
+/// form does not count it, and h(b()) is an application the run leaves unevaluated (h's one
+/// equation is at a()). The run reaches f(h(b())): the no junk makes h(b()) z's or some s-term's
+/// element, at each of which f is done(), so f(h(b())) is done() and the final the run gives
+/// without the refusal, out(f(h(b()))), is the wrong value. Found once the run met it, refused by
+/// the written no-junk sentence (a reading-free refusal; t396 bears nowhere at D, whose no junk
+/// is written, ruling (B)) in a default run; a strict run stops open before it meets it. The
+/// contrast: the run never meets it (out(f(h(b()))) is
+/// only the right side of a rule for `other`, which the run from go never reaches), so the watch
+/// finds nothing and the run's final stands.
+#[test]
+fn a_coverage_the_run_meets_at_a_function_with_equations_refuses() {
+    let met = met_coverage_text(
+        "NJCOV2-MET",
+        &[r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []"],
+    );
+    let forms = found_forms(&met);
+    assert!(
+        !forms.contains(&UndecidedForm::NoJunkCoverage)
+            && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
+        "before the run: {:?}",
+        found(&met.0, &met.2)
+    );
+    let parsed = parse_definition(&met.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &met.2).unwrap();
+    let watches = read_sentences(&parsed, &met.2, &loaded).coverage_met;
+    assert!(
+        watches.iter().any(|watch| {
+            watch.form == UndecidedForm::NoJunkCoverage && watch.symbols.contains("Lblh")
+        }),
+        "{watches:?}"
+    );
+    let (definition, start, module) = &met;
+    let unrefused = |mode| {
+        direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+            .unwrap()
+            .answer
+    };
+    let default = unrefused(ReadingModeArg::Default);
+    assert!(
+        matches!(&default, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "f(h(b())) without the refusal in Default: {default:?}"
+    );
+    match record(&met, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "Default: {cause}");
+            assert!(
+                cause.contains("nojunk-coverage)")
+                    && cause.contains("Lblh, whose application the run reached unevaluated")
+                    && cause.contains("the argument 0 of Lblf"),
+                "Default: {cause}"
+            );
+        }
+        other => panic!("f(h(b())) in Default: {other:?}"),
+    }
+    // Re-pinned (NJCOV-2d, after the merge of AUDIT396-2): a strict run stops open at
+    // functional-attribute-meaning and constructor-term-value-count together at the first step:
+    // the state it reaches, out(f(h(b()))), is claimed reached only by reading both points, as a
+    // default run does (functional-axiom, one-value). So the strict run never visits the state where
+    // the coverage is met, and it ends at that stop, with or without the whole-text step (was:
+    // the coverage's refusal in both modes). A strict stop states no value; the default run's
+    // refusal is as pinned.
+    for strict in [
+        unrefused(ReadingModeArg::Strict),
+        record(&met, ReadingModeArg::Strict).answer,
+    ] {
+        assert!(
+            matches!(
+                &strict,
+                DirectAnswer::Unsupported { ticket, cause }
+                    if *ticket == tickets::STRICT_STOP
+                        && cause.contains("functional-attribute-meaning")
+                        && cause.contains("constructor-term-value-count")
+            ),
+            "f(h(b())) in Strict: {strict:?}"
+        );
+    }
+    let unmet = met_coverage_text(
+        "NJCOV2-UNMET",
+        &[
+            r"  axiom{} \rewrites{SortQ{}} (Lblgo{}(), Lblfin{}()) []",
+            r"  axiom{} \rewrites{SortQ{}} (Lblother{}(), Lblout{}(Lblf{}(Lblh{}(Lblb{}())))) []",
+        ],
+    );
+    let answer = record(&unmet, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(&answer, DirectAnswer::Finals(finals) if finals.len() == 1),
+        "unmet in Default: {answer:?}"
+    );
+    // Re-pinned (NJCOV-2d), as at the met text: the state go => fin() reaches is claimed only by
+    // reading functional-attribute-meaning and constructor-term-value-count together, so a strict
+    // run halts open there at depth 1 (was its final fin()). A stop states no value.
+    let answer = record(&unmet, ReadingModeArg::Strict).answer;
+    assert!(
+        matches!(
+            &answer,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("functional-attribute-meaning")
+                    && cause.contains("constructor-term-value-count")
+        ),
+        "unmet in Strict: {answer:?}"
+    );
+}
+
+/// t396's confinement at a coverage (NJCOV-2 (2) under k-rust-a8's ruling (B), 2026-12-05): with
+/// no no-junk sentence written at D, under kk:t396-ctor-attribute-alone's default reading
+/// constructors-unless-equated D's elements are its constructors', a's and b's (g a function
+/// with no equation is none), which f's equations cover. f(g()) is then empty, and the final
+/// f(g()) is the wrong value. Found by t396's route: a default run refuses recording that
+/// reading, a strict run naming no reading of constructor-attribute-meaning stops open there.
+///
+/// Moved (ruling (B), as AUDIT396-4 reads it): where a no-junk sentence listing a, b and g is
+/// written, it alone confines D, g among its generators, and t396 bears nowhere at D; f's
+/// equations do not cover g, so neither form is found and the run's answer stands (it was
+/// refused by t396's route beside the written sentence, NJCOV-2's superseded ruling 2). So it
+/// stands with g a constructor too.
+///
+/// Moved (NJCOV-2d): D has a third constructor s : D -> D, at which f's third equation gives
+/// \bottom too, and which the written no-junk sentence lists. It keeps D infinite under t396's
+/// default no junk: with D confined to a's and b's two elements, the run meeting g() at D was a
+/// no-junk default bound (AUDIT396-2), named in a default run ahead of the coverage this text
+/// pins. D's finiteness is incidental to the coverage, which needs only the generators covered.
+#[test]
+fn a_coverage_of_t396s_confinement_bears_only_where_no_no_junk_is_written() {
+    let text = |module: &str, g_attributes: &str| {
+        let no_junk = if module.ends_with("UNWRITTEN") {
+            ""
+        } else {
+            r"  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblg{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), \bottom{SortD{}}()) [constructor{}()]"
+        };
+        let definition = format!(
+            r"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblg{{}}() : SortD{{}} [{g_attributes}]
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+{no_junk}
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbls{{}}(X:SortD{{}})), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblg{{}}())) []
+endmodule []
+"
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let answers_as_run = |text: &(String, String, String), name: &str| {
+        let forms = found_forms(text);
+        assert!(
+            !forms.contains(&UndecidedForm::NoJunkCoverage)
+                && !forms.contains(&UndecidedForm::NoJunkCoverageByConstructors),
+            "{name}: {:?}",
+            found(&text.0, &text.2)
+        );
+        let (definition, start, module) = text;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap()
+                    .answer;
+            assert_eq!(
+                summary(&record(text, mode).answer),
+                summary(&unrefused),
+                "{name} in {mode:?}"
+            );
+        }
+    };
+    answers_as_run(
+        &text("NJCOV2-BOTH", "function{}()"),
+        "g a function, written",
+    );
+    let function = text("NJCOV2-BOTH-UNWRITTEN", "function{}()");
+    let forms = found(&function.0, &function.2);
+    assert!(
+        forms.iter().any(|found| {
+            found.form == UndecidedForm::NoJunkCoverageByConstructors
+                && found.sentence.contains("kk:t396-ctor-attribute-alone")
+                && found.sentence.contains("beside Lblg")
+        }) && !forms
+            .iter()
+            .any(|found| found.form == UndecidedForm::NoJunkCoverage),
+        "{forms:?}"
+    );
+    let constructor_reading = k_rust::direct_answer::reading_id(
+        "constructor-attribute-meaning",
+        "constructors-unless-equated",
+    )
+    .unwrap();
+    let default = record(&function, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COVERAGE, "Default: {cause}");
+            assert!(cause.contains("nojunk-coverage-constructors"), "{cause}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    assert!(
+        default.readings.contains(&constructor_reading),
+        "{:?}",
+        default.readings
+    );
+    match record(&function, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.contains("constructor-attribute-meaning")
+                    && cause.contains("nojunk-coverage-constructors"),
+                "{cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+    answers_as_run(
+        &text(
+            "NJCOV2-BOTH-CTOR",
+            "constructor{}(), functional{}(), injective{}()",
+        ),
+        "g a constructor, written",
+    );
 }
 
 /// c5184's shape (native control c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step)
@@ -9120,6 +10175,120 @@ module P1
   axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbld{}()))) []
 endmodule []
 "#;
+
+/// Klop's shape at three arguments (KLOPREF): `f`'s equation `f(X, X, c()) = a()`, in kompile's
+/// form, its first two argument patterns repeating `VarX`, beside `k() = g(k())`, with the
+/// sibling `SIBLING` stands in for (empty: none). `a` and `b` are written apart; `c`, `d` and `g`
+/// are free constructors. The start `check(a())` rewrites to `found()` without applying `f`.
+const NON_LEFT_LINEAR: &str = r"[]
+module M
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblk{}() : SortS{} [function{}()]
+  symbol Lblg{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}, SortS{}, SortS{}) : SortS{} [function{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}, K1:SortS{}, K2:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X2:SortS{}, Lblc{}()), \top{R} ())))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}, X2:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  SIBLING
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblk{}(), \and{SortS{}} (Lblg{}(Lblk{}()), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+";
+
+/// [`NON_LEFT_LINEAR`] with the sibling `f(X, g(X), THIRD) = b()` carrying `ATTRIBUTES`.
+fn non_left_linear_inputs(sibling: Option<(&str, &str)>) -> (String, String, String) {
+    let sibling = sibling.map_or(String::new(), |(third, attributes)| {
+        r"axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, Lblg{}(VarX:SortS{})), \and{R} (\in{SortS{}, R} (X2:SortS{}, THIRD), \top{R} ())))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}, X2:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) [ATTRIBUTES]"
+            .replace("THIRD", third)
+            .replace("ATTRIBUTES", attributes)
+    });
+    (
+        NON_LEFT_LINEAR.replace("SIBLING", &sibling),
+        r"Lblcheck{}(Lbla{}())".to_owned(),
+        "M".to_owned(),
+    )
+}
+
+/// KLOPREF: an equation that is not left-linear (`f(X, X, c()) = a()`) beside a sibling of its
+/// number (`f(X, g(X), c()) = b()`) is refused in both modes (`equation-non-left-linear`): the
+/// two meet at `(u, u, c())` where `u` is `g(u)`, which `k() = g(k())` gives, and state `a` and
+/// `b` there, which are written apart: no model (kk:t836-written-facts-no-denotation (a)). The
+/// run gives `found()` without the refusal.
+///
+/// It does not fire, and the run's `found()` stands, where:
+/// - the equation stands alone: one equation at a repeated variable states one value wherever
+///   it applies;
+/// - the sibling's third argument is `d()`, apart from `c()` as two free constructors are, under
+///   every reading of kk:t396-ctor-attribute-alone, whatever `VarX` is: the two never meet;
+/// - the sibling carries `owise{}()`, a greater number: kk:t12-eq-priority-owise restricts it to
+///   where the first does not apply.
+#[test]
+fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
+    let meets = non_left_linear_inputs(Some((r"Lblc{}()", "")));
+    refuses_inputs(
+        "meets",
+        &meets,
+        UndecidedForm::EquationNonLeftLinear,
+        tickets::EQ_NON_LEFT_LINEAR,
+    );
+    assert!(tickets::ALL.contains(&tickets::EQ_NON_LEFT_LINEAR));
+    // Both equations repeat VarX (the sibling at X0 and inside g(VarX) at X1), each beside the
+    // other.
+    let found = found_of_form(&meets, UndecidedForm::EquationNonLeftLinear);
+    assert!(
+        found.len() == 2
+            && found
+                .iter()
+                .all(|found| found.contains("repeat the variable VarX")),
+        "{found:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&meets, mode).answer {
+            DirectAnswer::Unsupported { cause, .. } => assert!(
+                cause.contains("(equation-non-left-linear)"),
+                "{mode:?}: {cause}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    for (name, inputs) in [
+        ("alone", non_left_linear_inputs(None)),
+        (
+            "separated by c() and d()",
+            non_left_linear_inputs(Some((r"Lbld{}()", ""))),
+        ),
+        (
+            "owise sibling",
+            non_left_linear_inputs(Some((r"Lblc{}()", r"owise{}()"))),
+        ),
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear).is_empty(),
+            "{name}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name}: {answer:?}"
+        );
+    }
+}
 
 /// The text of the module NO-VALUE: sorts S and T, a run go => done, a constant `a` of T written
 /// one value, a constructor `c : T -> T` carrying `constructor{}()` alone (its one-value sentence
@@ -9205,30 +10374,31 @@ fn a_bare_equality_giving_a_constructor_term_no_value_is_refused_at_load() {
 /// reader's test selects c (no `function{}()`, result sort no `SortK`) and both of whose
 /// readings state that at-least part. The sentence states the term empty: no model
 /// (kk:t836-written-facts-no-denotation's construct, its (4a')), `nomodel {t836}` where c's
-/// one-value sentence is written and `nomodel {t400, t836}` where t400 gives the element, in both
-/// modes, recording no reading. The cause: without the whole-text step the run gives its finals
-/// {done}.
+/// one-value sentence is written, in both modes, recording no reading. Where t400 gives the
+/// element, t400 supplies only that value count, so it is recorded and not named (t836 naming
+/// line, 2026-12-05; before, `nomodel {t400, t836}` in both modes): the default end
+/// `nomodel {t836}` recording one-value, the strict end open on t400. The cause: without the
+/// whole-text step the run gives its finals {done}.
 #[test]
 fn a_written_sentence_giving_a_constructor_term_no_value_answers_no_model() {
+    let entries = BTreeSet::from([T836.to_owned()]);
     for (spelling, sentence) in no_value_spellings() {
-        for (c_valued, entries) in [
-            (true, BTreeSet::from([T836.to_owned()])),
-            (
-                false,
-                BTreeSet::from(["kk:t400-ctor-functional".to_owned(), T836.to_owned()]),
-            ),
-        ] {
-            let context = format!("{spelling}, c valued {c_valued}");
-            let inputs = no_value_text(c_valued, &sentence);
-            answers_no_model(&context, &inputs, UndecidedForm::WrittenNoValue, &entries);
-            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-                let record = record(&inputs, mode);
-                assert!(
-                    record.readings.is_empty() && record.picks.is_empty(),
-                    "{context} in {mode:?}: {record:?}"
-                );
-            }
+        let context = format!("{spelling}, c valued");
+        let inputs = no_value_text(true, &sentence);
+        answers_no_model(&context, &inputs, UndecidedForm::WrittenNoValue, &entries);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{context} in {mode:?}: {record:?}"
+            );
         }
+        answers_value_count_no_model(
+            &format!("{spelling}, c unvalued"),
+            &no_value_text(false, &sentence),
+            UndecidedForm::WrittenNoValue,
+            &entries,
+        );
     }
 }
 
@@ -9250,7 +10420,15 @@ fn a_written_sentence_giving_a_term_not_surely_nonempty_no_value_keeps_the_run()
         ),
     ] {
         let context = format!("{spelling}, c valued {c_valued}");
-        let inputs = no_value_text_of(c_attributes, c_valued, &not_ceil(argument));
+        // T's constructor s : T -> T, which no sentence applies, keeps T infinite under
+        // kk:t396-ctor-attribute-alone's default no junk where c is no constructor: without it the
+        // default confines T to a's element, and c, no generator, refuses there first
+        // (AUDIT396-5), which is incidental to this contrast.
+        let sentence = format!(
+            "  symbol Lbls{{}}(SortT{{}}) : SortT{{}} [constructor{{}}(), functional{{}}()]\n{}",
+            not_ceil(argument)
+        );
+        let inputs = no_value_text_of(c_attributes, c_valued, &sentence);
         let parsed = parse_definition(&inputs.0).unwrap();
         let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
         let sentences = read_sentences(&parsed, &inputs.2, &loaded);
@@ -9269,6 +10447,350 @@ fn a_written_sentence_giving_a_term_not_surely_nonempty_no_value_keeps_the_run()
         assert!(
             matches!(answer, DirectAnswer::Finals(_)),
             "{context}: {answer:?}"
+        );
+    }
+}
+
+/// [`NON_LEFT_LINEAR`] with the sibling axiom `sibling`, written whole.
+fn non_left_linear_beside(sibling: &str) -> (String, String, String) {
+    (
+        NON_LEFT_LINEAR.replace("SIBLING", sibling),
+        r"Lblcheck{}(Lbla{}())".to_owned(),
+        "M".to_owned(),
+    )
+}
+
+/// KLOPREF-2 (k-rust-a8's ruling of 2026-12-05): the critical pair of a non-left-linear equation
+/// and its sibling at their unifier. `f(X, X, c()) = a()` beside `f(a(), Y, c()) = VALUE` meet
+/// exactly at `X = Y = a()`.
+/// - `VALUE` is `Y`, so both state `a()` there, one term (the BOOL prelude's
+///   `B xorBool B = false` beside `false xorBool B = B`): wherever both apply they state one
+///   value. Not found, and the run's `found()` stands in both modes.
+/// - `VALUE` is `b()`: they state `a()` and `b()` there, which the text writes apart, so it has
+///   no model (kk:t836-written-facts-no-denotation (a)). krust does not decide that here and
+///   refuses in both modes, never the run's finals.
+#[test]
+fn a_non_left_linear_critical_pair_of_one_term_does_not_fire() {
+    let sibling = |value: &str| {
+        r"axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarY:SortS{}), \and{R} (\in{SortS{}, R} (X2:SortS{}, Lblc{}()), \top{R} ())))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}, X2:SortS{}), \and{SortS{}} (VALUE, \top{SortS{}} ()))) []"
+            .replace("VALUE", value)
+    };
+    let agreeing = non_left_linear_beside(&sibling("VarY:SortS{}"));
+    assert!(
+        found_of_form(&agreeing, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&agreeing.0, &agreeing.2)
+    );
+    // The default run's finals stand; a strict run stops earlier at the constructors' open
+    // points, never at this form.
+    let answer = record(&agreeing, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    match record(&agreeing, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, .. } => {
+            assert_ne!(ticket, tickets::EQ_NON_LEFT_LINEAR);
+        }
+        DirectAnswer::Finals(_) => {}
+        other => panic!("Strict: {other:?}"),
+    }
+    let apart = non_left_linear_beside(&sibling(r"Lblb{}()"));
+    refuses_inputs(
+        "critical pair apart",
+        &apart,
+        UndecidedForm::EquationNonLeftLinear,
+        tickets::EQ_NON_LEFT_LINEAR,
+    );
+    let found = found_of_form(&apart, UndecidedForm::EquationNonLeftLinear);
+    assert!(
+        found.len() == 1 && found[0].contains("are not one term"),
+        "{found:?}"
+    );
+}
+
+/// KLOPREF-2's guard: a clash at a function symbol separates nothing. `f(X, X, c()) = a()`
+/// beside `f(Y, Z, k()) = b()`, `k` a function: `k()` may denote `c()`'s element, so the two may
+/// meet, and the form is found, naming the pair. (The run refuses by the earlier
+/// `equation-argument-equated` form too, which this pin does not read.)
+#[test]
+fn a_non_left_linear_clash_at_a_function_fires() {
+    let inputs = non_left_linear_beside(
+        r"axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarY:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarZ:SortS{}), \and{R} (\in{SortS{}, R} (X2:SortS{}, Lblk{}()), \top{R} ())))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}, X2:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []",
+    );
+    let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
+    assert!(
+        found.len() == 1
+            && (found[0].contains("only up to Lblk{}() against Lblc{}()")
+                || found[0].contains("only up to Lblc{}() against Lblk{}()")),
+        "{found:?}"
+    );
+}
+
+/// A function `f` over a hooked map (a sort passing the library collection test, its element at
+/// `SortKItem{}`), its equation `f(PATTERN) = a()` beside `f(unit()) = b()`.
+const MAP_NON_LEFT_LINEAR: &str = r#"[]
+module M
+  sort SortKItem{} []
+  sort SortS{} []
+  sort SortP{} []
+  hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(Lblunit{}()), element{}(Lblitem{}()), concat{}(Lblcat{}())]
+  hooked-symbol Lblunit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol Lblitem{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol Lblcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortMap{}) : SortS{} [function{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortMap{}, R} (X0:SortMap{}, PATTERN), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortMap{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortMap{}, R} (X0:SortMap{}, Lblunit{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortMap{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+"#;
+
+/// KLOPREF-2 (b): a hooked collection's unit and a concatenation holding an item share no
+/// element (kk:t34-collection-values [ruling.kore] (2)(c); a concatenation whose items repeat a
+/// key has no value, kk:t36-map-concat, so shares none either). `f(item(K, K) M) = a()` beside
+/// `f(unit()) = b()` is not found, the shape of the kompiled cell-map functions whose key repeats
+/// in the item. The contrast `f(M M) = a()`, no item, may be the empty map (`M` the unit): the
+/// unit against it is undecided, found.
+#[test]
+fn a_map_unit_separates_a_non_left_linear_concatenation_holding_an_item() {
+    let inputs = |pattern: &str| {
+        (
+            MAP_NON_LEFT_LINEAR.replace("PATTERN", pattern),
+            r"Lblcheck{}(Lbla{}())".to_owned(),
+            "M".to_owned(),
+        )
+    };
+    let item = inputs(r"Lblcat{}(Lblitem{}(VarK:SortKItem{}, VarK:SortKItem{}), VarM:SortMap{})");
+    assert!(
+        found_of_form(&item, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&item.0, &item.2)
+    );
+    let no_item = inputs(r"Lblcat{}(VarM:SortMap{}, VarM:SortMap{})");
+    let found = found_of_form(&no_item, UndecidedForm::EquationNonLeftLinear);
+    assert!(
+        found.len() == 1 && found[0].contains("repeat the variable VarM"),
+        "{found:?}"
+    );
+}
+
+/// Two injections into `SortS{}` from `SortA{}` and `SortB{}`, both subsorts written, under
+/// `f(inj{A,S}(X), inj{A,S}(X)) = a()` beside `f(inj{B,S}(Y), Z) = b()`; `EXTRA` adds sentences.
+const INJ_NON_LEFT_LINEAR: &str = r"[]
+module M
+  sort SortA{} []
+  sort SortB{} []
+  sort SortC{} []
+  sort SortS{} []
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [function{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortA{}, SortS{}} (From:SortA{}))) [subsort{SortA{}, SortS{}}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortB{}, SortS{}} (From:SortB{}))) [subsort{SortB{}, SortS{}}()]
+  EXTRA
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, inj{SortA{}, SortS{}} (VarX:SortA{})), \and{R} (\in{SortS{}, R} (X1:SortS{}, inj{SortA{}, SortS{}} (VarX:SortA{})), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, inj{SortB{}, SortS{}} (VarY:SortB{})), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarZ:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+";
+
+/// KLOPREF-2 (c): injections from two sorts with no common lower sort in the written subsort
+/// relation share no element (kk:t401-inj-ctor-distinct [ruling] (2)), so the two equations of
+/// [`INJ_NON_LEFT_LINEAR`] never both apply: not found. It is found where:
+/// - `SortC{} < SortA{}` and `SortC{} < SortB{}` are written: a common lower sort, whose injected
+///   elements both injections give by coherence ([ruling] (3)), so the two may meet;
+/// - a second symbol carries `sortInjection{}()`: which one t401's conventions are about is
+///   unstated (kk:t841-several-sort-injections (4)), so they separate nothing.
+#[test]
+fn injections_from_sorts_with_no_common_lower_sort_separate_a_non_left_linear_equation() {
+    let inputs = |extra: &str| {
+        (
+            INJ_NON_LEFT_LINEAR.replace("EXTRA", extra),
+            r"Lblcheck{}(Lbla{}())".to_owned(),
+            "M".to_owned(),
+        )
+    };
+    let apart = inputs("");
+    // The same with `SortA{} < SortS{}` written only as the chain `SortA{} < SortC{} < SortS{}`:
+    // the relation is the written pairs closed under transitivity
+    // (kk:t399-inj-coherence-convention [ruling.kore] (4)), so the convention holds there too.
+    let chain = (
+        apart.0.replace(
+            r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortA{}, SortS{}} (From:SortA{}))) [subsort{SortA{}, SortS{}}()]",
+            r"axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, inj{SortA{}, SortC{}} (From:SortA{}))) [subsort{SortA{}, SortC{}}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, inj{SortC{}, SortS{}} (From:SortC{}))) [subsort{SortC{}, SortS{}}()]",
+        ),
+        apart.1.clone(),
+        apart.2.clone(),
+    );
+    assert!(
+        chain.0.contains("subsort{SortA{}, SortC{}}")
+            && !chain.0.contains("subsort{SortA{}, SortS{}}")
+    );
+    for (name, inputs) in [("direct pairs", &apart), ("a chain", &chain)] {
+        assert!(
+            found_of_form(inputs, UndecidedForm::EquationNonLeftLinear).is_empty(),
+            "{name}: {:?}",
+            found(&inputs.0, &inputs.2)
+        );
+    }
+    for (name, extra) in [
+        (
+            "common lower sort",
+            r"axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, inj{SortC{}, SortA{}} (From:SortC{}))) [subsort{SortC{}, SortA{}}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortC{}, SortB{}} (From:SortC{}))) [subsort{SortC{}, SortB{}}()]",
+        ),
+        (
+            "two sort injections",
+            r"symbol inj2{From, To}(From) : To [sortInjection{}()]",
+        ),
+    ] {
+        let found = found_of_form(&inputs(extra), UndecidedForm::EquationNonLeftLinear);
+        assert!(
+            found.len() == 1 && found[0].contains("repeat the variable VarX"),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// k-rust-a8's ruling of 2026-12-05 on KLOPREF-2, kk:t401-inj-ctor-distinct [ruling] (1): an
+/// injection into `SortS{}` and a constructor of `SortS{}` share no element, so
+/// `f(inj{A,S}(X), inj{A,S}(X)) = a()` beside `f(w(), Z) = b()`, `w` a free constructor of
+/// `SortS{}`, never both apply: not found (contractsec's `lev(inj{Id}(X), ..)` beside
+/// `lev(witness(), _)`). It is found where t401's scope does not select the pair: `w` carries
+/// `anywhere{}()`, or a second symbol carries `sortInjection{}()`
+/// (kk:t841-several-sort-injections (4)).
+#[test]
+fn an_injection_against_a_constructor_of_its_target_sort_separates_a_non_left_linear_equation() {
+    let inputs = |w_attributes: &str, extra: &str| {
+        let text = INJ_NON_LEFT_LINEAR
+            .replace(
+                "EXTRA",
+                &format!("symbol Lblw{{}}() : SortS{{}} [{w_attributes}]\n  {extra}"),
+            )
+            .replace(r"inj{SortB{}, SortS{}} (VarY:SortB{})", r"Lblw{}()");
+        assert!(text.contains(r"(X0:SortS{}, Lblw{}())"));
+        (text, r"Lblcheck{}(Lbla{}())".to_owned(), "M".to_owned())
+    };
+    let apart = inputs("constructor{}(), functional{}()", "");
+    assert!(
+        found_of_form(&apart, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&apart.0, &apart.2)
+    );
+    for (name, inputs) in [
+        (
+            "an anywhere constructor",
+            inputs("constructor{}(), functional{}(), anywhere{}()", ""),
+        ),
+        (
+            "two sort injections",
+            inputs(
+                "constructor{}(), functional{}()",
+                r"symbol inj2{From, To}(From) : To [sortInjection{}()]",
+            ),
+        ),
+    ] {
+        let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
+        assert!(
+            found.len() == 1 && found[0].contains("repeat the variable VarX"),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+/// `f(X, X) = a()` at `f`'s argument sort `SORT`, beside `f(FIRST, SECOND) = b()`; the three
+/// builtin-hooked sorts and a hookless token sort `SortTok{}` are declared, and `yes` is a
+/// function of `SortBool{}` (the load refuses a constructor of a hooked sort or of one with
+/// domain values, so a constructor never meets a domain value of its own sort).
+const DV_NON_LEFT_LINEAR: &str = r#"[]
+module M
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float")]
+  sort SortTok{} [hasDomainValues{}()]
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblyes{}() : SortBool{} [function{}()]
+  symbol Lblf{}(SORT, SORT) : SortS{} [function{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SORT, R} (X0:SORT, VarX:SORT), \and{R} (\in{SORT, R} (X1:SORT, VarX:SORT), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SORT, X1:SORT), \and{SortS{}} (Lbla{}(), \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SORT, R} (X0:SORT, FIRST), \and{R} (\in{SORT, R} (X1:SORT, SECOND), \top{R} ()))), \equals{SortS{}, R} (Lblf{}(X0:SORT, X1:SORT), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lbla{}()), Lblfound{}()) []
+endmodule []
+"#;
+
+/// k-rust-a8's ruling of 2026-12-05 on KLOPREF-2, kk:t405-hook-attribute (D): two domain values
+/// of one builtin-hooked sort whose canonical texts differ are two values, so `f(X, X) = a()`
+/// beside `f(1, 2) = b()` at `SortInt{}` never both apply: not found. Found:
+/// - `1.0` and `1.00` at `SortFloat{}`, one value (one canonical text): the two meet at
+///   `X = 1.0`, where they state `a()` and `b()`, which the text writes apart;
+/// - `yes()` and `true` at `SortBool{}`, a function against a domain value: `yes()` may
+///   denote `true`, undecided;
+/// - `"x"` and `"y"` at the hookless token sort `SortTok{}`, whose values' denotation is
+///   kk:t440-hookless-token-dv's open point: no canonical text is read, undecided.
+#[test]
+fn distinct_domain_values_separate_a_non_left_linear_equation() {
+    let inputs = |sort: &str, first: &str, second: &str| {
+        (
+            DV_NON_LEFT_LINEAR
+                .replace("SORT", sort)
+                .replace("FIRST", first)
+                .replace("SECOND", second),
+            r"Lblcheck{}(Lbla{}())".to_owned(),
+            "M".to_owned(),
+        )
+    };
+    let apart = inputs(
+        "SortInt{}",
+        r#"\dv{SortInt{}}("1")"#,
+        r#"\dv{SortInt{}}("2")"#,
+    );
+    assert!(
+        found_of_form(&apart, UndecidedForm::EquationNonLeftLinear).is_empty(),
+        "{:?}",
+        found(&apart.0, &apart.2)
+    );
+    for (name, inputs, why) in [
+        (
+            "1.0 and 1.00",
+            inputs(
+                "SortFloat{}",
+                r#"\dv{SortFloat{}}("1.0")"#,
+                r#"\dv{SortFloat{}}("1.00")"#,
+            ),
+            "are not one term",
+        ),
+        (
+            "a Bool function against a domain value",
+            inputs("SortBool{}", r"Lblyes{}()", r#"\dv{SortBool{}}("true")"#),
+            "only up to",
+        ),
+        (
+            "two hookless token values",
+            inputs(
+                "SortTok{}",
+                r#"\dv{SortTok{}}("x")"#,
+                r#"\dv{SortTok{}}("y")"#,
+            ),
+            "only up to",
+        ),
+    ] {
+        let found = found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear);
+        assert!(
+            found.len() == 1
+                && found[0].contains("repeat the variable VarX")
+                && found[0].contains(why),
+            "{name}: {found:?}"
         );
     }
 }
@@ -9315,6 +10837,89 @@ fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
             tickets::UNDECIDED,
         );
     }
+}
+
+/// The kompiled texts of k2lean's fixtures, each with the prelude's `append` (its left sides
+/// linear, `append(kseq(K, KS), T)` beside `append(dotk(), T)`), hold no equation that is not
+/// left-linear beside a sibling it is neither separated from nor shown to agree with.
+///
+/// KLOPREF found the form, before KLOPREF-2's unification, at 44 of the 45 fixture directories
+/// (57 sentences). KLOPREF-2 (k-rust-a8's ruling of 2026-12-05) decides each:
+/// - the BOOL prelude's `B xorBool B = false` beside `false xorBool B = B` (43): they meet at
+///   `B = false` and state `false` there, one term;
+/// - a user function over a cell map, its item's key repeated in the item, beside the sibling
+///   at the map's unit (escrow, fuel, freekey (2), drf, handoff, twolayer (3), twoparam (2),
+///   walk (2)): the unit against a concatenation holding an item, separated (b);
+/// - contractsec's `lev(inj{Id}(X), X |-> L M)` beside `lev(inj{Int}(_), _)`: injections from
+///   `Id` and `Int`, no common lower sort, `Int < Value < Expr` and `Id < Expr` written,
+///   separated (c);
+/// - contractsec's `lev(inj{Id}(X), X |-> L M)` beside `lev(witness(), _)` and its other
+///   siblings of that class (`read(_)`, `disclose(E)`, `E1 + E2`, `E1 < E2`, by contractsec.k):
+///   an injection into `Expr` against a constructor of `Expr`, separated by
+///   kk:t401-inj-ctor-distinct [ruling] (1) (k-rust-a8's later ruling of 2026-12-05).
+#[test]
+fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
+    let (scanned, hits) = non_left_linear_hits(&[root]);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
+}
+
+/// The same over kcore's f2-examples, kompiled texts of every library module (109 MB: run by
+/// hand).
+#[test]
+#[ignore = "a scan of kcore's f2-examples, run by hand"]
+fn f2_examples_hold_no_non_left_linear_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kcore/kcore-spec/f2-examples");
+    let (scanned, hits) = non_left_linear_hits(&[root]);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
+}
+
+/// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
+/// module, kompile's main module, loads: how many, and the `equation-non-left-linear` sentences
+/// found in them.
+fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
+    let mut documents = Vec::new();
+    for root in roots {
+        for entry in fs::read_dir(root).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                let definition = path.join("definition.kore");
+                if definition.exists() {
+                    documents.push(definition);
+                }
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "kore")
+            {
+                documents.push(path);
+            }
+        }
+    }
+    documents.sort();
+    let mut scanned = 0;
+    let mut hits = Vec::new();
+    for document in documents {
+        let text = fs::read_to_string(&document).unwrap();
+        let Ok(parsed) = parse_definition(&text) else {
+            continue;
+        };
+        let Some(module) = parsed.modules.last().map(|module| module.name.clone()) else {
+            continue;
+        };
+        let Ok(loaded) = BackendDefinition::internalize(&parsed, &module) else {
+            continue;
+        };
+        scanned += 1;
+        hits.extend(
+            undecided_sentences(&parsed, &module, &loaded)
+                .into_iter()
+                .filter(|found| found.form == UndecidedForm::EquationNonLeftLinear)
+                .map(|found| format!("{}: {}", document.display(), found.sentence)),
+        );
+    }
+    (scanned, hits)
 }
 
 /// a8's ruling 3 of 2026-12-05 (OVLTOP-4d): the spellings of a sentence giving a term no value

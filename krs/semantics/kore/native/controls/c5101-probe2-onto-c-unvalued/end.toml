@@ -35,18 +35,19 @@ element of T in its one disjunct's set, which binds V, so the second form, which
 does not reach it and the first needs no count. c is an application of T apart from that disjunct by
 t401's settled convention, which (6i)'s narrowing admits as the apartness, and c has an element (t400's
 at-least part, under every reading): a subset no subset is. No at-most part is used.
-The ids, by role (T400UNNAME; k-rust-a8's ruling with KCore's naming line, 2026-12-05). Beside t836 an
-entry whose convention supplies an apartness, an injectivity, a no junk or a law is named; an entry
-that supplies only a count of values (an element, at least one or at most one) is recorded, not
-named. t401's convention supplies the apartness of c from inj's image, so t401 is named beside t836,
-as at c5080. t400 supplies c's element, a value count, and nothing else the no model uses, so it is
-recorded: the strict end is open on kk:t400-ctor-functional, the entry being unsettled, and the
-default end, under its default one-value (registry row constructor-term-value-count), is
-nomodel(kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation). The open strict end is that
-ruling's form for an unsettled value-count supplier, not a difference between t400's readings: as
-argued above, one-value and at-least-one both give c's element, and the no model stands under each.
-The route's rank is unchanged by the naming: the route needs t400's element and t401's apartness, and
-only what is named changes. (Before T400UNNAME the end named {t400, t401, t836} in both modes.)
+The ids, by role (T400UNNAME, KCore's ruling confirmed and relayed by k-rust-a8, 2026-12-05). Beside
+t836 an entry whose convention supplies an apartness, an injectivity, a no junk or a law is named; an
+entry that supplies a count of values is recorded where the count the route uses differs between its
+readings; a count every reading gives is neither named nor recorded. t401's convention supplies the
+apartness of c from inj's image, so t401 is named beside t836, as at c5080. t400 supplies c's
+element, and the route uses only its at-least part, \ceil{T}(c()), which both of its readings give
+(above; c takes no arguments): so t400 is neither named nor recorded, and
+no reading of any entry parts the end. The strict end decides it: nomodel(kk:t401-inj-ctor-distinct,
+kk:t836-written-facts-no-denotation), the end in both modes, with no default end beside it, no
+reading being recorded. The route's rank is unchanged by the naming: the route needs t400's element
+and t401's apartness, and only what is named changes. (Before T400UNNAME the end named {t400, t401,
+t836} in both modes; from T400UNNAME to CATFLIP the strict end was open on t400 and the default end
+recorded its one-value.)
 What this control tells. WTONTO's [t401-nojunk-inj-apart-term] reads c's element from a written
 one-value sentence at c5080. Here there is none, and c's element is t400's. A reader that lets c
 through the whole-text no-junk count (wtOnto: every sentence applying c is its one-value sentence,
@@ -54,8 +55,4 @@ here vacuously) answers {done}, a value where the end is no model.
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional"]
-
-[default_end]
 nomodel = ["kk:t401-inj-ctor-distinct", "kk:t836-written-facts-no-denotation"]
-defaults = { constructor-term-value-count = "one-value" }

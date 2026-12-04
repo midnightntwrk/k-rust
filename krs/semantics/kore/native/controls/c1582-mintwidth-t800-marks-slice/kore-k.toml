@@ -49,7 +49,11 @@
 #   The strict end. t829 parts it (literal-width {c(5)} under one-value, marks-width no list), t815
 #   parts it under marks-width (not-valid refuses, no-sentence gives no list), and t400 parts it under
 #   literal-width: open on the three. The registry decides each, and under its defaults the end is
-#   undetermined, the [default_end] below. kore.k answers it since kdmintwidth2 (rule
+#   undetermined, the [default_end] below. Its route, t423 (7)'s pair at D of several elements, holds
+#   under both readings of t400 and uses no count of c's values, so the [default_end] records no t400
+#   reading (DEFREC, KCore's rule Q-K2, a8 2026-12-05: a count every reading gives is neither named nor
+#   recorded); t400 parts ends only under literal-width, which opens the strict end and records nothing
+#   in default mode. kore.k answers it since kdmintwidth2 (rule
 #   t829-marks-width-no-literal, the \dv held; MInt's witnesses, rule t423-held-dv-mint-wits; uv's one
 #   value by function{}() with total{}(), existence basis (e)). Before t829 was decided this control's
 #   end was the ticket KK-WAVE0-S2-MINT-WIDTH; a ticket is never an end.

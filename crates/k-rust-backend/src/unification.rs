@@ -1555,6 +1555,68 @@ mod tests {
         );
     }
 
+    /// AUDIT396 (a8's ruling from KCore): a refutation by a cycle is a decision, so it reads the
+    /// whole generator set of kk:t396-ctor-attribute-alone's no junk (its (14)), the sort's
+    /// domain values among them wherever the sort has any: by a sort hook (`INT.Int`) or by
+    /// `hasDomainValues{}()` with no hook. No reading states a constructor apart from a domain
+    /// value (t396 (13)), so `g(v) = v` at a domain value `v` keeps everything the default
+    /// states and `X = v` solves `X = g(X)`: a default run withholds the refutation, recording
+    /// nothing, where it refuted before. The contrast: `SortS` with neither keeps the refutation
+    /// (`a_cycle_through_a_free_constructor_reads_constructor_terms_finite`).
+    ///
+    /// The loader refuses a `constructor{}()` symbol whose result sort is hooked or declares
+    /// `hasDomainValues{}()`, so no loaded text reaches that withholding through a declared
+    /// attribute today; the guard stays as the decision's side of the rule, and this pins the
+    /// refusal it rests on beside the contrast. A domain value written at a plain sort is
+    /// CYCINJ-K's case.
+    #[test]
+    fn a_cycle_constructor_at_a_sort_with_domain_values_is_refused_at_load() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        // A sort hook is declared by `hooked-sort`; a plain `sort` takes no `hook{}()`.
+        let syntax_of = |attributes: &str| {
+            let keyword = if attributes.starts_with("hook{}") {
+                "hooked-sort"
+            } else {
+                "sort"
+            };
+            parse_definition(&format!(
+                r#"[]
+                module MAIN
+                    {keyword} SortS{{}} [{attributes}]
+                    symbol g{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+                endmodule []"#
+            ))
+            .expect("definition should parse")
+        };
+        let text = |attributes: &str| {
+            BackendDefinition::internalize(&syntax_of(attributes), "MAIN")
+                .expect("definition should internalize")
+        };
+        let refuted = |definition: &BackendDefinition| {
+            matches!(
+                unify_term_pairs(
+                    definition,
+                    Substitution::new(),
+                    [(var("X"), constructor("g", vec![var("X")]))],
+                ),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            )
+        };
+        for attributes in [r#"hook{}("INT.Int")"#, "hasDomainValues{}()"] {
+            let refused = BackendDefinition::internalize(&syntax_of(attributes), "MAIN")
+                .err()
+                .map(|error| format!("{error:?}"));
+            assert!(
+                refused
+                    .as_deref()
+                    .is_some_and(|error| error.contains("must not be hooked or have domain values")),
+                "{attributes}: {refused:?}"
+            );
+        }
+        let _default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&text("")));
+    }
+
     /// A text over `SortS` with the constructors `a()` and `k(S)`, the binary
     /// constructor `g` declared with `g_attributes` beside `constructor{}(), functional{}()`,
     /// and `extra` sentences.
@@ -1814,6 +1876,37 @@ mod tests {
             cycle_in(&subsorted, "k", vec![var("Y")], ReadingMode::Default),
             (true, both, None)
         );
+    }
+
+    /// PROBEC-2: the subsorted text of [`a_cycle_beside_an_equation_head_of_its_sort_is_withheld`]
+    /// with a second symbol declared `sortInjection{}()`, `inj2`, which no sentence names. Which
+    /// of the two kk:t401-inj-ctor-distinct's convention is about is unstated, with no reading
+    /// (kk:t841-several-sort-injections [ruling] (4)), so the convention adds no sentence and
+    /// nothing parts `k`'s terms from the injected elements of `SortB`: an injected element
+    /// that is its own `k`-value keeps every other sentence, whatever t396 and t710 read (the
+    /// cycle passes no injection, but its element may be one). `Y = k(Y)` is withheld in a
+    /// default run, recording nothing, where with `inj` alone it is refuted.
+    #[test]
+    fn a_cycle_beside_several_sort_injections_is_withheld() {
+        use crate::open_point::ReadingMode;
+        let several = cycle_text(
+            "",
+            r"sort SortB{} []
+            symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+            symbol inj2{From, To}(From) : To [sortInjection{}()]
+            axiom{R} \exists{R}(Value:SortS{}, \equals{SortS{}, R}(Value:SortS{}, inj{SortB{}, SortS{}}(From:SortB{}))) [subsort{SortB{}, SortS{}}()]",
+        );
+        assert!(several.sort_graph().several_sort_injections());
+        assert!(
+            !several.symbols()[&Name::from("k")]
+                .attributes
+                .apart_from_injection(&Sort::simple("SortB"))
+        );
+        assert_eq!(
+            cycle_any_bottom_in(&several, "k", vec![var("Y")], ReadingMode::Default),
+            (false, Vec::new(), None)
+        );
+        assert!(!cycle_any_bottom_in(&several, "k", vec![var("Y")], ReadingMode::Strict).0);
     }
 
     /// `Y = k(Y)` where a written sentence equates `k` with a variable of its sort (no loaded
