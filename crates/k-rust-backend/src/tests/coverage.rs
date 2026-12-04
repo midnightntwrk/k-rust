@@ -1711,10 +1711,12 @@ fn a_records_own_budget_bounds_it_and_not_the_run() {
     );
 }
 
-/// FZ-G7 review N13: where the condition completes an incomplete match (`re(plus(A, 1))` against
+/// FZ-G7 review N13: where the condition completes an incomplete match (`re(plus(A, B))` against
 /// `re(3)` leaves `A` to the condition `\equals(A, 2)`), the attempt re-enters with the binding
 /// it found: its first record, without `A`, is marked re-entered, and the re-entered attempt's
-/// record has `A` and the attempt's own verdict.
+/// record has `A` and the attempt's own verdict. The match condition `plus(A, B) = 3` does not
+/// imply the condition; `plus(A, 1) = 3` would, and an implied condition is dropped as `\top`
+/// (`Conjunction::implied_by_integer_facts`), leaving nothing to re-enter with.
 #[test]
 fn an_entry_completed_by_its_condition_is_marked_reentered() {
     let source = format!(
@@ -1731,7 +1733,7 @@ fn an_entry_completed_by_its_condition_is_marked_reentered() {
         endmodule []"#,
         rule = rule(
             "reent",
-            &format!("re{{}}(plus{{}}({A}, {}))", int(1)),
+            &format!("re{{}}(plus{{}}({A}, B:SortInt{{}}))"),
             &format!("done{{}}({A})"),
             &format!(r"\equals{{SortInt{{}}, SortS{{}}}}({A}, {})", int(2)),
             "",
@@ -1741,7 +1743,7 @@ fn an_entry_completed_by_its_condition_is_marked_reentered() {
     let syntax = parse_definition(&source).expect("definition should parse");
     let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("internalizes");
     let initial = ground(&definition, &format!("re{{}}({})", int(3)));
-    // The match condition `plus(A, 1) = 3` needs a satisfiability answer before the `requires`.
+    // The match condition `plus(A, B) = 3` needs a satisfiability answer before the `requires`.
     let result = execute_with_solver(
         &definition,
         initial,
