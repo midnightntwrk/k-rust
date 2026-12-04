@@ -748,7 +748,13 @@ const SUB_ASSOC: &str = "c4603-hookkept-t398-sub-assoc-nomodel";
 
 /// c4603's text with hsub hooked `hook` in place of `INT.sub`, nothing else changed.
 fn sub_assoc_hooked(hook: &str) -> (String, String, String) {
-    edited(SUB_ASSOC, |definition| {
+    rehooked(SUB_ASSOC, "INT.sub", hook)
+}
+
+/// The control's text with its one symbol hooked `from` hooked `hook` instead, nothing else
+/// changed.
+fn rehooked(name: &str, from: &str, hook: &str) -> (String, String, String) {
+    edited(name, |definition| {
         let mut changed = 0;
         for sentence in definition
             .modules
@@ -758,7 +764,7 @@ fn sub_assoc_hooked(hook: &str) -> (String, String, String) {
             let Sentence::SymbolDeclaration { attributes, .. } = sentence else {
                 continue;
             };
-            if attribute_string(attributes, "hook") != Some("INT.sub") {
+            if attribute_string(attributes, "hook") != Some(from) {
                 continue;
             }
             for attribute in &mut attributes.0 {
@@ -1098,6 +1104,73 @@ fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run(
                     .unwrap();
             assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
         }
+    }
+}
+
+/// The controls of a written injectivity sentence against a shared value
+/// (kk:t836-written-facts-no-denotation (g), reason (6g)): an overload axiom `k(inj(K0), ..) =
+/// inj(s(K0, ..))` with no premise beside `k`'s written injectivity sentence, where `s`'s equation
+/// and a hook give `s` one integer at two valuations whose arguments differ, and inj{Int, Exp}'s
+/// one-value sentence is written along the written subsort. plusExp(inj(0), inj(1)) and
+/// plusExp(inj(1), inj(0)) are both inj(1) by INT.add (c1616, c4511, c4543); dblExp at 0 and at
+/// 1 is inj(0) by INT.mul's product with 0 (c4895); sqExp at 1 and at -1 is inj(1) by INT.mul's
+/// square (c4971). The arguments inj(0) and inj(1), or inj(1) and inj(-1), are apart: two
+/// integers under an injection one-to-one along the written subsort
+/// (kk:t399-inj-coherence-convention [ruling] (3)). No reading takes part, so each answers no
+/// model in both modes, from each start, recording nothing.
+#[test]
+fn an_overload_axiom_beside_written_injectivity_at_a_shared_value_answers_no_model() {
+    for name in [
+        "c1616-kdt493ctl-t330-plusexp-overload",
+        "c4511-t330fix-plusexp-injective-nomodel",
+        "c4543-wholeinj-plusexp-injective-unreached-nomodel",
+        "c4895-t332ovl-zero-factor-unapplied-nomodel",
+        "c4971-wholeinjbc-square-out-of-probe-ticket",
+    ] {
+        control_answers_no_model(name, UndecidedForm::WrittenInjectivityShared);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
+/// The contrast: c4971's text with `_*Int_` hooked `INT.add` in place of `INT.mul`, nothing else
+/// changed. sqInt(I) is then I + I, a different integer at each integer, so no two valuations
+/// give the overload axiom's right side one value while sqExp's argument differs: the sentence is
+/// not decided false, and each mode keeps the run's own answer.
+#[test]
+fn an_overload_axiom_beside_written_injectivity_at_different_values_keeps_the_run() {
+    let inputs = rehooked(
+        "c4971-wholeinjbc-square-out-of-probe-ticket",
+        "INT.mul",
+        "INT.add",
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .all(|found| found.form != UndecidedForm::WrittenInjectivityShared),
+        "{sentences:?}"
+    );
+    let (definition, start, module) = &inputs;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&inputs, mode).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "in {mode:?}: {answer:?}"
+        );
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap();
+        assert_eq!(answer, unrefused.answer, "in {mode:?}");
     }
 }
 
