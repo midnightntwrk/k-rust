@@ -1831,6 +1831,94 @@ fn an_absent_member_or_a_conflicting_binding_rests_on_the_ground_of_its_two_term
     }
 }
 
+/// A success, or a remainder, past a decomposition of a free constructor `c` rests on `c`'s
+/// injectivity: without it `c(X)` may meet `c(q)` at another `X`, and `c(q)` may meet `c(Y)`
+/// where `Y` is not `q`. Where no sentence equates two `c`-terms every reading of
+/// kk:t396-ctor-attribute-alone gives it (t396 (4)), and where a written sentence states it
+/// one way (form F3) no reading is needed: either is decided asking nothing. Where a written
+/// equation equates `c` with a variable only the default `constructors-unless-equated` gives
+/// it (t396 (4)): a default run records that reading and the result stands, a strict run stops
+/// there and leaves the match undecided. Where `c` carries `unit{}()` the default states no
+/// injectivity of it (t396 (11)): the match is undecided after the default records that reading.
+/// The written and the equated constructor differ only in the written sentence.
+#[test]
+fn a_success_past_a_decomposition_rests_on_the_constructors_injectivity() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint};
+    use crate::term::{StatedSymbolFacts, Symbol};
+    let sort = Sort::simple("SomeSort");
+    let free = Symbol::constructor("c", vec![sort], sort);
+    let mut equated = free.clone();
+    equated.attributes.equated_with_variable = true;
+    let mut written = equated.clone();
+    written.attributes = written.attributes.with_stated_facts(StatedSymbolFacts::new(
+        false,
+        true,
+        Default::default(),
+    ));
+    let mut unit = free.clone();
+    unit.attributes.unit_law = true;
+    let q = Term::application(
+        Arc::new(Symbol::constructor("q", Vec::new(), sort)),
+        Vec::new(),
+        Vec::new(),
+    );
+    let undecided = MatchResult::Undecided(UndecidedReason::ConstructorAttribute);
+    let asked = vec![CONSTRUCTORS_UNLESS_EQUATED];
+    for (symbol, name) in [
+        (free, "free"),
+        (written, "written"),
+        (equated, "equated"),
+        (unit, "unit"),
+    ] {
+        let symbol = Arc::new(symbol);
+        let c = |argument: Term| Term::application(Arc::clone(&symbol), Vec::new(), vec![argument]);
+        for (shape, pattern, subject) in [
+            ("success", c(var("X", sort)), c(q.clone())),
+            ("remainder", c(q.clone()), c(var("Y", sort))),
+        ] {
+            let decided = |result: &MatchResult| match shape {
+                "success" => matches!(result, MatchResult::Success(_)),
+                _ => matches!(result, MatchResult::Indeterminate { .. }),
+            };
+            let [
+                (default, default_read, default_open),
+                (strict, strict_read, strict_open),
+            ] = match_in_each_mode(&pattern, &subject);
+            let case = format!("{name} {shape}");
+            assert_eq!(default_open, None, "{case}");
+            assert!(strict_read.is_empty(), "{case}: {strict_read:?}");
+            match name {
+                "free" | "written" => {
+                    assert!(decided(&default), "{case}: {default:?}");
+                    assert!(decided(&strict), "{case}: {strict:?}");
+                    assert!(default_read.is_empty(), "{case}: {default_read:?}");
+                    assert_eq!(strict_open, None, "{case}");
+                }
+                "equated" => {
+                    assert!(decided(&default), "{case}: {default:?}");
+                    assert_eq!(default_read, asked, "{case}");
+                    assert_eq!(strict, undecided, "{case}");
+                    assert_eq!(
+                        strict_open,
+                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                        "{case}"
+                    );
+                }
+                _ => {
+                    assert_eq!(default, undecided, "{case}");
+                    assert_eq!(default_read, asked, "{case}");
+                    assert_eq!(strict, undecided, "{case}");
+                    assert_eq!(
+                        strict_open,
+                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// A list scan's way that binds one variable to two constructor-like terms that differ is
 /// refuted on the ground of their difference (ruling a8): `A X B X C` against `p q` has no way
 /// reading nothing where no sentence equates `p`; one equated with a variable is apart from

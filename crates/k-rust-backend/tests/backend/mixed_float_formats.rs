@@ -372,6 +372,9 @@ fn the_load_reads_the_formats_of_a_deep_float_chain_in_linear_time() {
 /// operand is not named. So is a root of a NaN (`rootFloat(NaNf, 2)`): no sentence states a value
 /// there, only the declaration constrains the application, and the Float it is may be of any
 /// format (`builtin::evident_format`; moved, cause FLOATNAN-K-3: it was named, binary32).
+/// Moved: `oddunknown`, an odd root of a radicand the form does not fix, was named; that
+/// radicand may be an infinity (or a NaN), where no entry states a root (kk:t522-float-root (6))
+/// and the application is the declaration's reading, of any format, so it is not named now.
 #[test]
 fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
     let unknown = format!("int2Float{{}}(seed{{}}(), {}, {})", int("24"), int("8"));
@@ -406,7 +409,7 @@ fn a_root_has_its_operands_format_only_where_the_amendments_fix_its_result() {
         })
         .collect::<Vec<_>>();
     named.sort();
-    assert_eq!(named, ["even", "evenzero", "odd", "oddunknown"]);
+    assert_eq!(named, ["even", "evenzero", "odd"]);
 }
 
 /// The load names no `maxFloat` over two formats: its declaration takes every pair of floats and

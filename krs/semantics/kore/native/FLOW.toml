@@ -244,6 +244,18 @@ cites = "kk:t841-several-sort-injections"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t401 (2)'s convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a) and inj{B,T}(b) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a), and c under their meet; end.toml's argument); kore.k's matchOther answers KK-WAVE0-L3-UNSTATED there (rule t841-inj-inj-apart-unstated) without writing the split"
 
+# T841 (2026-12-04; kk:t841-several-sort-injections (4) beside kk:t399-inj-coherence-convention's
+# one way): c5060's end is t423's conditioned list by meaning; kore.k answers ticketInj where the one
+# way of inj{A,T} would decide the apart. `reaches` by krust krun of this branch's kore.k plus
+# answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5060-t841-one-way-two-injections/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }] }
+cites = "kk:t841-several-sort-injections"
+ticket = "KK-WAVE0-S2-INJ"
+reason = "the text declares inj and inj2 with sortInjection{}(), so which of them t399's one-way convention is about is unstated (t841 [ruling] (4)) and no sentence states that inj{A,T}(a1) and inj{A,T}(a2) share no element; the end is t423's conditioned list (the start cut by inj{A,T}(a1), and c under their meet; end.toml's argument); kore.k's oneWayAt reads no link at the written pair (rule t841-inj-link-unstated) and answers injUnread's KK-WAVE0-S2-INJ without writing the split"
+
 # T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-03): c4537's text writes a constructor overload
 # family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
 # element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
@@ -1755,10 +1767,10 @@ reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f1
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4661-singlewit-multisort-read-exists-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: c4660's question on the multi-sort path (A and B on a cycle, msReads' njReadForms at each sort of the cut): the premise's exists over A is in positive position with no term witness, so the cut is not taken (rule singlewit-nojunk-read-witnessed, the SINGLEWIT narrowing; honest under the polarity rule); the end nomodel stands, reached once a model check decides it"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPREM, measured at main 1d04e55f83, desk-kc krust 75ce2b3a34, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before FNMEET): c4660's pair on the multi-sort path, f() = e1 under \\top and f() = e2 under not (exists X:A. h(X) = e2), e1 and e2 written apart. FNMEET's read (b) takes it (point the empty tuple, the walk at f() neither a value nor a named no model) and FNMEETPREM's premise test does not settle it (\\top beside not (exists ..), no complement), so the pair is undecided. Rightly: the second premise holds exactly where no element of A has h at e2, which only A's no-junk sentence settles, and there both equations apply and the text has no model; the meeting is the no model itself (a8: such programs stay tickets), so no reader short of the model check can decide it. KK-WHOLETEXT-NOJUNK-ALONE, the answer before FNMEET, is taken to stay open beneath it (inferred: FNMEET reads no no-junk sentence; <wholeOpen> not read here) and String order names FN-MEET: c4660's question on the multi-sort path (A and B on a cycle, msReads' njReadForms at each sort of the cut): the premise's exists over A is in positive position with no term witness, so the cut is not taken (rule singlewit-nojunk-read-witnessed, the SINGLEWIT narrowing; honest under the polarity rule); the end nomodel stands, reached once a model check decides it"
 
 # C10READS (2026-12-04; desk-kc of kdc10reads a2c8bbf236, krust 75ce2b3a34, answer.ts --expect): the
 # near-miss of rule c10reads-nojunk-onepoint, c4660's text with its premise's exists in the one-point
@@ -1791,10 +1803,10 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread sentence's inner \\exists ranges
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4593-njalone2-read-exists-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: f's read equation's premise quantifies over A with no term witness, class 0 at A (rule singlewit-nojunk-read-witnessed, asked by njReadForms), so neither the family of A's and B's no-junk sentences (its (c) at A; rule wtfam-nojunk-read-witnessed repeats the refusal) nor the multi-sort cut (msReads) is taken; the end nomodel stands, reached once a model check decides it. Overlap (NJALONE4): c4661 on main is this text under another module name with the same end, waived the same; both are kept, c4593 as kdnjalone's, since c4661 is the singlewit mutant's second killer and is referenced from n1 and answers-l2 (dropping one is an owner call)"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPREM, measured at main 1d04e55f83, desk-kc krust 75ce2b3a34, answer.ts --expect; KK-WHOLETEXT-NOJUNK-ALONE before FNMEET): f's pair, f() = e1 under \\top and f() = e2 under not (exists X:A. h(X) = e2), e1 and e2 written apart, undecided by FNMEET's read and by FNMEETPREM's premise test as at c4661 (this text under another module name); the meeting is the no model itself, which only A's no-junk sentence settles (a8: such programs stay tickets). KK-WHOLETEXT-NOJUNK-ALONE, the answer before FNMEET, is taken to stay open beneath it (inferred: FNMEET reads no no-junk sentence; <wholeOpen> not read here) and String order names FN-MEET: f's read equation's premise quantifies over A with no term witness, class 0 at A (rule singlewit-nojunk-read-witnessed, asked by njReadForms), so neither the family of A's and B's no-junk sentences (its (c) at A; rule wtfam-nojunk-read-witnessed repeats the refusal) nor the multi-sort cut (msReads) is taken; the end nomodel stands, reached once a model check decides it. Overlap (NJALONE4): c4661 on main is this text under another module name with the same end, waived the same; both are kept, c4593 as kdnjalone's, since c4661 is the singlewit mutant's second killer and is referenced from n1 and answers-l2 (dropping one is an owner call)"
 
 [[waiver]]
 check = "expectation"
@@ -2064,6 +2076,65 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVE
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncoveredMatch(false); OVLFIX5): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written p(Y) = g(inj{Key,Exp}(key())), r = top(p(X)) => fin, the start top(g(inj{Key,Exp}(key()))). The P-pattern against the Q-term at an uncovered argument is apart only at a clean family; p's equation makes it not clean, and the family being closed (the pick overload-equal) the verdict is the ticket, not the unstated fact. By meaning every p(i) is the start's subject in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
+
+# KRUSTPORT (2026-12-04): krust's measured wrong values (T406CONV-3, T406CONV-4, the constructor-law form)
+# ported as controls whose ends are nomodel; kore.k's whole-text injectivity check (kore.k section 5,
+# wieVerdicts) meets a written no-confusion sentence (c's written one way, or at c5003 c written apart
+# from a) beside a written law with variables, and answers its ticket, no value (rule
+# a8-wholetext-ticket). Which pair or sentence the check leaves open is read from TICKETS.toml's prose
+# for the ticket, not traced (at c5004 and c5005 a and b are written apart by no sentence). Measured by krust
+# 75ce2b3a34 kcompile of kdkrustport 1b6b787522 (main 1d04e55f83's kore.k), krun, answer.ts --expect.
+# c5006-krustport-comm-attr-ctor-written-noconf-nomodel has no waiver: it answered the value done({b})
+# against its end nomodel(kk:t406-ctor-algebraic-attribute) until C5006, where the whole-text check
+# reads t406 (5)'s convention laws beside the written sentences (kore.k rule [t406-wie-conv-laws])
+# and answers that end.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5001-krustport-written-comm-meets-noconf-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c no constructor with c's comm law written, c one value and one way written, a and b written apart; by meaning no model (c(u, v) = c(v, u) at apart u, v puts c(u, v)'s element in c applied to the empty set), end nomodel(t836). The law's sides carry variables, a written equality not of the check's decided form, so the check leaves it open: a ticket, no value. Closed forward by a check that decides a written law against the written one way"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5002-krustport-written-assoc-meets-noconf-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with c's assoc law written in place of comm; by meaning no model (assoc with c one way puts x and y in c(x, y), so a's element is in c(u, v) and c(v, u)), end nomodel(t836). The law's sides carry variables, so the check leaves it open: a ticket, no value. Closed forward as c5001"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5003-krustport-written-idem-meets-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c no constructor with idem{}() and c(K, K) = K written, c written apart from a; by meaning no model (a's element is c(u, u)'s), end nomodel(t836). The law's sides carry a variable, so the check leaves the apart sentence's pair open: a ticket, no value. Closed forward by a check that decides a written law against a written apart sentence"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5004-krustport-ctor-apart-written-comm-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with a and b apart by constructor{}() under every reading of t396 (its reason (11)) instead of a written apart sentence; by meaning no model, end nomodel(t396, t836). The check answers its ticket, which pair it leaves open not traced (a and b are written apart by no sentence here): a ticket, no value. Closed forward as c5001, with the apartness t396 states under every reading"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5005-krustport-ctor-apart-written-assoc-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5004's text with the assoc law written in place of comm; by meaning no model, end nomodel(t396, t836). The check answers its ticket, which pair it leaves open not traced: a ticket, no value. Closed forward as c5004"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5007-krustport-written-comm-at-ctor-noconf-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (WHOLEINJ, rule a8-wholetext-ticket): c5001's text with c declared constructor{}() (no comm{}()); by meaning no model from the written sentences, end nomodel(t836). The check leaves the law with variables open: a ticket, no value. Closed forward as c5001"
 
 # OVLFIX6 (a8, 2026-12-04): main 1d04e55f83 (kore.k 29753d3ddf's) answered the start's finals here; measured
 # at 8d50678c24 (krust 75ce2b3a34 desk-kc, answer.ts --expect).
