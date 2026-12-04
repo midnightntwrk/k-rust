@@ -5254,27 +5254,29 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// only that last case records t396's reading, and only where its readings part. Nor does kk:t396-ctor-attribute-alone separate them in every
 /// reading: it is itself a reading, and it speaks of `constructor{}()` heads, not of a family's
 /// non-constructor members. The one comparison that asks nothing is a decomposition of two
-/// applications of one production every step it is the greater of writes
-/// ([`OverloadSteps::written_decomposition`]): those sentences alone restrict its terms, and
-/// they leave its arguments the production's own (the half of Q48 (a) that stands).
+/// applications of one production a written sentence states one way (form F3,
+/// [`OverloadSteps::written_decomposition`]): that sentence holds in every model, whatever else
+/// the theory equates. Written overload steps alone never give it: an equation states no
+/// injectivity, so a decomposition without the written sentence rests on `overload-equal`'s
+/// injectivity at uncovered arguments and is asked here (k-rust-a8's ruling of 2026-12-04,
+/// OVLCLEAN-3, replacing the half of Q48 (a) that let written steps decide).
 ///
-/// All of this presumes the family is clean ([`OverloadSteps::clean`]): that the overload
+/// Every reading presumes the family is clean ([`OverloadSteps::clean`]): that the overload
 /// equations alone relate its terms. Where another sentence of the theory can equate a member's
-/// term with another term (`p(Y) = g(inj(key()))`, `g(Y) = c()`), neither premise holds:
-/// `overload-equal`'s distinctness may contradict that sentence (the text then has no model
-/// under it, and a separation would answer a value no model gives), and a written
-/// decomposition's arguments are no longer the production's own (`g(inj(key()))` is
+/// term with another term (`p(Y) = g(inj(key()))`, `g(Y) = c()`), `overload-equal`'s
+/// distinctness may contradict that sentence (the text then has no model under it, and a
+/// separation would answer a value no model gives), and its injectivity too (`g(inj(key()))` is
 /// `g(inj(one()))` through `p(one())`). So work through an unclean family separates and
-/// decomposes nothing, in either mode, under any reading, named or not: the point is asked
-/// with no reading (k-rust-a8's criterion of 2026-12-04, OVLCLEAN).
+/// decomposes nothing by the row, in either mode, under any reading, named or not: the point is
+/// asked with no reading (k-rust-a8's criterion of 2026-12-04, OVLCLEAN).
 pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
     let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
+    if steps.written_decomposition {
+        return true;
+    }
     if !steps.clean {
         let _ = answer_readings(point, &[None]);
         return false;
-    }
-    if steps.written_decomposition {
-        return true;
     }
     let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {
@@ -5291,19 +5293,25 @@ pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
 /// `None` where none is. Structural: it reads the two roots alone, so every site that separates
 /// or decomposes two terms by their roots asks the one question.
 ///
-/// With the closure, whether the work is a decomposition through written steps alone
-/// ([`OverloadSteps::written_decomposition`], [`crate::term::OverloadStepsWritten`]). Where two
-/// or more ruled roots are all one production, the work decomposes two of its applications:
-/// only a step it is the greater of restricts its terms, so those steps alone are crossed, and
-/// where each is written the decomposition asks nothing. Elsewhere (one term, or roots of
-/// different productions) the work separates a production's terms from another root's, which is
+/// With the closure, whether the work is a decomposition a written sentence decides
+/// ([`OverloadSteps::written_decomposition`]). Where two or more ruled roots are all one
+/// production, the work decomposes two of its applications, which rests on the production's
+/// injectivity. A written sentence stating it one way (form F3,
+/// [`crate::term::StatedSymbolFacts::one_way`]) gives that in every model, and the decomposition
+/// asks nothing. Written overload steps do not: they are equations, and an equation states no
+/// injectivity (a model sending every argument of the production to one element satisfies every
+/// equation the family writes, where its other terms are that element too), so a decomposition
+/// without the written sentence rests on kk:t407-overload-uncovered's injectivity at uncovered
+/// arguments and asks the row (k-rust-a8's ruling of 2026-12-04, OVLCLEAN-3, replacing the half
+/// of Q48 (a) that let written steps decide). Elsewhere (one term, or roots of different
+/// productions) the work separates a production's terms from another root's, which is
 /// apartness: no written step gives it, so it is never a written decomposition (k-rust-a8's
 /// rulings Q48 (a), Q57 of 2026-12-04).
 pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
-    use crate::term::{OverloadStepsWritten, TermKind};
+    use crate::term::TermKind;
     let mut ruled: Option<(OverloadSteps, &crate::term::Symbol)> = None;
     let mut one_production = true;
-    let mut grades = Vec::new();
+    let mut stated_one_way = true;
     for term in terms {
         let application = match term.kind() {
             TermKind::Injection { term, .. } => term,
@@ -5324,15 +5332,10 @@ pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<Over
             }
             None => (steps, symbol),
         });
-        grades.push(symbol.attributes.overload_steps);
+        stated_one_way &= symbol.attributes.stated_facts().one_way();
     }
     let (mut steps, _) = ruled?;
-    steps.written_decomposition = one_production
-        && terms.len() > 1
-        && grades.iter().all(|grade| match grade {
-            OverloadStepsWritten::All | OverloadStepsWritten::AsGreater => true,
-            OverloadStepsWritten::NotAsGreater => false,
-        });
+    steps.written_decomposition = one_production && terms.len() > 1 && stated_one_way;
     Some(steps)
 }
 
@@ -5343,10 +5346,10 @@ pub(crate) struct OverloadSteps {
     /// Whether every family crossed is closed under meets
     /// ([`crate::definition::FamilyClosure::MeetClosed`]).
     pub(crate) meet_closed: bool,
-    /// Whether the work is a decomposition of applications of one production whose every step
-    /// as the greater is written ([`crate::term::OverloadStepsWritten`]), or a comparison the
-    /// written equations alone reduce to one that asked its own readings: then it asks nothing
-    /// of the row. Never for a separation (k-rust-a8's ruling Q57 of 2026-12-04).
+    /// Whether the work is a decomposition of applications of one production a written sentence
+    /// states one way (form F3), or a comparison the written equations alone reduce to one that
+    /// asked every reading it rests on, its decompositions' included: then it asks nothing of
+    /// the row. Never for a separation (k-rust-a8's ruling Q57 of 2026-12-04).
     pub(crate) written_decomposition: bool,
     /// Whether every family crossed is clean (`SymbolAttributes::overload_family_clean`): the
     /// overload equations alone relate its terms. Where one is not, [`separates_overload_family`]

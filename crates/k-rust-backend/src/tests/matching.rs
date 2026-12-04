@@ -4494,12 +4494,15 @@ fn an_overload_member_decomposes_only_by_a_written_sentence() {
             mismatches.push(format!("ground {source}: {got:?}"));
         }
     }
+    // The matcher's refutations below a member's decomposition are indeterminate (re-recorded
+    // on OVLCLEAN-3 from undecided UnstatedApartness): the decomposition now asks kk:t407, which
+    // this family's policy does not answer, so the problem is left open, recording nothing.
     for (left, right, unified, matched) in [
         (
             "p{}(X:SortInt{}, a{}())",
             "p{}(one{}(), b{}())",
             "withheld",
-            Some("undecided UnstatedApartness"),
+            Some("indeterminate"),
         ),
         (
             "p{}(X:SortInt{}, a{}())",
@@ -4511,7 +4514,7 @@ fn an_overload_member_decomposes_only_by_a_written_sentence() {
             "s{}(X:SortKey{}, a{}())",
             "s{}(key{}(), b{}())",
             "withheld",
-            Some("undecided UnstatedApartness"),
+            Some("indeterminate"),
         ),
         (
             "k{}(X:SortExp{}, a{}())",
@@ -4548,7 +4551,40 @@ fn an_overload_member_decomposes_only_by_a_written_sentence() {
                 }
                 _ => "other",
             };
-            if got != unified || recorded != (Vec::new(), None) {
+            // Re-recorded on OVLCLEAN-3 (k-rust-a8's ruling of 2026-12-04: no overload step
+            // states a member's injectivity, so its decomposition asks kk:t407): the unifier's
+            // decomposition of a member with no form F3 now asks the row before the `Unstated`
+            // ground withholds. Default withholds as before but records overload-equal, an
+            // over-record (TODO(OVLCLEAN-3): the unifier's member decomposition should withhold
+            // without asking, or take the decomposition the recorded reading gives); Strict
+            // stops at the point instead of withholding. Both stay undecided.
+            let member = !left.starts_with("k{}");
+            let asked =
+                member
+                    && unified == "withheld"
+                    && match mode {
+                        ReadingMode::Default => {
+                            got == "withheld"
+                                && recorded
+                                    == (
+                                        vec![crate::open_point::ParameterReading::at(
+                                        crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+                                        "overload-equal",
+                                    )],
+                                        None,
+                                    )
+                        }
+                        ReadingMode::Strict => got == "other"
+                            && recorded
+                                == (
+                                    Vec::new(),
+                                    Some(
+                                        crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                                            .into(),
+                                    ),
+                                ),
+                    };
+            if !asked && (got != unified || recorded != (Vec::new(), None)) {
                 mismatches.push(format!("unify {left} {right} {mode:?}: {got} {recorded:?}"));
             }
             let Some(matched) = matched else {

@@ -4377,22 +4377,11 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
     }
 }
 
-/// The native controls c4955, c4956 and c4958: a meet-closed overload family {g, p} that is not
-/// clean, a written sentence other than the family's overload axiom equating a member's terms
-/// with another term (c4955: `g(Y) = c()` at the general member; c4956: `d() = p(one())` beside
-/// `d() = c()`, the member on a right side only; c4958: `p(Y) = g(inj{Key,Exp}(key()))`, at an
-/// argument of g no overload covers). Each end.toml argues that in every model of the written
-/// text the rule `top(p(X)) => fin` applies to the start, so the start is no final in any
-/// reading: under kk:t407-overload-uncovered's `overload-equal` the text has no model, under
-/// `overload-equal-covered-only` the end is `fin`. kk:t407's statement of a member apart from
-/// another term is a reading only of a family no other sentence reaches; a separation of `p`
-/// from the start's subterm on that row alone answers the start as a final, a value no reading
-/// gives. The strict end is open on kk:t407-overload-uncovered; the default end is no model.
-/// krust answers each in both modes undecided at kk:t407's point, recording no `overload-equal`:
-/// the family is not clean (`SymbolAttributes::overload_family_clean`, k-rust-a8's criterion of
-/// 2026-12-04), so no reading separates or decomposes its members. The contrast is the same
-/// family with no other sentence equating a member's terms: clean, it separates `p(X)` from
-/// `c()` by `overload-equal`, recorded in a default run, a stop in a strict one.
+/// The texts of [`an_unclean_overload_family_never_answers_its_start_as_final`] and
+/// [`a_clean_overload_familys_decomposition_rests_on_its_injectivity`]: the meet-closed family
+/// {g, p}, `g(inj{Int,Exp}(X)) = p(X)`, with the rule `top(p(X)) => fin`, the symbols and
+/// axioms `extra_symbols` and the equations `equations`, each `(arguments, left, right)`,
+/// `arguments` the `\in` conjunct binding the left side's argument variable (`\top` for none).
 ///
 /// The controls write the extra equations bare (`\equals(l, r)`) and headed by constructors,
 /// forms the load refuses (KK-KRUST-L3-AXIOM). Here each is written in kompile's shape,
@@ -4401,21 +4390,17 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
 /// declared `anywhere{}(), functional{}()` instead of `constructor{}(), functional{}()`: the
 /// family is still ruled (no `function{}()` production), each application still one element,
 /// and the arguments above do not read `constructor{}()` of a member.
-#[test]
-fn an_unclean_overload_family_never_answers_its_start_as_final() {
-    // Each equation `(arguments, left, right)`: `arguments` the `\in` conjunct binding the left
-    // side's argument variable (`\top` for none).
-    let text = |extra_symbols: &str, equations: &[(&str, &str, &str)]| {
-        let equations = equations
-            .iter()
-            .map(|(arguments, left, right)| {
-                format!(
-                    "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}({arguments}, \\top{{R}}())), \\equals{{SortExp{{}}, R}}({left}, \\and{{SortExp{{}}}}({right}, \\top{{SortExp{{}}}}()))) [anywhere{{}}()]\n"
-                )
-            })
-            .collect::<String>();
-        format!(
-            r#"[]
+fn g_p_overload_text(extra_symbols: &str, equations: &[(&str, &str, &str)]) -> String {
+    let equations = equations
+        .iter()
+        .map(|(arguments, left, right)| {
+            format!(
+                "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}({arguments}, \\top{{R}}())), \\equals{{SortExp{{}}, R}}({left}, \\and{{SortExp{{}}}}({right}, \\top{{SortExp{{}}}}()))) [anywhere{{}}()]\n"
+            )
+        })
+        .collect::<String>();
+    format!(
+        r#"[]
 module M
   sort SortInt{{}} []
   sort SortKey{{}} []
@@ -4444,8 +4429,29 @@ module M
   axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(p{{}}(X:SortInt{{}})), fin{{}}()) []
 endmodule []
 "#
-        )
-    };
+    )
+}
+
+/// The native controls c4955, c4956 and c4958: a meet-closed overload family {g, p} that is not
+/// clean, a written sentence other than the family's overload axiom equating a member's terms
+/// with another term (c4955: `g(Y) = c()` at the general member; c4956: `d() = p(one())` beside
+/// `d() = c()`, the member on a right side only; c4958: `p(Y) = g(inj{Key,Exp}(key()))`, at an
+/// argument of g no overload covers). Each end.toml argues that in every model of the written
+/// text the rule `top(p(X)) => fin` applies to the start, so the start is no final in any
+/// reading: under kk:t407-overload-uncovered's `overload-equal` the text has no model, under
+/// `overload-equal-covered-only` the end is `fin`. kk:t407's statement of a member apart from
+/// another term is a reading only of a family no other sentence reaches; a separation of `p`
+/// from the start's subterm on that row alone answers the start as a final, a value no reading
+/// gives. The strict end is open on kk:t407-overload-uncovered; the default end is no model.
+/// krust answers each in both modes undecided at kk:t407's point, recording no `overload-equal`:
+/// the family is not clean (`SymbolAttributes::overload_family_clean`, k-rust-a8's criterion of
+/// 2026-12-04), so no reading separates or decomposes its members. The contrast is the same
+/// family with no other sentence equating a member's terms: clean, it separates `p(X)` from
+/// `c()` by `overload-equal`, recorded in a default run, a stop in a strict one. The texts are
+/// [`g_p_overload_text`]'s.
+#[test]
+fn an_unclean_overload_family_never_answers_its_start_as_final() {
+    let text = g_p_overload_text;
     const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
     const D: &str = "  symbol d{}(): SortExp{} [anywhere{}(), functional{}()]\n  axiom{R} \\exists{R}(Val:SortExp{}, \\equals{SortExp{}, R}(Val:SortExp{}, d{}())) []\n";
     const KEY_G: &str = "top{}(g{}(inj{SortKey{}, SortExp{}}(key{}())))";
@@ -4540,6 +4546,72 @@ endmodule []
             "clean Strict: {other:?}, reading {:?}",
             record.readings
         )),
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A clean family's decomposition rests on the production's injectivity, which no overload
+/// equation states (k-rust-a8's ruling of 2026-12-04, OVLCLEAN-3). In [`g_p_overload_text`] with
+/// no other equation the family {g, p} is clean. At the start `top(g(inj{Key,Exp}(key())))` the
+/// rule `top(p(X)) => fin` lifts `p(X)` to `g(inj{Int,Exp}(X))` through the written overload
+/// axiom, and the lifted pair is refuted only by decomposing `g`: `inj{Int,Exp}(X)` and
+/// `inj{Key,Exp}(key())` are then apart by kk:t401-inj-ctor-distinct (2), settled. The overload
+/// axiom is an equation and states no injectivity of `g`: in a model where `g` sends
+/// `inj{Key,Exp}(key())` and `inj{Int,Exp}(one())` to one element, `g(inj{Key,Exp}(key()))` is
+/// `p(one())` and the rule applies. So the start is a final only by a ground of `g`'s
+/// injectivity:
+/// - with none written, kk:t407-overload-uncovered's `overload-equal` (its injectivity at
+///   arguments no production covers): a default run records it and answers the start as the
+///   final, a strict run stops at overload-uncovered-arguments (before, a strict run answered
+///   the start as a final reading nothing, a value `overload-equal-covered-only` does not give);
+/// - with `g`'s injectivity written (form F3, as kompile writes it per production), the
+///   sentence decides in every model: both modes answer the start as the final, the step
+///   recording nothing (no kk:t407; a strict run lists no reading at all).
+#[test]
+fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    const G_ONE_WAY: &str = "  axiom{} \\implies{SortExp{}}(\\and{SortExp{}}(g{}(X0:SortExp{}), g{}(Y0:SortExp{})), g{}(\\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]\n";
+    let start = "top{}(g{}(inj{SortKey{}, SortExp{}}(key{}())))";
+    let final_start = |record: &DirectRecord| matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)]);
+    let mut wrong = Vec::new();
+    let unwritten = g_p_overload_text("", &[]);
+    let record = direct_record(&unwritten, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    if !(final_start(&record) && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL)) {
+        wrong.push(format!(
+            "unwritten Default: {:?}, reading {:?}",
+            record.answer, record.readings
+        ));
+    }
+    let record = direct_record(&unwritten, "M", start, BUDGET, ReadingModeArg::Strict).unwrap();
+    let stops = matches!(
+        &record.answer,
+        DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP
+                && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+    );
+    if !(stops && record.readings.is_empty()) {
+        wrong.push(format!(
+            "unwritten Strict: {:?}, reading {:?}",
+            record.answer, record.readings
+        ));
+    }
+    let written = g_p_overload_text(G_ONE_WAY, &[]);
+    // A default run lists the load's `kk:t197-overload-ctor#overload-equal` at every definition
+    // with a constructor-like greater production (`definition::load_readings`, interim), here
+    // as in the unwritten text; the step itself records nothing, so kk:t407 is not listed, and a
+    // strict run lists nothing.
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record(&written, "M", start, BUDGET, mode).unwrap();
+        let step_records_nothing = match mode {
+            ReadingModeArg::Strict => record.readings.is_empty(),
+            _ => record.readings == ["kk:t197-overload-ctor#overload-equal"],
+        };
+        if !(final_start(&record) && step_records_nothing) {
+            wrong.push(format!(
+                "written F3 {mode:?}: {:?}, reading {:?}",
+                record.answer, record.readings
+            ));
+        }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

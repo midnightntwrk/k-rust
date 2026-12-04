@@ -776,10 +776,15 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     );
 
     // Contrast (k-rust-a8's rulings Q38b, Q43c of 2026-12-04): in the family closed by `m` whose
-    // every step is written as kompile writes it, `l(X, E)` against `r(c(), one())` is refuted by
-    // the text's own sentences: the default run is stuck at the subject recording no
-    // overload-equal, and the strict run's first stop is `functional-attribute-meaning`, not the
-    // overload row.
+    // every step is written as kompile writes it, `l(X, E)` against `r(c(), one())` lifts to `q`
+    // by the text's own sentences, and the lifted pair is refuted by decomposing `q`, which no
+    // written sentence states one way: that rests on `q`'s injectivity at uncovered arguments,
+    // kk:t407's `overload-equal` (re-recorded, k-rust-a8's ruling OVLCLEAN-3 of 2026-12-04;
+    // before, the written steps were taken to decide it and no overload-equal was recorded). The
+    // default run is stuck at the subject recording it. The strict run stops at its start, now
+    // first at overload-uncovered-arguments (was `functional-attribute-meaning`): the start's
+    // simplification tries `r`'s written overload equation `r(inj(X), Y) = m(X, Y)` at
+    // `r(c(), one())`, whose refutation decomposes `r`, no written sentence stating it one way.
     let written = overload_family_text(true);
     let subject = internal_term(&written, UNCOVERED);
     let refuted = run(&written, UNCOVERED, ReadingMode::Default);
@@ -788,13 +793,13 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "written: {refuted:#?}"
     );
     let strict = run(&written, UNCOVERED, ReadingMode::Strict);
     assert!(
-        stopped_at_start(&strict, &subject, "functional-attribute-meaning"),
+        stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
         "written, Strict: {strict:#?}"
     );
 }
@@ -872,17 +877,20 @@ fn observe_match(
 ///
 /// - Lift, written: `go(l(X, E))` at `go(r(c(), one()))`. `l` and `r` lift to `q` through
 ///   `(q, l)` and `(q, r)`, so `l(X, E)` is `q(inj(X), E)` and `r(c(), one())` is
-///   `q(c(), inj(one()))` by sentences of the text; decomposing `q` crosses the steps `q` is the
-///   greater of, both written, and `inj(X)` is apart from `c()` by kk:t401-inj-ctor-distinct: the
-///   match fails reading nothing of either overload row.
+///   `q(c(), inj(one()))` by sentences of the text; decomposing `q` rests on `q`'s injectivity,
+///   which no written sentence states (no form F3 of `q`; the written steps are equations, which
+///   state none), so it is kk:t407-overload-uncovered's: the family is not closed under meets,
+///   its policy gives no reading, and the match is left open at overload-uncovered-arguments in
+///   both modes. Re-recorded (k-rust-a8's ruling of 2026-12-04, OVLCLEAN-3): it failed reading
+///   nothing while the written steps were taken to decide the decomposition.
 /// - Lift matched, written (Q48 (b)): at `go(r(inj(one()), one()))` the lift matches, each side
 ///   an instance of its written sentence at arguments in the lesser's sorts: no
 ///   overload-covered-arguments reading is taken. (A written sentence quantifies over exactly
 ///   the lesser's argument sorts, `written_overload_equation`, so a lift at arguments outside it
 ///   does not arise.)
 /// - Decomposition per step (Q48 (a)): `go(l(X, c()))` at `go(l(one(), done()))` decomposes `l`,
-///   the greater of no step, though its family has an attribute-only step: it fails reading
-///   nothing.
+///   whose injectivity the text writes (form F3, as for every constructor here), though its
+///   family has an attribute-only step: it fails reading nothing.
 /// - Separation, whole family (Q48 (a)): `go(inj(one()))` at `go(l(one(), c()))` separates
 ///   `l`'s class from an injection's (kk:t407-overload-uncovered (5)). `l`'s own step `(q, l)` is
 ///   written, but its class reaches through `q` the terms of `r` and through them those of `p` by
@@ -945,7 +953,12 @@ fn a_written_step_decomposes_reading_nothing_and_no_step_separates_without_the_r
                     && *opened != uncovered()
                     && *opened != covered()
             };
-        assert!(reads_no_overload_row(lift_refuted, "failed"), "{message}");
+        assert!(
+            lift_refuted.0 == "indeterminate"
+                && !lift_refuted.1.contains(&OVERLOAD_EQUAL)
+                && lift_refuted.2 == uncovered(),
+            "{message}"
+        );
         assert!(reads_no_overload_row(lift_matched, "success"), "{message}");
         assert!(
             reads_no_overload_row(written_decomposition, "failed"),
@@ -4393,31 +4406,26 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
         "Strict: {leaves:#?}"
     );
 
-    // Contrast (k-rust-a8's rulings Q38b, Q43c of 2026-12-04): with the steps `(q, l)` and
-    // `(q, r)` written as kompile writes them, `l(X, E)` is `q(inj(X), E)` and `r(c(), one())`
-    // is `q(c(), inj(one()))` by sentences of the text, and `inj(X)` is apart from `c()`
-    // (kk:t401-inj-ctor-distinct): both runs are stuck at the subject, reading no overload row
-    // (the strict one taking nothing, `l` and `r` being constructors). The default run records
-    // the load's overload-covered-arguments#overload-equal alone (re-recorded on OVERREC-9 from
-    // `functional-axiom` beside it: the refutation is the lift's, through written sentences,
-    // and reads no root of `l` or `r` as a value's root).
+    // With the steps `(q, l)` and `(q, r)` written as kompile writes them, `l(X, E)` is
+    // `q(inj(X), E)` and `r(c(), one())` is `q(c(), inj(one()))` by sentences of the text, and
+    // `inj(X)` is apart from `c()` (kk:t401-inj-ctor-distinct); but comparing the two lifts
+    // decomposes `q`, which no written sentence states one way (the written steps are
+    // equations, which state no injectivity), so the refutation rests on kk:t407's injectivity
+    // at uncovered arguments, which this family's policy does not give: the run is open at the
+    // subject in both modes as above (re-recorded, k-rust-a8's ruling OVLCLEAN-3 of 2026-12-04;
+    // before, both runs were stuck at the subject reading no overload row).
     let written = overload_family_text(false);
     let subject = internal_term(&written, UNCOVERED);
-    for (mode, taken) in [
-        (ReadingMode::Default, vec![COVERED_OVERLOAD_EQUAL]),
-        (ReadingMode::Strict, Vec::new()),
-    ] {
-        let leaves = run(&written, UNCOVERED, mode);
-        assert!(
-            matches!(
-                leaves.as_slice(),
-                [leaf] if leaf.pattern.term == subject
-                    && matches!(leaf.halt_reason, HaltReason::Stuck)
-                    && leaf.readings() == taken
-            ),
-            "written, {mode:?}: {leaves:#?}"
-        );
-    }
+    let leaves = run(&written, UNCOVERED, ReadingMode::Default);
+    assert!(
+        open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
+        "written, Default: {leaves:#?}"
+    );
+    let leaves = run(&written, UNCOVERED, ReadingMode::Strict);
+    assert!(
+        open_at_overload_row(&leaves, &subject),
+        "written, Strict: {leaves:#?}"
+    );
 }
 
 /// The library's `Set` (of `KItem`s), holding the overload family's terms under `Exp < KItem`
@@ -8611,8 +8619,12 @@ fn scoped_match(
 /// written closed family, `go(l(X, E))` against `go(r(c(), one()))`: the clash of `l(X, E)`
 /// with `r(c(), one())` is refuted in default mode reading kk:t397's `functional-axiom` (the
 /// rigid normal forms of `l` and `r`, anywhere heads whose one value rests on `functional{}()`
-/// alone), and on nothing else. Strict mode does not take that reading, so it must not refute:
-/// the match stops naming functional-attribute-meaning, the point the answer needs.
+/// alone), and on kk:t407-overload-uncovered's `overload-equal`: the two lift to `q`, and the
+/// lifted pair is refuted by decomposing `q`, which no written sentence states one way, so the
+/// decomposition rests on `q`'s injectivity at uncovered arguments (re-recorded, OVLCLEAN-3:
+/// before, the written steps let it read nothing). Strict mode takes neither reading, so it
+/// must not refute: the match stops naming functional-attribute-meaning, the first point the
+/// answer needs.
 #[test]
 fn a_strict_refutation_that_needs_the_opened_reading_stops_at_its_point() {
     let written = overload_family_text(true);
@@ -8627,7 +8639,10 @@ fn a_strict_refutation_that_needs_the_opened_reading_stops_at_its_point() {
             matches!(result, MatchResult::Failed(FailReason::DifferentSymbols(_))),
             "{match_mode:?}: {result:?}"
         );
-        assert_eq!((readings, opened), (vec![FUNCTIONAL_AXIOM], None));
+        assert_eq!(
+            (readings, opened),
+            (vec![FUNCTIONAL_AXIOM, OVERLOAD_EQUAL], None)
+        );
         let (result, readings, opened) =
             scoped_match(&written, match_mode, ReadingMode::Strict, pattern, subject);
         assert!(

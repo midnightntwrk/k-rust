@@ -790,10 +790,9 @@ pub struct SymbolAttributes {
     /// of the declaration: it is read from the definition's axioms once every symbol is known.
     pub(crate) overload_family_clean: bool,
     /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
-    /// read from the definition's overload axioms; `All` outside the overload relation. Work
-    /// that separates or decomposes an application of a production of a ruled family asks
-    /// kk:t407-overload-uncovered's reading only where a step it crosses is not written
-    /// (`open_point::separates_overload_family`).
+    /// read from the definition's overload axioms; `All` outside the overload relation. No step
+    /// reads it since OVLCLEAN-3 (k-rust-a8, 2026-12-04): a written step is an equation, which
+    /// gives neither a separation nor a decomposition (`open_point::ruled_overload_family`).
     pub(crate) overload_steps: OverloadStepsWritten,
     /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
     /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
@@ -5226,8 +5225,12 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             continue;
         }
         if let Some(mut steps) = crate::open_point::ruled_overload_family(&[left, right]) {
-            // A decomposition through written steps takes no reading and separates nothing by
-            // itself: the two terms differ where some pair below does, which the walk goes on
+            // A decomposition of a production separates nothing by itself: the two terms
+            // differ where some pair below does, and the route down carries the production's
+            // injectivity as its ground (`ConstructorGround::of_decomposition`: a written form
+            // F3, else `Unstated`, which withholds in every scope), so the walk asks no row
+            // for it here (k-rust-a8's ruling OVLCLEAN-3 of 2026-12-04: no overload step
+            // states it). The walk goes on
             // to compare, and a separation there asks the row (k-rust-a8's ruling Q57 of
             // 2026-12-04). Two applications of the production directly, or two injections of
             // it from one source, are walked into below; any other pair is a position.
@@ -5262,7 +5265,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
                 ) => left_source == right_source && left_target == right_target,
                 _ => false,
             };
-            if !(steps.written_decomposition && decomposes) {
+            if !decomposes {
                 steps.written_decomposition = false;
                 overload = Some(match overload {
                     Some((earlier, through_attribute)) => (
