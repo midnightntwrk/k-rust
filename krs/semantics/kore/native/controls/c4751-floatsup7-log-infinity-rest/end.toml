@@ -14,33 +14,40 @@ The operand. Under kk:t144-float-comparisons's decided ends (registry parameter
 float-infinity-token-order) the token Infinity names binary64's infinite value above every other
 (domains.md:1496-1497, 1541). Under its other reading the token names a value the text does not
 name: t144 joins the open set.
-The value of log(Infinity). No entry rules it: kk:t531-float-log-tan-asin-acos (6),
-kk:t824-float-log-tan-asin-acos-operands (9) and kk:t820-float-log-zero (7) list an infinite operand as
-not ruled. No sentence states a value there either: logFloat's sentence names the natural logarithm's
-value at a real number (t531 (2); domains.md:1590), and an infinite value is none (1541); that log x
-grows without bound as x does is a limit, and reading it as the value Infinity reads the infinities as
-extended reals, which no sentence writes (t820 (3); kk:t725-float-exp-sin-cos-atan (5)). So the point
-is a silence as a NaN operand is, and only the declaration's attributes constrain the application
-(k-rust-a8's ruling of 2026-11-30, FLOATNAN; t405 reason (14)): log is a function and not total, so
-log(Infinity) is one Float or nothing, the same at every occurrence, and whether it has a value is
-kk:t468-rand-uuid-results's point, its readings closure-none, any-member and rest. tanFloat, asinFloat
-and acosFloat are read so too (one rule, kore.k's t531-infinity-declared).
-The steps, per interpretation, and the strict end: c3683's. Where log(Infinity) is one Float v the
-finals are {d}; where it is none, under kk:t03-applied-rule-blocks's applied-blocks no state is final,
-under undefined-rhs-does-not-block go is. The end is open on kk:t468-rand-uuid-results,
-kk:t03-applied-rule-blocks, kk:t400-ctor-functional and kk:t144-float-comparisons.
-The end under the registry's decided defaults, random-and-uuid-results's rest,
-rule-blocks-with-undefined-result's applied-blocks, constructor-term-value-count's one-value and
-float-infinity-token-order's ends: the one conditioned final
-\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("Infinity")))), d not holding
-log(Infinity), so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF).
+The value of log(Infinity). kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands
+(9) and kk:t820-float-log-zero (7) list an infinite operand as not ruled, and no sentence states a value
+there: logFloat's sentence names the natural logarithm's value at a real number (t531 (2);
+domains.md:1590), and an infinite value is none (1541). logFloat(Infinity) is the point log-infinity of
+kk:t848-float-log-tan-asin-acos-special-operands, of binary64. Its readings:
+  - infinity-limit, the registry's decided default (parameter float-log-infinity), under t144's ends:
+    the logarithm is strictly increasing and unbounded on the positive reals, and the reading takes its
+    value at the top of the order as that limit, Infinity of binary64. go steps to c(Infinity) and
+    c(X) => d gives d: {d}.
+  - unnamed-or-none: per interpretation no value or one Float the text does not name; where none, under
+    kk:t03-applied-rule-blocks's applied-blocks no state is final, under undefined-rhs-does-not-block go
+    is; where one, {d}.
+kk:t468-rand-uuid-results is not this point: KCore's ruling of 2026-12-04 (FLOATROWS scope) takes t468
+only at a hook no sentence describes, and logFloat's sentence describes it.
+The strict end is open on t848, on t03 (which bears under unnamed-or-none), on kk:t400-ctor-functional
+(the count of d, as at c2310) and on kk:t144-float-comparisons.
+The end under the registry's decided defaults, float-log-infinity's infinity-limit,
+float-infinity-token-order's ends (the reading infinity-limit is stated under it, and the end records
+it: KCore's FLOATROWS item (10)) and constructor-term-value-count's one-value: {d}, the [default_end]
+below.
+kore.k today. It reads the point by the declaration (rule t531-infinity-declared into section 9's
+declSilentEv, no one-value fact written: rule t468-declared-none-rest), so it answers the conditioned
+final \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("Infinity")))): true under
+the row, but it withholds what the row decides. Imprecise, never a wrong value, held by a FLOW.toml
+expectation waiver (precision) until kore.k reads t848's row (FLOATRELABEL, 2026-12-04; until then this
+end was that conditioned final, read at t468's rest).
 What this control tells. Before lane FLOATSUP7 kore.k answered KK-WAVE0-S2-FLOAT-INFINITY here (rule
-fPart at fInf). Under t531-infinity-any-member-taken (the unnamed application) the run gives {d}.
+fPart at fInf). Under t531-infinity-any-member-taken (the unnamed application) the run gives {d}, this
+end's finals (a precision-only survivor here: it names no infinity where the row names one).
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t144-float-comparisons"]
+open = ["kk:t848-float-log-tan-asin-acos-special-operands", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t144-float-comparisons"]
 
 [default_end]
-finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lbllog{}(\dv{SortF{}}("Infinity"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value", float-infinity-token-order = "ends" }
+finals = ['Lbld{}()']
+defaults = { float-log-infinity = "infinity-limit", constructor-term-value-count = "one-value", float-infinity-token-order = "ends" }

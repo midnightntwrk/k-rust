@@ -14,13 +14,22 @@
 #   nonzero operand ((4), (6)), is not met: a NaN is no number, so nearest-even has no real value to
 #   round, and (5) holds under both readings. The evaluated text's own declaration is
 #   what constrains the application (k-rust-a8's ruling (b) of 2026-12-01; t405 reason (14)): ex is a
-#   function and not total here, so ex(NaN) is one Float or nothing, and whether it has a value is
-#   kk:t468-rand-uuid-results's point.
-#   The steps and the end: as at c3683. Under any-member {d}; under closure-none {}, or {go}. Under the
-#   registry's decided defaults the one conditioned final below, d not holding the application (../SCHEMA.md
-#   2.3, CONDNF); t400 joins the open set for the count of d, decided one-value.
+#   function and not total here, so ex(NaN) is, per interpretation, one Float or nothing, the same at
+#   every occurrence. expFloat is a hook K's text describes, so kk:t468-rand-uuid-results is not this point
+#   (KCore's ruling of 2026-12-04: t468 only at a hook no sentence describes); and kk:t296-total-silent-hook,
+#   which KCore's FLOATROWS list (item (3)) gives exp at a NaN because K declares it total, is stated at a
+#   total hook, which this text's declaration is not. So the silence is one of a described hook that is not
+#   total here: the value and its existence are withheld, and nothing is recorded.
+#   The steps: as at c3683. Where ex(NaN) has a value {d}; where none, {} under
+#   kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. Under
+#   applied-blocks every interpretation's finals are what the conditioned final below denotes, so the
+#   silence adds no id: the strict end is open on t03, and on t400 for the count of d. Under the registry's
+#   decided defaults (applied-blocks, one-value) the one conditioned final below, d not holding the
+#   application (../SCHEMA.md 2.3, CONDNF).
 #   What this control tells. Before lane FLOATNAN3 kore.k gave the unnamed application here whatever the
-#   text declared (rule t725-nan-unnamed), {d}; under t725-nan-builtin-total-taken, that reading, {d}.
+#   text declared (rule t725-nan-unnamed), {d}; under t725-nan-builtin-total-taken, that reading, {d}: a
+#   value where this text withholds one. FLOATRELABEL (2026-12-04) moved the end's citation, not its
+#   finals: the open set loses t468 and the defaults its random-and-uuid-results.
 
 [inputs]
 DEF = { "$file" = "c3936-floatnan3-exp-nan-not-total.kore" }
