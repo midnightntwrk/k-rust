@@ -36,14 +36,14 @@
 #   - kk:t401-inj-ctor-distinct: iz is apart from every constructor term of M (inf, and s(x) is capGas's).
 #   - The derivation of the finals uses no other unsettled entry.
 #   What kore.k answers. The whole-text check (kore.k section 5, WHOLEINJ-BC) probes the overload axiom
-#   (:27) at K0 = z, the one constant of N whose one-value sentence is written: capN(z) in the rest is d,
-#   which capGas is not written apart from, so form B finds no witness; capGas's injectivity (:16) meets
-#   one valuation only, so form C finds none. The probe leaves the sentence open and answers the ticket
-#   KK-WHOLETEXT-INJ-EQ-UNDECIDED, never a no model; the value end {d} is held at that ticket under a
-#   FLOW waiver.
-#   What this control kills. Mutation wholeinj-ovl-apart-ignored takes every value of the probe as apart
-#   from Q (form B's witness unchecked): it answers nomodel(kk:t836-written-facts-no-denotation) here,
-#   against the value end {d}.
+#   (:27) at K0 = z, the one constant of N whose one-value sentence is written, and finds no witness, so
+#   it answers no no model. Measured (desk-kc 16a233c87d): the run stops at capN(z) with KK-EQ-OFF-FORM
+#   (rule unreadeq-covered-ticket; also on scratch variants without the overload axiom and with d
+#   functional{}(), so the unread sentence is not traced here), a ticket, never a value, under a FLOW
+#   waiver. The probe's ev in the rest meets the same stop, so it sees no value at all.
+#   What this control was meant to kill. Mutation wholeinj-ovl-apart-ignored (form B's apartness
+#   unchecked) would answer nomodel here if the probe saw capN(z) = d; it does not (kink-flow at
+#   18057bda37: the mutant agrees with the head), so this text does not yet kill it.
 
 [inputs]
 DEF = { "$file" = "c4970-wholeinjbc-capn-unapart-ticket.kore" }
