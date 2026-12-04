@@ -102,6 +102,9 @@ mod outer_parser;
 mod owise_binders;
 mod partial_order;
 mod partial_order_properties;
+// Its helper module `tests/support/pattern_results.rs` has the file's own name, as it did when
+// the file was a crate root.
+#[allow(clippy::module_inception)]
 mod pattern_results;
 #[cfg(feature = "z3-inference")]
 mod phase_timings;
