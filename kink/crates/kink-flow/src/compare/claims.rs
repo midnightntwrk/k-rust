@@ -354,8 +354,9 @@ fn specification_refusal(summaries: &[Value], incomplete: &[&str]) -> Standing {
             .as_str()
             .filter(|_| refused)
             .map(str::to_owned);
-        // A front end that reads the definition at its own level writes the reason as a
-        // document (`reason`), kink-flow's own as K text (`reason_text`): either states it.
+        // A front end writes the reason as a document (`reason`) where it has one (kink-flow's
+        // own: a string's), and always as K text (`reason_text`): either states it, the document
+        // first.
         let reason = [&summary["reason"], &summary["reason_text"]]
             .into_iter()
             .find(|reason| !reason.is_null())
