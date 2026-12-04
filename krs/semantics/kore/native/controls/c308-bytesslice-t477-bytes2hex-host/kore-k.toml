@@ -42,8 +42,8 @@
 #   finals differ by models while every pattern without \next or \rewrites denotes one set in both. So
 #   the strict end is open on {t397, t400, t493}: the at-most part of c stands under t397's
 #   functional-axiom, t400's one-value, or t493's unique-output (the functional pattern), t400 and t493
-#   parting only under t397's alternative (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400}
-#   is superseded here). Under t397's default the end is {c("1234")} whichever t400 and t493 readings
+#   parting only under t397's alternative (a8 with KCore, 2026-12-05; the set {t397, t400} this paragraph
+#   held before is superseded here). Under t397's default the end is {c("1234")} whichever t400 and t493 readings
 #   hold, and so under both decided defaults: the [default_end] below, the end
 #   this control stated strictly before KDHOURS3 (functional-axiom then gave it alone; that argument
 #   read t400 at t397's default only, so missed the combination). c309, whose c carries no attribute, is

@@ -63,8 +63,8 @@
 #   so the strict end is open on {t397, t400, t493}: the at-most part of c stands under t397's
 #   functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8 with KCore,
 #   2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). The test selects LE, BE, Sg and Us as well,
-#   each carrying functional{}() and a written one-value axiom; they stand in no final, and whatever their
-#   count they are of the same two points, so they add no other. The count is asked at the end, where the
+#   each carrying functional{}(), injective{}() and a written one-value axiom; they stand in no final, and
+#   whatever their count they are of the same three points, so they add no other. The count is asked at the end, where the
 #   c-term is final (C1); i2b's and b2i's values are the hooks' and need none. No other unsettled entry
 #   bears.
 
