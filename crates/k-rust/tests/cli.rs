@@ -13114,32 +13114,7 @@ fn krun_search_all_prints_disjuncts_in_a_deterministic_order() {
 }
 
 #[test]
-fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
-    fn collect_result_bindings(pattern: &Pattern, bindings: &mut Vec<Pattern>) {
-        match pattern {
-            Pattern::And { arguments, .. } => {
-                for argument in arguments {
-                    collect_result_bindings(argument, bindings);
-                }
-            }
-            Pattern::Equals { left, right, .. } => {
-                let variable = match (left.as_ref(), right.as_ref()) {
-                    (Pattern::Variable(variable), _) | (_, Pattern::Variable(variable)) => variable,
-                    _ => panic!("unexpected residual constraint in search result: {pattern:#?}"),
-                };
-                if variable.name == "VarS" {
-                    bindings.push(pattern.clone());
-                } else {
-                    assert!(
-                        variable.name.starts_with("Var'Unds'Gen"),
-                        "unexpected binding in search result: {pattern:#?}"
-                    );
-                }
-            }
-            _ => panic!("unexpected residual constraint in search result: {pattern:#?}"),
-        }
-    }
-
+fn krun_search_final_withholds_result_predicates_for_ground_overloaded_lists() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/search/simple-print");
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
@@ -13159,46 +13134,29 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
-    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
-    // exact-domain axiom, leave the overload families clean.
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
+    // side is read per position, and every overload family of this text is unclean, so the
+    // search is incomplete at depth 0, at kk:t407's point (overload-uncovered-arguments), and
+    // prints no solution. Sides now counted, each at `KItem`, which every member's sort is
+    // below: the prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash
+    // with `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
+    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domains of
+    // `project:String` and `project:Stmt` (`inj{S, SortKItem}(K)`), no left inverses' as other
+    // sentences apply those projections too. Earlier: the two solutions `S = "1\n"`, `"2\n"`.
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        !output.status.success()
+            && output.stdout.is_empty()
+            && stderr.contains("search was incomplete")
+            && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
+        "{:?}, {stderr}",
+        output.status
     );
-
-    let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
-    let disjuncts = match &mut result {
-        Pattern::Or { arguments, .. } => std::mem::take(arguments),
-        _ => vec![result],
-    };
-    let mut actual = Vec::new();
-    for disjunct in &disjuncts {
-        let before = actual.len();
-        collect_result_bindings(disjunct, &mut actual);
-        assert_eq!(
-            actual.len(),
-            before + 1,
-            "each disjunct must contain exactly one S binding: {disjunct:#?}"
-        );
-    }
-    actual.sort();
-
-    let mut expected = ["1\\n", "2\\n"]
-        .map(|value| {
-            parse_pattern(&format!(
-                r#"\equals{{SortString{{}}, SortGeneratedTopCell{{}}}}(VarS:SortString{{}}, \dv{{SortString{{}}}}("{value}"))"#
-            ))
-            .unwrap()
-        })
-        .to_vec();
-    expected.sort();
-    assert_eq!(actual, expected);
 }
 
 #[test]
-fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
+fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/execution/overloaded-list-owise");
     let (root, _) = fixture();
@@ -13220,10 +13178,18 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
-    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
-    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
+    // side is read per position, and every overload family of this text is unclean, so each
+    // run withholds its answer at kk:t407's point (overload-uncovered-arguments), no value
+    // printed. Sides now counted, each at `KItem`, which every member's sort is below: the
+    // prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash with
+    // `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
+    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domain of `project:Pgm`
+    // (`inj{SortPgm, SortKItem}(K)`), no left inverse's as `initKCell` applies `project:Pgm`
+    // too; the anywhere `pipe(.Exps ; E) = E` counts them as well. Earlier: nil-cons and
+    // one-cons 2, cons-nil 1.
+    for expression in ["nil-cons", "one-cons", "cons-nil"] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13244,21 +13210,14 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            output.status.success(),
-            "{expression}: {}",
-            String::from_utf8_lossy(&output.stderr)
+            !output.status.success()
+                && output.stdout.is_empty()
+                && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
+            "{expression}: {:?}, {stderr}",
+            output.status
         );
-        let output = String::from_utf8(output.stdout).unwrap();
-        assert!(
-            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
-            "{expression}: {output}"
-        );
-        assert!(
-            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
-            "{expression}: {output}"
-        );
-        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();
@@ -21517,19 +21476,6 @@ fn unconstrained_final(item: &str) -> String {
     )
 }
 
-/// Whether `stderr` holds no warning and `readings`, the run's report, is
-/// [`START_COUNTER_READING`] alone, which every default krun of a kompiled definition takes at
-/// its admitted start. A run over an `anywhere` production from source takes no reading of
-/// `anywhere-production-value`: the frontend writes the production's `functional{}()` and its
-/// functional axiom (`kk:t491-anywhere-production-value#is-value`), so the definedness of its
-/// irreducible applications is a written sentence. Moved twice: the report held the anywhere
-/// reading alone, then beside the start's reading (ticket krust-start-counter-reading), until
-/// the frontend wrote the functional sentence (ticket
-/// krust-frontend-value-production-follows-t491).
-fn takes_only_the_start_reading(stderr: &str, readings: &[String]) -> bool {
-    !stderr.lines().any(|line| line.starts_with("warning:")) && readings == [START_COUNTER_READING]
-}
-
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
 /// joins, so `seq` keeps its claims. In the normal-form model a step matches the inner `S1 ; a`
 /// by its root, so `seq(b, a)` is a normal form there and `(b ; a) ; d` rewrites to `b ; d`,
@@ -21580,31 +21526,32 @@ fn an_anywhere_rule_that_nests_its_own_head_rewrites_where_its_pairs_join() {
 /// right-nests an inner sequence before the outer one is tried, so every nesting of `Atom`
 /// leaves reaches the right-nested sequence, with no definedness condition left, by `seq`'s
 /// written functional axiom and no reading of `anywhere-production-value`.
+///
+/// Moved (cause: OVLAP, the equated-argument overlap refusal for a8's wrong value P1): the
+/// reassociation's argument pattern applies `seq`, which heads equations of its own, beside the
+/// unit equation `a ; S => S` of the same number, and the whole-text step does not decide that
+/// overlap, so krun refuses (form equation-argument-equated) where it printed the right-nested
+/// sequence `b ; c ; d ; e`. That value is right by the joinability argument above; winning it
+/// back (the load's joinability of `seq`'s pairs deciding the overlap) is a precision item of
+/// OVLAP-2.
 #[test]
 fn a_reassociation_restricted_to_an_atom_first_leaf_reaches_the_right_nested_sequence() {
-    let atom = |name: &str| format!("inj{{SortAtom{{}},SortStmt{{}}}}(Lbl{name}{{}}())");
-    let right_nested = format!(
-        "Lblseq{{}}({},Lblseq{{}}({},Lblseq{{}}({},{})))",
-        atom("b"),
-        atom("c"),
-        atom("d"),
-        atom("e")
-    );
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "atom", ATOM_REASSOCIATION, "ATOM", "ATOM");
     for expression in ["((b ; c) ; d) ; e", "((a ; b) ; (c ; d)) ; e"] {
-        let (stdout, stderr, readings) =
-            krun_compact_readings(ATOM_REASSOCIATION, "ATOM", "Stmt", expression, &[]);
-        assert_eq!(
-            stdout,
-            unconstrained_final(&format!(
-                "inj{{SortStmt{{}},SortKItem{{}}}}({right_nested})"
-            )),
-            "{expression}: {stderr}"
-        );
-        assert!(
-            takes_only_the_start_reading(&stderr, &readings),
-            "{expression}: {stderr} {readings:?}"
+        let output = bounded_krun(&compiled, "Stmt", expression, &[]);
+        assert_whole_text_refusal(
+            &(
+                output.status.code(),
+                String::from_utf8(output.stdout).unwrap(),
+                String::from_utf8(output.stderr).unwrap(),
+            ),
+            k_rust::direct_answer::tickets::UNDECIDED,
+            "equation-argument-equated",
+            expression,
         );
     }
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// Under `ABSORB`'s rule, `b ; a` is a normal form and `(b ; a) ; d` is `b ; d`, so `go`
@@ -21690,23 +21637,27 @@ fn an_owise_equation_applies_past_a_ground_nested_anywhere_pattern() {
 /// cause: the same withdrawn head without the sentence keeps the obligation. (Moved by meaning:
 /// before VPROD-B, `seq` was `function{}()` with no written one value, and the final carried
 /// `\ceil(seq(b, c))`.)
+///
+/// Moved (cause: OVLAP, the equated-argument overlap refusal): the unrestricted reassociation's
+/// argument pattern applies `seq` beside the unit equation of the same number, an overlap the
+/// whole-text step does not decide, so krun refuses (form equation-argument-equated) where it
+/// printed `(b ; c) ; d` as written. Precision (OVLAP-2), not a wrong value either way.
 #[test]
 fn a_withdrawn_reassociation_head_keeps_the_nested_application_and_its_written_one_value() {
-    let (stdout, stderr, readings) =
-        krun_compact_readings(REASSOCIATION, "ANYWHERE", "Stmt", "(b ; c) ; d", &[]);
-    assert_eq!(
-        stdout,
-        unconstrained_final(
-            "inj{SortStmt{},SortKItem{}}(Lblseq{}(Lblseq{}(Lblb{}(),Lblc{}()),Lbld{}()))"
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "reassoc", REASSOCIATION, "ANYWHERE", "ANYWHERE");
+    let output = bounded_krun(&compiled, "Stmt", "(b ; c) ; d", &[]);
+    assert_whole_text_refusal(
+        &(
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
         ),
-        "{stderr}"
+        k_rust::direct_answer::tickets::UNDECIDED,
+        "equation-argument-equated",
+        "(b ; c) ; d",
     );
-    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
-    assert!(
-        stderr.contains("is not shown consistent with the equation")
-            && stderr.contains("no value claims are made for seq"),
-        "{stderr}"
-    );
+    fs::remove_dir_all(root).unwrap();
 }
 
 /// The unrestricted reassociation beside the unit rule, with a rewrite rule that rebuilds a
@@ -21733,57 +21684,35 @@ endmodule
 /// definedness itself (as does their configuration `(b ; c) ; d`, which is `\bottom` there). A
 /// rule that leaves a left-hand-side variable unbound halts on the variable-free configuration
 /// instead.
+///
+/// Moved (cause: OVLAP, the equated-argument overlap refusal): the reassociation's argument
+/// pattern applies `seq` beside the unit equation of the same number, an overlap the whole-text
+/// step does not decide, so both texts are refused (form equation-argument-equated) before any
+/// run, where the bound-variable text gave the three branching leaves above and the unbound one
+/// halted at depth 0. Precision (OVLAP-2): winning the leaves back needs that overlap decided.
 #[test]
 fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
-    let seq_bc = "Lblseq{}(Lblb{}(),Lblc{}())";
-    let seq_bcd = format!("Lblseq{{}}({seq_bc},Lbld{{}}())");
-    let leaf = |item: &str| {
-        format!(
-            r#"Lbl'-LT-'generatedTop'-GT-'{{}}(Lbl'-LT-'k'-GT-'{{}}(kseq{{}}(inj{{SortStmt{{}},SortKItem{{}}}}({item}),dotk{{}}())),Lbl'-LT-'generatedCounter'-GT-'{{}}(\dv{{SortInt{{}}}}("0")))"#
-        )
-    };
-    let equals = |right: &str| {
-        format!(r"\equals{{SortStmt{{}},SortGeneratedTopCell{{}}}}(Lblgo{{}}(),{right})")
-    };
-    let not = |predicate: &str| format!(r"\not{{SortGeneratedTopCell{{}}}}({predicate})");
-    let expected = format!(
-        r"\or{{SortGeneratedTopCell{{}}}}(\and{{SortGeneratedTopCell{{}}}}({},{}),\and{{SortGeneratedTopCell{{}}}}({},\and{{SortGeneratedTopCell{{}}}}({},{})),\and{{SortGeneratedTopCell{{}}}}({},\and{{SortGeneratedTopCell{{}}}}({},{})))",
-        leaf(seq_bc),
-        not(&equals(seq_bc)),
-        leaf(&seq_bcd),
-        equals(seq_bc),
-        not(&equals(&seq_bcd)),
-        leaf(&seq_bcd),
-        equals(seq_bc),
-        equals(&seq_bcd),
-    );
-    let (depth_two, stderr) = krun_compact(
-        REASSOCIATION_GO,
-        "REASSOC-GO",
-        "Stmt",
-        "b ; c",
-        &["--depth", "2"],
-    );
-    assert_eq!(depth_two, expected, "{stderr}");
-    assert_eq!(
-        depth_two.matches("Lbl'-LT-'generatedTop'-GT-'{}(").count(),
-        3
-    );
-    assert!(!depth_two.contains("Ex-"), "{depth_two}");
-    assert!(
-        stderr.contains("no value claims are made for seq"),
-        "{stderr}"
-    );
-    let (depth_six, stderr) = krun_compact(
-        REASSOCIATION_GO,
-        "REASSOC-GO",
-        "Stmt",
-        "b ; c",
-        &["--depth", "6"],
-    );
-    assert_eq!(depth_six, depth_two, "{stderr}");
-
     let (root, _) = fixture();
+    let refused = |output: Output, context: &str| {
+        assert_whole_text_refusal(
+            &(
+                output.status.code(),
+                String::from_utf8(output.stdout).unwrap(),
+                String::from_utf8(output.stderr).unwrap(),
+            ),
+            k_rust::direct_answer::tickets::UNDECIDED,
+            "equation-argument-equated",
+            context,
+        );
+    };
+    let bound =
+        compiled_for_execution(&root, "bound", REASSOCIATION_GO, "REASSOC-GO", "REASSOC-GO");
+    for depth in ["2", "6"] {
+        refused(
+            bounded_krun(&bound, "Stmt", "b ; c", &["--depth", depth]),
+            &format!("depth {depth}"),
+        );
+    }
     let unbound = compiled_for_execution(
         &root,
         "unbound",
@@ -21797,13 +21726,7 @@ fn a_withdrawn_anywhere_head_makes_a_rebuilding_rule_branch_on_equalities() {
         "REASSOC-GO2",
         "REASSOC-GO2",
     );
-    let output = bounded_krun(&unbound, "Stmt", "b ; c", &[]);
-    assert_halts_undecided(
-        &output,
-        0,
-        Some("Lblgo{}(Rule-hVarX:SortStmt{})"),
-        "Lblseq{}(Lblb{}(), Lblc{}())",
-    );
+    refused(bounded_krun(&unbound, "Stmt", "b ; c", &[]), "unbound");
     fs::remove_dir_all(root).unwrap();
 }
 

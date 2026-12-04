@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4500-ovlinj-nojunk-unlisted-inj-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. Sorts S, E and F; constants a of S, e of E, and b, c and d of F, each with constructor{}()
@@ -11,51 +10,39 @@
 #   \not(\and(b, d)) and \not(\and(c, d)); S's no-junk sentence \or{S}(a, \exists V:E. inj{E, S}(V),
 #   \bottom{S}()), which lists inj{E, S} and not inj{F, S}; and E's, \or{E}(e, \bottom{E}()). No rewrite
 #   axiom is written. The start is a.
-#   The theory has no model. A disjunction denotes the union of what its disjuncts denote
-#   (introduction-to-matching-logic.tex:732-736), and an axiom
-#   holds in a model only where it denotes the whole carrier. So every element of E is e's, one element
-#   (its one-value axiom), and every element of S is a's, one element, or inj{E, S}'s value at e's: S has
-#   at most two elements. b, c and d are three elements of F, pairwise distinct (their one-value axioms
-#   and the apart axioms). The written pair F < S puts the injectivity of inj{F, S} in the text's theory
-#   (kk:t399-inj-coherence-convention [ruling.kore] (3): the convention adds, along the written subsort
-#   relation, the injectivity of each injection), and the subsort axiom gives inj{F, S} one element at
-#   each element of F ([ruling.kore] (2)): inj{F, S} at b's, c's and d's elements gives three distinct
-#   elements of S, which has at most two.
-#   The end depends on readings (KCore's correction of NJIDS, 2026-12-04, NJIDS2). The bound "S has at
-#   most two elements" uses the at-most parts of a's and e's one-value sentences: "a, one element" and
-#   "e's, one element" above. Those sentences are written, but a and e each carry constructor{}() and
-#   functional{}(), so kk:t400-ctor-functional's reader's test selects both, and its reading of the
-#   point (constructor-term-value-count) says what such a written sentence states there: one-value
-#   keeps the at-most part, at-least-one does not; and functional{}() at each is
-#   kk:t397-functional-attribute-alone's point (functional-attribute-meaning). Under a reading that keeps
-#   neither at-most part, a's and e's terms may hold several elements, S is not bounded by two, and S =
-#   {a's elements, inj(e)'s, inj(b), inj(c), inj(d)} can be a model. So the strict end is open on t397
-#   and t400. (The three elements of F rest on the at-least parts and the written apart sentences, which
-#   every reading keeps.)
-#   Under the decided defaults (DEFAULTS.toml: constructor-term-value-count = one-value,
-#   functional-attribute-meaning = functional-axiom) the at-most parts stand, and no model satisfies the
-#   text, by its written sentences, the defaults and t399's convention (settled, no reading to choose):
-#   the default end is no model. That no model is a carrier contradiction, a pigeonhole (three distinct
-#   elements in a carrier of at most two), the construct of kk:t842-carrier-bound-nomodel, not t836's
-#   (no one application is left without an allowed denotation: each inj{F, S} value may be a or inj(e),
-#   only not all three distinct); and the distinctness of the three images is t399's injectivity, a
-#   convention, so t399 is in the set: the default end is nomodel {t842, t399} (KCore, NJIDS2; t842's
-#   upper side as e5 widened it on main 539341ddd0, the shape c4591's [default_end] takes). Before NJIDS2 the end was
-#   nomodel {t836, t399} under every reading ({t192, t399} before NJIDS), which over-read both: the
-#   readings and t836's construct. Without the
-#   pair F < S (or with inj{F, S} listed) the text has a model: S = {a, inj(e)} (or S = {a, inj(e),
-#   inj(b), inj(c), inj(d)}), the other carriers their generators' elements.
+#   The theory has no model, by a route that needs no reading. A disjunction denotes the union of what its
+#   disjuncts denote, \exists the union over its variable's values, and an axiom holds in a model only
+#   where it denotes the whole carrier (introduction-to-matching-logic.tex:732-736, \or and \exists being
+#   defined from \not and \and at :679-684): so S's no-junk sentence puts every element of S in a's set or
+#   in inj{E, S}(v) for some element v of E. b has an element y (its one-value axiom, the at-least part),
+#   and the subsort axiom of F < S at From = y gives inj{F, S}(y) an element z of S (its at-least part).
+#   The no-junk sentence puts z in a's set or in some inj{E, S}(v). Neither can hold:
+#   kk:t401-inj-ctor-distinct (settled) states, by the sentences its [ruling.kore] (6) adds along the
+#   written subsort relation, that no element is both among a's and inj{F, S}(y) ([ruling] (1): a is
+#   declared by a symbol sentence at S, not SortK, with none of the attributes its scope test (4) excludes,
+#   and S is not below F), and that inj{E, S}(v) and inj{F, S}(y) are different elements ([ruling] (2): E
+#   and F have no common lower sort in the written relation). So inj{F, S}(y) is an application into S
+#   that has an element and is apart from every disjunct of S's no-junk sentence: the membership form of
+#   kk:t836-written-facts-no-denotation's clause (i) (its (6i), the first form, the membership alone),
+#   t401's convention supplying the apartness. No step uses the at-most part of a one-value sentence or
+#   an unsettled entry's reading, so the end is settled: nomodel {t401, t836}, t401 named beside t836 as
+#   the entry whose convention supplies the apartness (t836 (6i), narrowed).
+#   A lower-rank route reaches no model too: E is e's one element and S at most a's and inj{E, S}(e)'s
+#   two, while inj{F, S}, one-to-one by kk:t399-inj-coherence-convention's convention, sends b, c and d to
+#   three. It needs the at-most parts of a's and e's one-value sentences (kk:t400-ctor-functional's
+#   one-value, or kk:t397-functional-attribute-alone's functional-axiom, a and e declaring functional{}()),
+#   so the reading-free route outranks it and it names nothing. Without the pair F < S (or with
+#   inj{F, S} listed) the text has a model: S = {a, inj(e)} (or S = {a, inj(e), inj(b), inj(c), inj(d)}),
+#   the other carriers their generators' elements. (Revised 2026-12-04, T400ENDS3, KCore and k-rust-a8's
+#   ruling: this end was nomodel {t192, t399}, through the lower-rank count; t192 states no no model and
+#   was cited only for the disjunction's denotation, which is the tex's.)
 #   How kore.k reads it (OVLINJ). S's no-junk sentence is a sentence no reader takes, so the whole-text
 #   check decides it or answers its ticket. A written pair is below S, so the over-count test admits the
 #   listed injections only where every written pair into S is covered by one (rule
 #   [ovlinj-listed-injection], wtCovered): E < S is (inj{E, S} listed), F < S is not (inj{F, S} unlisted,
-#   and F lies below no listed sort). So nothing is admitted and the guard holds: S's sentence answers
-#   KK-WHOLETEXT-NOJUNK-COUNT, and since it is at E through its listed inj{E, S}, E's no-junk sentence is
-#   not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj
-#   766f0fce02, and at NJIDS 3afd602eac's def, readings{}(), answer.ts --expect): no decided no model
-#   under the defaults, which is not the default end (FLOW.toml's waiver), and kore.k does not count S's
-#   elements against F's. The strict end, open on t397 and t400, has no run document (no READINGS.toml
-#   row names a non-default reading of t397), so it is checked as the text column only.
+#   and F lies below no listed sort). So nothing is admitted, the guard holds, and kore.k answers the
+#   ticket KK-WHOLETEXT-NOJUNK-COUNT, which is not this end (FLOW.toml's waiver): kore.k does not count
+#   S's elements against F's.
 #   What this control kills. The mutation ovlinj-unlisted-admitted (MUTATIONS.toml) counts every injection
 #   into S as listed: then F < S counts as covered, inj{F, S}'s subsort axiom counts as a generator's
 #   one-value sentence, the no-junk sentence is consistent by form, and kore.k gives the bare value {a}, a
@@ -68,4 +55,4 @@ MODULE = "C4500-OVLINJ-NOJUNK-UNLISTED-INJ-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t399-inj-coherence-convention\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\"))))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

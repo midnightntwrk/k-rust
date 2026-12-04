@@ -1,0 +1,34 @@
+[]
+module C5149-TOPSIDEFIX3-FUNCTION-EQUALS-SORT-VARIABLE-POSITION-NOMODEL
+  // c5148's text with c2 a symbol of one sort parameter, c2{S}(S) : T, no constructor, its one way written at Exp alone, and the sentence written axiom{R, R2} h() = c2{R}(Y:R): the side's operand is at T, which no member's result sort reaches, and its position Y is at the sort variable R, which ranges over every sort, Exp among them
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol c2{S}(S) : SortT{} []
+  symbol h{}() : SortT{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  // one value of one, g, p and h at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, h{}())) [functional{}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // c2's one way at Exp alone, written: c2{Exp}(x) and c2{Exp}(y) meet only in c2{Exp}(x and y)
+  axiom{} \implies{SortT{}}(\and{SortT{}}(c2{SortExp{}}(X0:SortExp{}), c2{SortExp{}}(Y0:SortExp{})), c2{SortExp{}}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) []
+  // the written sentence, at every sort R: at every Y of R, c2{R}(Y) is h's one element; at R = Exp, by the one way, Exp is one element, member terms and injected integers included
+  axiom{R, R2} \equals{SortT{}, R2}(h{}(), c2{R}(Y:R)) []
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the pattern p(X:Int), the least member, which occurs in no sentence but the family's; the start top(inj{Int,Exp}(one())), an injected integer
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []
