@@ -410,6 +410,37 @@ mod tests {
 
     const GO: &str = "sort SortP{} [] symbol Lblgo{}() : SortP{} [constructor{}()]";
 
+    /// A constructor at a sort variable is a generator of every sort at its instance there,
+    /// KRS's PARNOBASE controls (c5420..c5423, measured on kore-exec in both modes 2026-12-05,
+    /// each end.toml's end): `h{Q}(P) : Q` is a base of every sort (c5420), and so is
+    /// `h{Q, R}(R) : Q`, its R free and grounded by P (c5422); `h{Q}(Q) : Q` adds no base, so X,
+    /// the result of no other symbol, has none, nor S whose one `s` takes X (c5421), nor the
+    /// mutual T and U (c5423).
+    #[test]
+    fn a_constructor_at_a_sort_variable_is_a_generator_of_every_sort() {
+        let step = "sort SortS{} [] symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]";
+        for base in [
+            "symbol Lblh{Q}(SortP{}) : Q [constructor{}()]",
+            "symbol Lblh{Q, R}(R) : Q [constructor{}()]",
+        ] {
+            assert_eq!(found(&format!("{step} {base} {GO}")), None, "{base}");
+        }
+        let ctor = "symbol Lblh{Q}(Q) : Q [constructor{}()]";
+        let plain = "sort SortS{} [] sort SortX{} [] \
+            symbol Lbls{}(SortX{}) : SortS{} [constructor{}()]";
+        assert_eq!(
+            found(&format!("{plain} {ctor} {GO}")),
+            Some(vec!["SortS".to_owned(), "SortX".to_owned()])
+        );
+        let family = "sort SortT{} [] sort SortU{} [] \
+            symbol Lbls{}(SortU{}) : SortT{} [constructor{}()] \
+            symbol Lblr{}(SortT{}) : SortU{} [constructor{}()]";
+        assert_eq!(
+            found(&format!("{family} {ctor} {GO}")),
+            Some(vec!["SortT".to_owned(), "SortU".to_owned()])
+        );
+    }
+
     /// A sort-parametric constructor is a generator at each of its instances (KCore's ruling of
     /// 2026-12-05 on PARPROBE, edge (b)), PARPROBE's c5410..c5414 beside s(S) : S: an instance
     /// taking no S argument is a base (`h{Q}()`, `h{Q}(Q)` at S, a family's `h{Q}(Q) : T`), and
