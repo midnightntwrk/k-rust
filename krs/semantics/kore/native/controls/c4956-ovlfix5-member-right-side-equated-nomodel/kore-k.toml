@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4956-ovlfix5-member-right-side-equated-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts Int, Key and Exp, Int and Key each below Exp (the two subsort axioms); constants one
+#   of Int, key of Key, c, d and done of Exp, each with constructor{}() and functional{}(). An overload
+#   family of result sort Exp (kk:t407-overload-uncovered [ruling.kore] (2)) of two members: g at Exp and
+#   p at Int, each with constructor{}() and functional{}(); the overload axiom g(inj{Int,Exp}(X)) = p(X).
+#   One-value sentences of one, key, c, d, done, g and p written (\exists V. V = f(K), so each
+#   application is one element). Two written equations, each headed by d: d() = p(one()) and d() = c().
+#   No member heads an equation: p occurs on a right side only. The harness: top of Exp and fin, of sort
+#   Top, written apart and top written one way. One rewrite axiom r: top(p(X:Int)) => fin. The start is
+#   top(c()).
+#   The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+#   2026-12-03). By the two equations p(one()) and c() are d()'s set, so one set, and c() is one element:
+#   r applies to the start at X = one, its successor fin is final (no rewrite axiom applies to fin;
+#   kk:t06-final-configuration), and top(c()) is no final. The written text has models: Int = {1},
+#   Key = {k}, Exp = {c, done, i1, k1} with inj(1) = i1 and inj(k) = k1, d = c, p(1) = c, g every argument
+#   to c (so g(inj(1)) = c = p(1)), Top free over Exp with fin; every written sentence holds there.
+#   The point. c carries constructor{}(), heads no equation and is named by no overload attribute: a
+#   constructor of Exp outside every family that kk:t228-ctor-distinct's scope holds. p is the least
+#   member, so no overload more specific than p covers any of its arguments. Under
+#   kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with c at every x, while
+#   the written text makes p(one()) c's element: under that reading the text has no model. Under
+#   overload-equal-covered-only nothing is stated of p against c, every model is one of the written
+#   text's, and the end is the finals fin. The policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal, the family {g, p} being closed under meets (Int
+#   below Exp). So the strict end is open on kk:t407-overload-uncovered, and in default mode the theory
+#   has no model. In no reading is top(c()) the end.
+#   What kore.k reached before OVLFIX5 (main at 1727f5ae43, krust 75ce2b3a34): the finals top(c()), a
+#   value no reading gives. The family's clean test (ovlFamClean) read only the left heads of the
+#   sentences (ovlOtherEq), and d heads both equations, so p read apart from c. Since OVLFIX5 every
+#   symbol a sentence applies counts (rule [t407-overload-equal-clean-occurs]): p occurs in d() =
+#   p(one()), the family is not clean, and the closed family's pair answers KK-OVL-UNCOVERED
+#   (ovlOutsideUndecided), a ticket, no value. The mutant ovlfix5-clean-heads-only (MUTATIONS.toml)
+#   restores the left heads alone and answers top(c()) here, a kill by value.
+
+[inputs]
+DEF = { "$file" = "c4956-ovlfix5-member-right-side-equated-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4956-OVLFIX5-MEMBER-RIGHT-SIDE-EQUATED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]

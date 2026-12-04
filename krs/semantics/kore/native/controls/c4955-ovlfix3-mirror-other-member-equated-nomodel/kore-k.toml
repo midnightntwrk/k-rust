@@ -8,12 +8,14 @@
 #   at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), closed under meets; Key below Exp
 #   and no member at Key; constants c and done of Exp, constructors outside every family; the harness top
 #   and fin), less the written apartness of c and done, with one more written axiom, the equation
-#   g(Y:Exp) = c() at the general member, and the rewrite axiom r: top(p(X:Int)) => fin. The start is
-#   top(c()). (With c and done written apart, main's whole-text check takes the equation, whose right
+#   g(Y:Exp) = c() at the general member, one-value sentences of one, key, c, done, g and p written
+#   (\exists V. V = f(K), so each application is one element), and the rewrite axiom r:
+#   top(p(X:Int)) => fin. The start is top(c()). (With c and done written apart, main's whole-text check takes the equation, whose right
 #   side then carries a written no-confusion, as its open case and answers KK-WHOLETEXT-INJ-EQ-UNDECIDED
 #   before any match; without it the run reaches the match of p against c.)
 #   The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
-#   2026-12-03). Carriers are non-empty, so take any element i of Int: g(inj{Int,Exp}(i)) is c's element
+#   2026-12-03). Carriers are non-empty, so take any element i of Int; c() is one element by its written
+#   one-value sentence, and so is p(i) by p's: g(inj{Int,Exp}(i)) is c's element
 #   by the written equation at Y = inj(i), and is p(i) by the overload axiom. So in every model of the
 #   written text p(i) is c's element, r applies to the start at X = i, its successor fin is final (no
 #   rewrite axiom applies to fin; kk:t06-final-configuration), and top(c()) is no final. The written text
@@ -34,10 +36,13 @@
 #   top(c()), a value no reading gives. ovlOutside (rule [t407-overload-equal-outside]) read p apart from
 #   c because p heads no equation (equatedSym), without asking whether another member of p's family heads
 #   one; g's written equation, through the overload axiom, equates p's terms with c's. Since OVLFIX3 the
-#   guard is family-wide (ovlFamClean: no member heads an equation or claim but the family's overload
-#   axioms), p is not read apart from c, and the pair is the unstated fact as before T396MEM: section
-#   5b's conditioned finals list, the interim answer, no value. The mutant ovlfix3-mirror-member-only
-#   (MUTATIONS.toml) restores main's guard and answers top(c()) here, a kill by value.
+#   apart verdict asks the family as well (ovlOutsideFam, ovlFamClean: no member heads an equation or
+#   claim but the family's overload axioms, and none carries a unit, idem, assoc or comm law). p's family
+#   is closed under meets, so the pick is overload-equal and the pair is not unstated (a conditioned
+#   finals list would claim a model where the default has none); whether the written text leaves the
+#   pick a model kore.k does not decide, so apartTicket answers KK-OVL-UNCOVERED, a ticket, no value. The
+#   mutant ovlfix3-mirror-member-only (MUTATIONS.toml) restores main's guard and answers top(c()) here,
+#   a kill by value.
 
 [inputs]
 DEF = { "$file" = "c4955-ovlfix3-mirror-other-member-equated-nomodel.kore" }
