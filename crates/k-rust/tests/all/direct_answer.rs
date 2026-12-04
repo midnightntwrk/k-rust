@@ -7202,3 +7202,207 @@ endmodule []
 const PROBEC_PARTED_MODULE: &str = "PROBEC-PARTED";
 /// The start of c5320, c5321 and their contrast: `check(Y, s(Y))`.
 const PROBEC_START: &str = "Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{}))";
+
+/// The readings a default run records where it refutes `y = s(y)` by the cycle: the no junk and
+/// no confusion of `s` (kk:t396-ctor-attribute-alone's default), its terms finite
+/// (kk:t710-ctor-terms-finite's `generated`), and t400's one value of the end's term.
+const CYCLE_REFUTED_READINGS: [&str; 3] = [
+    "kk:t396-ctor-attribute-alone#constructors-unless-equated",
+    "kk:t400-ctor-functional#one-value",
+    "kk:t710-ctor-terms-finite#generated",
+];
+
+/// CYCINJ-K's measure of KRS's CYCINJ and CYCMID controls (pinned so a move shows; no wrong
+/// value found, so no fix). Each starts at `check(Y, t)` where r1 `check(X, X) => found` holds
+/// exactly where `y = t`, a cycle through `s` or through `c(inj(..))`.
+///
+/// - c5362 (one injection, `s` a plain constructor, so kk:t401-inj-ctor-distinct parts `s` from
+///   the injected elements): equal. The default run refutes the cycle, `{other}` under
+///   end.toml's defaults; a strict run stops at the cycle's points, end.toml's end being open on
+///   them.
+/// - c5363 and c5364 (`y = c(inj{A, B}(y))`, with a generator `b` of B, or `d` of M between A
+///   and B, carrying `anywhere{}()`, which t401's scope test leaves out): equal in denotation,
+///   in krust's form. A path through an injection is no cycle (`rigid_occurrence`), so the run
+///   splits on the unstated fact, `found` under the cycle's condition and `other` under its
+///   negation, recording t400's one-value only; a strict run stops at t400, the end's open
+///   point. c5364 is KRS's open probe (`e = c(inj{M, B}(d()))` with `d = inj{A, M}(e)` solves
+///   the cycle finitely), so withholding there is required.
+/// - c5365 (c5364 with `d` a plain constructor): sound-imprecise. end.toml's default end is
+///   `{other}` (kk:t711-ctor-cycle-through-inj's `injection-inclusion`), but the reader never
+///   reads t711 at a path through an injection: the default run gives c5364's conditioned pair
+///   (whose condition the defaults make false), and a strict run stops at t400, not among the
+///   end's open points {t396, t710, t711}. The contrast is c5362, whose cycle passes no
+///   injection and is refuted.
+/// - c5360 and c5361 (the cycle at a sort declared `hasDomainValues{}()`): sound-imprecise, the
+///   load refusing a constructor at a sort with domain values in both modes, so the cycle reader
+///   is never reached.
+/// - A `\dv` at a plain sort (no hook, no `hasDomainValues{}()`), in a rule or in the start: the
+///   text, or the start, is refused in both modes (kk:t815-dv-outside-domain case (b): such a
+///   text is no valid definition). Its contrast, the same text and start with no `\dv`, loads and
+///   refutes the cycle to `{other}`.
+#[test]
+fn cycinj_cycles_at_domain_value_and_injection_sorts_give_no_wrong_value() {
+    let both = [ReadingModeArg::Default, ReadingModeArg::Strict];
+    let strict_stop = |record: &DirectRecord, stop: &str, context: &str| match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{context}: {cause}");
+            assert!(cause.contains(stop), "{context}: {cause}");
+            assert!(
+                record.readings.is_empty(),
+                "{context}: {:?}",
+                record.readings
+            );
+        }
+        other => panic!("{context}: {other:?}"),
+    };
+    let refused =
+        |record: &DirectRecord, refusal: &str, because: &str, context: &str| match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, refusal, "{context}: {cause}");
+                assert!(cause.contains(because), "{context}: {cause}");
+            }
+            other => panic!("{context}: {other:?}"),
+        };
+    const VALUE_COUNT_STOP: &str = "strict stop at the parameter constructor-term-value-count";
+
+    // c5362: refuted by the cycle.
+    let control = "c5362-cycinj-cycle-one-inj-t401-acyclic";
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(
+                printed(finals),
+                control_default_finals(control),
+                "{control}"
+            )
+        }
+        other => panic!("{control}: {other:?}"),
+    }
+    assert_eq!(record.readings, CYCLE_REFUTED_READINGS, "{control}");
+    strict_stop(
+        &control_record(control, ReadingModeArg::Strict),
+        "strict stop at the parameters constructor-attribute-meaning, \
+         constructor-terms-finite together",
+        control,
+    );
+
+    // c5363, c5364, c5365: the cycle through an injection is withheld.
+    for control in [
+        "c5363-cycinj-inj-target-anywhere-ctor-conditioned",
+        "c5364-cycmid-mid-sort-anywhere-ctor-conditioned",
+        "c5365-cycmid-mid-sort-t401-acyclic",
+    ] {
+        let record = control_record(control, ReadingModeArg::Default);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                printed(finals),
+                [
+                    r"\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortA{}, Y:SortA{}), Lblcheck{}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{}))))))",
+                    r"\and{SortP{}}(Lblother{}(), \not{SortP{}}(\equals{SortA{}, SortP{}}(Y:SortA{}, Lblc{}(inj{SortA{}, SortB{}}(Y:SortA{})))))",
+                ],
+                "{control}"
+            ),
+            other => panic!("{control}: {other:?}"),
+        }
+        assert_eq!(record.readings, [ONE_VALUE], "{control}");
+        strict_stop(
+            &control_record(control, ReadingModeArg::Strict),
+            VALUE_COUNT_STOP,
+            control,
+        );
+    }
+
+    // c5360, c5361: a constructor at a sort with domain values is refused at load.
+    for control in [
+        "c5360-cycinj-cycle-token-sort-conditioned",
+        "c5361-cycinj-token-sort-one-ctor-conditioned",
+    ] {
+        for mode in both {
+            refused(
+                &control_record(control, mode),
+                tickets::AXIOM,
+                "Constructor result sort must not be hooked or have domain values.",
+                &format!("{control} {mode:?}"),
+            );
+        }
+    }
+
+    // A `\dv` at a plain sort, in a rule or in the start, is refused; with none, the cycle is
+    // refuted.
+    let run =
+        |text, start, mode| direct_record(text, "CYCINJ-PLAIN-DV", start, BUDGET, mode).unwrap();
+    for mode in both {
+        refused(
+            &run(CYCINJ_PLAIN_DV_TEXT, PROBEC_START, mode),
+            tickets::AXIOM,
+            "Sorts used with domain value must have the hasDomainValues attribute.",
+            &format!("dv in a rule {mode:?}"),
+        );
+        for start in [
+            r#"Lblcheck{}(\dv{SortT{}}("a"), Lbls{}(\dv{SortT{}}("a")))"#,
+            r#"Lblcheck{}(Y:SortT{}, Lbls{}(\dv{SortT{}}("a")))"#,
+        ] {
+            refused(
+                &run(CYCINJ_PLAIN_TEXT, start, mode),
+                tickets::START,
+                "used with a domain value must have the hasDomainValues attribute.",
+                &format!("dv in the start {start} {mode:?}"),
+            );
+        }
+    }
+    let record = run(CYCINJ_PLAIN_TEXT, PROBEC_START, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(printed(finals), ["Lblother{}()"]),
+        other => panic!("no dv: {other:?}"),
+    }
+    assert_eq!(record.readings, CYCLE_REFUTED_READINGS);
+    strict_stop(
+        &run(CYCINJ_PLAIN_TEXT, PROBEC_START, ReadingModeArg::Strict),
+        "strict stop at the parameters constructor-attribute-meaning, \
+         constructor-terms-finite together",
+        "no dv strict",
+    );
+}
+
+/// [`CYCINJ_PLAIN_TEXT`] with a rule `check(\dv{SortT{}}("a"), z) => other` of priority 30: a
+/// `\dv` at the plain sort T.
+const CYCINJ_PLAIN_DV_TEXT: &str = r#"[]
+module CYCINJ-PLAIN-DV
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} [constructor{}()]
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbls{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(\dv{SortT{}}("a"), Lblz{}()), Lblother{}()) [priority{}("30")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []
+"#;
+
+/// c2094's shape at a plain sort T (no hook, no `hasDomainValues{}()`): constructors `z` and `s`
+/// of T, r1 `check(X, X) => found` of priority 40 and r2 `check(X, Z) => other`.
+const CYCINJ_PLAIN_TEXT: &str = r#"[]
+module CYCINJ-PLAIN-DV
+  sort SortT{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortT{} [constructor{}()]
+  symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]
+  symbol Lblcheck{}(SortT{}, SortT{}) : SortP{} [constructor{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}()]
+  symbol Lblother{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbls{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}, K1:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) []
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblother{}())) []
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, X:SortT{}), Lblfound{}()) [priority{}("40")]
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(X:SortT{}, Z:SortT{}), Lblother{}()) []
+endmodule []
+"#;
