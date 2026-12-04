@@ -9010,7 +9010,7 @@ misunderstanding = "LAWGUARD2 (5): an equation d() = c(X) whose c-side has a var
 
 [[mutation]]
 id = "lawguard2-inj-inj-tied-dropped"
-misunderstanding = "LAWGUARD2 (6): t401 (2)'s two injections apart is read at matchOther beside a written equation that ties the injection's terms (inj{A,S}(a()) = inj{B,S}(b())), as if the equation could not contradict the convention. Against the equation's matching-logic meaning: the two injections share the element, which the convention's apartness denies: no model under t401's convention (k-rust-a8's ruling of 2026-12-04, item 6). The edit makes the guard pass the verdict through. Killer: none written yet (LAWGUARD2 left it). [premise: ml-meaning, conventions]"
+misunderstanding = "LAWGUARD2 (6): t401 (2)'s two injections apart is read at matchOther beside a written equation that ties the injection's terms (inj{A,S}(a()) = inj{B,S}(b())), as if the equation could not contradict the convention. Against the equation's matching-logic meaning: the two injections share the element, which the convention's apartness denies: no model under t401's convention (k-rust-a8's ruling of 2026-12-04, item 6). The edit makes the guard pass the verdict through. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning, conventions]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [lawguard2-inj-inj-tied]: injTiedMatch(facts(Fu, _, _, At, Sy), F:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))'''
@@ -9018,7 +9018,7 @@ misunderstanding = "LAWGUARD2 (6): t401 (2)'s two injections apart is read at ma
 
 [[mutation]]
 id = "lawguard2-dv-tied-dropped"
-misunderstanding = "LAWGUARD2 (3): an application against a literal decided apart (dvMatch's unnamed NaN and zero classes) beside a written equation whose \\dv side ties the application's head to domain values, as if the equation could not contradict the verdict. Against the equation's matching-logic meaning (the head's term denotes the literal's element at every valuation) and k-rust-a8's ruling of 2026-12-04, item 3. The edit makes the guard pass the verdict through. Killer: none written yet (LAWGUARD2 left it). [premise: ml-meaning]"
+misunderstanding = "LAWGUARD2 (3): an application against a literal decided apart (dvMatch's unnamed NaN and zero classes) beside a written equation whose \\dv side ties the application's head to domain values, as if the equation could not contradict the verdict. Against the equation's matching-logic meaning (the head's term denotes the literal's element at every valuation) and k-rust-a8's ruling of 2026-12-04, item 3. The edit makes the guard pass the verdict through. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [lawguard2-dv-tied]: dvTiedMatch(facts(Fu, _, _, At, Sy), G:KoreSymbolId, apart) => undecided(unsupported(ticketApartTied()))'''
@@ -9026,7 +9026,7 @@ misunderstanding = "LAWGUARD2 (3): an application against a literal decided apar
 
 [[mutation]]
 id = "lawguard2-t332-tied-dropped"
-misunderstanding = "LAWGUARD2 (6): t332's terms-only verdict (an overload family's constructor Q against inj(n) apart) is read beside a written equation other than the overload axioms that ties Q's terms with the injection's, as if it could not contradict the verdict. Against the equation's matching-logic meaning and k-rust-a8's ruling of 2026-12-04, item 6. The edit makes the trigger false. Killer: none written yet (LAWGUARD2 left it). [premise: ml-meaning, defaults]"
+misunderstanding = "LAWGUARD2 (6): t332's terms-only verdict (an overload family's constructor Q against inj(n) apart) is read beside a written equation other than the overload axioms that ties Q's terms with the injection's, as if it could not contradict the verdict. Against the equation's matching-logic meaning and k-rust-a8's ruling of 2026-12-04, item 6. The edit makes the trigger false. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning, defaults]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [lawguard2-t332-tied]: t332Tied(facts(Fu, _, _, At, Sy), G:KoreSymbolId, F:KoreSymbolId)
@@ -9036,7 +9036,7 @@ misunderstanding = "LAWGUARD2 (6): t332's terms-only verdict (an overload family
 
 [[mutation]]
 id = "lawguard2-rm-tied-dropped"
-misunderstanding = "LAWGUARD2 (6): RANGEMAP's element one way ([t469-element-apart-argument]) is read beside a written equation that ties two r|-> terms, as if it could not contradict the one way. Against the equation's matching-logic meaning and k-rust-a8's ruling of 2026-12-04, item 6. The edit makes the trigger false. Killer: none written yet (LAWGUARD2 left it). [premise: ml-meaning]"
+misunderstanding = "LAWGUARD2 (6): RANGEMAP's element one way ([t469-element-apart-argument]) is read beside a written equation that ties two r|-> terms, as if it could not contradict the one way. Against the equation's matching-logic meaning and k-rust-a8's ruling of 2026-12-04, item 6. The edit makes the trigger false. Survivor, needs killer (k-rust-a8's ruling of 2026-12-05: recorded so, no rush). Not measured yet. [premise: ml-meaning]"
   [[mutation.edit]]
   file = "kore.k"
   find = '''  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
