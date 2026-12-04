@@ -97,7 +97,11 @@ pub(super) fn definition_ticket(summaries: &[Value], incomplete: &[&str]) -> Opt
                     .unwrap_or(Value::Null)
             })
     };
-    let mut tickets = Vec::new();
+    // Each distinct ticket once, by its K text where the summary writes one (a front end's
+    // document and its text are one ticket in two forms, and a `several-ends` entry of a front
+    // end may write the text alone), else by its document; the first form seen is listed, a
+    // document where one is seen.
+    let mut tickets: Vec<(Value, Value, bool)> = Vec::new();
     for summary in summaries {
         // An end of several refusals is silent where every one of them is, as the check reads
         // its refusals (`claims::specification_refusal`).
@@ -113,11 +117,26 @@ pub(super) fn definition_ticket(summaries: &[Value], incomplete: &[&str]) -> Opt
         }
         for refusal in refusals {
             let ticket = ticket(refusal)?;
-            if !tickets.contains(&ticket) {
-                tickets.push(ticket);
+            let key = Some(&refusal["reason_text"])
+                .filter(|text| !text.is_null())
+                .unwrap_or(&ticket)
+                .clone();
+            let documented = !refusal["reason"].is_null();
+            match tickets.iter_mut().find(|(seen, ..)| *seen == key) {
+                Some((_, listed, listed_documented)) => {
+                    if documented && !*listed_documented {
+                        *listed = ticket;
+                        *listed_documented = true;
+                    }
+                }
+                None => tickets.push((key, ticket, documented)),
             }
         }
     }
+    let mut tickets = tickets
+        .into_iter()
+        .map(|(_, ticket, _)| ticket)
+        .collect::<Vec<_>>();
     Some(if tickets.len() == 1 {
         tickets.remove(0)
     } else {
@@ -147,6 +166,25 @@ pub(super) fn implementation_ticket(
 }
 
 impl Silence {
+    /// `self` with the implementation's ticket written as the document of its reason where the
+    /// front end gives one (`document`, of `canonical`, the answer's canonical refusal: a K
+    /// flow's string reason is the string), as the definition's ticket is: a ticket is reported,
+    /// never compared, so its form moves no verdict and no lock row.
+    #[must_use]
+    pub(super) fn with_ticket_document(
+        mut self,
+        document: impl FnOnce(&Value) -> Option<Value>,
+        canonical: Option<&Value>,
+    ) -> Self {
+        if let (Some(ticket), Some(canonical)) = (&mut self.implementation, canonical)
+            && !ticket.is_null()
+            && let Some(document) = document(canonical)
+        {
+            *ticket = document;
+        }
+        self
+    }
+
     /// The silent sides of an answer `stated` (its canonical refusal `canonical`) against the
     /// definition's side (`definition`, its end summaries `summaries` and its acceptance
     /// `acceptance`), where the view's verdict is theirs; `None` where neither side is silent, or

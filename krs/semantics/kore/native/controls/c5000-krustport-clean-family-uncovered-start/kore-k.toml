@@ -1,0 +1,69 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5000-krustport-clean-family-uncovered-start.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5000-krustport-clean-family-uncovered-start.kore): sorts Int, Key
+#   and Exp, Int and Key each below Exp (the two subsort axioms, :14-:17), no sort below either;
+#   constants one of Int, key of Key, c and done of Exp, each with constructor{}() and functional{}()
+#   (:8-:11). An overload family of result sort Exp (kk:t407-overload-uncovered [ruling.kore] (2): the
+#   members are the arguments of the symbol-overload{}() attribute, :25-:26) of two members, g at Exp and
+#   p at Int, each declared anywhere{}() and functional{}() and no constructor{}() (:12-:13); the
+#   overload axiom g(inj{Int,Exp}(X)) = p(X). No member stands at Key. One-value sentences of one, key,
+#   c, done, g and p written (:19-:24). No other sentence names g or p: the family is clean. The
+#   harness: top of Exp and fin, of sort Top, written apart and top written one way (:31-:32). One
+#   rewrite axiom r: top(p(X:Int)) => fin (:34). The start is top(g(inj{Key,Exp}(key()))). This is
+#   krust's clean contrast of OVLCLEAN (crates/k-rust/tests/direct_answer.rs,
+#   an_unclean_overload_family_never_answers_its_start_as_final, its text with no extra equation), at
+#   the start of c4958 instead of top(c()).
+#   The step. r applies to the start exactly where top(g(inj{Key,Exp}(key()))) and top(p(i)) share an
+#   element for some element i of Int (kk:t02-step-successors [ruling.kore] (1), (2)); by top's written
+#   one way (:32) that is where g(inj{Key,Exp}(key())) and p(i) share one. Where they do, the successor
+#   fin is final (no rewrite axiom applies to fin; kk:t06-final-configuration) and the start is no
+#   final; where they share none for every i, no rule applies and the start is final.
+#   The point. g's argument inj{Key,Exp}(key()) is covered by no overload more specific than g: it
+#   shares no element with any inj{Int,Exp}(y), Int and Key having no sort at or below both
+#   (kk:t401-inj-ctor-distinct (2)). p is the least member, so every argument of p is uncovered.
+#   - Under kk:t407-overload-uncovered#overload-equal, two members' terms at arguments no more specific
+#     overload covers share no element unless they are one member (its statement); the reading reaches
+#     members whatever their attributes (its scope is the symbol-overload{}() arguments, [ruling.kore]
+#     (2); kk:t197-overload-ctor's sumEE is itself declared anywhere{}()). So g(inj{Key,Exp}(key())) and
+#     every p(i) share none, r does not apply, and the start is final. That theory has models: Int = {1},
+#     Key = {k}, Exp the finite terms freely built from c, done, i1 = inj(1), k1 = inj(k) and e by g, save
+#     that g(i1) is e and p(1) = e; g is injective at uncovered arguments and apart there from p's e, from
+#     c, done and the injections; Top free over Exp with fin. Every written sentence holds there.
+#   - Under kk:t407-overload-uncovered#overload-equal-covered-only nothing is stated of g's term there
+#     against p's (its statement). The model above with g(k1) changed to e (so g(inj{Key,Exp}(key())) =
+#     g(inj{Int,Exp}(one())) = p(one()) = e) satisfies every written sentence: the overload axiom holds at
+#     covered arguments as before, every one-value sentence holds, and no written sentence parts g's
+#     term at k1 from p's. There r applies at X = 1 and the start steps to fin. So the two picks give two
+#     ends.
+#   The family is closed under meets (its one pair meets at Int, where p stands), so the policy
+#   meet-closed-family of DEFAULTS.toml's row overload-uncovered-arguments (entry
+#   kk:t407-overload-uncovered) picks overload-equal. kk:t396-ctor-attribute-alone does not reach g or p
+#   (no constructor{}(), and no reading states a member's no confusion, its [ruling.kore] (4)); the
+#   start's other terms carry constructor{}() but no step depends on their apartness. The members'
+#   anywhere{}() moves nothing: the declaration's attribute states nothing
+#   (kk:t490-anywhere-symbol-attribute, settled); kk:t818-kore-anywhere-apart reaches a symbol heading
+#   equations that carry anywhere{}(), and no axiom here carries it (the overload axiom carries
+#   symbol-overload{}()); kk:t491-anywhere-production-value's point is the value of an unreduced
+#   application, and g's and p's values are written (:23, :24). So the strict end
+#   is open on kk:t407-overload-uncovered, and in default mode the end is the start's finals.
+#   What krust answered, as e1 reported it (OVLCLEAN item 4; krust-ovlclean's test at 7020f2e4e9 runs
+#   the clean family only at top(c()), so this start is not witnessed there): its Strict mode answered
+#   the start as final with no reading recorded, a value the covered-only model above refutes. A
+#   Default answer of the same finals recording kk:t407-overload-uncovered#overload-equal would be this
+#   default end. kore.k computes the decided default in every run (READINGS.toml, WHOLEINJ-AE2's rows), so its
+#   document is this [default_end]; whether kore.k reaches the finals through a rule DEFAULTS.toml's t407
+#   row labels, and not through a separation of p from the start that no reading states, is what this
+#   control measures.
+
+[inputs]
+DEF = { "$file" = "c5000-krustport-clean-family-uncovered-start.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5000-KRUSTPORT-CLEAN-FAMILY-UNCOVERED-START"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"g\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKey\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"key\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
