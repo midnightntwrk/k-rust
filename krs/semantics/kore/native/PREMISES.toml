@@ -1423,6 +1423,8 @@ t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
 t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
 # NAMEPREC (kore.k, wholeNoModel's C5101 lines): the same no model named by t400, a value-count supplier, beside t401, and not by t836 (i), against the naming line by role (t836's statement, KCore with k-rust-a8 2026-12-05) and the no-junk sentence's matching-logic meaning, which (6i)'s first form reads.
 nameprec-value-count-named = ["ml-meaning"]
+# WTONTO2 (kore.k section 5b, rule [wtonto2-nojunk-default-apart-term]): a written no-junk sentence of nullary generators beside a valued nullary c it does not list, apart from each generator by a written sentence or t396's default constructors-unless-equated, read without the default's apart fact, as if c's element could be a generator's (against the default reading and the no-junk sentence's matching-logic meaning).
+wtonto2-nojunk-default-apart-term-dropped = ["defaults", "ml-meaning"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
