@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4994-listhole2-nojunk-list-inj-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4504-listhole2-nojunk-list-inj-nomodel's, less the constant c of T, its one-value axiom, the
+#   apart axiom of b and c and p's second equation axiom, with a second function q : List -> T
+#   (function{}(), no hook), q's one equation axiom at cat(inj{E, List}(e2()), inj{E, List}(e1())) with the
+#   value b, and the written sentence \not{T}(\and{T}(p(X0:List), q(X0:List))) in their place: at no one
+#   list do p and q share an element. So a plain sort KItem with one constant a; List hooked LIST.List with
+#   its unit, element (at KItem) and concatenation the hooked symbols unit, el and cat as kompile writes
+#   them; a plain sort E with constants e1 and e2 and a plain sort T with the constant b, none carrying an
+#   attribute, each with its one-value axiom; g : List -> E with function{}() and no hook; inj{From, To}
+#   with sortInjection{}() and no subsort attribute written; the equality \equals{E, R}(g(inj{E, List}(Y)),
+#   Y); p's one equation axiom in kompile's form at cat(inj{E, List}(e1()), inj{E, List}(e2())) with the
+#   value b, and q's at the swapped order; KItem's no-junk sentence axiom{} \or{KItem}(a(),
+#   \bottom{KItem}()) [constructor{}()]; and a run sort S with go => d. The start is go.
+#   The theory has no model. As at c4504: KItem's carrier is {e}, List's elements the sequences e^n
+#   (kk:t34-collection-values [ruling.kore] (2), (3), settled); g's equality makes inj{E, List}(e1) and
+#   inj{E, List}(e2) non-empty sets of such sequences (a symbol applied to the empty set denotes the empty
+#   set, introduction-to-matching-logic.tex:704-715); cat over sets is the union of its values at their
+#   elements, and over a one-element KItem sequences commute, so cat(inj(e1), inj(e2)) and
+#   cat(inj(e2), inj(e1)) denote one non-empty set. At an element l of it p's equation states p(l) to be b's
+#   set and q's states q(l) to be b's set, and the written sentence holds only where p(l) and q(l) share no
+#   element: written facts that demand a subset no subset is (kk:t836-written-facts-no-denotation). No
+#   constructor{}() or functional{}() attribute is read and no subsort pair is needed. The end is nomodel
+#   {t34, t836}.
+#   Without the no-junk sentence the text has a model (KItem = {e, x, y}, inj{E, List}(e1) = {[x]},
+#   inj{E, List}(e2) = {[y]}, g([x]) = e1, g([y]) = e2, p([x, y]) = b, q([y, x]) = b, p and q empty at every
+#   other list), and the run's end is d: a value end d here is a wrong end.
+#   Why it is a KILLERS2 control. c4504's two equations of p now meet the whole-text equation check
+#   (FN-MEET) first, whose ticket masks the no-junk check's; here p and q have one equation each, and no
+#   unread sentence applies a hooked symbol (the written sentence over p and q is recorded unread,
+#   wtOtherUnread, and decides nothing). kore.k's no-junk check reads g's equality, a read sentence
+#   applying inj{E, List} into a collection sort over KItem with no written cell pair (E, List), so the
+#   restriction to a's image need not stay a model: the ticket KK-WHOLETEXT-NOJUNK-READS is the one ticket
+#   in <wholeOpen> (under FLOW.toml's expectation waiver). The mutations listhole-nojunk-coll-inj-dropped
+#   and kdc2051-cell-inj-any let that injection through and the run answers d, a value where the end has
+#   no model.
+
+[inputs]
+DEF = { "$file" = "c4994-listhole2-nojunk-list-inj-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4994-LISTHOLE2-NOJUNK-LIST-INJ-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t34-collection-values\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

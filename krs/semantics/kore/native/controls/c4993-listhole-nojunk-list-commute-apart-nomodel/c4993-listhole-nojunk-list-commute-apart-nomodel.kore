@@ -1,0 +1,42 @@
+[]
+module C4993-LISTHOLE-NOJUNK-LIST-COMMUTE-APART-NOMODEL
+  sort SortS{} []
+  // a plain sort named KItem, the element sort of the List below, and a plain sort T of p's values
+  sort SortKItem{} []
+  sort SortT{} []
+  hooked-sort SortList{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to d
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  // a, the one generator of KItem's no-junk sentence; k1 and k2, constants of List; b, a constant of T;
+  // none carries an attribute
+  symbol Lbla{}() : SortKItem{} []
+  symbol Lblk1{}() : SortList{} []
+  symbol Lblk2{}() : SortList{} []
+  symbol Lblb{}() : SortT{} []
+  // p and q, functions of List that no hook gives
+  symbol Lblp{}(SortList{}) : SortT{} [function{}()]
+  symbol Lblq{}(SortList{}) : SortT{} [function{}()]
+  // the List's unit, element and concatenation, as kompile writes them
+  hooked-symbol Lblunit{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblcat{}(SortList{}, SortList{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  // go, d, a, k1, k2 and b denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortList{}, \equals{SortList{}, R} (Val:SortList{}, Lblk1{}())) []
+  axiom{R} \exists{R} (Val:SortList{}, \equals{SortList{}, R} (Val:SortList{}, Lblk2{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []
+  // p's one equation axiom, as kompile writes a function's rule: p at k1 k2 is b
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblk1{}(), Lblk2{}())), \top{R} ())), \equals{SortT{}, R} (Lblp{}(X0:SortList{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) []
+  // q's one equation axiom: q at k2 k1 is b
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortList{}, R} (X0:SortList{}, Lblcat{}(Lblk2{}(), Lblk1{}())), \top{R} ())), \equals{SortT{}, R} (Lblq{}(X0:SortList{}), \and{SortT{}} (Lblb{}(), \top{SortT{}} ()))) []
+  // p and q share no element at any one list
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblp{}(X0:SortList{}), Lblq{}(X0:SortList{}))) []
+  // every element of KItem is a's
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  // go steps to d; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+endmodule []

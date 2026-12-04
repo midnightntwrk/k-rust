@@ -7866,6 +7866,16 @@ mod set_overlap_readings {
         format!("{:?}", internal_term(definition, source))
     }
 
+    /// The constraints of a strict leaf whose start the run did not show defined: the start's
+    /// opaque `\ceil` of the collection `set`, its definedness left open with no reading taken
+    /// (a8 Q-C3: no end is shown without the condition it carries).
+    fn carried_ceil(definition: &BackendDefinition, set: &str) -> Vec<String> {
+        vec![format!(
+            "{:?}",
+            Predicate::Ceil(internal_term(definition, set))
+        )]
+    }
+
     fn sorted(mut leaves: Vec<Leaf>) -> Vec<Leaf> {
         leaves.sort();
         leaves
@@ -8240,13 +8250,20 @@ mod set_overlap_readings {
             ..ExecutionOptions::default()
         };
         // The run's one leaf, as the run without `matchStates` gives it: the start's value's
-        // reading in default mode.
+        // reading in default mode, where it shows the start defined; a strict run cuts the start
+        // at the bound with its definedness open, so the leaf carries the start's `\ceil` of
+        // the set (re-recorded, a8 Q-C3: was bare, which claims the start denotes).
+        let set = format!(
+            "isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({}))",
+            int(1),
+            int(2)
+        );
         let unread = |mode: ReadingMode| {
-            let readings = match mode {
-                ReadingMode::Default => vec![CARRIES],
-                ReadingMode::Strict => vec![],
+            let (constraints, readings) = match mode {
+                ReadingMode::Default => (vec![], vec![CARRIES]),
+                ReadingMode::Strict => (carried_ceil(&definition, &set), vec![]),
             };
-            vec![(printed(&definition, &initial), vec![], readings, None)]
+            vec![(printed(&definition, &initial), constraints, readings, None)]
         };
         // The matches of a run in `mode`, after checking that the rest of its result is the
         // result without `matchStates`.
@@ -8265,15 +8282,7 @@ mod set_overlap_readings {
             assert_eq!(with, plain, "{mode:?}");
             assert_eq!(leaves(&plain), unread(mode), "{mode:?}");
             if mode == ReadingMode::Strict {
-                super::assert_names_undefined_start(
-                    &definition,
-                    &plain,
-                    &format!(
-                        "isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({}))",
-                        int(1),
-                        int(2)
-                    ),
-                );
+                super::assert_names_undefined_start(&definition, &plain, &set);
             }
             found
         };
@@ -8337,13 +8346,16 @@ mod set_overlap_readings {
         let start = pattern(&initial);
         // The run's leaf: in default mode it records `hook-carries`, on which the value of the
         // start's set of `tsetItem`, whose element no sentence gives one value, rests (a8 Q47 (b),
-        // Q50; re-recorded).
+        // Q50; re-recorded). A strict run takes no reading, so the start's definedness stays
+        // open and the leaf the bound cuts carries its `\ceil` of the set (re-recorded, a8 Q-C3:
+        // was bare, which claims the start denotes).
+        let set = format!("tsetConcat{{}}({}, {})", tag(2, 5), tag(3, 6));
         let unread = |mode: ReadingMode| {
-            let readings = match mode {
-                ReadingMode::Default => vec![CARRIES],
-                ReadingMode::Strict => vec![],
+            let (constraints, readings) = match mode {
+                ReadingMode::Default => (vec![], vec![CARRIES]),
+                ReadingMode::Strict => (carried_ceil(&definition, &set), vec![]),
             };
-            vec![(printed(&definition, &initial), vec![], readings, None)]
+            vec![(printed(&definition, &initial), constraints, readings, None)]
         };
         let options = |target: &str, matching: bool, mode: ReadingMode, proof_agreement: bool| {
             ExecutionOptions {
@@ -8372,11 +8384,7 @@ mod set_overlap_readings {
             assert_eq!(with, plain, "{target} {mode:?}");
             assert_eq!(leaves(&plain), unread(mode), "{target} {mode:?}");
             if mode == ReadingMode::Strict {
-                super::assert_names_undefined_start(
-                    &definition,
-                    &plain,
-                    &format!("tsetConcat{{}}({}, {})", tag(2, 5), tag(3, 6)),
-                );
+                super::assert_names_undefined_start(&definition, &plain, &set);
             }
             found
         };
@@ -8899,11 +8907,21 @@ mod set_overlap_readings {
         assert_eq!((found.matched, found.refuted), (2, 1));
         assert_eq!(reach_readings(&found), [super::END_COUNT, CARRIES]);
 
-        // Strict: the bound carries the open point, and the match is left undecided.
+        // Strict: the bound carries the open point, and the match is left undecided. The end
+        // came by a step from a start whose definedness the run left open, so it is cut there
+        // with the start's `\ceil` of the set, which that step's successor carries.
         let (result, found) = run(&held, 1, ReadingMode::Strict);
         let [leaf] = result.leaves.as_slice() else {
             panic!("one leaf");
         };
+        assert_eq!(
+            leaf.pattern
+                .constraints
+                .iter()
+                .map(|constraint| format!("{constraint:?}"))
+                .collect::<Vec<_>>(),
+            carried_ceil(&definition, &set)
+        );
         assert!(
             matches!(
                 leaf.halt_reason,
@@ -8930,8 +8948,11 @@ mod set_overlap_readings {
         assert_eq!(entry.first.readings, []);
 
         // The contrast: the start owes no count. A default run reaches it under `hook-carries`
-        // alone, without the count; a strict run's leaf carries no stop, and its match is left
-        // `not-ceil-free` by the set alone.
+        // alone, without the count, which shows the start defined, so its leaf carries no
+        // condition; a strict run's leaf carries no stop, but the start's definedness, which
+        // it takes no reading to show, stays open: the bound cuts the start with its `\ceil` of
+        // the set as a stuck start keeps it (re-recorded, a8 Q-C3: was bare, which claims the
+        // start denotes). Its match is left `not-ceil-free` by the set alone.
         let (result, found) = run(&dropped, 0, ReadingMode::Default);
         assert_eq!(
             leaves(&result),
@@ -8942,7 +8963,12 @@ mod set_overlap_readings {
         let (result, found) = run(&dropped, 0, ReadingMode::Strict);
         assert_eq!(
             leaves(&result),
-            [(printed(&definition, &dropped), vec![], vec![], None)]
+            [(
+                printed(&definition, &dropped),
+                carried_ceil(&definition, &set),
+                vec![],
+                None
+            )]
         );
         assert_eq!((found.matched, found.refuted), (1, 0));
         let [entry] = found.undecided.as_slice() else {
@@ -9178,10 +9204,17 @@ mod set_overlap_readings {
             [(printed(&definition, &dropped), vec![], vec![CARRIES], None)]
         );
         assert_eq!(witness(&found), (vec![0, 0], vec![CARRIES]));
+        // Its leaf carries the start's `\ceil` of the set, which a strict run leaves open, as
+        // the bound cuts the start (re-recorded, a8 Q-C3: was bare).
         let (result, found) = run(&dropped, dropping, 0, ReadingMode::Strict);
         assert_eq!(
             leaves(&result),
-            [(printed(&definition, &dropped), vec![], vec![], None)]
+            [(
+                printed(&definition, &dropped),
+                carried_ceil(&definition, &set),
+                vec![],
+                None
+            )]
         );
         let [entry] = found.undecided.as_slice() else {
             panic!("one undecided part: {found:?}");
@@ -9189,6 +9222,79 @@ mod set_overlap_readings {
         assert_eq!(
             (entry.part, entry.reason, entry.count, entry.first.depth),
             (ChainPart::Step(0), UndecidedMatchReason::NotCeilFree, 1, 0)
+        );
+    }
+
+    /// A start cut by the depth bound before its step is an end the run shows on its defined
+    /// instances only (a8 Q-C3: no end is shown without the condition it carries). A strict run
+    /// from `dropI({1, 2, 3})`, a set of `ISet`, a `SET.Set` sort of the text's own whose value
+    /// rests on `hook-carries` (kk:t207-hook-result-sort (7)), takes no reading to show the start
+    /// defined, so its leaf carries the start's opaque `\ceil` of the set, the form a stuck start
+    /// keeps. The contrasts differ only in that cause, and end bare: the same start in a default
+    /// run, which shows it defined under `hook-carries` and records that reading; and a strict
+    /// run from `dropK({1, 2})`, a set of the library's `Set` of two different domain values,
+    /// which K's text states (kk:t405-hook-attribute), so the run discharges its definedness
+    /// without a reading.
+    #[test]
+    fn a_start_cut_at_its_depth_bound_carries_the_definedness_its_run_left_open() {
+        use k_rust_backend::rewrite::HaltReason;
+
+        let definition = definition();
+        let set = format!(
+            "isetConcat{{}}(isetConcat{{}}(isetItem{{}}({}), isetItem{{}}({})), isetItem{{}}({}))",
+            int(1),
+            int(2),
+            int(3)
+        );
+        let own = format!("dropI{{}}({set})");
+        let item = |value| {
+            format!(
+                "setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}))",
+                int(value)
+            )
+        };
+        let library = format!("dropK{{}}(setConcat{{}}({}, {}))", item(1), item(2));
+        let cut = |start: &str, mode: ReadingMode| {
+            let result = k_rust_backend::rewrite::execute_with_solver(
+                &definition,
+                Pattern {
+                    term: internal_term(&definition, start),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions {
+                    max_depth: 0,
+                    reading_mode: mode,
+                    ..ExecutionOptions::default()
+                },
+                &k_rust_backend::smt::NoSolver,
+            );
+            assert!(
+                result
+                    .leaves
+                    .iter()
+                    .all(|leaf| leaf.halt_reason == HaltReason::DepthBound { open: None }),
+                "{start} {mode:?}: {:?}",
+                result.leaves
+            );
+            leaves(&result)
+        };
+
+        assert_eq!(
+            cut(&own, ReadingMode::Strict),
+            [(
+                printed(&definition, &own),
+                carried_ceil(&definition, &set),
+                vec![],
+                None
+            )]
+        );
+        assert_eq!(
+            cut(&own, ReadingMode::Default),
+            [(printed(&definition, &own), vec![], vec![CARRIES], None)]
+        );
+        assert_eq!(
+            cut(&library, ReadingMode::Strict),
+            [(printed(&definition, &library), vec![], vec![], None)]
         );
     }
 
