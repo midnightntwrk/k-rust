@@ -43,6 +43,12 @@
 #   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
 #   application has none, an end conditioned on the applications' definedness, which kore.k answers
 #   KK-EQ-SILENT; so the end rests on t03's default as well as t781's.
+#   t03 in the strict end (KCore's c704 check, 2026-12-05; before it the open set lacked t03, which
+#   [default_end] already took). go's one rule has no competitor, and where its right side has no value
+#   whether go is final is kk:t03-applied-rule-blocks's question (kk:t06-final-configuration's
+#   statement): under applied-blocks go is no final, under undefined-rhs-does-not-block it is, so in a
+#   model where an application has no value the finals are {} or {go}. The strict end is open on t03
+#   beside the point above, and [default_end] takes t03's decided default applied-blocks.
 
 [inputs]
 DEF = { "$file" = "c1125-world-t781-timer-rest.kore" }
