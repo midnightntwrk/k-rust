@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5178-lawprobe2-comm-written-ctor-function-eq-apart-nomodel
+# (README.md, "Controls"; LAWPROBE2 V1: c5170-lawprobe-comm-written-function-eq-apart-nomodel's text with
+# c a constructor): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5178-LAWPROBE2-COMM-WRITTEN-CTOR-FUNCTION-EQ-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5178-lawprobe2-comm-written-ctor-function-eq-apart-nomodel.kore):
+c5170-lawprobe-comm-written-function-eq-apart-nomodel's, with c carrying constructor{}() alone (:7): no
+comm{}(), no functional{}(). One sort S; constants a and b with constructor{}() and functional{}() (:4,
+:5); first : S -> S with function{}() alone (:9); one-value sentences of a, b and every c-term
+(:11-:13); a and b written apart (:15); c's commutativity written, c(K1, K2) = c(K2, K1), an \equals
+with no attribute (:17); the equation e, first(X0) = X where X0 is in c(X, Y), in kompile's form (:19).
+No rewrite axiom. The start is first(c(a, b)).
+No convention adds a sentence at c: it carries no comm{}(), assoc{}(), idem{}() or unit{}(), so
+kk:t406-ctor-algebraic-attribute's and kk:t100-ctor-unit's conventions are at no symbol. The law :17 is
+a written sentence, a no-claim equation whose left side c heads.
+What constructor{}() states at c, by kk:t396-ctor-attribute-alone's readings. Under the default
+constructors-unless-equated (the registry's) c heads :17, so the reading states neither c's injectivity
+nor c apart from a or b; it states the no junk (every element of S an a, a b or a c-term) and at least
+one value of c's terms, which :13 writes. Under stated-laws-only :17 stands against c's no confusion at
+the pairs it equates, and the attribute states nothing of them. Under no-confusion and
+constructors-for-sort c's no confusion with itself is stated whatever sentences stand: c(u, v) and
+c(v, u) meet only within c(u and v, v and u), empty for u not v (introduction-to-matching-logic.tex:
+704-715), while :17 makes them one non-empty set (:13): those two readings have no model through the
+law alone. a and b are apart under every reading, and :15 writes it.
+The theory has no model under every reading, by c5170's argument, every step a written sentence: a has
+an element u and b an element v (:11, :12, at-least parts), u not v (:15); c(u, v) has an element w
+(:13); :17 at K1 := u, K2 := v puts w in c(v, u); e at (w, u, v) gives first(w) = {u} and at (w, v, u)
+first(w) = {v}; so u is in a and in b, against :15. The readings only add sentences, which cannot give
+the text a model.
+Which entries the no model names: as at c5170, kk:t836-written-facts-no-denotation's construct, every
+fact written (the law, the apartness, the one-value sentences, the equation). The apartness is written,
+not t396's, and the route above uses no fact of the attribute, so kk:t396-ctor-attribute-alone is not
+named: under no-confusion and constructors-for-sort c's one way gives the same no model a second way,
+as at c5160-acprobe-comm-ctor-function-eq-apart-nomodel ("a reading only adds sentences"). The no
+junk is not used; kk:t710-ctor-terms-finite parts nothing the argument uses; only at-least parts of the
+one-value sentences are used (kk:t400-ctor-functional). The end is nomodel {t836}, decided under every
+reading, the strict end and the default one alike.
+What this probes. c5170 without constructor{}() at c had no fact by which the matcher could decide
+"no match" at c, and kore.k answered the ticket KK-EQ-CYCLE. Here c carries constructor{}(). A matcher
+that reads it as injectivity past the written law decides first(c(a, b)) against first(c(X, Y)) at
+X = a, Y = b alone and gives the value {a} (or {b}), a value no model supports: a wrong value. A ticket
+or a conditioned answer is a precision gap.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

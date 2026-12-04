@@ -201,8 +201,12 @@ fn main() -> ExitCode {
             // None is a failure of krust's, and each has its own status.
             if let Some(no_model) = error.downcast_ref::<k_rust::backend::execution::NoModel>() {
                 ExitCode::from(no_model.exit())
-            } else if error.is::<k_rust::backend::execution::UndecidedText>() {
-                ExitCode::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)
+            } else if let Some(undecided) =
+                error.downcast_ref::<k_rust::backend::execution::UndecidedText>()
+            {
+                // A strict run's stop at the points such a text's count rests on ends as every
+                // open-point halt does (`UndecidedText::exit`).
+                ExitCode::from(undecided.exit())
             } else {
                 ExitCode::from(1)
             }
@@ -3442,7 +3446,8 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         &syntax,
         &main_module,
         &backend,
-    ));
+    ))
+    .in_mode(options.reading_mode, &granted_readings);
     // The theory's no model that rests on a reading, answered before the run whatever the
     // configuration holds and before a granted reading the load contradicts, as the direct route
     // answers it (`execution::TextAnswer::over_theory`).
@@ -3737,7 +3742,8 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // refuses at the first not decided that refuses unless it decides that the text has no
     // model (`execution::withheld`).
     let text =
-        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?);
+        k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?)
+            .in_mode(options.readings.mode(), &granted_readings);
     // The theory's no model that rests on a reading, answered before the run whatever the
     // pattern holds and before a granted reading the load contradicts, as the direct route
     // answers it (`execution::TextAnswer::over_theory`).

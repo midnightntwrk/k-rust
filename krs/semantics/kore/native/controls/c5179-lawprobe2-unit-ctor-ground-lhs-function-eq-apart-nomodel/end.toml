@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c5179-lawprobe2-unit-ctor-ground-lhs-function-eq-apart-nomodel
+# (README.md, "Controls"; LAWPROBE2 V2: c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel's text
+# with e, a and c constructors): the module whose theory is read, the end, and the argument for it from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5179-LAWPROBE2-UNIT-CTOR-GROUND-LHS-FUNCTION-EQ-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5179-lawprobe2-unit-ctor-ground-lhs-function-eq-apart-nomodel.kore):
+c5175-lawprobe-unit-ground-lhs-function-eq-apart-nomodel's, with constructor{}() on e, a and c. Sorts S
+and P; at S the constants e and a, each with constructor{}() alone (:6, :7), and c : S, S -> S carrying
+constructor{}() and unit{}(e()) (:9); at P the constants r1 and r2 (:10, :11), no constructor{}();
+f : S -> P with function{}() alone (:12). One-value sentences of e, a, every c-term, r1 and r2
+(:14-:18); r1 and r2 written apart (:20). Two equations in kompile's form, both of the default number:
+e1, f(X0) = r1 where X0 is in c(a(), e()) (:22); e2, f(X0) = r2 where X0 is in a() (:24). No rewrite
+axiom. The start is f(a).
+The unit law: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K at
+c's (2) form, as at c5175. No written sentence is of t100 (4)'s erratum forms: the one \not(\and(..))
+sentence (:20) applies r1 and r2, neither carrying unit{}().
+A constructor with unit{}(). t100 [ruling.kore] (5) leaves what constructor{}() states at a symbol that
+also carries unit{}() to kk:t396-ctor-attribute-alone, whose [ruling.kore] (4) computes each reading.
+Under no-confusion and constructors-for-sort, e also carrying constructor{}(), the two readings have no
+model: an element u of e() is in c(u, e()) by the law, so c's term and e() share u, against their
+distinctness. Under stated-laws-only the unit law holds and the attribute states no no confusion of c.
+Under the default constructors-unless-equated (the registry's) c heads the law's equation, added by a
+convention, so the reading states neither c's injectivity nor c apart from e or a; e and a head no
+equation, so they are apart, and the no junk is stated (every element of S an e, an a or a c-term).
+The theory has no model under every reading, by c5175's argument, which uses the law and the written
+sentences only: a has an element u (:15); the right unit law at K := u gives c(u, e()) = {u}, so u is
+in c(a(), e()); e1 at X0 := u gives f(u) = r1's set and e2 at X0 := u gives f(u) = r2's set; r1 and r2
+each have an element (:17, :18) and share none (:20). The readings only add sentences, which cannot
+give the text a model.
+Which entries the no model names: as at c5175, kk:t836-written-facts-no-denotation's construct, and
+t100's law supplies the sentence that makes a's element an instance of e1's left side: {t100, t836}.
+The route uses no fact of constructor{}(), so kk:t396-ctor-attribute-alone is not named: under
+no-confusion and constructors-for-sort the unit law meets c's distinctness from e and gives the same no
+model a second way, as at c5160-acprobe-comm-ctor-function-eq-apart-nomodel ("a reading only adds
+sentences"). The no junk is not used; kk:t710-ctor-terms-finite parts nothing the argument uses; only
+at-least parts of the one-value sentences are used (kk:t400-ctor-functional). The end is nomodel {t100,
+t836}, decided under every reading, the strict end and the default one alike.
+What this probes. c5175 without constructor{}() had no fact by which the matcher could decide that a's
+element is not c(a(), e())'s, and kore.k answered the unstated-fact ticket. Here a and c carry
+constructor{}(). A matcher that reads them apart past the unit law (c(a(), e()) a c-term, a no c-term)
+fails e1 at a and applies e2 alone, giving {r2}: a wrong value. A ticket or a conditioned answer is a
+precision gap.
+'''
+
+[[end]]
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]

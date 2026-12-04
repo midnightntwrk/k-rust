@@ -26,11 +26,21 @@ The theory has no model. Every carrier is non-empty and the no-junk sentence hol
 denotes T's whole carrier, so every element of T is inj{A,T}(a) for some a of A; c has an element by
 t400, and it is in inj's image, which t401's sentence denies. The contradiction is t401 [ruling.kore]
 (7)'s case, a written sentence contradicting the convention's; c's element, the other ingredient, is
-admitted by no clause of t401 and is t400's under every reading. So the end is
-nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), strict: no reading of any entry gives the
+admitted by no clause of t401 and is t400's under every reading. So this route gives
+nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), strict, and T836I below adds t836's id
+to the end: no reading of any entry gives the
 text a model (t397 does not enter, c carrying no functional{}(); t396 does not, c carrying no
 constructor{}()). Were t400's id to be left out because the entry is unsettled, the end would be
 nomodel(kk:t401-inj-ctor-distinct) alone; either way it is no value.
+T836I (KCore's t836 (i) ruling, 2026-12-04). kk:t836-written-facts-no-denotation's clause (i) states
+this no model too: its (6i) first form, the membership alone. The written no-junk sentence puts every
+element of T in its one disjunct's set, which binds V, so the second form, which counts ground t_i,
+does not reach it and the first needs no count. c is an application of T apart from that disjunct by
+t401's settled convention, which (6i)'s narrowing admits as the apartness, and c has an element (t400's
+at-least part, under every reading): a subset no subset is. (6i)'s narrowing names the entry whose
+convention supplies the apartness beside t836 where it is settled, as at c5080 ({t401, t836}); t400,
+which supplies c's element, stays named as before. So the end is nomodel(kk:t400-ctor-functional,
+kk:t401-inj-ctor-distinct, kk:t836-written-facts-no-denotation), strict: no at-most part is used.
 What this control tells. WTONTO's [t401-nojunk-inj-apart-term] reads c's element from a written
 one-value sentence at c5080. Here there is none, and c's element is t400's. A reader that lets c
 through the whole-text no-junk count (wtOnto: every sentence applying c is its one-value sentence,
@@ -38,4 +48,4 @@ here vacuously) answers {done}, a value where the end is no model.
 '''
 
 [[end]]
-nomodel = ["kk:t400-ctor-functional", "kk:t401-inj-ctor-distinct"]
+nomodel = ["kk:t400-ctor-functional", "kk:t401-inj-ctor-distinct", "kk:t836-written-facts-no-denotation"]

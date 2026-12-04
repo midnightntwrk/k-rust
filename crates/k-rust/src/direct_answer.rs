@@ -2197,7 +2197,9 @@ struct RunRequest<'a> {
 /// information ([`own_refusal`]); the answer and its entries are the text's alone.
 ///
 /// A no-junk sentence beside an unlisted injection
-/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)) refuses in
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), or one that
+/// bounds an element sort of a hooked collection
+/// ([`UndecidedForm::NoJunkCollectionCount`](crate::whole_text::UndecidedForm)), refuses in
 /// both modes as the others do, spelled by the readings its no model would rest on
 /// ([`unlisted_injection_refusal`]).
 fn whole_text_record(
@@ -2247,7 +2249,7 @@ fn whole_text_record(
         .chain(own_refusal(&record.answer))
         .collect::<Vec<_>>()
         .join("; ");
-        if found.form == crate::whole_text::UndecidedForm::NoJunkInjectionUnlisted {
+        if found.form.rests_on_value_counts() {
             return unlisted_injection_refusal(cause, mode, named);
         }
         return Ok(DirectRecord {
