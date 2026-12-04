@@ -16,18 +16,25 @@ R}(X0, unit()), \top{R}())), \equals{T, R}(q(X0), \and{T}(b(), \top{T}()))) and 
 Y) with Y a variable of List, also b, neither with a priority attribute; the sentence
 axiom{R} \exists{R}(X:List, \equals{T, R}(q(X), c())); the no-junk sentence axiom{} \or{KItem}(a(),
 \bottom{KItem}()) [constructor{}()]; and a run sort S with constants go and d, go => d. The start is go.
-The theory has no model. As at c4503, KItem's carrier is {e} (the no-junk sentence and a's one-value
-axiom), and List's elements are the sequences e^n with unit the empty one and cat their concatenation
-(kk:t34-collection-values [ruling.kore] (2), (3), settled). Each sequence is the empty one or e followed
-by a sequence, el(a()) being [e]; so at every element of List one of q's two equations applies (a free
-variable of an axiom is read at every element, introduction-to-matching-logic.tex:960-964) and states q
-there to be b's set. The existential sentence holds only where at some element X of List q(X) is c's set
-(tex:880-885), so at that X q is both b's set and c's set, which the apart axiom and the one-value axioms
-make two different sets: written facts that demand, at one application, a subset no subset is
-(kk:t836-written-facts-no-denotation, its (e): a written sentence that is no equation axiom by
-kk:t12-eq-priority-owise [ruling.kore]'s classification states, beside an equation axiom that applies,
-the same application to be another set, which the text makes apart). No constructor{}() or functional{}()
-attribute is read. The end is nomodel {t34, t836}.
+The theory has no model. Every element of KItem is in a's set (the no-junk sentence: a disjunction
+denotes the union of its disjuncts, an axiom holds where it denotes the whole carrier), and List's
+elements are the finite sequences over KItem with unit the empty one and cat their concatenation
+(kk:t34-collection-values [ruling.kore] (2), (3), settled). Each sequence is the empty one or [x]
+followed by a sequence l, x an element of KItem and so of a's set; el(a()) denotes the singletons of
+a's elements, [x] among them, and cat applied to sets is the union of its values at their elements, so
+[x] followed by l is in cat(el(a()), Y) at Y = l. So at every element of List one of q's two equations
+applies (a free variable of an axiom is read at every element, introduction-to-matching-logic.tex:960-964)
+and states q there to be b's set. The existential sentence holds only where at some element X of List
+q(X) is c's set (tex:880-885), so at that X q is both b's set and c's set, which the apart axiom and b's
+and c's at-least parts make two different sets: written facts that demand, at one application, a subset
+no subset is (kk:t836-written-facts-no-denotation, its (e): a written sentence that is no equation axiom
+by kk:t12-eq-priority-owise [ruling.kore]'s classification states, beside an equation axiom that
+applies, the same application to be another set, which the text makes apart). The derivation uses no
+at-most part of any one-value axiom, only membership in a's set and at-least parts, so although
+kk:t400-ctor-functional's reader's test selects a, b and c (KCore's ruling of 2026-12-04 on its
+[ruling.kore] (3)), the no model holds under both its readings. The end is nomodel {t34, t836}.
+(Revised 2026-12-04: the argument made KItem one element through a's at-most part; the end is
+unchanged.)
 Without the no-junk sentence the text has a model (KItem = {e, x}, q at every sequence whose first item
 is x is c, at every other b; the existential's witness [x]), and the run's end is d. So the no-junk
 sentence's one effect is the model's existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a

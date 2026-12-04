@@ -34453,6 +34453,67 @@ fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
     }
 }
 
+/// LISTHOLE's and NJCOUNT's commuting-list controls at `kore-exec` (lane NJONE): KItem's no-junk
+/// sentence of one constant bounds the element sort of a hooked List beside List values no hook
+/// gives, so whether the text has a model is a count through the at-most parts of
+/// kk:t400-ctor-functional's one-value and kk:t397-functional-attribute-alone's
+/// functional-axiom (no model under one-value, the end d under at-least-one: k-rust-a8's ruling
+/// with e5 and KCore). krust printed `Lbld{}()` by default until NJONE. The default refuses
+/// as an undecided text with the no-junk count's ticket; the strict run stops open at the two
+/// points, as an open-point halt. Neither prints a final.
+#[test]
+fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
+    for name in [
+        "c4503-listhole-nojunk-list-commute-nomodel",
+        "c4581-njcount-world-list-commute-nomodel",
+    ] {
+        for strict in [false, true] {
+            let directory = native_control(name);
+            let definition = directory.join(format!("{name}.kore"));
+            let start = directory.join("start.kore");
+            let module = name.to_uppercase();
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            let (status, stdout, stderr) = krust_command(&args);
+            assert!(
+                stdout.is_empty(),
+                "{name}, strict {strict}: {stdout}{stderr}"
+            );
+            assert!(
+                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
+                    && stderr.contains("nojunk-collection-count"),
+                "{name}, strict {strict}: {stderr}"
+            );
+            if strict {
+                assert_eq!(status, Some(1), "{name}, strict: {stderr}");
+                assert!(
+                    stderr.contains(
+                        "open-point halt open(functional-attribute-meaning, \
+                         constructor-term-value-count)"
+                    ),
+                    "{name}, strict: {stderr}"
+                );
+            } else {
+                assert_eq!(
+                    status,
+                    Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+                    "{name}: {stderr}"
+                );
+                assert!(stderr.contains("undecided text"), "{name}: {stderr}");
+            }
+        }
+    }
+}
+
 /// A "no model" by a sentence of the text's own decided false of every model holds under every
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
@@ -34758,6 +34819,65 @@ fn kore_exec_reads_every_unit_law_by_its_own_meeting() {
                 "kk:t400-ctor-functional",
             ],
             &format!("both, search {search}"),
+        );
+    }
+}
+
+/// UNITCONTRA-3 (KCore R3, 2026-12-04): `kore-exec` names the same-rank union of the unit-law
+/// meetings, as the direct record does (`whole_text`'s
+/// `both_routes_answer_the_same_rank_union_of_unit_law_meetings`). `c` is written one way beside
+/// `y`, written one value and apart from `e`: meeting (b) on the written facts alone, t100. `d` is
+/// written one way and declared `function{}()`, beside `z1` and `z2` written one value and apart,
+/// so its own meeting (c) reads `e2` one element by kk:t400's `one-value` alone, a reading, which
+/// ranks below `c`'s. So the no model names `c`'s law and kk:t100-ctor-unit, and neither `d`'s law
+/// nor kk:t400-ctor-functional. The case where `d`'s meeting rests on no reading and names t400
+/// ([`kore_exec_reads_every_unit_law_by_its_own_meeting`]'s `both`) answers the union of both.
+#[test]
+fn kore_exec_names_the_top_rank_of_unit_law_meetings() {
+    let (root, _) = fixture();
+    let one_way = |symbol: &str, sort: &str| {
+        format!(
+            r"axiom{{}} \implies{{{sort}}} (\and{{{sort}}} ({symbol}{{}}(X0:{sort}, X1:{sort}), {symbol}{{}}(Y0:{sort}, Y1:{sort})), {symbol}{{}}(\and{{{sort}}} (X0:{sort}, Y0:{sort}), \and{{{sort}}} (Y1:{sort}, X1:{sort}))) [constructor{{}}()]"
+        )
+    };
+    let one_value = |symbol: &str, sort: &str| {
+        format!(
+            r"axiom{{R}} \exists{{R}} (Val:{sort}, \equals{{{sort}, R}} (Val:{sort}, {symbol}{{}}())) [functional{{}}()]"
+        )
+    };
+    let ranked = format!(
+        "[]\nmodule M\n  sort SortS{{}} []\n  sort SortT{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+         symbol Lbly{{}}() : SortS{{}} []\n  \
+         symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+         symbol Lble2{{}}() : SortT{{}} []\n  symbol Lblz1{{}}() : SortT{{}} []\n  \
+         symbol Lblz2{{}}() : SortT{{}} []\n  \
+         symbol Lbld{{}}(SortT{{}}, SortT{{}}) : SortT{{}} [function{{}}(), unit{{}}(Lble2{{}}())]\n  \
+         {}\n  {}\n  {}\n  {}\n  {}\n  \
+         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lbly{{}}())) []\n  \
+         axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblz1{{}}(), Lblz2{{}}())) []\n\
+         endmodule []\n",
+        one_way("Lblc", "SortS{}"),
+        one_way("Lbld", "SortT{}"),
+        one_value("Lbly", "SortS{}"),
+        one_value("Lblz1", "SortT{}"),
+        one_value("Lblz2", "SortT{}"),
+    );
+    let start = root.join("ranked-start.kore");
+    fs::write(&start, "Lblc{}(Lbly{}(), Lble{}())").unwrap();
+    let definition = root.join("ranked.kore");
+    fs::write(&definition, ranked).unwrap();
+    for search in [false, true] {
+        let answer = kore_exec_files(&definition, "M", &start, search);
+        let context = format!("ranked, search {search}");
+        assert_no_model(
+            &answer,
+            &["the unit law of Lblc with Lble", "kk:t100-ctor-unit"],
+            &context,
+        );
+        assert!(
+            !answer.2.contains("kk:t400-ctor-functional") && !answer.2.contains("Lbld"),
+            "{context}: {}",
+            answer.2
         );
     }
 }

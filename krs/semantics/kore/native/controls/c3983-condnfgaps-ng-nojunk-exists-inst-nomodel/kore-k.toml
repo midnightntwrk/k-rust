@@ -28,7 +28,8 @@
 #   and E have c3981's model (D = {d1, d2}, a both, inj{E, D}(x_i) = d_i, f(d_i) = {x_i}) beside c2093's.
 #   So the strict end is open on t400 and the no model is the default end, stated by
 #   kk:t836-written-facts-no-denotation (written facts demand, at the one application f(d), the subsets
-#   {x1} and {x2}; its reason (3) and (4a')), not by kk:t192-sort-no-constructor, which states only that a
+#   {x1} and {x2} at the carrier the no-junk sentence confines to a's one element; its clause (i), reason
+#   (6i)'s second form, through the at-most part, which names this control), not by kk:t192-sort-no-constructor, which states only that a
 #   carrier is not empty (c3981's end.toml).
 #   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
 #   start is read, at every valuation of Y, and answers nomodel(kk:t836-written-facts-no-denotation), the

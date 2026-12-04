@@ -1653,6 +1653,169 @@ mod tests {
         }
     }
 
+    /// `Y = head(arguments)` over `definition`'s own symbols, in a scope of `mode`: whether the
+    /// result is a `Bottom` of any kind, the readings recorded, and the points opened.
+    fn cycle_any_bottom_in(
+        definition: &BackendDefinition,
+        head: &str,
+        arguments: Vec<Term>,
+        mode: crate::open_point::ReadingMode,
+    ) -> (
+        bool,
+        Vec<crate::open_point::ParameterReading>,
+        Option<crate::open_point::OpenPoints>,
+    ) {
+        let term = Term::application(
+            definition.symbols()[&Name::from(head)].clone(),
+            Vec::new(),
+            arguments,
+        );
+        let scope = crate::open_point::ReadingScope::enter(mode);
+        let result = unify_term_pairs(definition, Substitution::new(), [(var("Y"), term)]);
+        let bottom = matches!(result, UnificationResult::Bottom(_));
+        let mut readings = scope.readings();
+        readings.sort();
+        (bottom, readings, scope.opened())
+    }
+
+    /// CYCLEWITH (KCore Q-Y1, 2026-12-04): `Y = k(Y)` at a sort `S` whose constructors are `a`,
+    /// `e`, `k` and `g : S, S -> S` carrying `unit{}(e())`. The cycle passes `k` only, but `g`
+    /// heads its unit law (kk:t100-ctor-unit [ruling.kore] (2)), so the default
+    /// `constructors-unless-equated` of kk:t396-ctor-attribute-alone states no no confusion
+    /// between `g` and `k` (its (11)), and `generated` (kk:t710-ctor-terms-finite (1)) gives no
+    /// acyclicity without it. KCore's countermodel: the terms over `a`, `e`, `k`, `g` modulo both
+    /// unit laws, plus `g(a, a) = k(g(a, a))`, keep everything the default states (`k`
+    /// injective, apart from `a` and `e`, no junk, generated), and `Y = g(a, a)` solves the
+    /// cycle. So a default run withholds and records nothing, whether or not the sort writes
+    /// its no junk, and a strict run still stops at the points the refutation would ask,
+    /// jointly. Contrast: the same text with `g` carrying no `unit{}()` is refuted, recording
+    /// `constructors-unless-equated` with `generated`.
+    ///
+    /// A written no confusion between `g` and `k` in t100 (4)(a)'s erratum form, in either
+    /// order, is dropped and restores nothing; in another form (here `axiom{R}`, outside the
+    /// form) it contradicts `g`'s unit law at `g(k(a), e) = k(a)`, so the text has no model,
+    /// which this step does not reach: it withholds.
+    #[test]
+    fn a_cycle_beside_a_unit_constructor_of_its_sort_is_withheld() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints,
+            ReadingMode,
+        };
+        let e = r"symbol e{}() : SortS{} [constructor{}(), functional{}()]";
+        let no_junk = r"axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortS{}, k{}(X0:SortS{})), a{}(), e{}(), \exists{SortS{}} (X0:SortS{}, \exists{SortS{}} (X1:SortS{}, g{}(X0:SortS{}, X1:SortS{}))), \bottom{SortS{}}()) [constructor{}()]";
+        let unwritten = cycle_text(", unit{}(e{}())", e);
+        let written_no_junk = cycle_text(", unit{}(e{}())", &format!("{e} {no_junk}"));
+        assert!(unwritten.symbols()[&Name::from("g")].attributes.unit_law());
+        assert!(unwritten.finite_constructor_heads(&sort()).is_none());
+        assert!(written_no_junk.finite_constructor_heads(&sort()).is_some());
+        let joint = |definition: &BackendDefinition| {
+            if definition.finite_constructor_heads(&sort()).is_some() {
+                Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE.into())
+            } else {
+                OpenPoints::joint([
+                    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                    OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+                ])
+            }
+        };
+        let withheld = |name: &str, definition: &BackendDefinition| {
+            assert_eq!(
+                cycle_any_bottom_in(definition, "k", vec![var("Y")], ReadingMode::Default),
+                (false, Vec::new(), None),
+                "{name} default"
+            );
+            assert_eq!(
+                cycle_any_bottom_in(definition, "k", vec![var("Y")], ReadingMode::Strict),
+                (false, Vec::new(), joint(definition)),
+                "{name} strict"
+            );
+        };
+        withheld("unwritten no junk", &unwritten);
+        withheld("written no junk", &written_no_junk);
+        for (name, f2) in [
+            (
+                "erratum, g first",
+                r"axiom{} \not{SortS{}}(\and{SortS{}}(g{}(X0:SortS{}, X1:SortS{}), k{}(Y0:SortS{}))) [constructor{}()]",
+            ),
+            (
+                "erratum, k first",
+                r"axiom{} \not{SortS{}}(\and{SortS{}}(k{}(Y0:SortS{}), g{}(X0:SortS{}, X1:SortS{}))) [constructor{}()]",
+            ),
+            (
+                "non-erratum",
+                r"axiom{R} \not{SortS{}}(\and{SortS{}}(g{}(X0:SortS{}, X1:SortS{}), k{}(Y0:SortS{}))) []",
+            ),
+        ] {
+            withheld(name, &cycle_text(", unit{}(e{}())", &format!("{e} {f2}")));
+        }
+
+        // Contrast: no unit law, nothing heads an equation, and the cycle is refuted.
+        let free = cycle_text("", e);
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(
+            cycle_in(&free, "k", vec![var("Y")], ReadingMode::Default),
+            (true, both, None)
+        );
+        assert_eq!(
+            cycle_in(&free, "k", vec![var("Y")], ReadingMode::Strict),
+            (false, Vec::new(), joint(&free))
+        );
+    }
+
+    /// CYCLEWITH beside the other no-claim equation heads (KCore Q-Y1): `Y = k(Y)` at a sort
+    /// with a constructor `c` a written equation `c(a()) = a()` heads, or a constructor `h`
+    /// declared `comm{}()` (its convention adds the commutativity law, kk:t406 [ruling.kore]
+    /// (5)). Either heads an equation that is no claim, so the default
+    /// `constructors-unless-equated` states no no confusion between it and `k`, and the cycle
+    /// is withheld in a default run, recording nothing. The load refuses a written `c(a()) =
+    /// a()` at a constructor with no algebraic or overload attribute
+    /// (`verify::verify_function_head`), so `c`'s mark is built
+    /// (`BackendDefinition::with_constructors_equated`). A subsort below `S` does not withhold:
+    /// kk:t401-inj-ctor-distinct's convention holds `k` apart from the injection, and the cycle
+    /// is refuted as without it.
+    #[test]
+    fn a_cycle_beside_an_equation_head_of_its_sort_is_withheld() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, ReadingMode,
+        };
+        let written_equation = cycle_text(
+            "",
+            r"symbol c{}(SortS{}) : SortS{} [constructor{}(), functional{}()]",
+        )
+        .with_constructors_equated(&["c"]);
+        let comm = cycle_text(
+            "",
+            r"symbol h{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), comm{}()]",
+        );
+        let attributes = |definition: &BackendDefinition, name: &str| {
+            definition.symbols()[&Name::from(name)].attributes.clone()
+        };
+        assert!(attributes(&written_equation, "c").constructor_equated());
+        assert!(attributes(&comm, "h").constructor_equated());
+        for (name, definition) in [("written equation", &written_equation), ("comm", &comm)] {
+            assert_eq!(
+                cycle_any_bottom_in(definition, "k", vec![var("Y")], ReadingMode::Default),
+                (false, Vec::new(), None),
+                "{name}"
+            );
+        }
+
+        let subsorted = cycle_text(
+            "",
+            r"sort SortB{} []
+            symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+            axiom{R} \exists{R}(Value:SortS{}, \equals{SortS{}, R}(Value:SortS{}, inj{SortB{}, SortS{}}(From:SortB{}))) [subsort{SortB{}, SortS{}}()]",
+        );
+        assert!(attributes(&subsorted, "k").apart_from_injection(&Sort::simple("SortB")));
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(
+            cycle_in(&subsorted, "k", vec![var("Y")], ReadingMode::Default),
+            (true, both, None)
+        );
+    }
+
     /// `Y = k(Y)` where a written sentence equates `k` with a variable of its sort (no loaded
     /// text writes one yet, so the mark is built,
     /// `BackendDefinition::with_constructors_equated_with_variable`): `k`'s no confusion is

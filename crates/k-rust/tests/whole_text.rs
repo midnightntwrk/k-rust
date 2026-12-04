@@ -21,6 +21,7 @@ use k_rust::kore::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol}
 use k_rust::kore::parser::{parse_definition, parse_pattern};
 use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust::kore::unit_law;
 use k_rust::whole_text::{
     ConventionLaw, ExistenceDecision, LawSpelling, UndecidedForm, UndecidedSentence,
     existence_census, existence_decision, hook_silence, read_sentences, reading_id,
@@ -1221,6 +1222,102 @@ fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
     assert!(
         matches!(answer, DirectAnswer::Finals(_)),
         "{name} without F < S: {answer:?}"
+    );
+}
+
+/// c4503 and c4581 (LISTHOLE, NJCOUNT; lane NJONE): KItem's no-junk sentence lists the one
+/// constant a, which kk:t400-ctor-functional's reader selects, and KItem is the element sort of
+/// the List hooked LIST.List, beside List values no hook gives (k1 and k2; w(k1) and w(k2) of a
+/// world hook) that p's two equations apply. Under t400's one-value KItem is one element, so the
+/// concatenations in both orders are one list and p's equations tie apart values there
+/// (nomodel {t34, t836}); under at-least-one the text has a model and the end is d (k-rust-a8's
+/// ruling with e5 and KCore). krust does not make the count, so it withholds: the default
+/// refuses with the no-junk count's ticket, recording the readings the no model rests on, and
+/// the strict run stops open at their two points. Never the final d, which the run alone gives
+/// (the wrong value lane NJONE fixed).
+///
+/// The contrasts: without the no-junk sentence the text has a model, nothing is found and d
+/// stands; c4580's world hook at List is applied by no sentence, so nothing is found either.
+#[test]
+fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes() {
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    for name in [
+        "c4503-listhole-nojunk-list-commute-nomodel",
+        "c4581-njcount-world-list-commute-nomodel",
+    ] {
+        let inputs = control(name);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(sentences.decided_false.is_empty(), "{name}: {sentences:?}");
+        let first = sentences
+            .undecided
+            .iter()
+            .find(|found| found.form.refuses());
+        assert!(
+            first.is_some_and(|found| found.form == UndecidedForm::NoJunkCollectionCount
+                && found.sentence.contains("hooked LIST.List")),
+            "{name}: {sentences:?}"
+        );
+        let default = record(&inputs, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
+                assert!(
+                    cause.contains("nojunk-collection-count"),
+                    "{name} in Default: {cause}"
+                );
+            }
+            other => panic!("{name} in Default: {other:?}"),
+        }
+        assert_eq!(
+            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+            recorded,
+            "{name} in Default"
+        );
+        match record(&inputs, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+                assert!(
+                    cause.contains("functional-attribute-meaning")
+                        && cause.contains("constructor-term-value-count"),
+                    "{name} in Strict: {cause}"
+                );
+            }
+            other => panic!("{name} in Strict: {other:?}"),
+        }
+        let without_no_junk = edited(name, |definition| {
+            remove_axioms(definition, 1, |pattern| {
+                matches!(pattern, Pattern::Or { .. })
+            });
+        });
+        let refused: Vec<UndecidedSentence> = found(&without_no_junk.0, &without_no_junk.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{name} without no-junk: {refused:?}");
+        let answer = record(&without_no_junk, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{name} without no-junk: {answer:?}"
+        );
+    }
+    let name = "c4580-njcount-world-list-unapplied-consistent";
+    let inputs = control(name);
+    assert!(
+        found_of_form(&inputs, UndecidedForm::NoJunkCollectionCount).is_empty(),
+        "{name}"
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "{name}: {answer:?}"
     );
 }
 
@@ -5814,7 +5911,9 @@ fn apart(first: &str, second: &str, sort: &str) -> String {
 /// from `e2` by kk:t396's `constructors-for-sort`, a reading), `"one-value"` (`d` written one way
 /// and declared `function{}()`, `z1` and `z2` written one value and apart, `e2` one element by
 /// kk:t400's `one-value` alone: meeting (c), a reading) or `"written"` (`d` written one way, `z`
-/// written one value and apart from `e2`: meeting (b), resting on no reading).
+/// written one value and apart from `e2`: meeting (b), resting on no reading) or `"existence"`
+/// (`"written"` without `z`'s one-value sentence: meeting (b) by kk:t400's existence, resting on
+/// no reading and naming t400).
 fn second_unit_law(meeting: &str) -> Vec<String> {
     let mut sentences = vec!["sort SortT{} []".to_owned()];
     match meeting {
@@ -5840,6 +5939,16 @@ fn second_unit_law(meeting: &str) -> Vec<String> {
             "symbol Lbld{}(SortT{}, SortT{}) : SortT{} [unit{}(Lble2{}())]".to_owned(),
             one_way("Lbld", "SortT{}"),
             one_value("Lblz", "SortT{}"),
+            apart("Lble2", "Lblz", "SortT{}"),
+        ]),
+        // As "written" with `z`'s one-value sentence left out: `z`'s element is kk:t400's
+        // existence's alone, the at-least part both its readings share, so meeting (b) rests on
+        // no reading and names t400 beside t100.
+        "existence" => sentences.extend([
+            "symbol Lble2{}() : SortT{} []".to_owned(),
+            "symbol Lblz{}() : SortT{} []".to_owned(),
+            "symbol Lbld{}(SortT{}, SortT{}) : SortT{} [unit{}(Lble2{}())]".to_owned(),
+            one_way("Lbld", "SortT{}"),
             apart("Lble2", "Lblz", "SortT{}"),
         ]),
         other => panic!("no meeting {other}"),
@@ -6018,6 +6127,96 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
             "{mode:?}: {:?}",
             record.readings
         );
+    }
+}
+
+/// UNITCONTRA-3 (KCore R3, 2026-12-04): the whole-text route and the direct record answer one id
+/// set, the same-rank union: the union of the entries of the meetings at the top rank, a meeting
+/// resting on no reading above one resting on a reading. Ids are part of the value, so a route
+/// naming another set gives another answer.
+///
+/// `c` at `S` is written one way, and `x`, written one value, is written apart from `e`: meeting
+/// (b) on the written facts alone, kk:t100-ctor-unit's no model under every reading. Beside it, a
+/// second law `d` at `T`:
+/// - (A) `"one-value"`: `d`'s own meeting (c) reads `e2` one element by kk:t400's `one-value`
+///   alone, a reading. It ranks below `c`'s, so the answer is `nomodel{t100}`, and no mode
+///   records `one-value`, since the answer does not rest on it.
+/// - (B) `"existence"`: `d`'s own meeting (b) uses `z`'s element, which only kk:t400's existence
+///   supplies (the at-least part both its readings share): no reading, so it ranks with `c`'s,
+///   and the answer is `nomodel{t100, t400}`.
+///
+/// Each text is checked to be what it claims (`unit_law_meetings`), then both routes are asked in
+/// both modes: the whole text's decided no model (`read_sentences`) and the direct record name
+/// the same set, that set, recording no reading.
+#[test]
+fn both_routes_answer_the_same_rank_union_of_unit_law_meetings() {
+    for (meeting, expected) in [
+        ("one-value", vec!["kk:t100-ctor-unit"]),
+        (
+            "existence",
+            vec!["kk:t100-ctor-unit", "kk:t400-ctor-functional"],
+        ),
+    ] {
+        let one_way_c = one_way("Lblc", "SortS{}");
+        let mut extra = vec![one_way_c.as_str()];
+        let second = second_unit_law(meeting);
+        extra.extend(second.iter().map(String::as_str));
+        let inputs = unit_text(UNIT_ATTRIBUTE, &extra);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let meetings = unit_law::unit_law_meetings(&parsed, &inputs.2);
+        let [(c_law, Some(c_meeting)), (d_law, Some(d_meeting))] = meetings.as_slice() else {
+            panic!("{meeting}: {meetings:?}");
+        };
+        assert_eq!((c_law.symbol, d_law.symbol), ("Lblc", "Lbld"), "{meeting}");
+        assert!(
+            c_meeting.rests_on_no_reading() && c_meeting.ingredient().is_none(),
+            "{meeting}: {c_meeting:?}"
+        );
+        match meeting {
+            "one-value" => assert!(
+                d_meeting.one_value_reading && !d_meeting.constructor_facts,
+                "{meeting}: {d_meeting:?}"
+            ),
+            _ => assert!(
+                d_meeting.rests_on_no_reading()
+                    && d_meeting.ingredient() == Some(unit_law::VALUE_COUNT_ENTRY),
+                "{meeting}: {d_meeting:?}"
+            ),
+        }
+        let expected: BTreeSet<&str> = expected.into_iter().collect();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(sentences.undecided.is_empty(), "{meeting}: {sentences:?}");
+        let mut decided = vec!["the unit law of Lblc with Lble"];
+        if meeting == "existence" {
+            decided.push("the unit law of Lbld with Lble2");
+        }
+        assert_eq!(
+            sentences
+                .decided_false
+                .iter()
+                .map(|sentence| sentence.sentence.as_str())
+                .collect::<Vec<_>>(),
+            decided,
+            "{meeting}: {sentences:?}"
+        );
+        let whole_text = sentences.no_model_entries();
+        assert_eq!(whole_text, expected, "{meeting}: the whole-text route");
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            match &record.answer {
+                DirectAnswer::NoModel { entries, cause } => assert_eq!(
+                    entries, &whole_text,
+                    "{meeting}, {mode:?}: the direct record against the whole text: {cause}"
+                ),
+                other => panic!("{meeting}, {mode:?}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{meeting}, {mode:?}: {:?}",
+                record.readings
+            );
+        }
     }
 }
 

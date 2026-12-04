@@ -1,0 +1,63 @@
+# The end the native kore.k must give the control c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step
+# (README.md, "Controls"; LAWPROBE3 (b): the unit law at a rewrite axiom's left side, in
+# c5177-lawprobe-comm-ctor-rewrite-lhs-under-wrapper-step's wrapper form, with e, a and c constructors as
+# at c5179-lawprobe2-unit-ctor-ground-lhs-function-eq-apart-nomodel): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5182-LAWPROBE3-UNIT-CTOR-REWRITE-LHS-UNDER-WRAPPER-STEP"
+argument = '''
+The text (a bare :N is a line of c5182-lawprobe3-unit-ctor-rewrite-lhs-under-wrapper-step.kore): sorts
+S and P; at S the constants e and a, each with constructor{}() and functional{}() (:5, :6), and
+c : S, S -> S carrying constructor{}(), functional{}() and unit{}(e()) (:8); at P check : S -> P and the
+constant found, each with constructor{}() and functional{}() (:9, :10); one-value sentences of e, a,
+every c-term, every check-term and found (:12-:16); found written apart from every check-term (:18); one
+rewrite axiom r, check(c(a, e())) => found (:20). No equation. The start is check(a).
+The unit law: kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e()) = K and c(e(), K) = K at
+c's (2) form, ruled (READINGS.toml has no t100 hypothesis). No written sentence is of t100 (4)'s erratum
+forms: the one \not(\and(..)) sentence (:18) applies check and found, neither carrying unit{}(), and no
+sentence relates e, a or c.
+A constructor with unit{}(). t100 [ruling.kore] (5) leaves what constructor{}() states at a symbol that
+also carries unit{}() to kk:t396-ctor-attribute-alone, whose [ruling.kore] (4) computes each reading.
+Under the default constructors-unless-equated (the registry's). c heads the law's equation, added by a
+convention, so the reading states neither c's no confusion with itself nor c apart from e or a; e, a,
+check and found head no equation and are constructors of their sorts (e and a apart, check one way),
+and every element of S is an e, an a or a c-term. The step: a has an element u and e an element z (:12,
+:13); the right unit law at K := u gives c(u, z) = {u}, so c(a(), e()) is a's set {u}, and r's left
+side check(c(a(), e())) and the start check(a) denote one set; the start's elements are in r's left side
+and it steps to found (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor; found is
+final, its element in no check-term (:18; kk:t06-final-configuration). The finals are {found}. A model:
+S = {u, z}, a = {u}, e = {z}, c(x, z) = c(z, x) = {x} and c(u, u) = {u}; P = {check(u), check(z), q},
+check injective, found = {q}. Every written sentence, the law, e's and a's apartness and the no junk
+hold. Under stated-laws-only the unit law equates c's terms with a variable, so the attribute states no
+no confusion of c with any constructor of S (the unit law's pair, equatedVar), and the finals are
+{found} by the same argument, in the same model.
+Under no-confusion and constructors-for-sort. Each states c apart from a at every carrier, whatever
+sentences stand: c(u, z) and u share no element. The law makes c(u, z) = {u}: the theory has no model,
+whatever the start, as at c5179 (t396 (4): the unit law meets c's distinctness).
+The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
+open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"), as at c5177.
+The default end, by rank (a route's rank is the set of readings it needs; the top rank is the
+inclusion-minimal sets, and the ids are the union over every top-rank route). The step route needs t100's
+unit law, ruled with no reading, and the written sentences; no route reaches {found} with no reading,
+since no-confusion and constructors-for-sort give no model. In default mode the one top-rank route is the
+step route under t396's default constructors-unless-equated (stated-laws-only gives {found} by the same
+route, but it is no default), so the [default_end] records that reading. Every route uses only at-least
+parts of the one-value sentences, written under every reading of kk:t400-ctor-functional, and
+kk:t710-ctor-terms-finite parts nothing a route uses (e, a and found are finite generators; c and check
+build over them), so no route needs a reading of either. No route of the default mode reaches a no
+model, so kk:t836-written-facts-no-denotation is named by none. In default mode the end is {found}, the
+[default_end] below.
+What this probes. The step's matcher at a rewrite axiom's left side whose c-term is equal to the start's
+argument only by the unit law. c and a both carry constructor{}(). A matcher that reads them apart past
+the unit law's label (c(a(), e()) a c-term, a no c-term) fails r at the head and answers the start
+final: a missing successor, a wrong step answer. A decided no model is a wrong answer in default mode
+too. One that leaves the match undecided gives a conditioned list, sound where it is true in every model
+of the default: a precision gap; a ticket is a precision gap too.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+finals = ['Lblfound{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
