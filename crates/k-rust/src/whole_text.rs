@@ -4310,3 +4310,332 @@ fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
     heads.len() == 2
         && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
 }
+
+/// The entry that states a symbol's one value at every argument from `function{}()` together
+/// with `total{}()` at a symbol with no sort parameter (settled, form means; its statement and
+/// reason (5): a fact giving the symbol no value at some argument leaves the text no model).
+const TOTAL_FUNCTION_ENTRY: &str = "kk:t465-total-with-function";
+
+/// The most instances of a `KEQUAL.ite` symbol's sort parameters at the text's sorts
+/// [`hook_silence`] reads; a symbol with more is not read, and so never found.
+const ITE_INSTANCES: usize = 1 << 16;
+
+/// A hooked symbol of the text's own whose one-value fact its hook contradicts at some argument
+/// under the reading `hook-carries` of hook-at-declared-sort ([`hook_silence`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HookSilence {
+    /// The symbol, by its KORE name.
+    pub symbol: String,
+    /// Its hook.
+    pub hook: String,
+    /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
+    /// (its clause (c)), and kk:t465-total-with-function's where the one-value fact is
+    /// `function{}()` with `total{}()`.
+    pub entries: BTreeSet<&'static str>,
+    /// Where the hook's operation gives the symbol no value.
+    pub silence: String,
+    /// What gives the symbol exactly one value at every argument.
+    pub one_value: String,
+}
+
+impl fmt::Display for HookSilence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "the symbol {} is hooked {}, whose operation at the declared sorts gives it no value \
+             {}, while {} gives it exactly one value at every argument",
+            self.symbol, self.hook, self.silence, self.one_value
+        )
+    }
+}
+
+/// The first hooked symbol of the theory of `module` in `definition` whose hook gives it no value
+/// at some argument under the reading `hook-carries` of hook-at-declared-sort, while a fact of
+/// the text gives it exactly one value at every argument: under that reading the text has no
+/// model (kk:t207-hook-result-sort (7); the fact's entry and kk:t836-written-facts-no-denotation
+/// (c)). `None` where none is found.
+///
+/// Under `hook-carries` a hooked symbol is its hook's operation at its declared sorts: its value
+/// at an argument is the operation's value there where that is an element of its result sort,
+/// and it has none where the operation is undefined or its value lies outside the result sort.
+/// Every carrier is nonempty (introduction-to-matching-logic.tex:704-707), so a sort of
+/// arguments at which the operation is silent holds one. Two silences are read, from the
+/// declaration and the written sorts alone, never from a run, so they hold whether or not a
+/// sentence applies the symbol:
+///
+/// - an argument position the operation is defined only at builtin values
+///   (`k_rust_backend::builtin::defined_only_at_builtin_values`), declared at a sort with no sort
+///   hook that lies in no written subsort pair: no element of it is a builtin value;
+/// - `KEQUAL.ite`, at an instance of its sort parameters at the text's sorts whose condition sort
+///   carries `BOOL.Bool`'s hook, with a branch at a sort that is not its result sort and is in no
+///   subsort order with it: at that branch's condition the operation's value is the branch's
+///   argument, no element of the result sort.
+///
+/// Each such argument fails kk:t405-hook-attribute [ruling.kore] (2)'s test (at the instance,
+/// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
+/// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
+/// one-value fact is the symbol's written one-value sentence covering every instance
+/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter and
+/// no `functional{}()`, `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and
+/// t836); `total{}()` alone or `functional{}()` with no written sentence is not read (their
+/// meanings are kk:t464's and kk:t397's points).
+#[must_use]
+pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let sorts = WrittenSorts::of(&modules);
+    let mut found = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            let hook = attribute_string(attributes, "hook")?;
+            let silence = argument_outside_domain(hook, argument_sorts, &sorts).or_else(|| {
+                branch_outside_result(hook, symbol, argument_sorts, result_sort, &sorts)
+            })?;
+            let (entries, one_value) = one_value_fact(&theory, symbol, attributes)?;
+            Some(HookSilence {
+                symbol: symbol.name.clone(),
+                hook: hook.to_owned(),
+                entries,
+                silence,
+                one_value,
+            })
+        });
+    // Every entry whose statement denies the model at some found symbol names the no model, so
+    // the first symbol's account carries the union of all the found symbols' entries.
+    let mut first = found.next()?;
+    for other in found {
+        first.entries.extend(other.entries);
+    }
+    Some(first)
+}
+
+/// The entries that each, by itself, state the no model beside a silence of `symbol`'s hook, and
+/// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
+/// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
+/// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
+/// `total{}()` at a symbol with no sort parameter, no written one-value sentence and no
+/// `functional{}()` is [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+fn one_value_fact(
+    theory: &[&Pattern],
+    symbol: &Symbol,
+    attributes: &Attributes,
+) -> Option<(BTreeSet<&'static str>, String)> {
+    let every_instance = |parameters: &[Sort]| {
+        let mut seen = BTreeSet::new();
+        parameters
+            .iter()
+            .all(|parameter| matches!(parameter, Sort::Variable(name) if seen.insert(name)))
+    };
+    if theory.iter().any(|axiom| {
+        existence_head(axiom)
+            .is_some_and(|head| head.name == symbol.name && every_instance(&head.sort_parameters))
+    }) {
+        return Some((
+            BTreeSet::from([WRITTEN_FACTS_ENTRY]),
+            "its written one-value sentence".to_owned(),
+        ));
+    }
+    let bare = |key: &str| {
+        attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, arguments }
+                if symbol.name == key && arguments.is_empty())
+        })
+    };
+    (symbol.sort_parameters.is_empty() && bare("function") && bare("total") && !bare("functional"))
+        .then(|| {
+            (
+                BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+                "function{}() together with total{}()".to_owned(),
+            )
+        })
+}
+
+/// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort
+/// parameter, with its sort hook if it carries one, and the written subsort pairs between such
+/// sorts.
+struct WrittenSorts<'a> {
+    declared: BTreeMap<&'a str, Option<&'a str>>,
+    pairs: BTreeSet<(&'a str, &'a str)>,
+}
+
+impl<'a> WrittenSorts<'a> {
+    fn of(modules: &[&'a Module]) -> Self {
+        let mut sorts = WrittenSorts {
+            declared: BTreeMap::new(),
+            pairs: BTreeSet::new(),
+        };
+        for sentence in modules.iter().flat_map(|module| &module.sentences) {
+            match sentence {
+                Sentence::SortDeclaration {
+                    name,
+                    parameters,
+                    attributes,
+                    ..
+                } if parameters.is_empty() => {
+                    sorts
+                        .declared
+                        .insert(name.as_str(), attribute_string(attributes, "hook"));
+                }
+                Sentence::Axiom { attributes, .. } => {
+                    for attribute in &attributes.0 {
+                        if let Pattern::Application { symbol, arguments } = attribute
+                            && symbol.name == KoreAttribute::Subsort.as_str()
+                            && arguments.is_empty()
+                            && let [lesser, greater] = symbol.sort_parameters.as_slice()
+                            && let (Some(lesser), Some(greater)) =
+                                (nullary_sort(lesser), nullary_sort(greater))
+                        {
+                            sorts.pairs.insert((lesser, greater));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        sorts
+    }
+
+    /// Whether `sort` is declared with no sort hook and lies in no written subsort pair.
+    fn unhooked_alone(&self, sort: &str) -> bool {
+        self.declared.get(sort) == Some(&None)
+            && !self
+                .pairs
+                .iter()
+                .any(|(lesser, greater)| *lesser == sort || *greater == sort)
+    }
+
+    /// Whether `lesser` is below `greater` by a chain of written subsort pairs.
+    fn below(&self, lesser: &str, greater: &str) -> bool {
+        let mut reached = BTreeSet::from([lesser]);
+        let mut pending = vec![lesser];
+        while let Some(sort) = pending.pop() {
+            for (from, to) in &self.pairs {
+                if *from == sort && reached.insert(*to) {
+                    if *to == greater {
+                        return true;
+                    }
+                    pending.push(*to);
+                }
+            }
+        }
+        false
+    }
+}
+
+/// The name of `sort` where it is a sort with no argument.
+fn nullary_sort(sort: &Sort) -> Option<&str> {
+    match sort {
+        Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
+        _ => None,
+    }
+}
+
+/// Where `hook`'s operation is silent at an argument position declared at a sort that holds no
+/// builtin value ([`hook_silence`]'s first form).
+fn argument_outside_domain(
+    hook: &str,
+    argument_sorts: &[Sort],
+    sorts: &WrittenSorts<'_>,
+) -> Option<String> {
+    argument_sorts
+        .iter()
+        .enumerate()
+        .find_map(|(position, sort)| {
+            let sort = nullary_sort(sort)?;
+            (sorts.unhooked_alone(sort)
+                && k_rust_backend::builtin::defined_only_at_builtin_values(
+                    hook,
+                    argument_sorts.len(),
+                    position,
+                ))
+            .then(|| {
+                format!(
+                    "at any argument whose argument {} is an element of {sort}, which carries no \
+                     sort hook and lies in no subsort pair, so that it is no builtin value, the \
+                     only arguments {hook} is defined at there",
+                    position + 1
+                )
+            })
+        })
+}
+
+/// Where `KEQUAL.ite`, the hook of `symbol` declared at `argument_sorts` and `result_sort`, is
+/// silent at an instance of the symbol's sort parameters at the text's sorts, its value a branch
+/// outside the result sort ([`hook_silence`]'s second form).
+fn branch_outside_result<'s>(
+    hook: &str,
+    symbol: &'s Symbol,
+    argument_sorts: &'s [Sort],
+    result_sort: &'s Sort,
+    sorts: &WrittenSorts<'s>,
+) -> Option<String> {
+    let [condition, then_branch, else_branch] = argument_sorts else {
+        return None;
+    };
+    if hook != "KEQUAL.ite" {
+        return None;
+    }
+    let parameters: Vec<&str> = symbol
+        .sort_parameters
+        .iter()
+        .filter_map(|parameter| match parameter {
+            Sort::Variable(name) => Some(name.as_str()),
+            Sort::Application { .. } => None,
+        })
+        .collect();
+    let candidates: Vec<&str> = sorts.declared.keys().copied().collect();
+    let instances = candidates
+        .len()
+        .checked_pow(u32::try_from(parameters.len()).ok()?)?;
+    if instances > ITE_INSTANCES {
+        return None;
+    }
+    (0..instances).find_map(|index| {
+        let mut assignment = BTreeMap::new();
+        let mut rest = index;
+        for parameter in &parameters {
+            assignment.insert(*parameter, candidates[rest % candidates.len()]);
+            rest /= candidates.len();
+        }
+        let at = |sort: &'s Sort| -> Option<&'s str> {
+            match sort {
+                Sort::Variable(name) => assignment.get(name.as_str()).copied(),
+                Sort::Application { .. } => nullary_sort(sort),
+            }
+        };
+        let (condition, then_sort, else_sort, result) = (
+            at(condition)?,
+            at(then_branch)?,
+            at(else_branch)?,
+            at(result_sort)?,
+        );
+        if sorts.declared.get(condition) != Some(&Some("BOOL.Bool")) {
+            return None;
+        }
+        [(then_sort, "true", 2), (else_sort, "false", 3)]
+            .into_iter()
+            .find(|(branch, _, _)| {
+                *branch != result && !sorts.below(branch, result) && !sorts.below(result, branch)
+            })
+            .map(|(branch, value, position)| {
+                format!(
+                    "at its instance ({condition}, {then_sort}, {else_sort}) : {result} and a \
+                     condition {value}, where the operation's value is its argument {position}, \
+                     an element of {branch}, a sort that is not {result} and is in no subsort \
+                     order with it"
+                )
+            })
+    })
+}
