@@ -934,6 +934,20 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 "
         )
     };
+    // OVLTOP-4b (item 4): kompile's `K` and `KItem`, `Exp` below `KItem` by a subsort sentence,
+    // so `K` embeds the members' terms through `kseq` and `inj{Exp,KItem}`; and a sort `Other`
+    // that embeds none.
+    const KSEQ: &str = r"  sort SortK{} []
+  sort SortKItem{} []
+  sort SortOther{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortExp{}, SortKItem{}}(From:SortExp{})))
+      [subsort{SortExp{}, SortKItem{}}()]
+";
+    // A nested `\equals` of the ceil sentence beside `KSEQ`.
+    let kseq_ceil = |equals: &str| format!("{KSEQ}{}", ceil(equals));
     const AWAY: &str = r#"
   sort SortAway{} []
   symbol away{}() : SortAway{} [constructor{}(), functional{}()]
@@ -1086,6 +1100,11 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             ),
         ),
         ("ceil", ceil(r"\top{SortExp{}}()")),
+        // OVLTOP-4b (item 4): `I = J` at `Other`, a sort that embeds no member's term.
+        (
+            "variables at a sort embedding no member",
+            kseq_ceil(r"\equals{SortOther{}, SortExp{}}(I:SortOther{}, J:SortOther{})"),
+        ),
         // OVLTOP-2: `f(c()) = go(c())` is a use (`f` an opaque function, one equation, a
         // constructor pattern on the left, no variable on the right), so neither side counts;
         // `f(c()) = go(Z)`, below, is none and counts.
@@ -1210,6 +1229,14 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         (
             "ceil nested equals",
             ceil(r"\equals{SortExp{}, SortExp{}}(Z:SortExp{}, done{}())"),
+        ),
+        // OVLTOP-4b (item 4): `I = J`, universal at `K`, makes `K` one element, and `K` embeds
+        // the members' terms through `kseq(inj{Exp,KItem}(..), ..)`: `K` reaches `KItem` through
+        // `kseq` (Q-O10's closure), and `Exp` is below `KItem`. Unclean already at 0f1a6bb757:
+        // the hole is closed by Q-O10 and the per-position rule.
+        (
+            "variables at a sort embedding members",
+            kseq_ceil(r"\equals{SortK{}, SortExp{}}(I:SortK{}, J:SortK{})"),
         ),
         // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `kb() = c2(Y)` holds at every `Y` only where
         // `Exp` is one element (`c2` injective), equating the members' terms, though `Away`, the
