@@ -700,6 +700,24 @@ fn an_equation_indexed_at_a_bare_variable_keeps_no_claim_on_the_heads_its_sort_h
                 });
                 let summary = tally.summary(&label);
                 assert_eq!(tainted, !keeps_claim, "{summary}");
+                // The set of `Mv` elements is no library sort: its hooks' values rest on
+                // `hook-carries` (kk:t207-hook-result-sort (7)), so the template is judged in a
+                // default-mode scope and the tally shows the reading, not a decision unrecorded.
+                // The scope reads the other points its instances meet as a default run does and
+                // records them too: kk:t400's `one-value` and kk:t397's `functional-axiom`. The
+                // verdicts below are unchanged from the run in no scope.
+                assert!(definition.rests_on_hook_carries());
+                assert_eq!(
+                    tally.readings,
+                    [
+                        "constructor-term-value-count/one-value",
+                        "functional-attribute-meaning/functional-axiom",
+                        "hook-at-declared-sort/hook-carries",
+                    ]
+                    .map(str::to_owned)
+                    .into(),
+                    "{summary}"
+                );
                 assert_eq!(
                     (
                         tally.rejected,

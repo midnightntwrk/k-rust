@@ -1773,13 +1773,14 @@ pub(super) fn check_definition(label: &str, definition: &Definition, rng: &mut R
                 .iter()
                 .map(|equation| equation.valuations.clone())
                 .collect::<Vec<_>>();
-            // At `MvMap`, a map sort of the text's own, K's text does not state the MAP hooks
-            // (kk:t207-hook-result-sort (7)): their values rest on hook-at-declared-sort's
-            // default `hook-carries`, which only a default-mode run takes. Such a definition is
-            // judged in a default-mode scope, whose readings the tally keeps, so that its
-            // instances are decided as a default run decides them and the reading they rest on
-            // is shown; every other definition is judged in no scope, as before.
-            let scope = definition.own_map.then(|| {
+            // At `MvMap`, a map sort of the text's own, and at the set of `Mv` elements, K's text
+            // does not state the collection hooks (kk:t207-hook-result-sort (7)): their values
+            // rest on hook-at-declared-sort's default `hook-carries`, which only a default-mode
+            // run takes (`Definition::rests_on_hook_carries`). Such a definition is judged in a
+            // default-mode scope, whose readings the tally keeps, so that its instances are
+            // decided as a default run decides them and the reading they rest on is shown, not
+            // decided unrecorded; every other definition is judged in no scope, as before.
+            let scope = definition.rests_on_hook_carries().then(|| {
                 crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default)
             });
             let mut tally = check_axioms(label, &loaded, Some(&reordered), &constructed, rng);
