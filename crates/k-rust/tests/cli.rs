@@ -3313,9 +3313,9 @@ fn kcompile_locates_the_ill_formed_uses_of_a_definition_without_anywhere_equatio
 }
 
 /// The definition of the left-out `smt-lemma` tests: the lemma `g-zero`, `g(X) = 0 requires
-/// half(X) >Int 0`, over the partial `half`, with `ceil` in place of the line `CEIL`. As a
-/// simplification it applies only to a symbolic `X`, so `g(4)` is never rewritten by it: a
-/// verdict about `g(4)` is the solver's, through the prelude's lemma.
+/// OPERAND >Int 0`, with `OPERAND` the partial `half(X)` or another operand, and `ceil` in place of
+/// the line `CEIL`. As a simplification it applies only to a symbolic `X`, so `g(4)` is never
+/// rewritten by it: a verdict about `g(4)` is the solver's, through the prelude's lemma.
 const SMT_LEMMA_LEFT_OUT: &str = r#"
 requires "domains.md"
 module LEMMA-SYNTAX
@@ -3330,14 +3330,20 @@ module LEMMA
   syntax Int ::= half(Int) [function, smt-hook((div #1 2))]
                | g(Int) [function, total, smtlib(g)]
   rule <k> go(X) => done(g(X)) ... </k>
-  rule [g-zero]: g(X) => 0 requires half(X) >Int 0 [simplification, smt-lemma, symbolic(X)]
+  rule [g-zero]: g(X) => 0 requires OPERAND >Int 0 [simplification, smt-lemma, symbolic(X)]
 CEIL
 endmodule
 "#;
 
-/// The `smt-lemma` definition with `ceil` as its `half` domain line, and `spec` after it.
-fn smt_lemma_left_out_source(ceil: &str, spec: &str) -> String {
-    format!("{}{spec}", SMT_LEMMA_LEFT_OUT.replace("CEIL", ceil))
+/// The `smt-lemma` definition with `operand` as the lemma's compared operand, `ceil` as its
+/// `half` domain line, and `spec` after it.
+fn smt_lemma_left_out_source(operand: &str, ceil: &str, spec: &str) -> String {
+    format!(
+        "{}{spec}",
+        SMT_LEMMA_LEFT_OUT
+            .replace("OPERAND", operand)
+            .replace("CEIL", ceil)
+    )
 }
 
 /// GAP K21: an `smt-lemma` the solver's prelude leaves out is named at load, once, with the
@@ -3346,20 +3352,24 @@ fn smt_lemma_left_out_source(ceil: &str, spec: &str) -> String {
 /// where `half(X)` is `\bottom`; the prelude leaves it out, and `kprove`, which might need it,
 /// says so. The claim `go(4) => done(0)` needs `g(4) = 0`, which only the prelude's lemma gives
 /// (the simplification does not apply to the concrete `4`): it is not proven while the lemma is
-/// left out; with `half`'s domain stated by an unconditional ceil equation over `>=Int`, which has
-/// an SMT reading, the lemma is stated, nothing is printed, and the claim is proven; and with that
-/// equation but without `smt-lemma`, no warning and the claim again not proven.
+/// left out. A ceil claim `#Ceil(half(X)) => {X >=Int 0 #Equals true} [simplification]` does not
+/// state `half`'s domain: at the unhooked `half` it is withheld (kk:t217-simp-ens, ruling a8
+/// Q-M1), so the lemma is left out and named as without it. The cause contrast is the operand's
+/// domain: the same lemma over `X /Int 2`, whose domain INT.tdiv's row states (the divisor is
+/// not 0), is stated, nothing is printed, and the claim is proven; and without `smt-lemma`, no
+/// warning and the claim again not proven.
 #[test]
 fn kprove_names_an_smt_lemma_the_solver_prelude_leaves_out_once() {
     let spec =
         "module LEMMA-SPEC\n  imports LEMMA\n  claim <k> go(4) => done(0) ... </k>\nendmodule\n";
-    let stated = "  rule #Ceil(half(X)) => {X >=Int 0 #Equals true} [simplification]";
-    for (ceil, lemma, expected, verdict) in [
-        ("", true, 1, "failed"),
-        (stated, true, 0, "proven"),
-        (stated, false, 0, "failed"),
+    let claimed = "  rule #Ceil(half(X)) => {X >=Int 0 #Equals true} [simplification]";
+    for (operand, ceil, lemma, expected, verdict) in [
+        ("half(X)", "", true, 1, "failed"),
+        ("half(X)", claimed, true, 1, "failed"),
+        ("X /Int 2", "", true, 0, "proven"),
+        ("X /Int 2", "", false, 0, "failed"),
     ] {
-        let mut source = smt_lemma_left_out_source(ceil, spec);
+        let mut source = smt_lemma_left_out_source(operand, ceil, spec);
         if !lemma {
             source = source.replace("smt-lemma, ", "");
         }
@@ -3381,13 +3391,17 @@ fn kprove_names_an_smt_lemma_the_solver_prelude_leaves_out_once() {
         let stderr = String::from_utf8(output.stderr).unwrap();
         assert!(
             stdout.starts_with(&format!("claim #1: {verdict} ")),
-            "{ceil:?} {lemma}: {stdout}"
+            "{operand} {ceil:?} {lemma}: {stdout}"
         );
         let warnings = stderr
             .lines()
             .filter(|line| line.contains("is not given to the solver"))
             .collect::<Vec<_>>();
-        assert_eq!(warnings.len(), expected, "{ceil:?} {lemma}: {stderr}");
+        assert_eq!(
+            warnings.len(),
+            expected,
+            "{operand} {ceil:?} {lemma}: {stderr}"
+        );
         if let [warning] = warnings.as_slice() {
             assert!(
                 warning.starts_with("warning: `smt-lemma` LEMMA.g-zero at "),
@@ -3398,7 +3412,9 @@ fn kprove_names_an_smt_lemma_the_solver_prelude_leaves_out_once() {
                 warning.contains("its `requires` reads Lblhalf"),
                 "{warning}"
             );
-            assert!(warning.contains("no ceil equation states it"), "{warning}");
+            if ceil.is_empty() {
+                assert!(warning.contains("no ceil equation states it"), "{warning}");
+            }
         }
         fs::remove_dir_all(root).unwrap();
     }
@@ -3411,7 +3427,7 @@ fn kprove_names_an_smt_lemma_the_solver_prelude_leaves_out_once() {
 #[test]
 fn kcompile_locates_an_smt_lemma_the_solver_prelude_leaves_out() {
     let (root, definition) = fixture();
-    let source = smt_lemma_left_out_source("", "");
+    let source = smt_lemma_left_out_source("half(X)", "", "");
     fs::write(&definition, &source).unwrap();
     let line = source
         .lines()
@@ -16461,9 +16477,9 @@ endmodule
 /// `go(Y) => done(len(Y))` reads `\ceil(len(Y))` as without it: not decided at a symbolic `Y`,
 /// the step's undefined part is not shown empty, and the proof stops at
 /// `rule-blocks-with-undefined-result`, with the claim and without it alike. The cause contrast is
-/// the recursion: the same claim beside a `sign` whose equations' guards partition the integers
-/// and name no function is proven with no reading taken, by the equations' cover, which the claim
-/// only restates. (This pin once read the claim unvalidated, and before that used a ceil claim
+/// the recursion: a `sign` whose equations' guards partition the integers and name no function
+/// is proven with no reading taken, by the equations' cover, with the same claim beside it and
+/// without it alike (the claim only restates the cover). (This pin once read the claim unvalidated, and before that used a ceil claim
 /// of `^Int`: see
 /// `kprove_proves_a_power_at_a_nonnegative_exponent_beside_a_withheld_ceil_claim_strictly`.)
 #[test]
@@ -16504,23 +16520,27 @@ endmodule
             "{claim}: {output}"
         );
     }
-    let (verdicts, output, readings) = claim_verdicts_and_readings(
-        &source(
-            "sign",
-            "rule sign(X) => 0 requires X <=Int 0
+    // The cover proves `sign` defined, with the claim and without it alike: the claim adds
+    // nothing.
+    for claim in ["rule #Ceil(sign(_:Int)) => #Top [simplification]", ""] {
+        let (verdicts, output, readings) = claim_verdicts_and_readings(
+            &source(
+                "sign",
+                "rule sign(X) => 0 requires X <=Int 0
   rule sign(X) => 1 requires X >Int 0",
-            "rule #Ceil(sign(_:Int)) => #Top [simplification]",
-        ),
-        "LEN",
-        "LEN-SPEC",
-        &["--strict-readings"],
-    );
-    assert_eq!(
-        claim_verdict(&verdicts, "defined", &output),
-        "proven",
-        "{output}"
-    );
-    assert!(readings.is_empty(), "{readings:?}");
+                claim,
+            ),
+            "LEN",
+            "LEN-SPEC",
+            &["--strict-readings"],
+        );
+        assert_eq!(
+            claim_verdict(&verdicts, "defined", &output),
+            "proven",
+            "{claim}: {output}"
+        );
+        assert!(readings.is_empty(), "{claim}: {readings:?}");
+    }
 }
 
 const PARTIAL_HALF: &str = r#"

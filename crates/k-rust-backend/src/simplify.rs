@@ -5591,6 +5591,13 @@ fn apply_ceil_theory(
     );
     for (_, rules) in selection.groups() {
         match scan_group(rules, indeterminate, |rule| {
+            // A withheld ceil claim (`definedness::ceil_claim_gate`: a claim at an unhooked head,
+            // or at a hooked head no row decides) is no sentence of the theory: it does not apply,
+            // and the rows below are read as without it. It is set aside before anything of it is
+            // read, so a literal it holds opens no point (kk:t217-simp-ens).
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                return Ok(EquationAttempt::NotApplicable(()));
+            }
             // A ceil equation holding an out-of-range machine-integer literal
             // (`crate::literal::answer_where`): refuted by its left-hand side as any other, taken
             // with the reading `residue` in a default-mode run, `open(mint-literal-out-of-range)`
@@ -5614,12 +5621,6 @@ fn apply_ceil_theory(
                 return Ok(EquationAttempt::Indeterminate(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
-            }
-            // A ceil claim at a hooked head that no row decides is no sentence of the theory
-            // (`definedness::ceil_claim_gate`): it does not apply, and the rows below are read
-            // as without it.
-            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
-                return Ok(EquationAttempt::NotApplicable(()));
             }
             apply_ceil_equation(
                 definition,
