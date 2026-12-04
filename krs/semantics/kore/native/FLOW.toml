@@ -832,6 +832,34 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): the overload axiom (:26) makes q(inj(v)) the element p(v) (:19), which SortR's no-junk sentence (:22) makes g's, and q is written apart from g (:24): no model (t836 (f)); g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check joins :26 and :22 against :24; closed forward"
 
+# KILLERS2 (killers of the surviving form E and form A guards): a bare equation of Q at a covered tuple
+# (form E's shared condition at Q), Q carrying idem{}() reached with a start that applies no Q (form E's
+# attribute guard), and a partner g no reading parts from p with SortR's no junk the reading's, not
+# written (form A's partner test). Each start is v => w, applying neither family member.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4990-wholeinjae-rhs-noconf-q-equated-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): the overload axiom (:26) makes Q(inj(v), z) the element L(v, z) and the bare equation Q(inj(v), z) = d (:28) makes it d's, while t407's overload-equal holds L's terms apart from d, a constructor outside every family: no model by the default; Q heads :28, so form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check joins :26 and :28 against t407's clause; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4991-wholeinjae2-rhs-noconf-idem-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): Q's idem{}() states Q(inj(v), inj(v)) = inj(v) (t406 [ruling.kore] (5), Q having a value at every argument) and the overload axiom (:23) makes it L(v, inj(v)), which t407's overload-equal holds apart from inj{SortV{}, SortT{}}'s terms: no model by the default; rule [wholeinj-ovl-rhs-noconf] takes no Q carrying idem{}() (wieRhsBare), the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads the idempotency law against t407's clause at the injection; closed forward"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward"
+
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
 # (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there
@@ -1680,6 +1708,27 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS (NJKILL, measured; <wholeOpen> holds that name alone, beside the wtOneWayOnly marker, no ticket): f's one equation axiom, f() = e2 under not (exists X:T. h(X) = e2), holds its exists over T, the one no-junk sort, in positive position with no term witness, so the cut to the generators' image is not shown to keep it (rule singlewit-nojunk-read-witnessed). f has no second equation or equality, so FNMEET meets nothing. The end nomodel stands (T = {a's element} makes the premise hold, f() = e2, against the written apart axiom of f and e2: t836 (f)), reached once a model check decides it"
+
+# KILLERS2 (the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, krust 75ce2b3a34 krun at nice 19,
+# answer.ts --expect, <wholeOpen> read with the Read tool): c4503's and c4504's commuting lists with
+# one equation of p and one of q, at the two orders, and a written sentence that p and q share no
+# element at any one list, so no two sentences of one function symbol meet and the collection's
+# NOJUNK ticket is the one open whole-text name.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4993-listhole-nojunk-list-commute-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (KILLERS2, measured; <wholeOpen> holds that name alone, beside the wtOtherUnread marker, no ticket): k1 and k2, constants of List over KItem no hook gives, fail njCollClosed (rule listhole-nojunk-coll-closed). p and q have one equation axiom each, so FNMEET meets nothing, and the written sentence over p and q applies no hooked symbol. The end nomodel stands (over the one-element KItem cat(k1, k2) and cat(k2, k1) are one list, at which p and q are both b's element, against the written sentence: t34, t836), reached once a model check decides it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4994-listhole2-nojunk-list-inj-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS (KILLERS2, measured; <wholeOpen> holds that name alone, beside the wtOneWayOnly and wtOtherUnread markers, no ticket): g's read equality applies inj{E, List} into a List over KItem with no written cell pair (rule listhole-nojunk-coll-inj). p and q have one equation axiom each, so FNMEET meets nothing, and the written sentence over p and q applies no hooked symbol. The end nomodel stands (over the one-element KItem cat(inj(e1), inj(e2)) and cat(inj(e2), inj(e1)) are one non-empty set of lists, at whose elements p and q are both b's element, against the written sentence: t34, t836), reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"

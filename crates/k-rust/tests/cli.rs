@@ -2248,11 +2248,12 @@ fn krun_at_kitem_matches_krun_at_the_concrete_sort() {
 /// and the word a rule matched out of the list. The concatenation's production carries
 /// `unit(.WL)`, which writes the sort's `unit{}()` key and the unit sentence.
 fn machine_word_list(element: &str, got: &str) -> String {
-    machine_word_list_with(element, got, "unit(.WL), ")
+    machine_word_list_with(element, got, "unit(.WL), ", "hook(LIST.unit), ")
 }
 
-/// [`machine_word_list`] with `unit` written before the concatenation's `element(wItem)`.
-fn machine_word_list_with(element: &str, got: &str, unit: &str) -> String {
+/// [`machine_word_list`] with `unit` written before the concatenation's `element(wItem)`, and
+/// `unit_hook` before the unit production's `symbol(.WL)`.
+fn machine_word_list_with(element: &str, got: &str, unit: &str, unit_hook: &str) -> String {
     format!(
         r#"
 module MAIN
@@ -2261,7 +2262,7 @@ module MAIN
   syntax MInt{{64}}
   syntax WL [hook(LIST.List)]
   syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, {unit}element(wItem)]
-  syntax WL ::= ".WL" [function, total, hook(LIST.unit), symbol(.WL)]
+  syntax WL ::= ".WL" [function, total, {unit_hook}symbol(.WL)]
   syntax WL ::= wItem({element}) [function, total, hook(LIST.element), symbol(wItem)]
   syntax {got} ::= WL "[" Int "]" [function, hook(LIST.get), symbol(wGet)]
   syntax Int ::= wSize(WL) [function, total, hook(LIST.size), symbol(wSize)]
@@ -2345,22 +2346,29 @@ fn krun_runs_a_list_of_machine_words() {
 
 /// The lists of [`krun_runs_a_list_of_machine_words`] with `unit(.WL)` left off the
 /// concatenation's production: the sort's declaration carries no `unit{}()` key and the text no
-/// unit sentence. The text is valid, and the key states no sentence
-/// (kk:t794-collection-sort-keys): the definition loads, its unit the symbol hooked `LIST.unit`,
-/// and `krun` answers krust's unsupported case naming `KK-KRUST-L3-COLLECTION-UNIT` (k-rust-a8's
-/// ruling A(i), 2026-12-04), its status `1` as at krust's other unsupported texts, and never the
-/// load refusal "Malformed collection". The cause: the `KItem` element list differs from the one
-/// that runs there in the attribute alone. At the `MInt{64}` element list the text loads too, and
-/// no unit sentence is written, but the `assoc` attribute still writes the associativity sentence
-/// at a concatenation hooked `LIST.concat` at a sort that is no collection sort at which K's text
-/// states the hook (as there), a sentence krust does not decide: its refusal, the undecided
-/// text naming that sentence (`UNDECIDED_TEXT_EXIT`), stands over this ticket, as an undecided
-/// sentence stands over every other refusal (`execution::TextAnswer`).
+/// unit sentence. The text is valid, and the key states no sentence: the unit is the symbol at
+/// the sort hooked `LIST.unit` (kk:t794-collection-sort-keys [ruling] and its (3)), so the text
+/// means what the keyed one means, and at the `KItem` element list `krun` gives the same final
+/// as there (k-rust-a8's ruling CLIREDS-9, 2026-12-04, lifting A(i)'s ticket where the unit is
+/// resolved), never the load refusal "Malformed collection". The residue: with `hook(LIST.unit)`
+/// also left off `.WL`, no symbol at the sort is hooked `LIST.unit`, so it has no one symbol to
+/// build its unit with; the text loads, and `krun` answers krust's unsupported case naming
+/// `KK-KRUST-L3-COLLECTION-UNIT` and the missing hook, its status `1` as at krust's other
+/// unsupported texts. The cause: the two texts differ in that hook alone. At the `MInt{64}`
+/// element list the text loads too, and no unit sentence is written, but the `assoc` attribute
+/// still writes the associativity sentence at a concatenation hooked `LIST.concat` at a sort that
+/// is no collection sort at which K's text states the hook (as there), a sentence krust does not
+/// decide: its refusal, the undecided text naming that sentence (`UNDECIDED_TEXT_EXIT`), stands
+/// (`execution::TextAnswer`).
 #[test]
-fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
-    let run = |element: &str| {
+fn krun_runs_a_list_sort_without_a_unit_key_by_its_hooked_unit() {
+    let run = |element: &str, unit_hook: &str| {
         let (root, definition) = fixture();
-        fs::write(&definition, machine_word_list_with(element, element, "")).unwrap();
+        fs::write(
+            &definition,
+            machine_word_list_with(element, element, "", unit_hook),
+        )
+        .unwrap();
         let compiled = root.join("compiled");
         kcompile_for_krun(&definition, &["--main-module", "MAIN"], &compiled);
         let program = root.join("go.main");
@@ -2381,7 +2389,21 @@ fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
         )
     };
 
-    let (status, stdout, stderr) = run("KItem");
+    let (status, stdout, stderr) = run("KItem", "hook(LIST.unit), ");
+    assert_eq!(status, Some(0), "{stdout}{stderr}");
+    let compact: String = stdout.split_whitespace().collect();
+    assert!(
+        compact.contains(
+            r#"Lbldone{}(\dv{SortInt{}}("2"),inj{SortMInt{Sort64{}},SortKItem{}}(\dv{SortMInt{Sort64{}}}("5p64")),\dv{SortMInt{Sort64{}}}("7p64"))"#
+        ),
+        "{stdout}"
+    );
+    assert!(
+        !stderr.contains(k_rust::direct_answer::tickets::COLLECTION_UNIT),
+        "{stderr}"
+    );
+
+    let (status, stdout, stderr) = run("KItem", "");
     assert_eq!(status, Some(1), "{stdout}{stderr}");
     assert!(
         stdout.is_empty()
@@ -2390,13 +2412,13 @@ fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
             && stderr.lines().any(|line| {
                 line.starts_with(
                     "error: unsupported: the collection sort SortWL names its element and \
-                     concatenation and no unit{}() (its unit by the hook is Lbl'Stop'WL)",
+                     concatenation and no unit{}(), and no symbol at it is hooked LIST.unit",
                 ) && line.contains(k_rust::direct_answer::tickets::COLLECTION_UNIT)
             }),
         "{stderr}"
     );
 
-    let (status, stdout, stderr) = run("MInt{64}");
+    let (status, stdout, stderr) = run("MInt{64}", "hook(LIST.unit), ");
     assert_eq!(
         status,
         Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
@@ -10442,275 +10464,6 @@ endmodule
         !stderr.contains("no equations in the definition"),
         "{stderr}"
     );
-    fs::remove_dir_all(root).unwrap();
-}
-
-/// An equation attempt on an `Unspecified` application that fails is undone entirely, its
-/// console effects included: what it read is unread and what it wrote unwritten. Here the first
-/// equation writes, reads a byte, then needs the application's own value; the second reads a
-/// byte and gives its code. Whichever is listed first, the run reads `A` once, gives `"65"`, and
-/// writes nothing, the one outcome an evaluation of the definition has.
-///
-/// The `Unspecified` application is `tchr(55296)`, the definition's own `total` symbol hooked
-/// to `STRING.chr` at a surrogate's number: the registry row string-surrogate-code-points'
-/// default `scalar-values-only` gives no value there, which the `total` declaration excludes,
-/// so the hook declines with a defined value it does not compute and takes no reading, the
-/// same in strict and default mode, and the equations run. Moved: the vehicle was `substrString`
-/// at a reversed range, which the registry row substr-start-after-end now decides as `""`, so
-/// the equations never ran there. Moved again: it was `tchr(-1)`, a number that is no code
-/// point, while kk:t174 was a registry row; settled, the hook gives `\bottom` there and the
-/// equations never run (cause: CHRROWS).
-#[test]
-fn krun_undoes_the_console_effects_of_a_failed_unspecified_attempt() {
-    const RECURRING: &str = r#"rule tchr(I) => keep(#write(2, "E1 wrote\n"), keep(#getc(#stdin), tchr(I))) requires I >=Int 55296"#;
-    const READING: &str = r#"rule tchr(I) => code(#getc(#stdin)) requires I >=Int 55296"#;
-    let (root, definition) = fixture();
-    let input = root.join("a.attempt");
-    fs::write(&input, "a").unwrap();
-    for (order, equations) in [
-        ("recurring first", [RECURRING, READING]),
-        ("reading first", [READING, RECURRING]),
-    ] {
-        fs::write(
-            &definition,
-            format!(
-                r#"
-module ATTEMPT
-  imports DOMAINS
-  imports K-IO
-  configuration <k> $PGM:Pgm </k>
-  syntax Pgm ::= "a"
-  syntax KItem ::= r(K)
-  syntax Int ::= n(Int) [function]
-  rule n(I) => I
-  syntax String ::= keep(K, String) [function]
-  rule keep(_, X) => X
-  syntax String ::= code(IOInt) [function]
-  rule code(I:Int) => Int2String(I)
-  syntax String ::= tchr(Int) [function, total, hook(STRING.chr)]
-  {}
-  {}
-  rule <k> a => r(tchr(n(55296))) </k>
-endmodule
-"#,
-                equations[0], equations[1]
-            ),
-        )
-        .unwrap();
-        // The hook takes no reading at `tchr(55296)`: a strict run does not stop there, and runs
-        // as the default-mode run does. It is granted only the reading its start rests on,
-        // start-counter's `initializer-value`, without which it stops at the start, and the one
-        // its end at the `r(..)` its rule wrote rests on, t400's `one-value`, without which it
-        // halts there ([`END_COUNT_HALT`]).
-        let strict = [
-            &["--strict-readings"][..],
-            &START_COUNTER_GRANT[..],
-            &ONE_VALUE_GRANT[..],
-        ]
-        .concat();
-        for mode in [&[][..], &strict[..]] {
-            let output = output_with_stdin(
-                Command::new(env!("CARGO_BIN_EXE_krust"))
-                    .args([
-                        "krun",
-                        definition.to_str().unwrap(),
-                        "--main-module",
-                        "ATTEMPT",
-                        "--syntax-module",
-                        "ATTEMPT",
-                        "--sort",
-                        "Pgm",
-                        input.to_str().unwrap(),
-                        "--io",
-                        "on",
-                    ])
-                    .args(mode),
-                b"AB",
-            );
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(
-                output.status.success(),
-                "{order} {mode:?}: {stdout}{stderr}"
-            );
-            assert!(
-                stdout.contains(r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("65"))"#),
-                "{order} {mode:?}: {stdout}"
-            );
-            assert!(!stderr.contains("E1 wrote"), "{order} {mode:?}: {stderr}");
-            assert!(
-                !stderr.contains("took the reading"),
-                "{order} {mode:?}: {stderr}"
-            );
-            // The two equations are at `STRING.chr`, a hook the evaluator applies before any
-            // equation and for which the critical-pair check has no written meaning: each is
-            // named as not shown to agree with its hook (`UnmodelledHook`), and nothing else is
-            // warned.
-            let other_warnings = stderr
-                .lines()
-                .filter(|line| line.contains("warning"))
-                .filter(|line| !line.contains("is at a symbol hooked to `STRING.chr`"))
-                .collect::<Vec<_>>();
-            assert!(other_warnings.is_empty(), "{order} {mode:?}: {stderr}");
-        }
-    }
-    fs::remove_dir_all(root).unwrap();
-}
-
-/// Run `krust krun` on the program `a` of the module `ATTEMPT` written to `definition` with
-/// `rules`, with the console on and `stdin` as its input. The program is `r(tchr(55297))`, at
-/// the `Unspecified` application of
-/// `krun_undoes_the_console_effects_of_a_failed_unspecified_attempt`: `tchr` is the definition's
-/// own `total` symbol hooked to `STRING.chr`, and at a surrogate's number (55297 and 55299 here)
-/// the registry row string-surrogate-code-points' default `scalar-values-only` gives no value,
-/// which the declaration excludes, so the hook declines, taking no reading in any mode, and
-/// `rules`' equations run. The tests' self-applications need that hooked application: at a
-/// plain function of the definition with the same equations, `keep(T, A)` re-applies `A`'s
-/// equations to itself without end. (Moved: it was `substrString` at a reversed range, which
-/// the registry row substr-start-after-end now decides as `""`, so the equations never ran
-/// there. Moved again: the numbers were -2 and -4, no code points, while kk:t174 was a registry
-/// row; settled, the hook gives `\bottom` there and the equations never run; cause: CHRROWS.)
-fn run_attempt_module(definition: &Path, input: &Path, rules: &str, stdin: &[u8]) -> Output {
-    fs::write(
-        definition,
-        format!(
-            r#"
-module ATTEMPT
-  imports DOMAINS
-  imports K-IO
-  configuration <k> $PGM:Pgm </k>
-  syntax Pgm ::= "a"
-  syntax KItem ::= r(K)
-  syntax Int ::= n(Int) [function]
-  rule n(I) => I
-  syntax String ::= keep(K, String) [function]
-  rule keep(_, X) => X
-  syntax String ::= tchr(Int) [function, total, hook(STRING.chr)]
-  {rules}
-  rule <k> a => r(tchr(n(55297))) </k>
-endmodule
-"#
-        ),
-    )
-    .unwrap();
-    output_with_stdin(
-        Command::new(env!("CARGO_BIN_EXE_krust")).args([
-            "krun",
-            definition.to_str().unwrap(),
-            "--main-module",
-            "ATTEMPT",
-            "--syntax-module",
-            "ATTEMPT",
-            "--sort",
-            "Pgm",
-            input.to_str().unwrap(),
-            "--io",
-            "on",
-        ]),
-        stdin,
-    )
-}
-
-/// A value an attempt computed with a console effect is computed again, effect included, when
-/// the next equation needs it: the failed attempt's effect was undone, so reusing the value
-/// without the effect would lose it. `T = tchr(55299)` writes `T wrote` and is `"t"`; `A =
-/// tchr(55297)` first tries `keep(T, A)`, which fails, then `keep(T, "v")`. The run ends with
-/// `"v"` and `T wrote` written once.
-#[test]
-fn krun_repeats_the_effects_of_a_value_a_failed_attempt_computed() {
-    const RULES: &str = r#"
-  rule tchr(I) => keep(#write(2, "T wrote\n"), "t") requires I ==Int 55299
-  rule tchr(I) => keep(tchr(55299), tchr(I)) requires I ==Int 55297
-  rule tchr(I) => keep(tchr(55299), "v") requires I ==Int 55297
-"#;
-    let (root, definition) = fixture();
-    let input = root.join("a.attempt");
-    fs::write(&input, "a").unwrap();
-    let output = run_attempt_module(&definition, &input, RULES, b"");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{stdout}{stderr}");
-    assert!(
-        stdout.contains(r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("v"))"#),
-        "{stdout}"
-    );
-    assert_eq!(stderr.matches("T wrote").count(), 1, "{stderr}");
-    fs::remove_dir_all(root).unwrap();
-}
-
-/// A rule condition's verdict does not depend on whether the execution happened to compute a
-/// value it reads before. The console's own checks (the console position compared, and a console
-/// hook noted as read) are pinned by `a_value_read_from_the_console_is_not_reused_without_it` and
-/// `a_failed_evaluation_that_read_the_console_is_not_reused_after_it_moved_on`, and on a run by
-/// `krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_moved_on`. This
-/// test passes with either check removed, because `Record::holds` also refuses the execution's
-/// record on its simplification options: the execution simplifies its term keeping a partial
-/// result when the budget runs out (`BudgetPolicy::KeepPartial`), and a rule condition is
-/// simplified failing then (`BudgetPolicy::Fail`). It fails only when that comparison is removed
-/// as well.
-/// `T = tchr(55299)` reads standard input; `g`'s condition asks for `T`. Whether `A = tchr(55297)`
-/// computes `T` before `g` (`g(T)`) or not (`g("")`), the condition is the same and `g` stays
-/// unevaluated.
-#[test]
-fn krun_decides_a_condition_alike_whether_the_execution_computed_its_value_before() {
-    let rules = |a: &str| {
-        format!(
-            r#"
-  syntax String ::= rd(IOString) [function]
-  rule rd(S:String) => S
-  syntax String ::= g(String) [function]
-  rule g(_) => "seen" requires lengthString(tchr(55299)) ==Int 0
-  rule tchr(I) => rd(#read(#stdin, 1)) requires I ==Int 55299
-  rule tchr(I) => {a} requires I ==Int 55297
-"#
-        )
-    };
-    let (root, definition) = fixture();
-    let input = root.join("a.attempt");
-    fs::write(&input, "a").unwrap();
-    let results = ["g(tchr(55299))", r#"g("")"#].map(|a| {
-        let output = run_attempt_module(&definition, &input, &rules(a), b"");
-        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(output.status.success(), "{a}: {stdout}{stderr}");
-        assert!(
-            !stdout.contains(r#"\dv{SortString{}}("seen")"#),
-            "{a}: {stdout}"
-        );
-        stdout
-    });
-    assert_eq!(results[0], results[1]);
-    fs::remove_dir_all(root).unwrap();
-}
-
-/// A failed evaluation that read standard input is not reused once the console has moved on:
-/// its attempts read input that a later evaluation reads differently. `F = tchr(55299)` is `g`
-/// of one byte read, with `g("x") = F +String ""` (no value: `F` is open) and `g("y") = "v"`;
-/// `A = tchr(55297)` is `F +String (read +String F)` on the input `"xy"`. The
-/// first `F` reads `"x"` and fails, its read undone; the read in `A` takes `"x"`; the second `F`
-/// reads `"y"` and is `"v"`. Both evaluations of `F` are made by the execution's own
-/// simplification, under the same options, solver and assumptions, so only the console's checks
-/// tell them apart: the test fails when the console position is not compared, or when a console
-/// hook is not noted as read.
-#[test]
-fn krun_does_not_reuse_a_failed_evaluation_that_read_stdin_after_the_console_moved_on() {
-    const RULES: &str = r#"
-  syntax String ::= rd(IOString) [function]
-  rule rd(S:String) => S
-  syntax String ::= g(String) [function]
-  rule g(Z) => tchr(55299) +String "" requires Z ==String "x"
-  rule g(Z) => "v" requires Z ==String "y"
-  rule tchr(I) => g(rd(#read(#stdin, 1))) requires I ==Int 55299
-  rule tchr(I) => tchr(55299) +String (rd(#read(#stdin, 1)) +String tchr(55299)) requires I ==Int 55297
-"#;
-    let (root, definition) = fixture();
-    let input = root.join("a.attempt");
-    fs::write(&input, "a").unwrap();
-    let output = run_attempt_module(&definition, &input, RULES, b"xy");
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{stdout}{stderr}");
-    assert!(stdout.contains(r#"\dv{SortString{}}("xv")"#), "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
 

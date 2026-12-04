@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c4993-listhole-nojunk-list-commute-apart-nomodel
+# (README.md, "Controls"; KILLERS2, c4503's commuting lists with no two equations of one function): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4993-LISTHOLE-NOJUNK-LIST-COMMUTE-APART-NOMODEL"
+argument = '''
+The text: c4503-listhole-nojunk-list-commute-nomodel's, less the constant c of T, its one-value axiom,
+the apart axiom of b and c and p's second equation axiom, with a second function q : List -> T
+(function{}(), no hook), q's one equation axiom at cat(k2(), k1()) with the value b, and the written
+sentence \not{T}(\and{T}(p(X0:List), q(X0:List))) in their place: at no one list do p and q share an
+element. So a plain sort KItem with one constant a and its one-value axiom; List hooked LIST.List with
+its unit, element (at KItem) and concatenation the hooked symbols unit, el and cat as kompile writes
+them; constants k1 and k2 of List and b of T, none carrying an attribute, each with its one-value
+axiom; p's one equation axiom in kompile's form, \implies{R}(\and{R}(\top{R}(), \and{R}(\in{List, R}(X0,
+cat(k1(), k2())), \top{R}())), \equals{T, R}(p(X0), \and{T}(b(), \top{T}()))), and q's the same at
+cat(k2(), k1()); KItem's no-junk sentence axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()];
+and a run sort S with constants go and d, go => d. The start is go.
+The theory has no model. As at c4503: every element of KItem is a's, one element e, so KItem's carrier
+is {e}; List's elements are the finite sequences over KItem's (kk:t34-collection-values [ruling.kore]
+(2), (3), settled), here the sequences e^n; k1 = e^n and k2 = e^m, so cat(k1(), k2()) and
+cat(k2(), k1()) both denote the one element l = e^(n+m). p's equation states p(l) to be b's set and q's
+states q(l) to be b's set, one element; the written sentence holds only where p(l) and q(l) share no
+element, and they share b's: written facts that demand a subset no subset is
+(kk:t836-written-facts-no-denotation). No attribute is read (each one-value fact is a written axiom).
+The end is nomodel {t34, t836}.
+Without the no-junk sentence the text has a model (KItem = {e, e'}, k1 = [e], k2 = [e'], p([e, e']) = b,
+q([e', e]) = b, p and q empty at every other list), and the run's end is d. So the no-junk sentence's
+one effect is the model's existence: a value end d here is a wrong end.
+Why it is a KILLERS2 control. c4503's two equations of p, at arguments that may meet, now meet the
+whole-text equation check (FN-MEET) first, whose ticket masks the no-junk check's; here p and q have
+one equation each, so no two sentences of one function symbol meet, and no unread sentence applies a
+hooked symbol (the written sentence over p and q is recorded unread, wtOtherUnread, and decides
+nothing). kore.k's no-junk check ([a8-wholetext-nojunk-consistent]) restricts KItem to a's image, which
+changes List's carrier too, and k1 and k2, constants no hook gives, need not keep their values among
+the restricted sequences: the count's ticket KK-WHOLETEXT-NOJUNK-COUNT stands alone in <wholeOpen>
+(under FLOW.toml's expectation waiver). The mutations listhole-nojunk-coll-closed-dropped and
+multisort-coll-count-free-symbol admit k1 and k2 and the run answers d, a value where the end has no
+model.
+'''
+
+[[end]]
+nomodel = ["kk:t34-collection-values", "kk:t836-written-facts-no-denotation"]
