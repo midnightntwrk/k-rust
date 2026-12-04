@@ -1,0 +1,90 @@
+id = "t843-float-root-inexact"
+kind = "text"
+family = "float"
+subject = "rootFloat(Float, Int) (FLOAT.root, function and not total) at a finite nonzero operand F and an index N >= 1 where the real Nth root of F's value exists and is the value of no datum of F's format: a positive F at every N >= 1, and a negative F at an odd N. Here rootFloat(2.0, 2), rootFloat(10.0, 3), rootFloat(-2.0, 3), rootFloat(2.0f, 2) and rootFloat(3.0, 1000000); and sqrtFloat(2.0), which is rootFloat(2.0, 2) by domains.md:1671. The open point is the value at these arguments."
+rests_on = ["kk:t140-float-ieee-references", "kk:t522-float-root", "kk:t819-float-root-off-domain", "kk:t147-float-defined-ops", "kk:t90-float-literal-forms", "kk:t804-float-inexact-arithmetic", "kk:t824-float-log-tan-asin-acos-operands", "kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)", quote = "syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+What is stated, under every reading.
+(1) The sentence and the declaration are kk:t522-float-root (1)'s. "Compute the Nth integer root `rootFloat` of a float." (1577) is read there as the Nth root, N the Int argument (its (2)). The hook is FLOAT.root, function and not total (1607): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one at every argument. Where the real Nth root of a finite operand's value is the value of a datum of the operand's format, the sentence names that datum: at a positive operand by kk:t522-float-root (3), and at a negative operand with an odd N by kk:t819-float-root-off-domain (3). A zero operand, a negative operand with an even N, and an index N <= 0 are kk:t819-float-root-off-domain's points. This entry takes the rest of the finite arguments.
+(2) The arguments of this entry. F is a finite nonzero float and N >= 1. The real Nth root r of F's value exists: it is the one real r > 0 with r^N equal to it where F is positive (kk:t522-float-root (3)), and the one real r, which is negative, where F is negative and N is odd (kk:t819-float-root-off-domain (3)). And r is the value of no datum of F's format. √2 and the cube root of 10 are irrational, so they are the value of no datum of any format, a datum's value being rational (1478-1490). The same holds of the cube root of -2, and of the millionth root of 3, which lies strictly between 1 and 2 and so is no integer, while a rational Nth root of an integer is an integer. So rootFloat(2.0, 2), rootFloat(10.0, 3), rootFloat(-2.0, 3), rootFloat(2.0f, 2) and rootFloat(3.0, 1000000) are arguments of this entry. sqrtFloat(F) is rootFloat(F, 2) at every Float, by the equation 1671 (kk:t147-float-defined-ops (2)). So sqrtFloat(2.0) is the same point as rootFloat(2.0, 2), and every reading below states of sqrtFloat at such an F what it states of rootFloat(F, 2).
+(3) The silence. The sentence names no rounding, as the sentences of +Float, -Float, *Float and /Float name none (kk:t140-float-ieee-references (3)). The declaration is not total, and no sentence of FLOAT says that rootFloat has no value at these arguments. So the text states neither which datum the application is nor whether it has one. This is the silence kk:t522-float-root (4) records at rootFloat(2.0, 2) and rootFloat(10.0, 3), and kk:t819-float-root-off-domain (3) at rootFloat(-2.0, 3). Those entries record what the text states, and this entry's readings are what a reader takes in that silence, as kk:t824-float-log-tan-asin-acos-operands (4) relates to kk:t531-float-log-tan-asin-acos (4) (k-rust-a8, 2026-12-04, at KCore's request for the inexact root).
+Where the readings part: the value at the arguments of (2).
+(4) FLOAT's one sentence that brings an exact value into a format is the literal sentence. The rational "is rounded to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type", with the suffix's precision and exponent (1481-1483). nearest-even carries it to the result of rootFloat at the operand's format, in the sense that kk:t90-float-literal-forms's reading overflow-to-infinity gives those words. This is how kk:t804-float-inexact-arithmetic's reading nearest-even carries it to +Float, -Float, *Float and /Float, and kk:t824-float-log-tan-asin-acos-operands's nearest-even to logFloat and its fellows. The result's format is the operand's, as kk:t522-float-root (3) reads it. No sentence says that rootFloat rounds as a literal is rounded: that is the choice nearest-even makes.
+(5) What the text alone gives there. Where the prose states no value, the application stands as kk:t405-hook-attribute (14) places one of a symbol whose hook no sentence describes: only the declaration's other attributes constrain it. rootFloat is function and not total, so the application has at most one value. Whether it has one is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value. unnamed-or-none takes it in the sense of kk:t468-rand-uuid-results's reading rest, the sense its registry row random-and-uuid-results decides: in each interpretation no value, or one Float, the same at every occurrence at one pair of arguments, which the text does not name. kk:t296-total-silent-hook's line, exactly one value, holds of a total hooked symbol only, and rootFloat is not declared total.
+(6) Consistency. kk:t522-float-root (4) and kk:t819-float-root-off-domain (3) record that the text states no rounding at an inexact root, as (3) does here. The readings of this entry add no statement to the text. They are what a reader takes where no rounding is stated, as kk:t804-float-inexact-arithmetic's, kk:t142-float-inexact-rounding's and kk:t824-float-log-tan-asin-acos-operands's readings are at their own inexact results. sqrtFloat follows rootFloat at every argument by 1671, under every reading.
+(7) Not ruled here. The arguments where the root is a datum, which kk:t522-float-root (3) and kk:t819-float-root-off-domain (3) rule. A zero operand, a negative operand with an even N, and an index N <= 0, which are kk:t819-float-root-off-domain's points. An infinite or NaN operand, and the tokens Infinity and -Infinity. A KORE text: the entry has no [ruling.kore].
+(8) Coverage. Read: domains.md 1461-1676 (FLOAT whole).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1577 (K 7.1.337)"
+quote = "* Compute the Nth integer root `rootFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1607 (K 7.1.337)"
+quote = "  syntax Float ::= rootFloat(Float, Int)        [function, hook(FLOAT.root)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1600 (K 7.1.337)"
+quote = "* Compute the square root `sqrtFloat` of a float."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1671 (K 7.1.337)"
+quote = "  rule sqrtFloat(F:Float) => rootFloat(F, 2)"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1478-1490 (K 7.1.337)"
+quote = '''The value of a floating-point literal is computed as follows: First the
+mantissa is read as a rational number. Then it is multiplied by 10 to the
+power of the exponent, which is interpreted as an integer, and defaults to
+zero if it is not present. Finally, it is rounded to the nearest possible
+value in a floating-point type represented like an IEEE754 floating-point type,
+with the number of bits of precision and exponent specified by the suffix.
+A suffix of `f` or `f` represents the IEEE `binary32` format. A suffix of `d`
+or `D`, or no suffix, represents the IEEE `binary64` format. A suffix of
+`pNxM` (either upper or lowercase) specifies exactly `N` bits of precision and
+`M` bits of exponent. The number of bits of precision is assumed to include
+any optional `1` that precedes the IEEE 754 mantissa. In other words, `p24x8`
+is equal to the IEEE `binary32` format, and `p53x11` is equal to the IEEE
+`binary64` format.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[default]
+parameter = "float-root-inexact-rounding"
+reading = "nearest-even"
+decided_by = "KCore"
+reason = '''rootFloat computes the Nth root of a float (domains.md:1577, 1607), and its result is a Float of the operand's format (kk:t522-float-root (3)). At a finite nonzero operand and an index N >= 1 where the real Nth root exists, that root is often no datum of the format: the square root of 2 and the cube roots of 10 and -2 are irrational (kk:t843-float-root-inexact (2)). So the operation has to put the root into the format, or a computation as plain as rootFloat(2.0, 2), or sqrtFloat(2.0), which is that application by domains.md:1671, would have no named value, and the operation would not do what it exists for. FLOAT's one way of putting an exact value into a format is "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (domains.md:1481-1483), read as IEEE 754's roundTiesToEven (row float-literal-above-range). Rows float-inexact-arithmetic-rounding (kk:t804-float-inexact-arithmetic), float-inexact-conversion (kk:t142-float-inexact-rounding), float-transcendental-rounding (kk:t824-float-log-tan-asin-acos-operands), float-exp-sin-cos-atan-rounding and float-atan2-irrational-rounding carry it to the inexact results of those operations, and nearest-even carries it to rootFloat, so FLOAT rounds the same way at each. At such an argument N is at least 2 (at N = 1 the root is the operand, a datum), so the root's absolute value lies strictly between 1 and the operand's, both data of the format (1 is a datum of every format with a nonzero finite datum, the thin ones by row float-thin-format-finite-data); the rounding therefore gives a finite nonzero datum, and the reading's overflow and underflow clauses never apply. unnamed-or-none, what a hook that is not total and whose prose states no value gives (kk:t405-hook-attribute (14), kk:t468-rand-uuid-results), would leave rootFloat(2.0, 2) nothing or one Float no sentence names, in each interpretation, as if no sentence said how FLOAT brings an exact value into a format. The point is silent at a zero operand, a negative operand with an even N, an index N <= 0 (kk:t819-float-root-off-domain), and an infinite or NaN operand (kk:t843-float-root-inexact (7)). The section's naming of IEEE 754 states no value (kk:t140-float-ieee-references). Neither backend is measured.'''
+
+[[reading]]
+name = "nearest-even"
+statement = "Where rootFloat has, at a finite nonzero operand F and an index N >= 1, a real Nth root that is the value of no datum of F's format, the application's value is that root rounded as the literal sentence rounds a literal's rational: \"to the nearest possible value in a floating-point type represented like an IEEE754 floating-point type\" (domains.md:1481-1483), at F's precision and exponent. Read as IEEE 754's rounding to nearest, ties to even, in the sense kk:t90-float-literal-forms's reading overflow-to-infinity gives those words: the datum of F's format nearest the root, its subnormals included; at a tie, the one whose last significand bit is 0; a root that this rounding takes past the largest finite value an overflow, which gives the infinity of the root's sign; and a root that so rounds to zero the zero of the root's sign. sqrtFloat(F) is rootFloat(F, 2) (domains.md:1671), so it is that rounding of √F. No sentence says that rootFloat rounds as a literal is rounded."
+answer = "rootFloat(2.0, 2) and sqrtFloat(2.0) are the datum of binary64 nearest √2; rootFloat(10.0, 3) the one nearest the cube root of 10; rootFloat(-2.0, 3) the one nearest the negative cube root of 2; rootFloat(2.0f, 2) the datum of binary32 nearest √2; rootFloat(3.0, 1000000) the datum of binary64 nearest the millionth root of 3."
+consequence = "At every finite nonzero operand and N >= 1 at which a real root exists, rootFloat has one value of the operand's format, and so does sqrtFloat at every finite positive operand: a consumer computes them as correctly rounded roots, to nearest."
+value = "some"
+
+[[reading]]
+name = "unnamed-or-none"
+statement = "What the text alone gives at a hook whose prose states no value, rootFloat being function and not total (kk:t405-hook-attribute (14); kk:t468-rand-uuid-results's point, in the sense of its reading rest). In each interpretation an application of rootFloat at a finite nonzero operand F and an index N >= 1, whose real Nth root is the value of no datum of F's format, has no value or one Float, the same at every occurrence at one pair of arguments, which the text does not name; sqrtFloat(F) is the same as rootFloat(F, 2) (domains.md:1671). The text holds of it only what holds under every interpretation."
+answer = "rootFloat(2.0, 2), sqrtFloat(2.0), rootFloat(10.0, 3), rootFloat(-2.0, 3), rootFloat(2.0f, 2) and rootFloat(3.0, 1000000) are, per interpretation, nothing or one Float, the same at every occurrence; the text names no value."
+consequence = "A consumer may compute rootFloat only where the root is a datum of the operand's format; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[[note]]
+implementation = "llvm"
+text = "Unmeasured: no probe of crates/k-rust/tests/fixtures/reference/hooks/README.md applies rootFloat or sqrtFloat, so no backend's value at an argument of this entry is recorded."
