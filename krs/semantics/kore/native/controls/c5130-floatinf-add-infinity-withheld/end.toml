@@ -1,0 +1,51 @@
+# The end the native kore.k must give the control c5130-floatinf-add-infinity-withheld (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5130-FLOATINF-ADD-INFINITY-WITHHELD"
+argument = '''
+The text: c1560-float-floor-infinity's shape (go and c K-shaped constructors, c of one argument), with
+op declared with hook{}("FLOAT.add") at (F, F) : F, F a sort hooked FLOAT.Float, function{}() and no
+total{}(), as K's text declares +Float (domains.md:1569), and no one-value axiom of op; the one rewrite
+axiom go => c(op(Infinity, 1.0)), each literal a \dv of F, both binary64 (no suffix, 1484-1486). No name
+is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
+The operand. Under kk:t144-float-comparisons's decided ends (registry parameter
+float-infinity-token-order) the token Infinity names binary64's infinite value above every other; under
+its other reading it names a value the text does not name. Neither reading bears on the end: op is
+silent at either value (below), so the end states op's application at the token itself. Nothing is
+decided through t144's ends here, so t144 is neither in the open set nor recorded (as at c4750).
+The value of op(Infinity, 1.0). kk:t143-float-special-operands names the operations "at an infinite
+operand" in its subject, and its reason says Infinity +Float 1.0 is unstated: an order states no
+arithmetic of its ends, and reading it as Infinity reads the infinities as extended reals, which no
+sentence writes ((The infinities)). kk:t837-float-arith-nan-operand (6) and (7): an infinite operand with
+no NaN operand stays unruled at +Float, -Float, *Float and /Float, by every one of t143, t837, t535 and
+t826. So no sentence names a value there and none writes its absence (FLOAT writes no #False), and no
+entry's reading or registry default picks one (KCore's ruling, relayed by a8 2026-12-04: + - * / at an
+infinite operand are unruled, the value withheld and nothing recorded). +Float is a function and not
+total (1563-1570; t837 (1)): at most one value at each argument, so op(Infinity, 1.0) is, per
+interpretation, one Float or nothing, the same at every occurrence (kk:t405-hook-attribute reason (14)).
+kk:t296-total-silent-hook is stated at a total hook, which +Float is not, so it gives no value here; and
++Float is a hook K's text describes, so kk:t468-rand-uuid-results is not this point.
+The steps, per interpretation. Where op(Infinity, 1.0) is one Float v, go's one successor is c(v), which
+no left side holds: final (kk:t06-final-configuration). Where it is none, go's right side denotes
+nothing (kk:t10-fn-innermost): under kk:t03-applied-rule-blocks's applied-blocks no state is final;
+under undefined-rhs-does-not-block go is final.
+The strict end. Under applied-blocks every interpretation's finals are what the one final below
+denotes, so the silence adds no id; the end is open on kk:t03-applied-rule-blocks.
+The end under the registry's decided default applied-blocks: the conditioned final
+\and{SortS{}}(Lblc{}(op(Infinity, 1.0)), \ceil{SortF{}, SortS{}}(op(Infinity, 1.0))), whose condition
+absorption drops, op's application standing in the c-term (../SCHEMA.md 2.3, CONDNF, law 5): the
+application unnamed, its value withheld, nothing recorded.
+What this control tells. A run that computes Infinity here (IEEE's extended-real sum, which no sentence
+writes) gives {c(Infinity)}: a value where the text withholds one, the wrong value lane FLOATINF probes
+(krust's answer on main). A run that gives op no value gives {}, which is applied-blocks' end in only
+the interpretations where op has none.
+'''
+
+[[end]]
+open = ["kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['Lblc{}(Lblop{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("1.0")))']
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

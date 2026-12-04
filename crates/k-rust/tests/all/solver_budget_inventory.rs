@@ -308,7 +308,7 @@ const PRODUCERS: &[Producer] = &[
         file: "kink/crates/kink-campaign/src/runner.rs",
         item: "fn backend_options",
         test: (
-            "kink/crates/kink-campaign/tests/manifest.rs",
+            "kink/crates/kink-campaign/tests/all/manifest.rs",
             "kink_tier::counter_manifest_is_deterministic_and_declaration_changes_are_local",
         ),
     },

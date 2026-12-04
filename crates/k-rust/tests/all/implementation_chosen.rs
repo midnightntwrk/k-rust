@@ -535,9 +535,9 @@ fn float_and_substitution_values_computed_at_run_time_are_marked() {
     assert_marked(VALUES, "mixed(0.1f)", &[]);
     assert_marked(VALUES, "mz(0.0)", &[]);
     // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
-    // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that
-    // NaN is the decided point nan-literal-sign, recorded as `one-positive-nan`, no mark
-    // either.
+    // nan-and-negative-zero, gives a NaN no datum of which it names, a recorded reading, no
+    // mark; `signFloat` of that NaN reads no literal's sign (KCore's ruling 2026-12-04), so it
+    // stays unevaluated, no mark either.
     assert_marked(VALUES, "nan(0.0)", &[]);
     assert_marked(
         VALUES,
