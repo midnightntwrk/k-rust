@@ -140,11 +140,12 @@ module KORE-NATIVE
   // The facts of an end, read by kink-flow's [[end]] `facts` (FLOW.toml, whose comment states the
   // contract): reported beside the end, never compared, so they decide no class and no verdict.
   // answerKind names the answer cell's constructor, answerFinalCount the number of finals of a
-  // done(Fs), answerPoint the ticket of an unsupported(T). Every unsupported answer carries its
+  // done(Fs), answerPoint the String an answer names: the ticket of an unsupported(T), the entry of
+  // a refused(Id), an unwritable(S, E) or an undetermined(E). Every unsupported answer carries its
   // ticket (section 10, TICKETS.toml), so it is "ticket" and none is "unsupported". An open(Ids)
   // holds a Set of ids, which no rule here takes apart (no rule of kore.k matches a Set pattern,
-  // FLOW.toml [spec]), so its point is "". The rest is "stuck": an empty cell, and refused(_),
-  // unwritable(_, _) and undetermined(_), which the facts' vocabulary has no name for yet.
+  // FLOW.toml [spec]), so its point is "". "stuck" is a cell holding no answer of these forms
+  // (a8's ruling of 2026-12-04, ANSWERFACTS: refused, unwritable and undetermined are kinds).
   syntax String ::= answerKind(KoreCell)       [function, total, symbol(answerKind)]
                   | answerPoint(KoreCell)      [function, total, symbol(answerPoint)]
   syntax Int    ::= answerFinalCount(KoreCell) [function, total, symbol(answerFinalCount)]
@@ -152,10 +153,16 @@ module KORE-NATIVE
   rule answerKind(<kore> <answer> nomodel(_) </answer> ... </kore>) => "nomodel"
   rule answerKind(<kore> <answer> unsupported(_) </answer> ... </kore>) => "ticket"
   rule answerKind(<kore> <answer> open(_) </answer> ... </kore>) => "open-point"
+  rule answerKind(<kore> <answer> refused(_) </answer> ... </kore>) => "refused"
+  rule answerKind(<kore> <answer> unwritable(_, _) </answer> ... </kore>) => "unwritable"
+  rule answerKind(<kore> <answer> undetermined(_) </answer> ... </kore>) => "undetermined"
   rule answerKind(_) => "stuck" [owise]
   rule answerFinalCount(<kore> <answer> done(Fs) </answer> ... </kore>) => size(Fs)
   rule answerFinalCount(_) => 0 [owise]
   rule answerPoint(<kore> <answer> unsupported(T) </answer> ... </kore>) => T
+  rule answerPoint(<kore> <answer> refused(Id) </answer> ... </kore>) => Id
+  rule answerPoint(<kore> <answer> unwritable(_, E) </answer> ... </kore>) => E
+  rule answerPoint(<kore> <answer> undetermined(E) </answer> ... </kore>) => E
   rule answerPoint(_) => "" [owise]
 
   // The tickets of an unsupported answer.
