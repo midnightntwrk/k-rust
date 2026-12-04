@@ -16306,7 +16306,9 @@ module KORE-NATIVE
   // says nothing of h{B}'s. Every reader of the set asks it of a DECLARED symbol D (njNoOther,
   // wtNoOther, msNoOther at each key of result S; wtGenDecl and wtInitApp at a symbol with no sort
   // parameter, wtPlainSym, wtNoParams; dotk; njLists at a constructor's application with no sort
-  // argument, ev's only one), as "D's whole image lies in C". D in Gs at the id says that only where D
+  // argument, ev's only one), as "D's whole image lies in C"; wtOntoCtorIn asks it negatively, a
+  // constructor of S not listed refused (rule [wtonto2-ctor-oneway-refused]), so reading a parametric
+  // D as not listed there gives a ticket, never a value. D in Gs at the id says that only where D
   // has exactly one instance, the declaration with no sort parameter, which a disjunct applies with no
   // sort argument (a count of sort arguments other than the declaration's parameters is refused
   // before any reader, instOf's paramCount, condition 1a). So the id is listed only there; a disjunct
