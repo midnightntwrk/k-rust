@@ -197,16 +197,21 @@ fn list_pattern_refutes_a_concrete_anywhere_head() {
     );
 }
 
-/// An injected name pattern cannot match the same concrete anywhere-headed expression.
+/// An injected name pattern against the same concrete anywhere-headed expression: `pipe` carries
+/// `anywhere{}()`, which puts it outside kk:t401-inj-ctor-distinct's scope, so nothing states
+/// its application apart from an injection and the match is left undecided.
+///
+/// Moved: failed before (cause: APARTSTEP, ruling a8: an `anywhere` head against an injection
+/// is unstated).
 #[test]
-fn injected_name_pattern_refutes_a_concrete_anywhere_head() {
+fn injected_name_pattern_leaves_a_concrete_anywhere_head_undecided() {
     let definition = nil_cons_definition();
     let _reading = default_reading();
     let pattern = "inj{SortName{}, SortExp{}}(N:SortName{})";
     assert!(
         matches!(
             evaluate(&definition, pattern, PIPE_EXP),
-            MatchResult::Failed(..)
+            MatchResult::Undecided(k_rust_backend::matching::UndecidedReason::UnstatedApartness)
         ),
         "{:?}",
         evaluate(&definition, pattern, PIPE_EXP)

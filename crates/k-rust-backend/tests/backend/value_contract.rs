@@ -2149,14 +2149,17 @@ fn a_predicate_lemma_term_that_is_a_ground_normal_form_is_read_as_its_value() {
 }
 
 /// FOLLOWUPS 2.2 "Value-claim precision limits", third bullet (K12 bullet 3):
-/// `f(f(inj{K,F}(k(X)))) = c` with `K < F`. The equation's pair at its inner `f` joins, so `f`
-/// keeps its claims, and the instance-normal scan reads the inner `f(…)` by its root, as a step
-/// of the normal-form model matches it: an instance of it is an `f` application, never the
-/// injection `inj{K,F}(k(c))`, so no equation reaches `f(inj{K,F}(k(c)))` and the value
-/// production's application is defined. The left-hand side's argument is not ground, so the
-/// ground-pattern reading (a recorded normal form) does not apply to it.
+/// `f(f(inj{K,F}(k(X)))) = c` with `K < F`. The instance-normal scan reads the inner `f(…)` by
+/// its root against the injection `inj{K,F}(k(c))`, but `f` carries `anywhere{}()` (and
+/// `function{}()`), which puts it outside kk:t401-inj-ctor-distinct's scope: nothing states an
+/// `f` application apart from an injection, so the equation may reach `f(inj{K,F}(k(c)))` and
+/// its definedness is kept as an obligation. The left-hand side's argument is not ground, so
+/// the ground-pattern reading (a recorded normal form) does not apply to it.
+///
+/// Moved: `\top` before (cause: APARTSTEP, ruling a8: an `anywhere` head against an injection
+/// is unstated). FOLLOWUPS 2.2's K12 bullet 3 precision is withdrawn with it.
 #[test]
-fn a_self_nested_left_hand_side_does_not_reach_an_injection() {
+fn a_self_nested_left_hand_side_may_reach_an_injection() {
     let declarations = r"
         sort SortK{} []
         sort SortF{} []
@@ -2176,13 +2179,13 @@ fn a_self_nested_left_hand_side_does_not_reach_an_injection() {
             "c{}()",
         )],
     );
-    assert_eq!(
-        simplified_ceil(
-            &definition,
-            "f{}(inj{SortK{}, SortF{}}(k{}(c{}())))",
-            "SortF{}"
-        ),
-        Predicate::True,
-        "the definedness of f(inj(k(c))) is kept as an obligation"
+    let ceil = simplified_ceil(
+        &definition,
+        "f{}(inj{SortK{}, SortF{}}(k{}(c{}())))",
+        "SortF{}",
+    );
+    assert!(
+        matches!(ceil, Predicate::Ceil(..)),
+        "the definedness of f(inj(k(c))) is kept as an obligation: {ceil:?}"
     );
 }

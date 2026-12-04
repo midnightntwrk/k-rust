@@ -60,11 +60,16 @@ fn domain_value(sort: Sort, value: &str) -> Term {
 fn constructor() -> Arc<Symbol> {
     let mut symbol = Symbol::constructor("con1", vec![sort()], sort());
     let one_way = symbol.attributes.stated_facts().one_way();
-    symbol.attributes = symbol.attributes.with_stated_facts(StatedSymbolFacts::new(
-        true,
-        one_way,
-        std::collections::BTreeSet::new(),
-    ));
+    // In kk:t401-inj-ctor-distinct's scope at `ASubsort`, as a text with one `sortInjection{}()`
+    // symbol and `ASubsort < SomeSort` records it.
+    symbol.attributes = symbol
+        .attributes
+        .with_stated_facts(StatedSymbolFacts::new(
+            true,
+            one_way,
+            std::collections::BTreeSet::new(),
+        ))
+        .with_injection_sources_apart(std::collections::BTreeSet::from([subsort()]));
     Arc::new(symbol)
 }
 
@@ -899,9 +904,14 @@ fn injective_anywhere_function_is_not_decomposed_by_the_matcher() {
 /// its application as a plain one: under the widening injection it is neither refuted against
 /// an injected integer nor decomposed against an application of its own, and a domain value is
 /// not refuted against it. The contrast, the same head with `functional{}()` beside
-/// `anywhere{}()`, keeps every rigid verdict.
+/// `anywhere{}()`, decomposes against an application of its own.
+///
+/// Moved (cause: APARTSTEP, ruling a8): an `anywhere` head against an injection is unstated
+/// under either attribute set, since `anywhere{}()` puts the symbol outside
+/// kk:t401-inj-ctor-distinct's scope; before, the rigid head was refuted against the injected
+/// integer in both directions.
 #[test]
-fn rewrite_matching_decides_an_anywhere_head_under_a_widening_injection() {
+fn rewrite_matching_leaves_an_anywhere_head_against_a_widening_injection_undecided() {
     for anywhere_attributes in [
         "anywhere{}(), injective{}()",
         "functional{}(), anywhere{}()",
@@ -950,21 +960,17 @@ fn widening_injection_case(anywhere_attributes: &str) {
         r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#,
     );
 
+    // Left undecided: neither refuted nor matched (`Indeterminate`, or `Undecided` for the
+    // unstated apartness of an application against an injection).
+    let undecided = |result: &MatchResult| {
+        matches!(
+            result,
+            MatchResult::Indeterminate { .. }
+                | MatchResult::Undecided(UndecidedReason::UnstatedApartness)
+        )
+    };
     let refuted = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &unlike);
-    if rigid {
-        assert!(
-            matches!(
-                refuted,
-                MatchResult::Failed(FailReason::DifferentSymbols(..))
-            ),
-            "{refuted:?}"
-        );
-    } else {
-        assert!(
-            matches!(refuted, MatchResult::Indeterminate { .. }),
-            "{refuted:?}"
-        );
-    }
+    assert!(undecided(&refuted), "{refuted:?}");
     for mode in [MatchMode::Evaluate, MatchMode::Implies] {
         assert!(matches!(
             match_terms_in_definition(mode, &definition, &pattern, &unlike),
@@ -1013,20 +1019,7 @@ fn widening_injection_case(anywhere_attributes: &str) {
     );
     let narrow =
         match_terms_in_definition(MatchMode::Rewrite, &definition, &narrow_pattern, &positive);
-    if rigid {
-        assert!(
-            matches!(
-                narrow,
-                MatchResult::Failed(FailReason::DifferentSymbols(..))
-            ),
-            "{narrow:?}"
-        );
-    } else {
-        assert!(
-            matches!(narrow, MatchResult::Indeterminate { .. }),
-            "{narrow:?}"
-        );
-    }
+    assert!(undecided(&narrow), "{narrow:?}");
     assert!(matches!(
         match_terms_in_definition(MatchMode::Evaluate, &definition, &narrow_pattern, &positive,),
         MatchResult::Indeterminate { .. }

@@ -1669,6 +1669,15 @@ impl SymbolAttributes {
         self
     }
 
+    /// These attributes with the source sorts at which kk:t401-inj-ctor-distinct's convention
+    /// holds of the symbol set to `sources` ([`Self::apart_from_injection`]), for a symbol built
+    /// without a text, as internalizing a text records them.
+    #[must_use]
+    pub fn with_injection_sources_apart(mut self, sources: BTreeSet<Sort>) -> Self {
+        self.apart_from_injections = Arc::new(sources);
+        self
+    }
+
     /// These attributes with the KORE `anywhere` attribute set to `anywhere`.
     ///
     /// The flag is private, so a struct literal cannot set it; the builder is the way:

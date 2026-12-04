@@ -3893,8 +3893,9 @@ mod tests {
     /// must not be hooked or have domain values."), so no corpus text covers it, and this pin is
     /// no evidence of corpus coverage.
     ///
-    /// The contrast: `inj{Int, Exp}(5)` against `x`, a constructor of `Exp`, is apart under
-    /// every reading (kk:t401-inj-ctor-distinct, settled), so no ground of kk:t396 bears on it
+    /// The contrast: `inj{Int, Exp}(5)` against `x`, a constructor of `Exp` in
+    /// kk:t401-inj-ctor-distinct's scope at `Int`, is apart under every reading (the
+    /// convention, settled), so no ground of kk:t396 bears on it
     /// (`None`), and it separates in every mode, asking nothing.
     #[test]
     fn a_constructor_at_a_hooked_sort_is_apart_from_its_domain_values_under_no_reading() {
@@ -3906,11 +3907,12 @@ mod tests {
             Vec::new(),
         );
         let expression = Sort::simple("SortExp");
-        let other = Term::application(
-            Arc::new(Symbol::constructor("x", Vec::new(), expression)),
-            Vec::new(),
-            Vec::new(),
-        );
+        // `x` is in kk:t401-inj-ctor-distinct's scope at `SortInt`, as a text with one
+        // `sortInjection{}()` symbol and `SortInt < SortExp` records it.
+        let mut x = Symbol::constructor("x", Vec::new(), expression);
+        x.attributes.apart_from_injections =
+            Arc::new(std::collections::BTreeSet::from([Sort::simple("SortInt")]));
+        let other = Term::application(Arc::new(x), Vec::new(), Vec::new());
         let injection = Term::injection(
             Sort::simple("SortInt"),
             expression,
@@ -4261,10 +4263,34 @@ mod tests {
                 }
             }
             (TermKind::Application { .. }, TermKind::Injection { .. }) => {
-                certified_normal_application(left)
+                certified_normal_application(left) && convention_parts(left, right)
             }
             (TermKind::Injection { .. }, TermKind::Application { .. }) => {
-                certified_normal_application(right)
+                certified_normal_application(right) && convention_parts(right, left)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether kk:t401-inj-ctor-distinct's convention, as the text records it on the symbol,
+    /// parts `application` from `injection`: the symbol has no sort variables, the injection's
+    /// target is its result sort, and its source is one the convention holds at. Outside it an
+    /// application and an injection are not apart by their roots (ruling a8, APARTSTEP-2: an
+    /// `anywhere` head or an overloaded member against an injection is unstated).
+    fn convention_parts(application: &Term, injection: &Term) -> bool {
+        match (application.kind(), injection.kind()) {
+            (
+                TermKind::Application {
+                    symbol,
+                    sort_arguments,
+                    ..
+                },
+                TermKind::Injection { source, target, .. },
+            ) => {
+                sort_arguments.is_empty()
+                    && symbol.sort_variables.is_empty()
+                    && *target == symbol.result_sort
+                    && symbol.attributes.apart_from_injection(source)
             }
             _ => false,
         }
@@ -4277,6 +4303,10 @@ mod tests {
     /// terms under one free constructor, and three injection oracles. The terms leave out the
     /// three pairs the witness deliberately does not decide (asserted in
     /// `structural_distinctness_leaves_algebraic_ill_formed_and_residual_pairs_undecided`).
+    ///
+    /// Moved (cause: APARTSTEP, ruling a8): the predicate's application-against-injection arm
+    /// now holds only where kk:t401-inj-ctor-distinct's convention parts the pair; before it
+    /// held of every free constructor and certified equation head.
     #[test]
     fn structural_distinctness_decides_the_pairs_it_decided_as_a_predicate() {
         // The constructors carry no written no-confusion sentence: their clashes rest on
@@ -4304,9 +4334,19 @@ mod tests {
         let list = internal(&lists, "listItem{}(z{}())");
         assert_eq!(list.shape(), Shape::Collection(CollectionKind::List));
 
-        let c = symbol("c", 1, |_| {});
+        // `c` and `n` are in kk:t401-inj-ctor-distinct's scope at both injection sources, as a
+        // text with one `sortInjection{}()` symbol records it; `d` is in it at none (as every
+        // symbol of a text with several such symbols), and `wrap`, an `anywhere` head, is
+        // outside it.
+        let convention = |symbol: &mut Symbol| {
+            symbol.attributes.apart_from_injections = Arc::new(std::collections::BTreeSet::from([
+                Sort::simple("SortSub"),
+                Sort::simple("SortOther"),
+            ]));
+        };
+        let c = symbol("c", 1, convention);
         let d = symbol("d", 1, |_| {});
-        let n = symbol("n", 0, |_| {});
+        let n = symbol("n", 0, convention);
         let wrap = symbol("wrap", 1, |symbol| {
             symbol.attributes = symbol.attributes.clone().with_anywhere(true);
         });
