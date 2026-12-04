@@ -19099,24 +19099,32 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
-/// A proof whose step needs the definedness of an application that only a ceil equation holding
-/// an out-of-range literal states (`#Ceil(h(X))`, whose element of `256p8` decides where `h` is
-/// defined): `--strict-readings` answers indeterminate at open(mint-literal-out-of-range), never
-/// `failed`, and default mode takes the residue, a decided reading each proof's readings report
-/// names and nothing warns of.
+/// A ceil sentence K source writes is a `simplification` claim, and at the unhooked `h` it is
+/// withheld in every mode (kk:t217-simp-ens, ruling a8 Q-M3): no sentence of the theory, so no
+/// site reads anything of it, the out-of-range literal `256p8` it holds included. A proof whose
+/// step needs `#Ceil(h(X))` then reads `h` as without the claim: `h` has no equation, so the
+/// step's undefined part is not shown empty. `--strict-readings` answers indeterminate at
+/// rule-blocks-with-undefined-result, never at mint-literal-out-of-range, and default mode takes
+/// `applied-blocks` (kk:t03-applied-rule-blocks) and no `residue`, failing at the undefined
+/// step: with the claim and without it alike. (This pin once read the claim, and stopped at its
+/// literal. The mechanism of an open literal in a used sentence is pinned by
+/// `kprove_through_a_condition_on_an_open_literal_is_open_under_strict_readings`, the cause
+/// contrast: there the equation is a sentence the step reads, and the strict proof stops at it.)
 #[test]
-fn kprove_through_a_ceil_equation_holding_an_open_literal_is_open_under_strict_readings() {
-    let source = r#"
+fn kprove_withholds_a_ceil_claim_holding_an_open_literal_and_reads_no_literal() {
+    let source = |claim: &str| {
+        format!(
+            r#"
 module CEIL
   imports INT
   imports MINT
   imports BOOL
-  syntax MInt{8}
-  syntax MInt{8} ::= h(MInt{8}) [function]
-  syntax Pgm ::= a(MInt{8}) | b(MInt{8})
+  syntax MInt{{8}}
+  syntax MInt{{8}} ::= h(MInt{{8}}) [function]
+  syntax Pgm ::= a(MInt{{8}}) | b(MInt{{8}})
   configuration <k> $PGM:Pgm </k>
   rule a(X) => b(h(X))
-  rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]
+  {claim}
 endmodule
 
 module CEIL-SPEC [all-path]
@@ -19124,48 +19132,43 @@ module CEIL-SPEC [all-path]
   claim [one]: <k> a(X) => b(h(X)) </k> <generatedCounter> _C => ?_D </generatedCounter> requires X ==MInt 1p8
   claim [any]: <k> a(X) => b(h(X)) </k> <generatedCounter> _C => ?_D </generatedCounter>
 endmodule
-"#;
-    let (verdicts, output) =
-        claim_verdicts_with(source, "CEIL", "CEIL-SPEC", &["--strict-readings"]);
-    for claim in ["one", "any"] {
-        assert_eq!(
-            claim_verdict(&verdicts, claim, &output),
-            "indeterminate",
-            "{claim}: {output}"
-        );
-    }
-    assert!(
-        output.contains(
-            "stopped at a step depending on mint-literal-out-of-range, taking no reading of it"
-        ),
-        "{output}"
-    );
-    // Each proof takes the residue: run alone, each reports it, and warns of nothing. Under the
-    // residue `h(X)` has no value at `X = 0p8`. For `one` that sub-case (`X ==MInt 1p8` and
-    // `X ==MInt 0p8`) is empty: the solver reads `MInt{8}` as 8-bit patterns and `==MInt` as
-    // their equality, so it shows the sub-case empty, the step has a value under the claim's
-    // condition, and `one` is proven with no reading of an undefined step. For `any` the
-    // sub-case `X = 0p8` is not empty, so the step `a(X) => b(h(X))` applies with an undefined
-    // result there and takes rule-blocks-with-undefined-result's default `applied-blocks`
-    // (kk:t03-applied-rule-blocks), a decided reading its proof reports too, and the claim fails
-    // at that `undefined step` leaf.
-    for (claim, verdict, readings_taken) in [
-        ("one", "proven", &["mint-literal-out-of-range=residue"][..]),
-        (
-            "any",
-            "failed",
-            &["mint-literal-out-of-range=residue", APPLIED_BLOCKS_READING][..],
-        ),
+"#
+        )
+    };
+    for claim in [
+        "rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]",
+        "",
     ] {
-        let (verdicts, output, readings) =
-            claim_verdicts_and_readings(source, "CEIL", "CEIL-SPEC", &["--claim", claim]);
-        assert_eq!(
-            claim_verdict(&verdicts, claim, &output),
-            verdict,
-            "{claim}: {output}"
+        let source = source(claim);
+        let (verdicts, output) =
+            claim_verdicts_with(&source, "CEIL", "CEIL-SPEC", &["--strict-readings"]);
+        for name in ["one", "any"] {
+            assert_eq!(
+                claim_verdict(&verdicts, name, &output),
+                "indeterminate",
+                "{claim:?} {name}: {output}"
+            );
+        }
+        assert!(
+            output.contains(
+                "stopped at a step depending on rule-blocks-with-undefined-result, taking no reading of it"
+            ) && !output.contains("stopped at a step depending on mint-literal-out-of-range"),
+            "{claim:?}: {output}"
         );
-        assert_eq!(readings, readings_taken, "{claim}: {output}");
-        assert!(!output.contains("took the reading"), "{claim}: {output}");
+        for name in ["one", "any"] {
+            let (verdicts, output, readings) =
+                claim_verdicts_and_readings(&source, "CEIL", "CEIL-SPEC", &["--claim", name]);
+            assert_eq!(
+                claim_verdict(&verdicts, name, &output),
+                "failed",
+                "{claim:?} {name}: {output}"
+            );
+            assert_eq!(
+                readings,
+                [APPLIED_BLOCKS_READING],
+                "{claim:?} {name}: {output}"
+            );
+        }
     }
 }
 
@@ -21889,64 +21892,82 @@ fn krun_answers_no_model_where_an_equation_contradicts_a_total_declaration() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// [`NO_MODEL`]'s partial `cDiv` and its ceil lemma, without its `total` symbols: [`NO_MODEL`]
-/// has no model by `tdiv-eq` at `tDiv(0)` whatever the run applies, which would answer every
-/// program here "no model" before the lemma's answer (lane NMWHOLE, 2026-12-03).
-const CEIL_LEMMA: &str = r#"
+/// [`NO_MODEL`]'s partial `cDiv` and, as `ceil`, its ceil lemma or nothing, without its `total`
+/// symbols: [`NO_MODEL`] has no model by `tdiv-eq` at `tDiv(0)` whatever the run applies, which
+/// would answer every program here "no model" before the lemma's answer (lane NMWHOLE,
+/// 2026-12-03).
+fn ceil_lemma_source(ceil: &str) -> String {
+    format!(
+        r#"
 module NOMODEL
   imports DOMAINS
   configuration <k> $PGM:Pgm </k>
   syntax Pgm ::= ce(Int) | rc(Int)
   syntax Int ::= cDiv(Int) [function]
   rule [cdiv-eq]: cDiv(I) => 10 /Int I
-  rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplification]
+  {ceil}
   rule [ce]: <k> ce(I) => rc(cDiv(I)) </k>
 endmodule
-"#;
+"#
+    )
+}
 
-/// An unconditional ceil lemma is a sentence about the models of the equations, true in some and
-/// false in others, and restricts none: `ceil-cdiv`, contradicted at `cDiv(0)` by `cdiv-eq`, shows
-/// the lemma false there, not that the definition has no model. The rule `ce` is applied with no
-/// definedness obligation on the lemma's word, so its result rests on the false lemma: `krun`,
-/// with or without `--search`, withholds the finals and answers "contradicted ceil lemma"
-/// (`CONTRADICTED_CEIL_LEMMA_EXIT`, the ticket KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA), never "no
-/// model". The control `ce(5)` contradicts nothing and prints `rc(2)`.
+/// The ceil lemma `ceil-cdiv`, contradicted at `cDiv(0)` by `cdiv-eq`.
+const CEIL_CDIV: &str = "rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplification]";
+
+/// A ceil sentence K source writes is a `simplification` claim, and at the unhooked `cDiv` it is
+/// withheld in every mode (kk:t217-simp-ens, ruling a8 Q-M3): no step rests on it, so a record of
+/// it answers nothing (applied a8 ruling A, 2026-12-04: a withheld claim's record is a
+/// diagnostic of the text). `krun ce(0)`, with or without `--search`, answers as the module
+/// without the claim does: `ce`'s right side is undefined at `cDiv(0)`, an undefined step,
+/// never "contradicted ceil lemma" (`CONTRADICTED_CEIL_LEMMA_EXIT`) and never "no model". The
+/// claim check still observes the claim false there and warns of it, naming it. The control
+/// `ce(5)` contradicts nothing and prints `rc(2)`. (This pin once read the claim, whose
+/// contradiction then withheld the finals; the answer for a contradicted ceil axiom, which a
+/// step does rest on, is no longer reachable from K source.)
 #[test]
-fn krun_answers_a_contradicted_ceil_lemma_not_no_model() {
+fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
     let (root, definition) = fixture();
-    fs::write(&definition, CEIL_LEMMA).unwrap();
-    let compiled = root.join("compiled");
-    kcompile_for_krun(
-        &definition,
-        &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
-        &compiled,
-    );
+    let run = |ceil: &str, name: &str, program: &str, search: bool| {
+        let compiled = root.join(name);
+        if !compiled.exists() {
+            fs::write(&definition, ceil_lemma_source(ceil)).unwrap();
+            kcompile_for_krun(
+                &definition,
+                &["--main-module", "NOMODEL", "--syntax-module", "NOMODEL"],
+                &compiled,
+            );
+        }
+        no_model_krun(&compiled, program, search)
+    };
     for search in [false, true] {
         let context = format!("ce(0), search {search}");
-        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
+        let (status, stdout, stderr) = run(CEIL_CDIV, "claimed", "ce(0)", search);
+        let (bare_status, bare_stdout, bare_stderr) = run("", "bare", "ce(0)", search);
         assert_eq!(
+            (status, &stdout),
+            (bare_status, &bare_stdout),
+            "{context}: {stdout}{stderr}\nwithout the claim: {bare_stdout}{bare_stderr}"
+        );
+        assert_ne!(
             status,
             Some(i32::from(
                 k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
             )),
             "{context}: {stdout}{stderr}"
         );
-        assert!(stdout.is_empty(), "{context}: {stdout}{stderr}");
-        let error = stderr
-            .lines()
-            .find(|line| line.starts_with("error: contradicted ceil lemma: "))
-            .unwrap_or_else(|| panic!("{context}: no contradicted-ceil-lemma error in {stderr}"));
         assert!(
-            error.contains(k_rust::direct_answer::tickets::CONTRADICTED_CEIL_LEMMA)
-                && error.contains("the ceil equation NOMODEL.ceil-cdiv")
-                && error.contains(r#"\dv{SortInt{}}("0")"#),
-            "{context}: {error}"
-        );
-        assert!(
-            !stderr.contains("no model") && !stderr.contains("inconsistent"),
+            !stderr.contains("error: contradicted ceil lemma")
+                && !stderr.contains("no model")
+                && !stderr.contains("inconsistent"),
             "{context}: {stderr}"
         );
-        let (status, stdout, stderr) = no_model_krun(&compiled, "ce(5)", search);
+        assert!(
+            stderr.contains("the ceil equation NOMODEL.ceil-cdiv")
+                && !bare_stderr.contains("ceil-cdiv"),
+            "{context}: {stderr}\nwithout the claim: {bare_stderr}"
+        );
+        let (status, stdout, stderr) = run(CEIL_CDIV, "claimed", "ce(5)", search);
         assert_eq!(status, Some(0), "ce(5), search {search}: {stdout}{stderr}");
         assert!(
             stdout.contains(
