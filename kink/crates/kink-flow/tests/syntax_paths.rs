@@ -297,9 +297,19 @@ mod kink_tier {
             .unwrap_or_else(|| panic!("{family:#}"));
         assert!(warning.contains("max_obligations = 4"), "{warning}");
         assert_eq!(path_targets(&document).len(), 1, "{document:#}");
+        // The rule windows, computed at the same depth under the same bound, leave theirs out
+        // too: every family's unlisted frontier stays open.
+        let unlisted = ["rule_windows", "syntax_paths"]
+            .iter()
+            .map(|family| {
+                document["families"][family]["counts"]["unlisted_frontier"]
+                    .as_u64()
+                    .unwrap_or(0)
+            })
+            .sum::<u64>();
         assert_eq!(
             document["summary"]["open"].as_u64().unwrap(),
-            document["targets"].as_array().unwrap().len() as u64 + 3,
+            document["targets"].as_array().unwrap().len() as u64 + unlisted,
             "{document:#}"
         );
         let text = kink_flow::coverage::text(&document).unwrap();
@@ -383,7 +393,7 @@ mod kink_tier {
 
     /// The syntax paths read the scope every family shares: with `exec` marked a claim helper,
     /// its fired instance reaches no path, so `exec` holding `mov`, which only that step
-    /// touched, is unreached and off the frontier (`exec` itself is unreached), while `mov`
+    /// touched, is unreached and off the frontier (`exec` itself is unreached), so not listed, while `mov`
     /// holding `b`, which `mov`'s own step touched, is still reached.
     #[test]
     #[ignore = "kink"]
@@ -407,11 +417,14 @@ mod kink_tier {
             .find(|item| item["id"] == "rule:PATH.exec")
             .unwrap_or_else(|| panic!("{document:#}"));
         assert_eq!(helper["status"], "claim-helper", "{helper:#}");
-        let held = path(&document, "path:exec/0/mov");
-        assert_eq!(
-            (&held["status"], &held["covered_by"], &held["frontier"]),
-            (&json!("unreached"), &json!([]), &json!(false)),
-            "{held:#}"
+        // Unreached and off the frontier: counted, not listed.
+        assert!(
+            document["families"]["syntax_paths"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item["id"] != "path:exec/0/mov"),
+            "{document:#}"
         );
         assert_eq!(
             path(&document, "path:mov/1/b")["covered_by"],
