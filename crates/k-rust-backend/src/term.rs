@@ -4360,6 +4360,72 @@ impl Term {
             }
     }
 
+    /// [`TermAttributes::ceil_free`] under kk:t207-hook-result-sort's reading `hook-carries` of
+    /// hook-at-declared-sort, asking nothing: the term is ceil-free, or every obligation in it
+    /// is the value of a collection at a sort where K's text does not state the hook
+    /// ([`element_open_point`]: its element symbol's, or its concatenation's), and every node
+    /// above such a collection is defined once its parts are. Under the reading the hook is the
+    /// library operation at that sort, so such a collection is defined exactly where it would be
+    /// at the library's sort: a list where its items and its rest are; a map (a set) without a
+    /// rest where its keys and values (its elements) are and no two keys (elements) denote one
+    /// element, claimed by the test `ceil_free` takes (fewer than two keys, or keys sharing one
+    /// header and repeating none, with no key whose separation rests on a reading). Any other
+    /// map or set, one with a rest included, is not claimed.
+    ///
+    /// What is not claimed holds in every reading. Only terms that hold such a collection
+    /// (`element_value_reading`) are walked. Its `true` claims nothing by itself: the reader
+    /// asks the reading where it uses it (`definedness::element_value_stated`).
+    #[must_use]
+    pub(crate) fn ceil_free_under_hook_carries(&self) -> bool {
+        let defined = Self::ceil_free_under_hook_carries;
+        let attributes = self.attributes();
+        attributes.ceil_free()
+            || attributes.element_value_reading
+                && match self.kind() {
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        arguments,
+                    } => {
+                        !symbol.attributes.owes_definedness_at(sort_arguments)
+                            && arguments.iter().all(defined)
+                    }
+                    TermKind::Injection { term, .. } => defined(term),
+                    TermKind::List { heads, rest, .. } => {
+                        heads.lacking(Flag::CeilFree).all(defined)
+                            && rest.as_ref().is_none_or(|(middle, tails)| {
+                                defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
+                            })
+                    }
+                    TermKind::Map { entries, rest, .. } => {
+                        let summary = entries.summary();
+                        rest.is_none()
+                            && (entries.len() < 2
+                                || (summary.extra.keys_share_one_header()
+                                    && !summary.collision
+                                    && !summary.extra.holds_reading_pair_key()))
+                            && entries
+                                .lacking(Flag::CeilFree)
+                                .all(|(key, value)| defined(key) && defined(value))
+                    }
+                    TermKind::Set { elements, rest, .. } => {
+                        let summary = elements.summary();
+                        rest.is_none()
+                            && (elements.len() < 2
+                                || (summary.extra.keys_share_one_header()
+                                    && !summary.collision
+                                    && !summary.extra.holds_reading_pair_key()))
+                            && elements.lacking(Flag::CeilFree).all(defined)
+                    }
+                    TermKind::And(left, right) => {
+                        defined(left)
+                            && defined(right)
+                            && left.first_conjunct() == right.first_conjunct()
+                    }
+                    TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
+                }
+    }
+
     /// A: no value of one term is a value of the other on any valuation.
     /// Only fixed roots classified with [`head::CertifiedOnly`] decide: different application roots accepted by `distinct_roots_decide`, different domain values, separated injection sorts, or an apart argument pair of one free symbol.
     /// Besides them, two applications whose symbols a written sentence states apart decide where a root is not fixed and one side is defined by construction (`stated_apart_step`).

@@ -2101,8 +2101,10 @@ fn evaluate_composed(
         None => crate::hook_table::context_free(),
     };
     // Declared defined where every argument is defined and the symbol is total; the totality is
-    // read only at the exit whose recording depends on it (`Evaluation::exit`).
-    let declared_defined = if arguments_defined() {
+    // read only at the exit whose recording depends on it (`Evaluation::exit`). The arguments'
+    // definedness is read asking nothing (`arguments_defined_as_asked`): the record decides no
+    // outcome.
+    let declared_defined = if arguments_defined_as_asked() {
         total
     } else {
         Totality::Stated(false)
@@ -3565,8 +3567,51 @@ thread_local! {
     static DECLARED_TOTAL: std::cell::Cell<Totality> =
         const { std::cell::Cell::new(Totality::Stated(false)) };
     /// Whether every argument of the innermost hook application under evaluation on this thread
-    /// is defined by its own construction ([`Application`]).
-    static ARGUMENTS_DEFINED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// is defined by its own construction ([`Application`]), its reading asked once where it is
+    /// read ([`arguments_defined`]).
+    static ARGUMENTS_DEFINED: std::cell::Cell<ArgumentsDefined> =
+        const { std::cell::Cell::new(ArgumentsDefined::Stated(false)) };
+}
+
+/// Whether every argument of a hook application is defined by its own construction, read from
+/// the arguments without asking anything ([`Application::enter`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ArgumentsDefined {
+    /// Every argument is `ceil_free` (`true`), or some argument owes a definedness no reading
+    /// below states (`false`: unknown, not undefined).
+    Stated(bool),
+    /// Every argument is defined under kk:t207-hook-result-sort's reading `hook-carries` of
+    /// hook-at-declared-sort (`Term::ceil_free_under_hook_carries`) and some argument only
+    /// under it: it holds a collection at a sort where K's text does not state the hook, a map
+    /// with two bindings of a text's own `MAP.Map` sort for instance.
+    RestsOnHookCarries,
+}
+
+impl ArgumentsDefined {
+    fn of(arguments: &[Term]) -> Self {
+        if arguments
+            .iter()
+            .all(|argument| argument.attributes().ceil_free())
+        {
+            Self::Stated(true)
+        } else if arguments.iter().all(Term::ceil_free_under_hook_carries) {
+            Self::RestsOnHookCarries
+        } else {
+            Self::Stated(false)
+        }
+    }
+
+    /// Whether every argument is defined, asking the reading `hook-carries` where it rests on
+    /// it (`definedness::element_value_stated`, as the definedness walk asks it at the same
+    /// collections): a default-mode scope takes and records it; strict work and work that takes
+    /// no reading withhold it, and the arguments' definedness stays unknown (`false` asserts
+    /// nothing, never that an argument is undefined).
+    fn read(self) -> bool {
+        match self {
+            Self::Stated(defined) => defined,
+            Self::RestsOnHookCarries => crate::definedness::element_value_stated(),
+        }
+    }
 }
 
 /// The evaluation of one hook application, whose symbol is declared `total` exactly when `total`
@@ -3581,7 +3626,7 @@ thread_local! {
 /// thread that entered it.
 #[must_use = "the declaration holds only while the scope is alive"]
 pub(crate) struct Application {
-    enclosing: (Totality, bool),
+    enclosing: (Totality, ArgumentsDefined),
     _thread: std::marker::PhantomData<*const ()>,
 }
 
@@ -3591,10 +3636,10 @@ impl Application {
         // `ceil_free`: no node of the argument owes definedness (its constructors, total
         // functions, domain values and element variables each denote exactly one element), so
         // it has a value in every model, whatever the path condition. An argument defined only
-        // under a path fact is not counted: the evaluator reads no path condition.
-        let defined = arguments
-            .iter()
-            .all(|argument| argument.attributes().ceil_free());
+        // under a path fact is not counted: the evaluator reads no path condition. An argument
+        // defined only under the reading `hook-carries` is counted where that reading is taken,
+        // asked where the definedness is read ([`arguments_defined`]).
+        let defined = ArgumentsDefined::of(arguments);
         Self {
             enclosing: (
                 DECLARED_TOTAL.replace(total),
@@ -3682,9 +3727,27 @@ pub(crate) fn declared_total_as_asked() -> Option<bool> {
 /// its own construction (`ceil_free`, [`Application`]); `false` outside one, where no argument
 /// is read. Application is pointwise: an argument that denotes nothing makes the application
 /// denote nothing, whatever the symbol's declaration, so an application left unevaluated is
-/// known defined only where this holds.
+/// known defined only where this holds. `false` asserts nothing: the arguments' definedness is
+/// unknown.
+///
+/// Where an argument is defined only under kk:t207-hook-result-sort's reading `hook-carries`
+/// (a collection of a text's own collection sort), the reading is asked here, at the first site
+/// of the application that reads it, and its answer kept for the application's other sites: a
+/// default-mode scope takes and records it, so the application over such a map is defined as
+/// over the library's; strict work and work that takes no reading leave it unknown.
 pub(crate) fn arguments_defined() -> bool {
-    ARGUMENTS_DEFINED.get()
+    let defined = ARGUMENTS_DEFINED.get().read();
+    ARGUMENTS_DEFINED.set(ArgumentsDefined::Stated(defined));
+    defined
+}
+
+/// Whether every argument of the hook application under evaluation on this thread is defined,
+/// read as [`arguments_defined`] reads it but asking nothing: `false` where it rests on the
+/// reading `hook-carries` and no site of the application asked it. For a record that asks
+/// nothing (`provided_hooks::Evaluation`), which takes the arguments' definedness as unknown
+/// there and so over-reports at most (sound, as `provided_hooks::records` says).
+fn arguments_defined_as_asked() -> bool {
+    matches!(ARGUMENTS_DEFINED.get(), ArgumentsDefined::Stated(true))
 }
 
 /// Whether an application left unevaluated at an open point is defined in every reading that
