@@ -780,11 +780,19 @@ pub struct SymbolAttributes {
     /// [`Self::overload_family`] is. Two productions of different families are related by no
     /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`).
     pub(crate) overload_family_id: Option<OverloadFamilyKey>,
+    /// Whether the overload family the symbol is a production of is clean: no sentence of the
+    /// theory but the family's own overload axioms can state a member's term equal to, or a
+    /// member of, another term, and no member carries an algebraic attribute
+    /// (`definition::unclean_overload_families`). Only a clean family's terms are related by
+    /// the overload equations alone, which every reading of kk:t407-overload-uncovered and
+    /// every written decomposition of a production presumes
+    /// (`open_point::OverloadSteps::clean`). `false` outside the overload relation. Not part
+    /// of the declaration: it is read from the definition's axioms once every symbol is known.
+    pub(crate) overload_family_clean: bool,
     /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
-    /// read from the definition's overload axioms; `All` outside the overload relation. Work
-    /// that separates or decomposes an application of a production of a ruled family asks
-    /// kk:t407-overload-uncovered's reading only where a step it crosses is not written
-    /// (`open_point::separates_overload_family`).
+    /// read from the definition's overload axioms; `All` outside the overload relation. No step
+    /// reads it since OVLCLEAN-3 (k-rust-a8, 2026-12-04): a written step is an equation, which
+    /// gives neither a separation nor a decomposition (`open_point::ruled_overload_family`).
     pub(crate) overload_steps: OverloadStepsWritten,
     /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
     /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
@@ -1103,6 +1111,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             overload_family_id: None,
+            overload_family_clean: false,
             overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
@@ -1149,6 +1158,7 @@ impl SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             overload_family_id: None,
+            overload_family_clean: false,
             overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
@@ -1966,6 +1976,8 @@ impl SymbolAttributes {
             overload_family: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family_id: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            overload_family_clean: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_steps: _,
             // Read from the definition's subsort and overload axioms by kk:t401's scope test,
@@ -5213,8 +5225,12 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             continue;
         }
         if let Some(mut steps) = crate::open_point::ruled_overload_family(&[left, right]) {
-            // A decomposition through written steps takes no reading and separates nothing by
-            // itself: the two terms differ where some pair below does, which the walk goes on
+            // A decomposition of a production separates nothing by itself: the two terms
+            // differ where some pair below does, and the route down carries the production's
+            // injectivity as its ground (`ConstructorGround::of_decomposition`: a written form
+            // F3, else `Unstated`, which withholds in every scope), so the walk asks no row
+            // for it here (k-rust-a8's ruling OVLCLEAN-3 of 2026-12-04: no overload step
+            // states it). The walk goes on
             // to compare, and a separation there asks the row (k-rust-a8's ruling Q57 of
             // 2026-12-04). Two applications of the production directly, or two injections of
             // it from one source, are walked into below; any other pair is a position.
@@ -5249,7 +5265,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
                 ) => left_source == right_source && left_target == right_target,
                 _ => false,
             };
-            if !(steps.written_decomposition && decomposes) {
+            if !decomposes {
                 steps.written_decomposition = false;
                 overload = Some(match overload {
                     Some((earlier, through_attribute)) => (

@@ -119,6 +119,11 @@
 //!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
 //!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
 //!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
+//! - A written equality of two applications with no premise, as an overload axiom
+//!   `g(.., inj(K), ..) = s(K0, ..)`, beside the written no-confusion of `g` and `s` at every
+//!   argument and `s`'s written one-value sentence (entry kk:t836-written-facts-no-denotation,
+//!   its clause (f)): the one set is not empty and shares no element with itself
+//!   ([`written_equality_sentences`], [`UndecidedForm::WrittenEqualityApart`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -160,6 +165,11 @@ const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
 /// The entry whose ruling an equation giving no value to an application of a symbol whose
 /// existence sentence is written leaves the text no model by (settled, form no-model).
 const EXISTENCE_ENTRY: &str = "kk:t190-eq-ens-total";
+
+/// The entry whose ruling written sentences that make two applications one set, beside a written
+/// sentence that makes them share no element and a written one-value sentence of one of them,
+/// leave the text no model by (its clause (f), settled, form no-model).
+const WRITTEN_FACTS_ENTRY: &str = "kk:t836-written-facts-no-denotation";
 
 /// The open point a cell Set collection's idempotency sentence rests on
 /// ([`UndecidedForm::CellSetIdempotence`]): two instances in common at a Set collection.
@@ -259,6 +269,13 @@ pub enum UndecidedForm {
     /// nothing of whether the theory has a model, and one that rests on a reading is a run's
     /// (`direct_answer`). So no refusal names it.
     UnitLaw,
+    /// A written equality of two applications, `g(T1, .., Tn) = s(V1, .., Vk)` with no premise,
+    /// beside `s`'s written one-value sentence and the written no-confusion of `g` and `s` at
+    /// every argument (kk:t836-written-facts-no-denotation (f); [`written_equality_sentences`]):
+    /// an overload axiom beside the no-confusion of its two symbols, as kompile writes both.
+    /// Found only where decided false: an equality not decided says nothing of the model. So no
+    /// refusal names it.
+    WrittenEqualityApart,
     /// A ceil axiom, `\ceil(l) = C` carrying no `simplification` (module documentation), that the
     /// claim check and the definedness walk do not read, with the first of their clauses it fails
     /// (`definedness::ceil_equation_unread`): a `requires`, a variable of its right side its left
@@ -392,7 +409,8 @@ impl UndecidedForm {
             | Self::NoJunkUnlisted
             | Self::ExistenceNoValue
             | Self::CeilAxiomRefuted
-            | Self::UnitLaw => false,
+            | Self::UnitLaw
+            | Self::WrittenEqualityApart => false,
         }
     }
 
@@ -430,6 +448,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
             // ticket of the unit law's sites is the one a run refusing an unread law names.
             Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
+            // Found only where decided false ([`Self::WrittenEqualityApart`]): no refusal names
+            // it, and it has no ticket of its own.
+            Self::WrittenEqualityApart => crate::direct_answer::tickets::UNDECIDED,
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -458,6 +479,7 @@ impl UndecidedForm {
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
+            Self::WrittenEqualityApart => "written-equality-apart",
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
             Self::ConventionLawUnread(_) => "convention-law-unread",
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
@@ -688,6 +710,7 @@ pub fn read_sentences(
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
+        .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(unread_ceil_axioms(loaded))
         .chain(convention_laws(
             loaded,
@@ -3091,6 +3114,125 @@ fn no_junk_false(
                 generators.iter().copied().collect::<Vec<_>>().join(", ")
             )
         })
+}
+
+/// The written equalities of two applications that leave the text no model beside a written
+/// no-confusion and a written one-value sentence ([`UndecidedForm::WrittenEqualityApart`]), each
+/// decided false (kk:t836-written-facts-no-denotation (f)).
+///
+/// The sentence is an axiom of the theory (no erratum's ruling leaves it out) carrying no
+/// `simplification`, which marks a claim rather than an axiom. A bare `\equals` is no equation
+/// axiom whatever other attributes it carries (the form is the key, kk:t12-eq-priority-owise
+/// [ruling.kore]), so no priority or `owise` restricts it, and it holds at every valuation. Under
+/// any prefix of `\forall` binders it is `\equals(g(T1, .., Tn), s(V1, .., Vk))`, in either
+/// orientation, where:
+/// - the `Vi` are pairwise distinct element variables, and `s`'s one-value sentence is written,
+///   `\exists Val. \equals(Val, s(W1, .., Wk))` ([`written_existence`]);
+/// - the no-confusion of `g` and `s` is written at every argument,
+///   `\not(\and(g(X1, ..), s(Y1, ..)))` on pairwise distinct element variables
+///   ([`apart_everywhere`]);
+/// - `g` and `s` are two symbols without sort parameters, and the `Ti` are any patterns.
+///
+/// The three sentences have no common model. Every carrier is non-empty, so the equality's
+/// variables have a valuation. There `s(V1, .., Vk)` is exactly one element, by the one-value
+/// sentence at that argument. The equality holds at every valuation, so `g(T1, .., Tn)` is the
+/// same set, and is not empty. An application is its symbol's interpretation extended pointwise to
+/// sets, so `g(T1, .., Tn)` is the union of `g(t1, .., tn)` over the elements `ti` of the `Ti`'s
+/// sets, and the no-confusion at those elements and at the `Vi`'s makes each of them share no
+/// element with `s(V1, .., Vk)`. So that one set shares no element with itself and is empty, which
+/// it is not: no interpretation satisfies the three.
+///
+/// No reading takes part. Each fact is a written sentence, which holds at every valuation whatever
+/// a declaration's attributes or a convention for an overload would say (kk:t836 (6f), its
+/// premise). Nothing is asked of the `Ti`: neither their values nor the injectivity or apartness of
+/// a sort injection among them, any of which might rest on a reading. So the answer is `nomodel`
+/// in both modes, and it records nothing.
+///
+/// Narrowed to what is written. An equality under a premise is not read here, nor one reached
+/// through a chain of equation axioms (kk:t836 (6f): `capGas(inj(z))` is `capN(z)` by the
+/// overload axiom and `inf` by `capN`'s equation, beside the no-confusion of `capGas` and `inf`).
+/// Neither is an apartness that an entry's convention settles rather than a written sentence, nor
+/// a value that rests on `functional{}()` alone (kk:t397-functional-attribute-alone).
+fn written_equality_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+) -> Vec<Found> {
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if has_attribute(attributes, "simplification")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let mut body = pattern.as_ref();
+            while let Pattern::Forall { body: inner, .. } = body {
+                body = inner;
+            }
+            let Pattern::Equals { left, right, .. } = body else {
+                continue;
+            };
+            let sides = [
+                (left.as_ref(), right.as_ref()),
+                (right.as_ref(), left.as_ref()),
+            ];
+            let Some((general, valued)) = sides.into_iter().find_map(|(other, valued)| {
+                let (
+                    Pattern::Application {
+                        symbol: general, ..
+                    },
+                    Pattern::Application {
+                        symbol: valued,
+                        arguments,
+                    },
+                ) = (other, valued)
+                else {
+                    return None;
+                };
+                (general.name != valued.name
+                    && general.sort_parameters.is_empty()
+                    && valued.sort_parameters.is_empty()
+                    && distinct_variables(arguments, &mut BTreeSet::new())
+                    && theory
+                        .iter()
+                        .any(|axiom| written_existence(axiom, &valued.name))
+                    && theory
+                        .iter()
+                        .any(|axiom| apart_everywhere(axiom, &general.name, &valued.name)))
+                .then_some((general.name.as_str(), valued.name.as_str()))
+            }) else {
+                continue;
+            };
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::WrittenEqualityApart,
+                    sentence: format!(
+                        "the written equality {} of the module {}",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
+                    ),
+                },
+                Some((
+                    WRITTEN_FACTS_ENTRY,
+                    format!(
+                        "at every valuation, where {valued}'s written one-value sentence gives \
+                         its side an element and the written no-confusion of {general} and \
+                         {valued} at every argument makes the other side share none with it"
+                    ),
+                )),
+            ));
+        }
+    }
+    found
 }
 
 /// The element variables `arguments` are, where each is one, pairwise distinct among themselves

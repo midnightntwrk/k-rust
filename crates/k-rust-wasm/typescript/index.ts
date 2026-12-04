@@ -1624,6 +1624,15 @@ export interface SearchResult {
   readings?: ParameterReading[]
 }
 
+/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope), the conditions the pattern rests on. */
+export interface SimplifyResult {
+  state: Kore
+  /** Every reading of an open parameter the simplification took; absent when none. */
+  readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: { row: string; pick: string }[]
+}
+
 export interface PathSearchResult {
   schemaVersion: number
   modality: 'path-set'
@@ -2810,8 +2819,8 @@ export class Backend {
     ) as PathPatternSearchResult
   }
 
-  simplify(options: PatternOptions): Kore {
-    return JSON.parse(this.#wasm.simplify(JSON.stringify(options))) as Kore
+  simplify(options: PatternOptions): SimplifyResult {
+    return JSON.parse(this.#wasm.simplify(JSON.stringify(options))) as SimplifyResult
   }
 
   implies(options: ImplicationOptions): ImplicationResult {

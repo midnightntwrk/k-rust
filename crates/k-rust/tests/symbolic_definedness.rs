@@ -991,7 +991,8 @@ endmodule
         }
         let simplified = backend
             .simplify_kore(None, &parse(&caller_pattern()), Admission::Unverified)
-            .unwrap();
+            .unwrap()
+            .value;
         assert!(
             !matches!(simplified, KorePattern::Bottom { .. }),
             "the pattern has instances where Y = 0: {}",
@@ -1229,7 +1230,8 @@ endmodule
         assert_one_stuck_initial_leaf(&mut backend, "pos3 under one side shown", &pattern);
         let simplified = backend
             .simplify_kore(None, &parse(&pattern), Admission::Unverified)
-            .unwrap();
+            .unwrap()
+            .value;
         assert!(
             !matches!(simplified, KorePattern::Bottom { .. }),
             "{}",
@@ -1499,7 +1501,7 @@ endmodule
                 .map(|result| format!("{} leaves", result.leaves.len()));
             let simplify = backend
                 .simplify_kore(None, &parse(&pattern), Admission::Unverified)
-                .map(|result| result.to_string());
+                .map(|result| result.value.to_string());
             for (route, result) in [
                 ("implies", implies),
                 ("execute", execute),
@@ -1567,7 +1569,7 @@ endmodule
             let pattern = and(&facts, &constraint);
             let simplify = backend
                 .simplify_kore(None, &parse(&pattern), Admission::Unverified)
-                .map(|result| result.to_string());
+                .map(|result| result.value.to_string());
             let mut routes = vec![("simplify", simplify)];
             // Without a solver `get_model_json` answers no request.
             if backend.capabilities().smt {

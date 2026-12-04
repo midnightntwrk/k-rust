@@ -202,7 +202,10 @@ const OPTIMIZED: bool = cfg!(any(
 /// 8,152 while the answers to an instance's verdict by its owed counts and its readings were part
 /// of the instance's own frame, apart from the equation's
 /// (`simplify::equation_attempt_of_verdict`). A level through an `\or` takes 8.3 KiB (8,490),
-/// over the bound, so it is not held to it.
+/// over the bound, so it is not held to it. The readings a public simplification gives with its
+/// answer (`Simplification::readings`) are a field of every part of a result, which the frames
+/// of the recursion hold: unboxed (three words) a `\not` level took 8,120 bytes; boxed, one word
+/// where empty, it takes 7,906 (equality 6,944, `\or` 8,674, a nested term level 1,629).
 const STACK_PER_DECISION_LEVEL: usize = 8 * 1024;
 
 fn takes_at_most_its_bound_of_stack_per_level(chain: Chain) {

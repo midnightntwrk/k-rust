@@ -2475,21 +2475,41 @@ mod tests {
     /// every step discards the same `choice(M)`, whose value is that binding's key. (Moved: the
     /// map had two bindings, whose `choice` is now the open point collection-member-order
     /// (kk:t451-collection-member-order), which every evaluation answers again, so the hook
-    /// memo the claim's test counts no longer keeps it.)
+    /// memo the claim's test counts no longer keeps it.) The map is at keys and values `Int`.
     fn definition() -> BackendDefinition {
-        let syntax = parse_definition(
-            r#"[]
+        loop_definition(false)
+    }
+
+    /// [`definition`]'s loop at the map's keys and values: `Int` (`library` false), or the
+    /// library's `KItem` with the `Int`s injected (`library` true), whose one-binding map K's
+    /// text defines reading nothing. At `Int` the map's value rests on `hook-carries`
+    /// (kk:t207-hook-result-sort (7)), an open point each evaluation of `choice(M)` answers.
+    fn loop_definition(library: bool) -> BackendDefinition {
+        let (value, lift, prelude): (&str, fn(&str) -> String, &str) = if library {
+            (
+                "SortKItem{}",
+                |x: &str| format!("inj{{SortInt{{}}, SortKItem{{}}}}({x})"),
+                r#"sort SortKItem{} []
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]"#,
+            )
+        } else {
+            ("SortInt{}", |x: &str| x.to_owned(), "")
+        };
+        let text = r#"[]
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                @PRELUDE@
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{}
+                hooked-symbol mapItem{}(@V@, @V@) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
-                hooked-symbol choice{}(SortMap{}) : SortInt{} [function{}(), hook{}("MAP.choice")]
+                hooked-symbol choice{}(SortMap{}) : @V@ [function{}(), hook{}("MAP.choice")]
                 hooked-symbol sizeMap{}(SortMap{}) : SortInt{}
                     [function{}(), total{}(), hook{}("MAP.size")]
                 hooked-symbol iteP{S}(SortBool{}, S, S) : S
@@ -2498,16 +2518,16 @@ mod tests {
                     [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
                 hooked-symbol gtInt{}(SortInt{}, SortInt{}) : SortBool{}
                     [function{}(), total{}(), hook{}("INT.gt"), smt-hook{}(">")]
-                hooked-symbol ite{}(SortBool{}, SortInt{}, SortInt{}) : SortInt{}
+                hooked-symbol ite{}(SortBool{}, @V@, @V@) : @V@
                     [function{}(), total{}(), hook{}("KEQUAL.ite")]
                 sort SortState{} []
-                symbol loop{}(SortInt{}, SortMap{}, SortInt{}) : SortState{} [constructor{}()]
+                symbol loop{}(SortInt{}, SortMap{}, @V@) : SortState{} [constructor{}()]
                 symbol done{}() : SortState{} [constructor{}()]
                 alias weakAlwaysFinally{S}(S) : S
                     where weakAlwaysFinally{S}(@X:S) := @X:S []
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
-                        loop{}(I:SortInt{}, M:SortMap{}, X:SortInt{}),
+                        loop{}(I:SortInt{}, M:SortMap{}, X:@V@),
                         \equals{SortBool{}, SortState{}}(
                             gtInt{}(I:SortInt{}, \dv{SortInt{}}("0")),
                             \dv{SortBool{}}("true")
@@ -2516,12 +2536,12 @@ mod tests {
                     loop{}(
                         subInt{}(I:SortInt{}, \dv{SortInt{}}("1")),
                         M:SortMap{},
-                        ite{}(\dv{SortBool{}}("true"), I:SortInt{}, choice{}(M:SortMap{}))
+                        ite{}(\dv{SortBool{}}("true"), @I@, choice{}(M:SortMap{}))
                     )
                 ) [label{}("step")]
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
-                        loop{}(\dv{SortInt{}}("0"), M:SortMap{}, X:SortInt{}),
+                        loop{}(\dv{SortInt{}}("0"), M:SortMap{}, X:@V@),
                         \top{SortState{}}()
                     ),
                     done{}()
@@ -2530,16 +2550,21 @@ mod tests {
                     \and{SortState{}}(
                         loop{}(
                             \dv{SortInt{}}("6"),
-                            mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("10")),
-                            \dv{SortInt{}}("0")
+                            mapItem{}(@ONE@, @TEN@),
+                            @ZERO@
                         ),
                         \top{SortState{}}()
                     ),
                     weakAlwaysFinally{SortState{}}(done{}())
                 ) [label{}("loop")]
-            endmodule []"#,
-        )
-        .expect("the definition parses");
+            endmodule []"#
+            .replace("@PRELUDE@", prelude)
+            .replace("@V@", value)
+            .replace("@I@", &lift("I:SortInt{}"))
+            .replace("@ONE@", &lift(r#"\dv{SortInt{}}("1")"#))
+            .replace("@TEN@", &lift(r#"\dv{SortInt{}}("10")"#))
+            .replace("@ZERO@", &lift(r#"\dv{SortInt{}}("0")"#));
+        let syntax = parse_definition(&text).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
     }
 
@@ -2642,36 +2667,46 @@ mod tests {
         // depends on the application, the definition and the evaluation mode alone, so it is
         // computed on the first read and on the second, which keeps it: on the proof route the
         // hook site, the state's constraints and the undefined-step check each read it, and on
-        // the execution route each step's hook site.
-        let definition = definition();
-        let claim = &definition.reachability_claims()[0];
-        let before = hook_evaluations();
-        let proof = prove_claim(&definition, claim, &[], ProofOptions::default(), &NoSolver)
-            .expect("the proof runs");
-        assert_eq!(proof.status, ProofStatus::Proven, "{proof:#?}");
-        let proof_route = hook_evaluations() - before;
+        // the execution route each step's hook site. The map is the library's (keys and values
+        // `KItem`), whose value rests on no reading. Contrast: at keys and values `Int` the
+        // map's value rests on `hook-carries` (kk:t207-hook-result-sort (7)), so each
+        // evaluation answers an open point and its result is never kept: every read evaluates.
+        let routes = |library: bool| {
+            let definition = loop_definition(library);
+            let claim = &definition.reachability_claims()[0];
+            let before = hook_evaluations();
+            let proof = prove_claim(&definition, claim, &[], ProofOptions::default(), &NoSolver)
+                .expect("the proof runs");
+            assert_eq!(proof.status, ProofStatus::Proven, "{proof:#?}");
+            let proof_route = hook_evaluations() - before;
 
-        let before = hook_evaluations();
-        let result = execute(
-            &definition,
-            Pattern {
-                term: claim.lhs.term.clone(),
-                constraints: Vec::new(),
-            },
-            ExecutionOptions {
-                evaluation: EvaluationMode::Execution,
-                ..ExecutionOptions::default()
-            },
-        );
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{:?}", result.leaves);
+            let before = hook_evaluations();
+            let result = execute(
+                &definition,
+                Pattern {
+                    term: claim.lhs.term.clone(),
+                    constraints: Vec::new(),
+                },
+                ExecutionOptions {
+                    evaluation: EvaluationMode::Execution,
+                    ..ExecutionOptions::default()
+                },
+            );
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{:?}", result.leaves);
+            };
+            assert_eq!(leaf.pattern.term, term(&definition, "done{}()"));
+            (proof_route, hook_evaluations() - before)
         };
-        assert_eq!(leaf.pattern.term, term(&definition, "done{}()"));
-        let execution_route = hook_evaluations() - before;
         assert_eq!(
-            (proof_route, execution_route),
+            routes(true),
             (2, 2),
             "evaluations of the discarded choice(M) on the proof and execution routes"
+        );
+        assert_eq!(
+            routes(false),
+            (6, 6),
+            "at Int each of the six reads evaluates"
         );
     }
 

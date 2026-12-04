@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5010-choicenonint-t716-range-below-string.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane CHOICENONINT: RANGEMAP.choice at a range map binding two keys, compared with a String that lies
+#   above the Range sort.
+#   The text: c2130-choicekeys-t716-unbound-key-apart's (Int (N) and RangeMap (R) by their sort hooks,
+#   Range by its KORE name with the constructor both of whose marks name RangeMap:Range, ch declared as
+#   K's library declares choice, constructors t and u), with String (Str) by its sort hook, the subsort
+#   pairs N < KItem, Range < Str, Str < KItem and Range < KItem, and one rewrite axiom t("x") => u, "x"
+#   under the injection from Str into KItem.
+#   The map. ([10, 11) r|-> 2) ([0, 1) r|-> 1) binds 10 to 2 and 0 to 1, two keys (c1415's argument).
+#   "x" is no Int: Str and N are both below KItem and no sort lies at or below both (Range is below Str
+#   only), so inj{Str,KItem}("x") is no inj{N,KItem}(n) (kk:t401-inj-ctor-distinct (2)), and it is in no
+#   range map (kk:t806-rangemap-non-int-arguments).
+#   The strict end. Under kk:t469-rangemap-element-choice-writings's choice-key, choice(M) is a key M binds
+#   under each reading of kk:t716-rangemap-choice-which-key (value-order, least-first and rest, t716
+#   (5)-(7)): 0 or 10, an Int, never inj{Str,KItem}("x") (t401 (2), as above). So t("x") => u applies under
+#   no such reading and the start is final, t(0) under least-first and t(ch(M)) under rest (c1415). Under
+#   choice-range choice(M) is one of M's ranges, [0, 1) or [10, 11), under the injection from Range into
+#   KItem; by coherence (kk:t399-inj-coherence-convention) at Range < Str < KItem that is
+#   inj{Str,KItem}(inj{Range,Str}([0, 1))), or the same at [10, 11), and no sentence of the text or K's
+#   text names inj{Range,Str}'s value at a range or parts it from the String "x": "x" is an element of Str
+#   and the injection's value at a range is some element of Str. So in some models ch(M) is
+#   inj{Str,KItem}("x") and the rule applies, giving u, and in others it does not. Under t469's rest both.
+#   The readings give different ends: open on kk:t469-rangemap-element-choice-writings and
+#   kk:t716-rangemap-choice-which-key.
+#   The end under the registry's decided defaults choice-key (parameter rangemap-choice-key-or-range) and
+#   rest (parameter rangemap-choice-which-key). The start evaluates to t(ch(M)), the unnamed application
+#   (c1415). Whether the rule applies there asks whether ch(M) is inj{Str,KItem}("x")'s element
+#   (kk:t02-step-successors; t a constructor, one way). Under choice-key ch(M) is an Int key in every
+#   interpretation (t716 (7)), so it is "x" in none: apart, the rule applies in no model, and the start is
+#   final (kk:t06-final-configuration). That apart is choice-key's: where the String side lies above Range
+#   choice-range lets the two meet, so kore.k's rule t716-choice-non-int-key-apart, which gives it, is a
+#   label of the registry row rangemap-choice-key-or-range, and the mutation
+#   t469-choice-key-or-range-choice-range-taken-non-int, which leaves the verdict open there, gives the end
+#   conditioned on which range is chosen.
+#   The end: the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))).
+
+[inputs]
+DEF = { "$file" = "c5010-choicenonint-t716-range-below-string.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5010-CHOICENONINT-T716-RANGE-BELOW-STRING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
