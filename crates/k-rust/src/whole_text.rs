@@ -422,6 +422,15 @@ pub enum UndecidedForm {
     /// generator: no function, or a function decided false by its written one-value sentence or
     /// by `function{}()` with `total{}()` (kk:t465-total-with-function).
     NoJunkApart,
+    /// kk:t396-ctor-attribute-alone's default no junk at a sort with `constructor{}()` symbols and
+    /// no written no-junk sentence, beside a symbol at that sort, no generator, with an element at
+    /// every argument and written apart from every generator
+    /// ([`default_no_junk_apart_sentences`], NJAPART396). Under the readings of t396 that state
+    /// the no junk (the default `constructors-unless-equated` among them) the text has no model
+    /// (kk:t836-written-facts-no-denotation's construct); under those that state none it may have
+    /// one. Not decided under every reading, so never decided false: refused in both modes, a
+    /// sound answer, until the reading-resting no model is wired.
+    NoJunkDefaultApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
     /// A no-junk sentence at a sort `S`, at least one of whose generators is the text's one sort
@@ -861,6 +870,7 @@ impl UndecidedForm {
             | Self::CollectionLaw
             | Self::HookAlgebraic
             | Self::NoJunkApart
+            | Self::NoJunkDefaultApart
             | Self::NoJunkInjectionUnlisted
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
@@ -937,6 +947,7 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart
+            | Self::NoJunkDefaultApart
             | Self::NoJunkUnlisted
             | Self::NoJunkInjectionUnlisted
             | Self::NoJunkBound(_)
@@ -1023,6 +1034,7 @@ impl UndecidedForm {
             Self::CellSetIdempotence => "cell-set-idempotence",
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
+            Self::NoJunkDefaultApart => "nojunk-default-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkInjectionApart => "nojunk-injection-apart",
             Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
@@ -1492,6 +1504,12 @@ pub fn read_sentences_from(
             None => sentences.undecided.push(found),
         }
     }
+    sentences.undecided.extend(default_no_junk_apart_sentences(
+        loaded,
+        &errata_declarations,
+        &modules,
+        &declarations,
+    ));
     sentences
         .undecided
         .extend(no_junk_unlisted_injection_sentences(
@@ -4388,6 +4406,192 @@ fn no_junk_false(
                 ingredient,
             )
         })
+}
+
+/// The sentences of kk:t396-ctor-attribute-alone's default no junk that leave the text no model
+/// under the readings of t396 that state that no junk ([`UndecidedForm::NoJunkDefaultApart`],
+/// NJAPART396), each found and refused in both modes.
+///
+/// t396's default `constructors-unless-equated` (and `constructors-for-sort`) states, at a sort
+/// with `constructor{}()` symbols, the no junk over its generators (t396 (14)): the symbols of
+/// that result sort carrying `constructor{}()`, those heading an equation included, the
+/// injections along the written subsorts, the sort's domain values and the overload members. It
+/// bears only where no written sentence decides the fact (t816 (3); a8's ruling (B) of AUDIT396-4):
+/// a sort with a written no-junk sentence of the theory (carrying `constructor{}()`, no
+/// erratum's ruling leaving it out, [`no_junk_heads`]) has only that one, which
+/// [`no_junk_sentences`] reads. The sorts are AUDIT396-2's (`default_no_junks` there), read
+/// apart here so the two lanes stay independent.
+///
+/// Found beside a symbol `f` at such a sort `S` where:
+/// - `f` carries no `constructor{}()`, so it is no generator (a symbol carrying `function{}()` or
+///   a hook and no `constructor{}()` is none; a `constructor{}()` symbol is one whatever else it
+///   carries: KCore's member ruling), and has no sort parameter, no hook and no `anywhere{}()`;
+/// - `f` has an element at every argument: its written existence sentence, kk:t400's reader's
+///   test, or `function{}()` with `total{}()` ([`element_by`], [`total_function`]);
+/// - for each generator, the theory writes `\not(\and(f(..), g(..)))` at pairwise distinct element
+///   variables ([`apart_everywhere`]).
+///
+/// Every carrier is nonempty (introduction-to-matching-logic.tex:704-713), so `f` has an argument
+/// and an element there; the no junk makes that element some generator's at some argument, and
+/// the apart sentences make it none's: no model under each reading stating the no junk
+/// (kk:t836-written-facts-no-denotation's construct), and a model may exist under those stating
+/// none (`stated-laws-only`, `no-confusion`). So the sentence is not decided false.
+///
+/// Given up, nothing found, where the generators are not all symbols an apart sentence names:
+/// - `S` has domain values (a sort hook, or `hasDomainValues{}()`), sort parameters, or no
+///   declaration;
+/// - a written subsort sentence puts a sort below `S`: its injection is a generator;
+/// - a constructor at `S` has sort parameters;
+/// - a sentence carries `overload{}(..)` or `symbol-overload{}(..)`: its members are generators;
+/// - a constructor's result sort is a sort variable, which builds elements at every sort.
+fn default_no_junk_apart_sentences(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<UndecidedSentence> {
+    let sentences = || modules.iter().flat_map(|module| &module.sentences);
+    if sentences().any(|sentence| {
+        matches!(sentence, Sentence::Axiom { attributes, .. }
+            if has_attribute(attributes, "overload") || has_attribute(attributes, "symbol-overload"))
+    }) {
+        return Vec::new();
+    }
+    // The sorts declared with no sort parameter, no sort hook and no domain values.
+    let counted: BTreeSet<&str> = sentences()
+        .filter_map(|sentence| match sentence {
+            Sentence::SortDeclaration {
+                hooked,
+                name,
+                parameters,
+                attributes,
+            } if !*hooked
+                && parameters.is_empty()
+                && attribute_string(attributes, "hook").is_none()
+                && !has_attribute(attributes, "hasDomainValues") =>
+            {
+                Some(name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    let mut constructors: BTreeMap<&Sort, Vec<&Symbol>> = BTreeMap::new();
+    for sentence in sentences() {
+        let Sentence::SymbolDeclaration {
+            symbol,
+            result_sort,
+            attributes,
+            ..
+        } = sentence
+        else {
+            continue;
+        };
+        if !has_attribute(attributes, "constructor") || has_attribute(attributes, "sortInjection") {
+            continue;
+        }
+        if matches!(result_sort, Sort::Variable(_)) {
+            return Vec::new();
+        }
+        constructors.entry(result_sort).or_default().push(symbol);
+    }
+    // The sorts a written no-junk sentence confines, and those a written subsort sentence puts a
+    // sort below (whatever an erratum rules of it: giving up there is sound).
+    let mut written: BTreeSet<&Sort> = BTreeSet::new();
+    let mut above: BTreeSet<&Sort> = BTreeSet::new();
+    for sentence in sentences() {
+        let Sentence::Axiom {
+            pattern,
+            attributes,
+            ..
+        } = sentence
+        else {
+            continue;
+        };
+        if has_attribute(attributes, "constructor")
+            && errata::matching_in(errata_declarations, sentence).is_none()
+            && let Some((sort, _)) = no_junk_heads(pattern)
+        {
+            written.insert(sort);
+        }
+        for attribute in &attributes.0 {
+            if let Pattern::Application { symbol, arguments } = attribute
+                && symbol.name == KoreAttribute::Subsort.as_str()
+                && arguments.is_empty()
+                && let [_, greater] = symbol.sort_parameters.as_slice()
+            {
+                above.insert(greater);
+            }
+        }
+    }
+    // The axioms of the theory: those no erratum's ruling leaves out of it.
+    let theory: Vec<&Pattern> = sentences()
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom { pattern, .. }
+                if errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                Some(pattern.as_ref())
+            }
+            _ => None,
+        })
+        .collect();
+    let mut found = Vec::new();
+    for (&sort, generators) in &constructors {
+        let Sort::Application { name, arguments } = sort else {
+            continue;
+        };
+        if !arguments.is_empty()
+            || !counted.contains(name.as_str())
+            || written.contains(sort)
+            || above.contains(sort)
+            || generators
+                .iter()
+                .any(|generator| !generator.sort_parameters.is_empty())
+        {
+            continue;
+        }
+        for (&symbol, declared) in declarations {
+            if declared.result_sort != sort
+                || declared.parametric
+                || declared.hooked
+                || has_attribute(declared.attributes, "constructor")
+                || has_attribute(declared.attributes, "anywhere")
+            {
+                continue;
+            }
+            let selected = loaded
+                .symbols()
+                .get(symbol)
+                .is_some_and(|loaded| loaded.attributes.value_count_reader_selects());
+            let Some(ingredient) = element_by(&theory, symbol, false, selected)
+                .or_else(|| total_function(declared).then_some(Some(TOTAL_FUNCTION_ENTRY)))
+            else {
+                continue;
+            };
+            if !generators.iter().all(|generator| {
+                theory
+                    .iter()
+                    .any(|axiom| apart_everywhere(axiom, symbol, &generator.name))
+            }) {
+                continue;
+            }
+            found.push(UndecidedSentence {
+                form: UndecidedForm::NoJunkDefaultApart,
+                sentence: format!(
+                    "kk:t396-ctor-attribute-alone's default no junk at {sort}, no no-junk \
+                     sentence written there, whose generators are its constructors ({}), beside \
+                     {symbol}, no generator, whose element, which {}, the text writes apart from \
+                     every generator at every argument",
+                    generators
+                        .iter()
+                        .map(|generator| generator.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    element_stated_by(ingredient)
+                ),
+            });
+        }
+    }
+    found
 }
 
 /// What gives a symbol `name` of no sort parameters an element at every argument, for the forms
