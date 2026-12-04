@@ -6000,19 +6000,13 @@ fn lawprobe7_c1345_strict_stops_at_the_functional_attributes_meaning() {
 /// (kk:t447-replaceat-memset-negative-start), and one value under t397's `functional-axiom`: no
 /// subset of B's carrier is both, so the default end is nomodel {t836} recording both readings.
 ///
-/// At main d039610350 the default run answers the final `c(len(rat(..)))`, recording
-/// `functional-axiom` and t400's `one-value` but not `no-value`: a wrong value where the end has
-/// no model. Where it is decided: `k-rust-backend/src/builtin.rs`, `at_open_points`, the branch
-/// where the readings taken give the application no value (`Stated::Answer(Bottom)`) and
-/// `declared_total()` holds, here by `functional{}()` under `functional-axiom`: it treats the
-/// declaration as excluding the no-value reading and leaves the application unevaluated, defined,
-/// its value undetermined, taking no reading of bytes-negative-start. In a default-mode run the
+/// Fixed (LP7FIX): at main d039610350 the default run answered the final `c(len(rat(..)))`,
+/// recording `functional-axiom` and t400's `one-value` but not `no-value`, a wrong value where the
+/// end has no model: `k-rust-backend/src/builtin.rs`, `at_open_points`, read the one value
+/// `functional{}()` states as excluding the no-value reading. In a default-mode run the
 /// parameter's default is taken, not excluded, so the stated one value and the default's no value
-/// meet, as c1346's settled no value does (answered nomodel there).
+/// meet, as c1346's settled no value does.
 #[test]
-#[ignore = "wrong value: the default answers the final c(len(rat(..))) where the one value \
-            functional{}() states meets bytes-negative-start's no-value and leaves no model \
-            (LP7 c1345; decided in k-rust-backend builtin.rs at_open_points; fix in another lane)"]
 fn lawprobe7_c1345_a_functional_hooks_negative_start_answers_nomodel_by_default() {
     let (_, default) = strict_and_default(C1345_TEXT, C1345_MODULE, "Lblgo{}()");
     match &default.answer {
@@ -6064,6 +6058,79 @@ module C1345-T836C-T397-FUNCTIONAL-REPLACEAT-NEGATIVE-START
 endmodule []
 "#;
 const C1345_MODULE: &str = "C1345-T836C-T397-FUNCTIONAL-REPLACEAT-NEGATIVE-START";
+
+/// c1345's text with `rat` declared `function{}()` beside `total{}()` (and `functional{}()`):
+/// its one value is the one kk:t465-total-with-function states, under every reading of t397.
+const C1345_TOTAL_TEXT: &str = r#"[]
+module C1345-TOTAL
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lbllen{}(SortB{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.length"), functional{}()]
+  hooked-symbol Lblrat{}(SortB{}, SortN{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.replaceAt"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbllen{}(Lblrat{}(Lbli2b{}(\dv{SortN{}}("5"), \dv{SortN{}}("0"), LblbigEndianBytes{}()), \dv{SortN{}}("-1"), Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("0"), LblbigEndianBytes{}()))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lbllen{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
+"#;
+
+/// c1345 with `rat` declared `total{}()` ([`C1345_TOTAL_TEXT`]): the one value t465 states meets
+/// bytes-negative-start's default `no-value`. Which entry rules that meeting is not settled
+/// (kk:t836-written-facts-no-denotation (c) leaves t465's one value to t465, its reason (6) and
+/// (8); KCore decides whether t465, or kk:t468 and kk:t296, governs a ruled no-value row), so by
+/// a8's interim ruling (2026-12-05) krust withholds the application in both modes, taking and
+/// recording nothing of bytes-negative-start, and never answers a value there. Before LP7FIX the
+/// declaration was read as excluding the no-value reading and the application was left defined.
+///
+/// The default run refuses on the withheld application, naming the ticket; the readings it
+/// records (t397's `functional-axiom`, t400's `one-value`) are the final `c(..)`'s end count's,
+/// not the hook's. A strict run takes no reading and stops at that end count first (t397 and t400
+/// together, which `c(..)`'s count is open on): an unsupported answer, no value, as the ruling
+/// asks, though its cause names the end count's points and not the withheld application.
+#[test]
+fn lawprobe7_c1345_total_declared_withholds_in_both_modes() {
+    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::HOOK, "default: {cause}");
+            assert!(
+                cause.contains(
+                    "BYTES.replaceAt: the definition does not determine its value: the \
+                     application is at the open point bytes-negative-start"
+                ) && cause.contains("ticket KK-KRUST-L3-NO-VALUE-BESIDE-STATED-ONE-VALUE"),
+                "default: {cause}"
+            );
+        }
+        other => panic!("default: {other:?}"),
+    }
+    assert!(
+        !default
+            .readings
+            .iter()
+            .any(|reading| reading.starts_with("kk:t447-replaceat-memset-negative-start")),
+        "default: {:?}",
+        default.readings
+    );
+    assert!(
+        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::STRICT_STOP),
+        "strict: {:?}",
+        strict.answer
+    );
+    assert!(strict.readings.is_empty(), "strict: {:?}", strict.readings);
+}
 
 /// c1346-t836c-t397-functional-get-past-end's text, verbatim (KRS, main).
 const C1346_TEXT: &str = r#"[]
