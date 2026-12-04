@@ -6776,6 +6776,101 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
     }
 }
 
+/// KRS's PROBEC3 controls (c5323..c5327, KRS lane kdprobec3), krust's current answer on the
+/// direct route in both modes, pinned as measured (2026-12-05), each with its classification
+/// against end.toml.
+///
+/// - c5323, c5324 (end {go}, both modes): refused in both modes, at the bare `\top` axiom carrying
+///   `symbol-overload{}(g, m)`, which the load neither runs nor reads
+///   (krust-theory-sentence-unread). SOUND-IMPRECISE. krust's no-base reader
+///   (`kore::no_base::no_base_sort`) now counts the members g and m among the generators
+///   (kk:t396-ctor-attribute-alone [ruling.kore] (4)), so once the load reads such an axiom the
+///   run does not answer nomodel(kk:t710-ctor-terms-finite) here.
+/// - c5325 (strict open on t396; default nomodel{t396, t836}): {go} in both modes, no reading
+///   recorded. WRONG VALUE in both modes: krust reads t396's no junk only from a written no-junk
+///   sentence (`UndecidedForm::NoJunkApart`'s reader), never the no junk the default reading
+///   states at S, where f's element must be c's and is written apart from it.
+/// - c5326 (nomodel{t396, t836}, both modes): {a} in both modes. WRONG VALUE: n carries
+///   `constructor{}()` and has no `\bottom` operand, so the load sets it aside by its attribute
+///   and no whole-text reader reads it (both no-junk readers ask for a `\bottom`); with one, the
+///   readers would take `\exists X. f(X, X)` for f whole, its arguments unchecked.
+/// - c5327 (strict open on kk:t815-dv-outside-domain; default nomodel{t396, t836} under
+///   no-sentence): refused in both modes by the load's validity check of the `\dv` at a sort
+///   without `hasDomainValues{}()`. SOUND-IMPRECISE in the default mode; the strict refusal
+///   stops where the end is open, naming no entry.
+#[test]
+fn probec3_controls_answer_as_measured() {
+    let both = [ReadingModeArg::Default, ReadingModeArg::Strict];
+    for (control, sentence) in [
+        ("c5323-probec3-no-base-member-ground-value", 8),
+        ("c5324-probec3-no-base-family-member-ground-value", 10),
+    ] {
+        for mode in both {
+            let context = format!("{control} {mode:?}");
+            let record = control_record(control, mode);
+            assert_unread_sentence_refused(&record.answer, &context);
+            let DirectAnswer::Unsupported { cause, .. } = &record.answer else {
+                unreachable!()
+            };
+            assert!(
+                cause.contains(&format!("the axiom at sentence {sentence} of module"))
+                    && cause.contains("a \\top"),
+                "{context}: {cause}"
+            );
+            assert!(
+                record.readings.is_empty(),
+                "{context}: {:?}",
+                record.readings
+            );
+        }
+    }
+    // The wrong values: the start's own term, which end.toml's end is not in either mode.
+    for (control, start) in [
+        ("c5325-probec3-t396-nojunk-fn-apart-nomodel", "Lblgo{}()"),
+        (
+            "c5326-probec3-nojunk-diagonal-generator-nomodel",
+            "Lbla{}()",
+        ),
+    ] {
+        for mode in both {
+            let context = format!("{control} {mode:?}");
+            assert_eq!(control_end_in(control, mode), None, "{context}");
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), vec![compact(start)], "{context}");
+                }
+                other => panic!("{context}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{context}: {:?}",
+                record.readings
+            );
+        }
+    }
+    let control = "c5327-probec3-nojunk-bare-dv-kept-nomodel";
+    for mode in both {
+        let context = format!("{control} {mode:?}");
+        let record = control_record(control, mode);
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::AXIOM, "{context}: {cause}");
+                assert!(
+                    cause.contains("must have the hasDomainValues attribute"),
+                    "{context}: {cause}"
+                );
+            }
+            other => panic!("{context}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{context}: {:?}",
+            record.readings
+        );
+    }
+}
+
 /// PROBEC-2: KRS's c5320 and c5321 start at `check(Y, s(Y))`, where r1 `check(X, X) => found`
 /// holds exactly where `y = s(y)`, and an injection `inj{A, T}` of a subsort `A < T` is one of
 /// T's generators. Nothing parts `s`'s terms from the injected elements: at c5320 the text
