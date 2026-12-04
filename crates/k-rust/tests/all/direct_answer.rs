@@ -6863,10 +6863,9 @@ fn reach_probes_answer_the_unread_sentence_refusal() {
 ///   (`kore::no_base::no_base_sort`) now counts the members g and m among the generators
 ///   (kk:t396-ctor-attribute-alone [ruling.kore] (4)), so once the load reads such an axiom the
 ///   run does not answer nomodel(kk:t710-ctor-terms-finite) here.
-/// - c5325 (strict open on t396; default nomodel{t396, t836}): {go} in both modes, no reading
-///   recorded. WRONG VALUE in both modes: krust reads t396's no junk only from a written no-junk
-///   sentence (`UndecidedForm::NoJunkApart`'s reader), never the no junk the default reading
-///   states at S, where f's element must be c's and is written apart from it.
+/// - c5325 (strict open on t396; default nomodel{t396, t836}): was {go} in both modes, a WRONG
+///   VALUE; NJAPART396 refuses it in both modes (`UndecidedForm::NoJunkDefaultApart`), pinned in
+///   `njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused`.
 /// - c5326 (nomodel{t396, t836}, both modes): {a} in both modes. WRONG VALUE: n carries
 ///   `constructor{}()` and has no `\bottom` operand, so the load sets it aside by its attribute
 ///   and no whole-text reader reads it (both no-junk readers ask for a `\bottom`); with one, the
@@ -6902,13 +6901,10 @@ fn probec3_controls_answer_as_measured() {
         }
     }
     // The wrong values: the start's own term, which end.toml's end is not in either mode.
-    for (control, start) in [
-        ("c5325-probec3-t396-nojunk-fn-apart-nomodel", "Lblgo{}()"),
-        (
-            "c5326-probec3-nojunk-diagonal-generator-nomodel",
-            "Lbla{}()",
-        ),
-    ] {
+    for (control, start) in [(
+        "c5326-probec3-nojunk-diagonal-generator-nomodel",
+        "Lbla{}()",
+    )] {
         for mode in both {
             let context = format!("{control} {mode:?}");
             assert_eq!(control_end_in(control, mode), None, "{context}");
@@ -7031,6 +7027,115 @@ fn probec_cycles_beside_an_unparted_injection_are_withheld() {
         "parted strict: {:?}",
         strict.answer
     );
+}
+
+/// c5325's text with its two edits marked: `{f}` is `f`'s attributes, `{one}` the sentence
+/// stating `f`'s one value (or nothing), `{apart}` the sentence writing `f` apart from `c`, and
+/// `{nojunk}` a written no-junk sentence at S (or nothing).
+fn njapart396_text(f: &str, one: &str, apart: &str, nojunk: &str) -> String {
+    format!(
+        r#"[]
+module NJAPART396
+  sort SortS{{}} []
+  sort SortP{{}} []
+  symbol Lblc{{}}() : SortS{{}} [constructor{{}}()]
+  symbol Lblf{{}}() : SortS{{}} [{f}]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblc{{}}())) []
+  {one}
+  {apart}
+  {nojunk}
+endmodule []
+"#
+    )
+}
+
+/// `f`'s written one-value sentence.
+const NJAPART396_ONE: &str =
+    r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []";
+/// `\not(\and(c, f))`, c5325's apartness.
+const NJAPART396_NOT_AND: &str = r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lblf{}())) []";
+
+/// Whether `record` is the refusal at t396's default no junk beside a symbol written apart from
+/// its generators (`UndecidedForm::NoJunkDefaultApart`), recording no reading.
+fn refused_at_default_no_junk_apart(label: &str, record: &k_rust::direct_answer::DirectRecord) {
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{label}: {cause}");
+            assert!(cause.contains("(nojunk-default-apart)"), "{label}: {cause}");
+        }
+        other => panic!("{label}: {other:?}"),
+    }
+    assert!(record.readings.is_empty(), "{label}: {:?}", record.readings);
+}
+
+/// NJAPART396 (PROBEC3's c5325): a sort S with no hook, no domain values and nothing below it,
+/// whose one `constructor{}()` symbol is `c`; `f` at S carries no attribute, each has a written
+/// one-value sentence, and `\not(\and(c, f))` is written; no no-junk sentence is written. Under
+/// kk:t396-ctor-attribute-alone's readings that state S's no junk (the default
+/// `constructors-unless-equated`, c heading no equation), `f`'s element is `c`'s and is not: no
+/// model (kk:t836-written-facts-no-denotation's construct); under `stated-laws-only` and
+/// `no-confusion` S = {e1, e2} is a model, where `go` is final. KCore's ends: default
+/// nomodel{t396, t836}, strict open on t396.
+///
+/// krust answered `{go}` in both modes (a WRONG VALUE: it read a no junk only from a written
+/// sentence). It now finds the sentence in the form `NoJunkDefaultApart` and refuses in both
+/// modes with the no-junk count's ticket, a sound answer short of those ends: the no model
+/// rests on t396's reading, so it is no sentence decided false under every reading, and the
+/// reading-resting no model (default nomodel recording `constructors-unless-equated`, strict
+/// stop at t396) is not wired in either answer route yet.
+///
+/// The contrasts: `f` written `functional{}()` with no one-value sentence (its element is
+/// kk:t400-ctor-functional's reader's), refused alike; a written no-junk sentence listing `c`
+/// and `f`, where t396 states no no junk (a8's ruling (B)) and S = {e1, e2} is a model, answers
+/// `{go}` as before; and `\not(\equals(c, f))` in place of `\not(\and(c, f))`, which the load
+/// reads as no sentence it runs and refuses (`KK-KRUST-L3-AXIOM`) in both modes, before any
+/// whole-text form (measured: sound; KCore's ends there are default nomodel{t396, t836}
+/// recording t400's `one-value`, strict open on [t396, t400], left for a later lane).
+#[test]
+fn njapart396_t396_default_no_junk_beside_an_apart_symbol_is_refused() {
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let control = "c5325-probec3-t396-nojunk-fn-apart-nomodel";
+        refused_at_default_no_junk_apart(
+            &format!("{control} {mode:?}"),
+            &control_record(control, mode),
+        );
+        let functional = njapart396_text("functional{}()", "", NJAPART396_NOT_AND, "");
+        refused_at_default_no_junk_apart(
+            &format!("functional f {mode:?}"),
+            &direct_record(&functional, "NJAPART396", "Lblgo{}()", BUDGET, mode).unwrap(),
+        );
+        let listed = njapart396_text(
+            "",
+            NJAPART396_ONE,
+            NJAPART396_NOT_AND,
+            r"axiom{} \or{SortS{}} (Lblc{}(), Lblf{}(), \bottom{SortS{}}()) [constructor{}()]",
+        );
+        let not_equals = njapart396_text(
+            "",
+            NJAPART396_ONE,
+            r"axiom{R} \not{R} (\equals{SortS{}, R} (Lblc{}(), Lblf{}())) []",
+            "",
+        );
+        match direct_record(&listed, "NJAPART396", "Lblgo{}()", BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), ["Lblgo{}()"], "listed {mode:?}")
+            }
+            other => panic!("listed {mode:?}: {other:?}"),
+        }
+        match direct_record(&not_equals, "NJAPART396", "Lblgo{}()", BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::AXIOM, "not-equals {mode:?}: {cause}")
+            }
+            other => panic!("not-equals {mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// The contrast of c5320 and c5321: one `sortInjection{}()` symbol and `s` a plain constructor
