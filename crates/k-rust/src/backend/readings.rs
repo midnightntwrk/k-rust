@@ -10,7 +10,10 @@
 //! Every reading a command takes, decided or not, is recorded here ([`take`]), and the command
 //! writes the record to the file `--report-readings FILE` or [`REPORT_READINGS_VARIABLE`] names
 //! ([`write_report`]), on success and on failure alike. The record is process-wide: one command
-//! runs per process.
+//! runs per process. A command whose answer is "no model" by a sentence of the text's own decided
+//! false of every model (`super::execution::NoModel::sentences`) writes an empty report whatever
+//! it took on the way: that answer holds under every reading, so it consumes none (a8's Ruling 1;
+//! the direct record of the same text lists none either).
 //!
 //! The report is a JSON array, one object per distinct reading, sorted by parameter and then
 //! reading, one object per line:
@@ -18,7 +21,7 @@
 //! ```json
 //! [
 //! {"parameter":"mint-literal-out-of-range","reading":"residue","entry":"kk:t427-mint-literal-width"},
-//! {"parameter":"rangemap-choice-which-key","reading":"least-first","entry":"kk:t716-rangemap-choice-which-key","pick":true}
+//! {"parameter":"float-to-int-non-finite","reading":"unspecified","entry":"kk:t143-float-special-operands","pick":true}
 //! ]
 //! ```
 //!
@@ -126,11 +129,25 @@ pub fn report_target(flag: Option<PathBuf>) -> Option<PathBuf> {
     })
 }
 
-/// Write the readings the command `command` took ([`taken`]) to `target`, or, when `target` is
-/// an existing directory, to a new file of this process in it (module documentation). Gives
-/// back the path written.
-pub fn write_report(target: &Path, command: &str) -> io::Result<PathBuf> {
-    let text = report_json(&taken());
+/// The readings the report of a command lists, where its outcome failed with `failure` (`None`
+/// where it succeeded): none where that is the text's own "no model" (module documentation),
+/// otherwise every reading it took ([`taken`]).
+pub fn reported(failure: Option<&(dyn std::error::Error + 'static)>) -> Vec<ParameterReading> {
+    let text_no_model = failure
+        .and_then(|failure| failure.downcast_ref::<super::execution::NoModel>())
+        .is_some_and(|no_model| !no_model.sentences.is_empty());
+    if text_no_model { Vec::new() } else { taken() }
+}
+
+/// Write `readings`, those the command `command` took that its report lists ([`reported`]), to
+/// `target`, or, when `target` is an existing directory, to a new file of this process in it
+/// (module documentation). Gives back the path written.
+pub fn write_report(
+    target: &Path,
+    command: &str,
+    readings: &[ParameterReading],
+) -> io::Result<PathBuf> {
+    let text = report_json(readings);
     if !target.is_dir() {
         fs::write(target, text)?;
         return Ok(target.to_owned());

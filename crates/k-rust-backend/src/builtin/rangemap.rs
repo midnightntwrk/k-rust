@@ -61,8 +61,8 @@
 //! - rangemap-choice-empty: `empty-no-value` at `choice(.RangeMap)`; rangemap-choice-key-or-range:
 //!   `choice-key` at a map that binds exactly one key, whose key it gives. At two or more keys
 //!   `choice-key` states a bound key and leaves which: rangemap-choice-which-key, decided `rest`,
-//!   where an execution in default mode takes krust's own pick `least-first`, the least key the
-//!   map binds, and records it ([`choice`]).
+//!   which an execution takes as its default, the application left unevaluated, defined, its
+//!   value one key the map binds that no sentence names ([`choice`]).
 //!
 //! - rangemap-update-improper-range (kk:t717-rangemap-update-improper-range): `M [ R <- V ]` at a
 //!   range that holds no key: `update-no-value` gives none, `update-unchanged` gives `M`.
@@ -89,7 +89,7 @@ use super::{
 use crate::{
     definition::RangeMapSymbols,
     matching::SortGraph,
-    open_point::{Answer, OpenPoint, REST, answer_readings, chosen_or_picked, chosen_reading},
+    open_point::{Answer, OpenPoint, REST, answer_readings, chosen_reading},
     term::{Sorts, Symbol, Term, TermKind},
 };
 use std::sync::Arc;
@@ -104,9 +104,6 @@ const AS_WRITTEN: &str = "as-written";
 const CHOICE_KEY: &str = "choice-key";
 const CHOICE_RANGE: &str = "choice-range";
 const EMPTY_NO_VALUE: &str = "empty-no-value";
-/// rangemap-choice-which-key's krust pick, a reading of its entry the row's `rest` does not
-/// admit: the least key the map binds by Int's order, the lower bound of its lowest range.
-const LEAST_FIRST: &str = "least-first";
 
 /// `symbols`: the symbols of the applied symbol's result sort, where it is a range map sort
 /// ([`crate::definition::BackendDefinition::range_map_symbols`]), which a hook that builds a
@@ -896,17 +893,18 @@ fn choice(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// two or more keys: a key `M` binds, the same at every writing of `M`, which the text does not
 /// select (rangemap-choice-which-key, decided `rest`).
 ///
-/// In an execution, a default-mode run takes krust's own pick `least-first`, the least key `M`
-/// binds by Int's order (the lower bound of its lowest range, the first piece's), records it with
-/// `choice-key`, and gives it; that key is the same at every writing of `M`, since it depends on
-/// the keys bound and not on how the pieces are written or grouped. A strict run stops at the row,
-/// and work that must hold in every reading leaves the application unevaluated, defined. An
-/// Explore assignment of `least-first` gives the same key, `rest` states nothing more, and
-/// `value-order` (an order on `KItem` krust does not fix) computes nothing, a gap.
+/// In an execution the row's `rest` is taken as any decided default is: in each interpretation
+/// `choice(M)` is one key `M` binds, the same at every writing of `M`, and no sentence names
+/// which (kk:t716-rangemap-choice-which-key (3)-(4), (7)). What holds in every model is that the
+/// application has a value wherever `M` is defined, `choice-key` giving a key at a nonempty map,
+/// and that this value is one element no literal names: [`Stated::Unnamed`], the application
+/// left unevaluated and defined, recorded with `choice-key`. No key is computed, so no answer
+/// rests on which key a model chooses. least-first, the entry's reading (6) that takes the least
+/// key, is no reading the row's `rest` admits, and nothing here takes it. A strict run stops at
+/// the row, and `value-order` (an order on `KItem` krust does not fix) computes nothing, a gap.
 ///
 /// Outside an execution the least key is the evaluator's own value, which no step takes: it is
-/// the class `item` of `super::chosen_value`, withheld as `MAP.choice`'s member is, so that only
-/// an execution reads it, and then at this row.
+/// the class `item` of `super::chosen_value`, withheld as `MAP.choice`'s member is.
 fn chosen_key(
     key_or_range: Option<&'static str>,
     pieces: &[Piece],
@@ -921,16 +919,27 @@ fn chosen_key(
         return Ok(BuiltinResult::Value(least));
     }
     let point = OpenPoint::RANGEMAP_CHOICE_WHICH_KEY;
-    let which = chosen_or_picked(point, false, LEAST_FIRST);
+    let which = chosen_reading(point, false);
     let readings = [
         (OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE, key_or_range),
         (point, which),
     ];
-    at_open_points(point, &readings, at, || match which? {
-        LEAST_FIRST => Some(Stated::Answer(BuiltinResult::Value(least))),
-        REST => Some(Stated::Nothing),
+    let mut outcome = at_open_points(point, &readings, at, || match which? {
+        REST => Some(Stated::Unnamed),
         _ => None,
-    })
+    })?;
+    // `M` is a ground range map's standing writing (`pieces` read it: proper elements of
+    // constructor-like values, pairwise disjoint), so it has a value by its own construction,
+    // which `Stated::Unnamed` takes as unknown where the concatenation is not `ceil_free`. At
+    // such an `M`, binding two or more keys, `choice-key` gives one of them: the application is
+    // defined.
+    if which == Some(REST)
+        && let BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined, .. }) =
+            &mut outcome
+    {
+        *defined = true;
+    }
+    Ok(outcome)
 }
 
 /// Whether `choice` of `arguments` is at a ground range map that binds two or more keys, where

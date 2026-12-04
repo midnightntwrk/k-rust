@@ -22,6 +22,8 @@ import {
   kastTokensNative,
   koreDefinitionFromJsonNative,
   koreLexicalCensusNative,
+  koreSectionsNative,
+  koreSectionsOfTextNative,
   koreSentenceAttributeStringNative,
   koreSentenceLocationNative,
   koreSentencesEqualNative,
@@ -1904,6 +1906,15 @@ export interface SearchResult {
   picks?: KrustPick[]
 }
 
+/** The answer of `simplify`: the simplified pattern, and the readings of open parameters the simplification took (outside every reading scope), the conditions the pattern rests on. */
+export interface SimplifyResult {
+  state: Kore
+  /** Every reading of an open parameter the simplification took; absent when none. */
+  readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
+}
+
 export interface PathSearchResult {
   schemaVersion: number
   modality: 'path-set'
@@ -3149,8 +3160,8 @@ export class Backend {
     ) as PathPatternSearchResult
   }
 
-  simplify(options: PatternOptions): Kore {
-    return JSON.parse(this.#native.simplify(JSON.stringify(options))) as Kore
+  simplify(options: PatternOptions): SimplifyResult {
+    return JSON.parse(this.#native.simplify(JSON.stringify(options))) as SimplifyResult
   }
 
   implies(options: ImplicationOptions): ImplicationResult {
@@ -4092,6 +4103,40 @@ export interface KoreLexicalCensus {
  */
 export function koreLexicalCensus(text: string): KoreLexicalCensus {
   return JSON.parse(koreLexicalCensusNative(text)) as KoreLexicalCensus
+}
+
+/** One section header of a K text (`koreSections`). */
+export interface KoreSection {
+  /** The header's name: its comment after the rule of dashes, trailing dashes trimmed. */
+  name: string
+  /** The 1-based line the header's comment starts on. */
+  firstLine: number
+  /** The number of dashes of the header's rule. */
+  ruleDashes: number
+}
+
+/** The section headers of a K file, with the identity of what was read. */
+export interface KoreSections {
+  /** The path as given. */
+  path: string
+  /** The git blob id of the content read (SHA-1 of `blob <len>\0<content>`). */
+  blob: string
+  sections: KoreSection[]
+}
+
+/**
+ * The section headers of the K file at `path` (kore.k, for one), as k-rust's outer parser reads
+ * its layout comments: each `//` comment that begins its line and whose body is whitespace, a rule
+ * of at least 32 dashes, whitespace and a name (a shorter rule is a sub-heading). A `//` inside a string or a rule's bubble is no
+ * comment of that reading. Throws where the file is unreadable or the outer parser refuses it.
+ */
+export function koreSections(path: string): KoreSections {
+  return JSON.parse(koreSectionsNative(path)) as KoreSections
+}
+
+/** `koreSections` for the K text `text`, named `path` in the result and in a parse error. */
+export function koreSectionsOfText(path: string, text: string): KoreSections {
+  return JSON.parse(koreSectionsOfTextNative(path, text)) as KoreSections
 }
 
 /** A sentence k-rust-kore's errata matcher names (`erratumSentences`). */

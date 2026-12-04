@@ -138,12 +138,17 @@ no-value = ["c119-kdefaults-t208-no-value"]
 # section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only,
 # t396-stated-laws-only-taken (KDT396READ, c1753); no-confusion, t396-no-confusion-taken (UNITCTOR,
 # c2155). c125, c170 and c172 are strict open on t396 with a [default_end] under
-# constructors-unless-equated.
+# constructors-unless-equated. CONVLAW (k-rust-a8's ruling of 2026-12-04): the criterion counts the
+# laws kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s conventions add at assoc{}(), comm{}() and
+# idem{}() (rule [t406-conv-law-equated], mutation t406-conv-law-equated-dropped; controls
+# c4995-convlaw-assoc-ctor-apart-undecided and c4996-convlaw-comm-ctor-apart-undecided, strict open on
+# t396: stated-laws-only keeps an assoc or comm constructor apart from another, rule
+# [t396-conv-law-paired]).
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
 parameter = "constructor-attribute-meaning"
 reading = "kk:t396-ctor-attribute-alone#constructors-unless-equated"
-labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart"]
+labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart", "KORE-NATIVE.t406-conv-law-equated"]
 
 # kore.k section 3 (oneValueWhy), section 7 (uncoveredBy) and, at a declaration with sort
 # parameters, oneValueAt's rule t397-functional-instance (T397INST, k-rust-a8's ruling of
@@ -190,12 +195,15 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 # because under this default the attribute states nothing at a symbol heading an overload axiom's
 # left side (control c4531-t197written-twin-covered-lower). WHOLEINJ-E2 (k-rust-a8's ruling of
 # 2026-12-04): rule [wholeinj-ovl-rhs-noconf-injective] lets form E's Q carry injective{}() for the
-# same reason (control c4987-wholeinje2-rhs-noconf-injective-value).
+# same reason (control c4987-wholeinje2-rhs-noconf-injective-value). CONVLAW (k-rust-a8's ruling of
+# 2026-12-04): rule [t406-conv-law-equated] counts the laws kk:t406-ctor-algebraic-attribute
+# [ruling.kore] (5)'s conventions add at assoc{}(), comm{}() and idem{}() in the criterion, as the
+# unit law is counted (mutation t406-conv-law-equated-dropped).
 [[default]]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
-labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective"]
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t406-conv-law-equated"]
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Alternatives:
@@ -1455,12 +1463,15 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # member terms, so it is no occurrence) and [t407-overload-equal-clean-claims] (a claim is not read)
 # narrow the same condition; form A's controls c4980, c4531, c4534, c4535 and c4536 (each a written
 # apart sentence naming the general member) answer their value ends again.
+# OVLFIX6: rule [t407-overload-equal-clean-variable-side] (a sentence's variable side at the members'
+# result sort or a supersort counts as an occurrence of every member there) reads the same condition;
+# its control c4997 stops at this row (nomodel by default, kore.k a ticket).
 [[default]]
 entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective", "KORE-NATIVE.wholeinj-ovl-rhs-noconf-injective", "KORE-NATIVE.t407-overload-equal-clean-occurs", "KORE-NATIVE.t407-overload-equal-uncovered-clean", "KORE-NATIVE.t407-overload-equal-clean-apart", "KORE-NATIVE.t407-overload-equal-clean-one-way", "KORE-NATIVE.t407-overload-equal-clean-claims", "KORE-NATIVE.t407-overload-equal-clean-variable-side"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
@@ -1549,13 +1560,21 @@ labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-co
 # RANGE5: choice at a map binding one key gives that key, its range's lower bound term (kore.k section
 # 12 (d), rmChoiceBy). Alternative choice-range: t469-choice-key-or-range-choice-range-taken
 # (native/controls/c1413-range5-rangemap-keys-lists); rest: t469-choice-key-or-range-rest-taken (the same
-# control, MUTCOLL).
+# control, MUTCOLL). Lane CHOICENONINT: the matcher's apart of ch(M), M binding two or more keys,
+# against a value that is no Int (rmKey's rkNonInt), inj{S,T}(\dv{S}(L)), is choice-key's where S and
+# the range constructor's result sort R share a lower sort or R lies at or below S (rule
+# t716-choice-non-int-key-apart): under choice-range ch(M) is inj{R,T} of one of M's ranges, and at
+# Range < S, S hooked STRING.String, coherence makes it inj{S,T} of an element of S no sentence parts
+# from \dv{S}(L). Where no sort lies at or below both R and S the apart holds under every reading
+# (kk:t401-inj-ctor-distinct (2); rule t716-choice-non-int-apart, no label). Alternative choice-range
+# there: t469-choice-key-or-range-choice-range-taken-non-int
+# (native/controls/c5010-choicenonint-t716-range-below-string).
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-choice-key-or-range"
 point = "choice-key-or-range"
 reading = "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-key"
-labels = ["KORE-NATIVE.t469-choice-key"]
+labels = ["KORE-NATIVE.t469-choice-key", "KORE-NATIVE.t716-choice-non-int-key-apart"]
 
 # RANGE5: choice(.RangeMap) has no value (kore.k section 12 (d), rmChoiceBy). Alternative
 # empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty);
