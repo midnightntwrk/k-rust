@@ -43,9 +43,16 @@ which is empty, so c's meet is c applied to the empty set, empty too
 the theory has no model, whatever the start, as at c5177.
 The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
 open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"), as at c5177.
-kk:t710-ctor-terms-finite does not part it (a, b and found are finite generators; g, c and check build
-over them); only at-least parts of the one-value sentences are used (kk:t400-ctor-functional). No no
-model arises under the default, so kk:t836-written-facts-no-denotation is not named. In default mode the
+The default end, by rank (a route's rank is the set of readings it needs; the top rank is the
+inclusion-minimal sets, and the ids are the union over every top-rank route). The step route needs t406's
+comm law, ruled with no reading, and the written sentences; no route reaches {found} with no reading,
+since no-confusion and constructors-for-sort give no model. In default mode the one top-rank route is the
+step route under t396's default constructors-unless-equated (stated-laws-only gives {found} by the same
+route, but it is no default), so the [default_end] records that reading. Every route uses only at-least
+parts of the one-value sentences, written under every reading of kk:t400-ctor-functional, and
+kk:t710-ctor-terms-finite parts nothing a route uses (a, b and found are finite generators; g, c and
+check build over them), so no route needs a reading of either. No route of the default mode reaches a no
+model, so kk:t836-written-facts-no-denotation is named by none. In default mode the
 end is {found}, the [default_end] below.
 What this probes. c5177 reached the step's matcher with the mismatch (a against b) directly below c,
 the law symbol, and its answer was a conditioned list. Here the mismatch g(a) against g(b) sits one
