@@ -22,12 +22,15 @@ values is true. So the rule applies at go (kk:t01-rule-applies) and go steps to 
 Were any point read wrongly the requires would be false, no rule would apply, and go itself would be
 final: the end distinguishes.
 The count of done (T400-END, a8 2026-12-01): go and done carry functional{}() and kk:t400-ctor-functional's
-test selects them, so the strict end is open on kk:t397-functional-attribute-alone and
-kk:t400-ctor-functional, and the end above is the [default_end] under their decided defaults.
+test selects them; they also carry injective{}() without function{}(), so they are in
+kk:t493-injective-attribute-alone's scope (its (9)). So the strict end is open on {t397, t400, t493}: the
+at-most part of done stands under kk:t397-functional-attribute-alone's functional-axiom, t400's one-value,
+or t493's unique-output (the functional pattern), as at c4600-hookkept-prelude-lemmas (a8 with KCore,
+2026-12-05), and the end above is the [default_end] under t397's and t400's decided defaults.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
