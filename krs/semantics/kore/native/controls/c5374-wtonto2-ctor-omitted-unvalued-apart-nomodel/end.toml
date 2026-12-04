@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel
+# (README.md, "Controls"; WTONTO2: c5322's no model where no written sentence states the unlisted
+# constructor's element): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5374-WTONTO2-CTOR-OMITTED-UNVALUED-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel.kore): one sort S
+with no hook and no domain values; two nullary symbols a and d of result S, each carrying
+constructor{}() and neither functional{}() (:5, :6); a written one-value sentence of a (:8) and none
+of d; and n, \or{S}(a, \bottom{S}()) (:10), the no-junk form, which lists a and not d. No sentence is
+an equation and no rewrite axiom is written. The start is a.
+The theory has no model. d carries constructor{}() without functional{}() and without a written
+one-value sentence, and is given at least one value at arguments that have values (here none: d is
+nullary) by every reading of kk:t396-ctor-attribute-alone (its point (5); kk:t400-ctor-functional (2)
+records the same and adds no upper bound): d's term has an element e. n denotes the union of its
+disjuncts, a's set (introduction-to-matching-logic.tex:732-736), and holds only where that is the
+whole carrier: so e is a's. t396 parts a and d under every reading: no sentence equates a's or d's
+terms (n equates nothing, a's one-value sentence gives a its own value), so stated-laws-only,
+no-confusion, constructors-for-sort and constructors-unless-equated (the default) each state that no
+element is built both by a and by d. e is then a's and not a's: written facts leave d's application no
+allowed denotation beside what t396 supplies.
+The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+end) and the naming line by role (T400UNNAME, k-rust-a8 with KCore, 2026-12-05). No route reaches the
+no model with written sentences alone: they leave the model S = {u}, a = {u}, d = {} or d = {u}. Every
+route needs t396, the supplier of the apart fact of a and d, named; it also supplies d's element, a
+count of values. The route uses only the at-least part of that count, and every reading of t396
+gives it at a nullary d; no at-most part is read (none is stated under any reading, and the route
+needs none), so no count differs between readings and nothing is recorded: kk:t400-ctor-functional
+is neither named nor recorded, as at native/controls/c5101-probe2-onto-c-unvalued (CATFLIP). The
+construct is kk:t836-written-facts-no-denotation's (written facts leave an application no allowed
+denotation; the no-junk no model is t836's, KCore's ruling of 2026-12-04, NJIDS), as at
+native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel. So the end is nomodel{t396, t836},
+strict and default alike.
+What this tells (WTONTO2). The whole-text check rule [wtonto2-nojunk-default-apart-term] reads a d
+whose element a written one-value sentence states, so it does not hold here; the whole-text count's
+wtOnto (rule [wt-nojunk-count-onto]) lets d through vacuously (no sentence applies d) and rebuilds d's
+value within a's carrier, which keeps nothing of t396's facts of d.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]

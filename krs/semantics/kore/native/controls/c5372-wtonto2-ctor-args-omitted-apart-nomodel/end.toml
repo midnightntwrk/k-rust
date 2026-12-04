@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c5372-wtonto2-ctor-args-omitted-apart-nomodel
+# (README.md, "Controls"; WTONTO2: c5322's no model where the unlisted constructor takes an
+# argument): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C5372-WTONTO2-CTOR-ARGS-OMITTED-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5372-wtonto2-ctor-args-omitted-apart-nomodel.kore): two sorts S and
+T with no hook and no domain values; a nullary symbol a and a symbol d of one argument of sort T, both
+of result S and carrying constructor{}() (:6, :7); a nullary t of result T with no attribute (:9); a
+written one-value sentence of a and of t (:11, :12) and one of d at every argument (:13, X free); and
+n, \or{S}(a, \bottom{S}()) (:15), the no-junk form, which lists a and not d. No sentence is an
+equation and no rewrite axiom is written. The start is a.
+The theory has no model. t's one-value sentence gives T an element x; d's one-value sentence at X = x
+gives d(x) an element e. n denotes the union of its disjuncts, a's set
+(introduction-to-matching-logic.tex:732-736), and holds only where that is the whole carrier: so e
+is a's. kk:t396-ctor-attribute-alone parts a and d under every reading: no sentence equates a's or
+d's terms (n equates nothing, the one-value sentences give each application its own value), so
+stated-laws-only, no-confusion, constructors-for-sort and constructors-unless-equated (the default)
+each state that no element is built both by a and by d, at any argument. e is then a's and not a's:
+written facts leave d(x) no allowed denotation beside the apartness t396 supplies.
+The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+end). No route reaches the no model with written sentences alone: they leave the model S = {u},
+T = {v}, a = {u}, t = {v}, d(v) = {u}, in which :11-:15 hold. Every route needs t396, the
+supplier of the apart fact of a and d, and every reading of it states that fact; d's element is its
+written one-value sentence's, so no value count is read from a convention. The construct is
+kk:t836-written-facts-no-denotation's (written facts leave an application no allowed denotation; the
+no-junk no model is t836's, KCore's ruling of 2026-12-04, NJIDS), as at
+native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel. So the end is nomodel{t396, t836},
+strict and default alike.
+What this tells (WTONTO2). The whole-text check rule [wtonto2-nojunk-default-apart-term] reads a
+nullary unlisted symbol only, so it does not hold here; the whole-text count's wtOnto (rule
+[wt-nojunk-count-onto]) lets d through as defined onto a (its one sentence is its one-value sentence
+at an element variable) and rebuilds d's values within a's carrier, which keeps d's written sentences
+and drops t396's apart fact.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t836-written-facts-no-denotation"]
