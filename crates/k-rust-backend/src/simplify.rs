@@ -8713,15 +8713,12 @@ impl Lineage {
             let (undefined, contradicted) = match children.undefined_term {
                 Some(term) => (Some(term), children.contradicted_total),
                 None => {
-                    if let Some(contradicted) = &hook_contradicted {
-                        // Observed here, as an equation's record is below.
-                        crate::path_facts::note_contradicted_total(
-                            contradicted,
-                            assumptions.unconditional(),
-                            before_root,
-                        );
-                    }
-                    (root.undefined_term, hook_contradicted)
+                    // Observed here, as an equation's record is below.
+                    let contradicted = match hook_contradicted {
+                        Some(contradicted) => hook_claim(contradicted, before_root, assumptions)?,
+                        None => None,
+                    };
+                    (root.undefined_term, contradicted)
                 }
             };
             if let Some(undefined) = &undefined {
@@ -9068,6 +9065,52 @@ fn found_root_bottom(
         named: vec![subject.clone()],
         ..found
     }))
+}
+
+/// The root step's hook stated `contradicted.application` empty at defined arguments, a
+/// candidate record of its symbol's claim of one value ([`may_claim_one_value`]), or a set or
+/// map holding an element or key twice against a written one-value sentence of its
+/// concatenation ([`ContradictedTotal::repeated_collection`]). What the step's work from
+/// `before_root` depended on is read first, then the application's claim is asked
+/// ([`claimed_one_value`]), so that a reading the one value rests on is recorded on the path and
+/// the record holds under it, as at [`found_root_bottom`]. The record is noted and kept where the
+/// claim is made, and dropped where the work withholds the reading: then the hook's `\bottom`
+/// contradicts nothing.
+fn hook_claim(
+    contradicted: Box<ContradictedTotal>,
+    before_root: crate::path_facts::Marker,
+    assumptions: &TermAssumptions<'_>,
+) -> SimplifyResult<Option<Box<ContradictedTotal>>> {
+    // Read only where a note would be kept (`note_contradicted_total_depending`).
+    let depends =
+        crate::path_facts::checking_claims() && crate::path_facts::depends_since(before_root);
+    if matches!(
+        contradicted.application.kind(),
+        TermKind::Application { .. }
+    ) && !claimed_one_value(&contradicted.application)?
+    {
+        return Ok(None);
+    }
+    crate::path_facts::note_contradicted_total_depending(
+        &contradicted,
+        assumptions.unconditional(),
+        depends,
+    );
+    Ok(Some(contradicted))
+}
+
+/// Whether `term` is an application of a computed symbol whose attributes or written sentences
+/// state exactly one value at its instance, or whose one value rests on `functional{}()` alone
+/// (`builtin::Totality::of`), asking no reading: where a step finds such an application empty,
+/// its record is a candidate, whose claim [`claimed_one_value`] asks once the step's dependence
+/// is read.
+fn may_claim_one_value(term: &Term) -> bool {
+    matches!(
+        term.kind(),
+        TermKind::Application { symbol, sort_arguments, .. }
+            if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
+                != crate::builtin::Totality::Stated(false)
+    )
 }
 
 /// [`is_total_application`], where a step finds the application's own value empty: where the
@@ -10639,10 +10682,12 @@ fn root_builtin(
             // declared `total`: two axioms of the definition contradict each other here
             // (`ContradictingAxiom::Hook`). An `Undescribed` `\bottom` never reaches a `total`
             // symbol (`builtin::evaluate_declared` leaves it unevaluated), nor does a reading's
-            // no value, which the declaration excludes.
+            // no value, which the declaration excludes. Where the one value rests on
+            // `functional{}()` alone the record is a candidate: the lineage asks the reading
+            // after reading what the step's work depended on (`hook_claim`).
             let stated_at_total = builtin
                 == BuiltinResult::Bottom(crate::builtin::Undefinedness::Stated)
-                && is_total_application(term);
+                && may_claim_one_value(term);
             let outcome = match builtin {
                 BuiltinResult::Value(result) => HookOutcome::Value(result),
                 BuiltinResult::Bottom(_) => HookOutcome::Bottom,
