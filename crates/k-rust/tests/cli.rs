@@ -406,9 +406,14 @@ fn kore_exec_no_model_names_the_attribute_the_claim_rests_on() {
             Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
             "{attribute}: {output:?}"
         );
+        // The message names the fact stating the one value (`one_value_fact`, NOMODELIDS), in
+        // its opening and against the hook: `functional` with the reading it is read under,
+        // `total` bare.
         assert!(
-            stderr.contains(&format!("the `{attribute}` attribute of "))
-                && stderr.contains(&format!("against the `{attribute}` declaration")),
+            stderr
+                .matches(&format!("the `{attribute}` attribute"))
+                .count()
+                == 2,
             "{attribute}: {stderr}"
         );
         fs::remove_dir_all(root).unwrap();
