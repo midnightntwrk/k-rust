@@ -7333,6 +7333,12 @@ fn symbol_attributes(
     // the role is no free constructor's, `SymbolAttributes::head_role`). A sort injection with
     // one is refused as before: an injection is unary, a shape at which t406 (5) states no form
     // of the law and leaves the point open.
+    //
+    // Follow-up (k-rust-a8, 2026-12-04, lane T406CONV-2): KORE's validity names no attribute
+    // (kk:t396-ctor-attribute-alone (1)), so this text is valid, and a load refusal of a valid
+    // text refuses before any step depends on the open point. It should become an unsupported
+    // answer naming the point, at the steps (or the whole-text sentence) that read it; kept a
+    // load refusal here until then.
     if attributes.has(KoreAttribute::SortInjection) && !algebraic.is_empty() {
         let claim = "sortInjection";
         let facts = [
