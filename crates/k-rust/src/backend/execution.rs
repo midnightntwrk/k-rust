@@ -806,6 +806,12 @@ pub struct TextAnswer {
     /// t396's default reading ([`Self::in_mode`]): [`met_in`] refuses with one once the run is
     /// done.
     pub coverage_met: Vec<CoverageMet>,
+    /// The readings this answer took where no request named one ([`Self::in_mode`]: t396's
+    /// constructors-unless-equated in a default run), each once, in the order taken; empty as
+    /// read ([`Self::of`]). A route that reports the readings its answer rests on lists these
+    /// beside its own (the RPC server's `readings`, the napi binding's `textAnswer`); a command
+    /// also records them for its report (`super::readings`).
+    pub readings: Vec<k_rust_backend::open_point::ParameterReading>,
 }
 
 /// A no-junk coverage the run may meet ([`TextAnswer::coverage_met`]): the watch, the strict
@@ -928,6 +934,7 @@ impl TextAnswer {
                 .into_iter()
                 .next()
                 .map(|found| UnitKeyUnsupported { found, over: None }),
+            readings: Vec::new(),
         }
     }
 
@@ -1034,7 +1041,11 @@ impl TextAnswer {
             match by_constructors(undecided.sentence.form) {
                 Some(true) => undecided.strict_stop = Some(vec![constructor_point]),
                 Some(false) => {
-                    super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+                    let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+                    super::readings::take(reading);
+                    if !self.readings.contains(&reading) {
+                        self.readings.push(reading);
+                    }
                 }
                 None => {}
             }
@@ -1047,7 +1058,11 @@ impl TextAnswer {
             && self.undecided.is_none()
             && named.reading_of(constructor_point).is_none()
         {
-            super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+            let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+            super::readings::take(reading);
+            if !self.readings.contains(&reading) {
+                self.readings.push(reading);
+            }
         }
         if self.undecided.is_none()
             && let Some(open) = constructor_open
@@ -2928,7 +2943,11 @@ pub fn met_in<'a>(text: &TextAnswer, states: impl IntoIterator<Item = &'a Patter
         });
         if let Some((sentence, strict_stop, records)) = met {
             if records {
-                super::readings::take(crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED);
+                let reading = crate::direct_answer::CONSTRUCTORS_UNLESS_EQUATED;
+                super::readings::take(reading);
+                if !text.readings.contains(&reading) {
+                    text.readings.push(reading);
+                }
             }
             text.undecided = Some(UndecidedText {
                 sentence,
