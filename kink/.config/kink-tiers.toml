@@ -299,5 +299,6 @@ bubble_cache = "asserts deltas of the process's bubble-parse cache counters (`ki
 [separate-tests.kink-campaign]
 
 [separate-tests.kink-corpus]
+external = "its measurement records log the process's peak resident set (`VmHWM`, a process-lifetime high-water mark), which every other test of a shared process would raise"
 
 [separate-tests.kink-flow]

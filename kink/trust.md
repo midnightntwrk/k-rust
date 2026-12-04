@@ -647,7 +647,7 @@ A standing other than `text` rests on two checks of the named invariant `F`, on 
 
 kink's corpus harness (kink-corpus's binary; [`crates/kink-corpus/README.md`](crates/kink-corpus/README.md), "Not a user tool") keeps a store of campaign reports, which users' corpora do not have; what it trusts is this:
 Corpus resume: `kink-corpus run` resumes a definition whose completed campaign report is already in the store only when the index entry was written by this build (`kink_build`) with kink-corpus's run options (`run_options`, packet CACHE-ID-fix-1; every option is recorded, the one-sided rule's `one_sided` included, kink-campaign `RunOptions::value`, re-pin L1-2-land), and the report is checked against the manifest digest, the profile, under Z3 the Z3 build (the manifest's and the admission record's `z3`), the report and artifact digests, the report version and kink's semantics identity.
-The store's bytes stay a function of its inputs except the writer's `kink_build` in each index entry and admission record, so the binary's and the library's stores differ only there (kink-corpus `tests/runner.rs`).
+The store's bytes stay a function of its inputs except the writer's `kink_build` in each index entry and admission record, so the binary's and the library's stores differ only there (kink-corpus `tests/all/runner.rs`).
 Any rebuild of kink therefore refuses every store an earlier build wrote: delete the store to rerun it with the new build.
 `kink-corpus replay-check` re-derives a stored report instead, so it can check a store from another build.
 
