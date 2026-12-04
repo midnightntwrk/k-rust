@@ -938,12 +938,14 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
 /// `g(..)` shares no element with `s(..)`: no model, under every reading, in both modes, and the
 /// answer records no reading. c4134-c4136 add a second injection `inj2`, which `g`'s argument
 /// does not need: `g` applied to a set is the union of its applications, all apart from `s`'s.
+/// c641 writes the same three; its run alone gave `{c}` by default and stopped in strict mode.
 #[test]
 fn an_overload_axiom_beside_written_no_confusion_and_one_value_answers_no_model() {
     for name in [
         "c4514-t330fix2-t197-written-noconf-nomodel",
         "c380-ovl-covered-lower",
         "c381-ovl-uncovered-ticket",
+        "c641-ovl-covered-down",
         "c4134-keysorder5-two-injections-overload",
         "c4135-keysorder6-inj2-term-inj-rule",
         "c4136-keysorder6-ovldown-inj2",
