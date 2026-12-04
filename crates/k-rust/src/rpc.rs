@@ -42,7 +42,7 @@ use std::{
 #[cfg(test)]
 use k_rust::backend::BackendOptions;
 use k_rust::backend::{
-    Backend, BackendError, OpenPointNames, execution as backend_execution,
+    Backend, BackendError, OpenPointNames, OpenPointsKindOutput, execution as backend_execution,
     implication as backend_implication,
     simplification::{self as backend_simplification, request_literals},
 };
@@ -1151,18 +1151,19 @@ impl RpcService {
                                 ..
                             }),
                         ..
-                    } => Some((OpenPointNames::of(*points), *at)),
+                    } => Some((*points, *at)),
                     HaltReason::Simplification(SimplificationError::OpenPoint {
                         points, ..
-                    }) => Some((
-                        OpenPointNames::of(*points),
-                        k_rust_backend::rewrite::OpenPointAt::Step,
-                    )),
+                    }) => Some((*points, k_rust_backend::rewrite::OpenPointAt::Step)),
                     _ => None,
                 };
-                if let Some((names, at)) = open_points {
-                    let (key, value) = names.member("open-point", "open-points");
+                if let Some((points, at)) = open_points {
+                    let (key, value) =
+                        OpenPointNames::of(points).member("open-point", "open-points");
                     output.insert(key.into(), value.into());
+                    if let Some((key, value)) = OpenPointsKindOutput::member(points) {
+                        output.insert(key.into(), value.into());
+                    }
                     if at == k_rust_backend::rewrite::OpenPointAt::End {
                         output.insert("open-point-at".into(), Value::String("end".into()).into());
                     }
@@ -1272,8 +1273,9 @@ impl RpcService {
 /// mode, the readings it took as `readings` (a k-rust extension, absent when none), those
 /// `definition`'s load rests on included; or, where the request takes no reading of a point it
 /// meets (strict mode), the object `{"open-point": <parameter>}` in place of an answer only one
-/// reading gives, whatever `work` answered (`{"open-points": [<parameter>, …]}` where the request
-/// is open at several points together, `OpenPointNames`).
+/// reading gives, whatever `work` answered (`{"open-points": [<parameter>, …],
+/// "open-points-kind": <kind>}` where the request is open at several points, `OpenPointNames`,
+/// `OpenPointsKindOutput`).
 fn read_request_answer(
     mode: k_rust::k_rust_backend::open_point::ReadingMode,
     definition: &k_rust::k_rust_backend::definition::BackendDefinition,
@@ -1283,7 +1285,11 @@ fn read_request_answer(
     match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
         k_rust_backend::open_point::RequestAnswer::Open(points) => {
             let (key, value) = OpenPointNames::of(points).member("open-point", "open-points");
-            Ok(RpcValue::object([(key, RpcValue::from(value))]))
+            Ok(RpcValue::object(
+                std::iter::once((key, value))
+                    .chain(OpenPointsKindOutput::member(points))
+                    .map(|(key, value)| (key, RpcValue::from(value))),
+            ))
         }
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             let mut value = value?;
@@ -2769,9 +2775,9 @@ fn with_undecided_answer(
         })
         | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint {
             rule_id, points, ..
-        }) => (Some(OpenPointNames::of(*points)), Some(rule_id)),
+        }) => (Some(*points), Some(rule_id)),
         UndecidedStep::Simplification(SimplificationError::OpenPoint { points, .. }) => {
-            (Some(OpenPointNames::of(*points)), None)
+            (Some(*points), None)
         }
         // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
         // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.
@@ -2783,9 +2789,12 @@ fn with_undecided_answer(
         | UndecidedStep::Incomplete(_)
         | UndecidedStep::Simplification(_) => (None, None),
     };
-    if let Some(names) = points {
-        let (key, value) = names.member("open-point", "open-points");
+    if let Some(points) = points {
+        let (key, value) = OpenPointNames::of(points).member("open-point", "open-points");
         object.insert(key.into(), value.into());
+        if let Some((key, value)) = OpenPointsKindOutput::member(points) {
+            object.insert(key.into(), value.into());
+        }
     }
     if let Some(rule) = rule.filter(|_| with_rule) {
         object.insert("rule-id".into(), Value::String(rule.clone()).into());

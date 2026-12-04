@@ -2094,8 +2094,8 @@ pub struct ListDefinition {
     pub symbols: CollectionSymbols,
     pub element_sort: Sort,
     pub list_sort: Name,
-    /// For a `SET.Set` sort, what K's text states about it ([`CollectionSortKind`]); a
-    /// `LIST.List` sort is `Library` and never reads it.
+    /// For a `SET.Set` or a `LIST.List` sort, what K's text states about it
+    /// ([`CollectionSortKind`]), told by the test a map's is (`MapDefinition::map_kind`).
     pub set_kind: SetSortKind,
 }
 
@@ -2120,9 +2120,12 @@ pub struct ListDefinition {
 ///   the concatenation of two Set collections with an instance in common is not stated (t405
 ///   (5)'s last item): whether it has no value or de-duplicates is open
 ///   (kk:t207-hook-result-sort (5)).
-/// - `Other`: any other sort hooked `SET.Set` or `MAP.Map`, a text's own sort that passes
-///   neither t405 (2)'s test nor (5)'s. K's text does not state the collection hooks there
-///   (kk:t207-hook-result-sort (7)), and its readings disagree.
+/// - `Other`: any other sort hooked `SET.Set`, `MAP.Map` or `LIST.List`, a text's own sort that
+///   passes neither t405 (2)'s test nor (5)'s (kk:t207-hook-result-sort (7)), and a List cell
+///   collection's sort (t207 (6); t405 [ruling.kore] (5): "what the LIST hooks state at a List
+///   collection's sort is not ruled here"). K's text does not state the collection hooks
+///   there, and its readings disagree: not the element's value (below), and not the
+///   concatenation's, of distinct elements as of a repeated one ([`Self::concat_open_point`]).
 ///
 /// At `CellCollection` (Set) and `Other` a repeated element is the open point
 /// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
@@ -2176,9 +2179,11 @@ impl std::fmt::Debug for CollectionSortKind {
 }
 
 impl CollectionSortKind {
-    /// The kind of the sort `name` declared with `hook{}("<hook>")` (`SET.Set` or `MAP.Map`),
-    /// read from the written `definition`; `element_value_written` is whether the text writes an
-    /// F1 sentence for the sort's element symbol (read only at `Other`).
+    /// The kind of the sort `name` declared with `hook{}("<hook>")` (`SET.Set`, `MAP.Map` or
+    /// `LIST.List`), read from the written `definition`; `element_value_written` is whether the
+    /// text writes an F1 sentence for the sort's element symbol (read only at `Other`). A List
+    /// cell collection's sort fails `cell_collection_sort` (t405 [ruling.kore] (5) states the
+    /// SET and MAP hooks only) and is no library sort, so it is `Other`.
     #[must_use]
     pub fn of(
         definition: &k_rust_kore::kore::ast::Definition,
@@ -2230,11 +2235,85 @@ impl CollectionSortKind {
             } => Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
         }
     }
+
+    /// The open point the value of a concatenation of collections of this sort reaches, its
+    /// operands' values aside: `None` at the library's sort (kk:t35-set-concat-overlap,
+    /// kk:t36-map-concat; `LIST.concat` has a value at every two lists) and at a Set or Map cell
+    /// collection's sort, where K's text states the concatenation of two collections with no
+    /// instance or key in common (kk:t405-hook-attribute [ruling] A, [ruling.kore] (5); a
+    /// repeated Set instance is [`Self::repeat_open_point`], a shared Map key no value). At
+    /// `Other` K's text states no concatenation, of distinct elements as of a repeated one
+    /// (kk:t207-hook-result-sort (6), (7)): the value is the reading `hook-carries` of
+    /// hook-at-declared-sort, under which it is the library operation's.
+    #[must_use]
+    pub fn concat_open_point(self) -> Option<crate::open_point::OpenPoint> {
+        match self {
+            Self::Library | Self::CellCollection => None,
+            Self::Other { .. } => Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
+        }
+    }
 }
 
-/// The fields as written, `set_kind` only where it is not [`SetSortKind::Library`]: every
-/// `LIST.List` sort and the library's Set print as they did before the field, so a name that
-/// digests a printed definition (`data_term::names`) is the same for them.
+/// The open point the value of a collection term of this `kind` reaches, its items' values
+/// aside, or `None` where K's text states it: the point of its element symbol where it holds
+/// an item ([`CollectionSortKind::element_open_point`]), else of its concatenation where it is
+/// one of two parts or more, items and rest together
+/// ([`CollectionSortKind::concat_open_point`]). Every other term, and a collection with no
+/// item and no concatenation, reaches none. A repeated element at a cell Set collection's sort
+/// is not read here: it is a point only where the items are not shown apart
+/// ([`CollectionSortKind::repeat_open_point`]).
+pub(crate) fn element_open_point(kind: &TermKind) -> Option<crate::open_point::OpenPoint> {
+    let (collection_kind, items, parts) = match kind {
+        TermKind::Set {
+            definition,
+            elements,
+            rest,
+        } => (
+            definition.set_kind,
+            elements.len(),
+            elements.len() + usize::from(rest.is_some()),
+        ),
+        TermKind::Map {
+            definition,
+            entries,
+            rest,
+        } => (
+            definition.map_kind,
+            entries.len(),
+            entries.len() + usize::from(rest.is_some()),
+        ),
+        TermKind::List {
+            definition,
+            heads,
+            rest,
+        } => {
+            let tails = rest.as_ref().map_or(0, |(_, tails)| tails.len());
+            let items = heads.len() + tails;
+            (
+                definition.set_kind,
+                items,
+                items + usize::from(rest.is_some()),
+            )
+        }
+        _ => return None,
+    };
+    let element = if items > 0 {
+        collection_kind.element_open_point()
+    } else {
+        None
+    };
+    element.or_else(|| {
+        if parts > 1 {
+            collection_kind.concat_open_point()
+        } else {
+            None
+        }
+    })
+}
+
+/// The fields as written, `set_kind` only where it is not [`SetSortKind::Library`]: the library's
+/// Set and List print as they did before the field, so a name that digests a printed definition
+/// (`data_term::names`) is the same for them.
 impl std::fmt::Debug for ListDefinition {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug = formatter.debug_struct("ListDefinition");
@@ -2480,9 +2559,10 @@ impl TermAttributes {
     /// (`SymbolAttributes::has_rigid_normal_forms`): a default run takes and records it, a
     /// strict run halts, and work that must hold in every reading withholds the claim.
     ///
-    /// Likewise a set holding an element at a `SET.Set` sort whose element symbol has no
-    /// written one-value sentence (F1) has a value only under the reading `hook-carries` of
-    /// hook-at-declared-sort ([`SetSortKind::element_open_point`]): where the term holds one,
+    /// Likewise a collection whose element symbol has no written one-value sentence (F1), or
+    /// that is a concatenation, at a sort where K's text does not state the hook has a value
+    /// only under the reading `hook-carries` of hook-at-declared-sort ([`element_open_point`]):
+    /// where the term holds one,
     /// the claim rests on that reading, asked as the definedness walk asks it at the same set
     /// (`definedness::element_value_stated`): a default run takes and records it, and strict
     /// work and work that takes no reading withhold the claim, leaving the set's definedness to
@@ -4243,7 +4323,8 @@ impl Term {
                 }
                 TermKind::Injection { term, .. } => defined(term),
                 TermKind::List { heads, rest, .. } => {
-                    heads.lacking(Flag::CeilFree).all(defined)
+                    element_open_point(self.kind()).is_none()
+                        && heads.lacking(Flag::CeilFree).all(defined)
                         && rest.as_ref().is_none_or(|(middle, tails)| {
                             defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
                         })
@@ -4251,6 +4332,7 @@ impl Term {
                 TermKind::Map { entries, rest, .. } => {
                     let summary = entries.summary();
                     rest.is_none()
+                        && element_open_point(self.kind()).is_none()
                         && (entries.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
@@ -4259,15 +4341,10 @@ impl Term {
                             .lacking(Flag::CeilFree)
                             .all(|(key, value)| defined(key) && defined(value))
                 }
-                TermKind::Set {
-                    definition,
-                    elements,
-                    rest,
-                } => {
+                TermKind::Set { elements, rest, .. } => {
                     let summary = elements.summary();
                     rest.is_none()
-                        && (elements.is_empty()
-                            || definition.set_kind.element_open_point().is_none())
+                        && element_open_point(self.kind()).is_none()
                         && (elements.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
@@ -4281,6 +4358,72 @@ impl Term {
                 }
                 TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
             }
+    }
+
+    /// [`TermAttributes::ceil_free`] under kk:t207-hook-result-sort's reading `hook-carries` of
+    /// hook-at-declared-sort, asking nothing: the term is ceil-free, or every obligation in it
+    /// is the value of a collection at a sort where K's text does not state the hook
+    /// ([`element_open_point`]: its element symbol's, or its concatenation's), and every node
+    /// above such a collection is defined once its parts are. Under the reading the hook is the
+    /// library operation at that sort, so such a collection is defined exactly where it would be
+    /// at the library's sort: a list where its items and its rest are; a map (a set) without a
+    /// rest where its keys and values (its elements) are and no two keys (elements) denote one
+    /// element, claimed by the test `ceil_free` takes (fewer than two keys, or keys sharing one
+    /// header and repeating none, with no key whose separation rests on a reading). Any other
+    /// map or set, one with a rest included, is not claimed.
+    ///
+    /// What is not claimed holds in every reading. Only terms that hold such a collection
+    /// (`element_value_reading`) are walked. Its `true` claims nothing by itself: the reader
+    /// asks the reading where it uses it (`definedness::element_value_stated`).
+    #[must_use]
+    pub(crate) fn ceil_free_under_hook_carries(&self) -> bool {
+        let defined = Self::ceil_free_under_hook_carries;
+        let attributes = self.attributes();
+        attributes.ceil_free()
+            || attributes.element_value_reading
+                && match self.kind() {
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        arguments,
+                    } => {
+                        !symbol.attributes.owes_definedness_at(sort_arguments)
+                            && arguments.iter().all(defined)
+                    }
+                    TermKind::Injection { term, .. } => defined(term),
+                    TermKind::List { heads, rest, .. } => {
+                        heads.lacking(Flag::CeilFree).all(defined)
+                            && rest.as_ref().is_none_or(|(middle, tails)| {
+                                defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
+                            })
+                    }
+                    TermKind::Map { entries, rest, .. } => {
+                        let summary = entries.summary();
+                        rest.is_none()
+                            && (entries.len() < 2
+                                || (summary.extra.keys_share_one_header()
+                                    && !summary.collision
+                                    && !summary.extra.holds_reading_pair_key()))
+                            && entries
+                                .lacking(Flag::CeilFree)
+                                .all(|(key, value)| defined(key) && defined(value))
+                    }
+                    TermKind::Set { elements, rest, .. } => {
+                        let summary = elements.summary();
+                        rest.is_none()
+                            && (elements.len() < 2
+                                || (summary.extra.keys_share_one_header()
+                                    && !summary.collision
+                                    && !summary.extra.holds_reading_pair_key()))
+                            && elements.lacking(Flag::CeilFree).all(defined)
+                    }
+                    TermKind::And(left, right) => {
+                        defined(left)
+                            && defined(right)
+                            && left.first_conjunct() == right.first_conjunct()
+                    }
+                    TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
+                }
     }
 
     /// A: no value of one term is a value of the other on any valuation.
@@ -4714,31 +4857,31 @@ fn ceil_free(kind: &TermKind) -> bool {
         // only under it, so a map with two keys or more one of which holds one owes its
         // definedness, which the definedness walk decides pair by pair, reading the point
         // there (`definedness::keys_apart`).
+        //
+        // A collection whose value rests on a reading (`element_open_point`: an element symbol
+        // with no written F1 sentence, or a concatenation, at a sort where K's text does not
+        // state the hook, kk:t207-hook-result-sort (6), (7)) owes its definedness, which the
+        // walk asks there (`definedness::ceil_term_node`).
         TermKind::Map { entries, rest, .. } => {
             let summary = entries.summary();
             rest.is_none()
+                && element_open_point(kind).is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
                 && (entries.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
-        // The items' summaries; a list has no obligation of its own.
+        // The items' summaries; a list has no obligation of its own but the reading above.
         TermKind::List { heads, rest, .. } => {
-            list_items_hold(heads, rest, Flag::CeilFree)
+            element_open_point(kind).is_none()
+                && list_items_hold(heads, rest, Flag::CeilFree)
                 && rest.as_ref().is_none_or(|(middle, _)| free(middle))
         }
-        // The elements' summary, as for a map's keys. At a `SET.Set` sort other than the
-        // library's whose element symbol has no written F1 sentence a set with an element owes
-        // its definedness: that symbol has a value only under the reading `hook-carries`
-        // (`SetSortKind::element_open_point`, `definedness::ceil_term_node`).
-        TermKind::Set {
-            definition,
-            elements,
-            rest,
-        } => {
+        // The elements' summary, as for a map's keys.
+        TermKind::Set { elements, rest, .. } => {
             let summary = elements.summary();
             rest.is_none()
-                && (elements.is_empty() || definition.set_kind.element_open_point().is_none())
+                && element_open_point(kind).is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
@@ -4850,14 +4993,13 @@ fn rigidity_reading(kind: &TermKind) -> bool {
     })
 }
 
-/// The `element_value_reading` attribute of a node with this kind: whether the node is a set
-/// holding an element at a sort whose element symbol has a value only under the reading
-/// `hook-carries` ([`SetSortKind::element_open_point`]; the condition under which the
-/// definedness walk declines such a set, `definedness::ceil_term_node`), or some child's, or
-/// some item's of a collection, holds.
+/// The `element_value_reading` attribute of a node with this kind: whether the node is a
+/// collection whose value rests on the reading `hook-carries` ([`element_open_point`]: its
+/// element symbol's value, or its concatenation's, at a sort where K's text does not state the
+/// hook; the condition under which the definedness walk declines such a collection,
+/// `definedness::ceil_term_node`), or some child's, or some item's of a collection, holds.
 fn element_value_reading(kind: &TermKind) -> bool {
-    let own = matches!(kind, TermKind::Set { definition, elements, .. }
-        if !elements.is_empty() && definition.set_kind.element_open_point().is_some());
+    let own = element_open_point(kind).is_some();
     own || held_below(
         kind,
         |attributes| attributes.element_value_reading,

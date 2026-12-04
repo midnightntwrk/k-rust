@@ -1,0 +1,29 @@
+[]
+module C4920-T396MEM-LEAST-MEMBER-OUTSIDE-UNSTATED
+  sort SortS{} []
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortE{} [constructor{}(), functional{}()]
+  // d and f: constructors of S named by no overload attribute
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}() : SortS{} [constructor{}(), functional{}()]
+  // the family of result sort S: Q at (E, E), L at (V, E), R at (E, V), and no production at (V, V)
+  symbol LblQ{}(SortE{}, SortE{}) : SortS{} [anywhere{}(), functional{}()]
+  symbol LblL{}(SortV{}, SortE{}) : SortS{} [constructor{}(), functional{}()]
+  symbol LblR{}(SortE{}, SortV{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblQ{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblL{}(K0:SortV{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblR{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  // the overload axioms: L and R are each a more specific overload of Q
+  axiom{R} \equals{SortS{}, R} (LblQ{}(inj{SortV{}, SortE{}} (K0:SortV{}), K1:SortE{}), LblL{}(K0:SortV{}, K1:SortE{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  axiom{R} \equals{SortS{}, R} (LblQ{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblR{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblQ{}(), LblR{}())]
+  // r: L(X, Y) => f
+  axiom{} \rewrites{SortS{}} (LblL{}(X:SortV{}, Y:SortE{}), Lblf{}()) []
+endmodule []

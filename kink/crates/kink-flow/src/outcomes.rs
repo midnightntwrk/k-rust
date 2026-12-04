@@ -375,7 +375,7 @@ pub fn cacheable<'r>(
     let outcome = CachedOutcome::of_slots(slots)?;
     let judged = |notes: &RunNotes| {
         !notes.unjudged
-            && notes.contradicted_claims.is_empty()
+            && !kink_native::execution::contradicts_a_claim(&notes.contradicted_claims)
             && notes.short_circuit_readings.is_empty()
     };
     (outcome != CachedOutcome::Unknown || notes.is_some_and(judged))
@@ -738,7 +738,7 @@ pub fn record_extent(notes: &RunNotes, stops: Option<&BTreeSet<String>>) -> Opti
         None => true,
         Some(request) => {
             let judged = !request.notes.unjudged
-                && request.notes.contradicted_claims.is_empty()
+                && !kink_native::execution::contradicts_a_claim(&request.notes.contradicted_claims)
                 && request.notes.short_circuit_readings.is_empty();
             let sides = match &request.run {
                 kink_campaign::SideRun::Sides { sides } => sides.iter().all(|side| {

@@ -373,6 +373,7 @@ fn case(leaves: Vec<LeafReport>, applied: &[&str], matched: &[&str]) -> CaseResu
             guards: None,
             bindings: None,
             windows: None,
+            equation_edges: Vec::new(),
         }),
         stack_stops: 0,
         smt_unknowns: 0,

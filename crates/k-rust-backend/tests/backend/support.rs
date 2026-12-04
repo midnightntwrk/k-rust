@@ -33,8 +33,73 @@ pub fn with_constructor_axioms(definition: Definition) -> Definition {
 /// [`with_constructor_axioms`] for the constructors whose names `chosen` accepts only: F2 for
 /// every two chosen constructors of one sort, F3 for every chosen one.
 pub fn with_constructor_axioms_of(
+    definition: Definition,
+    chosen: impl Fn(&str) -> bool,
+) -> Definition {
+    with_constructor_axioms_paired(definition, chosen, |_, _| true)
+}
+
+/// [`with_constructor_axioms`] with no F2 sentence for two constructors that are members of one
+/// overload family: F3 for every constructor, F2 for every two constructors of one sort unless
+/// both are members of one family. A family is a class of the relation the definition's
+/// `symbol-overload{}(greater{}(), lesser{}())` axiom attributes state, closed under symmetry
+/// and transitivity, read from the attributes' structure. This is the text a frontend writes
+/// when it leaves the no-confusion of a family's members to kk:t407-overload-uncovered (kk:t228
+/// scopes the constructor sentence to productions without an overload attribute), so a test of
+/// t407's separation is not answered first by a written sentence.
+pub fn with_constructor_axioms_outside_families(definition: Definition) -> Definition {
+    // Each member's family, numbered; merging two relabels the second's members.
+    let mut family: std::collections::BTreeMap<String, usize> = Default::default();
+    let applied_name = |pattern: &Pattern| match pattern {
+        Pattern::Application { symbol, arguments } if arguments.is_empty() => {
+            Some(symbol.name.clone())
+        }
+        _ => None,
+    };
+    for module in &definition.modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom { attributes, .. } = sentence else {
+                continue;
+            };
+            let Some(Pattern::Application { arguments, .. }) =
+                attribute(attributes, "symbol-overload")
+            else {
+                continue;
+            };
+            let [greater, lesser] = arguments.as_slice() else {
+                continue;
+            };
+            let (Some(greater), Some(lesser)) = (applied_name(greater), applied_name(lesser))
+            else {
+                continue;
+            };
+            let next = family.len();
+            let kept = *family.entry(greater).or_insert(next);
+            let next = family.len();
+            let merged = *family.entry(lesser).or_insert(next);
+            for id in family.values_mut() {
+                if *id == merged {
+                    *id = kept;
+                }
+            }
+        }
+    }
+    with_constructor_axioms_paired(
+        definition,
+        |_| true,
+        |one, other| match (family.get(one), family.get(other)) {
+            (Some(one), Some(other)) => one != other,
+            _ => true,
+        },
+    )
+}
+
+/// [`with_constructor_axioms_of`] writing F2 only for the two chosen constructors that `paired`
+/// accepts.
+fn with_constructor_axioms_paired(
     mut definition: Definition,
     chosen: impl Fn(&str) -> bool,
+    paired: impl Fn(&str, &str) -> bool,
 ) -> Definition {
     let variable = |prefix: &str, index: usize, sort: &Sort| {
         Pattern::Variable(Variable {
@@ -91,7 +156,7 @@ pub fn with_constructor_axioms_of(
         let mut sentences = Vec::new();
         for (index, (name, arguments, sort)) in constructors.iter().enumerate() {
             for (other, other_arguments, other_sort) in &constructors[index + 1..] {
-                if other_sort == sort {
+                if other_sort == sort && paired(name, other) {
                     sentences.push(axiom(Pattern::Not {
                         sort: sort.clone(),
                         argument: Box::new(Pattern::And {
