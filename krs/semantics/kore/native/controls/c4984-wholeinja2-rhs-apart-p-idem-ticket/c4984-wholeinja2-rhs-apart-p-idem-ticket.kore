@@ -1,0 +1,27 @@
+[]
+module C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET
+  sort SortE{} []
+  sort SortT{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblc{}() : SortE{} [constructor{}(), functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortV{} [constructor{}(), functional{}()]
+  // sumET, the general production of the overload family, at (SortE, SortT)
+  symbol LblsumET{}(SortE{}, SortT{}) : SortE{} [anywhere{}(), functional{}()]
+  // sumEE, its more specific overload, at (SortE, SortE), carrying idem{}(); no idempotency axiom is written
+  symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [constructor{}(), functional{}(), idem{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortE{}, SortT{}} (From:SortE{}))) [subsort{SortE{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumET{}(K0:SortE{}, K1:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblsumEE{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{} \not{SortV{}} (\and{SortV{}} (Lblv{}(), Lblw{}())) []
+  // no confusion of sumET and c (unary in sumET)
+  axiom{} \not{SortE{}} (\and{SortE{}} (LblsumET{}(X0:SortE{}, X1:SortT{}), Lblc{}())) [constructor{}()]
+  // the overload axiom
+  axiom{R} \equals{SortE{}, R} (LblsumET{}(K0:SortE{}, inj{SortE{}, SortT{}} (K1:SortE{})), LblsumEE{}(K0:SortE{}, K1:SortE{})) [symbol-overload{}(LblsumET{}(), LblsumEE{}())]
+  // s: v => w, applying neither sumET nor sumEE
+  axiom{} \rewrites{SortV{}} (Lblv{}(), Lblw{}()) []
+endmodule []

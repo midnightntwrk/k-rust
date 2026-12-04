@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel.kore): sorts SortR,
+#   SortT and SortV, SortV below SortT (:15); g of SortR with functional{}() and no constructor{}() (:8),
+#   v and w of SortV (:9, :10), each one element (:16-:18); q at SortT (:12), no one-value sentence of q
+#   written, and p at SortV (:14), its more specific overload, one element at every argument (:19); v and
+#   w apart (:20); SortR's no-junk sentence, every element of SortR is g (:22); q and g apart (:24), q's
+#   only written no-confusion; the overload axiom q(inj(K0)) = p(K0) carrying symbol-overload{}(q(), p())
+#   (:26); s = v => w (:28). The start is v, which applies neither q nor p.
+#   The end. :26 at K0 = v makes q(inj(v)) the set p(v), one element by :19, an element of SortR, so g's
+#   by :22 (g one element by :16). So q(inj(v)) and g share that element, and :24 says no element is both
+#   a q term and g: no interpretation satisfies the text, reached or not
+#   (kk:t836-written-facts-no-denotation, clause (f)). Every sentence used is written; no reading bears.
+#   How kore.k reads it. q is in no sentence but :26 and its apart sentence (:24), and p in none but :26
+#   and its one-value sentence, so form A's alone tests pass at both. g carries no constructor{}(), so
+#   t407's outside reading does not part p from g ([t407-overload-equal-outside] asks the outside symbol
+#   to carry constructor{}()), nor does a written sentence or t396 (p is a member): form A's partner test
+#   fails at g, :26 stays case (iv)'s, and the run answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under
+#   FLOW.toml's expectation waiver), never a value. The alternative, that test dropped (mutation
+#   wholeinj-a-partners-dropped), marks :26 consistent, and the run goes on to a value against the no
+#   model.
+
+[inputs]
+DEF = { "$file" = "c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4986-WHOLEINJA2-RHS-APART-PARTNER-NOJUNK-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

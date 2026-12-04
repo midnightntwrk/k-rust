@@ -185,12 +185,15 @@ labels = ["KORE-NATIVE.t464-at-least-one"]
 # k-rust-a8's ruling of 2026-11-29). Alternatives: unique-output, t493-unique-output-taken
 # (c132-kd400-t493-injective-unselected, c116-kdefaults-t493-one-way-unstated); attribute-only,
 # t493-attribute-only-taken (c116); injectivity-axiom, which is also the default with its criterion
-# ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated).
+# ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated). WHOLEINJ-A2 (k-rust-a8's
+# ruling of 2026-12-04): rule [wholeinj-ovl-rhs-apart-injective] lets form A's Q carry injective{}()
+# because under this default the attribute states nothing at a symbol heading an overload axiom's
+# left side (control c4531-t197written-twin-covered-lower).
 [[default]]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
 reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
-labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall"]
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall", "KORE-NATIVE.wholeinj-ovl-rhs-apart-injective"]
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Alternatives:

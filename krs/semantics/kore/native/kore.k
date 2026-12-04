@@ -7709,6 +7709,8 @@ module KORE-NATIVE
                 | wieRhsConf(KoreSymbolId, KorePattern)                        [function, total, symbol(wieRhsConf)]
                 | wieRhsApart(Facts, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieRhsApart)]   // .., the sentence, its left side, its right side
                 | wieRhsPartners(Facts, KoreSymbolId, KoreSymbolId, List)    [function, total, symbol(wieRhsPartners)]   // the facts, Q, P, the symbols
+                | wieRhsLaws(Map, KoreSymbolId)                                [function, total, symbol(wieRhsLaws)]   // the attributes, a symbol
+                | wieRhsBareA(Map, KoreSymbolId)                               [function, total, symbol(wieRhsBareA)]  // the attributes, Q
   rule wovMark(Fa, St, ListItem(stated(_, P:KorePattern, As:List)) L) => ListItem(wovOk) wovMark(Fa, St, L)
     requires wieRhsOk(Fa, St, P, As)
   rule wieRhsOk(Fa, St, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)
@@ -7779,10 +7781,40 @@ module KORE-NATIVE
   //     [t396-members-left-out]) (wieRhsPartners). A partner that is a member too is never apart
   //     from P by a fact ([t407-family-apart-uncovered]), P itself included;
   //   - P's one-value sentence is written, the injections' pairs in the closed written subsort
-  //     relation, and Q bare of attribute laws, as form E asks (wieRhsInjs, wieRhsBare: a unit,
-  //     idem, assoc or comm law applies Q unseen by <stated>, and constructor{}() or injective{}()
-  //     would make Q's self no-confusion under t396's or t493's alternatives, the case the unary
-  //     test leaves out);
+  //     relation, and Q bare of attribute laws, as form E asks (wieRhsInjs; wieRhsBareA: a unit,
+  //     idem, assoc or comm law applies Q unseen by <stated>, and constructor{}() would make Q's
+  //     self no-confusion under t396's alternatives, the case the unary test leaves out);
+  //   - injective{}() on Q is the one attribute let through (rule [wholeinj-ovl-rhs-apart-injective];
+  //     k-rust-a8's ruling of 2026-12-04, WHOLEINJ-A2). What the attribute states is
+  //     kk:t493-injective-attribute-alone's point. Under its default, injectivity-unless-equated,
+  //     it states Q one way only where Q heads the left side of no equation of the theory, and Q
+  //     heads E's left side, so at Q the attribute states nothing beyond the written sentences:
+  //     the run reads no one-way fact of Q from it (injectiveOneWay, equatedSym), N is Q's written
+  //     apart sentences alone, and the construction below goes through unchanged. Under t493's
+  //     other readings the attribute states Q one way at every pair of tuples, a covered one
+  //     against an uncovered one among them, so re-valued Q(inj(k)) = P(k) would have to stay apart
+  //     from Q's unchanged values elsewhere, which nothing the run holds gives (the self
+  //     no-confusion case above): the step is undecided there. So where Q carries injective{}()
+  //     the "consistent" rests on t493's default as well as t197's and t407's: a control records
+  //     defaults injective-attribute-meaning = "injectivity-unless-equated" beside the two overload
+  //     rows, its strict end open on all three points jointly, and t493's DEFAULTS.toml row cites
+  //     this label (its hypothesis kk:t493-injective-attribute-alone#injectivity-unless-equated is
+  //     READINGS.toml's). Form E's wieRhsBare is not relaxed;
+  //   - P bare of the attribute laws unit, idem, assoc and comm (wieRhsLaws(P); WHOLEINJ-A2). The
+  //     construction never re-values P, so a fact of P alone holds in M' as in M; the one fact of P
+  //     the rule consumes is the partner test's apartness of P's terms from G's, a reading where it
+  //     is t407's, and it must hold in a model of the rest. unit{}() states the law P(x, e) = x
+  //     by a convention (kk:t100-ctor-unit (2)), which <stated> does not hold, and it puts a P-term
+  //     into its argument's element, which may be G's; no entry rules what idem{}(), assoc{}() or
+  //     comm{}() alone state in a KORE text (kk:t406-ctor-algebraic-attribute (3) finds idem and
+  //     assoc carried by written axioms, which wieRhsAlone(P) sees, and comm by nothing written),
+  //     and idem's law, P(x, x) = x, would likewise put P(c, c) into c's element with P apart from
+  //     c by t407's reading only (equatedSym marks unit symbols, unitEquated, but no idem, assoc or
+  //     comm symbol). So the rule takes none of them. constructor{}() and injective{}() on P are not
+  //     tested: the partner test's apartness reads neither (apartWhy: a written apart sentence, or
+  //     t407's outside pick, which reads the outside symbol's constructor{}() and P's being a member;
+  //     t396 gives a member no fact, [t396-members-left-out], and t493's one-way fact of P is no
+  //     apartness from G), and what they state of P alone holds in M' as in M, P being unchanged;
   //   - E is Q's only sentence besides Q's one-value sentences and its no-confusion sentences in
   //     factOf's forms (wieRhsAlone with wieRhsConf, the shared condition adapted), and P's
   //     likewise (wieRhsAlone(P, ..)). The second is what keeps the partner test's facts the
@@ -7810,9 +7842,9 @@ module KORE-NATIVE
   // partner test reads is the run's own, and t407's guard misses a written equation that equates
   // P's terms from its right side (equatedSym reads a bare equality's left side's head only,
   // section "t493"); the alone test at P keeps this rule off that gap, which stays the run's.
-  // Open (WHOLEINJ-A): an attribute law on P that equatedSym does not mark (idem{}(), assoc{}(),
-  // comm{}(); unit{}() is marked, unitEquated) states sentences applying P that <stated> does not
-  // hold, so P(c, c) = c by idem at a P of shape (S, S) -> S passes both tests; not measured.
+  // WHOLEINJ-A recorded P's attribute laws open (P(c, c) = c by idem passed both tests); wieRhsLaws(P)
+  // closes it (control native/controls/c4984-wholeinja2-rhs-apart-p-idem-ticket, P of shape (S, S) -> S
+  // carrying idem{}(): the ticket stays; mutation wholeinj-a2-p-laws-dropped).
   // As every WHOLEINJ "consistent", this decides the sentence's verdict only (wovMark).
   // Controls: native/controls/c4980-wholeinja-rhs-apart-covered-value (c4531's text, sumEE bare of
   // injective{}(): the value end {c}); c4981 (the same with sumEE's injectivity written: the
@@ -7821,18 +7853,29 @@ module KORE-NATIVE
   // sumEI heading an equation, and so does P's alone test: the ticket stays); c4983 (the same join
   // through d = sumEI(a, v) and d = c, sumEI unmarked: only P's alone test fails, and the ticket
   // stays). The alternative, P's alone test dropped (mutation wholeinj-a-p-alone-dropped),
-  // answers the value {w} at c4983. The partner test dropped (wholeinj-a-partners-dropped) has no
-  // killer: c4982 meets P's alone test too, and with P alone a text the partner test alone refuses
-  // needs a partner the run's readings do not part from P with P's terms still forced to meet it.
-  // c4531, c4534, c4535 and c4536 stay (iv)'s: their sumEE carries injective{}() (wieRhsBare), the
-  // self no-confusion t493's alternative states.
+  // answers the value {w} at c4983. The partner test dropped (wholeinj-a-partners-dropped):
+  // native/controls/c4986-wholeinja2-rhs-apart-partner-nojunk-nomodel, P alone and Q alone, Q
+  // apart from g, a symbol with no constructor{}() (so no reading parts P from it: the partner
+  // test fails), and SortE's written no-junk sentence making every element a g-term, so P's terms
+  // and with E Q's are g-terms: no model; the head keeps the ticket. c4531 (c4980 with sumEE's
+  // injective{}() put back), c4534, c4535 and c4536 carry injective{}() on sumEE, which
+  // [wholeinj-ovl-rhs-apart-injective] lets through under t493's default; dropped (mutation
+  // wholeinj-a2-injective-refused), they stay (iv)'s.
   rule [wholeinj-ovl-rhs-apart]: wieRhsApart(facts(Fu, Di, In, At, Sy), St, E:KorePattern,
                 `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(P:KoreSymbolId, .KoreSorts, _:KorePatterns))
     => ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool notBool Q in In
        andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, symIds(At))
-       andBool P in Fu andBool wieRhsInjs(Fu, St, As) andBool wieRhsBare(At, Q) andBool wieRhsAlone(Q, E, St)
+       andBool P in Fu andBool wieRhsInjs(Fu, St, As) andBool wieRhsBareA(At, Q) andBool wieRhsAlone(Q, E, St)
        andBool wieRhsAlone(P, E, St)
+       andBool wieRhsLaws(At, P)
   rule wieRhsApart(_, _, _, _, _) => false [owise]
+  rule wieRhsLaws(At, F:KoreSymbolId)
+    => notBool (symHasNamed(At, F, #token("unit", "KoreId")) orBool symHasNamed(At, F, #token("idem", "KoreId"))
+                orBool symHasNamed(At, F, #token("assoc", "KoreId")) orBool symHasNamed(At, F, #token("comm", "KoreId")))
+  rule [wholeinj-ovl-rhs-apart-injective]: wieRhsBareA(At, Q:KoreSymbolId)
+    => wieRhsLaws(At, Q) andBool notBool symHasNamed(At, Q, #token("constructor", "KoreId"))
+    requires symHasNamed(At, Q, #token("injective", "KoreId"))
+  rule wieRhsBareA(At, Q:KoreSymbolId) => wieRhsBare(At, Q) [owise]
   rule wieRhsPartners(_, _, _, .List) => true
   rule wieRhsPartners(facts(Fu, Di, In, At, Sy), Q:KoreSymbolId, P:KoreSymbolId, ListItem(G:KoreSymbolId) Gs)
     => (notBool dpair(Q, G) in Di orBool apartWhy(facts(Fu, Di, In, At, Sy), P, G) ==K noWhy)
@@ -8013,8 +8056,11 @@ module KORE-NATIVE
   //     -1, native/controls/c4971-wholeinjbc-square-out-of-probe-ticket), and there the text has no
   //     model, so the value is held. Mutation wholeinj-ovl-miss-silent takes a miss as consistent:
   //     c4971 then answers its value against its no model. Mutation wholeinj-ovl-apart-ignored takes
-  //     every value as apart from Q: native/controls/c4970-wholeinjbc-capn-unapart-ticket (capN(z) = d,
-  //     d not written apart from capGas, a text with a model) then answers a no model against its value.
+  //     every value as apart from Q: native/controls/c4975-wholeinjfu-capn-inf-unapart-ticket (c1811's
+  //     text without capGas's apart sentence from inf, a text with a model; capN(z) evaluates to inf)
+  //     then answers a no model against its value (measured, WHOLEINJ-FU). c4970 (capN(z) = d, d with
+  //     no attribute), the killer first named, does not kill it: its run and the probe's ev stop at
+  //     capN(z) with KK-EQ-OFF-FORM before the probe sees a value.
   // Read through wovMark, as wieVerdicts reads: an overload axiom of T332OVL2's class, decided
   // consistent by rule [wholeinj-ovl-consistent], is no item and is not probed. The places are the
   // unmarked List's (wovMark puts one item for one item). Its own List item (wbcNoModel, beside

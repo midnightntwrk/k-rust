@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4984-wholeinja2-rhs-apart-p-idem-ticket
+# (README.md, "Controls"; WHOLEINJ-A2: form A's test of P's attribute laws): the module whose theory
+# is read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4984-WHOLEINJA2-RHS-APART-P-IDEM-TICKET"
+argument = '''
+The text (a bare :N is a line of c4984-wholeinja2-rhs-apart-p-idem-ticket.kore): sorts SortE, SortT
+and SortV, SortE below SortT (:14); c of SortE (:7), v and w of SortV (:8, :9), each one element
+(:15-:17); sumET at (SortE, SortT) (:11) and sumEE at (SortE, SortE) (:13), its more specific
+overload, carrying constructor{}(), functional{}() and idem{}() with no idempotency axiom written;
+both one element at every argument (:18, :19); v and w apart (:20); sumET and c apart (:22), sumET's
+only written no-confusion; the overload axiom sumET(K0, inj(K1)) = sumEE(K0, K1) carrying
+symbol-overload{}(sumET(), sumEE()) (:24); s = v => w (:26). The start is v, which applies neither
+sumET nor sumEE.
+The end. kk:t406-ctor-algebraic-attribute (1): idem on a production states its law, sumEE(x, x) = x
+at every x of SortE. At x = c, sumEE(c, c) is c's element; :24 at K0 = K1 = c makes sumET(c, inj(c))
+that set, so sumET(c, inj(c)) and c share an element, which :22 denies: no interpretation satisfies
+the text with the law, reached or not. No reading of t197 or t407 bears: :24 is written and holds
+whatever the reading. This end reads the KORE attribute idem{}() as stating the law, which
+t406 (1) rules for the K text; whether the attribute alone states it in a KORE text that writes no
+idempotency axiom is ruled by no entry (t406 (3) finds kompile writing the law as an axiom; see
+c447-inj-ctor-idem's end), and where it states nothing the text has a model and the value {w}.
+How kore.k reads it. sumEE heads no equation, so t407's outside reading takes sumEE apart from c
+([t407-overload-equal-outside]) and form A's partner test passes; sumEE is in no sentence but :24 and
+its one-value sentence, so its alone test passes too. idem's law is in no sentence <stated> holds and
+equatedSym does not mark sumEE, so both tests read the run's apartness of sumEE and c while the law
+joins sumEE(c, c) with c. Rule [wholeinj-ovl-rhs-apart] therefore takes no P carrying unit{}(),
+idem{}(), assoc{}() or comm{}() (wieRhsLaws(P), WHOLEINJ-A2): :24 stays case (iv)'s, and the run
+answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a
+value. The alternative, that test dropped (mutation wholeinj-a2-p-laws-dropped), marks :24
+consistent and the run answers the value {w}.
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute"]
