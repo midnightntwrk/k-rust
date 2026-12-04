@@ -1018,6 +1018,89 @@ fn an_overload_axiom_missing_one_of_the_three_written_sentences_keeps_the_run() 
     }
 }
 
+/// The controls of kk:t330-ovl-fun-ctor's cap pair with capGas's no-confusion with inf written
+/// (kk:t836-written-facts-no-denotation (6f), its chain): the overload axiom capGas(inj(K0)) =
+/// capN(K0), capN's one equation capN(X0) = inf where X0 is in z, z's and inf's one-value
+/// sentences, and the no-confusion of capGas and inf at every argument. At K0 = z's element the
+/// equation applies, so capGas(inj(z)) is capN(z), which is inf's one element, and shares no
+/// element with inf: no model, in both modes, from each of the three starts, recording nothing.
+#[test]
+fn an_overload_axiom_reaching_an_apart_value_through_an_equation_answers_no_model() {
+    for name in [
+        "c1810-kdoverload-t330-capgas-overload",
+        "c1811-kdoverload-t330-capn-not-redefined",
+        "c1812-kdoverload-t330-capgas-uncovered",
+    ] {
+        control_answers_no_model(name, UndecidedForm::WrittenEqualityApart);
+        let inputs = control(name);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{name} in {mode:?}: {record:?}"
+            );
+        }
+    }
+}
+
+/// The contrasts: c1810's text with capN's equation under a requires, `\bottom` in place of its
+/// `\top`, which holds at no valuation, so the equation states nothing of capN(z) and capN(z) may
+/// be any element apart from inf; and c4510's text, c1810's without capGas's no-confusion with inf.
+/// In neither is the overload axiom decided false, and each mode keeps the run's own answer.
+#[test]
+fn an_overload_axiom_whose_equation_does_not_reach_an_apart_value_keeps_the_run() {
+    let unapplied = edited("c1810-kdoverload-t330-capgas-overload", |definition| {
+        let mut changed = 0;
+        for sentence in &mut definition.modules[0].sentences {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let Pattern::Implies { left, .. } = pattern.as_mut() else {
+                continue;
+            };
+            let Pattern::And { arguments, .. } = left.as_mut() else {
+                continue;
+            };
+            let Pattern::Top { sort } = &arguments[0] else {
+                continue;
+            };
+            arguments[0] = Pattern::Bottom { sort: sort.clone() };
+            changed += 1;
+        }
+        assert_eq!(changed, 1);
+    });
+    for (context, inputs) in [
+        ("c1810 under a requires that fails", unapplied),
+        (
+            "c4510",
+            control("c4510-c1810end-t330-written-overload-decides"),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences
+                .decided_false
+                .iter()
+                .all(|found| found.form != UndecidedForm::WrittenEqualityApart),
+            "{context}: {sentences:?}"
+        );
+        let (definition, start, module) = &inputs;
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let answer = record(&inputs, mode).answer;
+            assert!(
+                !matches!(answer, DirectAnswer::NoModel { .. }),
+                "{context} in {mode:?}: {answer:?}"
+            );
+            let unrefused =
+                direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                    .unwrap();
+            assert_eq!(answer, unrefused.answer, "{context} in {mode:?}");
+        }
+    }
+}
+
 /// The control's inputs with c3573's sentences at its sort `D` added to its module: three
 /// constants of `D`, each denoting one element, pairwise apart, beside a no-junk sentence of two
 /// of them. That sentence is decided false (kk:t192-sort-no-constructor, c3573's end), and `D`
