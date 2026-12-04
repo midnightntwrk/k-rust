@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c5006-krustport-comm-attr-ctor-written-noconf-nomodel
+# (README.md, "Controls"; KRUSTPORT, from krust's T406CONV-2/3 convention-law refusal): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5006-KRUSTPORT-COMM-ATTR-CTOR-WRITTEN-NOCONF-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5006-krustport-comm-attr-ctor-written-noconf-nomodel.kore): one
+sort S; constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S with
+constructor{}(), functional{}() and comm{}() (:6); one-value sentences of a, b and every c-term (:7,
+:8, :9); c written one way (:10); a and b written apart (:11); a => b (:12). No commutativity axiom is
+written. The start is a. This is krust's
+a_convention_law_meeting_written_injectivity_is_refused_never_answered
+(crates/k-rust/tests/whole_text.rs: convention_inputs("constructor{}(), functional{}(), comm{}()",
+COMM_NO_MODEL_FACTS)).
+What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+attribute alone, at a declaration c : S, S -> S, adds c(K1, K2) = c(K2, K1) as a sentence of the
+theory, whatever axioms the text writes.
+The theory has no model. a has an element u and b an element v (:7, :8, at-least parts), different
+by :11. c(u, v) has an element w (:9, at-least part); by the convention's law w is in c(v, u); by :10
+w is in c(u and v, v and u), c applied to the empty set, which is empty
+(introduction-to-matching-logic.tex:704-713). The one way and the apartness are written, so no
+reading of kk:t396-ctor-attribute-alone is needed for them (the reading that withholds c's no
+confusion, constructors-unless-equated where the law heads an equation with c, withholds nothing
+written); a reading adds sentences only. The written one way and apart sentences are no errata: the
+erratum form that drops a written no-confusion sentence meeting a convention law is ruled at a
+symbol carrying unit{}() by its exact form and never extended by analogy (kk:t100-ctor-unit
+[ruling.kore]; kk:t401-inj-ctor-distinct [ruling.kore] (7)), and c carries no unit{}(), so they stay
+in the theory. Only at-least parts are used, so both readings of
+kk:t400-ctor-functional keep the no model. The end is nomodel {t406}, as at
+c4984-wholeinja2-rhs-apart-p-idem-ticket, where the convention's law likewise meets written
+sentences.
+What krust answers: the convention-law-unread ticket in both modes (never the final b, which the run
+gives without the whole-text step).
+'''
+
+[[end]]
+nomodel = ["kk:t406-ctor-algebraic-attribute"]

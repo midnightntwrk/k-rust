@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5007-krustport-written-comm-at-ctor-noconf-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5007-krustport-written-comm-at-ctor-noconf-nomodel.kore): one sort
+#   S; constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S with
+#   constructor{}() and functional{}(), no comm{}() (:6); one-value sentences of a, b and every c-term
+#   (:7, :8, :10); c's commutativity written as an axiom tagged comm{}(), c(X, Y) = c(Y, X) (:9); c
+#   written one way (:11); a and b written apart (:12); a => b (:13). The start is a. This is krust's
+#   a_written_law_at_a_constructor_answers_its_ticket, its case without the attribute and with the
+#   no-model facts (crates/k-rust/tests/whole_text.rs: convention_inputs("constructor{}(),
+#   functional{}()", WRITTEN_COMM + COMM_NO_MODEL_FACTS)).
+#   The theory has no model, from the written sentences alone. a has an element u and b an element v
+#   (:7, :8, at-least parts), different by :12. c(u, v) has an element w (:10, at-least part); by :9 w is
+#   in c(v, u); by :11 w is in c(u and v, v and u), c applied to the empty set, which is empty
+#   (introduction-to-matching-logic.tex:704-713). Written value facts that demand a subset no subset is:
+#   kk:t836-written-facts-no-denotation's construct. Every sentence used is written and holds at every
+#   valuation (k-rust-a8's ruling 3 of 2026-12-03); kk:t396-ctor-attribute-alone's readings at c (the
+#   written law heads an equation with c) can only add or withhold what the text already writes; only
+#   at-least parts are used, so both readings of kk:t400-ctor-functional keep it. The end is nomodel
+#   {t836}.
+#   What krust answers: the constructor-law-unread ticket in both modes; without the whole-text step its
+#   default run answers the final b, a value no model supports.
+
+[inputs]
+DEF = { "$file" = "c5007-krustport-written-comm-at-ctor-noconf-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5007-KRUSTPORT-WRITTEN-COMM-AT-CTOR-NOCONF-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

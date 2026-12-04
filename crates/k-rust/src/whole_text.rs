@@ -3148,11 +3148,16 @@ fn no_junk_false(
 /// a sort injection among them, any of which might rest on a reading. So the answer is `nomodel`
 /// in both modes, and it records nothing.
 ///
-/// Narrowed to what is written. An equality under a premise is not read here, nor one reached
-/// through a chain of equation axioms (kk:t836 (6f): `capGas(inj(z))` is `capN(z)` by the
-/// overload axiom and `inf` by `capN`'s equation, beside the no-confusion of `capGas` and `inf`).
-/// Neither is an apartness that an entry's convention settles rather than a written sentence, nor
-/// a value that rests on `functional{}()` alone (kk:t397-functional-attribute-alone).
+/// The `s` side may also be reached through `s`'s equation axiom ([`equation_value_apart`]), in
+/// place of `s`'s one-value sentence and its no-confusion with `g`: kk:t836 (6f)'s chain,
+/// `capGas(inj(z))` is `capN(z)` by the overload axiom and `inf` by `capN`'s equation, beside the
+/// no-confusion of `capGas` and `inf` and `inf`'s one-value sentence. There the valuation is one
+/// at which the equation applies, and `s(V1, .., Vk)` is the equation's right side, one element.
+///
+/// Narrowed to what is written. An equality under a premise is not read here, nor a chain of more
+/// than one equation axiom. Neither is an apartness that an entry's convention settles rather than
+/// a written sentence, nor a value that rests on `functional{}()` alone
+/// (kk:t397-functional-attribute-alone).
 fn written_equality_sentences(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
@@ -3185,7 +3190,7 @@ fn written_equality_sentences(
                 (left.as_ref(), right.as_ref()),
                 (right.as_ref(), left.as_ref()),
             ];
-            let Some((general, valued)) = sides.into_iter().find_map(|(other, valued)| {
+            let Some((general, valued, through)) = sides.into_iter().find_map(|(other, valued)| {
                 let (
                     Pattern::Application {
                         symbol: general, ..
@@ -3198,19 +3203,38 @@ fn written_equality_sentences(
                 else {
                     return None;
                 };
-                (general.name != valued.name
-                    && general.sort_parameters.is_empty()
-                    && valued.sort_parameters.is_empty()
-                    && distinct_variables(arguments, &mut BTreeSet::new())
+                if general.name == valued.name
+                    || !general.sort_parameters.is_empty()
+                    || !valued.sort_parameters.is_empty()
+                    || !distinct_variables(arguments, &mut BTreeSet::new())
+                {
+                    return None;
+                }
+                let (general, valued) = (general.name.as_str(), valued.name.as_str());
+                if theory.iter().any(|axiom| written_existence(axiom, valued))
                     && theory
                         .iter()
-                        .any(|axiom| written_existence(axiom, &valued.name))
-                    && theory
-                        .iter()
-                        .any(|axiom| apart_everywhere(axiom, &general.name, &valued.name)))
-                .then_some((general.name.as_str(), valued.name.as_str()))
+                        .any(|axiom| apart_everywhere(axiom, general, valued))
+                {
+                    return Some((general, valued, None));
+                }
+                equation_value_apart(errata_declarations, modules, &theory, valued, general)
+                    .map(|through| (general, valued, Some(through)))
             }) else {
                 continue;
+            };
+            let reason = match through {
+                None => format!(
+                    "at every valuation, where {valued}'s written one-value sentence gives its \
+                     side an element and the written no-confusion of {general} and {valued} at \
+                     every argument makes the other side share none with it"
+                ),
+                Some(through) => format!(
+                    "at a valuation where {valued}'s one equation axiom applies and makes its side \
+                     an application of {through}, given one element by written one-value \
+                     sentences, and the written no-confusion of {general} and {through} at every \
+                     argument makes the other side share none with it"
+                ),
             };
             found.push((
                 UndecidedSentence {
@@ -3221,18 +3245,175 @@ fn written_equality_sentences(
                         module.name
                     ),
                 },
-                Some((
-                    WRITTEN_FACTS_ENTRY,
-                    format!(
-                        "at every valuation, where {valued}'s written one-value sentence gives \
-                         its side an element and the written no-confusion of {general} and \
-                         {valued} at every argument makes the other side share none with it"
-                    ),
-                )),
+                Some((WRITTEN_FACTS_ENTRY, reason)),
             ));
         }
     }
     found
+}
+
+/// The head `t` of the right side of `symbol`'s one equation axiom, where that axiom applies at
+/// some valuation, its right side is one element there, and the no-confusion of `general` and `t`
+/// is written at every argument ([`written_equality_sentences`]'s chain).
+///
+/// The equation is the theory's only axiom `\implies(P, \equals(symbol(X1, .., Xk), R))`, with:
+/// - no `priority`, `owise`, `simplification`, `concrete` or `symbolic` attribute, so that no
+///   restriction of equation axioms by their numbers (kk:t12-eq-priority-owise) narrows it, and
+///   it is a sentence of the theory rather than a claim (kk:t217-simp-ens);
+/// - the `Xi` pairwise distinct element variables;
+/// - `P` a conjunction (`\and`, nested) of `\top` and of memberships `\in(Xi, Pi)`, one at most
+///   for each `Xi`, each `Pi` free of the `Xi` and one element at every valuation of its own
+///   variables ([`written_one_element`]): the arguments' memberships kompile writes, with no
+///   requires and no ensures;
+/// - `R` the right side, alone or as `\and(R, \top)`, an application of `t` that is one element
+///   at every valuation ([`written_one_element`]).
+///
+/// At a valuation of `P`'s other variables (every carrier is non-empty), each `Pi` is one
+/// element, and taking each `Xi` with a membership to be that element makes `P` the whole
+/// carrier. The implication holds at every valuation, so there `symbol(X1, .., Xk)` is `R`'s set,
+/// one element. That valuation is the one the overload axiom's `Vi` take: they are pairwise
+/// distinct variables, so it is one of its valuations.
+fn equation_value_apart<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    theory: &[&Pattern],
+    symbol: &str,
+    general: &str,
+) -> Option<&'m str> {
+    let mut equations = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| errata::matching_in(errata_declarations, sentence).is_none())
+        .filter_map(|sentence| {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            let Pattern::Implies { left, right, .. } = pattern.as_ref() else {
+                return None;
+            };
+            let Pattern::Equals {
+                left: applied,
+                right: value,
+                ..
+            } = right.as_ref()
+            else {
+                return None;
+            };
+            let Pattern::Application {
+                symbol: head,
+                arguments,
+            } = applied.as_ref()
+            else {
+                return None;
+            };
+            (head.name == symbol).then_some((
+                attributes,
+                left.as_ref(),
+                head,
+                arguments,
+                value.as_ref(),
+            ))
+        });
+    let (attributes, premise, head, arguments, value) = equations.next()?;
+    if equations.next().is_some()
+        || [
+            "priority",
+            "owise",
+            "simplification",
+            "concrete",
+            "symbolic",
+        ]
+        .iter()
+        .any(|key| has_attribute(attributes, key))
+        || !head.sort_parameters.is_empty()
+    {
+        return None;
+    }
+    let mut bound = BTreeSet::new();
+    if !distinct_variables(arguments, &mut bound) {
+        return None;
+    }
+    let mut conjuncts = vec![premise];
+    let mut members = BTreeSet::new();
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::Top { .. } => {}
+            Pattern::And {
+                arguments: inner, ..
+            } => conjuncts.extend(inner),
+            Pattern::In { left, right, .. } => {
+                let Pattern::Variable(member) = left.as_ref() else {
+                    return None;
+                };
+                if !bound.contains(member)
+                    || !members.insert(member)
+                    || mentions(right, &bound)
+                    || !written_one_element(theory, right)
+                {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+    }
+    let value = match value {
+        Pattern::And {
+            arguments: parts, ..
+        } => match parts.as_slice() {
+            [value, Pattern::Top { .. }] => value,
+            _ => return None,
+        },
+        value => value,
+    };
+    let Pattern::Application {
+        symbol: through, ..
+    } = value
+    else {
+        return None;
+    };
+    (written_one_element(theory, value)
+        && theory
+            .iter()
+            .any(|axiom| apart_everywhere(axiom, general, &through.name)))
+    .then_some(through.name.as_str())
+}
+
+/// Whether `pattern` is one element at every valuation by written sentences alone: an element
+/// variable, or an application of a symbol without sort parameters whose one-value sentence is
+/// written ([`written_existence`]) to such patterns. A symbol's interpretation is extended to sets
+/// pointwise, so at one-element arguments its one-value sentence leaves it one element.
+fn written_one_element(theory: &[&Pattern], pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variable.kind == VariableKind::Element,
+        Pattern::Application { symbol, arguments } => {
+            symbol.sort_parameters.is_empty()
+                && theory
+                    .iter()
+                    .any(|axiom| written_existence(axiom, &symbol.name))
+                && arguments
+                    .iter()
+                    .all(|argument| written_one_element(theory, argument))
+        }
+        _ => false,
+    }
+}
+
+/// Whether `pattern` holds an occurrence of one of `variables`, at any depth.
+fn mentions(pattern: &Pattern, variables: &BTreeSet<&Variable>) -> bool {
+    match pattern {
+        Pattern::Variable(variable) => variables.contains(variable),
+        Pattern::Application { arguments, .. } => arguments
+            .iter()
+            .any(|argument| mentions(argument, variables)),
+        // Only an element variable or an application reaches here ([`written_one_element`] is
+        // asked after); any other form counts as mentioning, so it is never taken.
+        _ => true,
+    }
 }
 
 /// The element variables `arguments` are, where each is one, pairwise distinct among themselves
