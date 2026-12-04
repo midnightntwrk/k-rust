@@ -911,16 +911,31 @@ fn a_map_idempotency_sentence_answers_no_model() {
     );
 }
 
+/// The set a no-junk sentence decided false names where the written sentences give the symbol's
+/// element: kk:t836-written-facts-no-denotation alone (its (3): the written facts demand, at one
+/// application, a subset no subset is; KCore's ruling of 2026-12-04). Pinned here rather than
+/// read from the controls' end.toml, which still name kk:t192-sort-no-constructor (an entry that
+/// rules one text and states no no model) until KRS moves them.
+fn no_junk_no_model() -> BTreeSet<String> {
+    BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()])
+}
+
 /// A no-junk sentence of two generators beside a third constant whose existence sentence is
 /// written and which is written apart from both: its element is a generator's and no
-/// generator's, so the text has no model (kk:t192-sort-no-constructor), in both modes.
+/// generator's, so the text has no model (kk:t836-written-facts-no-denotation (3)), in both
+/// modes.
 #[test]
 fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model() {
     for name in [
         "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
         "c3982-condnfgaps-ng-nojunk-three-apart-nomodel",
     ] {
-        control_answers_no_model(name, UndecidedForm::NoJunkApart);
+        answers_no_model(
+            name,
+            &control(name),
+            UndecidedForm::NoJunkApart,
+            &no_junk_no_model(),
+        );
     }
 }
 
@@ -928,7 +943,8 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
 /// kk:t400-ctor-functional's reader's test selects it, and each of that entry's readings states
 /// that c has an element (the at-least part both share): that element is a generator's by the
 /// no-junk sentence and no generator's by the apart sentences, so the sentence is decided false
-/// and the answer names t400 beside t192 in both modes (KCore's ruling of 2026-12-04; WNM-7). Until
+/// and the answer names t400 beside t836 in both modes (KCore's rulings of 2026-12-04; WNM-7,
+/// WNM-8). Until
 /// WNM-7 the sentence was found and not decided and the run refused with the count's ticket, on
 /// the premise that nothing states c's element, which t400's shared part does.
 ///
@@ -952,7 +968,7 @@ fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_i
         &edited(name, without_existence),
         UndecidedForm::NoJunkApart,
         &BTreeSet::from([
-            "kk:t192-sort-no-constructor".to_owned(),
+            "kk:t836-written-facts-no-denotation".to_owned(),
             "kk:t400-ctor-functional".to_owned(),
         ]),
     );
@@ -1690,7 +1706,7 @@ fn an_overload_axiom_beside_written_injectivity_at_different_values_keeps_the_ru
 
 /// The control's inputs with c3573's sentences at its sort `D` added to its module: three
 /// constants of `D`, each denoting one element, pairwise apart, beside a no-junk sentence of two
-/// of them. That sentence is decided false (kk:t192-sort-no-constructor, c3573's end), and `D`
+/// of them. That sentence is decided false (kk:t836-written-facts-no-denotation (3)), and `D`
 /// shares no symbol with the control's own sorts.
 fn with_three_apart_at_d(name: &str) -> (String, String, String) {
     let added = parse_definition(
@@ -1740,7 +1756,7 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 #[test]
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
-    let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
+    let decided = no_junk_no_model();
     let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
     answers_unit_law_no_model(
         "c106-kerr-t100-b-swapped",
@@ -1857,7 +1873,7 @@ fn a_unit_law_meeting_names_t400_where_it_uses_an_element_only_t400_gives() {
 #[test]
 fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
     let inputs = with_three_apart_at_d("c99-kerr-t100-unit-unruled");
-    let decided = end_no_model("c3573-condnfnarrow2-nojunk-three-apart-nomodel");
+    let decided = no_junk_no_model();
     let (definition, start, module) = &inputs;
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);

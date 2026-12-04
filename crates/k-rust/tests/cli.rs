@@ -34302,7 +34302,7 @@ fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
 }
 
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
-/// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
+/// (kk:t340-hook-eq-values, kk:t836-written-facts-no-denotation), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or
 /// search, answers no model, naming the sentence and its entry, whatever the run applies. One
 /// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
@@ -34328,7 +34328,7 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
             ),
             (
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
-                "kk:t192-sort-no-constructor",
+                "kk:t836-written-facts-no-denotation",
                 "(nojunk-apart), false ",
             ),
             (
@@ -34366,7 +34366,7 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
 /// record of the same text lists none. c641's written overload equality beside the written
 /// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), c3573's
-/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor), and c4831's
+/// no-junk sentence beside symbols written apart (kk:t836-written-facts-no-denotation (3)), and c4831's
 /// owise tie at apart values no run applies (kk:t836's clause (a), kk:t210-eq-several-owise),
 /// whose run alone took the default of constructor-term-value-count. The cause:
 /// c4930's run, whose answer is its finals, reports the readings it took.

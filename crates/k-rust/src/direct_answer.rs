@@ -234,8 +234,9 @@ pub mod tickets {
     pub const COLLECTION_SENTENCE: &str = "KK-KRUST-L3-COLLECTION-SENTENCE";
     /// The text states a no-junk sentence beside a symbol of its sort that is no generator and
     /// that the text writes apart from every generator (`crate::whole_text`): whether the
-    /// generators supply the elements the text needs, and so whether it has a model
-    /// (kk:t192-sort-no-constructor), krust does not count. Proposed spelling, for k-rust-a8.
+    /// generators supply the elements the text needs, and so whether it has a model (where the
+    /// symbol has an element it has none, kk:t836-written-facts-no-denotation (3)), krust does
+    /// not count. Proposed spelling, for k-rust-a8.
     pub const NOJUNK_COUNT: &str = "KK-KRUST-L3-NOJUNK-COUNT";
     /// The text states a ceil axiom, `\ceil(l) = C` with no `simplification` attribute, that the
     /// claim check and the definedness walk do not read (`crate::whole_text`, the
