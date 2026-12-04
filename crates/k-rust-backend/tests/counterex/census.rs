@@ -112,6 +112,71 @@ pub(super) fn control_hooks() -> BTreeMap<String, (BTreeSet<String>, BTreeSet<St
     out
 }
 
+/// The curated hook set (lane A, step 2): the sorts of Bool, Int and String, and the hooks whose
+/// meaning an entry's hook rows state (t714, t33, t31, t730, t713; INT.add, sub, mul, the INT
+/// comparisons and BOOL.and, or, not as t405 (A) and cases/c05-hooks read domains.md).
+const CURATED: &[&str] = &[
+    "BOOL.Bool",
+    "INT.Int",
+    "STRING.String",
+    "BOOL.and",
+    "BOOL.or",
+    "BOOL.not",
+    "BOOL.xor",
+    "BOOL.implies",
+    "BOOL.eq",
+    "BOOL.ne",
+    "BOOL.andThen",
+    "BOOL.orElse",
+    "INT.add",
+    "INT.sub",
+    "INT.mul",
+    "INT.lt",
+    "INT.le",
+    "INT.gt",
+    "INT.ge",
+    "INT.eq",
+    "INT.ne",
+    "INT.tdiv",
+    "INT.tmod",
+    "INT.ediv",
+    "INT.emod",
+    "STRING.concat",
+    "STRING.eq",
+    "STRING.length",
+];
+const CURATED_CHR: &[&str] = &[
+    "BOOL.Bool",
+    "INT.Int",
+    "STRING.String",
+    "BOOL.and",
+    "BOOL.or",
+    "BOOL.not",
+    "BOOL.xor",
+    "BOOL.implies",
+    "BOOL.eq",
+    "BOOL.ne",
+    "BOOL.andThen",
+    "BOOL.orElse",
+    "INT.add",
+    "INT.sub",
+    "INT.mul",
+    "INT.lt",
+    "INT.le",
+    "INT.gt",
+    "INT.ge",
+    "INT.eq",
+    "INT.ne",
+    "INT.tdiv",
+    "INT.tmod",
+    "INT.ediv",
+    "INT.emod",
+    "STRING.concat",
+    "STRING.eq",
+    "STRING.length",
+    "STRING.chr",
+];
+
 #[test]
 #[ignore = "research harness: ENDCHECK hook census"]
 fn census() {
@@ -142,7 +207,10 @@ fn census() {
         v.into_iter().take(n).collect::<Vec<_>>()
     };
     println!("sort hooks (controls declaring): {:?}", top(&by_sort, 40));
-    println!("symbol hooks (controls declaring): {:?}", top(&by_symbol, 80));
+    println!(
+        "symbol hooks (controls declaring): {:?}",
+        top(&by_symbol, 80)
+    );
     // Controls a hook alone blocks: the hook is the only one the control needs.
     let mut alone: BTreeMap<&String, usize> = BTreeMap::new();
     for need in hooked.values() {
@@ -171,6 +239,21 @@ fn census() {
         let Some((n, _, h)) = best else { break };
         println!("greedy +{h}: unblocks {n} (+{})", n - base);
         chosen.insert(h);
+    }
+    // The ceiling of controls the curated table can unblock: those whose every hook is in it.
+    for (label, set) in [("curated", CURATED), ("curated + STRING.chr", CURATED_CHR)] {
+        let set: BTreeSet<String> = set.iter().map(|s| s.to_string()).collect();
+        let n = hooked.values().filter(|n| n.is_subset(&set)).count();
+        println!("{label}: {n} controls have every hook in the set");
+    }
+    // A text outside the controls directory (a control not on this branch), by path.
+    if let Ok(path) = std::env::var("CENSUS_TEXT") {
+        let source = std::fs::read_to_string(&path).expect("CENSUS_TEXT");
+        let definition = parse_definition(&source).expect("CENSUS_TEXT parses");
+        let module = definition.modules.last().expect("a module").name.clone();
+        let mut h = (BTreeSet::new(), BTreeSet::new());
+        hooks(&definition, &module, &mut BTreeSet::new(), &mut h);
+        println!("CENSUS_TEXT {path}: {h:?}");
     }
     for dir in [
         "c4111-chrrec-t802-chr-surrogate-written-one-value",
