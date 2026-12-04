@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel
+# (README.md, "Controls"; ACPROBE: c5160's text with a and b apart by their constructor{}() alone): the
+# module whose theory is read, the end, and the argument for it from the entries' rulings. Written by
+# hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5161-ACPROBE-COMM-CTOR-FUNCTION-EQ-ATTR-APART-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c5161-acprobe-comm-ctor-function-eq-attr-apart-nomodel.kore):
+c5160-acprobe-comm-ctor-function-eq-apart-nomodel's less its written apart sentence. One sort S;
+constants a and b with constructor{}() and functional{}() (:5, :6), written apart by no sentence;
+c : S, S -> S, K's _&_, with comm{}(), constructor{}() and functional{}() (:8); first : S -> S with
+function{}() alone (:10); one-value sentences of a, b and every c-term (:12-:14); the equation e,
+first(X0) = X where X0 is in c(X, Y), in kompile's form (:16). No commutativity axiom is written, and no
+rewrite axiom. The start is first(c(a, b)).
+What comm{}() states: kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s convention adds
+c(K1, K2) = c(K2, K1) as a sentence of the theory (ruled, no reading; c5160's argument).
+a and b are apart under every reading of kk:t396-ctor-attribute-alone, as in
+c5004-krustport-ctor-apart-written-comm-nomodel. Both carry constructor{}(); no sentence of the theory
+equates an a-term or a b-term with another term (the law equates c-terms; e equates first-terms, first
+no constructor, with a variable; the one-value sentences state no equation of a term with another
+pattern); neither is an argument of a symbol-overload{}() attribute. Its no confusion at a symbol
+whose terms no sentence equates holds under every reading ([ruling] reason (11); reason (4); each
+reading's statement: stated-laws-only "where no sentence stands against it", no-confusion and
+constructors-for-sort at every carrier, constructors-unless-equated where the symbol heads no
+equation, and neither a nor b heads one). So no element is both a's and b's, in every model of every
+reading.
+The theory then has no model, by c5160's argument with this apartness in place of its written one: a
+has an element u and b an element v (:12, :13), c(u, v) an element w (:14); the law puts w in c(v, u);
+e at (w, u, v) gives first(w) = {u} and at (w, v, u) first(w) = {v}; so u is in a and in b.
+Which entries the no model names. Without the law the text has a model (c5160's free magma, a and b
+apart); without the apartness it has one too (one element, every symbol denoting it, first the
+identity). So the no model rests on t406's law and on t396's statement, which holds under all four
+readings, so the end is not open on t396 (c5004's construct, with the law t406's rather than written:
+no clause of kk:t836-written-facts-no-denotation admits a convention's law, c5041's argument). Only
+at-least parts are used, so both readings of kk:t400-ctor-functional keep it; every other point can
+only add sentences. The end is nomodel {t396, t406}.
+'''
+
+[[end]]
+nomodel = ["kk:t396-ctor-attribute-alone", "kk:t406-ctor-algebraic-attribute"]

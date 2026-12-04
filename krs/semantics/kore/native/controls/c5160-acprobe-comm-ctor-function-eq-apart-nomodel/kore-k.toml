@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5160-acprobe-comm-ctor-function-eq-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5160-acprobe-comm-ctor-function-eq-apart-nomodel.kore): one sort S;
+#   constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S, K's _&_, with
+#   comm{}(), constructor{}() and functional{}() (:7); first : S -> S with function{}() alone (:9);
+#   one-value sentences of a, b and every c-term (:11-:13); a and b written apart (:15); the equation e,
+#   first(X0) = X where X0 is in c(X, Y), X, Y and X0 element variables, in kompile's form (:17). No
+#   commutativity axiom is written, and no rewrite axiom. The start is first(c(a, b)).
+#   What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+#   attribute alone, at a declaration c : S, S -> S, adds c(K1, K2) = c(K2, K1) as a sentence of the
+#   theory, whatever axioms the text writes. It is ruled, not a reading: READINGS.toml has no t406
+#   hypothesis, and DEFAULTS.toml names the law only as the label KORE-NATIVE.t406-conv-law-equated of the
+#   rows kk:t396-ctor-attribute-alone#constructors-unless-equated and
+#   kk:t493-injective-attribute-alone#injectivity-unless-equated (what the law withholds of c, which this
+#   end does not use).
+#   The theory has no model. a has an element u and b an element v (:11, :12, at-least parts), u not v
+#   (:15). c(u, v) has an element w (:13, at-least part). The law at the elements u and v gives
+#   c(u, v) = c(v, u), so w is in c(v, u). e holds at every valuation: at X0 = w, X = u, Y = v its premise
+#   w in c(u, v) holds, so first(w) = {u}; at X0 = w, X = v, Y = u its premise w in c(v, u) holds, so
+#   first(w) = {v}. So {u} = {v}, and u is in a and in b, against :15.
+#   Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+#   written sentences alone have a model (the free magma over {u, v}, c pairing, first its left projection
+#   at a pair: :11-:17 hold, c(u, v) and c(v, u) different elements). t406's convention law is an
+#   ingredient no named clause admits, and with the rest of the text it suffices, so the end names t406
+#   alone, as c5041-convlaw3-comm-written-eqs-apart-nomodel's does at two written equations. The
+#   apartness is written, so no reading of kk:t396-ctor-attribute-alone is used (a reading only adds
+#   sentences: under constructors-for-sort c's one way gives the same no model a second way, through the
+#   law alone). Only at-least parts of the one-value sentences are used, so both readings of
+#   kk:t400-ctor-functional keep it; the other points reaching the text only add sentences. The end is
+#   nomodel {t406}.
+#   What this probes. e's left side applies c, the comm{}() symbol, under first: matching first(c(a, b))
+#   against first(c(X, Y)) at X = a, Y = b alone gives the value {a}, a value no model supports. The law
+#   joins c(a, b) with c(b, a), the other instance of e's left side, whose right side is b.
+
+[inputs]
+DEF = { "$file" = "c5160-acprobe-comm-ctor-function-eq-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5160-ACPROBE-COMM-CTOR-FUNCTION-EQ-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]

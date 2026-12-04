@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c5162-acprobe-comm-ctor-set-two-items-size-no-value
+# (README.md, "Controls"; ACPROBE: a Set literal of two items that a comm{}() constructor's law makes
+# one): the module whose theory is read, the ends, and the argument for them from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5162-ACPROBE-COMM-CTOR-SET-TWO-ITEMS-SIZE-NO-VALUE"
+argument = '''
+The text (a bare :N is a line of c5162-acprobe-comm-ctor-set-two-items-size-no-value.kore): sorts S and
+KItem; N with INT.Int's sort hook and T with SET.Set's, its element el at (SortKItem{}) (:6, :7), so
+cat, el, nil and sz (SET.concat, SET.element, SET.unit, SET.size; :17-:20), each function and total as
+K's text declares it, pass kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
+c4863-kundech-set-in-size; r : N -> S a constructor, one element at every argument and one way
+(:9, :22, :23), S's no-junk sentence (:30); constants a and b of KItem with constructor{}() and
+functional{}() (:12, :13); c : KItem, KItem -> KItem, K's _&_, with comm{}(), constructor{}() and
+functional{}() (:14); one-value sentences of a, b and every c-term (:24-:26). No commutativity axiom
+is written, and no rewrite axiom. The start is r(sz(cat(el(c(a, b)), el(c(b, a))))), K's
+size(SetItem(a & b) SetItem(b & a)) under r.
+What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+attribute alone, at c : S, S -> S, adds c(K1, K2) = c(K2, K1) as a sentence of the theory, whatever
+axioms the text writes (ruled, no reading; READINGS.toml has no t406 hypothesis).
+The start's value, in every model where the law holds. a and b are one element each (:24, :25), so
+c(a, b) and c(b, a) are c at elements, one element each (:26), and the law at those elements makes them
+one set: one item x. el(c(a, b)) and el(c(b, a)) are then both the set whose one item is x
+(kk:t34-collection-values (2)). Two sets with an item in common have no concatenation:
+kk:t35-set-concat-overlap [ruling] (settled), "the sets are nilpotent: where S and T have an element in
+common, S T has no value", its point SetItem(1) SetItem(1) no value, and the idem reading S S = S
+rejected by its reasons (3)-(5). So cat(...) denotes nothing, and sz and r of it denote nothing
+(application is extended pointwise, introduction-to-matching-logic.tex:728-730). The start denotes no
+state, so no state is reachable from one it denotes, and the finals are none (../SCHEMA.md 2.3, the
+finals row, [] for none). It is not the size 1 of an idempotent concatenation, nor the size 2 of two
+items apart: no model of the law has c(a, b) and c(b, a) apart.
+The default end. Under kk:t396-ctor-attribute-alone's decided default constructors-unless-equated
+(DEFAULTS.toml row kk:t396-ctor-attribute-alone#constructors-unless-equated, whose labels include
+KORE-NATIVE.t406-conv-law-equated) c heads the law, an equation, so the attribute states neither of c's
+facts; a, b and r head none, so they keep theirs. The theory has a model: KItem {u, v, w} with a, b, c
+denoting u, v and w at every argument, T the finite sets of KItem, the hooks' values, S r's values.
+In each model the start denotes nothing, so the end is finals [].
+The strict end. Under stated-laws-only the law's sides are two c-terms (equatedPair(c, c)): it
+withholds c's one way only, the theory keeps the model above, and the end is finals []. Under
+constructors-for-sort and no-confusion c is one way whatever sentences stand: c(a, b) = c(b, a), both
+sides one element, so by c's one way a meets b, which their apart fact (constructors heading no
+equation) denies, and the theory has no model. The readings give two ends, so the strict end is open
+on t396, as at c4996-convlaw-comm-ctor-apart-undecided. Every symbol carries functional{}() beside its
+written one-value sentence, so neither kk:t397-functional-attribute-alone nor kk:t400-ctor-functional
+alone moves the end.
+What this probes. A run that reads c(a, b) and c(b, a) as two items apart answers r(2), a value no
+model of the law supports; one that reads SET.concat as idempotent answers r(1), against t35.
+'''
+
+[[end]]
+open = "kk:t396-ctor-attribute-alone"
+
+[default_end]
+finals = []
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
