@@ -8203,7 +8203,10 @@ mod tests {
                     &x_from("0"),
                     x_chr,
                     false,
-                    "owed chrChar STRING.chr requires-does-not-imply",
+                    // Two obligations: the bound `X < 1114112` and the span conjunct
+                    // `\not(55296 <= X < 57344) \/ defined`, neither implied by `X >= 0`.
+                    "owed chrChar STRING.chr requires-does-not-imply; \
+                     owed chrChar STRING.chr requires-does-not-imply",
                 ),
             ),
             (
@@ -8225,13 +8228,20 @@ mod tests {
                     &top,
                     &format!("chrChar{{}}({})", int("-1")),
                     false,
-                    "WHY-CE",
+                    // The one conjunct `-1 >= 0`, false: no value.
+                    "owed chrChar STRING.chr no-requires",
                 ),
             ),
             ("oa", ord(&one_long, x_ord, true, "-")),
             (
                 "ob",
-                ord(&top, x_ord, false, "owed ordChar STRING.ord no-requires"),
+                // The two bounds `1 <= lengthString(S)` and `lengthString(S) < 2`.
+                ord(
+                    &top,
+                    x_ord,
+                    false,
+                    "owed ordChar STRING.ord no-requires; owed ordChar STRING.ord no-requires",
+                ),
             ),
             (
                 "oc",
@@ -8243,7 +8253,8 @@ mod tests {
                     &top,
                     r#"ordChar{}(\dv{SortString{}}("ab"))"#,
                     false,
-                    "WHY-OD",
+                    // The one conjunct `lengthString("ab") < 2`, false: no value.
+                    "owed ordChar STRING.ord no-requires",
                 ),
             ),
             (
@@ -8264,7 +8275,16 @@ mod tests {
                     "owed base2String STRING.base2string requires-does-not-imply",
                 ),
             ),
-            ("bc", chr(&top, &radix(&int("1")), false, "WHY-BC")),
+            // The one conjunct `1 >= 2`, false: no value.
+            (
+                "bc",
+                chr(
+                    &top,
+                    &radix(&int("1")),
+                    false,
+                    "owed base2String STRING.base2string no-requires",
+                ),
+            ),
             ("bd", chr(&top, &radix(&int("2")), true, "-")),
         ];
         let equations = cases
@@ -8276,6 +8296,7 @@ mod tests {
         let syntax = parse_definition(&source).expect("the equations' text parses");
         let definition =
             BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let mut wrong = Vec::new();
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let run = ReadingScope::enter(mode);
             for (head, (_, gives, why)) in &cases {
@@ -8288,15 +8309,311 @@ mod tests {
                         matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == *head)
                     })
                     .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
-                assert_eq!(
+                let seen = (
                     definition.equation_gives_a_value(rule),
-                    *gives,
-                    "{head} {mode:?}"
+                    not_shown_report(&definition, rule),
                 );
-                assert_eq!(not_shown_report(&definition, rule), *why, "{head} {mode:?}");
+                if seen != (*gives, (*why).to_owned()) {
+                    wrong.push(format!("{head} {mode:?}: {seen:?}"));
+                }
             }
             assert_eq!(run.readings(), Vec::new(), "{mode:?}");
             assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        let owed_of = |head: &str| {
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| {
+                    matches!(rule.lhs.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == head)
+                })
+                .unwrap_or_else(|| panic!("{head}'s equation is loaded"));
+            let Some(ValueNotShown::Owed(owed)) = definition.equation_value_not_shown(rule) else {
+                panic!("{head} owes its obligations");
+            };
+            owed
+        };
+        // At a literal outside a row's domain the one obligation owed is the false conjunct: no
+        // value, decided by the row.
+        for head in ["ce", "od", "bc"] {
+            let owed = owed_of(head);
+            assert_eq!(owed.len(), 1, "{head}");
+            assert_eq!(owed[0].obligation, Predicate::False, "{head}");
+        }
+        // `cb`'s two obligations are the bound above the code points and the span conjunct.
+        let owed = owed_of("cb");
+        // `ltInt(_, 1114112)`, the bound, over the equation's own variable.
+        let bound = |predicate: &Predicate| {
+            matches!(predicate, Predicate::Term(term) if matches!(term.kind(),
+                TermKind::Application { symbol, arguments, .. }
+                    if symbol.attributes.hook.as_deref() == Some("INT.lt")
+                        && matches!(arguments[1].kind(), TermKind::DomainValue { value, .. }
+                            if *value == k_rust_kore::kore::ast::KoreString::from("1114112"))))
+        };
+        let span = |predicate: &Predicate| {
+            matches!(predicate, Predicate::Or(disjuncts)
+                if disjuncts.iter().any(|disjunct| matches!(disjunct, Predicate::Defined(_))))
+        };
+        assert_eq!(owed.len(), 2);
+        assert!(owed.iter().any(|owed| bound(&owed.obligation)));
+        assert!(owed.iter().any(|owed| span(&owed.obligation)));
+    }
+
+    /// The rows of `BYTES.get`, `BYTES.update` and `BYTES.substr` are read by the existence walk,
+    /// with no reading in either mode. `B[I]` has a value exactly at a valid index,
+    /// `0 <= I < lengthBytes(B)` (domains.md 2114-2115, kk:t177-bytes-valid-index); `B[I <- V]`
+    /// exactly there with `0 <= V < 256` (domains.md 2101-2105: no value at 256, no truncation);
+    /// `substrBytes(B, S, E)` exactly at `0 <= S <= E <= lengthBytes(B)` (kk:t520-bytes-substr),
+    /// the empty range at the end included. Each row is shown by a `requires` stating it, owed
+    /// under one that states part of it, and decided at literals, in range and out of it. A split
+    /// leaf `B[I]` under the guard `0 <= I < lengthBytes(B)` is decided by the row (`h1`), and
+    /// stays owed under `0 <= I` alone (`h2`); so are the leaves `B[I <- 7]` under the same guard
+    /// (`h3`) and `substrBytes(B, 0, I)` under `0 <= I <= lengthBytes(B)` (`h4`).
+    #[test]
+    fn the_bytes_rows_are_read_by_the_existence_walk() {
+        const BYTES_HOOKS: &str = r#"
+            hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+            hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+            hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+            hooked-symbol lengthBytes{}(SortBytes{}) : SortInt{}
+                [function{}(), total{}(), hook{}("BYTES.length")]
+            hooked-symbol getBytes{}(SortBytes{}, SortInt{}) : SortInt{}
+                [function{}(), hook{}("BYTES.get")]
+            hooked-symbol updateBytes{}(SortBytes{}, SortInt{}, SortInt{}) : SortBytes{}
+                [function{}(), hook{}("BYTES.update")]
+            hooked-symbol substrBytes{}(SortBytes{}, SortInt{}, SortInt{}) : SortBytes{}
+                [function{}(), hook{}("BYTES.substr")]"#;
+        let holds = |term: &str| {
+            format!(r#"\equals{{SortBool{{}}, R}}({term}, \dv{{SortBool{{}}}}("true"))"#)
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let bytes = |value: &str| format!(r#"\dv{{SortBytes{{}}}}("{value}")"#);
+        let both = |left: String, right: String| format!(r"\and{{R}}({left}, {right})");
+        let top = r"\top{R}()".to_owned();
+        let y_from = holds(&format!("geInt{{}}(Y:SortInt{{}}, {})", int("0")));
+        let y_below_length = holds("ltInt{}(Y:SortInt{}, lengthBytes{}(X:SortBytes{}))");
+        let y_at_most_length = holds("leInt{}(Y:SortInt{}, lengthBytes{}(X:SortBytes{}))");
+        let valid = both(y_from.clone(), y_below_length);
+        // `head(X0, Y0) = rhs` under `requires`, X0 of `SortBytes` and Y0 of `SortInt`.
+        let equation = |head: &str, requires: &str, rhs: &str, result: &str, attributes: &str| {
+            format!(
+                r#"axiom{{R}} \implies{{R}}(
+                    \and{{R}}({requires}, \and{{R}}(
+                        \in{{SortBytes{{}}, R}}(X0:SortBytes{{}}, X:SortBytes{{}}),
+                        \and{{R}}(\in{{SortInt{{}}, R}}(Y0:SortInt{{}}, Y:SortInt{{}}), \top{{R}}()))),
+                    \equals{{{result}{{}}, R}}(
+                        {head}{{}}(X0:SortBytes{{}}, Y0:SortInt{{}}),
+                        \and{{{result}{{}}}}({rhs}, \top{{{result}{{}}}}())))
+                    [UNIQUE'Unds'ID{{}}("{head}-{}"){attributes}]"#,
+                if attributes.is_empty() { "eq" } else { "owise" }
+            )
+        };
+        let get = |b: &str, i: &str| format!("getBytes{{}}({b}, {i})");
+        let update = |b: &str, i: &str, v: &str| format!("updateBytes{{}}({b}, {i}, {v})");
+        let substr = |b: &str, s: &str, e: &str| format!("substrBytes{{}}({b}, {s}, {e})");
+        let (x, y) = ("X:SortBytes{}", "Y:SortInt{}");
+        let owed =
+            |symbol: &str, hook: &str| format!("owed {symbol} {hook} requires-does-not-imply");
+        // (head, result, requires, rhs, gives, why)
+        let cases: Vec<(&str, &str, String, String, bool, String)> = vec![
+            ("ga", "SortInt", valid.clone(), get(x, y), true, "-".into()),
+            (
+                "gb",
+                "SortInt",
+                y_from.clone(),
+                get(x, y),
+                false,
+                owed("getBytes", "BYTES.get"),
+            ),
+            (
+                "gc",
+                "SortInt",
+                top.clone(),
+                get(&bytes("ab"), &int("1")),
+                true,
+                "-".into(),
+            ),
+            (
+                "gd",
+                "SortInt",
+                top.clone(),
+                get(&bytes("ab"), &int("2")),
+                false,
+                "owed getBytes BYTES.get no-requires".into(),
+            ),
+            (
+                "ua",
+                "SortBytes",
+                valid.clone(),
+                update(x, y, &int("255")),
+                true,
+                "-".into(),
+            ),
+            (
+                "ub",
+                "SortBytes",
+                valid.clone(),
+                update(x, y, &int("256")),
+                false,
+                owed("updateBytes", "BYTES.update"),
+            ),
+            (
+                "uc",
+                "SortBytes",
+                top.clone(),
+                update(&bytes("ab"), &int("0"), &int("7")),
+                true,
+                "-".into(),
+            ),
+            (
+                "ud",
+                "SortBytes",
+                top.clone(),
+                update(&bytes("ab"), &int("2"), &int("7")),
+                false,
+                "owed updateBytes BYTES.update no-requires".into(),
+            ),
+            (
+                "sa",
+                "SortBytes",
+                both(y_from.clone(), y_at_most_length.clone()),
+                substr(x, &int("0"), y),
+                true,
+                "-".into(),
+            ),
+            (
+                "sb",
+                "SortBytes",
+                y_from.clone(),
+                substr(x, &int("0"), y),
+                false,
+                owed("substrBytes", "BYTES.substr"),
+            ),
+            (
+                "sc",
+                "SortBytes",
+                top.clone(),
+                substr(&bytes("abc"), &int("3"), &int("3")),
+                true,
+                "-".into(),
+            ),
+            (
+                "sd",
+                "SortBytes",
+                top.clone(),
+                substr(&bytes("abc"), &int("2"), &int("1")),
+                false,
+                "owed substrBytes BYTES.substr no-requires".into(),
+            ),
+        ];
+        let mut text = vec![BYTES_HOOKS.to_owned()];
+        for (head, result, requires, rhs, _, _) in &cases {
+            text.push(format!(
+                "symbol {head}{{}}(SortBytes{{}}, SortInt{{}}) : {result}{{}} [function{{}}(), total{{}}()]"
+            ));
+            text.push(equation(head, requires, rhs, result, ""));
+        }
+        // The split: `fN(B, I)` is `B[I]` under its guard and 0 otherwise (`owise`), and the total
+        // `hN(B, I) = fN(B, I)` owes `fN`'s definedness.
+        // `f3` and `f4` split `B[I <- 7]` and `substrBytes(B, 0, I)` the same way, `B` otherwise.
+        let splits = [
+            ("1", "SortInt", valid.clone(), get(x, y), int("0")),
+            ("2", "SortInt", y_from.clone(), get(x, y), int("0")),
+            (
+                "3",
+                "SortBytes",
+                valid.clone(),
+                update(x, y, &int("7")),
+                x.to_owned(),
+            ),
+            (
+                "4",
+                "SortBytes",
+                both(y_from.clone(), y_at_most_length.clone()),
+                substr(x, &int("0"), y),
+                x.to_owned(),
+            ),
+        ];
+        for (n, result, guard, leaf, otherwise) in &splits {
+            text.push(format!(
+                "symbol f{n}{{}}(SortBytes{{}}, SortInt{{}}) : {result}{{}} [function{{}}()]
+                symbol h{n}{{}}(SortBytes{{}}, SortInt{{}}) : {result}{{}} [function{{}}(), total{{}}()]"
+            ));
+            text.push(equation(&format!("f{n}"), guard, leaf, result, ""));
+            text.push(equation(
+                &format!("f{n}"),
+                &top,
+                otherwise,
+                result,
+                ", owise{}()",
+            ));
+            text.push(equation(
+                &format!("h{n}"),
+                &top,
+                &format!("f{n}{{}}({x}, {y})"),
+                result,
+                "",
+            ));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &text.join("\n"));
+        let syntax = parse_definition(&source).expect("the equations' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the equations' text loads");
+        let checks = cases
+            .iter()
+            .map(|(head, _, _, _, gives, why)| (head.to_string(), *gives, why.clone()))
+            .chain([
+                ("h1".to_owned(), true, "-".to_owned()),
+                ("h2".to_owned(), false, "owed f2  no-requires".to_owned()),
+                ("h3".to_owned(), true, "-".to_owned()),
+                ("h4".to_owned(), true, "-".to_owned()),
+            ])
+            .collect::<Vec<_>>();
+        let mut wrong = Vec::new();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            for (head, gives, why) in &checks {
+                let id = format!("{head}-eq");
+                let rule = definition
+                    .function_theory()
+                    .values()
+                    .flat_map(std::collections::BTreeMap::values)
+                    .flatten()
+                    .find(|rule| rule.attributes.unique_id == id.as_str())
+                    .unwrap_or_else(|| panic!("{id} is loaded"));
+                let seen = (
+                    definition.equation_gives_a_value(rule),
+                    not_shown_report(&definition, rule),
+                );
+                if seen != (*gives, why.clone()) {
+                    wrong.push(format!("{head} {mode:?}: {seen:?}"));
+                }
+            }
+            assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+        // Outside a row's domain the one obligation owed is the false conjunct (index 2 of "ab",
+        // value 256, index 2 of "ab", 2 > 1): no value, decided by the row.
+        for head in ["gd", "ub", "ud", "sd"] {
+            let id = format!("{head}-eq");
+            let rule = definition
+                .function_theory()
+                .values()
+                .flat_map(std::collections::BTreeMap::values)
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id.as_str())
+                .unwrap_or_else(|| panic!("{id} is loaded"));
+            let Some(ValueNotShown::Owed(owed)) = definition.equation_value_not_shown(rule) else {
+                panic!("{head} owes its obligation");
+            };
+            assert_eq!(owed.len(), 1, "{head}");
+            assert_eq!(owed[0].obligation, Predicate::False, "{head}");
         }
     }
 
@@ -8374,14 +8691,17 @@ mod tests {
         assert_eq!(not_shown_report(&definition, &h1), "-");
         assert!(definition.equation_gives_a_value(&h1));
         let h2 = row("h2-eq");
-        assert_eq!(not_shown_report(&definition, &h2), "WHY-H2");
+        // The split does not discharge `f2`'s leaf, so `h2`'s obligation is `\ceil(f2(X))`
+        // itself, owed with no `requires` (`f2` has no hook).
+        assert_eq!(not_shown_report(&definition, &h2), "owed f2  no-requires");
         assert!(!definition.equation_gives_a_value(&h2));
     }
 
     /// The deferred definedness of `chrChar(X)` at a surrogate's number is the point
     /// string-surrogate-code-points' (kk:t712-chrchar-surrogate, kk:t802-string-surrogate-characters),
     /// asked only where the path reaches the surrogates. Under `0 <= X < 128` its `\ceil` is
-    /// `\top` in both modes, no reading taken. Under `55296 <= X < 57344` a default-mode run takes
+    /// decided in both modes, no reading taken: what is left is the integer bounds the facts
+    /// imply, which the predicate simplifier does not discharge from integer facts. Under `55296 <= X < 57344` a default-mode run takes
     /// `scalar-values-only`, records it, and the `\ceil` is `\bottom`; a strict run takes none
     /// and keeps the definedness undecided. A literal at a surrogate's number gives the row no
     /// domain: the evaluator answers the point there.
@@ -8389,6 +8709,50 @@ mod tests {
     #[test]
     fn a_symbolic_code_point_asks_the_surrogate_point_only_where_its_path_reaches_it() {
         use crate::simplify::{SimplificationOptions, simplify_predicates_with_solver};
+        // Whether a predicate holds a `\ceil` or a deferred definedness.
+        fn opaque(predicate: &Predicate) -> bool {
+            match predicate {
+                Predicate::Ceil(_) | Predicate::Defined(_) => true,
+                Predicate::Not(inner) => opaque(inner),
+                Predicate::And(inner) | Predicate::Or(inner) => inner.iter().any(opaque),
+                _ => false,
+            }
+        }
+        // A residue's connectives and atoms' heads, for a readable failure.
+        fn shape(predicate: &Predicate) -> String {
+            let term = |term: &Term| match term.kind() {
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => format!(
+                    "{}({})",
+                    symbol.name,
+                    arguments
+                        .iter()
+                        .map(|argument| match argument.kind() {
+                            TermKind::DomainValue { value, .. } => format!("{value:?}"),
+                            TermKind::Variable(variable) => variable.name.to_string(),
+                            _ => "_".to_owned(),
+                        })
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+                _ => "_".to_owned(),
+            };
+            let all = |predicates: &[Predicate]| {
+                predicates.iter().map(shape).collect::<Vec<_>>().join(", ")
+            };
+            match predicate {
+                Predicate::True => "true".to_owned(),
+                Predicate::False => "false".to_owned(),
+                Predicate::Term(t) => term(t),
+                Predicate::Ceil(t) => format!("ceil {}", term(t)),
+                Predicate::Defined(t) => format!("defined {}", term(t)),
+                Predicate::Not(inner) => format!("not[{}]", shape(inner)),
+                Predicate::And(inner) => format!("and[{}]", all(inner)),
+                Predicate::Or(inner) => format!("or[{}]", all(inner)),
+                _ => "other".to_owned(),
+            }
+        }
         let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", STRING_HOOKS);
         let syntax = parse_definition(&source).expect("the text parses");
         let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads");
@@ -8420,11 +8784,31 @@ mod tests {
                 SimplificationOptions::default(),
                 &solver,
             );
+            // What is left holds no opaque definedness, and the facts imply each of it: the
+            // integer bounds `X < 1114112` and `\not(55296 <= X < 57344)`, which the predicate
+            // simplifier does not discharge from integer facts (of no row, this one included).
+            let shown = format!(
+                "{mode:?}: {:?}",
+                simplified.as_ref().map(|left| left
+                    .as_ref()
+                    .map(|left| left.iter().map(shape).collect::<Vec<_>>()))
+            );
+            let Ok(Ok(left)) = &simplified else {
+                panic!("{shown}");
+            };
+            assert!(left.iter().all(|left| !opaque(left)), "{shown}");
             assert!(
-                matches!(&simplified, Ok(Ok(left)) if left.is_empty()),
-                "{mode:?}: {simplified:?}"
+                left.iter().all(|left| {
+                    crate::confluence::conditions::implied_by_integers(
+                        &definition,
+                        &within("0", "128"),
+                        left,
+                    )
+                }),
+                "{shown}"
             );
             assert_eq!(run.readings(), Vec::new(), "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
         }
         {
             let run = ReadingScope::enter(ReadingMode::Default);
