@@ -8595,3 +8595,13 @@ misunderstanding = "A constructor overload axiom Q(.., inj(K), ..) = L(K..) whos
        andBool wieRhsAlone(Q, P, St)'''
   replace = '''       andBool true
        andBool wieRhsAlone(Q, P, St)'''
+
+[[mutation]]
+id = "wholeinj-a-partners-dropped"
+misunderstanding = "A constructor overload axiom Q(.., inj(K), ..) = P(K..) whose left side's head Q is written apart from a symbol G, with no written injectivity of Q, is decided consistent whatever P's terms are against G's, as if re-valuing Q at the covered tuples from P could never break Q's written apart sentence. Against matching logic's meaning (every written axiom holds at every valuation): WHOLEINJ-A form A's construction (kore.k, rule [wholeinj-ovl-rhs-apart]) makes Q's term at a covered tuple P's term, so Q's apart sentence against G holds there only where P's terms share no element with G's; where a written equality joins a P-term with a G-term, the overload axiom carries that element into Q's terms and the apart sentence leaves no model (kk:t836-written-facts-no-denotation, clause (f)). The edit drops the conjunct wieRhsPartners (each partner G apart from P by a fact the run reads, apartWhy) from the rule. Expected killer: native/controls/c4982-wholeinja-rhs-apart-partner-equated-nomodel (sumEI(a, v) = c written beside sumEE(K0, inj(K1)) = sumEI(K0, K1) and sumEE apart from c, start v => w applying neither; end nomodel(kk:t836-written-facts-no-denotation)): kore.k keeps the overload axiom open (sumEI heads an equation, so t407's outside reading gives it no fact against c), the mutant marks it consistent and the run answers the value {w}, a value against the no-model end. Unmeasured at record time (WHOLEINJ-A): run kink-flow d3137a3b2b run --only wholeinj-a-partners-dropped --full --program c4982."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       andBool wieRhsPartners(facts(Fu, Di, In, At, Sy), Q, P, symIds(At))
+'''
+  replace = '''       andBool true
+'''

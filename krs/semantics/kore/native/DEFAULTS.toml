@@ -1399,11 +1399,15 @@ labels = ["KORE-NATIVE.t186-replace-empty-description"]
 # distinct it leaves no model. So the rule rests on this row's default and on the next row's policy
 # (t407's distinct would also part the members at covered arguments), and both rows cite its label.
 # Control c4930-wholeinjae-rhs-noconf-covered-value, strict open on t197 and t407, [default_end] {z}.
+# WHOLEINJ-A: rule [wholeinj-ovl-rhs-apart] (form A, Q written apart from P's partners) re-values Q
+# the same way, and also rests on the next row's pick at its partner test (P apart from a constructor
+# outside every family, [t407-overload-equal-outside]); both rows cite its label. Control
+# c4980-wholeinja-rhs-apart-covered-value, strict open on t197 and t407, [default_end] {c}.
 [[default]]
 entry = "kk:t197-overload-ctor"
 parameter = "overload-covered-arguments"
 reading = "kk:t197-overload-ctor#overload-equal"
-labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down", "KORE-NATIVE.wholeinj-ovl-rhs-noconf"]
+labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-down", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart"]
 
 # OVLSLICE increment 2 (kore.k section 3b, rule [t407-overload-equal-uncovered], with the meet test
 # ovlMeetClosed): overload-equal at uncovered arguments of a meet-closed family, a pattern of the
@@ -1428,7 +1432,7 @@ entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.wholeinj-ovl-rhs-noconf"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.wholeinj-ovl-rhs-noconf", "KORE-NATIVE.wholeinj-ovl-rhs-apart"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
