@@ -159,16 +159,39 @@ fn a_constructor_with_an_algebraic_attribute_loads_and_is_never_read_as_free() {
             Some(ConstructorGround::DefaultStatesNothing),
             "{law}"
         );
-        for match_mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
-            let scope = ReadingScope::enter(ReadingMode::Default);
+        // The set-element and map-key route: no pair the law equates is read as two values.
+        for (left, right) in equal_by_law(law) {
+            assert!(
+                !term(&definition, left)
+                    .structurally_distinct_after_normalization(&term(&definition, right)),
+                "{law}: {left} {right}"
+            );
+        }
+        // Item 2's shape at `idem` in both modes: every model-keeping reading leaves `c(a, b)`
+        // against `a` undecided, so neither mode asks. At `assoc` and `comm` the readings part
+        // (stated-laws-only keeps them apart), and a strict run's answer there is not pinned.
+        let modes: &[ReadingMode] = if law == "idem" {
+            &[ReadingMode::Default, ReadingMode::Strict]
+        } else {
+            &[ReadingMode::Default]
+        };
+        for (match_mode, mode) in [MatchMode::Rewrite, MatchMode::Evaluate]
+            .into_iter()
+            .flat_map(|match_mode| modes.iter().map(move |mode| (match_mode, *mode)))
+        {
+            let scope = ReadingScope::enter(mode);
             let result = match_terms_in_definition(match_mode, &definition, &a, &ab);
             let recorded = (scope.readings(), scope.opened());
             drop(scope);
             assert!(
                 !matches!(result, MatchResult::Failed(_)),
-                "{law} {match_mode:?}: {result:?}"
+                "{law} {match_mode:?} {mode:?}: {result:?}"
             );
-            assert_eq!(recorded, (Vec::new(), None), "{law} {match_mode:?}");
+            assert_eq!(
+                recorded,
+                (Vec::new(), None),
+                "{law} {match_mode:?} {mode:?}"
+            );
         }
     }
     let free = load("constructor{}(), functional{}()").expect("the definition loads");
@@ -177,6 +200,7 @@ fn a_constructor_with_an_algebraic_attribute_loads_and_is_never_read_as_free() {
         ConstructorGround::of_differing_roots(&ab, &a),
         Some(ConstructorGround::ReadingFree)
     );
+    assert!(ab.structurally_distinct_after_normalization(&ba));
     for (pattern, subject) in [(&a, &ab), (&ba, &ab)] {
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let scope = ReadingScope::enter(mode);
