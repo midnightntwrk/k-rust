@@ -1591,10 +1591,39 @@ fn a_cycle_through_an_overload_member_rests_on_no_junk_finiteness_and_the_member
 /// (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so `b` is one element under both of
 /// kk:t400-ctor-functional's readings and the end `{b}` rests on no count. Each control's run
 /// answers end.toml's finals in both modes, recording no reading.
+///
+/// Moved, c7 only (cause: NJONE-6 (B): f's prioritised equations (owise 40/50) are not yet read
+/// as determined. Precision loss, not a wrong value. NJONE-8 restores {b}): S's no-junk sentence
+/// confines it to a, b, c and d beside f, which the rewrite applies, so the default refuses with
+/// the no-junk count's ticket (nojunk-bound) and the strict run stops open at the three points the
+/// bound rests on. The refusal is sound; the value `{b}` is lost until NJONE-8.
 #[test]
 fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
+    let control = "c7-t425-disjoint";
+    match control_record(control, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{control} Default: {cause}");
+            assert!(
+                cause.contains("(nojunk-bound)"),
+                "{control} Default: {cause}"
+            );
+        }
+        other => panic!("{control} Default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control} Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-term-value-count and \
+                     functional-attribute-meaning and injective-attribute-meaning: "
+                ),
+                "{control} Strict: {cause}"
+            );
+        }
+        other => panic!("{control} Strict: {other:?}"),
+    }
     for control in [
-        "c7-t425-disjoint",
         "c11-t210-tie-agrees",
         "c15-simplification-claim",
         "c77-dd-t03-unmet-applied",
