@@ -219,6 +219,22 @@ module REASONS
 
   syntax Int ::= code(TCell) [function, symbol(code)]
   rule code(<T> <k> trap I </k> </T>) => I
+
+  syntax String ::= kindOf(TCell) [function, total, symbol(kindOf)]
+  rule kindOf(_) => "refusal"
+
+  syntax Int ::= countOf(TCell) [function, symbol(countOf)]
+  rule countOf(<T> <k> fail I </k> </T>) => I *Int 1000000000000000000000
+  rule countOf(<T> <k> trap I </k> </T>) => 0 -Int I
+
+  syntax Bool ::= isFail(TCell) [function, total, symbol(isFail)]
+  rule isFail(T) => failed(T)
+
+  syntax Stmt ::= pointOf(TCell) [function, symbol(pointOf)]
+  rule pointOf(<T> <k> S </k> </T>) => S
+
+  syntax Int ::= onlySeven(TCell) [function, symbol(onlySeven)]
+  rule onlySeven(<T> <k> trap 7 </k> </T>) => 1
 endmodule
 "#;
 
@@ -255,6 +271,78 @@ fn a_string_reason_is_its_document_and_any_other_reason_has_none() {
     assert_eq!(
         end("trap"),
         json!(["refused", "trapped", null, "7"]),
+        "{document:#}"
+    );
+}
+
+/// An end's facts are its fact functions' values where it holds, each by its name: a string is
+/// the string (`kindOf`), an integer a JSON integer where every JSON reader reads it exactly
+/// (`countOf` at `trap 7`, -7) and else the string of its digits (at `fail 4`, 4 * 10^21), a
+/// Boolean a JSON Boolean (`isFail`), and any other value its K text (`pointOf`'s statement).
+/// A fact that does not evaluate where its end holds (`onlySeven` at `trap 9`) is no value the
+/// definition gives there, as a reason that does not evaluate: the class is `undecided`, naming
+/// the fact. The program row's ticket at an incomplete end is its reason's document, the string,
+/// as `reason` is. A fact function the definition does not declare is refused at admission, as a
+/// reason's is.
+#[test]
+fn an_end_reports_its_facts_by_name() {
+    let dir = scratch("facts");
+    write(&dir.join("reasons.k"), REASONS_K);
+    let manifest = |facts: &str| {
+        format!(
+            "[spec]\nentry = \"reasons.k\"\nmain_module = \"REASONS\"\n\
+             syntax_module = \"REASONS-SYNTAX\"\n\n\
+             [[end]]\nclass = \"refused\"\nfunction = \"failed\"\nreason = \"why\"\n\
+             incomplete = true\n\
+             facts = {{ kind = \"kindOf\", count = \"countOf\", failing = \"isFail\", \
+             point = \"pointOf\" }}\n\n\
+             [[end]]\nclass = \"refused\"\nfunction = \"trapped\"\nreason = \"code\"\n\
+             facts = {facts}\n\n{}{}{}",
+            program("fail", "fail 4"),
+            program("trap", "trap 7"),
+            program("trap9", "trap 9"),
+        )
+    };
+    write(
+        &dir.join("FLOW.toml"),
+        &manifest("{ count = \"countOf\", failing = \"isFail\", seven = \"onlySeven\" }"),
+    );
+    let (document, _) = coverage(&dir);
+    let row = |id: &str| program_row(&document, id);
+    assert_eq!(
+        row("fail")["ends"][0]["facts"],
+        json!({"count": "4000000000000000000000", "failing": true, "kind": "refusal",
+               "point": {"text": "fail 4"}}),
+        "{document:#}"
+    );
+    assert_eq!(
+        row("fail")["incomplete"],
+        json!({"end": "failed", "ticket": "KK-\"4\"\\end"}),
+        "{document:#}"
+    );
+    assert_eq!(
+        row("trap")["ends"][0]["facts"],
+        json!({"count": -7, "failing": false, "seven": 1}),
+        "{document:#}"
+    );
+    let trap9 = &row("trap9")["ends"][0];
+    assert_eq!(trap9["declared"], "undecided", "{document:#}");
+    let detail = trap9["declared_detail"].as_str().unwrap_or_default();
+    assert!(detail.contains("its fact `seven`"), "{document:#}");
+    assert!(trap9.get("facts").is_none(), "{document:#}");
+
+    write(
+        &dir.join("FLOW.toml"),
+        &manifest("{ count = \"noSuchFact\" }"),
+    );
+    let (document, status) = command(&dir, "check", CommandFiles::default(), &[]);
+    assert_ne!(status, EXIT_YES, "{document:#}");
+    assert_eq!(document["spec"]["stage"], "ends", "{document:#}");
+    assert_eq!(document["spec"]["reason"], "unknown-function", "{document:#}");
+    assert!(
+        document["spec"]["detail"]
+            .as_str()
+            .is_some_and(|detail| detail.contains("end[1].facts.count `noSuchFact`")),
         "{document:#}"
     );
 }

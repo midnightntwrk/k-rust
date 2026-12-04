@@ -50,6 +50,10 @@
 //!   program), so acceptance reads it as a rejection; compare and checks read it as several
 //!   ends, as a run with ends they tell apart (`several-ends`).
 //!
+//! An end's `facts` ([`EndReport`]) are evaluated where it holds, as its reason is, and a fact
+//! that does not evaluate makes the class `undecided` as a reason that does not evaluate does;
+//! a fact's value decides nothing.
+//!
 //! The ends a command reads are the slot's: each cell the slot leaves out is `\top` of its sort.
 //! Each such placeholder becomes a fresh variable of its sort before the functions are applied,
 //! so a class decided there holds whatever the cell holds, and one that depends on it ends short
@@ -122,6 +126,9 @@ struct Resolved {
     /// Whether the flow declares the end `incomplete` (its reason the ticket of the work that
     /// would give the program a value).
     incomplete: bool,
+    /// Its facts, by name, in the order of their names: each evaluated where the end holds, as
+    /// its reason is.
+    facts: Vec<(String, Function)>,
 }
 
 /// A K flow's declared ends, resolved against its compiled definition ([`resolve`]), which give
@@ -134,12 +141,54 @@ pub struct KEnds {
     /// The sort of each top cell, as K writes it, in the order of [`Self::cells`].
     cell_sorts: Vec<String>,
     definition: Arc<BackendDefinition>,
-    /// The printer of a refused end's reason as K text; `None` where no end has a reason.
+    /// The printer of a refused end's reason and of a fact as K text; `None` where no end has
+    /// a reason or a fact.
     printer: Option<EndReader>,
-    /// Each end's class, by whether the slot leaves cells out and the end, where every
-    /// evaluation that decided it is a function of the end and the definition alone (no work
-    /// bound and no host stop cut it, kink-native `Unvalued::kept`).
-    memo: Mutex<BTreeMap<(bool, Pattern), DeclaredEnd>>,
+    /// Each end's class and report, by whether the slot leaves cells out and the end, where
+    /// every evaluation that decided them is a function of the end and the definition alone (no
+    /// work bound and no host stop cut it, kink-native `Unvalued::kept`).
+    memo: Mutex<BTreeMap<(bool, Pattern), (DeclaredEnd, EndReport)>>,
+}
+
+/// What a K flow's own `[[end]]` reports of an end beside its class ([`DeclaredEnd`], whose
+/// shape a front end's renderer builds too, so it holds none of this): the facts of the end that
+/// holds, and each `several-ends` entry's reason document and facts. Like the class, it is
+/// computed again by every command from the ends a record holds, and is in no record, digest or
+/// key; unlike the class, no reader decides anything by it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EndReport {
+    /// The facts of the end that holds, by name ([`fact_document`]), for a `finished` end (the
+    /// one `declared_by` names) or a `refused` one; `None` where the class is another, or the
+    /// end declares no fact.
+    pub facts: Option<serde_json::Map<String, Value>>,
+    /// For a `several-ends` end, each refusal's reason document ([`string_document`]) and
+    /// facts, in the order of `declared_ends`; empty for any other class.
+    pub several: Vec<(Option<Value>, Option<serde_json::Map<String, Value>>)>,
+}
+
+impl EndReport {
+    /// Adds the report to `summary`, an end summary [`DeclaredEnd::annotate`] has annotated with
+    /// the class this report is of: `facts` where the end has some, and each `declared_ends`
+    /// entry's `reason` (where it has a document) and `facts`.
+    pub fn annotate(&self, summary: &mut Value) {
+        if let Some(facts) = &self.facts {
+            summary["facts"] = Value::Object(facts.clone());
+        }
+        let Some(entries) = summary
+            .get_mut("declared_ends")
+            .and_then(Value::as_array_mut)
+        else {
+            return;
+        };
+        for (entry, (reason, facts)) in entries.iter_mut().zip(&self.several) {
+            if let Some(reason) = reason {
+                entry["reason"] = reason.clone();
+            }
+            if let Some(facts) = facts {
+                entry["facts"] = Value::Object(facts.clone());
+            }
+        }
+    }
 }
 
 impl std::fmt::Debug for KEnds {
@@ -203,7 +252,10 @@ pub fn resolve(
         .enumerate()
         .map(|(index, end)| resolved(definition, &parameters, index, end))
         .collect::<Result<Vec<_>, _>>()?;
-    let printer = ends.iter().any(|end| end.reason.is_some()).then(printer);
+    let printer = ends
+        .iter()
+        .any(|end| end.reason.is_some() || !end.facts.is_empty())
+        .then(printer);
     Ok(Some(Arc::new(KEnds {
         ends,
         cells: parameters.cells.iter().map(|(index, _)| *index).collect(),
@@ -289,12 +341,29 @@ fn resolved(
         .as_ref()
         .map(|label| function(definition, parameters, index, "reason", label, false))
         .transpose()?;
+    // A fact is resolved as a reason is: a function of the configuration, of any result sort.
+    let facts = end
+        .facts
+        .iter()
+        .map(|(name, label)| {
+            function(
+                definition,
+                parameters,
+                index,
+                &format!("facts.{name}"),
+                label,
+                false,
+            )
+            .map(|function| (name.clone(), function))
+        })
+        .collect::<Result<_, _>>()?;
     Ok(Resolved {
         class: end.class,
         item: end.function.clone(),
         holds,
         reason,
         incomplete: end.incomplete,
+        facts,
     })
 }
 
@@ -463,6 +532,12 @@ impl KEnds {
         Some(self.reason_term(&end, reason).value)
     }
 
+    /// The document of `value`, a reason's value, where it is a string ([`string_document`]).
+    #[must_use]
+    pub fn string_document(&self, value: &Pattern) -> Option<Value> {
+        string_document(&self.definition, value)
+    }
+
     /// Whether a `finished` end is declared.
     #[must_use]
     pub fn declares_finished(&self) -> bool {
@@ -473,6 +548,19 @@ impl KEnds {
     /// end"): each a final configuration as the slot compares it, the counter erased and each
     /// cell of `not_compared` (by K cell name) `\top` of its sort.
     pub fn classes(&self, ends: &[Pattern], not_compared: &[String]) -> Vec<DeclaredEnd> {
+        self.reported(ends, not_compared)
+            .into_iter()
+            .map(|(class, _)| class)
+            .collect()
+    }
+
+    /// The class of each of `ends`, as [`Self::classes`], each with its report
+    /// ([`EndReport`]): the facts and `several-ends` reason documents a summary writes beside it.
+    pub fn reported(
+        &self,
+        ends: &[Pattern],
+        not_compared: &[String],
+    ) -> Vec<(DeclaredEnd, EndReport)> {
         let left_out = !not_compared.is_empty();
         ends.iter()
             .map(|end| {
@@ -485,17 +573,17 @@ impl KEnds {
                 {
                     return known;
                 }
-                let (class, kept) = self.class(end, left_out);
+                let (class, report, kept) = self.class(end, left_out);
                 if kept && let Ok(mut memo) = self.memo.lock() {
-                    memo.insert(key, class.clone());
+                    memo.insert(key, (class.clone(), report.clone()));
                 }
-                class
+                (class, report)
             })
             .collect()
     }
 
-    /// The class of `end`, and whether every evaluation it read may be kept.
-    fn class(&self, end: &Pattern, left_out: bool) -> (DeclaredEnd, bool) {
+    /// The class of `end`, its report, and whether every evaluation they read may be kept.
+    fn class(&self, end: &Pattern, left_out: bool) -> (DeclaredEnd, EndReport, bool) {
         let end = with_variables(end, &mut 0);
         let mut kept = true;
         let mut held = Vec::new();
@@ -517,11 +605,13 @@ impl KEnds {
         } else {
             ""
         };
+        let none = EndReport::default();
         if let Some((item, reason)) = undecided {
             return (
                 DeclaredEnd::Undecided(format!(
                     "whether the declared end `{item}` holds is undecided: {reason}{cells}"
                 )),
+                none,
                 kept,
             );
         }
@@ -534,28 +624,52 @@ impl KEnds {
                     finished: finished.item.clone(),
                     refused: refused.item.clone(),
                 },
+                none,
                 kept,
             );
         }
         let Some(end_held) = held.first() else {
-            return (DeclaredEnd::None, kept);
+            return (DeclaredEnd::None, none, kept);
+        };
+        // The undecided class of an end that holds whose fact `name` does not evaluate.
+        let fact_undecided = |item: &str, name: &str, why: &str| {
+            DeclaredEnd::Undecided(format!(
+                "the declared end `{item}` holds, and the evaluation of its fact `{name}` \
+                 {why}{cells}"
+            ))
         };
         if end_held.class == EndClass::Finished {
             // Every end that holds is finished: the class is `finished` whichever holds, and no
-            // verdict reads which, so the item named is the first (module documentation).
+            // verdict reads which, so the item named is the first (module documentation), and
+            // the facts reported are its.
+            let facts = match self.facts(&end, end_held, &mut kept) {
+                Ok(facts) => facts,
+                Err((name, why)) => {
+                    return (fact_undecided(&end_held.item, &name, &why), none, kept);
+                }
+            };
             return (
                 DeclaredEnd::Finished {
                     item: end_held.item.clone(),
                 },
+                EndReport {
+                    facts,
+                    several: Vec::new(),
+                },
                 kept,
             );
         }
-        // Every end that holds is refused, each giving its own refusal: its end and its reason.
+        // Every end that holds is refused, each giving its own refusal: its end and its reason,
+        // with its facts beside them.
         let mut refusals = Vec::with_capacity(held.len());
         for declared in &held {
             let item = declared.item.clone();
+            let facts = match self.facts(&end, declared, &mut kept) {
+                Ok(facts) => facts,
+                Err((name, why)) => return (fact_undecided(&item, &name, &why), none, kept),
+            };
             let Some(reason) = &declared.reason else {
-                refusals.push((item, None, None));
+                refusals.push((item, None, None, facts));
                 continue;
             };
             let answer = self.reason_term(&end, reason);
@@ -567,12 +681,13 @@ impl KEnds {
                 // row's finding says so (`crate::expect::UNTICKETED_END`). Each end that holds
                 // gives its own refusal, so this holds of each, however many hold.
                 Ok(value) if declared.incomplete && blank(&value) => {
-                    refusals.push((item, None, None));
+                    refusals.push((item, None, None, facts));
                 }
                 Ok(value) => refusals.push((
                     item,
                     string_document(&self.definition, &value),
                     Some(self.printed(&value)),
+                    facts,
                 )),
                 Err(why) => {
                     return (
@@ -580,25 +695,73 @@ impl KEnds {
                             "the declared end `{item}` holds, and the evaluation of its reason \
                              {why}{cells}"
                         )),
+                        none,
                         kept,
                     );
                 }
             }
         }
         // Decoding gives each function one entry, so two ends that hold are two items, and two
-        // refusals: the definition gives several here, not one. A `several-ends` entry carries
-        // its item and its reason's text alone ([`DeclaredEnd::Several`], whose shape krs's front
-        // end builds too), so its `reason` stays null.
-        let class = match <[_; 1]>::try_from(refusals) {
-            Ok([(item, reason, text)]) => DeclaredEnd::Refused { item, reason, text },
-            Err(ends) => DeclaredEnd::Several {
-                ends: ends
-                    .into_iter()
-                    .map(|(item, _, text)| (item, text))
-                    .collect(),
-            },
-        };
-        (class, kept)
+        // refusals: the definition gives several here, not one. A `several-ends` entry of the
+        // class carries its item and its reason's text alone ([`DeclaredEnd::Several`], whose
+        // shape krs's front end builds too); its reason's document and facts are the report's.
+        match <[_; 1]>::try_from(refusals) {
+            Ok([(item, reason, text, facts)]) => (
+                DeclaredEnd::Refused { item, reason, text },
+                EndReport {
+                    facts,
+                    several: Vec::new(),
+                },
+                kept,
+            ),
+            Err(ends) => {
+                let several = ends
+                    .iter()
+                    .map(|(_, reason, _, facts)| (reason.clone(), facts.clone()))
+                    .collect();
+                (
+                    DeclaredEnd::Several {
+                        ends: ends
+                            .into_iter()
+                            .map(|(item, _, text, _)| (item, text))
+                            .collect(),
+                    },
+                    EndReport {
+                        facts: None,
+                        several,
+                    },
+                    kept,
+                )
+            }
+        }
+    }
+
+    /// The facts of `declared`, an end that holds at `end`, by name ([`fact_document`]); `None`
+    /// where it declares none. A fact is evaluated as a reason is ([`Self::reason_term`]), and,
+    /// as of a reason, one that does not evaluate is no value the definition gives there:
+    /// `Err` names it and says why, and the end's class is undecided (README, "Declared ends of
+    /// a K flow"). `kept` is cleared where an evaluation may not be kept.
+    #[allow(clippy::type_complexity)]
+    fn facts(
+        &self,
+        end: &Pattern,
+        declared: &Resolved,
+        kept: &mut bool,
+    ) -> Result<Option<serde_json::Map<String, Value>>, (String, String)> {
+        if declared.facts.is_empty() {
+            return Ok(None);
+        }
+        let mut facts = serde_json::Map::new();
+        for (name, function) in &declared.facts {
+            let answer = self.reason_term(end, function);
+            *kept &= answer.kept;
+            let value = answer.value.map_err(|why| (name.clone(), why))?;
+            facts.insert(
+                name.clone(),
+                fact_document(&self.definition, &value, || self.printed(&value)),
+            );
+        }
+        Ok(Some(facts))
     }
 
     /// Whether `function`, a declared end's, holds at `end`.
@@ -792,6 +955,59 @@ pub(crate) fn string_document(definition: &BackendDefinition, value: &Pattern) -
         .map(|text| Value::String(text.to_owned()))
 }
 
+/// The largest integer every JSON reader reads exactly: `2^53 - 1`, past which a reader that
+/// holds numbers as binary64 (JavaScript's, TypeScript's) rounds.
+const EXACT_JSON_INTEGER: u64 = (1 << 53) - 1;
+
+/// The document of a fact's value `value` (`EndReport::facts`): a domain value is its element,
+/// read from the term by the domain the definition hooks its sort with, under any name
+/// ([`BackendDefinition::has_domain`]):
+///
+/// - a string (`STRING.String`) is a JSON string, the string itself ([`string_document`]);
+/// - an integer (`INT.Int`) is a JSON integer where its magnitude is at most `2^53 - 1`, which
+///   every JSON reader reads exactly, and else a JSON string of its decimal digits (the domain
+///   value's canonical text, a `-` and digits), so that no reader rounds it;
+/// - a Boolean (`BOOL.Bool`) is a JSON Boolean.
+///
+/// Any other value (a domain value of another domain, an injection into a supersort, a
+/// constructor's term) is `{"text": <K text>}`, its K text as `printed` writes it.
+pub(crate) fn fact_document(
+    definition: &BackendDefinition,
+    value: &Pattern,
+    printed: impl FnOnce() -> String,
+) -> Value {
+    if let Some(document) = string_document(definition, value) {
+        return document;
+    }
+    if let Pattern::DomainValue {
+        sort,
+        value: stored,
+    } = value
+        && let Some(sort) = closed_sort(sort)
+        && let Ok(text) = stored.as_utf8()
+    {
+        if definition.has_domain(&sort, DomainKind::Int) {
+            if let Ok(integer) = text.parse::<i64>()
+                && integer.unsigned_abs() <= EXACT_JSON_INTEGER
+            {
+                return Value::from(integer);
+            }
+            let digits = text.strip_prefix('-').unwrap_or(text);
+            if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Value::String(text.to_owned());
+            }
+        }
+        if definition.has_domain(&sort, DomainKind::Bool) {
+            match text {
+                "true" => return Value::Bool(true),
+                "false" => return Value::Bool(false),
+                _ => {}
+            }
+        }
+    }
+    serde_json::json!({ "text": printed() })
+}
+
 /// `sort` as a backend sort, `None` where it holds a sort variable.
 fn closed_sort(sort: &k_rust::kore::ast::Sort) -> Option<Sort> {
     match sort {
@@ -909,6 +1125,32 @@ impl crate::admit::AdmittedSpec {
         })
     }
 
+    /// [`Self::declared_ends`], each class with the report the flow's own `[[end]]` gives beside
+    /// it ([`EndReport`], its facts; [`KEnds::reported`]); a front end's renderer's classes have
+    /// an empty report.
+    #[must_use]
+    pub fn reported_ends(
+        &self,
+        renderer: &crate::evidence::Renderer,
+        ends: &[Pattern],
+        not_compared: &[String],
+    ) -> Option<Vec<(DeclaredEnd, EndReport)>> {
+        renderer
+            .get()
+            .and_then(|renderer| renderer.declared_ends(ends, not_compared))
+            .map(|classes| {
+                classes
+                    .into_iter()
+                    .map(|class| (class, EndReport::default()))
+                    .collect()
+            })
+            .or_else(|| {
+                self.ends
+                    .as_ref()
+                    .map(|declared| declared.reported(ends, not_compared))
+            })
+    }
+
     /// The declared class of each of `ends` (each where no rule applies, as the slot compares
     /// it, each cell of `not_compared` `\top` of its sort): the front end's renderer's where it
     /// reads declared ends (`FlowManifest::end_renderer`), else the flow's own `[[end]]`'s
@@ -934,7 +1176,7 @@ impl crate::admit::AdmittedSpec {
 
 #[cfg(test)]
 mod tests {
-    use super::string_document;
+    use super::{fact_document, string_document};
     use k_rust::k_rust_backend::definition::BackendDefinition;
     use k_rust::kore::parser::{parse_definition, parse_pattern};
     use serde_json::json;
@@ -984,5 +1226,58 @@ mod tests {
             None
         );
         assert_eq!(document("Lblwhy{}()"), None);
+    }
+
+    /// A fact's document is its element where its value is a domain value of a sort hooked
+    /// `STRING.String`, `INT.Int` or `BOOL.Bool`, whatever the sort's name; an integer past
+    /// `2^53 - 1` in magnitude (`i64::MIN` among them) is the string of its digits; any other value
+    /// is its K text.
+    #[test]
+    fn a_fact_is_its_element_at_a_hooked_sort_and_else_its_text() {
+        let definition = BackendDefinition::internalize(
+            &parse_definition(
+                r#"[]
+                module MAIN
+                    hooked-sort SortText{} [hook{}("STRING.String"), hasDomainValues{}()]
+                    hooked-sort SortNumber{} [hook{}("INT.Int"), hasDomainValues{}()]
+                    hooked-sort SortTruth{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                    sort SortInt{} [hasDomainValues{}()]
+                    sort SortReason{} []
+                    symbol Lblwhy{}() : SortReason{} [constructor{}(), functional{}()]
+                endmodule []"#,
+            )
+            .expect("the fixture parses"),
+            "MAIN",
+        )
+        .expect("the fixture loads");
+        let document = |text: &str| {
+            fact_document(
+                &definition,
+                &parse_pattern(text).expect("the term parses"),
+                || "TEXT".to_owned(),
+            )
+        };
+        assert_eq!(document(r#"\dv{SortText{}}("a")"#), json!("a"));
+        assert_eq!(document(r#"\dv{SortNumber{}}("-7")"#), json!(-7));
+        assert_eq!(
+            document(r#"\dv{SortNumber{}}("9007199254740991")"#),
+            json!(9_007_199_254_740_991_i64)
+        );
+        assert_eq!(
+            document(r#"\dv{SortNumber{}}("9007199254740992")"#),
+            json!("9007199254740992")
+        );
+        assert_eq!(
+            document(r#"\dv{SortNumber{}}("-9223372036854775808")"#),
+            json!("-9223372036854775808")
+        );
+        assert_eq!(
+            document(r#"\dv{SortNumber{}}("123456789012345678901234567890")"#),
+            json!("123456789012345678901234567890")
+        );
+        assert_eq!(document(r#"\dv{SortTruth{}}("true")"#), json!(true));
+        assert_eq!(document(r#"\dv{SortTruth{}}("false")"#), json!(false));
+        assert_eq!(document(r#"\dv{SortInt{}}("7")"#), json!({"text": "TEXT"}));
+        assert_eq!(document("Lblwhy{}()"), json!({"text": "TEXT"}));
     }
 }

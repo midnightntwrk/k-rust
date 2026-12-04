@@ -123,8 +123,10 @@
 //! null where the front end writes none, and its K text; a K flow's document is the string of a
 //! reason whose value is a string, `crate::declared_ends::string_document`; both null for an end
 //! without a reason function, which states none), `declared_ends` (each refusal of a
-//! `several-ends` end, as `{declared_by, reason, reason_text}`, its `reason` null) and
-//! `declared_detail` (why it is undecided, of both classes, or of several refusals).
+//! `several-ends` end, as `{declared_by, reason, reason_text}`, its `reason` null but where a K
+//! flow's report gives its document) and `declared_detail` (why it is undecided, of both classes,
+//! or of several refusals); a K flow's `[[end]]` adds `facts` beside them
+//! (`crate::declared_ends::EndReport`).
 //! The ends a front end is given are the slot's: where the slot leaves a cell out, that cell's
 //! content is not known, and a class that depends on it is undecided.
 //! The class is computed again by every command, from the ends a result record holds: it is in no
@@ -405,7 +407,8 @@ pub enum DeclaredEnd {
     /// Declared `refused` ends that give different refusals hold, and no `finished` one: the
     /// definition gives several refusal answers there, each its end's item and its reason's text
     /// (`None` where the end has no reason function), in the definition's order; no entry holds
-    /// its reason's document, so each `declared_ends` entry's `reason` is null. The class is
+    /// its reason's document (a K flow's is in its report beside the class,
+    /// `crate::declared_ends::EndReport`, so a krs entry's `reason` is null). The class is
     /// `refused` (every end that holds rejects the program), but no one refusal is the
     /// definition's: compare and checks read it as several ends (`several-ends`).
     Several { ends: Vec<(String, Option<String>)> },

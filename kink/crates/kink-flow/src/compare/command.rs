@@ -1257,7 +1257,13 @@ fn compared_selected(
                                     &acceptance,
                                     &stated,
                                     refused.as_ref(),
-                                );
+                                )
+                                .map(|silence| {
+                                    silence.with_ticket_document(
+                                        |canonical| vocabulary.refusal_reason_document(canonical),
+                                        refused.as_ref(),
+                                    )
+                                });
                                 // Two tickets are never compared as two reasons.
                                 let compares_refusal =
                                     acceptance == Acceptance::Rejected && silence.is_none();

@@ -593,12 +593,13 @@ pub(crate) fn incomplete_end<'c>(
 /// one with no
 /// ends, is left as it is. `stop` is whether the corpus has a `[stop]`: an end then has a class
 /// only where its `halt` is `own`. `classes` gives the declared classes of ends
-/// (`AdmittedSpec::declared_ends`), `renderer` reads a case's expected class, and `own` is the
+/// (`AdmittedSpec::reported_ends`, each with the report a K flow's `[[end]]` gives beside it:
+/// its facts), `renderer` reads a case's expected class, and `own` is the
 /// flow's own declaration of its ends (`[[end]]`) where it declares them itself: the gap's detail
 /// names it, and it says which ends are incomplete.
 pub(crate) fn with_declared(
     renderer: &Renderer,
-    classes: &dyn Fn(&[Pattern]) -> Option<Vec<DeclaredEnd>>,
+    classes: &dyn Fn(&[Pattern]) -> Option<Vec<(DeclaredEnd, crate::declared_ends::EndReport)>>,
     own: Option<&crate::declared_ends::KEnds>,
     program: &Program,
     row: &mut Value,
@@ -649,15 +650,27 @@ pub(crate) fn with_declared(
          in the case's `expect` where the gap is meant"
     };
     let mut finding: Option<(u8, &'static str, String)> = None;
-    for (index, class) in asked.into_iter().zip(&declared) {
+    for (index, (class, report)) in asked.into_iter().zip(&declared) {
         class.annotate(&mut row["ends"][index]);
+        report.annotate(&mut row["ends"][index]);
         // The first end of the run that is of an incomplete end: on that path the definition
         // gives the program no value yet, so the program covers nothing
         // (`crate::results::covers`), and kink-campaign's ticket rule makes its pairs unknown.
+        // The ticket is written as the end's reason is: its document where the front end gives
+        // one (a K flow: a string's), else its K text.
         if let Some((item, text)) = incomplete_end(class, &incomplete)
             && row.get(INCOMPLETE).is_none_or(Value::is_null)
         {
-            row[INCOMPLETE] = json!({"end": item, "ticket": text});
+            let document = match class {
+                DeclaredEnd::Refused { reason, .. } => reason.clone(),
+                DeclaredEnd::Several { .. } => report
+                    .several
+                    .first()
+                    .and_then(|(reason, _)| reason.clone()),
+                _ => None,
+            };
+            row[INCOMPLETE] =
+                json!({"end": item, "ticket": document.unwrap_or_else(|| json!(text))});
         }
         let found = match class {
             DeclaredEnd::Overlap { finished, refused } => Some((
