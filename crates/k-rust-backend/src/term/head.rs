@@ -1173,6 +1173,60 @@ std::thread_local! {
     /// ([`ReadingPair::separates`] gave `None`), and the last pair's point.
     static UNREAD_PAIR: std::cell::Cell<(u64, Option<crate::open_point::OpenPoint>)> =
         const { std::cell::Cell::new((0, None)) };
+    /// Whether the work on this thread compares the two sides of an equality an equation's
+    /// `ensures` states ([`EnsuresEquality`]).
+    static ENSURES_EQUALITY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The comparison of the two sides of an equality an equation's `ensures` states, in a position
+/// where its falsity refutes the `ensures` (through `\and` and `\or`,
+/// `simplify::EnsuresPosition`), once each side was simplified: from the moment it is entered
+/// until the guard drops, a clash or a decomposition of free constructors that no written
+/// sentence states reads as [`ConstructorGround::AttributeOnly`], not
+/// [`ConstructorGround::ReadingFree`] ([`ConstructorGround::of_clash`],
+/// [`ConstructorGround::of_decomposition`]).
+///
+/// Such an equation `f(...) = R ensures s = t` states, where `f`'s application has a value,
+/// that `s` and `t` denote one element, so the theory's own sentences speak of the two values
+/// the sides reach: of the constructors that head them, and of those a decomposition of the two
+/// meets below. kk:t396-ctor-attribute-alone's readings bear wherever a sentence stands against
+/// a pair's no confusion (reason (4): "Where no sentence stands against it, it holds"; "the
+/// test is pairwise"): under `stated-laws-only` the sentences hold in a model that makes the
+/// two values one element, while the default `constructors-unless-equated` keeps the pair
+/// apart where no equation's left side is headed by either constructor. So the step that
+/// separates them, or that decomposes them into their arguments, rests on that reading, however
+/// the sides are spelled: `\equals(d1(), d())` with `d1() = g1()` and `d() = g2()` speaks of
+/// `g1` against `g2` as `\equals(g1(), d())` does (which `definition::ensures_side_heads` reads
+/// at load, from the spelling). A default run records the reading, a strict run stops at
+/// `constructor-attribute-meaning`, work outside a run withholds
+/// ([`ConstructorGround::separates`]); the refutation's record keeps that reading as its own
+/// ingredient (`simplify::found_root_bottom`, `path_facts::depends_since_beside`).
+///
+/// The scope is the comparison alone: the simplification of the sides, and every equation's
+/// `requires` and nested `ensures` inside it, run outside it, so that no memo of their results
+/// (the condition memo, the normal forms, a ground term's evaluated mark) holds a result that
+/// depends on it. `kseq` and `dotk` keep [`ConstructorGround::ReadingFree`]: a kompiled text
+/// writes no apartness for them and no sentence equates them, so their separation is
+/// reading-free by kk:t396-ctor-attribute-alone reasons (4) and (11) (KCore and a8, ENSURESNC-3).
+pub(crate) struct EnsuresEquality(bool);
+
+impl EnsuresEquality {
+    /// Enter the comparison where `within` holds, else leave the work outside it; the guard
+    /// restores what held before.
+    pub(crate) fn enter(within: bool) -> Self {
+        Self(ENSURES_EQUALITY.replace(within))
+    }
+
+    /// Whether the work on this thread is inside the comparison.
+    fn within() -> bool {
+        ENSURES_EQUALITY.get()
+    }
+}
+
+impl Drop for EnsuresEquality {
+    fn drop(&mut self) {
+        ENSURES_EQUALITY.set(self.0);
+    }
 }
 
 /// A mark of the unread pair answers on this thread so far ([`unread_pair_since`]).
@@ -1548,7 +1602,9 @@ impl ConstructorGround {
         } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
             Self::DefaultStatesNothing
         } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
-            || (free_constructor(left) && free_constructor(right))
+            // Inside an `ensures`' equality two other free constructors are a pair a sentence
+            // speaks of ([`EnsuresEquality`]).
+            || (free_constructor(left) && free_constructor(right) && !EnsuresEquality::within())
         {
             Self::ReadingFree
         } else {
@@ -1752,9 +1808,13 @@ impl ConstructorGround {
             Self::Unstated
         } else if Self::default_states_nothing(symbol) {
             Self::DefaultStatesNothing
-        } else if k_sequence_constructor(symbol) || free_constructor(symbol) {
+        } else if k_sequence_constructor(symbol)
+            || (free_constructor(symbol) && !EnsuresEquality::within())
+        {
             Self::ReadingFree
         } else {
+            // Inside an `ensures`' equality the decomposition is of two terms a sentence equates
+            // ([`EnsuresEquality`]).
             Self::AttributeOnly
         }
     }
