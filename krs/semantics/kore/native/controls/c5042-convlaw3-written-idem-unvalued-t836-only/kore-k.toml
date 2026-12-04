@@ -1,0 +1,36 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5042-convlaw3-written-idem-unvalued-t836-only.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5042-convlaw3-written-idem-unvalued-t836-only.kore): one sort S;
+#   constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S with idem{}() and
+#   no other attribute (:6), and no one-value sentence of c; one-value sentences of a and b (:7, :8);
+#   c's idempotency written in kompile's form, c(K, K) = K (:9); a and b written apart (:10); c written
+#   apart from a (:11); a => b (:12). The start is a. This is c5003's text without c's functional{}() and
+#   one-value sentence.
+#   The theory has no model, from the written sentences alone. a has an element u (:7, its at-least
+#   part). By :9 at K = u, c(u, u) is u's set, so u is in c(u, u) and in a, which :11 denies: written
+#   value facts that demand a subset no subset is, kk:t836-written-facts-no-denotation's construct. So
+#   t836 is named.
+#   t406 is not named. kk:t406-ctor-algebraic-attribute [ruling.kore] (5) adds, for idem{}() at
+#   c : S, S -> S, the conditional law \ceil(c(K, K)) -> c(K, K) = K. The text without :9, with that law,
+#   has a model: a, b denoting two elements u, v, and c denoting the empty set at every argument (no
+#   sentence gives a c-term an element). :7, :8 and :10 hold; :11 holds, c's terms being empty; the law
+#   holds, its premise false everywhere. So t406's law with the rest of the text does not suffice: the no
+#   model needs the unconditional form only :9 states, an ingredient t836's clause admits.
+#   No reading of any point gives the text a model: the derivation uses a's at-least part alone, so both
+#   readings of kk:t400-ctor-functional keep it; :9 and :11 are written axioms holding at every valuation
+#   (k-rust-a8's ruling 3 of 2026-12-03), and every other point reaching the text only adds sentences.
+#   The end is nomodel {t836}.
+#   What main answered before CONVLAW3: the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (the written law has
+#   variables, and c has a written apart sentence), no value.
+
+[inputs]
+DEF = { "$file" = "c5042-convlaw3-written-idem-unvalued-t836-only.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5042-CONVLAW3-WRITTEN-IDEM-UNVALUED-T836-ONLY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

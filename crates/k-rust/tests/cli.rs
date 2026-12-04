@@ -34244,6 +34244,38 @@ fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
     (root, text, start)
 }
 
+/// A contradicted one value's warning names the fact that states it: c4257's map concatenation,
+/// `function{}()` and no `total{}()`, whose one value only its written sentence states, and
+/// c4110's `chr`, hooked, whose written sentence states it beside `total{}()`, which on a hooked
+/// symbol is not read as stating its value (kk:t836-written-facts-no-denotation's hook form).
+/// Before, every such warning named "the `total` attribute", c4257's of a symbol that carries
+/// none. The cause: krun's contradicted-total pin
+/// (`a_contradicted_total_attribute_is_named_and_krun_answers_no_model`), at unhooked
+/// `function{}()` and `total{}()` symbols, still names the `total` attribute.
+#[test]
+fn kore_exec_names_the_written_one_value_sentence_it_contradicts() {
+    for name in [
+        "c4257-h2none6-t36-map-concat-shared-written-one-value",
+        "c4110-chrrec-t174-chr-written-one-value",
+    ] {
+        let (status, stdout, stderr) = whole_text_kore_exec(name, false);
+        assert_eq!(
+            status,
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{name}: {stdout}{stderr}"
+        );
+        let warning = stderr
+            .lines()
+            .find(|line| line.starts_with("warning: ") && line.contains("is contradicted"))
+            .unwrap_or_else(|| panic!("{name}: no contradicted-claim warning in {stderr}"));
+        assert!(
+            warning.starts_with("warning: the written one-value sentence of ")
+                && !warning.contains("`total`"),
+            "{name}: {warning}"
+        );
+    }
+}
+
 /// A sentence of the text's own that krust decides false of every model leaves the text no model
 /// (kk:t340-hook-eq-values, kk:t192-sort-no-constructor), and a theory with no model has no final
 /// configuration in any model (kk:t340-hook-eq-values [ruling] (6)), so `kore-exec`, run or

@@ -108,6 +108,10 @@
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
 //!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
 //!   is a generator's and no generator's ([`no_junk_false`]).
+//! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
+//!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
+//!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
+//!   ([`no_junk_injection_sentences`], [`UndecidedForm::NoJunkInjectionApart`]).
 //! - An equation at a symbol whose existence sentence is written whose evaluation, at a ground
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
@@ -167,6 +171,7 @@ use k_rust_kore::names::{
     DEFAULT_RULE_PRIORITY, KoreAttribute, OWISE_RULE_PRIORITY, WellKnownSymbol,
 };
 
+mod finite_carrier;
 mod never_paired;
 
 /// The entry whose ruling a hook's own sentence, or a collection sentence, false of the hook's
@@ -177,6 +182,11 @@ const HOOK_SENTENCE_ENTRY: &str = "kk:t340-hook-eq-values";
 /// sort denotes an element apart from every generator's: a disjunction denotes the union of its
 /// operands, and every carrier is nonempty (settled, its (1)-(3)).
 const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
+
+/// The entry whose convention holds a symbol its scope test selects apart from an injection into
+/// the symbol's result sort ([ruling.kore] (6)), and by whose (7) a written sentence that
+/// contradicts the convention's sentence leaves the text no model (settled).
+const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
 
 /// The entry whose ruling an equation giving no value to an application of a symbol whose
 /// existence sentence is written leaves the text no model by (settled, form no-model).
@@ -263,6 +273,12 @@ pub enum UndecidedForm {
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
+    /// A no-junk sentence at a sort `S`, at least one of whose generators is the text's one sort
+    /// injection at `{S', S}`, beside a symbol at `S` whose one-value sentence is written and which
+    /// is apart from every generator: from each injection by kk:t401-inj-ctor-distinct's
+    /// convention ([ruling.kore] (6)), from each other generator by a written sentence
+    /// ([`no_junk_injection_sentences`]). Found only where decided false: no refusal names it.
+    NoJunkInjectionApart,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -351,6 +367,15 @@ pub enum UndecidedForm {
     /// of a symbol whose assoc, comm or idem law it writes (kk:t406 [ruling.kore] (1)-(2)), so
     /// only written KORE holds it.
     WrittenLawMeetsNoConfusion(ConventionLaw),
+    /// Constants of no argument at a sort hooked `BOOL.Bool`, each written one element, written
+    /// apart from one another (`finite_carrier`): the sort is exactly true and false
+    /// (kk:t405-hook-attribute D), so where the apart pairs close a cycle of odd length no two
+    /// values meet them and the text has no model (decided false, naming t405). Where a pair
+    /// written apart is merged by a written equality, or a constant of a 2-colourable component
+    /// heads a sentence of the shapes read that is not read, krust does not establish that a
+    /// model exists, and every answer that presumes one refuses (k-rust-a8's ruling, lane
+    /// FINCARRIER: a sound fallback, not a complete solver). Last in form order.
+    FiniteCarrierApart,
 }
 
 /// An algebraic law of a symbol `c : S, S -> S`. The first three are what a convention keyed on
@@ -433,11 +458,13 @@ impl UndecidedForm {
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
-            | Self::WrittenLawMeetsNoConfusion(_) => true,
+            | Self::WrittenLawMeetsNoConfusion(_)
+            | Self::FiniteCarrierApart => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
+            | Self::NoJunkInjectionApart
             | Self::ExistenceNoValue
             | Self::CeilAxiomRefuted
             | Self::UnitLaw
@@ -472,6 +499,9 @@ impl UndecidedForm {
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
             Self::NoJunkApart | Self::NoJunkUnlisted => crate::direct_answer::tickets::NOJUNK_COUNT,
+            // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
+            // it; the ticket of its family is the no-junk count's.
+            Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
             // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
             // and it has no ticket of its own yet.
             Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
@@ -496,6 +526,7 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsNoConfusion(_) => {
                 crate::direct_answer::tickets::UNREAD_CONVENTION_LAW
             }
+            Self::FiniteCarrierApart => crate::direct_answer::tickets::FINITE_CARRIER_APART,
         }
     }
 
@@ -515,6 +546,7 @@ impl UndecidedForm {
             Self::HookAlgebraic => "hook-algebraic",
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
+            Self::NoJunkInjectionApart => "nojunk-injection-apart",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -525,6 +557,7 @@ impl UndecidedForm {
             Self::ConventionLawUnread(_) => "convention-law-unread",
             Self::ConstructorLawUnread(_) => "constructor-law-unread",
             Self::WrittenLawMeetsNoConfusion(_) => "written-law-meets-no-confusion",
+            Self::FiniteCarrierApart => "finite-carrier-apart",
         }
     }
 }
@@ -749,6 +782,12 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
+        .chain(no_junk_injection_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+            &declarations,
+        ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
@@ -764,6 +803,10 @@ pub fn read_sentences(
             &errata_declarations,
             &modules,
             &declarations,
+        ))
+        .chain(finite_carrier::finite_carrier_sentences(
+            &errata_declarations,
+            &modules,
         ))
     {
         match verdict {
@@ -3143,6 +3186,184 @@ fn no_junk_false(
         })
 }
 
+/// The no-junk sentences onto an injection's image that leave the text no model beside a symbol
+/// kk:t401-inj-ctor-distinct's convention holds apart from that injection
+/// ([`UndecidedForm::NoJunkInjectionApart`]), each decided false.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{S}(g1, .., gn, \bottom{S}())` with each `gi` an application
+/// under existential binders. Beside it, a symbol `c` declared at `S`, no generator, with:
+/// - `c`'s one-value sentence written ([`written_existence`]);
+/// - each generator either an application of the text's one symbol declared `sortInjection{}()`
+///   at `{S', S}`, where the load holds `c` apart from `inj{S', S}` at `S'`
+///   (`SymbolAttributes::apart_from_injection`: t401 [ruling.kore] (4)'s scope test, read from the
+///   written text alone), or an application of a symbol without sort parameters written apart
+///   from `c` at every argument ([`apart_everywhere`]);
+/// - at least one generator of the first kind (with none, the form is [`no_junk_false`]'s).
+///
+/// The sentences have no common model. t401 [ruling.kore] (6) puts in the theory, at `c` and
+/// each such `S' < S`, `\not(\and(c(X1, .., Xk), inj{S', S}(Y0)))`, its variables ranging over
+/// every element: no element is both among those `c` gives at any argument and `inj{S', S}`'s at
+/// any element of `S'`, with no premise on how many elements `c` gives. Every carrier is
+/// non-empty, so `c` has an argument, and its one-value sentence gives it an element `e` of `S`
+/// there. The no-junk sentence holds only where it denotes the whole carrier of `S`: an `\or` is
+/// the union of its operands, an existential the union over its variables' elements, `\bottom`
+/// nothing (kk:t192-sort-no-constructor (3)), and an injection applied to a set the union of its
+/// applications to the set's elements; so `e` is a generator's element at some argument. Each
+/// generator is apart from `c` at every argument, by the convention's sentence or a written one:
+/// `e` is no generator's. No model, and that is t401's (7): a written sentence contradicting the
+/// convention's leaves the text no model, the convention's sentence staying in the theory.
+///
+/// No reading takes part: the convention is settled and read from the written text alone, and the
+/// other sentences are written. So the answer is `nomodel` in both modes, and it records nothing.
+/// Narrowed to one `sortInjection{}()` symbol in the text: with several, which of them the
+/// convention and the no-junk sentence name is kk:t841-several-sort-injections's matter, and the
+/// form is not read.
+fn no_junk_injection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    /// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
+    /// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
+    /// binders, at least one of them.
+    fn generators(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
+        fn operands<'a>(pattern: &'a Pattern, sort: &Sort, output: &mut Vec<&'a Pattern>) {
+            match pattern {
+                Pattern::Or {
+                    sort: own,
+                    arguments,
+                } if own == sort => {
+                    for argument in arguments {
+                        operands(argument, sort, output);
+                    }
+                }
+                other => output.push(other),
+            }
+        }
+        let Pattern::Or { sort, .. } = pattern else {
+            return None;
+        };
+        let mut flat = Vec::new();
+        operands(pattern, sort, &mut flat);
+        let mut bottom = false;
+        let mut heads = Vec::new();
+        for operand in flat {
+            let mut body = operand;
+            while let Pattern::Exists { body: inner, .. } = body {
+                body = inner;
+            }
+            match body {
+                Pattern::Bottom { sort: own } if own == sort => bottom = true,
+                Pattern::Application { symbol, .. } => heads.push(symbol),
+                _ => return None,
+            }
+        }
+        (bottom && !heads.is_empty()).then_some((sort, heads))
+    }
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    let [injection] = injections.as_slice() else {
+        return Vec::new();
+    };
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, heads)) = generators(pattern) else {
+                continue;
+            };
+            for (&name, declared) in declarations {
+                if declared.result_sort != sort
+                    || heads.iter().any(|head| head.name == name)
+                    || !theory.iter().any(|axiom| written_existence(axiom, name))
+                {
+                    continue;
+                }
+                let Some(symbol) = loaded.symbols().get(name) else {
+                    continue;
+                };
+                let apart_sources: BTreeSet<Sort> = symbol
+                    .attributes
+                    .injection_sources_apart()
+                    .iter()
+                    .map(k_rust_backend::externalize::sort)
+                    .collect();
+                let mut by_convention = BTreeSet::new();
+                let mut written = BTreeSet::new();
+                let apart = heads.iter().all(|head| {
+                    if head.name == *injection {
+                        match head.sort_parameters.as_slice() {
+                            [source, target]
+                                if target == sort && apart_sources.contains(source) =>
+                            {
+                                by_convention.insert(source.to_string());
+                                true
+                            }
+                            _ => false,
+                        }
+                    } else {
+                        let apart = head.sort_parameters.is_empty()
+                            && theory
+                                .iter()
+                                .any(|axiom| apart_everywhere(axiom, name, &head.name));
+                        written.insert(head.name.as_str());
+                        apart
+                    }
+                });
+                if !apart || by_convention.is_empty() {
+                    continue;
+                }
+                let written = if written.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        ", and which it writes apart from {} at every argument",
+                        written.into_iter().collect::<Vec<_>>().join(", ")
+                    )
+                };
+                found.push((
+                    UndecidedSentence {
+                        form: UndecidedForm::NoJunkInjectionApart,
+                        sentence: format!(
+                            "the no-junk axiom {} of the module {}, beside {name}",
+                            Printer::compact().print_pattern(pattern),
+                            module.name
+                        ),
+                    },
+                    Some((
+                        INJECTION_APART_ENTRY,
+                        format!(
+                            "at {name}'s element, which its existence sentence states, which \
+                             kk:t401-inj-ctor-distinct's convention holds apart from {injection} \
+                             at every element of {}{written}",
+                            by_convention.into_iter().collect::<Vec<_>>().join(", ")
+                        ),
+                    )),
+                ));
+            }
+        }
+    }
+    found
+}
+
 /// The written equalities of two applications that leave the text no model beside a written
 /// no-confusion and a written one-value sentence ([`UndecidedForm::WrittenEqualityApart`]), each
 /// decided false (kk:t836-written-facts-no-denotation (f)).
@@ -4309,4 +4530,333 @@ fn written_apart(axiom: &Pattern, one: &str, other: &str) -> bool {
         .collect();
     heads.len() == 2
         && ((heads[0] == one && heads[1] == other) || (heads[0] == other && heads[1] == one))
+}
+
+/// The entry that states a symbol's one value at every argument from `function{}()` together
+/// with `total{}()` at a symbol with no sort parameter (settled, form means; its statement and
+/// reason (5): a fact giving the symbol no value at some argument leaves the text no model).
+const TOTAL_FUNCTION_ENTRY: &str = "kk:t465-total-with-function";
+
+/// The most instances of a `KEQUAL.ite` symbol's sort parameters at the text's sorts
+/// [`hook_silence`] reads; a symbol with more is not read, and so never found.
+const ITE_INSTANCES: usize = 1 << 16;
+
+/// A hooked symbol of the text's own whose one-value fact its hook contradicts at some argument
+/// under the reading `hook-carries` of hook-at-declared-sort ([`hook_silence`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HookSilence {
+    /// The symbol, by its KORE name.
+    pub symbol: String,
+    /// Its hook.
+    pub hook: String,
+    /// The entries whose statements each deny the model: kk:t836-written-facts-no-denotation's
+    /// (its clause (c)), and kk:t465-total-with-function's where the one-value fact is
+    /// `function{}()` with `total{}()`.
+    pub entries: BTreeSet<&'static str>,
+    /// Where the hook's operation gives the symbol no value.
+    pub silence: String,
+    /// What gives the symbol exactly one value at every argument.
+    pub one_value: String,
+}
+
+impl fmt::Display for HookSilence {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "the symbol {} is hooked {}, whose operation at the declared sorts gives it no value \
+             {}, while {} gives it exactly one value at every argument",
+            self.symbol, self.hook, self.silence, self.one_value
+        )
+    }
+}
+
+/// The first hooked symbol of the theory of `module` in `definition` whose hook gives it no value
+/// at some argument under the reading `hook-carries` of hook-at-declared-sort, while a fact of
+/// the text gives it exactly one value at every argument: under that reading the text has no
+/// model (kk:t207-hook-result-sort (7); the fact's entry and kk:t836-written-facts-no-denotation
+/// (c)). `None` where none is found.
+///
+/// Under `hook-carries` a hooked symbol is its hook's operation at its declared sorts: its value
+/// at an argument is the operation's value there where that is an element of its result sort,
+/// and it has none where the operation is undefined or its value lies outside the result sort.
+/// Every carrier is nonempty (introduction-to-matching-logic.tex:704-707), so a sort of
+/// arguments at which the operation is silent holds one. Two silences are read, from the
+/// declaration and the written sorts alone, never from a run, so they hold whether or not a
+/// sentence applies the symbol:
+///
+/// - an argument position the operation is defined only at builtin values
+///   (`k_rust_backend::builtin::defined_only_at_builtin_values`), declared at a sort with no sort
+///   hook that lies in no written subsort pair: no element of it is a builtin value;
+/// - `KEQUAL.ite`, at an instance of its sort parameters at the text's sorts whose condition sort
+///   carries `BOOL.Bool`'s hook, with a branch at a sort that is not its result sort and is in no
+///   subsort order with it: at that branch's condition the operation's value is the branch's
+///   argument, no element of the result sort.
+///
+/// Each such argument fails kk:t405-hook-attribute [ruling.kore] (2)'s test (at the instance,
+/// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
+/// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
+/// one-value fact is the symbol's written one-value sentence covering every instance
+/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter and
+/// no `functional{}()`, `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and
+/// t836); `total{}()` alone or `functional{}()` with no written sentence is not read (their
+/// meanings are kk:t464's and kk:t397's points).
+#[must_use]
+pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let sorts = WrittenSorts::of(&modules);
+    let mut found = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            let hook = attribute_string(attributes, "hook")?;
+            let silence = argument_outside_domain(hook, argument_sorts, &sorts).or_else(|| {
+                branch_outside_result(hook, symbol, argument_sorts, result_sort, &sorts)
+            })?;
+            let (entries, one_value) = one_value_fact(&theory, symbol, attributes)?;
+            Some(HookSilence {
+                symbol: symbol.name.clone(),
+                hook: hook.to_owned(),
+                entries,
+                silence,
+                one_value,
+            })
+        });
+    // Every entry whose statement denies the model at some found symbol names the no model, so
+    // the first symbol's account carries the union of all the found symbols' entries.
+    let mut first = found.next()?;
+    for other in found {
+        first.entries.extend(other.entries);
+    }
+    Some(first)
+}
+
+/// The entries that each, by itself, state the no model beside a silence of `symbol`'s hook, and
+/// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
+/// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
+/// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
+/// `total{}()` at a symbol with no sort parameter, no written one-value sentence and no
+/// `functional{}()` is [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+fn one_value_fact(
+    theory: &[&Pattern],
+    symbol: &Symbol,
+    attributes: &Attributes,
+) -> Option<(BTreeSet<&'static str>, String)> {
+    let every_instance = |parameters: &[Sort]| {
+        let mut seen = BTreeSet::new();
+        parameters
+            .iter()
+            .all(|parameter| matches!(parameter, Sort::Variable(name) if seen.insert(name)))
+    };
+    if theory.iter().any(|axiom| {
+        existence_head(axiom)
+            .is_some_and(|head| head.name == symbol.name && every_instance(&head.sort_parameters))
+    }) {
+        return Some((
+            BTreeSet::from([WRITTEN_FACTS_ENTRY]),
+            "its written one-value sentence".to_owned(),
+        ));
+    }
+    let bare = |key: &str| {
+        attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, arguments }
+                if symbol.name == key && arguments.is_empty())
+        })
+    };
+    (symbol.sort_parameters.is_empty() && bare("function") && bare("total") && !bare("functional"))
+        .then(|| {
+            (
+                BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+                "function{}() together with total{}()".to_owned(),
+            )
+        })
+}
+
+/// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort
+/// parameter, with its sort hook if it carries one, and the written subsort pairs between such
+/// sorts.
+struct WrittenSorts<'a> {
+    declared: BTreeMap<&'a str, Option<&'a str>>,
+    pairs: BTreeSet<(&'a str, &'a str)>,
+}
+
+impl<'a> WrittenSorts<'a> {
+    fn of(modules: &[&'a Module]) -> Self {
+        let mut sorts = WrittenSorts {
+            declared: BTreeMap::new(),
+            pairs: BTreeSet::new(),
+        };
+        for sentence in modules.iter().flat_map(|module| &module.sentences) {
+            match sentence {
+                Sentence::SortDeclaration {
+                    name,
+                    parameters,
+                    attributes,
+                    ..
+                } if parameters.is_empty() => {
+                    sorts
+                        .declared
+                        .insert(name.as_str(), attribute_string(attributes, "hook"));
+                }
+                Sentence::Axiom { attributes, .. } => {
+                    for attribute in &attributes.0 {
+                        if let Pattern::Application { symbol, arguments } = attribute
+                            && symbol.name == KoreAttribute::Subsort.as_str()
+                            && arguments.is_empty()
+                            && let [lesser, greater] = symbol.sort_parameters.as_slice()
+                            && let (Some(lesser), Some(greater)) =
+                                (nullary_sort(lesser), nullary_sort(greater))
+                        {
+                            sorts.pairs.insert((lesser, greater));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        sorts
+    }
+
+    /// Whether `sort` is declared with no sort hook and lies in no written subsort pair.
+    fn unhooked_alone(&self, sort: &str) -> bool {
+        self.declared.get(sort) == Some(&None)
+            && !self
+                .pairs
+                .iter()
+                .any(|(lesser, greater)| *lesser == sort || *greater == sort)
+    }
+
+    /// Whether `lesser` is below `greater` by a chain of written subsort pairs.
+    fn below(&self, lesser: &str, greater: &str) -> bool {
+        let mut reached = BTreeSet::from([lesser]);
+        let mut pending = vec![lesser];
+        while let Some(sort) = pending.pop() {
+            for (from, to) in &self.pairs {
+                if *from == sort && reached.insert(*to) {
+                    if *to == greater {
+                        return true;
+                    }
+                    pending.push(*to);
+                }
+            }
+        }
+        false
+    }
+}
+
+/// The name of `sort` where it is a sort with no argument.
+fn nullary_sort(sort: &Sort) -> Option<&str> {
+    match sort {
+        Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
+        _ => None,
+    }
+}
+
+/// Where `hook`'s operation is silent at an argument position declared at a sort that holds no
+/// builtin value ([`hook_silence`]'s first form).
+fn argument_outside_domain(
+    hook: &str,
+    argument_sorts: &[Sort],
+    sorts: &WrittenSorts<'_>,
+) -> Option<String> {
+    argument_sorts
+        .iter()
+        .enumerate()
+        .find_map(|(position, sort)| {
+            let sort = nullary_sort(sort)?;
+            (sorts.unhooked_alone(sort)
+                && k_rust_backend::builtin::defined_only_at_builtin_values(
+                    hook,
+                    argument_sorts.len(),
+                    position,
+                ))
+            .then(|| {
+                format!(
+                    "at any argument whose argument {} is an element of {sort}, which carries no \
+                     sort hook and lies in no subsort pair, so that it is no builtin value, the \
+                     only arguments {hook} is defined at there",
+                    position + 1
+                )
+            })
+        })
+}
+
+/// Where `KEQUAL.ite`, the hook of `symbol` declared at `argument_sorts` and `result_sort`, is
+/// silent at an instance of the symbol's sort parameters at the text's sorts, its value a branch
+/// outside the result sort ([`hook_silence`]'s second form).
+fn branch_outside_result<'s>(
+    hook: &str,
+    symbol: &'s Symbol,
+    argument_sorts: &'s [Sort],
+    result_sort: &'s Sort,
+    sorts: &WrittenSorts<'s>,
+) -> Option<String> {
+    let [condition, then_branch, else_branch] = argument_sorts else {
+        return None;
+    };
+    if hook != "KEQUAL.ite" {
+        return None;
+    }
+    let parameters: Vec<&str> = symbol
+        .sort_parameters
+        .iter()
+        .filter_map(|parameter| match parameter {
+            Sort::Variable(name) => Some(name.as_str()),
+            Sort::Application { .. } => None,
+        })
+        .collect();
+    let candidates: Vec<&str> = sorts.declared.keys().copied().collect();
+    let instances = candidates
+        .len()
+        .checked_pow(u32::try_from(parameters.len()).ok()?)?;
+    if instances > ITE_INSTANCES {
+        return None;
+    }
+    (0..instances).find_map(|index| {
+        let mut assignment = BTreeMap::new();
+        let mut rest = index;
+        for parameter in &parameters {
+            assignment.insert(*parameter, candidates[rest % candidates.len()]);
+            rest /= candidates.len();
+        }
+        let at = |sort: &'s Sort| -> Option<&'s str> {
+            match sort {
+                Sort::Variable(name) => assignment.get(name.as_str()).copied(),
+                Sort::Application { .. } => nullary_sort(sort),
+            }
+        };
+        let (condition, then_sort, else_sort, result) = (
+            at(condition)?,
+            at(then_branch)?,
+            at(else_branch)?,
+            at(result_sort)?,
+        );
+        if sorts.declared.get(condition) != Some(&Some("BOOL.Bool")) {
+            return None;
+        }
+        [(then_sort, "true", 2), (else_sort, "false", 3)]
+            .into_iter()
+            .find(|(branch, _, _)| {
+                *branch != result && !sorts.below(branch, result) && !sorts.below(result, branch)
+            })
+            .map(|(branch, value, position)| {
+                format!(
+                    "at its instance ({condition}, {then_sort}, {else_sort}) : {result} and a \
+                     condition {value}, where the operation's value is its argument {position}, \
+                     an element of {branch}, a sort that is not {result} and is in no subsort \
+                     order with it"
+                )
+            })
+    })
 }
