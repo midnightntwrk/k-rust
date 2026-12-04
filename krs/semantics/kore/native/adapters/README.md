@@ -8,6 +8,7 @@ Each adapter's header states its leg; this file states only what they share beyo
 A one-shot run loads the k-rust binding and opens krust's kcompile of kore.k (`openRunnableDefinitionNative(KORE_K_KRUST_DEFINITION)`, about 0.7 s and 360 MB) before it answers its one row.
 Serve mode (`serve.mts`) does that once per process and then answers many rows, each exactly as a one-shot run of the same command answers it.
 It is offered by `krust-direct.mts`, `reference-k-direct.mts` and `llvm-direct.mts`.
+Measured 2026-12-05 on krust-direct (`default 100`, the first 50 controls' `kore-k.toml`, 21 finals and 29 rejections, under `nice -n 19` on a host at load 40): one-shot runs 2.7 rows/s, 16.8 s CPU, 334 MiB peak per process; one server 46 rows/s (its handshake 0.7 s in), 1.3 s CPU, 321 MiB, and its outputs byte-identical to the one-shot runs'; over 500 rows, 80 rows/s with its resident memory still 320 MiB.
 
 ### Starting a server
 
