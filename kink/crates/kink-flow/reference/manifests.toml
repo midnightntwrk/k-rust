@@ -375,8 +375,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "implementation[].calls"
-meaning = "The identity of what shapes each backend call of a staged implementation besides the bytes it sends and its session's (the run-side code, the reference toolchain's pin): every call record's key holds its digest."
-keys = ["identity"]
+meaning = "How a staged implementation's backend calls are keyed and admitted: `identity`, what shapes each call besides the bytes it sends and its session's (the run-side code, the reference toolchain's pin), whose digest every call record's key holds; `memory_mb`, the declared peak memory in MiB of one conversation that makes calls, which `compare --fill --jobs` charges each such conversation in flight (undeclared, they are made one at a time)."
+keys = ["identity", "memory_mb"]
 refused_at = "implementation[0].calls.zz_unknown"
 probe = '''
 [spec]

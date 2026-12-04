@@ -249,13 +249,20 @@ pub mod tickets {
     /// generators supply the elements the text needs, and so whether it has a model
     /// (kk:t192-sort-no-constructor), krust does not count. Proposed spelling, for k-rust-a8.
     pub const NOJUNK_COUNT: &str = "KK-KRUST-L3-NOJUNK-COUNT";
+    /// The text states a ceil axiom with a condition, `\ceil(l) = C requires R` with no
+    /// `simplification` attribute (`crate::whole_text`, the `ceil-axiom-conditional` form): a
+    /// sentence of the theory that the claim check and the definedness walk do not read, since
+    /// they read only unconditional ceil equations. Whether it leaves the text no model krust does
+    /// not decide, so no answer that presumes a model is reported beside it (k-rust-a8's ruling
+    /// Q-M6, 2026-12-04). Proposed spelling, for k-rust-a8.
+    pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 25] = [
+    pub const ALL: [&str; 26] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -281,6 +288,7 @@ pub mod tickets {
         HOOK_SENTENCE,
         COLLECTION_SENTENCE,
         NOJUNK_COUNT,
+        UNREAD_CEIL_AXIOM,
     ];
 }
 

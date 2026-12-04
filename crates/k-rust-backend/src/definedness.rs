@@ -9173,8 +9173,8 @@ mod tests {
     /// The deferred definedness of `chrChar(X)` at a surrogate's number is the point
     /// string-surrogate-code-points' (kk:t712-chrchar-surrogate, kk:t802-string-surrogate-characters),
     /// asked only where the path reaches the surrogates. Under `0 <= X < 128` its `\ceil` is
-    /// decided in both modes, no reading taken: what is left is the integer bounds the facts
-    /// imply, which the predicate simplifier does not discharge from integer facts. Under `55296 <= X < 57344` a default-mode run takes
+    /// decided in both modes, no reading taken, and nothing is left: the integer bounds of the
+    /// row's domain are implied by the facts. Under `55296 <= X < 57344` a default-mode run takes
     /// `scalar-values-only`, records it, and the `\ceil` is `\bottom`; a strict run takes none
     /// and keeps the definedness undecided. A literal at a surrogate's number gives the row no
     /// domain: the evaluator answers the point there.
@@ -9182,15 +9182,6 @@ mod tests {
     #[test]
     fn a_symbolic_code_point_asks_the_surrogate_point_only_where_its_path_reaches_it() {
         use crate::simplify::{SimplificationOptions, simplify_predicates_with_solver};
-        // Whether a predicate holds a `\ceil` or a deferred definedness.
-        fn opaque(predicate: &Predicate) -> bool {
-            match predicate {
-                Predicate::Ceil(_) | Predicate::Defined(_) => true,
-                Predicate::Not(inner) => opaque(inner),
-                Predicate::And(inner) | Predicate::Or(inner) => inner.iter().any(opaque),
-                _ => false,
-            }
-        }
         // A residue's connectives and atoms' heads, for a readable failure.
         fn shape(predicate: &Predicate) -> String {
             let term = |term: &Term| match term.kind() {
@@ -9257,9 +9248,10 @@ mod tests {
                 SimplificationOptions::default(),
                 &solver,
             );
-            // What is left holds no opaque definedness, and the facts imply each of it: the
-            // integer bounds `X < 1114112` and `\not(55296 <= X < 57344)`, which the predicate
-            // simplifier does not discharge from integer facts (of no row, this one included).
+            // Nothing is left: the row's integer bounds, `X < 1114112` and
+            // `\not(55296 <= X < 57344)`, are implied by the facts in force, and the conjunction
+            // simplifier drops an integer atom so implied (`simplify::tests`, "implied integer
+            // atom", holds the contrast where the facts do not imply it).
             let shown = format!(
                 "{mode:?}: {:?}",
                 simplified.as_ref().map(|left| left
@@ -9269,17 +9261,7 @@ mod tests {
             let Ok(Ok(left)) = &simplified else {
                 panic!("{shown}");
             };
-            assert!(left.iter().all(|left| !opaque(left)), "{shown}");
-            assert!(
-                left.iter().all(|left| {
-                    crate::confluence::conditions::implied_by_integers(
-                        &definition,
-                        &within("0", "128"),
-                        left,
-                    )
-                }),
-                "{shown}"
-            );
+            assert!(left.is_empty(), "{shown}");
             assert_eq!(run.readings(), Vec::new(), "{mode:?}");
             assert_eq!(run.opened(), None, "{mode:?}");
         }

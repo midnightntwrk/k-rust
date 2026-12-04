@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c4983-wholeinja-rhs-apart-partner-chain-nomodel
+# (README.md, "Controls"; WHOLEINJ-A form A's alone test at P): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4983-WHOLEINJA-RHS-APART-PARTNER-CHAIN-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4983-wholeinja-rhs-apart-partner-chain-nomodel.kore):
+c4982-wholeinja-rhs-apart-partner-equated-nomodel's, with a constant d of SortE (:8, one element by
+:18) and the join of sumEI(a, v) with c written through it, d = sumEI(a, v) (:28) and d = c (:29), in
+place of c4982's sumEI(a, v) = c. sumEE and c apart (:26), sumEE's only written no-confusion; the
+overload axiom sumEE(K0, inj(K1)) = sumEI(K0, K1) (:31); s = v => w (:33). The start is v, which applies
+neither sumEE nor sumEI.
+The end. :31 at K0 = a, K1 = v makes sumEE(a, inj(v)) the set sumEI(a, v), which :28 makes d's and :29
+c's, one element by :17. So sumEE(a, inj(v)) and c share that element, and :26 says no element is both
+a sumEE term and c: no interpretation satisfies the text, reached or not
+(kk:t836-written-facts-no-denotation, clause (f)). Every sentence used is written; no reading bears.
+How kore.k reads it. sumEI heads neither equation's left side, so t407's outside reading takes sumEI
+apart from c ([t407-overload-equal-outside]: equatedSym reads a bare equality's left side's head), and
+form A's partner test passes; but sumEI is in sentences other than :31 and its one-value sentence, so
+rule [wholeinj-ovl-rhs-apart]'s alone test at P fails, :31 stays case (iv)'s, and the run answers the
+ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a value. The
+alternative, that test dropped (mutation wholeinj-a-p-alone-dropped), marks :31 consistent and the run
+answers the value {w}.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

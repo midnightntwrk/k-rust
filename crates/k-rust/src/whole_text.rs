@@ -9,7 +9,7 @@
 //! refusal naming the sentence ([`UndecidedForm::ticket`]), whatever the run applies: the
 //! sentence bears on every model, not only on the steps that reach its symbols.
 //!
-//! [`undecided_sentences`] finds the sentences of three forms krust does not decide; each form
+//! [`undecided_sentences`] finds the sentences of four forms krust does not decide; each form
 //! is split by what krust reads, so that the forms refused ([`UndecidedForm::refuses`]) are a
 //! choice among measured ones, not a rewrite of the detector.
 //!
@@ -53,6 +53,17 @@
 //!   no model. The narrow form names a symbol written apart from each generator
 //!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
 //!   ([`UndecidedForm::NoJunkUnlisted`]).
+//!
+//! Every sentence of the text is judged, and one the checks cannot read is not judged
+//! consistent: so the fourth form, **a conditional ceil axiom** (k-rust-a8's ruling Q-M6 of
+//! 2026-12-04). `\ceil(l) = C requires R` with no `simplification` attribute is a sentence of the
+//! theory, true in every model (no claim, which the definedness gate validates or withholds), so
+//! the text may still have no model by it. The claim check and the definedness walk read only
+//! the unconditional ceil equations (`definedness::may_state_defined`), so this one is never read,
+//! neither shown consistent with the text's other sentences nor refuted by them
+//! ([`UndecidedForm::CeilAxiomConditional`]). The text is valid (KORE's validity names no
+//! attribute, kk:t396-ctor-attribute-alone (1)): it is not refused at load, and every answer that
+//! presumes a model refuses, naming it, until the checks read such an axiom.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -220,6 +231,14 @@ pub enum UndecidedForm {
     /// nothing of whether the theory has a model, and one that rests on a reading is a run's
     /// (`direct_answer`). So no refusal names it.
     UnitLaw,
+    /// A ceil axiom with a condition, `\ceil(l) = C requires R` carrying no `simplification`
+    /// (module documentation): a sentence of the theory the claim check and the definedness walk
+    /// do not read, since they read only unconditional ceil equations. It is never decided here:
+    /// a refutation under its `requires` would leave the text no model, and a decision that it
+    /// is consistent would drop it, neither of which krust computes yet (k-rust-a8's ruling
+    /// Q-M6 of 2026-12-04). Last in form order, so a text with another refusing sentence names
+    /// that one as before.
+    CeilAxiomConditional,
 }
 
 impl UndecidedForm {
@@ -238,6 +257,9 @@ impl UndecidedForm {
     /// krust neither shows true of the hook's values nor decides false
     /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
     /// HOOKTICKET-2), and a no-junk sentence beside a symbol written apart from its generators.
+    /// So is a conditional ceil axiom, which no check reads ([`Self::CeilAxiomConditional`]): an
+    /// answer beside it would claim it judged consistent, which nothing did (a8's ruling Q-M6 of
+    /// 2026-12-04).
     ///
     /// The others are found and measured, each for its own reason: a simplification or ceil
     /// equation at a hooked symbol and the broad no-junk form are off by a8's ruling of
@@ -255,7 +277,8 @@ impl UndecidedForm {
             | Self::HookUnmodelled
             | Self::CollectionLaw
             | Self::HookAlgebraic
-            | Self::NoJunkApart => true,
+            | Self::NoJunkApart
+            | Self::CeilAxiomConditional => true,
             Self::HookNeverPaired
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
@@ -296,6 +319,7 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
             // ticket of the unit law's sites is the one a run refusing an unread law names.
             Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
+            Self::CeilAxiomConditional => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
         }
     }
 
@@ -317,6 +341,7 @@ impl UndecidedForm {
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
             Self::UnitLaw => "unit-law",
+            Self::CeilAxiomConditional => "ceil-axiom-conditional",
         }
     }
 }
@@ -435,6 +460,7 @@ pub fn read_sentences(
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
+        .chain(conditional_ceil_axioms(loaded))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -703,6 +729,39 @@ fn hook_sentences(
         }
     }
     found
+}
+
+/// The conditional ceil axioms ([`UndecidedForm::CeilAxiomConditional`]): the ceil equations of
+/// the loaded theory with no `simplification` attribute whose `requires` is not empty. The claim
+/// check and the definedness walk read a ceil equation only where its `requires` is empty
+/// (`definedness::may_state_defined`, `ceil_theory_instance`), so this negates their clause on
+/// the rule as they read it, not on the written pattern. One with `simplification` is a claim,
+/// which the definedness gate validates or withholds (`definedness::ceil_claim_gate`), never a
+/// sentence of the theory the answer rests on unread. None is decided false.
+fn conditional_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
+    loaded
+        .ceil_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+        .filter(|rule| !rule.attributes.simplification && !rule.requires.is_empty())
+        .map(|rule| {
+            let symbol = match rule.lhs.kind() {
+                TermKind::Application { symbol, .. } => format!(" at {}", symbol.name),
+                _ => String::new(),
+            };
+            (
+                UndecidedSentence {
+                    form: UndecidedForm::CeilAxiomConditional,
+                    sentence: format!(
+                        "the ceil axiom {}{symbol}, whose requires no check reads",
+                        axiom_name(&rule.attributes)
+                    ),
+                },
+                None,
+            )
+        })
+        .collect()
 }
 
 /// Where the hook pair `pair` shows its equation false of the hook's values: the overlap and the

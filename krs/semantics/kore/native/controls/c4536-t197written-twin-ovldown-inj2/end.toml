@@ -20,9 +20,12 @@ element with some inj(y), unstated (t841 point (3)): the end is kk:t423-unstated
 the start final where it is no instance of \exists X Y. sumEI(X, Y), and c final where it is one (c and
 sumEI apart under kk:t396-ctor-attribute-alone's default constructors-unless-equated: sumEI heads no
 equation's left side).
-Superseded (k-rust-a8, 2026-12-04, T396MEM): t396 does not reach sumEI, a least member, and c against
-sumEI is unwritten, so that apartness is t407's point; this default end must be re-argued when its
-KK-WHOLETEXT-INJ-EQ-UNDECIDED ticket clears, and until then it is not to be trusted.
+Re-argued (WHOLEINJ-A2, the KK-WHOLETEXT-INJ-EQ-UNDECIDED ticket cleared): t396 does not reach sumEI, a
+member (k-rust-a8, 2026-12-04, T396MEM), and c against sumEI is unwritten, so that apartness is t407's
+point: under kk:t407-overload-uncovered's overload-equal (meet-closed-family's pick at the two-member
+family {sumEE, sumEI}, a default this end already names) a member's terms share no element with a
+constructor outside every family that heads no equation, c here ([t407-overload-equal-outside]). The
+two finals are the same under that reading.
 The strict end. Under distinct the start is apart from every sumEI term; under distinct
 the members share no element at covered arguments, and :29, written, with :23 makes sumEE(e, inj(i))
 the non-empty set sumEI(e, i): no model. The readings that give no model are thus t197's distinct and
@@ -31,14 +34,27 @@ overload axiom (:29) and sumEI's one-value sentence (:23), and those have no mod
 is open on both points, as c4136's was
 before T197WRITTEN. This twin carries c4136's reach of ovlDown and rule
 [t841-other-injection-unstated] (ovlOtherInj) under rule [t197-overload-equal-down].
+t493's point (WHOLEINJ-A2, k-rust-a8's ruling of 2026-12-04). sumEE carries injective{}() and heads
+the overload axiom's left side. Under kk:t493-injective-attribute-alone's default
+injectivity-unless-equated the attribute states sumEE one way only where sumEE heads the left side of
+no equation of the theory, so here it states nothing beyond the written sentences: sumEE's only
+written no-confusion is its apart sentence from c, unary in sumEE, and kore.k's whole-text check
+decides the overload axiom consistent (rules [wholeinj-ovl-rhs-apart] and
+[wholeinj-ovl-rhs-apart-injective]) by the construction c4980-wholeinja-rhs-apart-covered-value's end
+gives. Under t493's other readings the attribute states sumEE one way at every pair of tuples: the
+construction's re-valued sumEE(k0, inj(k1)) = sumEI(k0, k1) must then share no element with sumEE's
+values at uncovered tuples, which nothing written or read gives, so whether the text has a model is
+undecided there. The default end below rests on the three decided defaults together, and the strict
+end is open on t493 jointly with t197 and t407. Until WHOLEINJ-A2 the run answered the ticket
+KK-WHOLETEXT-INJ-EQ-UNDECIDED here under a FLOW.toml waiver.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = [
   '''\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \not{SortE{}}(\exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEI{}(X:SortE{}, Y:SortV{})))))''',
   '''\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblsumEE{}(Lbla{}(), inj2{SortV{}, SortE{}}(Lblv{}())), \exists{SortE{}}(X:SortE{}, \exists{SortE{}}(Y:SortV{}, LblsumEI{}(X:SortE{}, Y:SortV{}))))))''',
 ]
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", injective-attribute-meaning = "injectivity-unless-equated" }
