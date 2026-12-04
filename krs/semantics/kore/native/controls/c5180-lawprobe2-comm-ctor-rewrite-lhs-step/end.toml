@@ -26,7 +26,10 @@ side c(a, b); it steps to done (kk:t02-step-successors [ruling.kore] (2), (3)), 
 done is final, its element in no c-term (:16; kk:t06-final-configuration). A model: S = {u, v, d, w},
 a = {u}, b = {v}, done = {d}, c = {w} at every argument; every written sentence, the law and the no
 junk hold. The finals are {done}. Under stated-laws-only the law stands against c's no confusion at the
-pairs it equates, and the finals are {done} by the same argument and model.
+pairs it equates, and c keeps its one way elsewhere and its apartness from a, b and done (DEFAULTS.toml,
+rule [t396-conv-law-paired]), which the model above breaks at c(u, u) against c(u, v); the step
+argument uses none of these facts, so the finals are {done} by the same argument. A model there: the
+free commutative magma over u, v and d, c the unordered pair, a = {u}, b = {v}, done = {d}.
 Under no-confusion and constructors-for-sort. Each states c's no confusion with itself at every
 carrier, whatever sentences stand: c(u, v) and c(v, u) meet only within c(u and v, v and u), c applied
 to the empty set, which is empty (introduction-to-matching-logic.tex:704-715). The law makes them one

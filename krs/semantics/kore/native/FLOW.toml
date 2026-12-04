@@ -2816,15 +2816,15 @@ reason = "precision; LAWPROBE (3) at K's _&_: c5176's text with c carrying comm{
 # an apartness or one-way fact by which it could decide "no match" at a law-equal pair: V1 c5178 (c5170 + c a
 # constructor), V2 c5179 (c5175 + e, a and c constructors, c also carrying unit{}()), V3 c5180 (c5173 + c a
 # constructor). None decides a wrong value: three tickets, the same ones as their LAWPROBE originals, precision all.
-# `reaches` by krust 75ce2b3a34 krun of the acfix2/kc kcompile (nice 19, desktop), the answer cell printed
-# by the binding (answer.ts's reader).
+# `reaches` by krust 75ce2b3a34 krun of main 3291d8dc65's kore.k kcompile (acfix2/kc, nice 19, desktop), the
+# answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5178-lawprobe2-comm-written-ctor-function-eq-apart-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-CYCLE\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-CYCLE"
-reason = "precision; LAWPROBE2 V1: c5170's text with c carrying constructor{}() alone, its commutativity written (c(K1, K2) = c(K2, K1), no attribute), the equation first(X0) = X where X0 is in c(X, Y), a and b one element each and written apart, the start first(c(a, b)). Every fact written: nomodel{kk:t836-written-facts-no-denotation} under every reading of t396 (the default withholds c's no confusion, c heading the written law; no-confusion and constructors-for-sort only add a second no model). kore.k reads the written law as an equation of c and answers the cycle ticket KK-EQ-CYCLE, as at c5170, neither {a} nor {b}: a ticket, no value. The matcher at first(c(X, Y)) is not reached, so c's constructor{}() is not exercised as a no-match fact here. Closed forward with c5170's reader"
+reason = "precision; LAWPROBE2 V1: c5170's text with c carrying constructor{}() alone, its commutativity written (c(K1, K2) = c(K2, K1), no attribute), the equation first(X0) = X where X0 is in c(X, Y), a and b one element each and written apart, the start first(c(a, b)). Every fact written: nomodel{kk:t836-written-facts-no-denotation} under every reading of t396 (the default withholds c's no confusion, c heading the written law; no-confusion and constructors-for-sort only add a second no model). kore.k reads the written law as an equation of c and answers the cycle ticket KK-EQ-CYCLE, as at c5170, neither {a} nor {b}: a ticket, no value. The answer is c5170's unchanged, so whether the matcher at first(c(X, Y)) consulted c's constructor{}() is not read here. Closed forward with c5170's reader"
 
 [[waiver]]
 check = "expectation"
@@ -2832,7 +2832,7 @@ program = "native/controls/c5179-lawprobe2-unit-ctor-ground-lhs-function-eq-apar
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t100-ctor-unit"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "precision; LAWPROBE2 V2: c5175's text with e, a and c carrying constructor{}(), c also unit{}(e()), e1 f(X0) = r1 where X0 is in c(a(), e()), e2 f(X0) = r2 where X0 is in a(), r1 and r2 written apart, the start f(a). The unit law makes c(a, e()) a's set, so e1 and e2 both apply at a: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} under every reading of t396 (the default withholds c's no confusion, c heading the unit law; no-confusion and constructors-for-sort have no model a second way, t396 (4)). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED, as at c5175: it does not read a and c apart past the unit law's label, so a's element against c(a(), e()) stays unstated, not e2's {r2}: a ticket, no value. Closed forward with c5175's matcher"
+reason = "precision; LAWPROBE2 V2: c5175's text with e, a and c carrying constructor{}(), c also unit{}(e()), e1 f(X0) = r1 where X0 is in c(a(), e()), e2 f(X0) = r2 where X0 is in a(), r1 and r2 written apart, the start f(a). The unit law makes c(a, e()) a's set, so e1 and e2 both apply at a: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} under every reading of t396 (the default withholds c's no confusion, c heading the unit law; no-confusion and constructors-for-sort have no model a second way, t396 (4)). kore.k answers the unstated-fact ticket KK-WAVE0-L3-UNSTATED, as at c5175, not e2's {r2}: a ticket, no value (that it does not read a and c apart past the unit law's label is inferred from the unchanged answer, not read here). Closed forward with c5175's matcher"
 
 [[waiver]]
 check = "expectation"
@@ -2840,4 +2840,4 @@ program = "native/controls/c5180-lawprobe2-comm-ctor-rewrite-lhs-step/kore-k.tom
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; LAWPROBE2 V3: c5173's text with c carrying comm{}() and constructor{}(), the rewrite axiom c(a, b) => done, a and b written apart, done written apart from every c-term, the start c(b, a). Strict open on t396 (no-confusion and constructors-for-sort state c injective, which t406 (5)'s law contradicts: no model); under the default constructors-unless-equated c heads the law's equation (the label KORE-NATIVE.t406-conv-law-equated), and the start steps to done: default finals {done}. kore.k answers the whole-text ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, as at c5173, not c(b, a) final and not a no model: a ticket, no value. The step's matcher is not reached, so c's constructor{}() is not exercised as a no-match fact here (c5177 reaches it under a wrapper). Closed forward with c5173's whole-text check"
+reason = "precision; LAWPROBE2 V3: c5173's text with c carrying comm{}() and constructor{}(), the rewrite axiom c(a, b) => done, a and b written apart, done written apart from every c-term, the start c(b, a). Strict open on t396 (no-confusion and constructors-for-sort state c injective, which t406 (5)'s law contradicts: no model); under the default constructors-unless-equated c heads the law's equation (the label KORE-NATIVE.t406-conv-law-equated), and the start steps to done: default finals {done}. kore.k answers the whole-text ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED, as at c5173, not c(b, a) final and not a no model: a ticket, no value. The answer is c5173's unchanged, so whether the step's matcher consulted c's constructor{}() is not read here (c5177 reaches the matcher under a wrapper). Closed forward with c5173's whole-text check"
