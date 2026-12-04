@@ -972,6 +972,21 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
             right,
         )
     };
+    // OVLTOP-4 (KCore's ruling Q-O11): `hu : Away, Away -> Away` with `attributes`, the
+    // constructor `eu`, and the function `gc : Exp -> Away`, which a ceil sentence names
+    // inside `\ceil`, at no pair's root.
+    let hu = |attributes: &str| {
+        format!(
+            r#"  symbol eu{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
+  symbol hu{{}}(SortAway{{}}, SortAway{{}}) : SortAway{{}} {attributes}
+  symbol gc{{}}(SortExp{{}}) : SortAway{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortAway{{}}, R}}(
+      \ceil{{SortAway{{}}, SortAway{{}}}}(gc{{}}(V:SortExp{{}})),
+      \and{{SortAway{{}}}}(\top{{SortAway{{}}}}(), \top{{SortAway{{}}}}()))) []
+"#
+        )
+    };
+    const HU_GC_Y: &str = "hu{}(gc{}(Y:SortExp{}), eu{}())";
     const FO: &str = "  symbol fo{}(SortExp{}) : SortAway{} [function{}()]\n";
     const FO_HOOKED: &str =
         "  hooked-symbol fo{}(SortExp{}) : SortAway{} [function{}(), hook{}(\"TEST.fo\")]\n";
@@ -1072,6 +1087,13 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
                 &format!("{}{}", with_fo("c3{}()"), caller("SortExp{}", "fo")),
                 "g{}(Y:SortExp{})",
             ),
+        ),
+        // OVLTOP-4 (KCore's ruling Q-O11): `kb() = hu(gc(Y), eu())`, `hu` a free function:
+        // `hu` stops, so `gc(Y)` is not walked, though `gc` does not stop (its ceil sentence
+        // names it outside a pair's root).
+        (
+            "away unit contrast",
+            away_free(&hu("[function{}()]"), HU_GC_Y),
         ),
         // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
         // form (`V` would count at `Exp` otherwise).
@@ -1211,6 +1233,37 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // equating the members' terms, though no position of the sentence is at `Exp`. A sort
         // is member-reached through the one-way symbols into it.
         ("away variable side", away_argument("", "W:SortAway{}")),
+        // OVLTOP-4 (KCore's ruling Q-O11): a symbol stops only where every sentence naming it
+        // reads it at a pair's root (or is its own one-value sentence). `gc`'s ceil sentence
+        // names it inside `\ceil`, so `gc` does not stop, and `kb() = gc(Y)` counts `Y` at
+        // `Exp`. Was clean (`gc` stopped): a wrong value by the ruling.
+        (
+            "away named outside a root",
+            away_free(&hu("[function{}()]"), "gc{}(Y:SortExp{})"),
+        ),
+        // Q-O11: `unit{}()` relates `hu`'s application to its argument, `hu(Y1, e) =
+        // hu(Y2, e)` giving `Y1 = Y2`: `hu` does not stop, `gc(Y)` is walked, `Y` counts. Was
+        // clean (`hu` stopped): a wrong value.
+        (
+            "away unit",
+            away_free(&hu("[function{}(), unit{}(eu{}())]"), HU_GC_Y),
+        ),
+        // Q-O11: a mirrored equation `K = hu(K, eu())` gives `hu` the value `K`, which varies:
+        // `hu` does not stop.
+        (
+            "away mirrored",
+            away_free(
+                &format!(
+                    "{}{}",
+                    hu("[function{}()]"),
+                    r"  axiom{R} \implies{R}(\top{R}(), \equals{SortAway{}, R}(
+      \ceil{SortAway{}, SortAway{}}(away{}()),
+      \and{SortAway{}}(\equals{SortAway{}, SortAway{}}(K:SortAway{}, hu{}(K:SortAway{}, eu{}())), \top{SortAway{}}()))) []
+"
+                ),
+                HU_GC_Y,
+            ),
+        ),
         // The depth-2 clean case's contrast: `hf` injective, the walk enters `cf(Y)` at `Far`,
         // which reaches `Exp` through `cf`.
         (

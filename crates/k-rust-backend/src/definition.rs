@@ -1898,7 +1898,13 @@ fn carrying_candidates(
     candidate: &dyn Fn(&str) -> bool,
     counted: &dyn Fn(SideSort<'_>) -> bool,
 ) -> BTreeSet<Name> {
-    let root = |side: &kore::Pattern| {
+    // The candidate at the root of `side` (past kompile's ensures conjunct), with the root's
+    // address, recorded in `read` as an occurrence read as a value.
+    fn root_of(
+        side: &kore::Pattern,
+        candidate: &dyn Fn(&str) -> bool,
+        read: &mut BTreeSet<usize>,
+    ) -> Option<Name> {
         let side = match side {
             kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
             _ => side,
@@ -1908,11 +1914,19 @@ fn carrying_candidates(
             | kore::Pattern::AssociativeApplication { symbol, .. }
                 if candidate(&symbol.name) =>
             {
+                read.insert(std::ptr::from_ref(side) as usize);
                 Some(Name::from(symbol.name.as_str()))
             }
             _ => None,
         }
-    };
+    }
+    // KCore's ruling Q-O11 (OVLTOP-4): the sentences giving a candidate's values are every
+    // sentence in which it occurs, on either side, in any form. An occurrence read here as a
+    // value is one at the root of an asserted pair's side; one at the operand of its own
+    // one-value sentence `\exists V. V = f(X̄)` states one value and is passed. Any other
+    // occurrence (below another symbol, in a premise, in a sentence of no pair) is not read,
+    // and the candidate is struck from the start: it does not stop (conservative).
+    let mut struck = BTreeSet::<Name>::new();
     // Each value is a side, or with `true` `\top` at that side's sort (KCore's ruling Q-O6:
     // `\floor(f(X))`, or an axiom `f(X)`, gives `f` every element of its sort as its value),
     // which carries where that sort is counted, as a value at it does.
@@ -1927,8 +1941,14 @@ fn carrying_candidates(
         if matches!(body, kore::Pattern::Rewrites { .. }) {
             continue;
         }
+        let mut read = BTreeSet::<usize>::new();
+        if let kore::Pattern::Exists { variable, body, .. } = body
+            && let Some(value) = one_value_operand(variable, body)
+        {
+            read.insert(std::ptr::from_ref(value) as usize);
+        }
         asserted_pairs(body, &mut |left, right, stated| {
-            let left_head = root(left);
+            let left_head = root_of(left, candidate, &mut read);
             let right = match right {
                 Paired::Pattern(right) => right,
                 Paired::Top => {
@@ -1941,15 +1961,23 @@ fn carrying_candidates(
             if let Some(head) = &left_head {
                 values.entry(head.clone()).or_default().push((right, false));
             }
-            if let Some(head) = root(right) {
+            if let Some(head) = root_of(right, candidate, &mut read) {
                 match (&left_head, stated) {
                     (Some(caller), true) => callees.push((caller.clone(), head)),
                     _ => values.entry(head).or_default().push((left, false)),
                 }
             }
         });
+        k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
+            if let kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } = node
+                && candidate(&symbol.name)
+                && !read.contains(&(std::ptr::from_ref(node) as usize))
+            {
+                struck.insert(Name::from(symbol.name.as_str()));
+            }
+        });
     }
-    let mut struck = BTreeSet::<Name>::new();
     loop {
         let mut stops = BTreeSet::<Name>::new();
         loop {
@@ -6622,11 +6650,23 @@ impl BackendDefinition {
         // `injective{}()`, no written one-way sentence; a declared function or an anywhere
         // production without those), with no hook, whose values carry no equality down. With
         // no member, no side counts, and the set is not needed.
+        //
+        // KCore's ruling Q-O11 (2026-12-04, OVLTOP-4) closes `opaque` over the conventions: a
+        // symbol carrying `unit{}()` or `idem{}()` does not stop, its law relating its
+        // application to an argument (`f(x, e) = x`, `f(x, x) = x`), which carries an equality
+        // down (`f(Y1, e) = f(Y2, e)` gives `Y1 = Y2`); `assoc{}()` and `comm{}()` keep the
+        // symbol on top and pass. Every other sentence naming the symbol is read by
+        // [`carrying_candidates`].
+        let idem_declared = declared_with(KoreAttribute::Idem);
         let stop_candidate = |name: &str| {
+            let key = Name::from(name);
             opaque(name)
-                && symbols
-                    .get(&Name::from(name))
-                    .is_some_and(|symbol| symbol.attributes.hook.is_none())
+                && !unit_declared.contains(&key)
+                && !idem_declared.contains(&key)
+                && symbols.get(&key).is_some_and(|symbol| {
+                    symbol.attributes.hook.is_none()
+                        && symbol.attributes.algebraic_axioms().keeps_root()
+                })
         };
         let carrying = if members.is_empty() {
             BTreeSet::new()
