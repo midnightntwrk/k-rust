@@ -3943,6 +3943,19 @@ mod tests {
     /// every fixture of AM-12's domains here: the same claims as a definition's own carry
     /// `simplification` at hooked heads no row decides, and no site applies them
     /// (`definedness::ceil_claim_gate`).
+    ///
+    /// INTBOUND re-pinned the first four cases. The text declares INT.le and no INT.ge, and
+    /// `definedness::int_at_least` now states `E >=Int 0` through INT.le (the same fact on the
+    /// integers, kk:t405-hook-attribute [ruling.kore] (2)), so the power's region is stated here
+    /// as in every text that declares INT.ge (`definedness::power_region`). The solver then
+    /// states what every reading gives, `E >=Int 0` or the deferred `Predicate::Defined`, which
+    /// the predicate simplifier decides with the path condition and records
+    /// (`definedness::power_domain_in_every_reading`); taken alone at `B <Int 0` it decides
+    /// nothing: `Contingent`, still never valid through the fractional value of `^`. Before, the
+    /// region could not be stated without INT.ge, and the claims were read with this test's
+    /// default reading: `Refuted`. The ground `2 ^%Int -1 7` takes the same route
+    /// (`power_domain_in_every_reading` states it for a ground power too, where `open_region`
+    /// leaves a ground term to the evaluator), so it is `Contingent` as well.
     #[test]
     fn decides_nothing_from_a_power_where_no_integer_is_its_value() {
         let _scope =
@@ -4008,8 +4021,11 @@ mod tests {
         // For a negative exponent, Z3's power of 3 is a fraction, whose integer part modulo 7 is
         // 0, and its power of 2 is positive; neither is a K value, so neither is valid. Nested in
         // another power, whose template names its base more than once, it is still no value.
-        for (known, checked) in [
+        let mut answers = Vec::new();
+        let mut expected_answers = Vec::new();
+        for (case, (expected, known, checked)) in [
             (
+                Validity::Contingent,
                 vec![negative.clone()],
                 Predicate::Equals(
                     term(
@@ -4020,6 +4036,7 @@ mod tests {
                 ),
             ),
             (
+                Validity::Contingent,
                 vec![negative.clone()],
                 Predicate::Equals(
                     term(
@@ -4030,10 +4047,12 @@ mod tests {
                 ),
             ),
             (
+                Validity::Contingent,
                 vec![negative.clone()],
                 less(&dv(0), &format!("pow{{}}({}, {b})", dv(2))),
             ),
             (
+                Validity::Contingent,
                 Vec::new(),
                 Predicate::Equals(
                     term(
@@ -4043,13 +4062,15 @@ mod tests {
                     int("0"),
                 ),
             ),
-        ] {
-            assert_eq!(
-                validity(&known, checked.clone()),
-                Ok(Ok(Validity::Refuted)),
-                "{checked:?} under {known:?}"
-            );
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            // Every case's answer is shown at once, the cases indexed from 0; `None` is an error.
+            answers.push((case, validity(&known, checked).ok().and_then(Result::ok)));
+            expected_answers.push((case, Some(expected)));
         }
+        assert_eq!(answers, expected_answers);
         // Where an integer is the power, the solver still reads it at a nonnegative exponent. At
         // a negative one the power of 1 or -1 is the reading `integer-power`'s, which no
         // translation takes (`smt::guard_powers`): a literal such power is the evaluator's, which
