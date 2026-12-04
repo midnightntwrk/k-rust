@@ -680,8 +680,11 @@ impl BackendDefinition {
     /// ceil claim at a hooked symbol, each beside the row of `builtin::HOST_HOOK_DOMAINS` that
     /// decides the claim there ([`Self::ceil_claim_row`], `None` where none does): where the
     /// decision rests on a claim, it rests on that row at these instances, never on the claim as
-    /// written (false at a set variable bound to several elements). A report, which decides
-    /// nothing.
+    /// written (false at a set variable bound to several elements). Empty where the walk left an
+    /// obligation owed, deferred an atom or stopped: such an answer holds at no instance (a8
+    /// Q-I1), whatever claims its attempts applied. Where the walk discharged every obligation
+    /// and the verdict withholds only on a reading or on a claim beyond the text, the instances
+    /// are listed: the discharge rests on them. A report, which decides nothing.
     #[doc(hidden)]
     #[must_use]
     pub fn equation_claim_instances(
@@ -797,7 +800,14 @@ impl BackendDefinition {
             answered: claims_answered,
             functional_axiom,
         } = claims;
-        if collect_outer {
+        // The instances are a basis only of a walk that discharged every obligation: what is
+        // left owed, a deferred atom or a stop holds at no instance, and a failed attempt's
+        // instances, kept or not, are the basis of nothing (a8 Q-I1). A walk that discharged
+        // everything but whose verdict then withholds on a reading or on a claim beyond the
+        // text keeps them: they are what that discharge rests on, beside the reading or the
+        // claim the verdict names.
+        let discharged = !stops.any() && matches!(&left, Ok(left) if left.is_empty());
+        if collect_outer && discharged {
             for instance in instances {
                 ClaimInstanceCheck::Admitted(instance, crate::open_point::PendingReads::none())
                     .note();
@@ -4432,7 +4442,9 @@ fn collecting_claims<T>(action: impl FnOnce() -> T) -> (T, ClaimCollection) {
 /// apart; `None` beside its value where no decision walk collects (nothing is collected then,
 /// as before). The caller hands the collection on ([`ClaimCollection::hand_on`]) only where the
 /// decision rests on that part: an instance a discarded attempt admitted is none the answer
-/// held at, so the record never lists it (a8 Q56 condition 3); the points its admission met,
+/// held at, so the record never lists it (a8 Q56 condition 3; a kept attempt that leaves an
+/// obligation owed is listed by none either, as the walk passes on no instance then, Q-I1,
+/// `BackendDefinition::equation_claim_instances`); the points its admission met,
 /// or the walk's own kk:t397 ask met, are not the decision's to ask; and its provisional
 /// answers, which the decision's mark passes over with the rest of the attempt's
 /// (`open_point::RestedMark::pass_over`), are not taken off a second time as the collection's.
@@ -9655,11 +9667,15 @@ mod tests {
     /// INT.tdiv's ceil claim. `hd(\and(k1(), G), X) = u(G, X)` decides at its alias (the `k1()`
     /// row alone, an instance at divisor 2); its alias owes the constructor representative's one
     /// value, so the written split `u(G, X)` is tried too, meets the `k2()` row's instance at
-    /// divisor 3, fails at `k3()`, and is discarded: its instance is absent from `hd`'s. The
-    /// contrast `he(G, X) = u(G, X)`, no alias, keeps that split (its only attempt), and its
-    /// instance at divisor 3 is listed.
+    /// divisor 3, fails at `k3()`, and is discarded: its instance is absent from `hd`'s.
+    /// `he(G, X) = u(G, X)`, no alias, keeps that split (its only attempt) and is owed at `k3()`:
+    /// an owed answer holds at no instance, so none is listed, not even the kept attempt's at
+    /// divisor 3 (a8 Q-I1). The cause contrast `hg(G, X) = w(G, X)` differs only at `k3()`, where
+    /// `w` is `0`: its kept split discharges every obligation, and its instances at divisors 2
+    /// and 3 are listed.
     #[test]
     fn a_discarded_split_attempts_claim_instances_are_not_the_decisions() {
+        use crate::open_point::{ReadingMode, ReadingScope};
         let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
         let equation = |head: &str, first: &str, rhs: &str, id: &str| {
             format!(
@@ -9687,7 +9703,9 @@ mod tests {
             symbol fp{}(SortInt{}) : SortInt{} [function{}()]
             symbol u{}(SortKk{}, SortInt{}) : SortInt{} [function{}()]
             symbol hd{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
-            symbol he{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
+            symbol he{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]
+            symbol w{}(SortKk{}, SortInt{}) : SortInt{} [function{}()]
+            symbol hg{}(SortKk{}, SortInt{}) : SortInt{} [function{}(), total{}()]"
                 .to_owned(),
             hooked_ceil_equation(
                 "divInt",
@@ -9701,6 +9719,10 @@ mod tests {
             equation("u", "k3{}()", "fp{}(X:SortInt{})", "u-3"),
             equation("hd", r"\and{SortKk{}}(k1{}(), G:SortKk{})", call, "hd-eq"),
             equation("he", "G:SortKk{}", call, "he-eq"),
+            equation("w", "k1{}()", &quotient("2"), "w-1"),
+            equation("w", "k2{}()", &quotient("3"), "w-2"),
+            equation("w", "k3{}()", &zero, "w-3"),
+            equation("hg", "G:SortKk{}", "w{}(G:SortKk{}, X:SortInt{})", "hg-eq"),
         ];
         let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
         let syntax = parse_definition(&source).expect("the equations' text parses");
@@ -9730,7 +9752,29 @@ mod tests {
         };
         assert!(lists("hd-eq", "2"), "the kept attempt's instance");
         assert!(!lists("hd-eq", "3"), "the discarded attempt's instance");
-        assert!(lists("he-eq", "3"), "the contrast: that split kept");
+        // `he` is owed, in every scope, and lists no instance at all.
+        let he = row("he-eq");
+        for mode in [None, Some(ReadingMode::Default)] {
+            let _scope = mode.map(ReadingScope::enter);
+            let owed = definition.equation_value_not_shown(&he);
+            assert!(
+                matches!(&owed, Some(ValueNotShown::Owed(obligations)) if !obligations.is_empty()),
+                "he in {mode:?}: {owed:?}"
+            );
+            assert!(
+                definition.equation_claim_instances(&he).is_empty(),
+                "he in {mode:?}"
+            );
+        }
+        // The cause contrast: the same split, discharging `k3()`, decides in a default-mode
+        // scope and lists its instances.
+        let hg = row("hg-eq");
+        {
+            let _default = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(definition.equation_value_not_shown(&hg), None);
+        }
+        assert!(lists("hg-eq", "2"), "the kept split's instance at k1()");
+        assert!(lists("hg-eq", "3"), "the kept split's instance at k2()");
     }
 
     /// An equation `head(X, Y) = rhs` of a `total` head over the sort `SortSet`, with no

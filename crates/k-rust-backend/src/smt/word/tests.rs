@@ -26,7 +26,12 @@ fn definition_source() -> String {
     );
     // The totality and the domains `domains.md` states for these hooks (with AM-10 for
     // `bitRangeInt`): the solver reads an atom over a partial term only where its domain is
-    // known (GAP K15), and these tests are about the word readings of defined terms.
+    // known (GAP K15), and these tests are about the word readings of defined terms. The
+    // domains are written as claims (`simplification`) at hooked heads, applied only where a
+    // row of `HOST_HOOK_DOMAINS` decides the same condition (`definedness::ceil_claim_gate`,
+    // a8 Q51); the shift and bit-range rows' `N >= 0` (kk:t200) is stated over the text's own
+    // `INT.ge` of smt-hook `>=` (`definedness::int_at_least`), hence `ge` below. Without it no
+    // row can be stated, the claims are withheld, and `X <<Int 1`'s domain is opaque.
     for (name, hook, smt, total) in [
         ("add", "INT.add", Some("+"), true),
         ("sub", "INT.sub", Some("-"), true),
@@ -74,6 +79,7 @@ fn definition_source() -> String {
     ));
     source.push_str(r#"hooked-symbol lt{}(SortInt{},SortInt{}):SortBool{} [function{}(),total{}(),hook{}("INT.lt"),smt-hook{}("<")]
       hooked-symbol le{}(SortInt{},SortInt{}):SortBool{} [function{}(),total{}(),hook{}("INT.le"),smt-hook{}("<=")]
+      hooked-symbol ge{}(SortInt{},SortInt{}):SortBool{} [function{}(),total{}(),hook{}("INT.ge"),smt-hook{}(">=")]
       hooked-symbol bor{}(SortBool{},SortBool{}):SortBool{} [function{}(),total{}(),hook{}("BOOL.or"),smt-hook{}("or")]
       hooked-symbol ite{}(SortBool{},SortInt{},SortInt{}):SortInt{} [function{}(),total{}(),hook{}("KEQUAL.ite"),smt-hook{}("ite")]
       hooked-symbol bits{}(SortInt{},SortInt{},SortInt{}):SortInt{} [function{}(),hook{}("INT.bitRange")]
