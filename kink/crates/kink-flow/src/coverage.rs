@@ -109,9 +109,15 @@
 //!   containing a part that is waived while open (a rule, or a shorter window) is `waived` by it
 //!   (`waived_by`),
 //!   since a path that takes the window takes the part. The universe is a function of the
-//!   definition; its size is computed before any program runs, and a universe above
-//!   `[coverage] max_obligations` is refused (reason `max-obligations`) with its counts by
-//!   length. A window is covered when a comparable program's record holds it (the record's
+//!   definition and the family's scope (a window is in it when its first rule is,
+//!   `[coverage.rule_windows] scope`); it is counted before any program runs, by length
+//!   (`obligations_by_length`), and never enumerated, so no depth is refused for its size. The
+//!   family lists the covered windows, the frontier and the windows a waiver or a cite names,
+//!   bounded by the corpus and the manifest, not by the universe; `max_obligations` bounds that
+//!   listing ([`truncate`]: the frontier windows past it are counted, still open targets, with a
+//!   `warning`). The waived windows are counted over the whole universe as well (a part's
+//!   automaton walked over the graph, [`exact_waived`]), so no count depends on the listing.
+//!   A window is covered when a comparable program's record holds it (the record's
 //!   `coverage.windows`, which k-rust collects exactly, a state-set run's merged arrivals
 //!   included). The measure is covered / obligations over every length (`counts.by_length` per
 //!   length). A record collected at depth `D` lists every window up to `D`, so it answers every
@@ -141,8 +147,10 @@
 //!   injection, so every path a run records is a walk of the graph, which over-approximates what
 //!   a run can touch; a path a comparable record holds and the graph lacks would be a failure of
 //!   that argument, listed as `outside_universe` and not counted. The universe is a function of
-//!   the definition and the front end's selection; its size is computed before any program
-//!   runs and held to `[coverage] max_obligations` as the rule windows' is. A path is on the
+//!   the definition, the front end's selection and the family's scope (a path is in it when its
+//!   outermost production is, `[coverage.syntax_paths] scope`); it is counted before any program
+//!   runs and listed as the rule windows' is, the reached paths, the frontier and the named
+//!   paths, under `max_obligations`. A path is on the
 //!   frontier when it is unreached and its prefix of length `n - 1` is reached (a production of
 //!   the syntax family for `n = 2`); only those have targets. A path whose first production, or
 //!   one of whose prefixes, is waived while open is waived by it (`waived_by`): an instance
@@ -344,7 +352,7 @@ use crate::{
     evidence::EndReader,
     flips::{Derived, DerivedList, FLIPS_TIER_ONE, Judged},
     lock::{Lock, LockKind, Settle},
-    manifest::{CitationForm, FlowManifest},
+    manifest::{CitationForm, DeepKind, FlowManifest},
     results::{
         BaselineRunner, ProgramRow, RESULT_SCHEMA_VERSION, ResultClass, cache_directory,
         data_marked, result_cache_value, runner_refusal, sentence_value, update_results,
@@ -551,8 +559,8 @@ pub fn command(
 /// since the rendering names rules as the front end does): set the document's `lock` and return
 /// whether no write failed. The lock is compared and written only after a run with the
 /// manifest's own settings, which judged every flip: under `--tier 1` (no flip runs) it is left
-/// as it is with reason `tier-1`, under a `--depth` other than `[coverage] depth` with reason
-/// `depth`, and after a search a corpus error stopped with reason `stopped`; otherwise as
+/// as it is with reason `tier-1`, under a `--depth` other than `[coverage] depth` or a deep
+/// family's own depth with reason `depth`, and after a search a corpus error stopped with reason `stopped`; otherwise as
 /// [`Lock::settle`] settles a run's (`--locked` compares, `--verify` writes nothing).
 pub fn settle_lock(
     document: &mut Value,
@@ -564,7 +572,13 @@ pub fn settle_lock(
         None
     } else if options.tier == Tier::One {
         Some("tier-1")
-    } else if options.depth(manifest) != manifest.coverage.depth {
+    } else if options.depth.is_some_and(|asked| {
+        let section = &manifest.coverage;
+        asked != section.depth
+            || [DeepKind::RuleWindows, DeepKind::SyntaxPaths]
+                .into_iter()
+                .any(|kind| section.depth_of(kind, None) != asked)
+    }) {
         Some("depth")
     } else {
         None
@@ -630,8 +644,9 @@ pub fn coverage_front(
     // Tier 2 is computed only where it runs: the front end derives the flips and tier 1 alone
     // was not asked for.
     let tier_two = matches!(front.derived, Derived::Flips(_)) && options.tier == Tier::Two;
-    let depth = options.depth(manifest);
-    let settings = settings(manifest, depth, tier_two);
+    // The depth every baseline run of the command collects at: the deepest family's.
+    let depth = manifest.coverage.collection_depth(options.depth);
+    let settings = settings(manifest, options.depth, tier_two);
     let refused = |record: &AdmissionRecord| {
         stopped(document(
             record,
@@ -656,40 +671,85 @@ pub fn coverage_front(
     };
     let derived = scoped.as_ref().map_or(front.derived, Derived::Flips);
     let flips = scoped.as_ref().filter(|_| tier_two);
-    // Above depth 1, the rule windows family's universe, from the definition alone; a universe
-    // larger than `[coverage] max_obligations` is refused with its counts before any program
-    // runs.
-    let window_depth = usize::try_from(depth.get()).unwrap_or(usize::MAX);
-    let universe = (window_depth > 1).then(|| windows::Universe::of(&spec, &scope, window_depth));
-    // The syntax paths family's universe likewise, each universe against the budget.
-    let path_universe =
-        (window_depth > 1).then(|| paths::Universe::of(&spec, manifest, window_depth));
-    let max = manifest.coverage.max_obligations.get();
-    let refusals = [
-        universe
-            .as_ref()
-            .and_then(|universe| universe.as_ref().ok())
-            .and_then(|universe| universe.refusal(max)),
-        path_universe
-            .as_ref()
-            .and_then(|universe| universe.as_ref().ok())
-            .and_then(|universe| universe.refusal(max)),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>();
-    if let Some(first) = refusals.first() {
-        // Every universe above the budget, each with its counts.
-        record.refusal = Some(AdmissionRefusal {
-            stage: first.stage.clone(),
-            reason: first.reason.clone(),
-            detail: refusals
-                .iter()
-                .map(|refusal| refusal.detail.as_str())
-                .collect::<Vec<_>>()
-                .join("; "),
-        });
+    if let Some(refusal) = equation_windows_refusal(&manifest.coverage) {
+        record.refusal = Some(refusal);
         return (refused(&record), false);
+    }
+    // Above depth 1, each deep family's universe, from the definition alone and counted, never
+    // enumerated, so no universe is too large to measure; its `max_obligations` bounds what the
+    // family lists, not what it counts.
+    let section = &manifest.coverage;
+    let deep = |kind: DeepKind| {
+        let depth = section.depth_of(kind, options.depth);
+        (
+            usize::try_from(depth.get()).unwrap_or(usize::MAX),
+            section.max_obligations_of(kind).get(),
+            section.family(kind),
+        )
+    };
+    let (window_depth, window_max, window_family) = deep(DeepKind::RuleWindows);
+    let (path_depth, path_max, path_family) = deep(DeepKind::SyntaxPaths);
+    let universe = (window_depth > 1).then(|| {
+        windows::Universe::of(&spec, &scope, window_depth, |at, sentence| {
+            // A label as written and as the compile qualifies it with its module.
+            let label = sentence.attributes().string(AttributeKey::Label);
+            let labels = label
+                .into_iter()
+                .chain(label.and_then(|label| {
+                    label
+                        .strip_prefix(at.module.as_str())
+                        .and_then(|rest| rest.strip_prefix('.'))
+                }))
+                .collect::<Vec<_>>();
+            window_family.selects(&at.module, None, &labels)
+        })
+    });
+    let path_universe = (path_depth > 1).then(|| {
+        paths::Universe::of(&spec, manifest, path_depth, |production| {
+            path_family.selects(
+                &production.at.module,
+                Some(&production.sort),
+                &[production.label.as_str()],
+            )
+        })
+    });
+    // A scope that selects no root leaves its family empty: no refusal, since the manifest may
+    // mean it while the definition grows, but a warning, on stderr and in the document.
+    let mut warnings = Vec::new();
+    for (name, family, roots) in [
+        (
+            "rule_windows",
+            window_family,
+            universe
+                .as_ref()
+                .and_then(|universe| universe.as_ref().ok())
+                .map(windows::Universe::roots),
+        ),
+        (
+            "syntax_paths",
+            path_family,
+            path_universe
+                .as_ref()
+                .and_then(|universe| universe.as_ref().ok())
+                .map(paths::Universe::roots),
+        ),
+    ] {
+        if roots == Some(0) && !family.scope.is_empty() {
+            let scope = family
+                .scope
+                .iter()
+                .map(crate::manifest::ScopePattern::text)
+                .collect::<Vec<_>>()
+                .join(", ");
+            let detail = format!(
+                "[coverage.{name}] scope ({scope}) selects no root of the definition, so the \
+                 family's universe is empty"
+            );
+            eprintln!("kink-flow: warning: {detail}");
+            warnings.push(
+                json!({"family": name, "warning": "scope-selects-nothing", "detail": detail}),
+            );
+        }
     }
     let mut inputs = inputs.session(&spec);
     let cache = cache_directory(manifest, options.cache.as_deref());
@@ -732,39 +792,116 @@ pub fn coverage_front(
     document["result"] = spec.result.value();
     document["spec"]["exclusion"] = runner.definition_exclusion();
     document["spec"]["short_circuit"] = runner.short_circuit();
+    if !warnings.is_empty() {
+        document["warnings"] = json!(warnings);
+    }
+    // The deep items a waiver or one of its cites names are listed whatever their status, so
+    // that a waiver finds its item and a cite its obligation: each id is read by the names the
+    // derived document gives the rules and the productions, from a probe derived before any deep
+    // family exists, and only where a deep family is computed and some waiver is written. A
+    // waiver's item is also a part that can waive the deep items containing it (`Parts`).
+    let named_ids = section
+        .argued
+        .iter()
+        .flat_map(|waiver| std::iter::once(&waiver.item).chain(&waiver.cites))
+        .filter(|id| id.starts_with("window:") || id.starts_with("path:"))
+        .cloned()
+        .collect::<Vec<_>>();
+    let deep_on = universe.is_some() || path_universe.is_some();
+    let names = (deep_on && !section.argued.is_empty()).then(|| {
+        let mut probe = front.annotated(document.clone());
+        derive(&mut probe, front.spelling);
+        deep_names(&probe)
+    });
     // The syntax paths read the productions kink-flow reached, before a front end adds its
     // joint field values to the family.
     if let Some(universe) = &path_universe {
         document["families"]["syntax_paths"] = match universe {
-            Ok(universe) => paths::family(
-                universe,
-                window_depth,
-                &update.rows,
-                &manifest.programs,
-                document["families"]["rules"]["items"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice),
-                document["families"]["syntax"]["items"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice),
-            ),
-            Err(reason) => paths::unread(window_depth, reason),
+            Ok(universe) => {
+                let named = names
+                    .as_ref()
+                    .map_or_else(BTreeSet::new, |(_, productions)| {
+                        named_ids
+                            .iter()
+                            .filter_map(|id| universe.resolve(id, productions, path_depth))
+                            .collect()
+                    });
+                let mut parts = windows::Parts::default();
+                if let Some((_, productions)) = &names {
+                    for waiver in &section.argued {
+                        let id = &waiver.item;
+                        if let Some(name) = id.strip_prefix("syntax:") {
+                            parts.productions.extend(
+                                productions
+                                    .iter()
+                                    .filter(|(_, named)| named.as_str() == name)
+                                    .map(|(symbol, _)| (id.clone(), symbol.clone())),
+                            );
+                        } else if let Some(path) = universe.resolve(id, productions, path_depth) {
+                            parts.paths.push((id.clone(), path));
+                        }
+                    }
+                }
+                paths::family(
+                    universe,
+                    path_depth,
+                    &update.rows,
+                    &manifest.programs,
+                    document["families"]["rules"]["items"]
+                        .as_array()
+                        .map_or(&[][..], Vec::as_slice),
+                    document["families"]["syntax"]["items"]
+                        .as_array()
+                        .map_or(&[][..], Vec::as_slice),
+                    &named,
+                    &parts,
+                    path_max,
+                )
+            }
+            Err(reason) => paths::unread(path_depth, reason),
         };
     }
     let mut document = front.annotated(document);
     // The rule windows read the rules as the front end annotated them: which single rules fired.
     if let Some(universe) = &universe {
         document["families"]["rule_windows"] = match universe {
-            Ok(universe) => windows::family(
-                universe,
-                window_depth,
-                &update.rows,
-                &manifest.programs,
-                document["families"]["rules"]["items"]
-                    .as_array()
-                    .map_or(&[][..], Vec::as_slice),
-                &runner,
-            ),
+            Ok(universe) => {
+                let named = names.as_ref().map_or_else(BTreeSet::new, |(rules, _)| {
+                    named_ids
+                        .iter()
+                        .filter_map(|id| universe.resolve(id, rules, window_depth))
+                        .collect()
+                });
+                let mut parts = windows::Parts::default();
+                if let Some((rules, _)) = &names {
+                    for waiver in &section.argued {
+                        let id = &waiver.item;
+                        if let Some(name) = id.strip_prefix("rule:") {
+                            parts.rules.extend(
+                                rules
+                                    .iter()
+                                    .filter(|(_, named)| named.as_str() == name)
+                                    .map(|(at, _)| (id.clone(), at.clone())),
+                            );
+                        } else if let Some(window) = universe.resolve(id, rules, window_depth) {
+                            parts.windows.push((id.clone(), window));
+                        }
+                    }
+                }
+                windows::family(
+                    universe,
+                    window_depth,
+                    &update.rows,
+                    &manifest.programs,
+                    document["families"]["rules"]["items"]
+                        .as_array()
+                        .map_or(&[][..], Vec::as_slice),
+                    &runner,
+                    &named,
+                    &parts,
+                    window_max,
+                )
+            }
             Err(reason) => windows::unread(window_depth, reason),
         };
     }
@@ -932,7 +1069,7 @@ pub(crate) fn universe(
     let mut document = document(
         record,
         None,
-        settings(&empty, empty.coverage.depth, false),
+        settings(&empty, None, false),
         Vec::new(),
         Some((items, syntax)),
         Vec::new(),
@@ -1101,14 +1238,68 @@ fn run_flips(
     (family, searched.ok)
 }
 
+/// The refusal of `[coverage.equation_windows]`, or `None` where the manifest has no such
+/// section. An equation window would be a sequence of equations one evaluation applies in turn;
+/// k-rust records the rewrite steps' windows only, not which equations an evaluation applied in
+/// what order, so no record could cover one, and a family that counted them would list every one
+/// open whatever the corpus does. The section is decoded, so that a corpus can state it, and
+/// refused here with that reason before any program runs.
+fn equation_windows_refusal(
+    section: &crate::manifest::CoverageSection,
+) -> Option<AdmissionRefusal> {
+    section.equation_windows.as_ref().map(|_| AdmissionRefusal {
+        stage: "coverage".into(),
+        reason: "equation-windows-unavailable".into(),
+        detail: "[coverage.equation_windows]: equation windows need k-rust's equation-application \
+                 recording, not yet available; remove the section, or measure the rewrite steps' \
+                 windows with [coverage.rule_windows]"
+            .into(),
+    })
+}
+
+/// The names a derived coverage document gives its rules by sentence and its productions by
+/// symbol, as a deep item's id spells them (`window:<rule>,...`, `path:<production>/...`): a
+/// rule's id without `rule:`, a production's without `syntax:`.
+fn deep_names(document: &Value) -> (BTreeMap<SentenceRef, String>, BTreeMap<String, String>) {
+    let items = |family: &str| {
+        document["families"][family]["items"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice)
+    };
+    let rules = items("rules")
+        .iter()
+        .filter(|rule| rule["kind"] == RULE)
+        .filter_map(|rule| {
+            let id = rule["id"].as_str()?;
+            Some((
+                at_of(rule)?,
+                id.strip_prefix("rule:").unwrap_or(id).to_owned(),
+            ))
+        })
+        .collect();
+    let productions = items("syntax")
+        .iter()
+        .filter(|item| item["kind"] == PRODUCTION)
+        .filter_map(|item| {
+            let id = item["id"].as_str()?;
+            Some((
+                item["symbol"].as_str()?.to_owned(),
+                id.strip_prefix("syntax:").unwrap_or(id).to_owned(),
+            ))
+        })
+        .collect();
+    (rules, productions)
+}
+
 /// The document's `settings`: the tiers computed (tier 2 where the flips run), the depth
 /// computed (`--depth`, else `[coverage] depth`), `[coverage]`'s other values, and whether the
 /// manifest declared them (`source`). An invariant's `identity`, what its checks are about once
 /// resolved (the definition, the symbol and the cell paths), is null here: [`coverage_front`]
 /// sets it once the front end resolved the invariant.
-fn settings(manifest: &FlowManifest, depth: NonZeroU64, flips: bool) -> Value {
+fn settings(manifest: &FlowManifest, asked: Option<NonZeroU64>, flips: bool) -> Value {
     let section = &manifest.coverage;
-    json!({
+    let depth = asked.unwrap_or(section.depth);
+    let mut settings = json!({
         "tiers": if flips { json!([1, 2]) } else { json!([1]) },
         "depth": depth.get(),
         // FB45-KINK: the work budget of the flips' mutant runs, which the lock names.
@@ -1142,7 +1333,27 @@ fn settings(manifest: &FlowManifest, depth: NonZeroU64, flips: bool) -> Value {
             })
             .collect::<Vec<_>>(),
         "source": if section.declared { "manifest" } else { "default" },
-    })
+    });
+    // Each deep family's own depth, bound and scope, where the manifest sets one apart: without
+    // a `[coverage.<family>]` section every deep family is computed at `depth` under
+    // `max_obligations`, which say it already.
+    if section.rule_windows.declared || section.syntax_paths.declared {
+        let mut families = Map::new();
+        for (name, kind) in [
+            ("rule_windows", DeepKind::RuleWindows),
+            ("syntax_paths", DeepKind::SyntaxPaths),
+        ] {
+            families.insert(
+                name.into(),
+                section.family(kind).value(
+                    section.depth_of(kind, asked),
+                    section.max_obligations_of(kind),
+                ),
+            );
+        }
+        settings["families"] = Value::Object(families);
+    }
+    settings
 }
 
 /// The refusal of `[[waiver]] check = "obligation"` entries that name no item, or `None`.
@@ -2730,6 +2941,164 @@ fn position(rule: &Value) -> (Value, Value) {
     }
 }
 
+/// What [`truncate`] leaves of a deep family's targets, and the number of open frontier items
+/// the listing leaves out, those of earlier derivations included.
+struct Truncated {
+    targets: Vec<Value>,
+    unlisted: usize,
+    /// What earlier derivations left out, which the items no longer hold.
+    prior: usize,
+}
+
+/// A deep family's waived items over its whole universe: the windows or paths its waived parts
+/// waive (`waived_by_length`, counted by [`windows::family`] and [`paths::family`] from the
+/// graph, explicitly waived ones included) and the front end's waived joint field values, which
+/// it lists. `None` where the family has no such count, or where a part's waiver does not stand
+/// (its check failed, so `waived` lacks it): the count assumed it stood, and the family then
+/// counts the listed waived items alone, beside a failed waiver, which is a finding.
+fn exact_waived(family: &Value, waived: &BTreeMap<String, Value>) -> Option<usize> {
+    let parts = family["waived_parts"].as_array()?;
+    if !parts
+        .iter()
+        .all(|id| id.as_str().is_some_and(|id| waived.contains_key(id)))
+    {
+        return None;
+    }
+    let counted = family["waived_by_length"]
+        .as_object()?
+        .values()
+        .filter_map(Value::as_u64)
+        .fold(0_u64, u64::saturating_add);
+    let field_values = family["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|item| item["kind"] == FIELD_VALUES && item["status"] == WAIVED)
+        .count();
+    Some(
+        usize::try_from(counted)
+            .unwrap_or(usize::MAX)
+            .saturating_add(field_values),
+    )
+}
+
+/// Every id the obligation waivers of a document's settings name, as their item or a cite,
+/// whether or not a check fails them: what a deep family's listing keeps whatever its bound
+/// ([`truncate`]), so that a failed waiver and a cite find their item.
+fn named_ids(document: &Value) -> BTreeSet<String> {
+    document["settings"]["waivers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|waiver| {
+            std::iter::once(&waiver["item"]).chain(waiver["cites"].as_array().into_iter().flatten())
+        })
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Bound the listing of a deep family (rule windows, syntax paths) by its `listing.max` (the
+/// family's `max_obligations`): where `items` holds more, the open frontier items that come last
+/// in item order (each one with a target in `targets` that no id in `named` names, [`named_ids`])
+/// leave the listing and their targets go with them, until it fits or none is left. The covered
+/// items and those a waiver or a cite names stay whatever their number: the measure, the lock
+/// and `prune` read the covered ones, a waiver must find its item (and a failed one report it),
+/// and a cite its obligation. A front end's item (a joint field value) stays
+/// too, since its front end lists it. The items left out are counted (`listing.unlisted_frontier`,
+/// added to what an earlier derivation of the document left out, so deriving twice gives what
+/// deriving once does), and stay open targets of the summary: leaving them out of the listing
+/// decides nothing about them.
+fn truncate(
+    items: &mut Vec<Value>,
+    mut targets: Vec<Value>,
+    named: &BTreeSet<String>,
+    listing: &Value,
+) -> Truncated {
+    let prior = listing["unlisted_frontier"]
+        .as_u64()
+        .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+    let max = listing["max"]
+        .as_u64()
+        .map_or(usize::MAX, |n| usize::try_from(n).unwrap_or(usize::MAX));
+    let excess = items.len().saturating_sub(max);
+    if excess == 0 {
+        return Truncated {
+            targets,
+            unlisted: prior,
+            prior,
+        };
+    }
+    let droppable = items
+        .iter()
+        .filter(|item| item["kind"] == windows::WINDOW || item["kind"] == PATH)
+        .filter_map(|item| item["id"].as_str())
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    let dropped = targets
+        .iter()
+        .rev()
+        .filter_map(|target| target["item"].as_str())
+        .filter(|id| droppable.contains(*id) && !named.contains(*id))
+        .take(excess)
+        .map(str::to_owned)
+        .collect::<BTreeSet<_>>();
+    let kept = |id: Option<&str>| id.is_none_or(|id| !dropped.contains(id));
+    items.retain(|item| kept(item["id"].as_str()));
+    targets.retain(|target| kept(target["item"].as_str()));
+    Truncated {
+        targets,
+        unlisted: prior.saturating_add(dropped.len()),
+        prior,
+    }
+}
+
+/// A deep family's universe size by length, from its `obligations_by_length` (`{"2": n, ...}`).
+fn universe_lengths(counts: &Value) -> BTreeMap<u64, usize> {
+    counts
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(length, count)| {
+            Some((
+                length.parse().ok()?,
+                usize::try_from(count.as_u64()?).unwrap_or(usize::MAX),
+            ))
+        })
+        .collect()
+}
+
+/// Set or clear a deep family's `warning`: what its listing bound, `listing.max` (the family's
+/// `max_obligations`), left out or could not hold. `name` is the family's name in words, `noun`
+/// its item's.
+fn listing_warning(family: &mut Value, name: &str, noun: &str) {
+    let listing = &family["listing"];
+    let (Some(max), Some(listed)) = (listing["max"].as_u64(), listing["listed"].as_u64()) else {
+        return;
+    };
+    let unlisted = listing["unlisted_frontier"].as_u64().unwrap_or(0);
+    if unlisted == 0 && listed <= max {
+        if let Some(object) = family.as_object_mut() {
+            object.remove("warning");
+        }
+        return;
+    }
+    let left_out = if unlisted == 0 {
+        String::new()
+    } else {
+        format!(
+            ", leaving out {unlisted} open frontier {noun}{}, counted in the universe and \
+             in the summary's open targets",
+            if unlisted == 1 { "" } else { "s" }
+        )
+    };
+    family["warning"] = json!(format!(
+        "max_obligations = {max} bounds the {name} family's listing, not its universe: it lists \
+         {listed} items (every covered {noun} and every one a waiver names, then the frontier up \
+         to the bound){left_out}; raise max_obligations to list more"
+    ));
+}
+
 /// A family's measure: covered / obligations, `null` without obligations.
 fn measure(covered: usize, obligations: usize) -> Value {
     if obligations == 0 {
@@ -3681,6 +4050,8 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
         summary_programs["incomplete"] = json!(open.len());
     }
     unwaive(document);
+    // Every id a waiver or its cites name, failed or not: a deep family's listing keeps them.
+    let named = named_ids(document);
     // A failed waiver stands in for nothing: its item is open, with its target, wherever the
     // derived part reads the waivers.
     let failed = failed_waivers(document);
@@ -3994,6 +4365,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             &mut families["rule_windows"],
             &rule_items_now,
             &waived_entries,
+            &named,
         ))
     } else {
         families["rule_windows"] = Value::Null;
@@ -4011,6 +4383,7 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             &syntax_items_now,
             &waived_entries,
             &open,
+            &named,
         ))
     } else {
         families["syntax_paths"] = Value::Null;
@@ -4070,14 +4443,40 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
             .as_str()
             .is_none_or(|id| !applied.waived.contains(id))
     });
-    let waived_in = |family: &str| applied.counts.get(family).copied().unwrap_or(0);
+    // A deep family's waived items over its whole universe, where every part a waiver names
+    // stands (`waived_parts`): the count does not depend on what the listing holds.
+    let mut exact = BTreeMap::<&str, usize>::new();
+    for (family, open_key) in [("rule_windows", windows::OPEN), ("syntax_paths", UNREACHED)] {
+        if let Some(waived) = exact_waived(&document["families"][family], &waived_entries) {
+            let value = &mut document["families"][family];
+            let total = value["obligations"]
+                .as_u64()
+                .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+            let covered = value["covered"]
+                .as_u64()
+                .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+            value["waived"] = json!(waived);
+            if value["counts"].is_object() {
+                value["counts"]["waived"] = json!(waived);
+                value["counts"][open_key] = json!(total.saturating_sub(covered + waived));
+            }
+            exact.insert(family, waived);
+        }
+    }
+    let waived_in = |family: &str| {
+        exact
+            .get(family)
+            .or_else(|| applied.counts.get(family))
+            .copied()
+            .unwrap_or(0)
+    };
     let per_family = |family: &str, covered: usize, obligations: usize| {
         let waived = waived_in(family);
         json!({
             "obligations": obligations,
             "covered": covered,
             "waived": waived,
-            "open": obligations - covered - waived,
+            "open": obligations.saturating_sub(covered + waived),
         })
     };
     let mut per = Map::new();
@@ -4129,7 +4528,12 @@ pub fn derive(document: &mut Value, spelling: &dyn CommandSpelling) {
     let mut summary = summary_programs;
     summary["covered"] = json!(covered);
     summary["waived"] = json!(applied.waived.len());
-    summary["open"] = json!(targets.len());
+    // An open frontier item a deep family's listing leaves out is still a target to meet.
+    let unlisted = window_derived
+        .as_ref()
+        .map_or(0, |derived| derived.unlisted)
+        + path_derived.as_ref().map_or(0, |derived| derived.unlisted);
+    summary["open"] = json!(targets.len() + unlisted);
     summary["per_family"] = Value::Object(per);
     summary["lapsed_waivers"] = json!(applied.lapsed);
     summary["waived_by_standing"] = waived_by_standing(document);
@@ -5132,9 +5536,14 @@ pub fn text(document: &Value) -> Result<String, String> {
             .collect::<Vec<_>>()
             .join(", ");
         out.push_str(&format!(
-            "rule_windows: {} of {} covered ({}){}; {lengths}; {} on the frontier; may-follow \
+            "rule_windows: {} of {}{} covered ({}){}; {lengths}; {} on the frontier; may-follow \
              graph of {} rules, {} edges\n",
             windows["covered"],
+            if windows["saturated"] == true {
+                "at least "
+            } else {
+                ""
+            },
             windows["obligations"],
             percent(&windows["measure"]),
             waived_note(windows),
@@ -5142,6 +5551,9 @@ pub fn text(document: &Value) -> Result<String, String> {
             windows["nodes"],
             windows["edges"],
         ));
+        if let Some(warning) = windows["warning"].as_str() {
+            out.push_str(&format!("rule_windows: warning: {warning}\n"));
+        }
     }
     let paths = &families["syntax_paths"];
     if let Some(reason) = paths["reason"].as_str() {
@@ -5161,9 +5573,14 @@ pub fn text(document: &Value) -> Result<String, String> {
             .collect::<Vec<_>>()
             .join(", ");
         out.push_str(&format!(
-            "syntax_paths: {} of {} reached ({}){}; {lengths}; joint field values {} of {}; {} on \
-             the frontier; grammar graph of {} productions, {} edges\n",
+            "syntax_paths: {} of {}{} reached ({}){}; {lengths}; joint field values {} of {}; {} \
+             on the frontier; grammar graph of {} productions, {} edges\n",
             paths["covered"],
+            if paths["saturated"] == true {
+                "at least "
+            } else {
+                ""
+            },
             paths["obligations"],
             percent(&paths["measure"]),
             waived_note(paths),
@@ -5173,11 +5590,18 @@ pub fn text(document: &Value) -> Result<String, String> {
             paths["productions"],
             paths["edges"],
         ));
+        if let Some(warning) = paths["warning"].as_str() {
+            out.push_str(&format!("syntax_paths: warning: {warning}\n"));
+        }
     }
     // A depth-dependent family is computed above depth 1 only.
     for family in ["syntax", "rule_windows", "syntax_paths"] {
         if families[family].is_null() {
-            let why = if family != "syntax" && document["settings"]["depth"] == 1 {
+            // A deep family's own depth where the manifest sets it apart, else the shorthand.
+            let depth = document["settings"]["families"][family]["depth"]
+                .as_u64()
+                .or_else(|| document["settings"]["depth"].as_u64());
+            let why = if family != "syntax" && depth == Some(1) {
                 "computed above depth 1 only"
             } else {
                 "not computed"
@@ -5954,5 +6378,324 @@ mod tests {
             cover_cells("requirements", &item, &[], &[]),
             Reading::Obligation(cells) if cells.unnamed
         ));
+    }
+
+    /// A rule item of the rules family at `M`'s sentence `index`, fired where `fired`.
+    fn deep_rule(name: &str, index: u64, fired: bool) -> Value {
+        json!({"kind": RULE, "label": name, "module": "M", "index": index,
+               "covered": fired, "status": if fired { FIRED } else { UNMATCHED },
+               "fired_by": if fired { json!(["p"]) } else { json!([]) }})
+    }
+
+    /// A rule windows item before derivation, of the sentences `indices` of `M`.
+    fn deep_window(indices: &[u64], covered: bool, frontier: bool) -> Value {
+        json!({"kind": windows::WINDOW, "length": indices.len(),
+               "rules": indices.iter().map(|index| json!({"module": "M", "index": index}))
+                   .collect::<Vec<_>>(),
+               "covered_by": if covered { json!(["p"]) } else { json!([]) },
+               "uncounted": [], "frontier": frontier, "pattern": null})
+    }
+
+    /// A document at depth 2 whose rule windows universe holds 1000 windows (counted, never
+    /// enumerated), of which the records cover one, `a, b`, while `a` fired and may be followed
+    /// by four rules no program took after it: four frontier windows. Its listing bound
+    /// (`max_obligations`) is 3.
+    fn over_the_bound() -> Value {
+        json!({
+            "schema": COVERAGE_SCHEMA,
+            "programs": [],
+            "settings": {"depth": 2, "mcdc": [], "waivers": []},
+            "families": {
+                "rules": {"items": [
+                    deep_rule("a", 0, true), deep_rule("b", 1, true), deep_rule("c", 2, false),
+                    deep_rule("d", 3, false), deep_rule("e", 4, false), deep_rule("f", 5, false),
+                ]},
+                "rule_windows": {
+                    "tier": 1, "depth": 2, "nodes": 6, "roots": 6, "edges": 1000,
+                    "obligations_by_length": {"2": 1000}, "saturated": false,
+                    "listing": {"max": 3, "unlisted_frontier": 0},
+                    "items": [
+                        deep_window(&[0, 1], true, false), deep_window(&[0, 2], false, true),
+                        deep_window(&[0, 3], false, true), deep_window(&[0, 4], false, true),
+                        deep_window(&[0, 5], false, true),
+                    ],
+                    "outside_universe": [],
+                },
+                "syntax_paths": null,
+                "flips": {"run": false, "reason": "tier 1"},
+            },
+        })
+    }
+
+    /// A deep family whose listing would exceed its `max_obligations` is measured, never refused:
+    /// it reports covered over the whole universe (1 of 1000), lists the covered window and the
+    /// frontier up to the bound, counts the frontier windows it leaves out, which stay open
+    /// targets of the summary, and says so in a warning. Deriving again gives the same document.
+    #[test]
+    fn a_deep_family_over_its_bound_is_measured_with_a_warning() {
+        let mut document = over_the_bound();
+        derive(&mut document, &crate::KinkFlowSpelling);
+        let family = &document["families"]["rule_windows"];
+        assert_eq!(document["spec"]["reason"], Value::Null, "{document:#}");
+        assert_eq!(
+            (&family["covered"], &family["obligations"]),
+            (&json!(1), &json!(1000)),
+            "{family:#}"
+        );
+        assert_eq!(family["measure"], json!(0.001));
+        let ids = family["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item["id"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, ["window:a,b", "window:a,c", "window:a,d"]);
+        assert_eq!(family["counts"]["frontier"], 4, "{family:#}");
+        assert_eq!(family["counts"]["unlisted_frontier"], 2, "{family:#}");
+        assert_eq!(family["counts"]["open"], 999, "{family:#}");
+        assert_eq!(
+            family["counts"]["by_length"]["2"],
+            json!({"obligations": 1000, "covered": 1})
+        );
+        let warning = family["warning"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{family:#}"));
+        assert!(
+            warning.contains("max_obligations = 3") && warning.contains("leaving out 2"),
+            "{warning}"
+        );
+        let window_targets = document["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|target| target["family"] == "rule_windows")
+            .count();
+        assert_eq!(window_targets, 2, "{document:#}");
+        // The summary counts every open target, listed or not.
+        let open = document["summary"]["open"].as_u64().unwrap();
+        assert_eq!(
+            open,
+            document["targets"].as_array().unwrap().len() as u64 + 2,
+            "{document:#}"
+        );
+        assert_eq!(
+            document["summary"]["per_family"]["rule_windows"],
+            json!({"obligations": 1000, "covered": 1, "waived": 0, "open": 999})
+        );
+        let once = document.clone();
+        derive(&mut document, &crate::KinkFlowSpelling);
+        assert_eq!(document, once);
+        // Within the bound the same family lists every frontier window, and warns of nothing.
+        let mut document = over_the_bound();
+        document["families"]["rule_windows"]["listing"]["max"] = json!(100);
+        derive(&mut document, &crate::KinkFlowSpelling);
+        let family = &document["families"]["rule_windows"];
+        assert_eq!(family["items"].as_array().unwrap().len(), 5, "{family:#}");
+        assert_eq!(family["warning"], Value::Null, "{family:#}");
+        assert_eq!(family["counts"]["frontier"], 4, "{family:#}");
+    }
+
+    /// A waiver names a frontier window past the bound: it stays listed, waived, while the
+    /// unnamed frontier windows that come last leave the listing. A window a waiver's cite names
+    /// stays listed too, and so does the window of a waiver whose check failed, open with its
+    /// target and named in `failed_waivers`: the bound decides no finding.
+    #[test]
+    fn a_waived_deep_item_is_listed_past_the_bound() {
+        let mut document = over_the_bound();
+        document["settings"]["waivers"] = json!([{"check": "obligation",
+            "item": "window:a,f", "cites": ["window:a,e"], "reason": "no program"}]);
+        derive(&mut document, &crate::KinkFlowSpelling);
+        let listed = |document: &Value| {
+            document["families"]["rule_windows"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| {
+                    (
+                        item["id"].as_str().unwrap().to_owned(),
+                        item["status"].as_str().unwrap().to_owned(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        let family = &document["families"]["rule_windows"];
+        assert_eq!(
+            listed(&document),
+            [
+                ("window:a,b".to_owned(), "covered".to_owned()),
+                ("window:a,e".to_owned(), "open".to_owned()),
+                ("window:a,f".to_owned(), "waived".to_owned()),
+            ],
+            "{family:#}"
+        );
+        assert_eq!(family["counts"]["unlisted_frontier"], 2, "{family:#}");
+        assert_eq!(family["counts"]["waived"], 1, "{family:#}");
+        assert_eq!(family["counts"]["open"], 998, "{family:#}");
+        // The waiver's citation fails: its window is open again, listed, with its target.
+        let mut document = over_the_bound();
+        document["settings"]["waivers"] = json!([{"check": "obligation",
+            "item": "window:a,f", "cites": ["nothing"], "reason": "no program"}]);
+        document[WAIVER_CITATIONS] = json!({"window:a,f": "`nothing` is no obligation"});
+        derive(&mut document, &crate::KinkFlowSpelling);
+        assert!(
+            listed(&document).contains(&("window:a,f".to_owned(), "open".to_owned())),
+            "{document:#}"
+        );
+        assert_eq!(
+            document["summary"]["failed_waivers"][0]["item"], "window:a,f",
+            "{document:#}"
+        );
+        assert!(
+            document["targets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|target| target["item"] == "window:a,f"),
+            "{document:#}"
+        );
+    }
+
+    /// One document under two bounds, one that cuts the listing and one that does not, has the
+    /// same summary, measure, counts and exit status: the waived windows are counted over the
+    /// whole universe (here the 50 windows containing the waived rule `f`, as the family counted
+    /// them from the graph), not over the listing. Only the listing and `unlisted_frontier`
+    /// differ.
+    #[test]
+    fn the_bound_moves_the_listing_alone() {
+        let bounded = |max: u64| {
+            let mut document = over_the_bound();
+            document["settings"]["waivers"] = json!([{"check": "obligation",
+                "item": "rule:f", "cites": ["the fixture"], "reason": "no program"}]);
+            let family = &mut document["families"]["rule_windows"];
+            family["listing"]["max"] = json!(max);
+            family["waived_parts"] = json!(["rule:f"]);
+            family["waived_by_length"] = json!({"2": 50});
+            derive(&mut document, &crate::KinkFlowSpelling);
+            document
+        };
+        let (cut, whole) = (bounded(3), bounded(100));
+        let (cut_family, whole_family) = (
+            &cut["families"]["rule_windows"],
+            &whole["families"]["rule_windows"],
+        );
+        assert_eq!(cut["summary"], whole["summary"]);
+        assert_eq!(cut_family["measure"], whole_family["measure"]);
+        let counts = |family: &Value| {
+            let mut counts = family["counts"].clone();
+            counts.as_object_mut().unwrap().remove("unlisted_frontier");
+            counts
+        };
+        assert_eq!(counts(cut_family), counts(whole_family));
+        assert_eq!(
+            crate::cli::coverage_status(&cut),
+            crate::cli::coverage_status(&whole)
+        );
+        assert_eq!(cut_family["counts"]["waived"], 50, "{cut_family:#}");
+        assert_eq!(cut_family["counts"]["open"], 949, "{cut_family:#}");
+        assert_eq!(
+            cut["summary"]["per_family"]["rule_windows"],
+            json!({"obligations": 1000, "covered": 1, "waived": 50, "open": 949})
+        );
+        assert_eq!(
+            cut_family["counts"]["unlisted_frontier"], 2,
+            "{cut_family:#}"
+        );
+        assert_eq!(whole_family["counts"]["unlisted_frontier"], 0);
+        assert_ne!(cut_family["items"], whole_family["items"]);
+    }
+
+    /// The verdicts rendering lists a depth-1 family's open items as it did, with no `covered`
+    /// list, and a deep family's listed open items, its covered ids and what the bound left out.
+    #[test]
+    fn depth_one_open_lists_are_unchanged_and_a_deep_family_names_its_covered_items() {
+        let mut document = over_the_bound();
+        derive(&mut document, &crate::KinkFlowSpelling);
+        let mut rendered = String::new();
+        crate::verdicts::coverage_section_for_test(&mut rendered, &document);
+        let section = |name: &str| {
+            rendered
+                .split(&format!("[coverage.{name}]\n"))
+                .nth(1)
+                .unwrap_or_else(|| panic!("{rendered}"))
+                .lines()
+                .take_while(|line| !line.starts_with('[') && !line.starts_with('#'))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .trim_end()
+                .to_owned()
+        };
+        assert_eq!(
+            section("rules"),
+            "open = [\n  \"rule:c\",\n  \"rule:d\",\n  \"rule:e\",\n  \"rule:f\",\n]\n\
+             waived = [\n]",
+            "{rendered}"
+        );
+        assert_eq!(
+            section("rule_windows"),
+            "open = [\n  \"window:a,c\",\n  \"window:a,d\",\n]\nwaived = [\n]\n\
+             covered = [\n  \"window:a,b\",\n]\nunlisted_frontier = 2",
+            "{rendered}"
+        );
+    }
+
+    /// The universe of a deep family counts the walks of each length from its roots alone, each
+    /// walk passing through every node: a scope restricts where a window starts, not where it
+    /// goes.
+    #[test]
+    fn a_scope_counts_the_walks_from_its_roots() {
+        // a -> b -> c -> a, d -> a.
+        let nodes = ["a", "b", "c", "d"];
+        let successors = |node: &&str| -> Vec<&&str> {
+            match *node {
+                "a" => vec![&nodes[1]],
+                "b" => vec![&nodes[2]],
+                _ => vec![&nodes[0]],
+            }
+        };
+        let refs = nodes.iter().collect::<Vec<_>>();
+        assert_eq!(
+            windows::walks_by_length(&refs, successors, |_| true, 3),
+            [4, 4]
+        );
+        assert_eq!(
+            windows::walks_by_length(&refs, successors, |node| *node == "a", 3),
+            [1, 1]
+        );
+        assert_eq!(
+            windows::walks_by_length(&refs, successors, |node| *node == "d", 3),
+            [1, 1]
+        );
+        assert_eq!(
+            windows::walks_by_length(&refs, successors, |_| false, 3),
+            [0, 0]
+        );
+        let (counts, saturated) = windows::universe_counts(&[u64::MAX, 1]);
+        assert!(saturated, "{counts}");
+    }
+
+    /// `[coverage.equation_windows]` is refused by `coverage` with its reason, before any
+    /// program runs; without the section nothing is refused.
+    #[test]
+    fn equation_windows_are_refused_with_their_reason() {
+        let manifest = FlowManifest::decode(
+            "[spec]\nentry = \"m.k\"\nmain_module = \"M\"\n[[program]]\nid = \"p\"\ntext = \"a\"\n\
+             [coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n",
+            Path::new("FLOW.toml"),
+        )
+        .unwrap();
+        let refusal = equation_windows_refusal(&manifest.coverage).unwrap();
+        assert_eq!(
+            (refusal.stage.as_str(), refusal.reason.as_str()),
+            ("coverage", "equation-windows-unavailable")
+        );
+        assert!(
+            refusal.detail.contains(
+                "equation windows need k-rust's equation-application recording, not yet \
+                 available"
+            ),
+            "{}",
+            refusal.detail
+        );
+        assert!(equation_windows_refusal(&crate::manifest::CoverageSection::default()).is_none());
     }
 }

@@ -3,7 +3,9 @@
 //! program's run took it, the frontier (an open window whose shorter prefix is covered) has the
 //! targets, each with the unified pattern of its last step, and the measure counts every window.
 //! A record collected at depth `D` answers every depth up to `D`; a deeper command runs the
-//! program again. A universe above `max_obligations` is refused before any program runs.
+//! program again. The universe is counted, never listed: the family lists the covered windows,
+//! the frontier and the windows a waiver names, and `max_obligations` bounds that listing, never
+//! the measure.
 //!
 //! The fixture is written here: every program ends by itself within a few steps, and the
 //! manifest's `[budget] time_ms` is far above what such a run takes (R4-WALLCLOCK), so no result
@@ -127,7 +129,7 @@ mod kink_tier {
     /// any rule, since its right-hand side leaves the rest of the computation, so `j` then `c1`
     /// is an open window whose prefix `j` fired, a frontier target whose pattern is the
     /// configuration `j` leaves that `c1` matches; a window starting with `seq`, which no program
-    /// fired, is open and no target. The measure counts every window.
+    /// fired, is open, counted, and neither listed nor a target. The measure counts every window.
     #[test]
     #[ignore = "kink"]
     fn windows_are_covered_where_a_run_took_them_and_the_frontier_is_targeted() {
@@ -156,9 +158,17 @@ mod kink_tier {
             assert_eq!(item["covered_by"], json!([program]), "{item:#}");
         }
         assert_eq!(family["covered"], 9, "{family:#}");
-        let obligations = family["items"].as_array().unwrap().len();
-        assert_eq!(family["obligations"], obligations);
-        assert!(obligations > 9, "{family:#}");
+        let listed = family["items"].as_array().unwrap().len();
+        let obligations = family["obligations"].as_u64().unwrap() as usize;
+        let by_length = family["obligations_by_length"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|count| count.as_u64().unwrap() as usize)
+            .sum::<usize>();
+        assert_eq!(obligations, by_length, "{family:#}");
+        assert!(obligations > listed && listed > 9, "{family:#}");
+        assert_eq!(family["warning"], Value::Null, "{family:#}");
         assert_eq!(family["measure"], json!(9.0 / obligations as f64));
         assert_eq!(
             family["counts"]["by_length"]["3"]["covered"], 3,
@@ -179,10 +189,14 @@ mod kink_tier {
         let never = window(&document, &window_id(&["j", "c1"]));
         assert_eq!(never["status"], "open", "{never:#}");
         assert_eq!(never["frontier"], true);
-        let seq = window(&document, &window_id(&["seq", "a1"]));
-        assert_eq!(
-            (&seq["status"], &seq["frontier"]),
-            (&json!("open"), &json!(false))
+        let seq_id = window_id(&["seq", "a1"]);
+        assert!(
+            family["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item["id"] != seq_id.as_str()),
+            "{family:#}"
         );
         let targets = window_targets(&document);
         let target = targets
@@ -196,7 +210,9 @@ mod kink_tier {
             .unwrap_or_else(|| panic!("{target:#}"));
         assert!(pattern.contains("c1"), "{pattern}");
         assert!(
-            targets.iter().all(|target| target["item"] != seq["id"]),
+            targets
+                .iter()
+                .all(|target| target["item"] != seq_id.as_str()),
             "{document:#}"
         );
         // A longer frontier window names the programs that took its prefix.
@@ -334,28 +350,169 @@ mod kink_tier {
         assert_eq!(computed(&at(Some(3))), 0);
     }
 
-    /// A universe above `[coverage] max_obligations` is refused before any program runs, with its
-    /// counts by length; at the default bound the same depth runs.
+    /// A listing above `[coverage] max_obligations` is no refusal: the family is measured over
+    /// its whole universe, lists its covered windows and the frontier up to the bound, counts the
+    /// frontier windows it leaves out (open targets of the summary still), and warns. The
+    /// measure, the counts and the exit status are those of the unbounded listing.
     #[test]
     #[ignore = "kink"]
-    fn a_universe_above_max_obligations_is_refused_with_its_counts() {
+    fn a_listing_above_max_obligations_is_measured_with_a_warning() {
+        // A waived rule no program fires waives the windows that contain it, counted over the
+        // whole universe whatever the bound.
+        const LONE: &str = "\n[[waiver]]\ncheck = \"obligation\"\nitem = \"rule:WIN.lone\"\n\
+                            cites = \"the fixture\"\nreason = \"no program holds lone\"\n";
         let manifest = corpus(
             "bounded",
-            "[coverage]\ndepth = 2\nmax_obligations = 5\n",
+            &format!("[coverage]\ndepth = 2\nmax_obligations = 5\n{LONE}"),
+            &[("diamond", "start()")],
+        );
+        let (document, status) = run(&manifest, &CoverageOptions::default());
+        assert_eq!(document["spec"]["outcome"], "admitted", "{document:#}");
+        let family = &document["families"]["rule_windows"];
+        let listed = family["items"].as_array().unwrap().len();
+        assert_eq!(listed, 5, "{family:#}");
+        let unlisted = family["counts"]["unlisted_frontier"].as_u64().unwrap();
+        assert!(unlisted > 0, "{family:#}");
+        let warning = family["warning"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{family:#}"));
+        assert!(warning.contains("max_obligations = 5"), "{warning}");
+        // The same corpus under the default bound: the same status, measure and counts, every
+        // frontier window listed.
+        let unbounded = corpus(
+            "unbounded",
+            &format!("[coverage]\ndepth = 2\n{LONE}"),
+            &[("diamond", "start()")],
+        );
+        let (whole, whole_status) = run(&unbounded, &CoverageOptions::default());
+        assert_eq!(status, whole_status, "{document:#}");
+        let all = &whole["families"]["rule_windows"];
+        for key in ["obligations", "covered", "measure"] {
+            assert_eq!(family[key], all[key], "{key}: {family:#}");
+        }
+        let counts = |family: &Value| {
+            let mut counts = family["counts"].clone();
+            counts.as_object_mut().unwrap().remove("unlisted_frontier");
+            counts
+        };
+        assert_eq!(counts(family), counts(all), "{family:#}");
+        assert!(
+            family["counts"]["waived"].as_u64().unwrap() > 0,
+            "{family:#}"
+        );
+        assert_eq!(document["summary"], whole["summary"]);
+        assert_eq!(all["counts"]["unlisted_frontier"], 0, "{all:#}");
+        assert_eq!(
+            all["items"].as_array().unwrap().len(),
+            listed + unlisted as usize,
+            "{all:#}"
+        );
+        assert_eq!(document["summary"]["open"], whole["summary"]["open"]);
+    }
+
+    /// `[coverage.rule_windows]` sets the family apart: its own depth computes it while the
+    /// shorthand leaves the syntax paths at depth 1, and its scope keeps the windows whose first
+    /// rule it selects, in the universe and in the covered set alike. `label:a?` selects `a1`
+    /// and `a2` alone, so the universe is `a1, l` and `a2, r`, both covered; the chain's covered
+    /// windows start outside the scope and are neither listed, counted nor outside the universe.
+    #[test]
+    #[ignore = "kink"]
+    fn a_family_depth_and_scope_restrict_its_universe_and_covered_set() {
+        let manifest = corpus(
+            "scoped",
+            "[coverage.rule_windows]\ndepth = 2\nscope = [\"label:a?\"]\n",
+            &[("diamond", "start()"), ("chain", "c1()")],
+        );
+        let document = document(&manifest);
+        assert_eq!(document["families"]["syntax_paths"], Value::Null);
+        let family = &document["families"]["rule_windows"];
+        assert_eq!(family["depth"], 2, "{family:#}");
+        assert_eq!(family["roots"], 2, "{family:#}");
+        let ids = family["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                (
+                    item["id"].as_str().unwrap(),
+                    item["status"].as_str().unwrap(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let (a1, a2) = (window_id(&["a1", "l"]), window_id(&["a2", "r"]));
+        assert_eq!(
+            ids,
+            [(a1.as_str(), "covered"), (a2.as_str(), "covered")],
+            "{family:#}"
+        );
+        assert_eq!(
+            (&family["covered"], &family["obligations"]),
+            (&json!(2), &json!(2)),
+            "{family:#}"
+        );
+        assert_eq!(family["outside_universe"], json!([]), "{family:#}");
+        assert_eq!(
+            document["settings"]["families"]["rule_windows"],
+            json!({"depth": 2, "max_obligations": 100_000, "scope": ["label:a?"],
+                   "declared": true}),
+        );
+        let verdicts = kink_flow::verdicts::verdicts(&document).unwrap();
+        assert!(
+            verdicts.contains(
+                "rule_windows = { depth = 2, max_obligations = 100000, scope = [\"label:a?\"] }"
+            ),
+            "{verdicts}"
+        );
+    }
+
+    /// `[coverage] depth = 2` is the shorthand for each deep family at depth 2: stated family by
+    /// family, the families, the summary and the verdicts' families are the same.
+    #[test]
+    #[ignore = "kink"]
+    fn the_shorthand_depth_equals_the_per_family_form() {
+        let programs = [("diamond", "start()"), ("chain", "c1()")];
+        let shorthand = document(&corpus("shorthand", "[coverage]\ndepth = 2\n", &programs));
+        let spelled = document(&corpus(
+            "spelled",
+            "[coverage.rule_windows]\ndepth = 2\n[coverage.syntax_paths]\ndepth = 2\n",
+            &programs,
+        ));
+        for family in ["rule_windows", "syntax_paths"] {
+            assert_eq!(
+                shorthand["families"][family], spelled["families"][family],
+                "{family}"
+            );
+        }
+        assert_eq!(shorthand["summary"], spelled["summary"]);
+        assert_eq!(shorthand["targets"], spelled["targets"]);
+    }
+
+    /// `[coverage.equation_windows]` is decoded and refused by `coverage` before any program
+    /// runs, with its reason: k-rust does not record which equations an evaluation applied.
+    #[test]
+    #[ignore = "kink"]
+    fn equation_windows_are_refused_until_k_rust_records_them() {
+        let manifest = corpus(
+            "equations",
+            "[coverage.equation_windows]\ndepth = 2\nscope = [\"label:t407-*\"]\n",
             &[("diamond", "start()")],
         );
         let (document, status) = run(&manifest, &CoverageOptions::default());
         assert_eq!(status, EXIT_UNASKED, "{document:#}");
         assert_eq!(document["spec"]["stage"], "coverage");
-        assert_eq!(document["spec"]["reason"], "max-obligations");
+        assert_eq!(document["spec"]["reason"], "equation-windows-unavailable");
+        assert!(
+            document["spec"]["detail"]
+                .as_str()
+                .unwrap()
+                .contains("equation windows need k-rust's equation-application recording"),
+            "{document:#}"
+        );
         assert_eq!(document["programs"], json!([]));
-        let detail = document["spec"]["detail"].as_str().unwrap();
-        assert!(detail.contains("length 2: "), "{detail}");
-        assert!(detail.contains("max_obligations = 5"), "{detail}");
-        assert!(!manifest.parent().unwrap().join(".kink-flow").exists());
     }
 
-    /// A waived window, and a waived open rule, waive every window that contains them: a path that takes the window takes the part.
+    /// A waived window, and a waived open rule, waive every listed window that contains them: a
+    /// path that takes the window takes the part.
     #[test]
     #[ignore = "kink"]
     fn a_window_containing_a_waived_part_is_waived_by_it() {
@@ -373,11 +530,16 @@ mod kink_tier {
         let document = document(&manifest);
         let waived = window(&document, &j_c1);
         assert_eq!(waived["status"], "waived", "{waived:#}");
-        let extension = window(&document, &window_id(&["j", "c1", "c2"]));
-        assert_eq!(
-            (&extension["status"], &extension["waived_by"]),
-            (&json!("waived"), &json!(j_c1)),
-            "{extension:#}"
+        // An extension of the waived window is off the frontier, so not listed: only a listed
+        // window's waiver by a part is decided, and the family counts it among the open ones.
+        let extension = window_id(&["j", "c1", "c2"]);
+        assert!(
+            document["families"]["rule_windows"]["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|item| item["id"] != extension.as_str()),
+            "{document:#}"
         );
         let lone = window(&document, &window_id(&["j", "lone"]));
         assert_eq!(lone["waived_by"], "rule:WIN.lone", "{lone:#}");
@@ -394,10 +556,14 @@ mod kink_tier {
             .iter()
             .filter(|item| item["status"] == "waived")
             .count();
-        assert_eq!(family["counts"]["waived"], waived_items, "{family:#}");
+        // Counted over the whole universe: the listed waived items and the unlisted ones.
+        assert!(
+            family["counts"]["waived"].as_u64().unwrap() >= waived_items as u64,
+            "{family:#}"
+        );
         assert_eq!(
             document["summary"]["per_family"]["rule_windows"]["waived"],
-            waived_items
+            family["counts"]["waived"]
         );
         // The verdicts rendering lists them as waived, not open.
         let verdicts = kink_flow::verdicts::verdicts(&document).unwrap();

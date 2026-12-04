@@ -5242,7 +5242,10 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// the sentence, k-rust-a8's ruling Q48 (b)); whether the compared terms are apart is still
 /// `overload-equal`'s distinctness, asked here whatever the steps, unless a written sentence
 /// states them apart, which work decides before it reaches this row (k-rust-a8's ruling Q57 of
-/// 2026-12-04, amending Q48 (a)). Nor does kk:t396-ctor-attribute-alone separate them in every
+/// 2026-12-04, amending Q48 (a)), or the lifts are applications of one production a written
+/// sentence states one way at arguments a settled kk:t401-inj-ctor-distinct (1) or (2) holds
+/// apart, which the matcher also decides before this row (`Matcher::written_lifts_apart`,
+/// k-rust-a8's ruling Q-O2 of 2026-12-04). Nor does kk:t396-ctor-attribute-alone separate them in every
 /// reading: it is itself a reading, and it speaks of `constructor{}()` heads, not of a family's
 /// non-constructor members. The one comparison that asks nothing is a decomposition of two
 /// applications of one production every step it is the greater of writes
