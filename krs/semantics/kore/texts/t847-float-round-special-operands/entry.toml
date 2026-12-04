@@ -1,0 +1,111 @@
+id = "t847-float-round-special-operands"
+kind = "text"
+family = "float"
+subject = "roundFloat(Float, precision: Int, exponentBits: Int) (FLOAT.round, function and not total) at a NaN or an infinite operand and a format of positive fields. A NaN operand (point nan-operand): here roundFloat(NaN, 24, 8), roundFloat(NaN, 53, 11), roundFloat(NaNf, 53, 11) and roundFloat(NaN, 2, 3). An infinite operand (point infinite-operand): here roundFloat(Infinity, 24, 8), roundFloat(-Infinity, 24, 8), roundFloat(Infinity, 53, 11), roundFloat(Infinityf, 53, 11) and roundFloat(-Infinity, 2, 3). A field that is not positive is kk:t442-float-nonpositive-format-field's point, at every operand."
+rests_on = ["kk:t140-float-ieee-references", "kk:t142-float-inexact-rounding", "kk:t143-float-special-operands", "kk:t144-float-comparisons", "kk:t442-float-nonpositive-format-field", "kk:t726-float-precision-exponent-bits", "kk:t837-float-arith-nan-operand", "kk:t174-chr-off-range", "kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1609 (K 7.1.337)", quote = "roundFloat(Float, precision: Int, exponentBits: Int)  [function, hook(FLOAT.round)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["FLOAT.round"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+What is stated, under every reading.
+(1) The sentence and the declaration. "Round a floating-point number to a specified precision and exponent range (`roundFloat`). The resulting `Float` will yield the specified values when calling `precisionFloat` and `exponentBitsFloat` and when performing further computation." (1579-1582). The hook is FLOAT.round, function and not total (1609): at most one value at each argument (manual:540-544), and no sentence asks for one at every argument. kk:t142-float-inexact-rounding takes a finite value that is no datum of the target format, and kk:t143-float-special-operands (c) a zero operand. A field that is not positive is kk:t442-float-nonpositive-format-field's point, at every operand, and comes first. No entry rules a NaN or an infinite operand, and this entry takes them, at a format of positive fields.
+(2) What is stated of the result's format. Where roundFloat has a value, the sentence states its format: "The resulting `Float` will yield the specified values when calling `precisionFloat` and `exponentBitsFloat`" (1580-1582), as kk:t726-float-precision-exponent-bits reads it at a result of roundFloat. That is said of the result whatever the operand is, so it holds at a NaN or an infinite operand as at a finite one. Every reading below that gives a value gives one of the target format.
+(3) The operands, and the silence. A Float value can be Not-a-Number (1541): a NaN compares unequal to every value, itself included (1636-1638), and the token NaN with an optional suffix writes one of each format (1497). A Float value can also be infinite (1541), and the tokens Infinity and -Infinity with an optional suffix write such values (1496). Which value each token names is kk:t144-float-comparisons's point. Under its reading ends, Infinity names the value above every other value of its format and -Infinity the value below every other; under its rest, each names a value that the interpretation gives. The sentence rounds "a floating-point number" (1579). A NaN is no number (1541), and an infinity has no real value to round, so the sentence names no datum at either. The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references (2), (7), settled). Nor does any sentence write that roundFloat has no value there: FLOAT writes no #False at these operands, where INT writes that division by zero is #False (1233-1234). So the text states neither a value nor its absence.
+Where the readings part: the value at a NaN operand (point nan-operand, (4)), and at an infinite operand (point infinite-operand, (5)).
+(4) nan-operand: roundFloat(NaN, P, E) at P >= 1 and E >= 1, whatever the NaN's own format. The sentence rounds "a floating-point number" into a format (1579-1582), and a NaN is a Float value (1541, 1497) but no number. Two readings each have a ground in those sentences, the two of kk:t837-float-arith-nan-operand (3):
+  - nan-no-value. Read with the operand as a number, a NaN is outside what the sentence describes. A function that is not total is "not defined" at an input outside its domain (14-15), which reads as no value (kk:t174-chr-off-range (3), settled). So roundFloat has no value at a NaN operand.
+  - nan-propagates. Read with the operand as a Float, a NaN is inside: FLOAT keeps a NaN among its values (1541, 1497), and every format, being represented like an IEEE754 floating-point type (1481-1490), has NaN data, the values that no number is. Rounding a value that is no number into a format gives a value of that format that is no number: a NaN of the target format, by (2). The reading leaves open which NaN datum, since no sentence tells two NaN data apart by value (1636-1638).
+(5) infinite-operand: roundFloat(Infinity, P, E) and roundFloat(-Infinity, P, E) at P >= 1 and E >= 1, whatever the infinity's own format. Under kk:t144-float-comparisons's reading ends, the operand is an end of its format's order. The readings:
+  - infinity-kept. Rounding into a format keeps the operand's place where the format has a datum there: as kk:t143-float-special-operands's reading round-keeps-zero reads it at a zero, a datum whose value is a value of the target format is moved into the format with its sign. Every format of positive fields has an infinity of each sign (1541, 1496: the tokens take every suffix), and under the reading ends that infinity is the end of the format's order on the operand's side. So the result is the infinity of the operand's sign in the target format: roundFloat(Infinity, P, E) is the top of that format's order, and roundFloat(-Infinity, P, E) its bottom. No rounding arises, since the place the operand holds is held by a datum of the target format.
+  - unnamed-or-none. Read with the rounding as the rounding of a number, an infinity has no real value, so the sentence names no datum ((3)). Where the prose states no value, the application stands as kk:t405-hook-attribute (14) places one of a symbol whose hook no sentence describes: only the declaration's other attributes constrain it. roundFloat is function and not total, so the application has at most one value. Whether it has one is the point kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value. The reading takes it in the sense of that entry's reading rest: in each interpretation, no value or one Float, the same at every occurrence at one triple of arguments, which the text does not name; where it is a Float, (2) makes it one of the target format.
+  Under kk:t144-float-comparisons's reading rest, the token's value is each interpretation's, and the point does not arise as stated (as kk:t809-float-rem-special-operands (5)).
+(6) Which point an application is. A field that is not positive comes first, at every operand ((1)): it is kk:t442-float-nonpositive-format-field's, whose readings say what a format with such a field is. At positive fields, a NaN operand is nan-operand and an infinite operand is infinite-operand.
+(7) Consistency. This entry is the non-finite half of roundFloat's arguments, which kk:t142-float-inexact-rounding and kk:t143-float-special-operands leave unruled. It is written apart, so that neither ruling changes. Its readings add no statement to the text: they are what a reader takes where no value is stated, as kk:t837-float-arith-nan-operand's are at the five arithmetic operations.
+(8) Not ruled here. Finite operands, which are kk:t142-float-inexact-rounding's, kk:t143-float-special-operands's and the exact case the sentence states. A field that is not positive (kk:t442-float-nonpositive-format-field). Which NaN datum a result is, and its sign as signFloat observes it. A KORE text: the entry has no [ruling.kore].
+(9) Coverage. Read: domains.md 1461-1676 (FLOAT whole), 14-17 and 1233-1234.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1579-1582 (K 7.1.337)"
+quote = "* Round a floating-point number to a specified precision and exponent range (`roundFloat`). The resulting `Float` will yield the specified values when calling `precisionFloat` and `exponentBitsFloat` and when performing further computation."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1609 (K 7.1.337)"
+quote = "                 | roundFloat(Float, precision: Int, exponentBits: Int)  [function, hook(FLOAT.round)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1541 (K 7.1.337)"
+quote = "You can check whether a `Float` value is infinite or Not-a-Number."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1496-1497 (K 7.1.337)"
+quote = 'syntax Float ::= r"[\\+\\-]?Infinity([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)] syntax Float ::= r"NaN([fFdD]|([pP][0-9]+[xX][0-9]+))?" [token, prec(3)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1631-1638 (K 7.1.337)"
+quote = "Compute whether a float is less than or equasl to, less than, greater than or equal to, greater than, equal, or unequal to another float. Note that `X ==Float Y` and `X ==K Y` might yield different values. The latter should be used in cases where you want to compare whether two values of sort `Float` contain the same term. The former should be used when you want to implement the `==` operator of a programming language. In particular, `NaN =/=Float NaN` is true, because `NaN` compares unequal to all values, including itself, in IEEE 754 arithmetic. `0.0 ==Float -0.0` is also true."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1233-1234 (K 7.1.337)"
+quote = "* Compute the quotient `/Int` or modulus `%Int` of two integers using t-division, which rounds towards zero. Division by zero is `#False`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-17 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when this happens, interpreters generated by the K LLVM backend may crash."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[reading]]
+name = "nan-propagates"
+points = ["nan-operand"]
+statement = "Of nan-operand only. At a NaN operand and a format of positive fields, roundFloat gives a NaN of the target format: rounding a value that is no number (domains.md:1541) into a format gives the format's value that is no number, and the result's format is the one specified (domains.md:1580-1582). Which NaN datum is not said."
+answer = "roundFloat(NaN, 24, 8) is a NaN of binary32; roundFloat(NaN, 53, 11) and roundFloat(NaNf, 53, 11) are a NaN of binary64; roundFloat(NaN, 2, 3) is a NaN of p2x3; which NaN datum is not named."
+consequence = "A NaN operand propagates through roundFloat into the target format: isNaN holds of the result, and precisionFloat and exponentBitsFloat give the specified fields."
+value = { "nan-operand" = "some" }
+
+[[reading]]
+name = "nan-no-value"
+points = ["nan-operand"]
+statement = "Of nan-operand only. At a NaN operand, roundFloat has no value: the sentence rounds a floating-point number (domains.md:1579), a NaN is not a number (domains.md:1541), and a function that is not total is not defined at an input outside what its sentence describes (domains.md:14-15; kk:t174-chr-off-range (3))."
+answer = "roundFloat(NaN, 24, 8), roundFloat(NaN, 53, 11), roundFloat(NaNf, 53, 11) and roundFloat(NaN, 2, 3) denote nothing."
+consequence = "A rule whose right side holds such an application has no successor there."
+value = { "nan-operand" = "none" }
+
+[[reading]]
+name = "infinity-kept"
+points = ["infinite-operand"]
+statement = "Of infinite-operand only, under kk:t144-float-comparisons's reading ends. At an infinite operand and a format of positive fields, roundFloat gives the infinity of the operand's sign in the target format: the format has a datum at the end of its order on the operand's side, and rounding moves the operand into the format with its place and sign, as kk:t143-float-special-operands's reading round-keeps-zero reads a zero."
+answer = "roundFloat(Infinity, 24, 8) is Infinityf and roundFloat(-Infinity, 24, 8) is -Infinityf; roundFloat(Infinity, 53, 11) and roundFloat(Infinityf, 53, 11) are Infinity; roundFloat(-Infinity, 2, 3) is -Infinityp2x3."
+consequence = "roundFloat carries an infinity into every format of positive fields as the infinity of its sign: isInfinite holds of the result, and precisionFloat and exponentBitsFloat give the specified fields."
+value = { "infinite-operand" = "some" }
+
+[[reading]]
+name = "unnamed-or-none"
+points = ["infinite-operand"]
+statement = "Of infinite-operand only. What the text alone gives where the sentence, rounding a floating-point number, names no datum because the operand is infinite and has no real value, roundFloat being function and not total (kk:t405-hook-attribute (14); kk:t468-rand-uuid-results's point, in the sense of its reading rest). In each interpretation such an application has no value or one Float of the target format (domains.md:1580-1582), the same at every occurrence at one triple of arguments, which the text does not name. The text holds of it only what holds under every interpretation."
+answer = "roundFloat(Infinity, 24, 8), roundFloat(-Infinity, 24, 8), roundFloat(Infinity, 53, 11), roundFloat(Infinityf, 53, 11) and roundFloat(-Infinity, 2, 3) are, per interpretation, nothing or one Float of the target format, the same at every occurrence; the text names no value."
+consequence = "A consumer may not compute roundFloat at an infinite operand from the text; a value it computes there is one interpretation's, not the text's."
+value = { "infinite-operand" = "some-or-none" }
+
+[[note]]
+implementation = "llvm"
+text = "Read from source, not measured. In K 7.1.337's checkout, llvm-backend/src/main/native/llvm-backend/runtime/arithmetic/float.cpp:87-103, hook_FLOAT_round sets up a result of the given precision and exponent width and calls mpfr_set from the operand, rounding MPFR_RNDN; a field that does not fit an unsigned long raises KLLVM_HOOK_INVALID_ARGUMENT. The MPFR manual of the pin mpfr-manual-4.2.2 (specs/SPECS.toml) states that a NaN input gives NaN (mpfr.info 698-699), and that mpfr_set will \"Set the value of ROP from OP, rounded toward the given direction RND\" (1122), an infinity being an MPFR number (661-663) and so no value that rounding moves. So that implementation takes nan-propagates at nan-operand and, read from the manual's general rules and not measured, infinity-kept at infinite-operand. Evidence only: the standard is no sentence of K's text (kk:t140-float-ieee-references)."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no FLOAT builtin (haskell-backend kore/src/Kore/Builtin/ holds no Float module), so it gives no evidence at any point of this entry."
