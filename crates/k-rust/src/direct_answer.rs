@@ -341,7 +341,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 32] = [
+    pub const ALL: [&str; 33] = [
         STRICT_STOP,
         START,
         UNPARSED,
