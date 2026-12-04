@@ -558,7 +558,20 @@ pub struct UndecidedText {
     /// The request's own refusal this refusal stands over, kept as secondary information
     /// ([`TextAnswer::over_refusal`]); `None` where the request refused nothing.
     pub over: Option<String>,
+    /// The open points a strict run stops at instead, where the sentence's no model is a count
+    /// resting on their readings and the request names none of them otherwise
+    /// ([`TextAnswer::in_mode`]); `None` elsewhere.
+    pub strict_stop: Option<Vec<&'static str>>,
 }
+
+/// The readings the count of a form whose no model rests on value counts goes through
+/// (`crate::whole_text::UndecidedForm::rests_on_value_counts`), in the order a strict run's
+/// open set names their points: kk:t397-functional-attribute-alone's `functional-axiom`, then
+/// kk:t400-ctor-functional's `one-value`.
+const VALUE_COUNT_READINGS: [(&str, &str); 2] = [
+    ("functional-attribute-meaning", "functional-axiom"),
+    ("constructor-term-value-count", "one-value"),
+];
 
 impl UndecidedText {
     /// The refusal for a text whose sentences not decided are `found`
@@ -571,6 +584,7 @@ impl UndecidedText {
             .map(|sentence| Self {
                 sentence: sentence.clone(),
                 over: None,
+                strict_stop: None,
             })
     }
 
@@ -578,10 +592,30 @@ impl UndecidedText {
     pub const fn ticket(&self) -> &'static str {
         self.sentence.form.ticket()
     }
+
+    /// The status a run refused so ends with: a strict stop's `1`, as at every open-point halt,
+    /// and otherwise [`UNDECIDED_TEXT_EXIT`].
+    pub const fn exit(&self) -> u8 {
+        if self.strict_stop.is_some() {
+            1
+        } else {
+            UNDECIDED_TEXT_EXIT
+        }
+    }
 }
 
 impl fmt::Display for UndecidedText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(points) = &self.strict_stop {
+            write!(
+                formatter,
+                "in-process backend halted before the run's finals: whether the text has a model \
+                 is a count resting on the at-most parts the readings of {} state, which a strict \
+                 run does not take (open-point halt open({})): ",
+                points.join(" and "),
+                points.join(", ")
+            )?;
+        }
         write!(
             formatter,
             "undecided text: the text states a sentence of its own that could leave it no model and that krust does not decide, so no final state is established and none is reported ({}): {}",
@@ -666,6 +700,45 @@ impl TextAnswer {
                 .next()
                 .map(|found| UnitKeyUnsupported { found, over: None }),
         }
+    }
+
+    /// This answer for a run in `mode` under the named readings `named`: where the refusal's
+    /// sentence is a no-junk sentence bounding an element sort of a hooked collection
+    /// (`crate::whole_text::UndecidedForm::NoJunkCollectionCount`), whose no model is a count
+    /// through the at-most parts of kk:t400-ctor-functional's `one-value` and
+    /// kk:t397-functional-attribute-alone's `functional-axiom` (k-rust-a8's NJONE ruling), a
+    /// strict run that names neither at another reading stops at the points it does not name
+    /// ([`UndecidedText::strict_stop`]), as the direct record spells it
+    /// (`direct_answer::unlisted_injection_refusal`); a default run, or one naming another
+    /// reading of either, keeps the refusal. Every other answer is as read.
+    #[must_use]
+    pub fn in_mode(
+        mut self,
+        mode: k_rust_backend::open_point::ReadingMode,
+        named: &k_rust_backend::open_point::NamedReadings,
+    ) -> Self {
+        let Some(undecided) = &mut self.undecided else {
+            return self;
+        };
+        if mode != k_rust_backend::open_point::ReadingMode::Strict
+            || undecided.sentence.form != crate::whole_text::UndecidedForm::NoJunkCollectionCount
+            || VALUE_COUNT_READINGS.iter().any(|(parameter, reading)| {
+                named
+                    .reading_of(parameter)
+                    .is_some_and(|asked| asked != *reading)
+            })
+        {
+            return self;
+        }
+        let unnamed: Vec<&'static str> = VALUE_COUNT_READINGS
+            .iter()
+            .filter(|(parameter, _)| named.reading_of(parameter).is_none())
+            .map(|(parameter, _)| *parameter)
+            .collect();
+        if !unnamed.is_empty() {
+            undecided.strict_stop = Some(unnamed);
+        }
+        self
     }
 
     /// The text's answer of a request whose answer presumes a model, before anything the request

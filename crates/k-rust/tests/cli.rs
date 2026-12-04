@@ -6827,9 +6827,11 @@ module ALG
   syntax Bag ::= "nil" [symbol(bagNil)]
                | Int
                | Bag "&" Bag [left, assoc, comm, symbol(bagCat)]
+               | "(" Bag ")" [bracket]
   syntax Pgm ::= "eqk" [symbol(eqk)] | "setsize" [symbol(setsize)] | "mapsize" [symbol(mapsize)]
-               | g(Bag) [symbol(g)]
+               | g(Bag) [symbol(g)] | sz(Map) [symbol(sz)]
   configuration <k> $PGM:Pgm </k> <out> .K </out>
+  rule <k> sz(M) => .K </k> <out> _ => size(M) </out>
   rule <k> eqk => .K </k> <out> _ => ((1 & 2) ==K (2 & 1)) </out>
   rule <k> setsize => .K </k> <out> _ => size(SetItem(1 & 2) SetItem(2 & 1)) </out>
   rule <k> mapsize => .K </k> <out> _ => size(((1 & 2) |-> 7) ((2 & 1) |-> 8)) </out>
@@ -6837,18 +6839,14 @@ module ALG
 endmodule
 "#;
 
-/// The compact `\not(1 & 2 = 2 & 1)` a configuration carries where two ground `bagCat`
-/// applications equal by `comm` must be distinct.
-const NOT_BAG_SWAP_EQUAL: &str = r#"\not{SortGeneratedTopCell{}}(\equals{SortBag{},SortGeneratedTopCell{}}(LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2"))),LblbagCat{}(inj{SortInt{},SortBag{}}(\dv{SortInt{}}("2")),inj{SortInt{},SortBag{}}(\dv{SortInt{}}("1")))))"#;
-
 /// The backend decides a pair rooted at an unhooked algebraic symbol only by identity, so two
 /// ground applications equal by `comm` are not identified: `==K` stays unevaluated, a sound
 /// answer that states no value.
 ///
 /// Moved: `ALGEBRAIC_GROUND_TERMS` no longer declares `unit(bagNil)` (cause: UNITCONTRA, an
 /// unread unit law refuses the text); the answer pins `comm`, not the unit law. The `setsize`
-/// and `mapsize` pins left this test for the ignored one below: they pinned a wrong value
-/// (KCore 2026-12-04).
+/// and `mapsize` pins left this test for the one below: they pinned a wrong value (KCore
+/// 2026-12-04).
 #[test]
 fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
     let (root, _) = fixture();
@@ -6869,40 +6867,69 @@ fn ground_terms_equal_by_unhooked_algebraic_axioms_are_not_identified() {
 }
 
 /// A set or map built of `1 & 2` and `2 & 1`, two ground applications of an unhooked `comm`
-/// symbol. By `comm` they are one element in every model, so `\not(1 & 2 = 2 & 1)` holds in none:
-/// a final conditioned on it alone is vacuous, and the answer that reports only that branch
-/// leaves out every final the text has. Under the law the set is `SetItem(1 & 2)`, of size `1`.
-/// A sound answer either refuses the text or reports the branch where the two are equal.
+/// symbol. By `comm` they are one element in every model, so `\not(1 & 2 = 2 & 1)` holds in none,
+/// and the concatenation of overlapping sets (of maps sharing a key) has no value
+/// (kk:t35-set-concat-overlap, kk:t36-map-concat): KCore's ruling c5162 gives each program no
+/// value in Default, and Strict open; a size of `1` or `2` is never right.
 ///
-/// Today krust answers each with one final under `\not(1 & 2 = 2 & 1)` (`setsize` an
-/// unevaluated `size(..)`, `mapsize` `2`) and no complementary branch: a wrong value (KCore
-/// 2026-12-04), which this test pins as wrong until lane ACREFUSE fixes it.
+/// The backend reads `&` by syntactic identity alone and cannot decide the pair, so the step
+/// that builds the collection stops (exit 1, no final), naming the application and why: neither
+/// a disequality nor an opaque `\ceil` of the collection is answered under.
+///
+/// Moved: each program answered with one final under `\not(1 & 2 = 2 & 1)` (`setsize` an
+/// unevaluated `size(..)`, `mapsize` `2`), a wrong value, and this test was ignored; now each
+/// halts at depth 0 on the collection's undecided definedness (cause: ACNOMODEL-2; KCore c5162:
+/// t35 overlap). Deciding Default's no value exactly, and Strict's stop, is the precision ticket.
 #[test]
-#[ignore = "wrong value: complementary branch missing (KCore 2026-12-04); ACREFUSE"]
 fn a_collection_of_two_ground_terms_equal_by_comm_is_not_answered_only_where_they_differ() {
     let (root, _) = fixture();
     let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
     for program in ["setsize", "mapsize"] {
         let output = bounded_krun(&compiled, "Pgm", program, &[]);
-        let stdout = String::from_utf8_lossy(&output.stdout)
-            .split_whitespace()
-            .collect::<String>();
-        let refused = output.status.code() == Some(6) && stdout.is_empty();
-        let only_where_they_differ = stdout.starts_with(r"\and{SortGeneratedTopCell{}}(")
-            && stdout.ends_with(&format!("{NOT_BAG_SWAP_EQUAL})"));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{program}: {output:?}");
         assert!(
-            refused || (output.status.success() && !only_where_they_differ),
-            "{program}: {output:?}"
+            output.stdout.is_empty()
+                && stderr.contains(
+                    "error: in-process backend halted at depth 0: unsupported hook 'LblbagCat'"
+                )
+                && stderr.contains("the collection's definedness is not decided"),
+            "{program}: {stderr}"
         );
-        if program == "setsize" && !refused {
-            assert!(
-                stdout.contains(
-                    r#"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("1")),dotk{}()))"#
-                ),
-                "{program}: {stdout}"
-            );
-        }
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The map of `1 & 2` and `2 & 1` given in the program, not built by a rule: it is in the
+/// subject from depth 0, and the rule `sz(M)` binds it and writes `size(M)`. As above, the map
+/// has no value in Default (kk:t36-map-concat, KCore c5162), so no Int may be answered in
+/// `<out>`, and above all no unconditioned `2`, which would read the two keys as distinct with
+/// no obligation stated (ACNOMODEL-2).
+#[test]
+fn a_map_of_two_ground_terms_equal_by_comm_given_in_the_program_is_not_sized() {
+    let (root, _) = fixture();
+    let compiled = compiled_for_execution(&root, "alg", ALGEBRAIC_GROUND_TERMS, "ALG", "ALG");
+    let output = bounded_krun(&compiled, "Pgm", "sz((1 & 2) |-> 7 (2 & 1) |-> 8)", &[]);
+    let stdout = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .collect::<String>();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("could not parse"), "{stderr}");
+    assert!(
+        !stdout.contains(r"Lbl'-LT-'out'-GT-'{}(kseq{}(inj{SortInt{},SortKItem{}}(\dv{SortInt{}}("),
+        "{output:?}"
+    );
+    // The map is in the subject before any step: the first step's definedness walk meets the
+    // pair and stops there, as at a map a rule builds.
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert!(
+        stdout.is_empty()
+            && stderr.contains(
+                "error: in-process backend halted at depth 0: unsupported hook 'LblbagCat'"
+            )
+            && stderr.contains("the collection's definedness is not decided"),
+        "{stderr}"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -34450,6 +34477,67 @@ fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
                 && stderr.contains("nojunk-injection-unlisted"),
             "c4500, strict {strict}: {stdout}{stderr}"
         );
+    }
+}
+
+/// LISTHOLE's and NJCOUNT's commuting-list controls at `kore-exec` (lane NJONE): KItem's no-junk
+/// sentence of one constant bounds the element sort of a hooked List beside List values no hook
+/// gives, so whether the text has a model is a count through the at-most parts of
+/// kk:t400-ctor-functional's one-value and kk:t397-functional-attribute-alone's
+/// functional-axiom (no model under one-value, the end d under at-least-one: k-rust-a8's ruling
+/// with e5 and KCore). krust printed `Lbld{}()` by default until NJONE. The default refuses
+/// as an undecided text with the no-junk count's ticket; the strict run stops open at the two
+/// points, as an open-point halt. Neither prints a final.
+#[test]
+fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
+    for name in [
+        "c4503-listhole-nojunk-list-commute-nomodel",
+        "c4581-njcount-world-list-commute-nomodel",
+    ] {
+        for strict in [false, true] {
+            let directory = native_control(name);
+            let definition = directory.join(format!("{name}.kore"));
+            let start = directory.join("start.kore");
+            let module = name.to_uppercase();
+            let mut args = vec![
+                "kore-exec".as_ref(),
+                definition.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+            ];
+            if strict {
+                args.push("--strict-readings".as_ref());
+            }
+            let (status, stdout, stderr) = krust_command(&args);
+            assert!(
+                stdout.is_empty(),
+                "{name}, strict {strict}: {stdout}{stderr}"
+            );
+            assert!(
+                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
+                    && stderr.contains("nojunk-collection-count"),
+                "{name}, strict {strict}: {stderr}"
+            );
+            if strict {
+                assert_eq!(status, Some(1), "{name}, strict: {stderr}");
+                assert!(
+                    stderr.contains(
+                        "open-point halt open(functional-attribute-meaning, \
+                         constructor-term-value-count)"
+                    ),
+                    "{name}, strict: {stderr}"
+                );
+            } else {
+                assert_eq!(
+                    status,
+                    Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+                    "{name}: {stderr}"
+                );
+                assert!(stderr.contains("undecided text"), "{name}: {stderr}");
+            }
+        }
     }
 }
 
