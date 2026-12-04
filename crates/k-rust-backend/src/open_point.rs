@@ -5267,12 +5267,12 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// with no reading (k-rust-a8's criterion of 2026-12-04, OVLCLEAN).
 pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
     let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
-    if steps.written_decomposition {
-        return true;
-    }
     if !steps.clean {
         let _ = answer_readings(point, &[None]);
         return false;
+    }
+    if steps.written_decomposition {
+        return true;
     }
     let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {

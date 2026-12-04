@@ -4382,6 +4382,11 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
 /// another term is a reading only of a family no other sentence reaches; a separation of `p`
 /// from the start's subterm on that row alone answers the start as a final, a value no reading
 /// gives. The strict end is open on kk:t407-overload-uncovered; the default end is no model.
+/// krust answers each in both modes undecided at kk:t407's point, recording no `overload-equal`:
+/// the family is not clean (`SymbolAttributes::overload_family_clean`, k-rust-a8's criterion of
+/// 2026-12-04), so no reading separates or decomposes its members. The contrast is the same
+/// family with no other sentence equating a member's terms: clean, it separates `p(X)` from
+/// `c()` by `overload-equal`, recorded in a default run, a stop in a strict one.
 ///
 /// The controls write the extra equations bare (`\equals(l, r)`) and headed by constructors,
 /// forms the load refuses (KK-KRUST-L3-AXIOM). Here each is written in kompile's shape,
@@ -4435,7 +4440,8 @@ endmodule []
 "#
         )
     };
-    const D: &str = "  symbol d{}() : SortExp{} [anywhere{}(), functional{}()]\n  axiom{R} \\exists{R}(Val:SortExp{}, \\equals{SortExp{}, R}(Val:SortExp{}, d{}())) []\n";
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    const D: &str = "  symbol d{}(): SortExp{} [anywhere{}(), functional{}()]\n  axiom{R} \\exists{R}(Val:SortExp{}, \\equals{SortExp{}, R}(Val:SortExp{}, d{}())) []\n";
     const KEY_G: &str = "top{}(g{}(inj{SortKey{}, SortExp{}}(key{}())))";
     let mut wrong = Vec::new();
     for (case, definition, start) in [
@@ -4486,7 +4492,48 @@ endmodule []
                     record.readings
                 ));
             }
+            // No final in either mode: the family is not clean, so kk:t407's point is asked with
+            // no reading and the step stays undecided there, `overload-equal` never recorded.
+            let undecided_at_t407 = matches!(
+                &record.answer,
+                DirectAnswer::Unsupported { ticket, cause }
+                    if *ticket == tickets::STRICT_STOP
+                        && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+            );
+            if !undecided_at_t407 || record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL) {
+                wrong.push(format!(
+                    "{case} {mode:?}: {:?}, reading {:?}",
+                    record.answer, record.readings
+                ));
+            }
         }
+    }
+    // The cause: the same family with no sentence but its overload axiom equating a member's
+    // terms is clean, and kk:t407 separates `p(X)` from `c()` by `overload-equal`'s distinctness
+    // at the arguments no production covers. A default run takes the reading and answers the
+    // start as the final; a strict run stops at the point.
+    let clean = text("", &[]);
+    let start = "top{}(c{}())";
+    let record = direct_record(&clean, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    match &record.answer {
+        DirectAnswer::Finals(finals)
+            if printed(finals) == [compact(start)]
+                && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL) => {}
+        other => wrong.push(format!(
+            "clean Default: {other:?}, reading {:?}",
+            record.readings
+        )),
+    }
+    let record = direct_record(&clean, "M", start, BUDGET, ReadingModeArg::Strict).unwrap();
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP
+                && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+                && record.readings.is_empty() => {}
+        other => wrong.push(format!(
+            "clean Strict: {other:?}, reading {:?}",
+            record.readings
+        )),
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
