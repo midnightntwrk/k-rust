@@ -1534,6 +1534,55 @@ fn a_sort_whose_generators_build_no_finite_term_has_no_model_under_generated() {
     }
 }
 
+/// c4924 (OVLCTRL): `check(Y, L(v, Y))` against r1's `check(X, X)` asks `Y = L(v, Y)`, a cycle
+/// through `L`, a member of the overload family `{Q, L}` (closed under meets) whose sort `T`
+/// writes no no junk. Refuting it rests on three facts, none written (KCore's ruling of
+/// 2026-12-04): the no junk of `T`, kk:t396-ctor-attribute-alone's `constructors-unless-equated`;
+/// its restriction to finite terms, kk:t710-ctor-terms-finite's `generated`; and `L`'s no
+/// confusion, which no reading of t396 states of a member, kk:t407-overload-uncovered's
+/// `overload-equal` (revised: each member injective in a family closed under meets). So the
+/// default run answers `other` recording all three, and a strict run stops on them together.
+/// Two records are known over-records left for a8's word, pinned here so that their removal
+/// moves the pin: kk:t197's `overload-equal`, which the load lists for every constructor overload
+/// (TODO(OVLREC-4924 a); the overload axiom is written and no step lifts through it), and
+/// kk:t400's `one-value`, though every symbol writes its one-value sentence (TODO(OVLREC-4924 c)).
+#[test]
+fn a_cycle_through_an_overload_member_rests_on_no_junk_finiteness_and_the_members_no_confusion() {
+    const CONTROL: &str = "c4924-ovlctrl-member-unwritten-cycle-conditioned";
+    let default = control_record(CONTROL, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), [compact("Lblother{}()")]);
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    assert_eq!(
+        default.readings,
+        [
+            "kk:t197-overload-ctor#overload-equal",
+            "kk:t396-ctor-attribute-alone#constructors-unless-equated",
+            "kk:t400-ctor-functional#one-value",
+            "kk:t407-overload-uncovered#overload-equal",
+            "kk:t710-ctor-terms-finite#generated",
+        ]
+    );
+    let strict = control_record(CONTROL, ReadingModeArg::Strict);
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            for point in [
+                "constructor-attribute-meaning",
+                "overload-uncovered-arguments",
+                "constructor-terms-finite",
+            ] {
+                assert!(cause.contains(point), "{point}: {cause}");
+            }
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+    assert!(strict.readings.is_empty(), "{:?}", strict.readings);
+}
+
 /// c7, c11, c15 and c77 (c11's text): `d => f(a)`, `f` written `function{}()`, whose equation
 /// gives `f(a)` the value `b`. The rule writes `f(a)`, not `b`: the equation states `f(x) = b`
 /// at each element `x` of `a`, and `function{}()` bounds `f(x)` to at most one element
@@ -3235,10 +3284,8 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3488-floatnan-floor-nan",
         "c3489-floatnan-exponent-nan",
         "c3686-floatnan2-min-nan-total",
-        // Declared a function alone: the default run records rest and ends in the one final
-        // `\and(d, \ceil(app))`. Moved: they answered KK-KRUST-L3-HOOK, the simplifier warning
-        // the application at the recorded point as an unsupported hook (cause: such an outcome is
-        // the reading's answer, `simplify::read_at_a_point`).
+        // Declared a function alone, at a silence of a described hook: withheld, a held final
+        // (KCore's (b2) ruling, below); c3932 still at t468's point.
         "c3682-floatnan2-exponent-nan-not-total",
         "c3683-floatnan2-log-nan-rest",
         "c3684-floatnan2-atan2-nan-rest",
@@ -3276,6 +3323,62 @@ fn floatnan_controls_reach_their_declaration_readings() {
             }),
             "{control}: open {open:?}"
         );
+        // KCore's ruling (FLOATROWS (b2), 2026-12-04): each hook of an end.toml opened on t468
+        // here is described at its signature (log, atan2, max, round and root at a NaN; exponent
+        // and exp redeclared without `total`, so no kk:t296-total-silent-hook), and its entry
+        // records the operand as a silence no reading reads. The application is withheld, a held
+        // final as kk:t841's withholding is (`builtin::withheld_at_a_silence`): t468 is not
+        // consumed, nothing of it is recorded, and no mode stops at it. These end.toml files
+        // still open the end on t468 (KRS is reopening them); the pins follow the ruling.
+        // Moved (cause: main's f9c85d2029 made such a withholding a final): c3682 and c3936 had
+        // answered KK-KRUST-L3-HOOK, the others t468's `rest` and its strict stop. c3932's
+        // `rootFloat(NaN, 2)` still reads t468 until t844's nan-operand row is read there.
+        if on_rest && control != "c3932-floatnan3-root-nan-rest" {
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record = control_record(control, mode);
+                assert!(
+                    !record
+                        .readings
+                        .iter()
+                        .any(|taken| taken.starts_with("kk:t468-rand-uuid-results")),
+                    "{control} {mode:?}: {:?}",
+                    record.readings
+                );
+                match mode {
+                    ReadingModeArg::Default => {
+                        let expected = control_end_in(control, mode).unwrap();
+                        let DirectAnswer::Finals(finals) = &record.answer else {
+                            panic!("{control} {mode:?}: {:?}", record.answer);
+                        };
+                        assert_eq!(
+                            finals.len(),
+                            expected.len(),
+                            "{control}: {:?} against {expected:?}",
+                            printed(finals)
+                        );
+                        assert!(
+                            record.readings.iter().any(|taken| taken == ONE_VALUE),
+                            "{control}: {:?}",
+                            record.readings
+                        );
+                    }
+                    // Strict: the application's definedness unknown, whether the step's rule
+                    // blocks is kk:t03-applied-rule-blocks's point, which end.toml opens too.
+                    _ => match &record.answer {
+                        DirectAnswer::Unsupported { ticket, cause } => {
+                            assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                            assert!(
+                                open_on("kk:t03-applied-rule-blocks")
+                                    && cause.contains("rule-blocks-with-undefined-result"),
+                                "{control}: {cause}"
+                            );
+                        }
+                        other => panic!("{control} {mode:?}: {other:?}"),
+                    },
+                }
+            }
+            continue;
+        }
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = control_record(control, mode);
             let rest = record

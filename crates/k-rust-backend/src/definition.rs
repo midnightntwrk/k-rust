@@ -1593,6 +1593,12 @@ fn load_readings(
                 })
         })
     });
+    // TODO(OVLREC-4924 a): a default run lists this reading before its first step
+    // (`open_point::take_load_readings`), so a run that takes no step through an overload
+    // equation at covered arguments still records it (native control
+    // c4924-ovlctrl-member-unwritten-cycle-conditioned, whose answer rests on kk:t407 at uncovered
+    // arguments only, and whose overload equation is written). Recording it only where a run's
+    // work rests on it is ticket krust-load-claims-carry-readings.
     if covered_constructor_overload {
         readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
     }
@@ -5721,6 +5727,17 @@ impl BackendDefinition {
                 }
             }
         }
+        // `function{}()` beside `total{}()` states exactly one value at every argument
+        // (kk:t465-total-with-function): the fact a contradicted one value's record names
+        // (`SymbolAttributes::total_declared_with_function`).
+        for name in &totals {
+            if let Some(symbol) = symbols.get_mut(name)
+                && !symbol.attributes.is_constructed()
+                && symbol.attributes.declaration().declared_function
+            {
+                Arc::make_mut(symbol).attributes.total_with_function = true;
+            }
+        }
         // Once each symbol's class is final, and before the sides' arguments are read: each
         // member of a bounded class carries the sources of the injections apart from the whole
         // class under `congruence-apart` (`SymbolAttributes::class_apart_from_injections`).
@@ -5968,9 +5985,15 @@ impl BackendDefinition {
             .collect();
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
         // A hooked symbol declared `total`: its hook's stated `\bottom` refutes the claim
-        // (`simplify::ContradictingAxiom::Hook`).
+        // (`simplify::ContradictingAxiom::Hook`). So does the hook of a symbol whose one value
+        // rests on `functional{}()` alone refute its claim in the reading `functional-axiom` of
+        // kk:t397-functional-attribute-alone, which the check asks where the hook states the
+        // application empty (`simplify::claimed_one_value`), as for an equation above.
         result.declares_claims |= result.symbols.values().any(|symbol| {
-            symbol.attributes.hook.is_some() && symbol.attributes.is_total_function()
+            symbol.attributes.hook.is_some()
+                && (symbol.attributes.is_total_function()
+                    || (symbol.attributes.is_computed()
+                        && symbol.attributes.one_value_rests_on_functional_axiom()))
         });
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
@@ -6491,7 +6514,9 @@ impl BackendDefinition {
     /// (`crate::path_facts::ContradictedClaim`): a rewrite rule declared `preserves-definedness`,
     /// an equation of a symbol declared `total` or a hooked symbol declared `total` (an
     /// equation's result and the hook's stated `\bottom` are the only places a `total` claim can
-    /// be refuted), or a ceil equation that may state an application it matches defined
+    /// be refuted), either one at a symbol whose one value rests on `functional{}()` alone
+    /// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), whose claim is the
+    /// reading `functional-axiom` of kk:t397-functional-attribute-alone, or a ceil equation that may state an application it matches defined
     /// (`definedness::may_state_defined`). The work done only to find a contradicted claim is
     /// done only for such a definition.
     pub(crate) fn declares_claims(&self) -> bool {

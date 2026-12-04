@@ -3601,6 +3601,18 @@ module KORE-NATIVE
   rule ovlVarSidesAll(ListItem(_) L) => ovlVarSidesAll(L) [owise]
   rule ovlVarSort(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(S)
   rule ovlVarSort(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => ListItem(S)
+  // OVLFIX7: a side \and{S}(V, \top{S}()) denotes what V does (andTop, READAND), so it is a variable
+  // side as V is. Before OVLFIX7 it was not read: \and{Exp}(X, \top) = \and{Exp}(Y, \top) beside
+  // g(inj{Int,Exp}(X)) = p(X) left the family clean, and main at 4951553644 answered the start's
+  // finals at native/controls/c5021-ovlfix7-and-top-variable-side-nomodel (c4997's text with both
+  // sides so written; its default end is nomodel, as c4997's). kompile writes its equations' right
+  // sides so, and a projection equation project:S(X0) = \and(K:S, \top) is now a variable side at S
+  // (OVLFIX7 item 1a's exemption is not read yet): a kompiled family whose sort or a supersort has
+  // one is not clean, a ticket where it was a value.
+  // Alternative (MUTATIONS.toml ovlfix7-and-top-side-unread): rule
+  // [t407-overload-equal-clean-variable-side-and-top] requires false, as before OVLFIX7.
+  rule [t407-overload-equal-clean-variable-side-and-top]: ovlVarSort(\and { S:KoreSort } ( Ps:KorePatterns )) => ovlVarSort(andTop(\and { S } ( Ps )))
+    requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule ovlVarSort(_) => .List [owise]
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
@@ -3679,8 +3691,40 @@ module KORE-NATIVE
   // The missing fact's ticket at an unstated pair (section 3's second apartWhy rule): KK-OVL-UNCOVERED
   // where a member meets a constructor outside every family and its family's pick is not known,
   // else ovlNoConfAt's (the unstated fact, or KK-OVL-FN-NOCONF).
-  rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G)
+  rule apartTicket(Fa, F:KoreSymbolId, G:KoreSymbolId) => ticketOvlUncovered() requires ovlOutsideUndecided(Fa, F, G) orBool ovlInjUndecided(Fa, F, G)
   rule apartTicket(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => ovlNoConfAt(Di, F, G) [owise]
+  // OVLFIX7 (item 2): the injection pair at a closed family that is not clean, the twin of the outside
+  // pair's last two disjuncts above. rule [t407-overload-equal-injection] reads a member apart from an
+  // injection into its sort only where the family is clean as well; at a closed family that is not,
+  // apartAt asked apartWhy, whose ticket was the unstated fact's (the injection carries no
+  // constructor{}(), so ovlOutside never took it), and section 5b split on it wherever no unread
+  // sentence bears. That is no unstated fact: the family is closed under meets, so the pick is
+  // overload-equal (registry row overload-uncovered-arguments), which states the member's terms apart
+  // from every inj{S',S}(v), S' below S (kk:t407-overload-uncovered#overload-equal). Whether the
+  // written sentences leave the pick a model kore.k does not decide; where they do, the pair is apart,
+  // and where they do not, there is no model. Neither is a finals list conditioned on the pair, which
+  // claims a model in which the member's term may be the injection's
+  // (native/controls/c5020-ovlfix7-closed-unclean-injection-split: g(inj{Int,Exp}(X)) = p(X) with
+  // f() = p(one()) written, a read function equation that makes the family unclean and leaves the pick
+  // a model; main at 4951553644 answered there the conditioned finals of the split on p's terms
+  // against inj{Int,Exp}(one()), where the default end is the start alone). So the verdict is
+  // KK-OVL-UNCOVERED, as at ovlOutsideUndecided. The guard is injOvlApart's without its sort test (I
+  // an injection symbol, M a member as ovlOutside reads one, its family closed) and with the family
+  // not clean: apartTicket sees no sort arguments, so an injection at sorts where t407 states nothing
+  // (S' not below M's sort) is taken too. That errs toward the ticket only, never a value. Where no
+  // unread sentence bears, the split was reachable only through a read sentence that makes the family
+  // unclean (a function equation with a member on its right side); a member's own equation, a
+  // constructor's equation or a variable side is a sentence the split gate reads as bearing
+  // ([t423-condnf-unread]: c4955's and c4956's texts with the injection start answered
+  // KK-WAVE0-L3-UNSTATED on main, no split).
+  // Alternative (MUTATIONS.toml ovlfix7-injection-unclean-unstated): rule
+  // [t407-overload-equal-injection-unclean] false, the pair the unstated fact as before OVLFIX7.
+  syntax Bool ::= ovlInjUndecided(Facts, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ovlInjUndecided)]
+                | ovlInjUnclean(Facts, KoreSymbolId, KoreSymbolId)    [function, total, symbol(ovlInjUnclean)]   // .., the injection, the member
+  rule [t407-overload-equal-injection-unclean]: ovlInjUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId) => ovlInjUnclean(Fa, F, G) orBool ovlInjUnclean(Fa, G, F)
+  rule ovlInjUnclean(facts(Fu, Di, In, At, Sy), I:KoreSymbolId, M:KoreSymbolId)
+    => injSym(Sy, At, I) andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
+       andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M) andBool notBool ovlFamClean(facts(Fu, Di, In, At, Sy), M)
 
   // A constructor family whose no-confusion is WRITTEN beside its overload axiom (T197WRITTEN;
   // k-rust-a8's ruling 3 of 2026-12-03: in a KORE text every written axiom holds at every
@@ -7991,9 +8035,10 @@ module KORE-NATIVE
   // (native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel): idem{}() at c, c(a, a) = b
   // written, a and b written apart and one-valued: c(a, a) is b's one element, so the premise
   // holds, c(a, a) = a, and a, b share an element against their apartness.
-  // Not read (a gap, on the unsound side): an instance below a term's head (k(c(a, b)) =
-  // k(c(b, a)), the law under an application), an instance of an instance's new term, and terms
-  // no written decided-form sentence or constant above gives.
+  // Not read, and left open (CONVPROBE, wclUnread below): an instance below a term's head
+  // (k(c(a, b)) = k(c(b, a)), the law under an application) and an instance of an instance's new
+  // term, where either would join two classes. Not read: terms no written decided-form sentence or
+  // constant above gives.
   // native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel: comm{}() at c, c's
   // injectivity written, a and b written apart and one-valued: c(a, b) = c(b, a) gives the no model.
   // The alternative, the laws not read here (mutation t406-wie-conv-laws-unread, the rule
@@ -8133,14 +8178,21 @@ module KORE-NATIVE
                   | wclOf(List, KorePattern)                       [function, total, symbol(wclOf)]
                   | wclRest(List, KorePattern, KorePattern)        [function, total, symbol(wclRest)]
                   | wclUn(List, List)                              [function, total, symbol(wclUn)]
+                  | wclAllTerms(List)                              [function, total, symbol(wclAllTerms)]  // the classes' terms
   syntax Set    ::= wclChain(Facts, List, List, List)              [function, total, symbol(wclChain)]     // the facts, the laws added, the base's laws, the written equalities
                   | wclChainT(Facts, List, List, List, List)       [function, total, symbol(wclChainT)]    // .., the terms
+                  | wclChainC(Facts, List, List, List)             [function, total, symbol(wclChainC)]    // the facts, the laws, the classes, the base's classes
+                  | wclUnread(Facts, List, List)                   [function, total, symbol(wclUnread)]    // the facts, the laws, the classes
                   | wclJudge(Facts, List, List)                    [function, total, symbol(wclJudge)]     // the facts, the classes, the base's classes
                   | wclJudgeIn(Facts, List, List, Bool)            [function, total, symbol(wclJudgeIn)]   // .., a class's terms to visit, the base's classes, the class has an element
                   | wclJudgeWith(Facts, KorePattern, List, List, Bool) [function, total, symbol(wclJudgeWith)]
   syntax Bool   ::= wclIn(KItem, List)                             [function, total, symbol(wclIn)]
                   | wclSame(List, KorePattern, KorePattern)        [function, total, symbol(wclSame)]
                   | wclHasEl(Set, List)                            [function, total, symbol(wclHasEl)]
+                  | wclGaps(Facts, List, List, List)               [function, total, symbol(wclGaps)]      // the facts, the laws, the terms to visit, the classes
+                  | wclSubGap(Facts, List, KorePatterns, List)     [function, total, symbol(wclSubGap)]    // .., the arguments to visit, ..
+                  | wclMoves(List)                                 [function, total, symbol(wclMoves)]     // an equality of two different terms among them
+  syntax KorePatterns ::= wclArgs(KorePattern)                     [function, total, symbol(wclArgs)]
   // The laws t406 (5)'s conventions add, at each symbol convLawAt marks whose declaration is
   // c : S, S -> S; idem under its premise.
   rule wclConvLaws(_, .List) => .List
@@ -8184,7 +8236,38 @@ module KORE-NATIVE
   // The check: the classes with the laws added against the base's (wclJudge). The terms are the
   // written sentences' (rule [convlaw3-written-terms]) and the constants'.
   rule [convlaw3-written-terms]: wclChain(Fa, La, Lb, E) => wclChainT(Fa, La, Lb, E, wclTerms(E) wclSeeds(Fa, La Lb))
-  rule wclChainT(Fa, La, Lb, E, Ts) => wclJudge(Fa, wclClose(Fa, La Lb, Ts, E), wclClose(Fa, Lb, Ts, E))
+  rule wclChainT(Fa, La, Lb, E, Ts) => wclChainC(Fa, La Lb, wclClose(Fa, La Lb, Ts, E), wclClose(Fa, Lb, Ts, E))
+  rule wclChainC(Fa, Ls, Cs, Bs) => wclJudge(Fa, Cs, Bs) |Set wclUnread(Fa, Ls, Cs)
+  // The instances the classes leave unread (CONVPROBE). The classes read the laws at the top of
+  // the terms Ts only, so two instances are not read: one at a term an instance gives (a law's
+  // image of an image: c(a, c(b, e)), assoc's image of c(c(a, b), e), whose comm image c(c(b, e), a)
+  // is assoc's image of c(b, c(e, a))), and one below a term's head (k(c(a, b)) = k(c(b, a)), comm
+  // under k: application is extended pointwise, so equal arguments give equal applications). Each
+  // is a sentence of every model, and it may join two classes whose terms then conflict, a no model
+  // the judge above never sees: native/controls/c5046-convprobe-assoc-comm-idem-three-steps-nomodel
+  // and c5044-convprobe-comm-below-head-idem-nomodel answered the value done({b}). So where an
+  // instance at a class's term joins two classes (wclNew of its images), or an instance at a proper
+  // subterm of a class's term moves it (wclMoves: its two sides differ), the classes are not known
+  // to be closed and the check leaves the text open (wieUnd, the ticket), never "consistent". Where
+  // no such instance stands the classes are closed under the laws' instances at every position of
+  // their terms, and the judge reads them all. The alternative (mutation
+  // convprobe-unread-instances-consistent, the rule giving .Set): c5046 answers done({b}).
+  rule [convprobe-unread-instances-open]: wclUnread(Fa, Ls, Cs) => #if wclGaps(Fa, Ls, wclAllTerms(Cs), Cs) #then SetItem(wieUnd) #else .Set #fi
+  rule wclGaps(_, _, .List, _) => false
+  rule wclGaps(Fa, Ls, ListItem(T:KorePattern) L, Cs)
+    => wclNew(Cs, wclImgs(Fa, Ls, ListItem(T), Cs)) =/=K .List orBool wclSubGap(Fa, Ls, wclArgs(T), Cs) orBool wclGaps(Fa, Ls, L, Cs)
+  rule wclGaps(Fa, Ls, ListItem(_) L, Cs) => wclGaps(Fa, Ls, L, Cs) [owise]
+  rule wclSubGap(_, _, .KorePatterns, _) => false
+  rule wclSubGap(Fa, Ls, `kore'Patterns`(P:KorePattern, Ps:KorePatterns), Cs)
+    => wclMoves(wclImgs(Fa, Ls, ListItem(P), Cs)) orBool wclSubGap(Fa, Ls, wclArgs(P), Cs) orBool wclSubGap(Fa, Ls, Ps, Cs)
+  rule wclArgs(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => Ps
+  rule wclArgs(_) => .KorePatterns [owise]
+  rule wclMoves(.List) => false
+  rule wclMoves(ListItem(wclEdge(X:KorePattern, Y:KorePattern)) L) => X =/=K Y orBool wclMoves(L)
+  rule wclMoves(ListItem(_) L) => wclMoves(L) [owise]
+  rule wclAllTerms(.List) => .List
+  rule wclAllTerms(ListItem(wclK(Ks:List)) Cs) => Ks wclAllTerms(Cs)
+  rule wclAllTerms(ListItem(_) Cs) => wclAllTerms(Cs) [owise]
   rule wclClose(Fa, Ls, Ts, E) => wclCloseBy(Fa, Ls, Ts, E, wclClasses(E, .List))
   rule wclCloseBy(Fa, Ls, Ts, E, Cs) => wclCloseIf(Fa, Ls, Ts, E, Cs, wclNew(Cs, wclImgs(Fa, Ls, Ts, Cs)))
   rule wclCloseIf(_, _, _, _, Cs, .List) => Cs
