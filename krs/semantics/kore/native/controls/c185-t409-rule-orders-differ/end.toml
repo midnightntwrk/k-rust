@@ -41,16 +41,6 @@ parts alone. Where r's number is below 50, a steps by r alone to b, and b may de
 step reaches b1 only in one model and both in another (likewise c above 50, by q), so no pattern
 list gives the finals in every model, and t400 joins the open set (a's own count parts nothing by
 itself). Under one-value, the registry's decided default, the default end stays the refusal above.
-That refusal rests on the classes of r's number giving different ends (../SCHEMA.md 2.3, the
-refused row's last case), which needs b and c each to have an element and to be apart, both of
-which every reading of t400 gives (its at-least part and the written apart axioms): under
-at-least-one the finals of a model of the n-below-50 class lie within b and are not empty, and those
-of the n-above-50 class within c, so the default's interpretations still give different ends. The
-route uses no count of b's or c's values, so the [default_end] records no t400 reading (DEFREC,
-KCore's rule Q-K2, a8 2026-12-05: a count every reading gives is neither named nor recorded). That
-drop holds where the end under unstated and at-least-one is still the refusal naming t409, the
-classes parting there as above, though each class has no list of its own (the pair above); were that
-end of another form, the refusal's name would rest on one-value and the record would stand.
 '''
 
 [[end]]
@@ -58,4 +48,4 @@ open = ["kk:t409-priority-not-numeral", "kk:t400-ctor-functional"]
 
 [default_end]
 refused = "kk:t409-priority-not-numeral"
-defaults = { priority-not-a-numeral = "unstated" }
+defaults = { priority-not-a-numeral = "unstated", constructor-term-value-count = "one-value" }
