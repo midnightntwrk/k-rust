@@ -1,0 +1,14 @@
+[]
+module C4996-CONVLAW-COMM-CTOR-APART-UNDECIDED
+  sort SortS{} []
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblz{}() : SortS{} [constructor{}(), functional{}()]
+  // c carries constructor{}() and comm{}(); no commutativity axiom is written
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [comm{}(), constructor{}(), functional{}()]
+  // d, z and every c-term denote exactly one element; no no-confusion or no-junk sentence is written
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  // r: d => z
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblz{}()) []
+endmodule []
