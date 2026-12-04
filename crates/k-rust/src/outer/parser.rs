@@ -16,7 +16,7 @@
 //! Complexity: O(B + sum u * a) over source bytes B, with u bytes and a trailing-attribute candidates per bubble.
 //! Parsing is linear in consumed tokens apart from bounded alternatives; no dedicated counter.
 //!
-use std::{error::Error, fmt, rc::Rc, sync::LazyLock};
+use std::{cell::RefCell, collections::BTreeMap, error::Error, fmt, rc::Rc, sync::LazyLock};
 
 use regex::Regex;
 
@@ -75,8 +75,45 @@ impl fmt::Display for ParseError {
 impl Error for ParseError {}
 
 pub fn parse(source: impl Into<String>, input: &str) -> Result<SourceFile, ParseError> {
-    let source = source.into();
+    parse_source(source.into(), &mut Parser::new(input, 0, input.len()))
+}
+
+/// [`parse`], together with the comments of `input` the parse read as layout outside every
+/// bubble, in source order. A bubble's interior is the inner parser's to read (its layout is the
+/// bubble's grammar's), so the outer parser does not answer which of its characters are
+/// comments; every other comment it skipped is a comment of the text. The parse itself is
+/// [`parse`]'s: the same file, or the same error.
+pub fn parse_with_comments(
+    source: impl Into<String>,
+    input: &str,
+) -> Result<(SourceFile, Vec<Comment>), ParseError> {
+    let sink = Rc::new(RefCell::new(BTreeMap::new()));
     let mut parser = Parser::new(input, 0, input.len());
+    parser.comments = Some(Rc::clone(&sink));
+    let file = parse_source(source.into(), &mut parser)?;
+    let bubbles: Vec<(usize, usize)> = file
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Bubble(bubble) => Some((bubble.span.start.offset, bubble.span.end.offset)),
+            _ => None,
+        })
+        .collect();
+    let recorded = sink.borrow();
+    let comments = recorded
+        .iter()
+        .filter(|(start, _)| {
+            !bubbles
+                .iter()
+                .any(|(bubble_start, bubble_end)| bubble_start <= *start && *start < bubble_end)
+        })
+        .map(|(&start, &end)| parser.comment(start, end))
+        .collect();
+    Ok((file, comments))
+}
+
+fn parse_source(source: String, parser: &mut Parser<'_>) -> Result<SourceFile, ParseError> {
     let mut requires = Vec::new();
     let mut modules = Vec::new();
     // Invariant: `requires` and `modules` hold, in source order, the declarations parsed before `parser.offset`; each iteration that neither breaks nor returns consumes one `requires` or `module` declaration, so `parser.offset` increases toward the end of `input`.
@@ -131,6 +168,11 @@ struct Parser<'a> {
     offset: usize,
     end: usize,
     last_start: usize,
+    /// When set (`parse_with_comments`), every complete comment the parser skips as layout, by
+    /// its start offset to its end offset (a line comment's end before its terminator). Keyed by
+    /// start, so the comments a save-and-restore lookahead skips again are recorded once; shared
+    /// with every subparser.
+    comments: Option<Rc<RefCell<BTreeMap<usize, usize>>>>,
 }
 
 impl<'a> Parser<'a> {
@@ -141,6 +183,7 @@ impl<'a> Parser<'a> {
             offset,
             end,
             last_start: offset,
+            comments: None,
         }
     }
 
@@ -151,6 +194,39 @@ impl<'a> Parser<'a> {
             offset,
             end,
             last_start: offset,
+            comments: self.comments.clone(),
+        }
+    }
+
+    /// Records the comment of length `len` (`comment_len`) at `start` when comments are recorded.
+    fn record_comment(&self, start: usize, len: usize) {
+        let Some(comments) = &self.comments else {
+            return;
+        };
+        let text = &self.input[start..start + len];
+        let end = if text.starts_with("//") {
+            start + lines::strip_terminator(text).len()
+        } else {
+            start + len
+        };
+        comments.borrow_mut().insert(start, end);
+    }
+
+    /// The [`Comment`] from `start` to `end`, a range `record_comment` recorded.
+    fn comment(&self, start: usize, end: usize) -> Comment {
+        let kind = if self.input[start..].starts_with("//") {
+            CommentKind::Line
+        } else {
+            CommentKind::Block
+        };
+        let line_index = self.line_starts.partition_point(|line| *line <= start) - 1;
+        let begins_line = self.input[self.line_starts[line_index]..start]
+            .chars()
+            .all(is_whitespace);
+        Comment {
+            kind,
+            span: self.span(start, end),
+            begins_line,
         }
     }
 
@@ -801,6 +877,7 @@ impl<'a> Parser<'a> {
             if comment_len == 0 {
                 break;
             }
+            self.record_comment(self.offset, comment_len);
             self.offset += comment_len;
         }
     }
@@ -1031,6 +1108,7 @@ impl<'a> Parser<'a> {
             }
             let comment_len = self.comment_len(self.offset);
             if comment_len > 0 {
+                self.record_comment(self.offset, comment_len);
                 self.offset += comment_len;
             } else if self.starts_with("/*") {
                 return Err(self.error("unterminated block comment"));

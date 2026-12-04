@@ -15,6 +15,26 @@ pub struct Span {
     pub end: Position,
 }
 
+/// The two comment forms of K's outer syntax.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommentKind {
+    /// `//` through the end of its line.
+    Line,
+    /// `/*` through the first `*/`.
+    Block,
+}
+
+/// A comment the outer parser read as layout outside every bubble (`parse_with_comments`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Comment {
+    pub kind: CommentKind,
+    /// From the comment's opening `//` or `/*` through its last character: a line comment's
+    /// span stops before its line terminator, a block comment's includes the closing `*/`.
+    pub span: Span,
+    /// Whether only whitespace precedes the comment on the line where it starts.
+    pub begins_line: bool,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Attribute {
     pub key: String,

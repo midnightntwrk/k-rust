@@ -25,5 +25,5 @@ pub use markdown::{
     ExtractedKCode, MarkdownError, MarkdownWarning, extract_fenced_k_code,
     extract_fenced_k_code_with_map,
 };
-pub use parser::{ParseError, parse};
+pub use parser::{ParseError, parse, parse_with_comments};
 pub use virtual_path::normalize_virtual_path;
