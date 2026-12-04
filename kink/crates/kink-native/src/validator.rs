@@ -35,7 +35,7 @@ use std::{
     num::NonZeroUsize,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::{
-        Mutex, OnceLock, PoisonError,
+        Arc, Mutex, OnceLock, PoisonError,
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
@@ -50,6 +50,8 @@ use k_rust::{
 use kink_patch::{Baseline, Mutant, Patch, PatchFailure, SentenceOrigin, SentenceRef, apply};
 
 use crate::HookModules;
+use crate::consistency::CompiledEquations;
+use crate::representation::{RepresentationError, validate_representation};
 
 /// Typed failure to compile the native baseline. No staged output is published.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -77,7 +79,10 @@ impl std::error::Error for NativeFailure {}
 /// It also holds the memoised result of [`NativeValidator::compile_baseline`]. A clone
 /// carries the result its source already holds, which is the compile of the same
 /// baseline under the same options. It holds the mutants compiled ahead
-/// ([`NativeValidator::compile_ahead`]) too; a clone starts without them.
+/// ([`NativeValidator::compile_ahead`]) too; a clone starts without them. It also memoises two
+/// reads of the compiled baseline that are functions of its KORE texts alone, once each read
+/// succeeded: its equations ([`NativeValidator::baseline_equations`]) and its representation
+/// check ([`NativeValidator::baseline_representation`]); a clone carries what its source holds.
 #[derive(Debug)]
 pub struct NativeValidator {
     baseline: Baseline,
@@ -86,6 +91,13 @@ pub struct NativeValidator {
     /// ([`NativeValidator::bind_with_hook_modules`]); `None` for the default table.
     hooks: Option<HookModules>,
     compiled_baseline: OnceLock<Result<ValidatedDefinition, NativeFailure>>,
+    /// The compiled baseline's equations, once read ([`NativeValidator::baseline_equations`]).
+    /// A lock, not a `OnceLock`: the first caller reads them while the others wait, so threads
+    /// that ask at once do not each internalize the baseline again.
+    baseline_equations: Mutex<Option<Arc<CompiledEquations>>>,
+    /// Set once the compiled baseline's representation check passed
+    /// ([`NativeValidator::baseline_representation`]).
+    baseline_representation: OnceLock<()>,
     ahead: Mutex<Vec<Ahead>>,
     next_chunk: AtomicU64,
 }
@@ -97,6 +109,13 @@ impl Clone for NativeValidator {
             options: self.options.clone(),
             hooks: self.hooks.clone(),
             compiled_baseline: self.compiled_baseline.clone(),
+            baseline_equations: Mutex::new(
+                self.baseline_equations
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .clone(),
+            ),
+            baseline_representation: self.baseline_representation.clone(),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
@@ -175,6 +194,8 @@ impl NativeValidator {
             options,
             hooks: None,
             compiled_baseline: OnceLock::new(),
+            baseline_equations: Mutex::new(None),
+            baseline_representation: OnceLock::new(),
             ahead: Mutex::new(Vec::new()),
             next_chunk: AtomicU64::new(0),
         }
@@ -226,6 +247,50 @@ impl NativeValidator {
         self.compiled_baseline
             .get_or_init(|| self.compile_baseline_uncached())
             .clone()
+    }
+
+    /// The equations of the compiled baseline ([`CompiledEquations::of`] of
+    /// [`Self::compile_baseline`]'s side), read once per validator and shared by every caller
+    /// after, on any thread. They are a function of the side's KORE texts alone (k-rust
+    /// internalizes the same text to the same definition), and the side is fixed by the
+    /// validator ([`Self::compile_baseline`]), so the memo needs no key of its own. Only a read
+    /// that succeeded is kept: a failure (a baseline that does not compile, or whose KORE does
+    /// not internalize again) need not be a fact of the definition (a stack stop on the asking
+    /// thread, say), so the next caller reads again.
+    ///
+    /// # Errors
+    ///
+    /// The baseline does not compile, or [`CompiledEquations::of`]'s refusal.
+    pub fn baseline_equations(&self) -> Result<Arc<CompiledEquations>, String> {
+        let mut memo = self
+            .baseline_equations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(equations) = memo.as_ref() {
+            return Ok(Arc::clone(equations));
+        }
+        let compiled = self.compile_baseline().map_err(|failure| failure.to_string())?;
+        let equations = Arc::new(CompiledEquations::of(&compiled)?);
+        *memo = Some(Arc::clone(&equations));
+        Ok(equations)
+    }
+
+    /// The representation check of the compiled baseline ([`validate_representation`] of
+    /// [`Self::compile_baseline`]'s side), passed once per validator: a pass is a function of the
+    /// side's KORE texts and loaded definition, which the validator fixes, so it is kept and
+    /// every later call passes without checking again. A refusal is not kept (as
+    /// [`Self::baseline_equations`]'s failure is not), so every call that meets one checks
+    /// again. `None` where the baseline does not compile, which has no side to check.
+    pub fn baseline_representation(&self) -> Option<Result<(), RepresentationError>> {
+        if self.baseline_representation.get().is_some() {
+            return Some(Ok(()));
+        }
+        let compiled = self.compile_baseline().ok()?;
+        let checked = validate_representation(&compiled);
+        if checked.is_ok() {
+            let _ = self.baseline_representation.set(());
+        }
+        Some(checked)
     }
 
     /// How many threads [`NativeValidator::compile_ahead`] uses when `requested` are asked
