@@ -7197,7 +7197,11 @@ fn a_parametric_macro_rule_a_program_never_applies_is_not_typed() {
         .arg("-c")
         .arg(r#"ulimit -v 1048576 && exec "$0" "$@""#)
         .arg(std::env::current_exe().unwrap())
-        .args(["--exact", "deep_parametric_macro_rule_child", "--nocapture"])
+        .args([
+            "--exact",
+            "kompile_passes::deep_parametric_macro_rule_child",
+            "--nocapture",
+        ])
         .args(["--test-threads", "1"])
         .env(DEEP_PARAMETRIC_CHILD, "1")
         .output()
@@ -7260,7 +7264,7 @@ fn a_deep_parametric_macro_rule_a_program_applies_is_typed_in_linear_memory() {
         .arg(std::env::current_exe().unwrap())
         .args([
             "--exact",
-            "applied_deep_parametric_macro_rule_child",
+            "kompile_passes::applied_deep_parametric_macro_rule_child",
             "--nocapture",
         ])
         .args(["--test-threads", "1"])

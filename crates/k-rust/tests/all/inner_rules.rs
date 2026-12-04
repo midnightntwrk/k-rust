@@ -5480,7 +5480,11 @@ fn every_rule_test_passes_under_checked_inference() {
         return;
     }
     let output = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--skip", "every_rule_test_passes_under_checked_inference"])
+        .args([
+            "inner_rules::",
+            "--skip",
+            "inner_rules::every_rule_test_passes_under_checked_inference",
+        ])
         .env("KRUST_TYPE_INFERENCE_MODE", "checked")
         .output()
         .expect("the test binary re-runs itself");
@@ -7010,7 +7014,7 @@ fn every_rule_needing_z3_inference_is_listed_in_one_load() {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "every_rule_needing_z3_inference_is_listed_in_one_load",
+                "inner_rules::every_rule_needing_z3_inference_is_listed_in_one_load",
             ])
             .env("KRUST_TYPE_INFERENCE_MODE", "list")
             .output()

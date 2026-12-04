@@ -288,7 +288,11 @@ fn compiled_in_two_processes(mode: &str) {
         let directory = root.join(child);
         std::fs::create_dir_all(&directory).expect("the child's directory is created");
         let output = Command::new(std::env::current_exe().expect("the test binary is known"))
-            .args(["--exact", "compile_determinism_child", "--nocapture"])
+            .args([
+                "--exact",
+                "compile_determinism::compile_determinism_child",
+                "--nocapture",
+            ])
             .args(["--test-threads", "1"])
             .env(CHILD_DIRECTORY, &directory)
             .env(CHILD_MODE, mode)

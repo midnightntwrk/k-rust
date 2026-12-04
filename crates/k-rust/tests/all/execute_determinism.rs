@@ -395,7 +395,11 @@ fn execute_results_are_identical_across_processes() {
     for child in ["first", "second"] {
         let file = root.join(child);
         let output = Command::new(std::env::current_exe().expect("the test binary is known"))
-            .args(["--exact", "execute_determinism_child", "--nocapture"])
+            .args([
+                "--exact",
+                "execute_determinism::execute_determinism_child",
+                "--nocapture",
+            ])
             .args(["--test-threads", "1"])
             .env(CHILD_FILE, &file)
             .output()

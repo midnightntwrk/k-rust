@@ -335,7 +335,11 @@ fn a_deep_generated_term_is_annotated_in_linear_memory() {
         .arg("-c")
         .arg(r#"ulimit -v 1048576 && exec "$0" "$@""#)
         .arg(std::env::current_exe().unwrap())
-        .args(["--exact", "deep_annotation_child", "--nocapture"])
+        .args([
+            "--exact",
+            "provenance_manifest::deep_annotation_child",
+            "--nocapture",
+        ])
         .args(["--test-threads", "1"])
         .env(DEEP_ANNOTATION_CHILD, "1")
         .output()
