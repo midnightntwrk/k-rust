@@ -1713,8 +1713,8 @@ fn a_records_own_budget_bounds_it_and_not_the_run() {
 
 /// FZ-G7 review N13: where the condition completes an incomplete match (`re(plus(A, B))` against
 /// `re(3)` leaves `A` to the condition `\equals(A, 2)`), the attempt re-enters with the binding
-/// it found: its first record, without `A`, is marked re-entered, and the re-entered attempt's
-/// record has `A` and the attempt's own verdict. The match condition `plus(A, B) = 3` does not
+/// it found: its first record, without `A`, is marked re-entered, and the re-entered attempts'
+/// records have `A`; the last has the attempt's own verdict. The match condition `plus(A, B) = 3` does not
 /// imply the condition; `plus(A, 1) = 3` would, and an implied condition over a variable the match
 /// left open is kept all the same
 /// (`an_implied_condition_over_a_variable_the_match_left_open_completes_the_match`).
@@ -1751,17 +1751,16 @@ fn an_entry_completed_by_its_condition_is_marked_reentered() {
         recording(&["reent"]),
         &SatisfiableSolver,
     );
-    let [rule] = conditions(&result) else {
-        panic!("{:?}", conditions(&result))
-    };
-    let verdicts = rule
-        .records
-        .iter()
-        .map(|record| (record.bindings.len(), record.verdict))
-        .collect::<Vec<_>>();
+    // The re-entered attempt's match condition `plus(2, B) = 3` has `B` alone open at
+    // coefficient `1`, so it re-enters once more with `B = 1`, and the step ends at `done(2)`.
+    let verdicts = assert_completed_at_two("plus(A, B)", &definition, &result);
     assert_eq!(
         verdicts,
-        [(0, Some(Verdict::Reentered)), (1, Some(Verdict::Held))]
+        [
+            (0, Some(Verdict::Reentered)),
+            (1, Some(Verdict::Reentered)),
+            (1, Some(Verdict::Held))
+        ]
     );
 }
 
@@ -1822,7 +1821,12 @@ fn run_completed_by_condition_from(
 /// completes the match and is no fact in force (`simplify::MatchOpenScope`). The attempt
 /// re-enters with `A = 2` and the step ends at `done(2)`, for the condition `\equals(A, 2)` and
 /// for `A ==Int 2` required true. Discharging it left `A` without a value, so the rule could not
-/// be applied though it applies. Contrasts:
+/// be applied though it applies. The match condition `plus(A, 1) = 3` now fixes `A = 2` itself
+/// (`a_match_condition_with_the_open_variable_at_unit_coefficient_completes_the_match`), so this
+/// pin no longer tells the kept condition from the match's own binding; telling them apart needs
+/// a match condition the simplifier reads as implying `A = 2` that is not unit-linear in `A`,
+/// which no pin here has.
+/// Contrasts:
 /// `an_entry_completed_by_its_condition_is_marked_reentered` (`plus(A, B)`, where the condition is
 /// not implied and the attempt re-enters the same way), and
 /// `a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_match`.
@@ -1934,15 +1938,19 @@ fn assert_undecided_at_condition(
     );
 }
 
-/// `\equals(A +Int 0, 2)` and `\equals(5 -Int A, 3)`, implied by the match condition
-/// `plus(A, 1) = 3`, are kept (`simplify::MatchOpenScope`), and each is a linear integer equality
-/// whose one atom is `A`, the variable the match left open, at coefficient `1` and `-1`: by the
-/// integer hooks alone it holds exactly where `A` is `2`
+/// `\equals(A +Int 0, 2)` and `\equals(5 -Int A, 3)`, beside the match condition
+/// `plus(plus(A, B), 1) = 3` (two open variables, so it fixes neither), are each a linear integer
+/// equality whose one atom is `A`, a variable the match left open, at coefficient `1` and `-1`:
+/// by the integer hooks alone it holds exactly where `A` is `2`
 /// (`confluence::conditions::solved_unit_linear_equality`). The attempt re-enters with `A = 2`,
-/// as it does for `\equals(A, 2)`, and the step ends at `done(2)`. Contrast
-/// `a_condition_that_fixes_no_unit_value_of_the_open_variable_leaves_the_step_undecided`.
+/// as it does for `\equals(A, 2)`; the re-entered match condition `plus(plus(2, B), 1) = 3` then
+/// has `B` alone open and fixes `B = 0`, and the step ends at `done(2)`. A record holds the
+/// bindings of the `requires`' variables only: `A`, once bound. Contrast
+/// `a_condition_that_fixes_no_unit_value_of_the_open_variable_leaves_the_step_undecided`, beside
+/// the same match condition.
 #[test]
 fn a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_match() {
+    let two_open = format!("plus{{}}(plus{{}}({A}, B:SortInt{{}}), {})", int(1));
     let requires_forms = [
         format!(
             r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {}), {})",
@@ -1956,36 +1964,41 @@ fn a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_m
         ),
     ];
     for requires in requires_forms {
-        let (definition, result) = run_completed_by_condition(&requires);
+        let (definition, result) = run_completed_by_condition_from(&two_open, &requires);
         let verdicts = assert_completed_at_two(&requires, &definition, &result);
         assert_eq!(
             verdicts,
-            [(0, Some(Verdict::Reentered)), (1, Some(Verdict::Held))],
+            [
+                (0, Some(Verdict::Reentered)),
+                (1, Some(Verdict::Reentered)),
+                (1, Some(Verdict::Held))
+            ],
             "{requires}"
         );
     }
 }
 
 /// A linear condition that does not fix the open variable at a unit coefficient binds nothing,
-/// and the step is left undecided at it: `\equals(A +Int A, 4)` has `A` at coefficient `2`
-/// (solving it would divide, which needs a divisibility condition), and
-/// `\equals(A +Int B, 2)` beside the match condition `plus(plus(A, B), 1) = 3` has two variables
-/// the match left open. The causes are the coefficient and the second open variable: the contrast
+/// and the step is left undecided at it. Each is beside the match condition
+/// `plus(plus(A, B), 1) = 3`, which has two variables the match left open and so fixes neither:
+/// `\equals(A +Int A, 4)` has `A` at coefficient `2` (solving it would divide, which needs a
+/// divisibility condition), and `\equals(A +Int B, 2)` has both open variables. The causes are
+/// the coefficient and the second open variable: beside the same match condition,
 /// `\equals(A +Int 0, 2)` (coefficient `1`,
 /// `a_linear_condition_with_the_open_variable_at_unit_coefficient_completes_the_match`) completes
-/// the match, and so does `\equals(A +Int B, 2)` beside `\equals(B, 0)`: the sum is simplified
-/// under the sibling's equality to `A +Int 0 = 2`, where `A` is alone open, and the attempt
-/// re-enters once with both `B = 0` and `A = 2`.
+/// the match, and `\equals(A +Int B, 2)` beside `\equals(B, 0)` completes it too: the sum is
+/// simplified under the sibling's equality to `A +Int 0 = 2`, where `A` is alone open, and the
+/// attempt re-enters once with both `B = 0` and `A = 2`.
 #[test]
 fn a_condition_that_fixes_no_unit_value_of_the_open_variable_leaves_the_step_undecided() {
+    let two_open = format!("plus{{}}(plus{{}}({A}, B:SortInt{{}}), {})", int(1));
     let doubled = format!(
         r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {A}), {})",
         int(4)
     );
-    let (definition, result) = run_completed_by_condition(&doubled);
+    let (definition, result) = run_completed_by_condition_from(&two_open, &doubled);
     assert_undecided_at_condition(&doubled, &definition, &result);
 
-    let two_open = format!("plus{{}}(plus{{}}({A}, B:SortInt{{}}), {})", int(1));
     let summed = format!(
         r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, B:SortInt{{}}), {})",
         int(2)
@@ -2006,26 +2019,52 @@ fn a_condition_that_fixes_no_unit_value_of_the_open_variable_leaves_the_step_und
     );
 }
 
+/// A match condition linear in the one variable the match left open, at coefficient `±1`,
+/// completes the match: `plus(A, 1) = 3`, left by `re(plus(A, 1))` against `re(3)`, and
+/// `minus(5, A) = 3`, left by `re(minus(5, A))`, each hold exactly where `A` is `2` by the integer
+/// hooks alone (`confluence::conditions::solved_unit_linear_equality`). That is the one instance
+/// of the left side at the subject, so the attempt re-enters with `A = 2` and, with no
+/// `requires`, the step ends at `done(2)`. Contrast
+/// `a_match_nothing_completes_leaves_the_step_undecided_not_stuck`, whose match condition has two
+/// open variables.
+#[test]
+fn a_match_condition_with_the_open_variable_at_unit_coefficient_completes_the_match() {
+    let arguments = [
+        format!("plus{{}}({A}, {})", int(1)),
+        format!("minus{{}}({}, {A})", int(5)),
+    ];
+    for argument in arguments {
+        let (definition, result) = run_completed_by_condition_from(&argument, "");
+        let verdicts = assert_completed_at_two(&argument, &definition, &result);
+        // The `requires` (`\top`) has no variable, so neither record holds a binding.
+        assert_eq!(
+            verdicts,
+            [(0, Some(Verdict::Reentered)), (0, Some(Verdict::Held))],
+            "{argument}"
+        );
+    }
+}
+
 /// A term is reported terminal only where no rule applies to it in every model. Where nothing
-/// completes the match `A` is left open by (`re(plus(A, 1))` against `re(3)`), whether the rule
-/// applies is undecided at the pair the matcher did not decide: no `requires` (`\top`), and a
-/// `requires` that restates the match condition `plus(A, 1) = 3` (a fact in force, `\top` under
-/// it, and over `A` no binding), each leave the step `Indeterminate` naming that pair, never
-/// `Stuck`, and claim no successor. Contrast
+/// completes the match `A` and `B` are left open by (`re(plus(plus(A, B), 1))` against `re(3)`:
+/// the match condition has two open variables, so it fixes neither), whether the rule applies is
+/// undecided at the pair the matcher did not decide: no `requires` (`\top`), and a `requires`
+/// that restates the match condition (a fact in force, `\top` under it, and over `A` no
+/// binding), each leave the step `Indeterminate` naming that pair, never `Stuck`, and claim no
+/// successor. Contrasts:
 /// `an_implied_condition_over_a_variable_the_match_left_open_completes_the_match`, where the
-/// condition binds `A` and the step applies.
+/// condition binds `A` and the step applies, and
+/// `a_match_condition_with_the_open_variable_at_unit_coefficient_completes_the_match`, where the
+/// match condition has `A` alone open.
 #[test]
 fn a_match_nothing_completes_leaves_the_step_undecided_not_stuck() {
+    let two_open = format!("plus{{}}(plus{{}}({A}, B:SortInt{{}}), {})", int(1));
     let requires_forms = [
         String::new(),
-        format!(
-            r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {}), {})",
-            int(1),
-            int(3)
-        ),
+        format!(r"\equals{{SortInt{{}}, SortS{{}}}}({two_open}, {})", int(3)),
     ];
     for requires in requires_forms {
-        let (definition, result) = run_completed_by_condition(&requires);
+        let (definition, result) = run_completed_by_condition_from(&two_open, &requires);
         let [leaf] = result.leaves.as_slice() else {
             panic!("{requires}: {:?}", result.leaves)
         };
