@@ -9539,6 +9539,8 @@ fn unary_equation(head: &str, label: &str, argument: &str, right: &str) -> Strin
 /// 6. `h(X) = l(one(), X)`, `h` hooked: the hook's value is one more equation of `h`.
 /// 8. Control 7's text with its second equation at `m(X2, Y2)`: no clash, the cause control 7
 ///    differs in alone.
+/// 10. Control 9's equation beside `e(Z) = l(one(), c())`: no clash, and at `Z = k(X)` the two
+///     equate `c()` with the member term.
 ///
 /// Clean:
 /// 7. The mkDecls shape, as kompile writes a function's equations: `e(m(X, Y)) = l(X, c())` and
@@ -9550,6 +9552,14 @@ fn unary_equation(head: &str, label: &str, argument: &str, right: &str) -> Strin
 ///    pattern that rests on a reading (kk:t407's member distinctness or injectivity, kk:t396's
 ///    constructors-unless-equated) is not taken: the right side stays a claim, sound and
 ///    imprecise (a precision ticket).
+/// 9. `e(k(X)) = c()`, `e`'s one equation: control 4's argument, `k` a function and so no
+///    constructor pattern, but its right side holds no variable, so two instances at one argument
+///    give the same `c()` and equate nothing (the ruling's (b) by its purpose; OVLTOP-2-FIX).
+///    Any model of the other sentences extends by giving `e` the value `c()` on `k`'s image.
+///    (With a member's application `l(Y, c())` as the argument the family is clean too, recording
+///    both overload-equal readings, but this fixture's lift is then left to the solver, which is
+///    unavailable here; k-rust's direct_answer pins that shape,
+///    `a_premise_membership_is_claimed_where_its_variable_is`.)
 #[test]
 fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_member_term() {
     const SUBJECT: &str = "go{}(r{}(c{}(), one{}()))";
@@ -9565,6 +9575,7 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
             e_equation("e-other", second, "c{}()"),
         )
     };
+    let function_argument = e_equation("e-k", "k{}(X:SortExp{})", "c{}()");
     let unclean = [
         (
             "1",
@@ -9595,8 +9606,38 @@ fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_memb
             unary_equation("h", "h-any", "X:SortExp{}", "l{}(one{}(), X:SortExp{})"),
         ),
         ("8", mkdecls("m{}(X2:SortInt{}, Y2:SortInt{})")),
+        (
+            "10",
+            function_argument.clone() + &e_equation("e-z", "Z:SortExp{}", member),
+        ),
     ];
     let clean = [("bare", String::new()), ("7", mkdecls("c{}()"))];
+    // Control 9: clean, so the default run takes overload-equal at the subject; past it, with a
+    // function applied in a premise membership of the text (`e`'s `X0 \in k(X)`), the lift is
+    // left to the solver, unavailable here (observed; with a constructor argument there, as in
+    // control 7, the run is stuck). The strict run stops at its start as every clean one does.
+    {
+        let definition =
+            overload_family_text_with(true, &format!("{USE_HEADS}{function_argument}"));
+        let subject = internal_term(&definition, SUBJECT);
+        let default = run(&definition, SUBJECT, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == subject
+                    && matches!(&leaf.halt_reason,
+                        HaltReason::Indeterminate(IndeterminateReason::Smt { rule_id, .. })
+                            if rule_id == "lift")
+                    && leaf.readings().contains(&OVERLOAD_EQUAL)
+            ),
+            "clean 9, Default: {default:#?}"
+        );
+        let strict = run(&definition, SUBJECT, ReadingMode::Strict);
+        assert!(
+            stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
+            "clean 9, Strict: {strict:#?}"
+        );
+    }
     for (case, extra) in clean {
         let definition = overload_family_text_with(true, &format!("{USE_HEADS}{extra}"));
         let subject = internal_term(&definition, SUBJECT);

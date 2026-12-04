@@ -2336,6 +2336,11 @@ fn claimed_applications(
 ///   holds of, so two instances at one argument agree on the patterns' variables; and every
 ///   variable of its right side proper is one of them. `d(f(X)) = p(X)` with `f` a function, or
 ///   `d() = p(X)` with `X` free, stays a claim (kk:t407-overload-uncovered's self-injectivity).
+///   A right side proper with no variable is one term, the same at every instance, so two
+///   instances at one argument agree whatever the arguments: `fi(X0) = c()` under the premise
+///   `X0 \in p(Y)`, `p` a member and so no constructor pattern, gives `fi` the value `c()` at
+///   each element of `p`'s image and equates no two terms (OVLCLEAN-7 (b) by its purpose: any
+///   model of the other sentences extends by that value).
 ///
 /// The closure, (c) of the ruling, is the caller's: where a sentence that is no use reaches such
 /// a head, every family the head's right sides reach is read as that sentence reaches it
@@ -2446,7 +2451,7 @@ fn right_side_use_heads(
             }
         }
         let mut variables = BTreeSet::new();
-        let mut one_instance = true;
+        let mut constructor_arguments = true;
         let arguments = arguments
             .iter()
             .map(|argument| {
@@ -2461,14 +2466,14 @@ fn right_side_use_heads(
                             (Some(membership), None) => membership,
                             (None, None) => argument,
                             _ => {
-                                one_instance = false;
+                                constructor_arguments = false;
                                 argument
                             }
                         }
                     }
                     _ => argument,
                 };
-                one_instance &= constructor_pattern(read, injective, &mut variables);
+                constructor_arguments &= constructor_pattern(read, injective, &mut variables);
                 read
             })
             .collect::<Vec<_>>();
@@ -2476,11 +2481,14 @@ fn right_side_use_heads(
             kore::Pattern::And { arguments, .. } if !arguments.is_empty() => &arguments[0],
             other => other,
         };
+        let (mut ground, mut bound_right) = (true, true);
         k_rust_kore::kore::walk::for_each_post_order(right, |node| {
             if let kore::Pattern::Variable(variable) = node {
-                one_instance &= variables.contains(variable);
+                ground = false;
+                bound_right &= variables.contains(variable);
             }
         });
+        let one_instance = ground || (constructor_arguments && bound_right);
         groups.entry(name).or_default().push(Equation {
             arguments,
             one_instance,
