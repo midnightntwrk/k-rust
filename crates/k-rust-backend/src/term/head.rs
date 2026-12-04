@@ -1205,8 +1205,9 @@ std::thread_local! {
 /// The scope is the comparison alone: the simplification of the sides, and every equation's
 /// `requires` and nested `ensures` inside it, run outside it, so that no memo of their results
 /// (the condition memo, the normal forms, a ground term's evaluated mark) holds a result that
-/// depends on it. `kseq` and `dotk` keep [`ConstructorGround::ReadingFree`] (an open question
-/// for kompiled texts, which write no apartness for them).
+/// depends on it. `kseq` and `dotk` keep [`ConstructorGround::ReadingFree`]: a kompiled text
+/// writes no apartness for them and no sentence equates them, so their separation is
+/// reading-free by kk:t396-ctor-attribute-alone reasons (4) and (11) (KCore and a8, ENSURESNC-3).
 pub(crate) struct EnsuresEquality(bool);
 
 impl EnsuresEquality {
