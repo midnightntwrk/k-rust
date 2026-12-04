@@ -4742,11 +4742,13 @@ fn no_junk_domain_value_sentences(
 /// reads every application ([`UndecidedForm::NoJunkUnfree`]): it only opens a reading.
 ///
 /// The written sentences are not the only no junk (AUDIT396-2, a8's ruling G1): at a sort with
-/// constructors, kk:t396-ctor-attribute-alone's default states one over its generators
-/// ([`default_no_junks`]), and under the default it holds beside a written one, each as stated:
-/// a sort either confines finitely is confined. Read after the written sentences alone, it
-/// confines further sorts, a written sentence's among them where its generators take such a
-/// sort: each such sort fires as above, refused in both modes
+/// constructors and no written no-junk sentence, kk:t396-ctor-attribute-alone's default states
+/// one over its generators ([`default_no_junks`]). t396 bears only where no written sentence
+/// decides the fact (t816 (3), KCore's clause in t396 (14)'s context; AUDIT396-4, a8's ruling
+/// (B)): at a sort with a written no-junk sentence, that sentence alone is the confinement, its
+/// listed generators included, and t396 states none there. Read after the written sentences
+/// alone, the defaults confine further sorts, a written sentence's among them where its
+/// generators take such a sort: each such sort fires as above, refused in both modes
 /// ([`UndecidedForm::NoJunkDefaultBound`]). Its t396 bullet is not read: that point is the written
 /// sentences'.
 fn no_junk_bound_sentences(
@@ -4779,9 +4781,11 @@ fn no_junk_bound_sentences(
             }
         }
     }
-    // kk:t396-ctor-attribute-alone's default no junk at the sorts with constructors (AUDIT396-2,
-    // a8's ruling G1), read after the written sentences alone ([`default_no_junks`]).
-    let defaults = default_no_junks(errata_declarations, modules);
+    // kk:t396-ctor-attribute-alone's default no junk at the sorts with constructors and no written
+    // no-junk sentence (AUDIT396-2 G1, AUDIT396-4, a8's ruling (B)), read after the written
+    // sentences alone ([`default_no_junks`]).
+    let mut defaults = default_no_junks(errata_declarations, modules);
+    defaults.retain(|default| !written.iter().any(|(_, sort, _, _)| **sort == default.sort));
     if written.is_empty() && defaults.is_empty() {
         return (Vec::new(), Vec::new());
     }
@@ -5144,9 +5148,9 @@ fn no_junk_bound_sentences(
             &mut run_met,
         );
     }
-    // kk:t396-ctor-attribute-alone's default no junk (AUDIT396-2, a8's ruling G1). Under the
-    // default reading both no junks hold at once, the written ones as written and t396's at each
-    // sort with constructors, so a sort either confines finitely is confined.
+    // kk:t396-ctor-attribute-alone's default no junk (AUDIT396-2, a8's ruling G1), at each sort
+    // with constructors and no written no-junk sentence (a8's ruling (B)): the written ones hold as
+    // written, and t396's where none is written, so a sort either confines finitely is confined.
     // The least fixed point is taken again over both, from the written sentences' alone, and a
     // sort it adds is one whose bound rests on t396's default somewhere: there every firing is
     // new (the written sentences' fired at none of those sorts), and is refused in both modes
@@ -5262,13 +5266,14 @@ struct DefaultNoJunk<'m> {
 }
 
 /// The default no junks of the theory of `modules` (AUDIT396-2, a8's ruling G1): at each sort
-/// with constructors, a no-junk sentence written there or not (under the default both hold, each
-/// as stated: t396 (14)'s last bullet), the no junk
+/// with constructors, the no junk
 /// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` states, over the
 /// generators its reason (14) reads: every symbol of that result sort carrying
 /// `constructor{}()`, those heading an equation included, and the injections `inj{S', S}` from
 /// the sorts below along the written subsort sentences (`subsort{S', S}()`, closed under
-/// transitivity), no erratum's ruling leaving one out.
+/// transitivity), no erratum's ruling leaving one out. A sort with a written no-junk sentence is
+/// returned too, and its caller drops it (AUDIT396-4, a8's ruling (B): t396 bears only where no
+/// written sentence decides the fact, t816 (3)).
 ///
 /// Given up, and so no sort's here, where a sort's generators are not counted:
 /// - a sort with domain values (a sort hook, or `hasDomainValues{}()`): its domain values are
@@ -6114,7 +6119,8 @@ fn projection_domain(axiom: &Pattern) -> Option<(&Symbol, &Variable, &Pattern)> 
 ///
 /// The no junks (b)'s coverage reads are the written sentences, and `defaults`'
 /// (kk:t396-ctor-attribute-alone's default no junk, [`default_no_junks`]; AUDIT396-3, a8's
-/// ruling G1) where the caller reads the confinements they state: each states that every element
+/// ruling G1; only at sorts with no written no-junk sentence, a8's ruling (B)) where the caller
+/// reads the confinements they state: each states that every element
 /// of its sort is one of its generators' terms, so left sides covering the terms of any one of
 /// them cover the sort, as under a written one. A default's injection `inj{S', S}` is read only
 /// where the text declares one `sortInjection{}()` symbol; with several, which one the generator

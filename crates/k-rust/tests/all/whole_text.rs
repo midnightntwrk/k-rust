@@ -1473,16 +1473,19 @@ endmodule []
     }
 }
 
-/// AUDIT396-2, a8's ruling G1: NJONE reads kk:t396-ctor-attribute-alone's default no junk beside
-/// the written sentences. F has the constructors a and b and no written no-junk sentence; E's
+/// AUDIT396-2, a8's ruling G1, and AUDIT396-4, a8's ruling (B): NJONE reads
+/// kk:t396-ctor-attribute-alone's default no junk at each sort with constructors and no written
+/// no-junk sentence (t396 bears only where no written sentence decides the fact, t816 (3)). F has the constructors a and b and no written no-junk sentence; E's
 /// written one lists g(F); h at E, a function with no equation, is applied by the start r(h()).
 /// Under the default F is a or b (t396 (14)), so E is finite and h's value is among g(a), g(b):
 /// a count krust does not make, refused in both modes (`nojunk-default-bound`, the no-junk
 /// count's ticket). The written sentences alone confine nothing, and the run answers r(h()).
 /// - F's own no junk, no sentence written anywhere: k at F, a function with no equation, applied
 ///   by the start p(k()), refuses alike at F.
-/// - F also written as `a | b | k(F)`, k a function generator: t396's no junk holds beside it
-///   (both hold under the default), so F is still a or b and the case refuses by the same rule.
+/// - F also written as `a | b | kk(F)`, kk a function generator: that written sentence alone is
+///   F's confinement (ruling (B)), with kk(F) among its generators, so F is not finite, E is not
+///   either, nothing fires and the run answers r(h()). (Under G1's reading, t396's no junk beside
+///   it confined F to a or b and the case refused.)
 /// - F with a recursive constructor s(F): the seeding confines nothing, and the run answers
 ///   r(h()) as before. (F declared `hasDomainValues{}()` beside its constructors is no text: the
 ///   load refuses a constructor at a sort with domain values.)
@@ -1491,7 +1494,7 @@ endmodule []
 ///   would be under a written one (AUDIT396-3, a8's ruling G1: determinedness reads the
 ///   default's generators too), nothing fires, and the run answers r(g(a)).
 #[test]
-fn a_no_junk_bound_reads_t396s_default_no_junk_beside_the_written_ones() {
+fn a_no_junk_bound_reads_t396s_default_no_junk_only_where_none_is_written() {
     let module = "AUDIT396-TWO-DEFAULT";
     let text = |f_attributes: &str, f_symbols: &str, e_written: bool, start: &str| {
         let e_no_junk = if e_written {
@@ -1587,10 +1590,10 @@ endmodule []
     );
     let function_generator = r"  symbol Lblkk{}(SortF{}) : SortF{} [function{}()]
   axiom{} \or{SortF{}} (Lbla{}(), Lblb{}(), \exists{SortF{}} (X0:SortF{}, Lblkk{}(X0:SortF{})), \bottom{SortF{}}()) [constructor{}()]";
-    refused(
+    answers(
         "F written with a function generator",
         &text("", function_generator, true, "Lblr{}(Lblh{}())"),
-        "beside Lblh at SortE{}",
+        "Lblh",
     );
     answers(
         "F recursive",
