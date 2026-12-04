@@ -3292,58 +3292,69 @@ reason = "precision; OWISEUSE, c5260's contrast: f : Exp, B -> P, e1 f(X0, X1) =
 
 # TIEPROBE (2026-12-05; probe A from KCore's free-generator ruling, probe B Klop's non-left-linear shape).
 # c5270-c5275: g1, g2 written apart, d() = g2() written, and a written sentence that makes g1() and d() meet with
-# no \equals (\and asserted, \ceil(\and), \in, \floor(\and), \implies(\top, ..)): no model, and kore.k answers the
-# start's finals, a WRONG VALUE (KK-APART-TIED-BY-MEET, not built; kore.k is not changed in this lane). c5276:
+# no \equals (\and asserted, \ceil(\and), \in, \floor(\and), \implies(\top, ..)): no model (t836 (f) as KCore
+# widened it on 2026-12-05). TIEPROBE measured the start's finals, a WRONG VALUE; MEETTIE (2026-12-05) reads each
+# form as a tie (kore.k section 3, rule [meettie-meet-sides]) and kore.k answers KK-APART-TIED-BY-EQUATION, no
+# value, re-recorded below as precision (`reaches` by krust 75ce2b3a34 krun of the kcompile of MEETTIE's
+# cc5b533b45; nice 19, desktop); c5300 (MEETTIE) is the default-apart variant, t396 the apart fact's supplier. c5276:
 # Klop's f(X, X) = a, f(X, g(X)) = b with k() = g(k()), a and b written apart: no model; kore.k answers the tie
 # ticket, no value. `reaches` by krust 75ce2b3a34 krun of the kcompile of caac2195f6 (LAWGUARD2's tie code; nice
 # 19, desktop), the answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5270-tieprobe-and-axiom-via-eq-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-MEET"
-reason = "WRONG VALUE (measured); TIEPROBE probe A: the written axiom \\and{S}(g1(), d()) asserts that the meet of g1()'s and d()'s sets is S's whole carrier, d() = g2() is written, and g1, g2 are written apart, so the text has no model: the end is nomodel{kk:t836-written-facts-no-denotation} (end.toml). kore.k's tie reader reads only \\equals forms (section 3, tiedBy), so the \\and gives no item and d() = g2() gives tiedPair(d, g2) only; no whole-text check reads the \\and; the matcher decides g1() apart from the start's g2() and the run answers the start's finals done({check(g2())}). Held by this waiver until a reader of meet sentences lands (TICKETS.toml, KK-APART-TIED-BY-MEET); a soundness fix, its own lane"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; TIEPROBE probe A: the written axiom \\and{S}(g1(), d()) asserts that the meet of g1()'s and d()'s sets is S's whole carrier, d() = g2() is written, and g1, g2 are written apart, so the text has no model: the end is nomodel{kk:t836-written-facts-no-denotation} (end.toml; t836 (f) as KCore widened it on 2026-12-05). MEETTIE: kore.k's tie reader reads the asserted \\and as a written meet (section 3, rule [meettie-meet-sides]: each operand S's whole carrier, tiedVar(g1) and tiedVar(d)), so the matcher's apart verdict at g1() against the start's g2() is withheld and kore.k answers KK-APART-TIED-BY-EQUATION, no value (before MEETTIE the start's finals done({check(g2())}), a wrong value). Closed forward by a whole-text check that decides a meet against a written or decided apartness (t836 (f))"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5271-tieprobe-ceil-and-via-eq-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-MEET"
-reason = "WRONG VALUE (measured); TIEPROBE probe A: c5270's text with \\ceil(\\and(g1(), d())) as the meet sentence, which holds exactly where g1()'s and d()'s sets meet; no model, end nomodel{kk:t836-written-facts-no-denotation}. kore.k answers done({check(g2())}) as at c5270 (tiedBy reads no \\ceil). Held until KK-APART-TIED-BY-MEET is closed"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; TIEPROBE probe A: c5270's text with \\ceil(\\and(g1(), d())) as the meet sentence, which holds exactly where g1()'s and d()'s sets meet; no model, end nomodel{kk:t836-written-facts-no-denotation}. MEETTIE reads it as a pairwise tie of g1 and d, which LAWGUARD2's closure joins with d() = g2(); kore.k answers KK-APART-TIED-BY-EQUATION, no value (before MEETTIE done({check(g2())}), a wrong value). Closed forward as at c5270"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5272-tieprobe-in-via-eq-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-MEET"
-reason = "WRONG VALUE (measured); TIEPROBE probe A: c5270's text with \\in(g1(), d()) as the meet sentence, \\ceil(\\and(g1(), d())) by definition; no model, end nomodel{kk:t836-written-facts-no-denotation}. kore.k answers done({check(g2())}) as at c5270 (tiedBy reads no \\in). With g2 in place of d (the direct form) the run answers KK-EQ-OFF-FORM, no value. Held until KK-APART-TIED-BY-MEET is closed"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; TIEPROBE probe A: c5270's text with \\in(g1(), d()) as the meet sentence, \\ceil(\\and(g1(), d())) by definition; no model, end nomodel{kk:t836-written-facts-no-denotation}. MEETTIE reads it as a pairwise tie of g1 and d, which LAWGUARD2's closure joins with d() = g2(); kore.k answers KK-APART-TIED-BY-EQUATION, no value (before MEETTIE done({check(g2())}), a wrong value). With g2 in place of d (the direct form) the run answers KK-EQ-OFF-FORM, no value. Closed forward as at c5270"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5273-tieprobe-floor-and-via-eq-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-MEET"
-reason = "WRONG VALUE (measured); TIEPROBE probe A: c5270's text with \\floor(\\and(g1(), d())) as the meet sentence, which holds where the meet is S's whole carrier; no model, end nomodel{kk:t836-written-facts-no-denotation}. kore.k answers done({check(g2())}) as at c5270 (tiedBy reads no \\floor). Held until KK-APART-TIED-BY-MEET is closed"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; TIEPROBE probe A: c5270's text with \\floor(\\and(g1(), d())) as the meet sentence, which holds where the meet is S's whole carrier; no model, end nomodel{kk:t836-written-facts-no-denotation}. MEETTIE reads \\floor(P) as P asserted, so as at c5270; kore.k answers KK-APART-TIED-BY-EQUATION, no value (before MEETTIE done({check(g2())}), a wrong value). Closed forward as at c5270"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5274-tieprobe-implies-in-via-eq-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-MEET"
-reason = "WRONG VALUE (measured); TIEPROBE probe A: c5270's text with \\implies(\\top, \\in(g1(), d())) as the meet sentence, the \\in's set; no model, end nomodel{kk:t836-written-facts-no-denotation}. kore.k answers done({check(g2())}) as at c5270 (tiedBy reads an \\implies only around an \\equals). Held until KK-APART-TIED-BY-MEET is closed"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; TIEPROBE probe A: c5270's text with \\implies(\\top, \\in(g1(), d())) as the meet sentence, the \\in's set; no model, end nomodel{kk:t836-written-facts-no-denotation}. MEETTIE reads a meet conclusion under any \\implies premise as a tie (the premise not read); kore.k answers KK-APART-TIED-BY-EQUATION, no value (before MEETTIE done({check(g2())}), a wrong value). Closed forward as at c5270"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5275-tieprobe-implies-ceil-via-eq-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblg2\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-APART-TIED-BY-MEET"
-reason = "WRONG VALUE (measured); TIEPROBE probe A: c5270's text with \\implies(\\top, \\ceil(\\and(g1(), d()))) as the meet sentence; no model, end nomodel{kk:t836-written-facts-no-denotation}. kore.k answers done({check(g2())}) as at c5270. Held until KK-APART-TIED-BY-MEET is closed"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; TIEPROBE probe A: c5270's text with \\implies(\\top, \\ceil(\\and(g1(), d()))) as the meet sentence; no model, end nomodel{kk:t836-written-facts-no-denotation}. MEETTIE reads a meet conclusion under any \\implies premise as a tie; kore.k answers KK-APART-TIED-BY-EQUATION, no value (before MEETTIE done({check(g2())}), a wrong value). Closed forward as at c5270"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5300-meettie-in-via-d-default-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; MEETTIE, the default-apart variant of c5272: g1, g2 constructors NOT written apart, d a function symbol, d() = g2() written and \\in(g1(), d()) the meet. Every reading of t396 states g1 apart from g2 (g1 and g2 head no equation's left side, and the meet's other operand d is a function symbol, which leaves g1 a free generator), so with the meet through d the text has no model: end nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} (t396 the apart fact's supplier by role, t836 (f) as widened). The matcher's apart verdict from rule [t396-apart] is withheld by the meet's tie, joined with d() = g2() by LAWGUARD2's closure: kore.k answers KK-APART-TIED-BY-EQUATION, no value (TIEPROBE's probe of this shape measured the start's finals before MEETTIE, a wrong value). Closed forward as at c5270"
 
 [[waiver]]
 check = "expectation"
@@ -3351,7 +3362,7 @@ program = "native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel/kor
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-APART-TIED-BY-EQUATION"
-reason = "precision; TIEPROBE probe B, Klop's shape: f's equations f(X0, X1) = a where X0, X1 are in VarX and f(X0, X1) = b where X0 is in VarX and X1 in g(VarX), the bare \\equals k() = g(k()), k one element (k carries function{}(), its one-value sentence written), a and b written apart: f(u, u) is a's set and b's set at k's element u, so no model (t836 (a)); end nomodel{kk:t836-written-facts-no-denotation}. At the start check(b()) against r check(a()) => found, LAWGUARD2's closure joins the two f-sides (variable arguments) and ties a with b, so the matcher's apart verdict is withheld: KK-APART-TIED-BY-EQUATION, no value. Closed forward by a whole-text check of a tie of apart values through f's equations"
+reason = "precision; TIEPROBE probe B, Klop's shape (unchanged by MEETTIE, re-measured at cc5b533b45): f's equations f(X0, X1) = a where X0, X1 are in VarX and f(X0, X1) = b where X0 is in VarX and X1 in g(VarX), the bare \\equals k() = g(k()), k one element (k carries function{}(), its one-value sentence written), a and b written apart: f(u, u) is a's set and b's set at k's element u, so no model (t836 (a)); end nomodel{kk:t836-written-facts-no-denotation}. At the start check(b()) against r check(a()) => found, LAWGUARD2's closure joins the two f-sides (variable arguments) and ties a with b, so the matcher's apart verdict is withheld: KK-APART-TIED-BY-EQUATION, no value. Closed forward by a whole-text check of a tie of apart values through f's equations"
 
 # UNITSUB (2026-12-05; KCore's t100 (2)(ii) shape, c : U, U -> T, e : T, T < U; a8 ruled precision): the
 # conditioned end kore.k answers at c5235 guards each final by exactly the fact t100's open point decides,
