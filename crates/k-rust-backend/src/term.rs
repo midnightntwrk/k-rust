@@ -1844,7 +1844,11 @@ impl SymbolAttributes {
     /// The symbol is a constructor that a written sentence of the theory that is no claim
     /// equates with a variable of its sort, and so with terms of every constructor of its sort,
     /// itself included: `X = c(...)` (`definition::variable_side_heads`; the unit law is
-    /// [`Self::unit_law`]'s). By kk:t396-ctor-attribute-alone (4) ("the test
+    /// [`Self::unit_law`]'s). So too a constructor at the top of a side of an equality an
+    /// equation's `ensures` states, `f(...) = R ensures c(...) = t`
+    /// (`definition::ensures_side_heads`): where `f`'s application has a value the sentences
+    /// state that equality, so they speak of `c` against `t`'s values, a function's as a
+    /// variable's. By kk:t396-ctor-attribute-alone (4) ("the test
     /// is pairwise"; "a variable side speaks of c against every constructor of the sort") the
     /// readings of the row part at such a symbol: its injectivity and its distinctness from
     /// the sort's other constructors are no reading-free fact

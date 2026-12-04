@@ -1,0 +1,21 @@
+[]
+module C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL
+  sort SortS{} []
+  sort SortD{} []
+  // a is a constant of D
+  symbol Lbla{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, Lbla{}())) [functional{}()]
+  // the bound, as a membership: of every two elements of D the one is in the other (D has at most one element)
+  axiom{} \forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Y:SortD{}))) []
+  // not every element of D is in a's set: D has an element other than a's
+  axiom{} \not{SortD{}}(\forall{SortD{}}(X:SortD{}, \in{SortD{}, SortD{}}(X:SortD{}, Lbla{}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

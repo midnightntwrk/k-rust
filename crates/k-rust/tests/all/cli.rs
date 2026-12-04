@@ -844,10 +844,6 @@ fn kcompile_without_the_listing_mode_is_unchanged() {
     assert!(!stderr.contains("need Z3 sort inference"), "{stderr}");
 }
 
-/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
-/// ties, NJONE-7): EnvCell's no-junk sentence confines it finitely beside initEnvCell, whose RHS
-/// applies project/Map:lookup and is undetermined until KCore rules, so every run that reaches
-/// the text is the no-junk bound refusal; the source and artifact runs refuse alike.
 #[test]
 fn runnable_compiled_artifact_is_equivalent_and_validated() {
     let (root, definition) = fixture();
@@ -899,7 +895,11 @@ endmodule
         ])
         .output()
         .unwrap();
-    assert_no_junk_bound_refusal(&source, "source run");
+    assert!(
+        source.status.success(),
+        "{}",
+        String::from_utf8_lossy(&source.stderr)
+    );
     fs::remove_file(&definition).unwrap();
     let artifact = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args([
@@ -918,7 +918,11 @@ endmodule
         ])
         .output()
         .unwrap();
-    assert_no_junk_bound_refusal(&artifact, "artifact run");
+    assert!(
+        artifact.status.success(),
+        "{}",
+        String::from_utf8_lossy(&artifact.stderr)
+    );
     assert_eq!(artifact.stdout, source.stdout);
 
     fs::write(&definition, definition_source).unwrap();
@@ -1001,7 +1005,11 @@ endmodule
         ])
         .output()
         .unwrap();
-    assert_no_junk_bound_refusal(&without_pattern, "run without a pattern");
+    assert!(
+        without_pattern.status.success(),
+        "{}",
+        String::from_utf8_lossy(&without_pattern.stderr)
+    );
     let with_pattern = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args([
             "krun",
@@ -2149,9 +2157,6 @@ fn reference_krun_defaults_the_program_grammar_to_the_syntax_module() {
     );
 }
 
-/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
-/// ties, NJONE-7): the accepted value now reaches the no-junk bound refusal beside initEnvCell
-/// (it printed `LblselectedEnv` before); the rejected one still fails before the text.
 #[test]
 fn reference_krun_honours_the_configuration_cell_parser_attribute() {
     // reference: k/result/bin/krun go.pgm --definition parser-ref -cENV=selected --output kore
@@ -2177,12 +2182,17 @@ fn reference_krun_honours_the_configuration_cell_parser_attribute() {
     };
     let output = krun("-cENV=selected");
 
-    // The per-cell parser accepts the value: the run reaches the text and refuses there.
-    assert_no_junk_bound_refusal(&output, "-cENV=selected");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
         expected.contains("LblselectedEnv"),
         "reference fixture: {expected}"
     );
+    assert!(stdout.contains("LblselectedEnv"), "{stdout}");
 
     let rejected = krun("-cENV=main");
     assert!(
@@ -4568,9 +4578,6 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
-/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
-/// ties, NJONE-7): the run with `$ENV` bound reaches the no-junk bound refusal beside
-/// initEnvCell; before, it printed `Lblb{}()` beside `Lblready{}()`.
 #[test]
 fn krun_binds_declared_configuration_variables() {
     let (root, definition) = fixture();
@@ -4609,7 +4616,18 @@ endmodule
         .output()
         .unwrap();
 
-    assert_no_junk_bound_refusal(&output, "-cENV=ready");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("Lblb{}()"), "{stdout}");
+    assert!(stdout.contains("Lblready{}()"), "{stdout}");
+    assert!(
+        !stdout.contains("\\bottom{SortGeneratedTopCell{}}("),
+        "{stdout}"
+    );
 
     fs::remove_dir_all(root).unwrap();
 }
@@ -5901,8 +5919,9 @@ fn krun_io_on_prebuffers_input_and_withholds_rejected_candidate_output() {
     assert_eq!(input.stdout, b"accepted");
     assert!(input.stderr.is_empty());
 
-    // The first `rollback` rule's result is bottom, so its write is withheld; the step offers
-    // the configuration to the next rule of the same priority, whose write is delivered.
+    // The first `rollback` rule's result is bottom (`ensures false` conjoins its right side with
+    // false), so its write is withheld; the step offers the configuration to the next rule of the
+    // same priority, whose write is delivered.
     let rollback = output_with_stdin(&mut live_io_command(&compiled, "rollback"), b"");
     assert!(
         rollback.status.success(),
@@ -8385,13 +8404,6 @@ endmodule
 /// both backends, a run performs it where it is evaluated, and the operand of a decided `#if`
 /// whose definedness depends on it is the unsupported-hook outcome, with nothing read, instead of
 /// a result constrained by the `\ceil` of an effect.
-///
-/// Moved (cause: NJONE-6, KCore Q-N3/B; precision: initEnvCell undetermined / inj per-instance
-/// ties, NJONE-7): Pgm's no-junk sentence confines it to its four constants beside
-/// `project:Pgm`, no generator, and `inj` is not free-built until per-instance ties land, so
-/// every run is the no-junk bound refusal and reads nothing. Before, pRead and pMacro read 65 (and
-/// pMacro 66), and pIte and pIteEns stopped at the impure application their `#if` depends on.
-/// The compiled declarations are unchanged.
 #[test]
 fn an_effect_reached_through_an_anywhere_rule_or_an_ensures_is_impure_for_every_reader() {
     let (root, _) = fixture();
@@ -8437,8 +8449,26 @@ fn an_effect_reached_through_an_anywhere_rule_or_an_ensures_is_impure_for_every_
             b"AB",
         )
     };
-    for program in ["pRead", "pMacro", "pIte", "pIteEns"] {
-        assert_no_junk_bound_refusal(&run(program), program);
+    let read =
+        |code: &str| format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{code}"))"#);
+    for program in ["pRead", "pMacro"] {
+        let output = run(program);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{program}: {output:?}");
+        assert!(stdout.contains(&read("65")), "{program}: {stdout}");
+    }
+    assert!(String::from_utf8_lossy(&run("pMacro").stdout).contains(&read("66")));
+    for (program, symbol) in [("pIte", "Lblfa"), ("pIteEns", "LblviaEns")] {
+        let output = run(program);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!output.status.success(), "{program}: {stdout}{stderr}");
+        assert!(
+            stderr.contains("depends on this impure application") && stderr.contains(symbol),
+            "{program}: {stderr}"
+        );
+        assert!(!stdout.contains("\\ceil"), "{program}: {stdout}");
+        assert!(!stdout.contains(&read("65")), "{program}: {stdout}");
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -23090,6 +23120,132 @@ endmodule []
     fs::remove_dir_all(root).unwrap();
 }
 
+/// whole_text's NJONE-SEVEN-UNFREE text (NJONE-7, KCore's t396 bullet): D = z | s(D) | e, e a
+/// function generator tied to s(z), so D's generators are not all free and h, applied by
+/// go => r(h()), is not determined. A default request answers under t396's
+/// constructors-unless-equated and records it; a strict one takes no reading of
+/// constructor-attribute-meaning and stops open there (`TextAnswer::in_mode`). Pinned on the
+/// routes that consult the text only where their answer presumes a model (STRICTROUTES):
+/// `kore-implies`' invalid verdict (go is not r(z)) and `kprove`'s disproof (begin => done
+/// reaches the stuck end, never done; the text's own rewrites are as whole_text's otherwise).
+/// Before, both answered a strict request as a default one.
+#[test]
+fn kore_implies_and_kprove_answer_the_text_in_their_reading_mode() {
+    let (root, _) = fixture();
+    let definition = root.join("unfree.kore");
+    fs::write(
+        &definition,
+        r#"[]
+module NJONE-SEVEN-UNFREE
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbls{}(SortD{}) : SortD{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}() : SortD{} [function{}(), functional{}()]
+  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbegin{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblend{}() : SortP{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}(), injective{}()]
+  alias weakAlwaysFinally{S}(S) : S
+    where weakAlwaysFinally{S}(@X:S) := @X:S []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblh{}())) [functional{}()]
+  axiom{} \or{SortD{}} (Lblz{}(), \exists{SortD{}} (X:SortD{}, Lbls{}(X:SortD{})), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lbls{}(Lblz{}()), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblr{}(Lblh{}())) []
+  axiom{} \rewrites{SortP{}} (Lblbegin{}(), Lblend{}()) []
+  claim{} \implies{SortP{}}(
+    \and{SortP{}}(Lblbegin{}(), \top{SortP{}}()),
+    weakAlwaysFinally{SortP{}}(Lbldone{}())
+  ) [label{}("begin-done")]
+endmodule []
+"#,
+    )
+    .unwrap();
+    let antecedent = root.join("antecedent.kore");
+    let consequent = root.join("consequent.kore");
+    fs::write(&antecedent, "Lblgo{}()").unwrap();
+    fs::write(&consequent, "Lblr{}(Lblz{}())").unwrap();
+    let report = root.join("readings.json");
+    let reads_t396 = || {
+        let readings =
+            serde_json::from_str::<serde_json::Value>(&fs::read_to_string(&report).unwrap())
+                .unwrap();
+        readings.as_array().unwrap().iter().any(|row| {
+            row["parameter"] == "constructor-attribute-meaning"
+                && row["reading"] == "constructors-unless-equated"
+        })
+    };
+    let strict_stop = |output: &std::process::Output, route: &str| {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{route}: {output:?}");
+        assert!(
+            stderr.contains("open-point halt open(constructor-attribute-meaning)"),
+            "{route}: {stderr}"
+        );
+    };
+    let implies = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .arg("kore-implies")
+            .arg(&definition)
+            .args(["--module", "NJONE-SEVEN-UNFREE", "--antecedent"])
+            .arg(&antecedent)
+            .arg("--consequent")
+            .arg(&consequent)
+            .arg("--report-readings")
+            .arg(&report)
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let default = implies(&[]);
+    assert!(default.status.success(), "kore-implies: {default:?}");
+    let result = serde_json::from_slice::<serde_json::Value>(&default.stdout).unwrap();
+    assert_eq!(result["status"], "invalid", "{result:#}");
+    assert!(reads_t396(), "kore-implies default records t396's reading");
+    let strict = implies(&["--strict-readings"]);
+    strict_stop(&strict, "kore-implies");
+    assert!(strict.stdout.is_empty(), "kore-implies: {strict:?}");
+    assert!(
+        !reads_t396(),
+        "kore-implies strict takes no reading of t396"
+    );
+
+    let kprove = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_krust"))
+            .env_remove("KRUST_READING_MODE")
+            .env_remove("KRUST_REPORT_READINGS")
+            .args(["kprove", "--compiled-definition"])
+            .arg(&definition)
+            .args(["--main-module", "NJONE-SEVEN-UNFREE", "--report-readings"])
+            .arg(&report)
+            .args(extra)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let default = kprove(&[]);
+    let stdout = String::from_utf8_lossy(&default.stdout);
+    assert!(
+        stdout.starts_with("claim begin-done: disproved"),
+        "kprove: {default:?}"
+    );
+    assert!(reads_t396(), "kprove default records t396's reading");
+    let strict = kprove(&["--strict-readings"]);
+    strict_stop(&strict, "kprove");
+    let stdout = String::from_utf8_lossy(&strict.stdout);
+    assert!(
+        stdout.starts_with("claim begin-done: in-process backend halted")
+            && stdout.contains("open-point halt open(constructor-attribute-meaning)"),
+        "kprove: {strict:?}"
+    );
+    assert!(!reads_t396(), "kprove strict takes no reading of t396");
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn kprove_recalls_the_same_claim_from_another_spec_module() {
     let (root, _) = fixture();
@@ -34281,20 +34437,6 @@ fn assert_whole_text_refusal(
     assert!(
         error.contains(ticket) && error.ends_with(&format!(" ({form})")),
         "{context}: {error}"
-    );
-}
-
-/// `output` is the no-junk bound refusal (form nojunk-bound, the no-junk count's ticket).
-fn assert_no_junk_bound_refusal(output: &Output, context: &str) {
-    assert_whole_text_refusal(
-        &(
-            output.status.code(),
-            String::from_utf8_lossy(&output.stdout).into_owned(),
-            String::from_utf8_lossy(&output.stderr).into_owned(),
-        ),
-        k_rust::direct_answer::tickets::NOJUNK_COUNT,
-        "nojunk-bound",
-        context,
     );
 }
 

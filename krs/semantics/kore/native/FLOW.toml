@@ -514,19 +514,20 @@ reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel (kk:t84
 # CARRIERBOUND: rule [t842-carrier-bound-nomodel] decides c3980's no model (t842's class (i)) before the
 # start is read, so c3980's expectation waiver is removed; c4281 writes c3980's bound in t842's class
 # (ii), which the rule does not read, and takes over the ticket and the mutation waiver.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4281-carrierbound-class-ii-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, and the split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-L3-UNSTATED"
-
 # WTFAMKILL (kink's rule of 2026-12-04: a waived program whose expectation waiver has an accurate
 # reaches carries the kill by itself): t423-condnf-unread-apart-set-aside-taken's mutation waiver,
-# while_waived c4281, is removed. c4281's reaches, KK-WAVE0-L3-UNSTATED, is kore.k's end at b7c3edbd7b (main 2af16f456b's kore.k)
-# (krust 48414cea98 krun, answer.ts --expect), and the mutant answers the conditioned list there
-# (CARRIERBOUND, MUTATIONS.toml), so c4281 tells the two apart.
+# while_waived c4281, was removed, c4281's waived reaches KK-WAVE0-L3-UNSTATED carrying the kill.
+# T842W2: rule [t842-term-bound-nomodel] reads class (ii) against written apart valued constants and
+# decides c4281's no model before the start is read, so kore.k reaches c4281's end (measured, krust
+# 75ce2b3a34 krun of T842W2's kcompile, answer.ts --expect) and c4281's expectation waiver is removed.
+# The mutant edits the split gate only, which c4281 no longer reaches, so it answers the same there:
+# a survivor, needing a killer, as c3980 before it (derived, not run).
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-unread-apart-set-aside-taken"
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, needs killer (T842W2): c4281 reaches its end nomodel(kk:t842-carrier-bound-nomodel) since rule t842-term-bound-nomodel decides it before any step, under this mutant too, so c4281 no longer tells it apart (as c3980 before it, since rule t842-carrier-bound-nomodel). Before T842W2 it rested on c4281's waived expectation: taken, the unread bound at D, apart from the closure of ys(z) and ys(w), is set aside, the split on whether ys(z) is ys(w)'s element is made and c4281 answered the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c4281's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; a killer is a text whose unread sentence, apart from the split's closure, leaves no model by a form no whole-text check reads, where kore.k keeps the ticket"
 
 # CONDNFDECIDE (k-rust-a8's ruling of 2026-12-02 00:20 on CONDNFINJ): c3981's, c3983's and c4190's
 # expectation waivers, and the mutation waivers resting on them, are removed. Rule
@@ -829,16 +830,17 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"
 reason = "measured (WHOLEINJ-AE, 5afd5ee667 desk-kc, answer.ts --expect): CTORPREM3's gate answers KK-EQ-OFF-FORM first, :22 being a sentence no reader takes; behind it the overload axiom Q(inj(K0), K1) = L(K0, K1) beside L's written no-confusion (:17, :18) and a sentence reaching Q's covered terms through a binder (:22, exists Y. z in Q(inj(v), Y)): form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the run's value becomes the ticket, never a value; the end nomodel (t836 (f): :22, :20 and :18 with z's one-value sentence) is reached once a check reads :22's membership under its binder; closed forward"
 
-# WHOLEINJ-AE2 form E's attribute guard (measured at 6a283c99d2's desk-kc, answer.ts --expect): Q carries
-# unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not take the overload axiom (wieRhsBare), and the
-# run stops at a fact no sentence or reading states, before any end.
+# WHOLEINJ-AE2 form E's attribute guard: Q carries unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not
+# take the overload axiom (wieRhsBare). Measured at 6a283c99d2's desk-kc the run stopped at a fact no
+# sentence or reading states (KK-WAVE0-L3-UNSTATED); re-measured by LAWONESET (1735bc7efa's kore.k) it
+# answers KK-OVL-UNCOVERED at the overload family's uncovered arguments, before any end.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4932-wholeinjae2-rhs-noconf-unit-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "measured (WHOLEINJ-AE2, 6a283c99d2 desk-kc): the start Q(inj(v), e) is inj(v) by the unit law of Q's unit{}(e()) (t100 (2)) and L(v, e) by the overload axiom (:22); kore.k answers KK-WAVE0-L3-UNSTATED, a missing fact, never a value; the default end nomodel (t407's overload-equal holds L's terms apart from inj{SortV{}, SortT{}}'s) is reached once the no-model check reads the unit law against t407's clause at the injection; closed forward"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; measured (LAWONESET, krust krun of a definition whose kore.k is 1735bc7efa's, answer.ts --expect: KK-OVL-UNCOVERED, where WHOLEINJ-AE2 measured KK-WAVE0-L3-UNSTATED). The start Q(inj(v), e) is inj(v) by the unit law of Q's unit{}(e()) (t100 (2)) and L(v, e) by the overload axiom (:22), which t407's overload-equal holds apart from inj{SortV{}, SortT{}}'s terms: the default end is nomodel{t100, t407, t836} (t836 (f) with the law among the sentences that make the two one set, KCore's ruling of 2026-12-05). kore.k answers the ticket at the overload family's uncovered arguments, never a value; closed forward once the no-model check reads the unit law against t407's clause at the injection"
 
 # WHOLEINJ-A form A's negatives (rule [wholeinj-ovl-rhs-apart]): Q's self no-confusion written (the unary
 # test, k-rust-a8's refinement (a)), and the partner joined with P by written equalities (the alone test at
@@ -876,7 +878,7 @@ program = "native/controls/c4984-wholeinja2-rhs-apart-p-idem-ticket/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): sumEE carries idem{}() (:13), whose law (t406 (1)) makes sumEE(c, c) c's element, so the overload axiom (:24) puts it into sumET(c, inj(c)), which sumET is written apart from (:22): no model under the law; rule [wholeinj-ovl-rhs-apart] takes no P carrying an attribute law, the axiom stays open ((iv)) and the ticket stands, never a value; whether idem{}() alone states the law in a KORE text is ruled by no entry (end.toml); closed forward"
+reason = "measured (WHOLEINJ-A2, 0f78dfa87f, kink-flow 8b98f27edf baseline): sumEE carries idem{}() (:13), whose law (t406 (1)) makes sumEE(c, c) c's element, so the overload axiom (:24) puts it into sumET(c, inj(c)), which sumET is written apart from (:22): no model under the law, the end nomodel{t406, t836} (t406 [ruling.kore] (5) settles the law; t836 (f) with the law among the sentences that make the two one set, KCore's ruling of 2026-12-05); rule [wholeinj-ovl-rhs-apart] takes no P carrying an attribute law, the axiom stays open ((iv)) and the ticket stands, never a value; closed forward"
 
 [[waiver]]
 check = "expectation"
@@ -904,7 +906,7 @@ program = "native/controls/c4991-wholeinjae2-rhs-noconf-idem-nomodel/kore-k.toml
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): Q's idem{}() states Q(inj(v), inj(v)) = inj(v) (t406 [ruling.kore] (5), Q having a value at every argument) and the overload axiom (:23) makes it L(v, inj(v)), which t407's overload-equal holds apart from inj{SortV{}, SortT{}}'s terms: no model by the default; rule [wholeinj-ovl-rhs-noconf] takes no Q carrying idem{}() (wieRhsBare), the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads the idempotency law against t407's clause at the injection; closed forward"
+reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): Q's idem{}() states Q(inj(v), inj(v)) = inj(v) (t406 [ruling.kore] (5), Q having a value at every argument) and the overload axiom (:23) makes it L(v, inj(v)), which t407's overload-equal holds apart from inj{SortV{}, SortT{}}'s terms: no model by the default, nomodel{t406, t407, t836} (t836 (f) with the law among the sentences that make the two one set, KCore's ruling of 2026-12-05); rule [wholeinj-ovl-rhs-noconf] takes no Q carrying idem{}() (wieRhsBare), the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads the idempotency law against t407's clause at the injection; closed forward"
 
 [[waiver]]
 check = "expectation"
@@ -914,46 +916,82 @@ cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "measured (KILLERS2, the kcompile of 08c2258f85, whose kore.k is 31e1f9c4d0's, answer.ts --expect; <wholeOpen> holds this ticket alone): t396's constructors-unless-equated states no junk at SortR, whose one constructor is c, so g (:19) and p(v) (:22) are c's element, the overload axiom (:27) puts p(v) into q(inj(v)), and q is written apart from g (:25): no model by the default; g carries no constructor{}(), so no reading parts p from g, form A's partner test fails, the axiom stays open ((iv)) and the ticket stands, never a value; the end nomodel is reached once a check reads t396's no junk at SortR against :25 and :27; closed forward. T836I (t836 (i), KCore 2026-12-04): the default end is now nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation}, t836's clause (i) stating the no model of the carrier t396's no junk confines (second form, c's at-most part); the same ticket measured again (krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect), so the waiver stands unchanged but for this note"
 
-# T836I (2026-12-04; KCore's t836 (i) ruling, merged at 505a6defe5): c5080's end is nomodel {t401,
-# t836}, t401's convention supplying the apartness and t836's clause (i) (its (6i), first form, the
-# membership alone) stating the no model of the carrier T's written no-junk sentence confines. kore.k's
-# rule [t401-nojunk-inj-apart-term] decides the no model and names t401 alone (njInjApartEntry): a
-# decided id set, a strict subset of the end's, that withholds an id the ruling names; ranked
-# precision, not soundness (a8; the coordinator confirmed the ranking), never the wrong value {done}.
-# `reaches` is c5080's expectation before T836I, which kore.k met; the ticket is TICKETS.toml's
-# KK-NOMODEL-CONVENTION-T836-UNNAMED (NOT BUILT). c5101, c5102 and c5103 (c5080's text with c's
-# element t400's) follow, waived the same way.
+# LAWONESET (KCore's ruling of 2026-12-05): t836 (f)'s "written sentences" (and (g)'s) cover a sentence a
+# convention the naming line names adds, a law, so a no model where t100's unit law or t406's laws make two
+# applications one set beside a written separation names t836 beside the law's entry. kore.k's checks name
+# the law's entry alone: a decided id set, a strict subset of the end's, never a value. `reaches` by krust
+# 75ce2b3a34 krun of 1735bc7efa's kore.k kcompile, answer.ts --expect.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5080-soundprobe-onto-one-inj-apart/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")))" } }] }
+program = "native/controls/c5006-krustport-comm-attr-ctor-written-noconf-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t401-inj-ctor-distinct}). The written no-junk sentence \\or{T}(\\exists V:A. inj{A,T}(V), \\bottom{T}()) puts every element of T in inj{A,T}'s image, c's element among them (its written one-value sentence's at-least part), and t401's settled convention keeps c apart from that image: no model, under every reading. t401 supplies the apartness and t836 (i) states the no model of the confined carrier, so the end names both (t836 (6i), narrowed: the entry whose convention supplies the apartness is named beside t836, in the end where settled). kore.k's check names njInjApartEntry's t401 alone: a decided no model whose id set is a strict subset of the end's (a different decided value by the NOMODELSET id rule), ranked precision, not soundness (a8): the text has no model and kore.k says so, withholding t836's id, never the value {done}. Closed forward by naming t836 beside t401 in that check's id set"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t406-ctor-algebraic-attribute}). comm{}() at c, c written one way, a and b written apart: t406's law makes c(a, b) and c(b, a) one set and the written injectivity puts its element in c at the empty set, t836 (g) with the law among its sentences, so the end is nomodel{t406, t836}. kore.k's convention-law check names t406 only: a decided id set, a strict subset of the end's, never the value {b}. Closed forward by naming t836 in that check's id set"
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5101-probe2-onto-c-unvalued/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }] }
+program = "native/controls/c5040-convlaw3-idem-written-eq-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c's element stated by no written sentence, t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t406-ctor-algebraic-attribute}). idem{}() at c, c(a, a) = b written, a and b written apart: t406's law and :9 make a and b one set, t836 (f) with the law among its sentences, so the end is nomodel{t406, t836}. kore.k's convention-law check names t406 only: a decided id set, a strict subset of the end's, never the value {b}. Closed forward by naming t836 in that check's id set"
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5102-probe2-onto-c-functional/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }] }
+program = "native/controls/c5041-convlaw3-comm-written-eqs-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c declared with functional{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t406-ctor-algebraic-attribute}). comm{}() at c, c(a, b) = d and c(b, a) = e written, d and e written apart: t406's law and :13, :14 make d and e one set, t836 (f) with the law among its sentences, so the end is nomodel{t406, t836}. kore.k's convention-law check names t406 only: a decided id set, a strict subset of the end's, never the value {b}. Closed forward by naming t836 in that check's id set"
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5103-probe2-onto-c-total/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t400-ctor-functional\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\"))))" } }] }
+program = "native/controls/c106-kerr-t100-b-swapped/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
-reason = "precision; measured (T836I, krust krun of a definition whose kore.k is main 505a6defe5's, answer.ts --expect: nomodel{kk:t400-ctor-functional, kk:t401-inj-ctor-distinct}). c5080's text with c declared with total{}() alone, its element t400's at-least part under every reading. The written no-junk sentence puts c's element in inj{A,T}'s image and t401's settled convention keeps c apart from it: no model, under every reading. t836 (i), (6i)'s first form, states the same no model, t401's convention supplying the apartness (named beside t836, settled), so the end is nomodel{t400, t401, t836}. kore.k names t400 and t401 only: a decided id set, a strict subset of the end's, ranked precision, not soundness (a8), never the value {done}. Closed forward by naming t836 in that check's id set"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). plus's exchanged no-confusion sentence stays (t100 (4)), the unit law makes plus(x, .E) and plus(.E, x) both x, x and .E written apart: t836 (g) with the law among its sentences, so the end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never a value. Closed forward by naming t836 in that check's id set"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4058-audit7-judge-alias-ground-arg/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). The axiom, read through al, makes every plus-term apart from x, and the unit law makes plus(x, .E) x's element: t836 (f) with the law among its sentences, so the end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never the value {done}. Closed forward by naming t836 in that check's id set"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4059-audit7-t397-functional-unit-apart/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). c4058's text with d, valued by functional{}() alone (t397's functional-axiom, recorded): the unit law makes plus(d, .E) d's element, which the axiom keeps apart from every plus-term, t836 (f) with the law among its sentences, so the default end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never the value {done}. Closed forward by naming t836 in that check's id set"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4150-audit7-t464-total-unit-apart/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). c4058's text with d, valued by total{}() alone (t464's at-least-one, recorded): the unit law makes plus(a, .E) d's element a, which the axiom keeps apart from every plus-term, t836 (f) with the law among its sentences, so the default end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel) names t100 only: a decided id set, a strict subset of the end's, never the value {done}. Closed forward by naming t836 in that check's id set"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4225-errparam2-t833-mixed-union/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t833-erratum-parametric-variant\\\"\",\"String\"))))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit, kk:t833-erratum-parametric-variant}). c106's no model (t836 (g) with the unit law among its sentences, {t100, t836}) beside the parametric variant's (t833 (5)), the same-rank union nomodel{t100, t833, t836}. kore.k names t100 and t833 only (rules t100-unit-no-model-ids, t833-mixed-union): a decided id set, a strict subset of the end's, never a value. Closed forward by naming t836 in the unit-law check's id set"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4226-errparam2-t833-variant-no-step/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-NOMODEL-CONVENTION-T836-UNNAMED"
+reason = "precision; measured (LAWONESET, answer.ts --expect: nomodel{kk:t100-ctor-unit}). c106's no model (t836 (g) with the unit law among its sentences), the variant at times no step of any no model, so the end is nomodel{t100, t836}. kore.k's unit-law check (unitNoModel, rule t833-mixed-not-step) names t100 only: a decided id set, a strict subset of the end's, never a value. Closed forward by naming t836 in that check's id set"
 
 # KK-WHOLEINJ-BC-APART-ENTRIES-UNNAMED (NOT BUILT; T836NAME, t836's naming line, KCore with k-rust-a8,
 # 2026-12-05). The clause (g) controls whose collision's apartness is t399's one-to-one inj over
@@ -1414,6 +1452,20 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-A
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-ADD-ARG"
 reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
+
+# c1345 (LP7; CATFLIP, 2026-12-05): rat, hooked BYTES.replaceAt with function{}() and functional{}(),
+# at a negative start whose end index is valid. Under bytes-negative-start's no-value and t397's
+# functional-axiom (the registry's decided defaults) the application is both empty and one element, so
+# the default end is nomodel {t836} (clause (c)); the strict end is open on t03, t397 and t447. kore.k
+# answers the hook-argument ticket: a ticket against a no-model end, no value, so precision. `reaches`
+# is kore.k's answer by krust 75ce2b3a34 krun of main a568acb029's kcompiled kore.k, read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1345-t836c-t397-functional-replaceat-negative-start/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WAVE0-S2-HOOK-ARG"
+reason = "precision; measured (CATFLIP, answer.ts --expect: unsupported(KK-WAVE0-S2-HOOK-ARG)). rat(i2b(5, 0, BE), -1, i2b(2, 0, BE)): under bytes-negative-start's decided no-value (kk:t447-replaceat-memset-negative-start) the application is empty, and under t397's decided functional-axiom functional{}() states it one element; no subset is both, so the default end is nomodel {t836} (clause (c), its hook form). kore.k answers the hook-argument ticket KK-WAVE0-S2-HOOK-ARG there: a ticket against a no-model end, no value, never a value. Closed forward by reading the hook applications of the start's step to their values, so that the stated one value meets the no-value default"
 
 # The kills of t405-int-ctor-lhs-only-taken and t405-int-ctor-unit-unmentioned-taken (c3635) count by
 # the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each mutant answers a
@@ -2245,7 +2297,7 @@ program = "native/controls/c5043-convprobe-comm-below-inj-head-eqs-nomodel/kore-
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; the text has no model, end nomodel{t406}. c5041's text with each c-term under k (k written one way): the comm instance below k joins k(c(a, b)) = d and k(c(b, a)) = e. The written pair d, e faces two k-terms that do not conflict, so the check leaves it open: a ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (t836 (f) with t406's law among the sentences that make d and e one set, KCore's ruling of 2026-12-05). c5041's text with each c-term under k (k written one way): the comm instance below k joins k(c(a, b)) = d and k(c(b, a)) = e. The written pair d, e faces two k-terms that do not conflict, so the check leaves it open: a ticket, no value"
 
 [[waiver]]
 check = "expectation"
@@ -2253,7 +2305,7 @@ program = "native/controls/c5044-convprobe-comm-below-head-idem-nomodel/kore-k.t
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; the text has no model, end nomodel{t406}. comm{}() and idem{}() at c, c(d, d) = k(c(a, b)) and c(g, g) = k(c(b, a)) written, d and g apart: the comm instance below k joins the two classes. The check does not read an instance below a head; it leaves the classes open where one moves a subterm (rule [convprobe-unread-instances-open]): a ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (t836 (f) with t406's laws among the sentences that make d and g one set, KCore's ruling of 2026-12-05). comm{}() and idem{}() at c, c(d, d) = k(c(a, b)) and c(g, g) = k(c(b, a)) written, d and g apart: the comm instance below k joins the two classes. The check does not read an instance below a head; it leaves the classes open where one moves a subterm (rule [convprobe-unread-instances-open]): a ticket, no value"
 
 [[waiver]]
 check = "expectation"
@@ -2261,7 +2313,7 @@ program = "native/controls/c5045-convprobe-assoc-comm-three-steps-eqs-nomodel/ko
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; the text has no model, end nomodel{t406}. assoc{}() and comm{}() at c, c(c(a, b), e) = p and c(b, c(e, a)) = q written, p and q apart: three law steps join the two c-terms, the middle one at a term an instance gives. The written pair p, q faces two c-terms that do not conflict, so the check leaves it open: a ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (t836 (f) with t406's laws among the sentences that make p and q one set, KCore's ruling of 2026-12-05). assoc{}() and comm{}() at c, c(c(a, b), e) = p and c(b, c(e, a)) = q written, p and q apart: three law steps join the two c-terms, the middle one at a term an instance gives. The written pair p, q faces two c-terms that do not conflict, so the check leaves it open: a ticket, no value"
 
 [[waiver]]
 check = "expectation"
@@ -2269,7 +2321,7 @@ program = "native/controls/c5046-convprobe-assoc-comm-idem-three-steps-nomodel/k
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; the text has no model, end nomodel{t406}. assoc{}(), comm{}() and idem{}() at c, c(d, d) = c(c(a, b), e) and c(g, g) = c(b, c(e, a)) written, d and g apart: the comm instance at c(a, c(b, e)), assoc's image of a written term, joins the two classes. The check does not read an instance of an image; it leaves the classes open where one joins two of them (rule [convprobe-unread-instances-open]): a ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (t836 (f) with t406's laws among the sentences that make d and g one set, KCore's ruling of 2026-12-05). assoc{}(), comm{}() and idem{}() at c, c(d, d) = c(c(a, b), e) and c(g, g) = c(b, c(e, a)) written, d and g apart: the comm instance at c(a, c(b, e)), assoc's image of a written term, joins the two classes. The check does not read an instance of an image; it leaves the classes open where one joins two of them (rule [convprobe-unread-instances-open]): a ticket, no value"
 
 [[waiver]]
 check = "expectation"
@@ -2277,7 +2329,7 @@ program = "native/controls/c5047-convprobe-assoc-attr-written-oneway-nomodel/kor
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; the text has no model, end nomodel{t406}. c5002's text with assoc{}() in place of the written law, no constant written apart from c: c's written one way makes the convention's law a sentence of (iv)'s form the check does not decide, so it leaves it open: a ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (c5002's t836 construct with t406's law in place of the written one, KCore's ruling of 2026-12-05). c5002's text with assoc{}() in place of the written law, no constant written apart from c: c's written one way makes the convention's law a sentence of (iv)'s form the check does not decide, so it leaves it open: a ticket, no value"
 
 [[waiver]]
 check = "expectation"
@@ -2285,7 +2337,7 @@ program = "native/controls/c5048-convprobe-comm-below-head-written-meet-nomodel/
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-EQ-OFF-FORM"
-reason = "precision; the text has no model, end nomodel{t406}. comm{}() at c, k(c(a, b)) and k(c(b, a)) written apart by \\not(\\and(..)) of two k-terms, a form no fact reader reads: the run answers the off-form ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (t836 (f) with t406's law among the sentences that make the two k-terms one set, KCore's ruling of 2026-12-05). comm{}() at c, k(c(a, b)) and k(c(b, a)) written apart by \\not(\\and(..)) of two k-terms, a form no fact reader reads: the run answers the off-form ticket, no value"
 
 # OVLFIX6 (a8, 2026-12-04): main 1d04e55f83 (kore.k 29753d3ddf's) answered the start's finals here; measured
 # at 8d50678c24 (krust 75ce2b3a34 desk-kc, answer.ts --expect).
@@ -2332,7 +2384,7 @@ program = "native/controls/c5092-ovlfix8-projection-narrower-domain-nomodel/kore
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-OFF-FORM\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-EQ-OFF-FORM"
-reason = "precision; the default end is nomodel (end.toml): the projection's written domain is narrower than its image, so a member's term outside it is forced into it. A sentence of the text is of a form no equation reader reads, and the run answers the off-form ticket before the overload question: a ticket, no value"
+reason = "precision; the default end is nomodel{t399, t407, t836} (end.toml; t836 (f) with t399's injectivity among the sentences that make p(one()) and inj{Int,Exp}(one()) one set, KCore's ruling of 2026-12-05): the projection's written domain is narrower than its image, so a member's term outside it is forced into it. A sentence of the text is of a form no equation reader reads, and the run answers the off-form ticket before the overload question: a ticket, no value"
 
 # OVLFIX8V (2026-12-04): measured at kdovlfix8 f9103dcbf1, main merged (krust 75ce2b3a34 desk-kc of its
 # kore.k, answer.ts --expect); c5120 answers a ticket, no value, so item 1b's no-junk reading stands.
@@ -2987,7 +3039,7 @@ program = "native/controls/c5154-cycunit-unitcontra-written-eq-nomodel/kore-k.to
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-FN\\\"\",\"String\"))" } }] }
 cites = "kk:t100-ctor-unit"
 ticket = "KK-UNIT-FN"
-reason = "precision; e1's UNITCONTRA text: c declared function{}() and unit{}(e()), a written equation c(X0, X1) = X1, e and x written one value and apart. The unit law makes c(k, e) = k and the equation makes it e at every k, so x's element is e's, against the written apartness: no model, nomodel{kk:t100-ctor-unit} (t100 (2), (3), (4) last point). kore.k answers KK-UNIT-FN at the start c(x, e) (evFnUnit: the equation slice does not read the law beside c's equations), neither {e} nor {x}: a ticket, no value. Closed forward by a whole-text check that meets the unit law with a written equation of its symbol (krust's UNITCONTRA, unit_law_no_model), answering nomodel"
+reason = "precision; e1's UNITCONTRA text: c declared function{}() and unit{}(e()), a written equation c(X0, X1) = X1, e and x written one value and apart. The unit law makes c(k, e) = k and the equation makes it e at every k, so x's element is e's, against the written apartness: no model, nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (t100 (2), (3), (4) last point; t836 (f) with the law among the sentences that make x and e one set, KCore's ruling of 2026-12-05: the law and the equation alone have a model, the separation is used). kore.k answers KK-UNIT-FN at the start c(x, e) (evFnUnit: the equation slice does not read the law beside c's equations), neither {e} nor {x}: a ticket, no value. Closed forward by a whole-text check that meets the unit law with a written equation of its symbol (krust's UNITCONTRA, unit_law_no_model), answering nomodel"
 
 # LAWPROBE (2026-12-04; a8): the three shapes ACFIX's comment lists as not covered (kore.k section 7, lawApply),
 # each probed for a decided wrong value: (1) a comm law written as an axiom at a symbol without comm{}() (c5170),
@@ -3010,7 +3062,7 @@ program = "native/controls/c5171-lawprobe-unit-lhs-function-eq-apart-nomodel/kor
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-UNIT-MATCH\\\"\",\"String\"))" } }] }
 cites = "kk:t100-ctor-unit"
 ticket = "KK-UNIT-MATCH"
-reason = "precision; LAWPROBE (2): c carries unit{}(e()) at t100 (2)'s form c : S, S -> S, no symbol carries constructor{}(), e1 f(X0) = r1 where X0 is in c(X, e()), e2 f(X0) = r2 where X0 is in a(), both of one number, r1 and r2 written apart, the start f(a). The right unit law puts a's element u in c(u, e()), so e1 and e2 both apply at u: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (ids by analogy with KCore's ACPROBE ruling, to be confirmed). kore.k answers KK-UNIT-MATCH (a variable under a unit symbol in e1's left side), not e2's {r2}: a ticket, no value. Closed forward by a matcher that reads a left side under the unit law (c(X, e()) matching every element, at X := it)"
+reason = "precision; LAWPROBE (2): c carries unit{}(e()) at t100 (2)'s form c : S, S -> S, no symbol carries constructor{}(), e1 f(X0) = r1 where X0 is in c(X, e()), e2 f(X0) = r2 where X0 is in a(), both of one number, r1 and r2 written apart, the start f(a). The right unit law puts a's element u in c(u, e()), so e1 and e2 both apply at u: nomodel{kk:t100-ctor-unit, kk:t836-written-facts-no-denotation} (ids confirmed by KCore's ruling of 2026-12-05: a convention's law is among t836's sentences, and its entry is named beside t836). kore.k answers KK-UNIT-MATCH (a variable under a unit symbol in e1's left side), not e2's {r2}: a ticket, no value. Closed forward by a matcher that reads a left side under the unit law (c(X, e()) matching every element, at X := it)"
 
 [[waiver]]
 check = "expectation"
@@ -3474,3 +3526,71 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => fin, against the start check(p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k judges the requires by sameTerms, so by match, whose same-head rule finds no one way of the member p, and answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED (no split at a requires). Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5320-probec-cycle-several-inj-unstated-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-CYCLE-INJ-UNPARTED"
+reason = "WRONG VALUE; PROBEC: c2094's text at an unhooked T with A < T written with inj and two sortInjection{}() symbols (t841: t401's convention silent), start check(Y, s(Y)). The no junk's generators include inj{A, T} (t396 (14)), and nothing parts s from inj(a), so s(inj(a)) = inj(a) is a model beside the shift: the default end is c2094's conditioned list (strict open on t400). kore.k's cycle reader takes s for a family constructor (cycSortClean asks nothing of the injections into T) and answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5321-probec-cycle-anywhere-ctor-inj-conditioned/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-CYCLE-INJ-UNPARTED"
+reason = "WRONG VALUE; PROBEC: c5320's text with one sortInjection{}() symbol and s carrying anywhere{}() beside constructor{}(), which t401's scope test leaves out, so nothing parts s from inj(a). The default end is c2094's conditioned list (strict open on t400); kore.k's cycle reader answers {other}. Closed forward by KK-CYCLE-INJ-UNPARTED"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-WTONTO-CTOR-APART-UNREAD"
+reason = "WRONG VALUE; PROBEC2: constructors a and d of a plain S, each with a written one-value sentence, beside the written no-junk sentence \\or{S}(a, \\bottom{S}()) that does not list d, start a. kk:t396-ctor-attribute-alone parts a and d under every reading (no sentence equates their terms), so d's element is a's and not a's: the end is nomodel{t396, t836} (RANK, as at c5300). The whole-text count (wtCountOk) lets d through as defined onto the listed generators (rule [wt-nojunk-count-onto]), whose rebuilt d keeps d's written sentences but not t396's apart fact; the no-junk no-model checks read written apartness only (njApartNoModelIn), so the run answers {a}. Closed forward by KK-WTONTO-CTOR-APART-UNREAD"
+
+# T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
+# [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
+# KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
+# and no model is shown by form. c5315 reaches its end; c5316-c5318 answer tickets, no value. `reaches`
+# by krust 75ce2b3a34 krun of T842W2's kcompile (nice 19, desktop), the answer cell printed by the binding
+# (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5316-t842w-bound-and-its-negation-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; T842W2: the bound (i) at n = 1, \\forall X Y. X = Y at D, beside its own \\not; no model, end nomodel{kk:t842-carrier-bound-nomodel}. No rule of section 5 reads a \\not of a bound as a lower side, so the guard KK-WHOLETEXT-CARRIER-BOUND stands (the \\not is unread at D), (the final <wholeOpen> holds it, read by the binding), but the run ends first in the tie ticket KK-APART-TIED-BY-EQUATION, a matcher verdict withheld at a pair the text's sentences tie (which sentence ties it not traced), which the guard leaves standing (it rewrites value ends only). No value. Closed forward by reading the \\not of a bound (i) as a lower side"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5317-t842w-odd-cycle-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "precision; T842W2: the bound (i) at n = 2 beside five valued constants apart round a cycle of odd length, which no two-element carrier can colour; no model, end nomodel{kk:t842-carrier-bound-nomodel}. Section 5's rules decide a bound against pairwise apart constants and against the lower sides (beta) and (gamma), not a colouring argument, and the guard's colouring search (cbColour) finds none, so no model is shown by form and the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value. Closed forward by a rule that reads an uncolourable apartness graph beside a bound (i) as no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5318-t842w-membership-bound-exists-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "precision; T842W2: the bound (iii) by membership at k = 1, \\forall X. X \\in a, beside (gamma) \\exists X Y. \\not(X = Y); the end is open on kk:t400-ctor-functional (under its default one-value, nomodel{kk:t842-carrier-bound-nomodel}; under at-least-one, d). Section 5's no-model rules read bounds (i) and (ii) only, a membership bound's no model resting on a's at-most part, which t400 parts; the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value, sound on either side of the point. Closed forward by t400's decision and a rule that reads bound (iii) under it"
+
+# T842W2: t842-lower-exists-apart-dropped differs from kore.k only at tickets, measured (kink-flow
+# 0e2b4add35 run --only t842-lower-exists-apart-dropped --full --program c1342: undecided-on-selection,
+# reason differs-only-at-tickets): taken, (gamma) bounds nothing, the \exists sentence is unread at D, so
+# the guard KK-WHOLETEXT-CARRIER-BOUND stands and the run ends in it, where kore.k answers nomodel{t842}.
+# The whole-text checks' answer is the union of the checks that hold, and the guard rewrites value ends
+# only, so a killer is c1342's D beside a no model another whole-text check decides (c4310's shape):
+# kore.k nomodel{that check's id, t842}, the mutant nomodel{that id} (derived, no such control yet).
+[[waiver]]
+check = "mutation"
+mutation = "t842-lower-exists-apart-dropped"
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and where no other whole-text check holds the mutant's run ends in that ticket: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. Killer: c1342's D beside a no model another whole-text check decides (c4310's shape), where kore.k answers the union nomodel{that check's id, t842} and the mutant nomodel{that id}, two ends that are no ticket (derived, not measured)"

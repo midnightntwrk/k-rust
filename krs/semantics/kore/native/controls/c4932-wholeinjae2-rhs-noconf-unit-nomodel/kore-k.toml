@@ -21,7 +21,17 @@
 #   more specific overload covers shares no element with inj{S', S}(w) for S' below S and S not below or
 #   equal to S': L is the family's most specific production, SortV is below SortT and SortT is not below
 #   SortV, so L(v, e) shares no element with inj{SortV{}, SortT{}}(v). With the paragraph above, no
-#   interpretation satisfies the text: nomodel, by t407's clause. kore.k's rule [wholeinj-ovl-rhs-noconf]
+#   interpretation satisfies the text: nomodel.
+#   Which entries the default end names. The construct is kk:t836-written-facts-no-denotation's clause
+#   (f): two applications, inj(v) and L(v, e), made one set, beside a separation that makes them share no
+#   element, one of them given an element by a written one-value sentence (:17). (f)'s "written sentences"
+#   cover a sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05:
+#   here the one set comes of the written overload axiom :22 and t100's unit law, and the separation is
+#   t407's overload-equal apartness. So the default end names t836 beside the law's entry, kk:t100-ctor-unit
+#   (settled), and the apartness's, t407 (unsettled: in the default end, its reading recorded among the
+#   defaults, the strict end open on it): nomodel {t100, t407, t836}. Without the law the written sentences
+#   and t407's apartness have a model (Q(inj(v), e) := L(v, e) apart from inj(v)), so t100 is needed; without
+#   t407's reading the strict end below has one, so t407 is needed. kore.k's rule [wholeinj-ovl-rhs-noconf]
 #   re-values Q at the covered tuples from L, which breaks the unit law there (Q(inj(v), e) := L(v, e)
 #   against inj(v)); the law is no sentence of <stated>, so the shared condition cannot see it, and
 #   since WHOLEINJ-AE2 the rule does not take a Q carrying unit{}() (wieRhsBare): :22 stays case (iv)'s.
@@ -40,4 +50,4 @@ MODULE = "C4932-WHOLEINJAE2-RHS-NOCONF-UNIT-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t100-ctor-unit\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]
