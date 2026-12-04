@@ -6426,9 +6426,9 @@ mod tests {
             } else {
                 LIMIT_SIGNED_ZERO
             };
-            let mut rows = vec![ends.clone(), ParameterReading::of(row, reading)];
+            let mut rows = vec![ends, ParameterReading::of(row, reading)];
             if zero_sign {
-                rows.push(sign.clone());
+                rows.push(sign);
             }
             rows.sort_by_key(|reading| reading.parameter);
             let evaluation = || evaluate(hook, &arguments);
@@ -6453,7 +6453,7 @@ mod tests {
             let evaluation = || evaluate(hook, &arguments);
             let mut rows = vec![
                 ParameterReading::of(mixed, SOME_VALUE),
-                ends.clone(),
+                ends,
                 ParameterReading::of(row, reading),
             ];
             rows.sort_by_key(|reading| reading.parameter);
