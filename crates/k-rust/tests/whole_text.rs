@@ -1313,7 +1313,7 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
         );
         let answer = record(&without_no_junk, ReadingModeArg::Default).answer;
         assert!(
-            matches!(&answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::UNDECIDED),
+            matches!(&answer, DirectAnswer::Unsupported { ticket, .. } if *ticket == tickets::EQ_ARG_EQUATED),
             "{name} without no-junk: {answer:?}"
         );
     }
@@ -7124,7 +7124,7 @@ fn an_equation_overlap_through_an_equated_argument_refuses() {
         "P1",
         &inputs,
         UndecidedForm::EquationArgumentEquated,
-        tickets::UNDECIDED,
+        tickets::EQ_ARG_EQUATED,
     );
     let found = found(&inputs.0, &inputs.2);
     assert_eq!(
@@ -7165,7 +7165,11 @@ fn an_equation_overlap_contrasts_through_a_free_or_equated_argument() {
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         match record(&equated, mode).answer {
             DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::UNDECIDED, "a = c in {mode:?}: {cause}");
+                assert_eq!(
+                    ticket,
+                    tickets::EQ_ARG_EQUATED,
+                    "a = c in {mode:?}: {cause}"
+                );
                 assert!(
                     cause.contains("equation-argument-equated"),
                     "a = c in {mode:?}: {cause}"
@@ -7274,7 +7278,7 @@ fn an_equation_overlap_through_a_function_root_argument() {
             name,
             &inputs,
             UndecidedForm::EquationArgumentEquated,
-            tickets::UNDECIDED,
+            tickets::EQ_ARG_EQUATED,
         );
         let found = found(&inputs.0, &inputs.2);
         assert_eq!(

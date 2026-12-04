@@ -769,8 +769,9 @@ impl UndecidedForm {
             // (`direct_answer::unread_unit_law`), so both refusals of one text name one ticket.
             Self::UnitLawUnread => crate::direct_answer::tickets::DECLARATION,
             // The match of the pattern against an argument of another spelling, which the run
-            // leaves undecided, is the step krust does not decide.
-            Self::EquationArgumentEquated => crate::direct_answer::tickets::UNDECIDED,
+            // leaves undecided, is the step krust does not decide: of the class UNDECIDED, named
+            // on its own so that step is counted apart (OVLAP-2).
+            Self::EquationArgumentEquated => crate::direct_answer::tickets::EQ_ARG_EQUATED,
         }
     }
 

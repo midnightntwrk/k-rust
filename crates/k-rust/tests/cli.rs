@@ -34640,7 +34640,7 @@ endmodule []
     for search in [false, true] {
         assert_whole_text_refusal(
             &kore_exec_files(&text, "P1", &start, search),
-            k_rust::direct_answer::tickets::UNDECIDED,
+            k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
             "equation-argument-equated",
             &format!("P1, search {search}"),
         );
