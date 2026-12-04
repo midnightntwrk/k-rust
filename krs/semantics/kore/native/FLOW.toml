@@ -514,19 +514,20 @@ reason = "survivor, needs killer (UNSTG1): c3571 reaches its end nomodel (kk:t84
 # CARRIERBOUND: rule [t842-carrier-bound-nomodel] decides c3980's no model (t842's class (i)) before the
 # start is read, so c3980's expectation waiver is removed; c4281 writes c3980's bound in t842's class
 # (ii), which the rule does not read, and takes over the ticket and the mutation waiver.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c4281-carrierbound-class-ii-ticket/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t842-carrier-bound-nomodel"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "a, b and c each denote an element and are pairwise apart, and the unread \\forall X. X = a \\/ X = b at D (t842's class (ii) at k = 2) makes every element of D a's or b's: the text has no model and the end is nomodel(kk:t842-carrier-bound-nomodel) (end.toml's argument); rule t842-carrier-bound-nomodel reads class (i) only, and the split gate holds every unread sentence as bearing (rule t423-condnf-unread), so kore.k answers KK-WAVE0-L3-UNSTATED"
-
 # WTFAMKILL (kink's rule of 2026-12-04: a waived program whose expectation waiver has an accurate
 # reaches carries the kill by itself): t423-condnf-unread-apart-set-aside-taken's mutation waiver,
-# while_waived c4281, is removed. c4281's reaches, KK-WAVE0-L3-UNSTATED, is kore.k's end at b7c3edbd7b (main 2af16f456b's kore.k)
-# (krust 48414cea98 krun, answer.ts --expect), and the mutant answers the conditioned list there
-# (CARRIERBOUND, MUTATIONS.toml), so c4281 tells the two apart.
+# while_waived c4281, was removed, c4281's waived reaches KK-WAVE0-L3-UNSTATED carrying the kill.
+# T842W2: rule [t842-term-bound-nomodel] reads class (ii) against written apart valued constants and
+# decides c4281's no model before the start is read, so kore.k reaches c4281's end (measured, krust
+# 75ce2b3a34 krun of T842W2's kcompile, answer.ts --expect) and c4281's expectation waiver is removed.
+# The mutant edits the split gate only, which c4281 no longer reaches, so it answers the same there:
+# a survivor, needing a killer, as c3980 before it (derived, not run).
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-unread-apart-set-aside-taken"
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "survivor, needs killer (T842W2): c4281 reaches its end nomodel(kk:t842-carrier-bound-nomodel) since rule t842-term-bound-nomodel decides it before any step, under this mutant too, so c4281 no longer tells it apart (as c3980 before it, since rule t842-carrier-bound-nomodel). Before T842W2 it rested on c4281's waived expectation: taken, the unread bound at D, apart from the closure of ys(z) and ys(w), is set aside, the split on whether ys(z) is ys(w)'s element is made and c4281 answered the conditioned list of ys(z) cut by ys(w) and q under their meet, a value against c4281's end nomodel and against kore.k's KK-WAVE0-L3-UNSTATED; a killer is a text whose unread sentence, apart from the split's closure, leaves no model by a form no whole-text check reads, where kore.k keeps the ticket"
 
 # CONDNFDECIDE (k-rust-a8's ruling of 2026-12-02 00:20 on CONDNFINJ): c3981's, c3983's and c4190's
 # expectation waivers, and the mutation waivers resting on them, are removed. Rule
@@ -1451,6 +1452,20 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-A
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-WAVE0-S2-ADD-ARG"
 reason = "c and h carry constructor{}() and head no equation, so under every reading of t396 no element is both c() and an h-term; the written no-junk sentence makes every integer but 5 an h-term, so c() is the one integer 5 in every model, whatever t400's reading, plus(c(), 1) is 6 (t405's D, INT.add) and the end is k(6); kore.k does not read what the attribute's sentences say of c's value and keeps INT.add's argument ticket"
+
+# c1345 (LP7; CATFLIP, 2026-12-05): rat, hooked BYTES.replaceAt with function{}() and functional{}(),
+# at a negative start whose end index is valid. Under bytes-negative-start's no-value and t397's
+# functional-axiom (the registry's decided defaults) the application is both empty and one element, so
+# the default end is nomodel {t836} (clause (c)); the strict end is open on t03, t397 and t447. kore.k
+# answers the hook-argument ticket: a ticket against a no-model end, no value, so precision. `reaches`
+# is kore.k's answer by krust 75ce2b3a34 krun of main a568acb029's kcompiled kore.k, read with answer.ts.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1345-t836c-t397-functional-replaceat-negative-start/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-ARG\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WAVE0-S2-HOOK-ARG"
+reason = "precision; measured (CATFLIP, answer.ts --expect: unsupported(KK-WAVE0-S2-HOOK-ARG)). rat(i2b(5, 0, BE), -1, i2b(2, 0, BE)): under bytes-negative-start's decided no-value (kk:t447-replaceat-memset-negative-start) the application is empty, and under t397's decided functional-axiom functional{}() states it one element; no subset is both, so the default end is nomodel {t836} (clause (c), its hook form). kore.k answers the hook-argument ticket KK-WAVE0-S2-HOOK-ARG there: a ticket against a no-model end, no value, never a value. Closed forward by reading the hook applications of the start's step to their values, so that the stated one value meets the no-value default"
 
 # The kills of t405-int-ctor-lhs-only-taken and t405-int-ctor-unit-unmentioned-taken (c3635) count by
 # the waived-kill rule (k-rust-a8's ruling of 2026-11-30 on HOURS3's point 1): each mutant answers a
@@ -3511,3 +3526,91 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t407-overload-uncovered"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => fin, against the start check(p(one, b)), c5305's family. Default end the start's finals (overload-equal keeps p(one, a) and p(one, b) apart; strict open on t407). kore.k judges the requires by sameTerms, so by match, whose same-head rule finds no one way of the member p, and answers the unstated fact's ticket KK-WAVE0-L3-UNSTATED (no split at a requires). Not a wrong value. Closed forward by KK-OVL-MEMBER-SELF-UNREAD"
+
+# PROBEC3 (2026-12-05): kore.k's no-junk readers against kk:t396-ctor-attribute-alone (14)'s generator
+# set. Five wrong values, each waived under a NOT BUILT ticket of TICKETS.toml. `reaches` by krust
+# 75ce2b3a34 krun of the kcompile of c105affa2c (nice 19, desktop), the answer cell printed by the
+# binding (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5323-probec3-no-base-member-ground-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOBASE-MEMBER-UNCOUNTED"
+reason = "WRONG VALUE; PROBEC3: a plain S whose one constructor{}() symbol s takes S, beside two valued ground symbols g and m of result S without constructor{}(), members of an overload family by a symbol-overload{}() attribute. t396 (14) and [ruling.kore] (4) count members among the no junk's generators, so g is a base: the free terms over s, g and m are a model under every reading and the end is {go}. The no-base reader (finAllTake, rule [t710-generated-no-base]) counts the constructor{}() symbols only and answers nomodel(t710). Closed forward by KK-NOBASE-MEMBER-UNCOUNTED"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5324-probec3-no-base-family-member-ground-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t710-ctor-terms-finite\\\"\",\"String\")))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOBASE-MEMBER-UNCOUNTED"
+reason = "WRONG VALUE; PROBEC3: c5105's family s(U) : T, r(T) : U beside two valued ground members g and m of result T without constructor{}(). The members are generators of T (t396 (14), [ruling.kore] (4)), a base of the family: the end is {go} under every reading. The family no-base reader (finFamPass, rule [t710-generated-no-base-family]) builds its fixpoint from constructor{}() symbols only and answers nomodel(t710). Closed forward by KK-NOBASE-MEMBER-UNCOUNTED"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-T396-NOJUNK-APART-UNREAD"
+reason = "WRONG VALUE (default end); PROBEC3: a plain S with one constructor c and a valued ground f carrying no attribute, written apart from c, no written no-junk sentence, start go. Under t396's default constructors-unless-equated every element of S is c's ((14): f is no generator), so f's element is c's and not c's: the default end is nomodel{t396, t836}, the strict end open on t396 (stated-laws-only and no-confusion state no no junk: {go}). No reader sets t396's own no junk beside written facts, and the run answers {go} under the default. Closed forward by KK-T396-NOJUNK-APART-UNREAD"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t396-ctor-attribute-alone"
+ticket = "KK-NOJUNK-DIAGONAL-GENERATOR"
+reason = "WRONG VALUE; PROBEC3: constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), which covers f's diagonal only, start a. f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396 (every reading) states f one way and apart from a: no model, nomodel{t396, t836}. njArgs asks only that a disjunct's arguments be bound element variables, not distinct ones, so njGens lists f as a whole generator, the count passes, and the run answers {a}. Closed forward by KK-NOJUNK-DIAGONAL-GENERATOR"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+cites = "kk:t815-dv-outside-domain"
+ticket = "KK-NOJUNK-BARE-DV-KEPT"
+reason = "WRONG VALUE (default end); PROBEC3: a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. Under t815's default no-sentence the \\dv is valid and constrained only by the text, so n puts it in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end is nomodel{t396, t836}, the strict end open on t815. The read sentences' classifier takes a \\dv as kept at any sort (wtCl's \\dv class 2; wtIn alike by form, not driven here), though at a plain S it is no generator and its set may lie outside the generators' carrier; the run answers {b}. Closed forward by KK-NOJUNK-BARE-DV-KEPT"
+
+# T842W2 (2026-12-05): t842's widened class read by kore.k section 5 (rules [t842-term-bound-nomodel],
+# [t842-lower-not-forall-nomodel], [t842-lower-exists-apart-nomodel]) and its guard
+# KK-WHOLETEXT-CARRIER-BOUND (rule [t842-bound-unread-ticket]) where a bound stands that no rule decides
+# and no model is shown by form. c5315 reaches its end; c5316-c5318 answer tickets, no value. `reaches`
+# by krust 75ce2b3a34 krun of T842W2's kcompile (nice 19, desktop), the answer cell printed by the binding
+# (answer.ts's reader).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5316-t842w-bound-and-its-negation-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED-BY-EQUATION\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-APART-TIED-BY-EQUATION"
+reason = "precision; T842W2: the bound (i) at n = 1, \\forall X Y. X = Y at D, beside its own \\not; no model, end nomodel{kk:t842-carrier-bound-nomodel}. No rule of section 5 reads a \\not of a bound as a lower side, so the guard KK-WHOLETEXT-CARRIER-BOUND stands (the \\not is unread at D), (the final <wholeOpen> holds it, read by the binding), but the run ends first in the tie ticket KK-APART-TIED-BY-EQUATION, a matcher verdict withheld at a pair the text's sentences tie (which sentence ties it not traced), which the guard leaves standing (it rewrites value ends only). No value. Closed forward by reading the \\not of a bound (i) as a lower side"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5317-t842w-odd-cycle-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "precision; T842W2: the bound (i) at n = 2 beside five valued constants apart round a cycle of odd length, which no two-element carrier can colour; no model, end nomodel{kk:t842-carrier-bound-nomodel}. Section 5's rules decide a bound against pairwise apart constants and against the lower sides (beta) and (gamma), not a colouring argument, and the guard's colouring search (cbColour) finds none, so no model is shown by form and the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value. Closed forward by a rule that reads an uncolourable apartness graph beside a bound (i) as no model"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5318-t842w-membership-bound-exists-apart-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-CARRIER-BOUND\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "precision; T842W2: the bound (iii) by membership at k = 1, \\forall X. X \\in a, beside (gamma) \\exists X Y. \\not(X = Y); the end is open on kk:t400-ctor-functional (under its default one-value, nomodel{kk:t842-carrier-bound-nomodel}; under at-least-one, d). Section 5's no-model rules read bounds (i) and (ii) only, a membership bound's no model resting on a's at-most part, which t400 parts; the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value, sound on either side of the point. Closed forward by t400's decision and a rule that reads bound (iii) under it"
+
+# T842W2: t842-lower-exists-apart-dropped differs from kore.k only at tickets, measured (kink-flow
+# 0e2b4add35 run --only t842-lower-exists-apart-dropped --full --program c1342: undecided-on-selection,
+# reason differs-only-at-tickets): taken, (gamma) bounds nothing, the \exists sentence is unread at D, so
+# the guard KK-WHOLETEXT-CARRIER-BOUND stands and the run ends in it, where kore.k answers nomodel{t842}.
+# The whole-text checks' answer is the union of the checks that hold, and the guard rewrites value ends
+# only, so a killer is c1342's D beside a no model another whole-text check decides (c4310's shape):
+# kore.k nomodel{that check's id, t842}, the mutant nomodel{that id} (derived, no such control yet).
+[[waiver]]
+check = "mutation"
+mutation = "t842-lower-exists-apart-dropped"
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "survivor, needs killer (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and where no other whole-text check holds the mutant's run ends in that ticket: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. Killer: c1342's D beside a no model another whole-text check decides (c4310's shape), where kore.k answers the union nomodel{that check's id, t842} and the mutant nomodel{that id}, two ends that are no ticket (derived, not measured)"

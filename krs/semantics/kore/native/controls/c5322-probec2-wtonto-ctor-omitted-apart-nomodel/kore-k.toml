@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5322-probec2-wtonto-ctor-omitted-apart-nomodel.kore): one sort S
+#   with no hook and no domain values; two nullary symbols a and d of result S, each carrying
+#   constructor{}() (:5, :6), each with a written one-value sentence (:8, :9); and n, \or{S}(a, \bottom{S}())
+#   (:11), the no-junk form, which lists a and not d. No sentence is an equation and no rewrite axiom is
+#   written. The start is a.
+#   The theory has no model. d's one-value sentence gives d's term an element (its at-least part, under
+#   every reading of kk:t400-ctor-functional), and n denotes the union of its disjuncts, a's set
+#   (introduction-to-matching-logic.tex:732-736), and holds only where that is the whole carrier: so d's
+#   element is a's. kk:t396-ctor-attribute-alone parts a and d under every reading: no sentence equates
+#   a's or d's terms (n equates nothing, the one-value sentences give each its own value), so
+#   stated-laws-only, no-confusion, constructors-for-sort and constructors-unless-equated (the default)
+#   each state that no element is built both by a and by d. d's element is then a's and not a's: written
+#   facts leave d's application no allowed denotation beside the apartness t396 supplies. Under t396's
+#   constructors-for-sort and constructors-unless-equated d is also one of S's generators
+#   (kk:t396-ctor-attribute-alone (14)), whose own no junk n does not narrow but contradicts.
+#   The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+#   end). Every route needs t396, the supplier of the apart fact by role, and every reading of it states
+#   that fact; the one-value sentences and n are written. The construct is
+#   kk:t836-written-facts-no-denotation's (written facts leave an application no allowed denotation; the
+#   no-junk no model is t836's, KCore's ruling of 2026-12-04, NJIDS), as at
+#   native/controls/c5300-meettie-in-via-d-default-apart-nomodel and at rule
+#   lawfix2-written-var-eq-default-apart. So the end is nomodel{t396, t836}, strict and default alike.
+#   What this probes (PROBEC2, decided by WTONTO2). The whole-text no-junk count (wtCountOk, WTCOUNT) lets
+#   d through as no over-count by rule [wt-nojunk-count-onto]: d has no sort parameter and no hook, and the
+#   only sentence that applies it is its one-value sentence. wtOnto's argument rebuilds d's interpretation
+#   within the listed generators' carrier (D'(x) one element of C where D(x) meets C nowhere), which keeps
+#   d's written sentences but not t396's apart fact of the constructors a and d: the rebuilt d is a. The
+#   whole-text check rule [wtonto2-nojunk-default-apart-term] (kore.k section 5b, WTONTO2) reads t396's
+#   default apart fact beside the no-junk sentence, as rule [t192-nojunk-apart-term] reads a written one,
+#   and decides the no model before the count is read. Without it (mutation
+#   wtonto2-nojunk-default-apart-term-dropped) the run answered the start's finals {a} (PROBEC2, measured),
+#   a value at a text with no model.
+
+[inputs]
+DEF = { "$file" = "c5322-probec2-wtonto-ctor-omitted-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5322-PROBEC2-WTONTO-CTOR-OMITTED-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

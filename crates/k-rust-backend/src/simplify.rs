@@ -98,7 +98,7 @@
 //! counters = []
 //! no_counter = "This procedure has no dedicated counter; a served verdict skips the decision, whose callees keep their own measurements."
 //! span = "none"
-//! invariant = "A kept verdict is Refuted or Indeterminate, from a decision outside an execution and outside any run with a console, with no Unspecified attempt or lineage open, no dismissed stack stop, and no undecided solver answer unless the solver's undecided answers are reproducible; its key holds everything that decision reads but the solver's answers. It is served only where the facts and diagnostics it holds are all a new decision would note and emit."
+//! invariant = "A kept verdict is Refuted or Indeterminate, from a decision outside an execution and outside any run with a console, with no Unspecified attempt or lineage open, no dismissed stack stop, and no undecided solver answer unless the solver's undecided answers are reproducible; its key holds everything that decision reads but the solver's answers. It is served only where the facts and diagnostics it holds are all a new decision would note and emit; a serve counts again the equation conditions and attempts its decision left undecided inside, and the verdict where it is Indeterminate."
 //! tests = ["crates/k-rust-backend/src/simplify.rs"]
 //!
 //! [[cost]]
@@ -2772,6 +2772,9 @@ fn evaluate_equation_condition(
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
+    // A `requires` is decided outside an `ensures`' equality, so that its memo holds no verdict
+    // that depends on it ([`EnsuresPosition`]).
+    let _outside = EnsuresPosition::suspend();
     crate::coverage::note_matched(rule_id);
     // The equations the decision applies are the children of this one, a memo's verdict
     // included (`coverage::RunCoverage::equation_edges`).
@@ -2816,6 +2819,7 @@ fn evaluate_equation_condition(
     let facts_from = crate::path_facts::marker();
     let answered_from = crate::open_point::answered();
     let undecided_from = crate::smt::undecided_on_thread();
+    let verdicts_from = undecided_so_far();
     // The count and the buffer are guards, not closures around the decision, which would each
     // take a frame of their own on every level of a recursion through `requires`.
     let counting = stop::StackStopCount::start();
@@ -2840,7 +2844,7 @@ fn evaluate_equation_condition(
         verdict,
         emissions,
         stack_stops,
-        undecided_from,
+        (undecided_from, verdicts_from),
         solver,
         facts_from,
         answered_from,
@@ -2948,8 +2952,10 @@ fn condition_memo_probe<'a>(
 
 /// The end of [`evaluate_equation_condition`] once its decision gave `verdict`, with its
 /// diagnostics `emissions`, `stack_stops` stops for want of stack inside, and the solver's
-/// undecided answers on this thread at `undecided_from` before it: the diagnostics committed,
-/// and the verdict kept under `pending` where it is a function of the key.
+/// undecided answers on this thread and the thread's undecided verdicts and attempts
+/// ([`UNDECIDED`]) at `(undecided_from, verdicts_from)` before it: the diagnostics committed,
+/// and the verdict kept under `pending` where it is a function of the key, with the undecided
+/// verdicts and attempts its decision counted inside, which a serve counts again.
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn condition_decided(
@@ -2957,7 +2963,7 @@ fn condition_decided(
     verdict: SimplifyResult<EquationCondition>,
     emissions: diagnostic::Buffered,
     stack_stops: usize,
-    undecided_from: usize,
+    (undecided_from, verdicts_from): (usize, u64),
     solver: &dyn SmtSolver,
     facts_from: crate::path_facts::Marker,
     answered_from: u64,
@@ -2978,9 +2984,58 @@ fn condition_decided(
         && crate::open_point::answered() == answered_from
         && let Ok(verdict) = &verdict
     {
-        ConditionMemo::record(*pending, verdict, facts_from, emissions, collected);
+        let inside = undecided_so_far().wrapping_sub(verdicts_from);
+        ConditionMemo::record(*pending, verdict, facts_from, emissions, collected, inside);
     }
     verdict.map(note_undecided_verdict)
+}
+
+thread_local! {
+    /// Whether the predicate under simplification on this thread is in a positive position of
+    /// an equation's `ensures` ([`EnsuresPosition`]).
+    static ENSURES_POSITION: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The simplification of an equation's `ensures` whose refutation gives the application no
+/// value (`NoValueSource::EquationCondition`), at the positions where an equality's falsity
+/// refutes it: the `ensures` itself, the conjuncts of a conjunction there and the disjuncts of a
+/// disjunction (the faithful form of a possibly undefined equality is one,
+/// `definedness::faithful_conditions`). An equality met there has its simplified sides compared
+/// inside [`crate::term::head::EnsuresEquality`] ([`equality_of_sides`]), where a free
+/// constructor's clash or decomposition no written sentence states rests on
+/// kk:t396-ctor-attribute-alone's reading: the sentences state the `ensures` where the
+/// application has a value, so a model that makes the two sides one element satisfies them under
+/// `stated-laws-only`.
+///
+/// Every other work under it is left outside it ([`Self::suspend`]): a predicate whose operands'
+/// separation makes it true rather than false, or mixes the two (`\not`, an implication, a
+/// quantifier, `\ceil`), the simplification of a term (a side's own, with the equations it
+/// applies), and the decision of an equation's `requires`. A separation that makes the
+/// `ensures` true is one the sentence itself states, so it rests on no reading. And no memo of
+/// a term's simplification or of a `requires`' verdict holds a result that depends on it.
+struct EnsuresPosition(bool);
+
+impl EnsuresPosition {
+    /// Enter the position where `within` holds; the guard restores what held before.
+    fn enter(within: bool) -> Self {
+        Self(ENSURES_POSITION.replace(within))
+    }
+
+    /// Leave the position for the guard's life, where the work under way is in it.
+    fn suspend() -> Option<Self> {
+        ENSURES_POSITION.get().then(|| Self::enter(false))
+    }
+
+    /// Whether the work under way is in the position.
+    fn within() -> bool {
+        ENSURES_POSITION.get()
+    }
+}
+
+impl Drop for EnsuresPosition {
+    fn drop(&mut self) {
+        ENSURES_POSITION.set(self.0);
+    }
 }
 
 thread_local! {
@@ -3135,9 +3190,16 @@ pub(crate) fn undecided_count() -> u64 {
 /// is open. So a verdict reached while no collector was open (a proof's state simplification and
 /// implication check run without one) is not served where one is open (inside a rewrite step),
 /// nor one reached while no fact record was open where one is: there it is decided again, and
-/// the new verdict replaces it. A served verdict counts nothing again: neither the uses of the
-/// equations its decision applied (`RunCoverage::applied_counts`) nor, in the clock-free mode,
-/// its undecided answers (`ExecutionResult::smt_unknowns`). Whether a count is zero is
+/// the new verdict replaces it. A served verdict counts again the equation conditions and
+/// attempts its decision left undecided inside ([`UNDECIDED`]), as many as that decision counted,
+/// and its own verdict where that is `Indeterminate`: a reader compares two readings of that count
+/// around work of its own (`simplify_ground_subterm`, and the records that replay what the work
+/// counted, `normal_forms` and the sibling memo), and the work around a serve must read what it
+/// would read around a new decision, whatever the memo held before it. (A refuted verdict whose
+/// decision left a nested condition undecided would otherwise count nothing where served, and
+/// something where decided.) A served verdict counts nothing else again: neither the uses of
+/// the equations its decision applied (`RunCoverage::applied_counts`) nor, in the clock-free
+/// mode, its undecided answers (`ExecutionResult::smt_unknowns`), run totals whose zero test is
 /// unchanged, since a served verdict was counted when it was decided in the same scope.
 ///
 /// Nothing is kept in an execution, nor in any run with a console (`console_attached`, a backend
@@ -3303,6 +3365,10 @@ struct MemoVerdict {
     collected: bool,
     /// Whether a fact record was open when it was decided, so that `facts` holds what it noted.
     facts_open: bool,
+    /// The equation conditions and attempts its decision left undecided inside ([`UNDECIDED`]),
+    /// the verdict itself not included: a serve counts as many again, so that a reader comparing
+    /// two readings around it reads what it would read around a new decision.
+    undecided_inside: u64,
     /// Its share of [`ConditionMemo::retained`].
     bytes: usize,
 }
@@ -3363,6 +3429,7 @@ impl ConditionMemo {
             }
             crate::path_facts::replay(&verdict.facts);
             verdict.emissions.replay();
+            note_undecided_times(verdict.undecided_inside);
             #[cfg(test)]
             CONDITION_MEMO_SERVED.set(CONDITION_MEMO_SERVED.get() + 1);
             Some(match &verdict.indeterminate {
@@ -3378,6 +3445,7 @@ impl ConditionMemo {
         facts_from: crate::path_facts::Marker,
         emissions: diagnostic::Buffered,
         collected: bool,
+        undecided_inside: u64,
     ) {
         let indeterminate = match verdict {
             EquationCondition::Satisfied(_) => return,
@@ -3400,6 +3468,7 @@ impl ConditionMemo {
             emissions,
             collected,
             facts_open: crate::path_facts::is_open(),
+            undecided_inside,
             bytes,
         };
         CONDITION_MEMO.with_borrow_mut(|memo| {
@@ -4289,6 +4358,16 @@ fn simplify_predicate_on_stack(
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
+    // Only an equality, a conjunction and a disjunction keep an `ensures`' positive position
+    // ([`EnsuresPosition`]); the sides are terms, simplified outside it.
+    let _outside = if matches!(
+        predicate,
+        Predicate::Equals(..) | Predicate::And(_) | Predicate::Or(_)
+    ) {
+        None
+    } else {
+        EnsuresPosition::suspend()
+    };
     stop::check()?;
     // `deferred_obligations` never states an atom over an impure application; one built
     // otherwise (a library caller's predicate) is the unsupported-hook outcome before any known
@@ -4791,10 +4870,18 @@ fn equality_of_sides(
             // only under kk:t396's `constructors-unless-equated`: a default run records it, a
             // strict run stops there, and work no run answers with keeps the equality; one the
             // default states nothing of (`ConstructorGround::DefaultStatesNothing`) keeps it
-            // after the same ask (`ConstructorGround::separates`).
-            let apart = terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
-                crate::term::head::ConstructorGround::separates(apart.constructor_ground())
-            });
+            // after the same ask (`ConstructorGround::separates`). In an `ensures`' positive
+            // position the sides are terms a sentence equates, so a free constructor's clash or
+            // decomposition between them that no written sentence states rests on that reading
+            // too (`term::head::EnsuresEquality`): only the comparison is inside it, never a
+            // simplification.
+            let in_ensures = EnsuresPosition::within();
+            let apart = {
+                let _equality = crate::term::head::EnsuresEquality::enter(in_ensures);
+                terms_apart(Some(definition.sort_graph()), &left, &right).filter(|apart| {
+                    crate::term::head::ConstructorGround::separates(apart.constructor_ground())
+                })
+            };
             let (equality, resimplify) = match apart {
                 // R-eq: disjoint denotations are equal exactly where both are empty;
                 // a provably defined side makes that condition false.
@@ -4806,7 +4893,11 @@ fn equality_of_sides(
                 // Decomposition is an equivalence, so with the budget spent
                 // the equality is kept as it is.
                 None if *remaining > 0 => {
-                    match decompose_free_application(&left, &right, provably_defined) {
+                    let decomposed = {
+                        let _equality = crate::term::head::EnsuresEquality::enter(in_ensures);
+                        decompose_free_application(&left, &right, provably_defined)
+                    };
+                    match decomposed {
                         Some(decomposed) => (decomposed, true),
                         None => (Predicate::Equals(left, right), false),
                     }
@@ -5340,6 +5431,11 @@ fn predicate_theories(
     // above, so they are such results, and one level of normalization over them equals
     // `normalize_predicate` (`normalize_root`). An atom's simplification may conjoin the
     // conditions its terms' simplification left unsimplified, so it is normalized throughout.
+    // The normalization decides an equality of two separated terms (`predicate_truth`), so in
+    // an `ensures`' position it compares them as [`equality_of_sides`] does
+    // (`term::head::EnsuresEquality`); it simplifies nothing, and the theories below are
+    // applied outside the comparison.
+    let equality = crate::term::head::EnsuresEquality::enter(EnsuresPosition::within());
     let simplified = normalize_hooked_boolean_predicate(definition, simplified, &|obligation| {
         assumptions.contains(obligation)
     });
@@ -5361,7 +5457,9 @@ fn predicate_theories(
         | Predicate::In(..)
         | Predicate::Absent(_) => normalize_hereditary(simplified),
     };
-    match assumptions.truth(&simplified) {
+    let truth = assumptions.truth(&simplified);
+    drop(equality);
+    match truth {
         Some(true) => return Ok(Predicate::True),
         Some(false) => return Ok(Predicate::False),
         None => {}
@@ -8343,6 +8441,9 @@ fn simplify_with_budget(
     solver: &dyn SmtSolver,
     execution: Option<&mut ExecutionEvaluationContext>,
 ) -> SimplifyResult<Simplification> {
+    // A term is simplified outside an `ensures`' equality, so that the normal forms and the
+    // evaluated marks hold no result that depends on it ([`EnsuresPosition`]).
+    let _outside = EnsuresPosition::suspend();
     stop::with_stack_headroom(|| {
         simplify_on_stack(
             definition,
@@ -13953,6 +14054,11 @@ fn equation_instance_result(
     };
     let mut live = Vec::new();
     for (rhs, ensures, rhs_is_bottom) in alternatives {
+        // Where the right side is a term, a refuted `ensures` is what gives the application no
+        // value (`NoValueSource::EquationCondition`), and its equalities are compared as
+        // sentences of the theory ([`EnsuresPosition`]); a `\bottom` right side gives it none
+        // whatever the `ensures`.
+        let _position = EnsuresPosition::enter(!rhs_is_bottom);
         match evaluate_ensures(
             definition,
             rule,
@@ -14071,6 +14177,11 @@ fn evaluate_ensures(
     // not reach carries it: an open implication, no solver, a query the encoding cannot pose,
     // and an inconsistent path condition, which under the path condition alone says nothing
     // about the equation. No diagnostic is emitted here, as none was before.
+    // The decision reads the truth of the simplified equalities again (`predicates_truth`), so
+    // it compares their sides as the simplification did ([`EnsuresPosition`]); it simplifies
+    // nothing. over-ask: it does not tell a separation under `\not`, which makes the `ensures`
+    // true and so rests on no reading, from one that refutes it.
+    let _equality = crate::term::head::EnsuresEquality::enter(EnsuresPosition::within());
     match decide_condition(&ensures, known_predicates, solver)? {
         Ok(RuleCondition::Satisfied) => Ok(EnsuresVerdict::Holds),
         Ok(RuleCondition::Refuted) => Ok(EnsuresVerdict::Refuted),
@@ -17930,7 +18041,8 @@ mod condition_memo_tests {
     /// unevaluated as an unsupported hook; `k(X) = X` only under `X >Int 0 andThenBool p(X)`,
     /// whose discarded operand `p(X)` (a partial function without equations) stays undecided;
     /// `w(X) = X` with no condition, and `m(X) = X` only under `w(X) >Int 0`, whose decision
-    /// applies `w`.
+    /// applies `w`; `n(X) = X` only under `g(X) >Int 0`, whose decision leaves `g`'s condition
+    /// undecided inside.
     fn definition() -> BackendDefinition {
         let equation = |symbol: &str, requires: &str| {
             format!(
@@ -17961,8 +18073,10 @@ mod condition_memo_tests {
                 symbol p{{}}(SortInt{{}}) : SortBool{{}} [function{{}}()]
                 symbol w{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
                 symbol m{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+                symbol n{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
                 hooked-symbol andThenBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
                     [function{{}}(), total{{}}(), hook{{}}("BOOL.andThen")]
+                {}
                 {}
                 {}
                 {}
@@ -17977,6 +18091,7 @@ mod condition_memo_tests {
             ),
             equation("w", r#"\dv{SortBool{}}("true")"#).replace("w-guarded", "w-any"),
             equation("m", r#"gtInt{}(w{}(X0:SortInt{}), \dv{SortInt{}}("0"))"#),
+            equation("n", r#"gtInt{}(g{}(X0:SortInt{}), \dv{SortInt{}}("0"))"#),
         );
         let syntax = parse_definition(&source).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
@@ -18042,6 +18157,8 @@ mod condition_memo_tests {
         checks: usize,
         /// The verdicts the memo served it.
         served: usize,
+        /// The equation conditions and attempts it counted undecided ([`UNDECIDED`]).
+        undecided: u64,
     }
 
     fn simplified(
@@ -18052,6 +18169,7 @@ mod condition_memo_tests {
         collecting: bool,
     ) -> Outcome {
         let (checks, served) = (solver.checks.get(), CONDITION_MEMO_SERVED.get());
+        let undecided = undecided_so_far();
         let input = definition
             .internalize_term(&parse_pattern(source).expect("the term parses"), &[])
             .expect("the term internalizes");
@@ -18081,6 +18199,7 @@ mod condition_memo_tests {
             facts,
             checks: solver.checks.get() - checks,
             served: CONDITION_MEMO_SERVED.get() - served,
+            undecided: undecided_so_far() - undecided,
         }
     }
 
@@ -18143,6 +18262,30 @@ mod condition_memo_tests {
             assert_eq!(again.diagnostics, first.diagnostics, "{source}");
             assert_eq!(again.facts, first.facts, "{source}");
         }
+    }
+
+    /// A served verdict counts the conditions and attempts its decision left undecided inside
+    /// ([`UNDECIDED`]) again, as a new decision counts them: `n`'s decision leaves `g`'s condition
+    /// undecided inside, and then `n`'s own, on decided answers (`Contingent`). A serve that
+    /// counted only its own verdict would count one where the decision counted more; and one
+    /// whose own verdict is refuted would count nothing where its decision counted something,
+    /// so that `simplify_ground_subterm`, which compares two readings of the count, would keep
+    /// or prepare a subterm according to what the memo held.
+    #[test]
+    fn a_served_verdict_counts_the_undecided_work_inside_its_decision_again() {
+        const N: &str = "n{}(X:SortInt{})";
+        let definition = definition();
+        let solver = Scripted::new(Validity::Contingent);
+        let scope = condition_memo_scope(&solver);
+        let first = simplified(&definition, N, &solver, &scope, false);
+        // `g`'s verdict, decided inside, may be served again within the same decision.
+        assert!(first.checks > 0, "{first:?}");
+        // At least `g`'s inside and `n`'s own.
+        assert!(first.undecided >= 2, "{first:?}");
+        let again = simplified(&definition, N, &solver, &scope, false);
+        assert!(again.served > 0 && again.checks == 0, "{again:?}");
+        assert_eq!(again.term, first.term);
+        assert_eq!(again.undecided, first.undecided);
     }
 
     /// The guard outcomes a run collects (`coverage::guards`) count an equation's entry whose

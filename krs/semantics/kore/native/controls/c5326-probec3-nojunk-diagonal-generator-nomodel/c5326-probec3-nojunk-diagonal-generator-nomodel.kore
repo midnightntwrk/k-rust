@@ -1,0 +1,12 @@
+[]
+module C5326-PROBEC3-NOJUNK-DIAGONAL-GENERATOR-NOMODEL
+  sort SortS{} []
+  // a and f: constructors of S, neither heading an equation
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lblf{}(SortS{}, SortS{}) : SortS{} [constructor{}()]
+  // each denotes exactly one element at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}, K1:SortS{}))) []
+  // n: every element of S is a's or an f-term at two equal arguments (the no-junk form, f's diagonal only)
+  axiom{} \or{SortS{}} (Lbla{}(), \exists{SortS{}} (X:SortS{}, Lblf{}(X:SortS{}, X:SortS{}))) [constructor{}()]
+endmodule []

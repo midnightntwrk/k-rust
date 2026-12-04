@@ -152,6 +152,32 @@ fn stale_fingerprint_is_rejected_before_compilation() {
 mod kink_tier {
     use super::*;
 
+    /// KPERF-1: the compiled baseline's equations and its representation check are read once
+    /// per validator and shared after: every later call, and a clone made after, gives the same
+    /// `Arc`, and what is shared is what a fresh read of the compiled baseline gives.
+    #[test]
+    #[ignore = "kink"]
+    fn baseline_equations_and_representation_memos_are_fresh_reads() {
+        use kink_native::consistency::CompiledEquations;
+        use kink_native::representation::validate_representation;
+        use std::sync::Arc;
+        let validator = validator();
+        let compiled = validator.compile_baseline().expect("counter.k compiles");
+        let fresh = CompiledEquations::of(&compiled).expect("counter.k's equations");
+        let first = validator.baseline_equations().expect("counter.k's equations");
+        assert_eq!(format!("{first:?}"), format!("{fresh:?}"));
+        let again = validator.baseline_equations().expect("memoised");
+        assert!(Arc::ptr_eq(&first, &again));
+        let cloned = validator.clone().baseline_equations().expect("clone");
+        assert!(Arc::ptr_eq(&first, &cloned));
+        assert_eq!(
+            validator.baseline_representation(),
+            Some(validate_representation(&compiled))
+        );
+        assert_eq!(validator.baseline_representation(), Some(Ok(())));
+        assert_eq!(validator.clone().baseline_representation(), Some(Ok(())));
+    }
+
     /// F-01: `compile_baseline` memoises its result inside the validator. The memo returns
     /// exactly what a fresh k-rust compile of that validator's own baseline under its own
     /// options returns, never the result of another baseline or of other options, and a
