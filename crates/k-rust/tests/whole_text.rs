@@ -3146,8 +3146,9 @@ fn a_convention_law_no_axiom_states_answers_its_ticket() {
             );
         }
     }
-    // The written law: no convention form, and the run's final stands.
-    let written = convention_inputs("constructor{}(), functional{}(), comm{}()", WRITTEN_COMM);
+    // The written law, at a symbol no `constructor{}()` marks: no form, and the run's final
+    // stands. (At a constructor the written law is `constructor-law-unread`'s, below.)
+    let written = convention_inputs("functional{}(), comm{}()", WRITTEN_COMM);
     assert!(convention_forms(&written).is_empty());
     let refused: Vec<UndecidedSentence> = found(&written.0, &written.2)
         .into_iter()
@@ -3210,4 +3211,61 @@ fn a_convention_law_meeting_written_injectivity_is_refused_never_answered() {
         UndecidedForm::ConventionLawUnread(ConventionLaw::Comm),
         tickets::UNREAD_CONVENTION_LAW,
     );
+}
+
+/// A written law at a constructor (`constructor-law-unread`): `c` declared `constructor{}()`
+/// with the comm law written as an axiom tagged `comm{}()`, with or without the attribute. The
+/// load accepts that constructor, equated (05f730c7c9), and reads the law only as `c`'s heading
+/// an equation; beside [`COMM_NO_MODEL_FACTS`] the theory has no model, and without the
+/// whole-text step the default run answers the final `b`. So the answer refuses in both modes,
+/// naming the law (a8, 2026-12-04: the lift lands only with the whole-text form). The cause: the
+/// same texts with `c` no constructor find no such form (the law at a symbol no `constructor{}()`
+/// marks is not this form, a gap named in the lane's hand-back).
+#[test]
+fn a_written_law_at_a_constructor_answers_its_ticket() {
+    let form = UndecidedForm::ConstructorLawUnread(ConventionLaw::Comm);
+    assert!(form.refuses());
+    assert_eq!(form.ticket(), tickets::UNREAD_CONVENTION_LAW);
+    assert_eq!(form.name(), "constructor-law-unread");
+    for (attributes, unmarked) in [
+        ("constructor{}(), functional{}()", "functional{}()"),
+        (
+            "constructor{}(), functional{}(), comm{}()",
+            "functional{}(), comm{}()",
+        ),
+    ] {
+        for facts in ["", COMM_NO_MODEL_FACTS] {
+            let inputs = convention_inputs(attributes, &format!("{WRITTEN_COMM}\n{facts}"));
+            let context = format!("{attributes} {}", facts.len());
+            refuses_inputs(&context, &inputs, form, tickets::UNREAD_CONVENTION_LAW);
+            let laws: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+                .into_iter()
+                .filter(|found| {
+                    matches!(
+                        found.form,
+                        UndecidedForm::ConventionLawUnread(_)
+                            | UndecidedForm::ConstructorLawUnread(_)
+                    )
+                })
+                .collect();
+            assert_eq!(
+                laws,
+                [UndecidedSentence {
+                    form,
+                    sentence: "the written comm law of the constructor c, met with the text's \
+                               other sentences by no check"
+                        .to_owned(),
+                }],
+                "{context}"
+            );
+            let plain = convention_inputs(unmarked, &format!("{WRITTEN_COMM}\n{facts}"));
+            assert!(
+                found(&plain.0, &plain.2).iter().all(|found| !matches!(
+                    found.form,
+                    UndecidedForm::ConventionLawUnread(_) | UndecidedForm::ConstructorLawUnread(_)
+                )),
+                "{context}"
+            );
+        }
+    }
 }
