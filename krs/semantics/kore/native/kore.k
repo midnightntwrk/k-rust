@@ -4268,6 +4268,17 @@ module KORE-NATIVE
   //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
   //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
   //     names nothing, and no sentence is added.
+  //   - the laws kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s conventions add at a symbol c
+  //     whose declaration (a symbol or hooked-symbol sentence) carries assoc{}(), comm{}() or idem{}()
+  //     (convEquated, rule [t406-conv-law-equated]): at c : S, S -> S, c(c(K1, K2), K3) =
+  //     c(K1, c(K2, K3)), c(K1, K2) = c(K2, K1), and \ceil(c(K, K)) -> c(K, K) = K, each a no-claim
+  //     equation, the last under a premise, with c heading the left side, so c is marked as the unit
+  //     law marks its symbol (k-rust-a8's ruling of 2026-12-04, CONVLAW). At a declaration of another
+  //     shape (5) states no form of the law and leaves the point open, so a sentence the convention
+  //     may add can equate c's terms there too, and c is marked for unitOther's reason. The test reads
+  //     the attribute by name in any form (symHasNamed), as the overload family's clean test does.
+  //     Where a written axiom states the law the convention adds nothing beside it, and the written
+  //     equation marks c already.
   // A stated axiom whose body is \and{R}(\equals{S, R}(A, B), \top{R}()) is held as the bare
   // \equals{S, R}(A, B) it denotes (eqBody, section "axiom kinds", READAND), so it is of the first
   // form: c1339's p, \and(\equals(j(a), j(b)), \top), marks j.
@@ -4286,7 +4297,8 @@ module KORE-NATIVE
                | equatedHead(KorePattern)     [function, total, symbol(equatedHead)]
                | unitEquated(Map, Map, List)  [function, total, symbol(unitEquated)]   // symbols, attributes, symbols to visit
   syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
-  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, symIds(At)) |Set unitPaired(Sy, At, symIds(At))
+  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, symIds(At)) |Set convEquated(Sy, At, symIds(At))
+                                   |Set unitPaired(Sy, At, symIds(At)) |Set convPaired(Sy, At, symIds(At))
   rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set pairedBy(At, P) |Set equatedOf(L, Sy, At)
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
   rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
@@ -4321,6 +4333,27 @@ module KORE-NATIVE
   rule unitEquates(unitLaw(_)) => true
   rule unitEquates(unitOther) => true
   rule unitEquates(_) => false [owise]
+  // The conventions' laws of t406 (5) (the criterion's last item above): equatedSym(F) at each
+  // symbol F declared by a symbol or hooked-symbol sentence (convDecl; an alias sentence is neither)
+  // that carries assoc{}(), comm{}() or idem{}(), whatever its shape. Alternative (MUTATIONS.toml
+  // t406-conv-law-equated-dropped): the rule gives false, the criterion counting the unit law and
+  // the written equations only, as before CONVLAW.
+  syntax Set ::= convEquated(Map, Map, List)          [function, total, symbol(convEquated)]   // symbols, attributes, symbols to visit
+  syntax Bool ::= convLawAt(Map, Map, KoreSymbolId)   [function, total, symbol(convLawAt)]     // symbols, attributes
+                | convNamed(Map, KoreSymbolId)        [function, total, symbol(convNamed)]     // attributes
+                | convDecl(KItem)                     [function, total, symbol(convDecl)]
+  rule convEquated(_, _, .List) => .Set
+  rule convEquated(Sy, At, ListItem(F:KoreSymbolId) L)
+    => #if convLawAt(Sy, At, F) #then SetItem(equatedSym(F)) #else .Set #fi |Set convEquated(Sy, At, L)
+  rule convEquated(Sy, At, ListItem(_) L) => convEquated(Sy, At, L) [owise]
+  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)
+    requires F in_keys(Sy)
+  rule convLawAt(_, _, _) => false [owise]
+  rule convNamed(At, F:KoreSymbolId)
+    => symHasNamed(At, F, #token("assoc", "KoreId")) orBool symHasNamed(At, F, #token("comm", "KoreId"))
+       orBool symHasNamed(At, F, #token("idem", "KoreId"))
+  rule convDecl(sym(_, _, _, _)) => true
+  rule convDecl(_) => false [owise]
   // The criterion's pairs, for kk:t396-ctor-attribute-alone's reading stated-laws-only (mutation
   // t396-stated-laws-only-taken; no rule of the decided defaults reads them, so they move no
   // answer). That reading's test is pairwise (t396 reason (4), "What 'a sentence equates
@@ -4371,6 +4404,22 @@ module KORE-NATIVE
   rule unitPaired(Sy, At, ListItem(F:KoreSymbolId) L)
     => #if unitEquates(unitOf(Sy, At, F)) #then SetItem(equatedVar(F)) #else .Set #fi |Set unitPaired(Sy, At, L)
   rule unitPaired(Sy, At, ListItem(_) L) => unitPaired(Sy, At, L) [owise]
+  // The pairs of t406 (5)'s conventions' laws, at a symbol convLawAt marks (CONVLAW): at c : S, S -> S
+  // the associativity and commutativity laws equate two c-terms, equatedPair(c, c), which withholds
+  // c's one way and parts c from no other constructor; the idempotency law equates a c-term with a
+  // variable, equatedVar(c). At a declaration of another shape no form is stated and the point is
+  // open, so the sentence is not read and may equate c's terms with any pattern of the sort:
+  // equatedVar(c), as unitPaired gives at unitOther. Read only by stated-laws-only (the reading's
+  // rules read these items), so the rule moves no decided default's answer.
+  syntax Set ::= convPaired(Map, Map, List)              [function, total, symbol(convPaired)]     // symbols, attributes, symbols to visit
+               | convPairOf(KItem, Map, KoreSymbolId)    [function, total, symbol(convPairOf)]     // F's entry, attributes, F
+  rule convPaired(_, _, .List) => .Set
+  rule convPaired(Sy, At, ListItem(F:KoreSymbolId) L)
+    => #if convLawAt(Sy, At, F) #then convPairOf(Sy:Map [ F ] orDefault F, At, F) #else .Set #fi |Set convPaired(Sy, At, L)
+  rule convPaired(Sy, At, ListItem(_) L) => convPaired(Sy, At, L) [owise]
+  rule [t396-conv-law-paired]: convPairOf(sym(.KoreSortVars, `kore'Sorts`(S:KoreSort, `kore'Sorts`(S, .KoreSorts)), S, _), At, F:KoreSymbolId)
+    => #if symHasNamed(At, F, #token("idem", "KoreId")) #then SetItem(equatedVar(F)) #else SetItem(equatedPair(F, F)) #fi
+  rule convPairOf(_, _, F:KoreSymbolId) => SetItem(equatedVar(F)) [owise]
   // kk:t801-injective-function-symbol, parameter injective-function-symbol-meaning, default
   // injectivity-unless-equated (KCore rel53, k-rust-a8's ruling of 2026-11-29; the ticket
   // KK-T801-INJECTIVE-FUNCTION, which stood while the point had no registry row, is answered). The
@@ -4472,7 +4521,15 @@ module KORE-NATIVE
   // sort, and t396 states it within one result sort only (its reason (6)). At a symbol with unit{}()
   // the unit law (kk:t100-ctor-unit [ruling.kore] (2)) heads an equation with c (unitEquated), so
   // neither fact holds of c and the text keeps a model (t396 [ruling.kore] (4)); "no model under the
-  // unit law" (below) then meets only written facts at c. No junk is read by one rule only,
+  // unit law" (below) then meets only written facts at c. So does each law kk:t406-ctor-algebraic-attribute
+  // [ruling.kore] (5)'s conventions add at a symbol with assoc{}(), comm{}() or idem{}()
+  // (convEquated, rule [t406-conv-law-equated]; k-rust-a8's ruling of 2026-12-04, CONVLAW): such a
+  // constructor c is neither one way nor apart from another constructor d by the attribute, so a
+  // match that rests on c against d is undecided, the unstated fact's, and no rule records a no
+  // model of those laws against the facts. The readings part there: stated-laws-only reads the
+  // associativity and commutativity laws as relating c to c only, so keeps c apart from d
+  // (convPaired; native/controls/c4995-convlaw-assoc-ctor-apart-undecided and
+  // c4996-convlaw-comm-ctor-apart-undecided, strict open on t396). No junk is read by one rule only,
   // t710-generated-no-base (FINCOUNT, FINFOLLOW, below: with t710's generated, a sort with no hook
   // and no domain values, no sort below it, and every constructor taking it, has no element);
   // elsewhere an uncovered application stays kk:t13-fn-no-equation's point. The facts were
@@ -8027,12 +8084,13 @@ module KORE-NATIVE
   //     the rule consumes is the partner test's apartness of P's terms from G's, a reading where it
   //     is t407's, and it must hold in a model of the rest. unit{}() states the law P(x, e) = x
   //     by a convention (kk:t100-ctor-unit (2)), which <stated> does not hold, and it puts a P-term
-  //     into its argument's element, which may be G's; no entry rules what idem{}(), assoc{}() or
-  //     comm{}() alone state in a KORE text (kk:t406-ctor-algebraic-attribute (3) finds idem and
-  //     assoc carried by written axioms, which wieRhsAlone(P) sees, and comm by nothing written),
-  //     and idem's law, P(x, x) = x, would likewise put P(c, c) into c's element with P apart from
-  //     c by t407's reading only (equatedSym marks unit symbols, unitEquated, but no idem, assoc or
-  //     comm symbol). So the rule takes none of them. constructor{}() and injective{}() on P are not
+  //     into its argument's element, which may be G's; idem{}(), assoc{}() and comm{}() alone state
+  //     their laws by conventions too (kk:t406-ctor-algebraic-attribute [ruling.kore] (5): at
+  //     P : S, S -> S, P(P(K1, K2), K3) = P(K1, P(K2, K3)), P(K1, K2) = P(K2, K1), and
+  //     \ceil(P(K, K)) -> P(K, K) = K), which <stated> does not hold either, and idem's law puts
+  //     P(c, c), where it has a value, into c's element with P apart from c by t407's reading only
+  //     (equatedSym marks all four, unitEquated and convEquated, but this rule tests the attributes
+  //     themselves). So the rule takes none of them. constructor{}() and injective{}() on P are not
   //     tested: the partner test's apartness reads neither (apartWhy: a written apart sentence, or
   //     t407's outside pick, which reads the outside symbol's constructor{}() and P's being a member;
   //     t396 gives a member no fact, [t396-members-left-out], and t493's one-way fact of P is no
@@ -12741,7 +12799,9 @@ module KORE-NATIVE
   // element variables, the i-th argument of the conclusion the \and of Xi and Yi), is covered where
   // c heads the left side of no no-claim equation of the theory (njOneWayFree: no equatedSym(c) in
   // the facts' first Set, equatedOf's criterion, section 3, which also marks a symbol a unit-law
-  // convention equates). By meaning: the sentence is the no confusion of c with itself, c(x) and
+  // convention equates, and one whose assoc{}(), comm{}() or idem{}() a convention of
+  // kk:t406-ctor-algebraic-attribute [ruling.kore] (5) gives its law: c(K1, K2) = c(K2, K1) beside
+  // c's no confusion with itself leaves no model at two apart arguments, so c is not free there). By meaning: the sentence is the no confusion of c with itself, c(x) and
   // c(y) meeting only in c(x and y) (introduction-to-matching-logic.tex:1011-1024, as
   // kk:t396-ctor-attribute-alone (2) and kk:t710-ctor-terms-finite (2) read it), so c's
   // injectivity: at distinct x and y, c(x) and c(y) share no element. The free term algebra
@@ -20982,10 +21042,12 @@ module KORE-NATIVE
   // (unitOther) the convention's sentence is not read, so c and every symbol the attribute's argument
   // applies are mentioned, as unitEquated marks c (section 3); an undeclared unit (unitUndeclared)
   // adds no sentence and mentions nothing. Rule [t405-int-ctor-unit-mentioned].
-  //   - assoc{}() and idem{}(): their laws are written axioms (kk:t398-hooked-algebraic-attribute
-  // [ruling.kore] (1), kk:t406-ctor-algebraic-attribute [ruling.kore] (2), (3)), which mentionedOf
-  // reads as any stated axiom; no convention adds them.
-  //   - comm{}(): nothing written carries the law, and no convention adds it (t406 [ruling] (3)).
+  //   - assoc{}(), comm{}() and idem{}() at c (kk:t406-ctor-algebraic-attribute [ruling.kore] (5)):
+  // a convention keyed on the attribute alone adds the law at c : S, S -> S, whatever axioms the
+  // text writes (c(c(K1, K2), K3) = c(K1, c(K2, K3)), c(K1, K2) = c(K2, K1), \ceil(c(K, K)) ->
+  // c(K, K) = K), each applying c and variables only; at another shape the point is open, and c is
+  // mentioned for unitOther's reason. Rule [t405-conv-law-mentioned]. A written law is read by
+  // mentionedOf as any stated axiom.
   //   - constructor{}() and injective{}() at c (a8's ruling 3 of 2026-11-30; kk:t396-ctor-attribute-alone,
   // kk:t493-injective-attribute-alone): their no-confusion and no-junk sentences apply c, so c is
   // mentioned. Rule [t405-int-ctor-ctor-mentioned].
@@ -21019,11 +21081,18 @@ module KORE-NATIVE
                | unitMentioned(UnitLaw, Map, KoreSymbolId)        [function, total, symbol(unitMentioned)]     // F's unit law, attributes, F
                | attrArgSyms(List)                                [function, total, symbol(attrArgSyms)]
   rule attrMentionedOf(_, _, .List) => .Set
-  rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L) => unitMentioned(unitOf(Sy, At, F), At, F) |Set ctorMentioned(At, F) |Set attrMentionedOf(Sy, At, L)
+  rule attrMentionedOf(Sy, At, ListItem(F:KoreSymbolId) L)
+    => unitMentioned(unitOf(Sy, At, F), At, F) |Set ctorMentioned(At, F) |Set convMentioned(Sy, At, F) |Set attrMentionedOf(Sy, At, L)
   rule attrMentionedOf(Sy, At, ListItem(_) L) => attrMentionedOf(Sy, At, L) [owise]
   rule [t405-int-ctor-unit-mentioned]: unitMentioned(U:UnitLaw, At, F:KoreSymbolId) => SetItem(F) |Set attrArgSyms(unitAttrs(attrsAt(At, F)))
     requires unitEquates(U) andBool F in_keys(At)
   rule unitMentioned(U:UnitLaw, _, _) => .Set requires notBool unitEquates(U)
+  // A symbol whose assoc{}(), comm{}() or idem{}() a convention gives its law (convNamed and
+  // convDecl, section 3's criterion) is mentioned: the law applies it (above; CONVLAW).
+  syntax Set ::= convMentioned(Map, Map, KoreSymbolId) [function, total, symbol(convMentioned)]   // symbols, attributes, F
+  rule [t405-conv-law-mentioned]: convMentioned(Sy, At, F:KoreSymbolId) => SetItem(F)
+    requires F in_keys(Sy) andThenBool (convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F))
+  rule convMentioned(_, _, _) => .Set [owise]
   // A symbol F declared with constructor{}() or injective{}() is mentioned (k-rust-a8's ruling 3 of
   // 2026-11-30: a symbol named by an attribute that adds a sentence counts). Under every reading of
   // kk:t396-ctor-attribute-alone the constructor attribute adds F's no confusion with itself and with

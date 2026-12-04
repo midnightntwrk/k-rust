@@ -8746,3 +8746,11 @@ misunderstanding = "WHOLEINJ-AE form E's Q carrying injective{}() is left open a
     requires symHasNamed(At, Q, #token("injective", "KoreId"))'''
   replace = '''    => false
     requires symHasNamed(At, Q, #token("injective", "KoreId"))'''
+
+[[mutation]]
+id = "t406-conv-law-equated-dropped"
+misunderstanding = "CONVLAW: the criterion of kk:t396-ctor-attribute-alone's constructors-unless-equated (and of t493's and t801's injectivity-unless-equated) counts the written no-claim equations and the unit law only, as if assoc{}(), comm{}() and idem{}() alone added no sentence. Against kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on each attribute alone adds its law at c : S, S -> S, a no-claim equation whose left side c heads, which counts as heading an equation as the unit law does (k-rust-a8's ruling of 2026-12-04). The edit makes rule [t406-conv-law-equated] answer false, so convEquated marks no symbol and a constructor carrying assoc{}() or comm{}() is read one way and apart from every other constructor. Controls that tell the two apart: native/controls/c4995-convlaw-assoc-ctor-apart-undecided and c4996-convlaw-comm-ctor-apart-undecided (start c(d, d), r = d => z; default end the conditioned list c(d, d) cut by d, and z under the \\ceil of c(d, d) meeting d): taken, c is apart from d, r does not apply, and the run answers the finals {c(d, d)}, a value the default leaves undecided (a model where c(d, d) is d steps to z)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => convNamed(At, F) andBool convDecl(Sy:Map [ F ] orDefault F)'''
+  replace = '''  rule [t406-conv-law-equated]: convLawAt(Sy, At, F:KoreSymbolId) => false'''

@@ -11,19 +11,17 @@
 #   only written no-confusion; the overload axiom sumET(K0, inj(K1)) = sumEE(K0, K1) carrying
 #   symbol-overload{}(sumET(), sumEE()) (:24); s = v => w (:26). The start is v, which applies neither
 #   sumET nor sumEE.
-#   The end. kk:t406-ctor-algebraic-attribute (1): idem on a production states its law, sumEE(x, x) = x
-#   at every x of SortE. At x = c, sumEE(c, c) is c's element; :24 at K0 = K1 = c makes sumET(c, inj(c))
-#   that set, so sumET(c, inj(c)) and c share an element, which :22 denies: no interpretation satisfies
-#   the text with the law, reached or not. No reading of t197 or t407 bears: :24 is written and holds
-#   whatever the reading. This end reads the KORE attribute idem{}() as stating the law, which
-#   t406 (1) rules for the K text; whether the attribute alone states it in a KORE text that writes no
-#   idempotency axiom is ruled by no entry (t406 (3) finds kompile writing the law as an axiom; see
-#   c447-inj-ctor-idem's end), and where it states nothing the text has a model and the value {w}.
-#   How kore.k reads it. sumEE heads no equation, so t407's outside reading takes sumEE apart from c
-#   ([t407-overload-equal-outside]) and form A's partner test passes; sumEE is in no sentence but :24 and
-#   its one-value sentence, so its alone test passes too. idem's law is in no sentence <stated> holds and
-#   equatedSym does not mark sumEE, so both tests read the run's apartness of sumEE and c while the law
-#   joins sumEE(c, c) with c. Rule [wholeinj-ovl-rhs-apart] therefore takes no P carrying unit{}(),
+#   The end. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on idem{}() alone, at
+#   sumEE : SortE, SortE -> SortE, adds the conditional law \ceil(sumEE(K, K)) -> sumEE(K, K) = K, whatever
+#   axioms the text writes. :19 gives sumEE(c, c) a value, so its \ceil holds and the law gives
+#   sumEE(c, c) = c: sumEE(c, c) is c's element; :24 at K0 = K1 = c makes sumET(c, inj(c)) that set, so
+#   sumET(c, inj(c)) and c share an element, which :22 denies: no interpretation satisfies the text with
+#   the law, reached or not. No reading of t197 or t407 bears: :24 is written and holds whatever the
+#   reading.
+#   How kore.k reads it. idem's law is in no sentence <stated> holds. The criterion of equatedOf marks
+#   sumEE (rule [t406-conv-law-equated], CONVLAW), and form A's test of P's attribute laws reads the
+#   attribute itself; neither reads the law's meeting with :22 and :24 as a no model. Rule
+#   [wholeinj-ovl-rhs-apart] therefore takes no P carrying unit{}(),
 #   idem{}(), assoc{}() or comm{}() (wieRhsLaws(P), WHOLEINJ-A2): :24 stays case (iv)'s, and the run
 #   answers the ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (under FLOW.toml's expectation waiver), never a
 #   value. The alternative, that test dropped (mutation wholeinj-a2-p-laws-dropped), marks :24
