@@ -6268,8 +6268,9 @@ module KORE-NATIVE
   //   - no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18):
   //     an injection into S is a generator of no constructor, and t710 (7) leaves a construction
   //     through it out;
-  //   - no symbol that carries constructor{}() has a sort variable as its result (a generator at
-  //     every sort, S among them; finAllTake gives false there).
+  //   - a symbol that carries constructor{}() and whose declared result is a sort variable Q is read
+  //     at its instance at S (PARNOBASE; kk:t396-ctor-attribute-alone (14), "Sort-parametric
+  //     constructors"): see "Sort-parametric constructors" below.
   // A sort with no constructor at all is outside it: t396 states no junk only at the symbols that
   // carry the attribute, and such a sort has an element in every model, which no term denotes
   // (kk:t192-sort-no-constructor (1), kk:t351-unbound-empty-sort (2)).
@@ -6287,8 +6288,9 @@ module KORE-NATIVE
   // SymDecl carrying constructor{}() counts as a base, as finTakes' [owise] reads it. Where a
   // candidate is left without one at the fixpoint, every term at it has a proper subterm at a
   // candidate left without one, so no term at it is finite: no element, and the theory no model.
-  // The rule keeps the rule above's guards and adds none: no constructor with a sort variable as
-  // its result (finFamVarFree, as finAllTake's); no equation guard (constructors-unless-equated
+  // The rule keeps the rule above's guards and adds one: every constructor with a sort variable as
+  // its result is read at its instance at each candidate (finFamVarFree, finFamVarPass; below,
+  // "Sort-parametric constructors"); no equation guard (constructors-unless-equated
   // states no junk wherever an equation stands, withholding no confusion only); function symbols
   // are not read (under no junk their values are constructor terms). Every one-sort case of the
   // rule above is a case of this one too. The alternative one-step (mutation t710-one-step-taken,
@@ -6321,6 +6323,86 @@ module KORE-NATIVE
   // answered nomodel(kk:t710-ctor-terms-finite)) and c5324 (the family form, s(U) : T, r(T) : U).
   // Alternative (MUTATIONS.toml t396-nojunk-member-generator-dropped): finGen reads constructor{}()
   // alone, as before NOBASE.
+  // Sort-parametric constructors (PARNOBASE, from PARPROBE's c5413; rule
+  // [t396-ctor-instance-at-sort], finInstArgs). In matching logic a symbol has one fixed signature,
+  // and a KORE declaration with sort parameters abbreviates the family of its instances, one symbol
+  // per instance, each carrying the declaration's attributes (kk:t396-ctor-attribute-alone (14),
+  // "Sort-parametric constructors": one generator per instance whose result sort is S, as
+  // inj{S',S} is read per instance). A declaration h{Q1..Qn}(A1..Am) : Qi carrying constructor{}()
+  // whose declared result is the sort variable Qi has, at a sort S with no sort argument, the
+  // instances that bind Qi to S: their argument sorts are A1..Am with S for Qi (finInstArgs). Each
+  // is a generator at S under the no junk t396 states. So, for t710's no-base argument:
+  //   - the one-sort rule (finAllTake): such an instance takes S where S is among its instantiated
+  //     argument sorts, whatever the other parameters are bound to (each such instance has S among
+  //     its arguments), and then adds no base; otherwise it is read as a possible base and the rule
+  //     gives false, giving way to the family rule;
+  //   - the family rule (finFamVarFree, finFamVarPass): where every such declaration's argument
+  //     sorts name no sort variable but Qi (finArgsFixed), its instance at a candidate C is one
+  //     symbol, and the fixpoint adds C where each of its instantiated argument sorts is built, as it
+  //     adds C at a plain constructor (finFamBuilt). Where some declaration's arguments name another
+  //     parameter, the instance at C is a family over that parameter's sorts, which this reader does
+  //     not enumerate; the family rule decides nothing there (finFamVarFree false);
+  //   - such a declaration gives every sort an instance carrying constructor{}(), also a plain sort
+  //     no plain constructor has as result, which the family rule's candidates (finFamCands) do not
+  //     list and read as built. Where a text has such a declaration, finVarResOpen (rule
+  //     [t710-var-result-refused]) reruns the fixpoint over the candidates widened by every plain
+  //     sort of the scope, the declarations whose arguments are not fixed counted as no generator;
+  //     where it leaves a candidate out, a no-base may hold that the readers did not decide, and the
+  //     run refuses with KK-NOBASE-VAR-RESULT-UNREAD (finVarResBy, after finOpen's and finApartOpen's tickets) rather than
+  //     answer a value. Where it leaves none out, every sort has a finite term even without the
+  //     unread instances (more generators add bases, never remove one), and the run goes on.
+  // Before PARNOBASE both readers gave false at any text with such a declaration, reading it as a
+  // generator at S that takes no S without instantiating it: at c5413 (s(S) : S beside
+  // h{Q}(Q) : Q) the instance h{S}(S) : S takes S, S has no finite term, and the run answered go's
+  // finals at a text with no model under the defaults. Alternative (MUTATIONS.toml
+  // t396-ctor-instance-at-sort-dropped): the instance takes no argument at all, the reading before
+  // PARNOBASE.
+  syntax KoreSorts ::= finInstArgs(KItem, KoreSort)             [function, total, symbol(finInstArgs)]   // D's entry, S
+  rule [t396-ctor-instance-at-sort]: finInstArgs(sym(_, As:KoreSorts, Q:KoreId, _), S:KoreSort) => substSorts(.Map [ Q <- S ], As)
+  rule finInstArgs(_, _) => .KoreSorts [owise]
+  syntax Bool ::= finArgsFixed(KItem)                          [function, total, symbol(finArgsFixed)]   // D's entry
+                | finVarsOnly(KoreSorts, KoreId)               [function, total, symbol(finVarsOnly)]
+                | finVarAny(Map, Map, List)                    [function, total, symbol(finVarAny)]
+                | finVarResOpen(Facts, Map)                    [function, total, symbol(finVarResOpen)]   // the facts, the sorts in scope
+                | finFamLoop(Set, Map, Map, Set, List, Set)    [function, total, symbol(finFamLoop)]   // facts' Fu, attributes, symbols, candidates, the same as a List, those with a finite term
+  syntax Set ::= finFamVarPass(Map, Map, Set, List, Set, List)  [function, total, symbol(finFamVarPass)]   // attributes, symbols, candidates, as a List, those with a finite term, the symbols to read
+               | finFamVarAt(Set, Set, KItem, List)             [function, total, symbol(finFamVarAt)]     // candidates, those with a finite term, D's entry, the candidates to read
+               | finListSet(List)                               [function, total, symbol(finListSet)]
+  syntax List ::= finFamCandList(Set, Map, Map, List)           [function, total, symbol(finFamCandList)]  // finFamCands' sorts as a List, in the text's order
+                | finPlainSorts(Set, Map, Map, List)            [function, total, symbol(finPlainSorts)]   // facts' Fu, attributes, the sorts in scope, the names to read
+  syntax String ::= ticketVarResult() [function, total, symbol(ticketVarResult)]
+  rule ticketVarResult() => "KK-NOBASE-VAR-RESULT-UNREAD"
+  // finArgsFixed: the declared result is a sort variable Q and no argument sort names a sort
+  // variable but Q, so the instance at a sort with no sort argument is one symbol.
+  rule finArgsFixed(sym(_, As:KoreSorts, Q:KoreId, _)) => finVarsOnly(As, Q)
+  rule finArgsFixed(_) => false [owise]
+  rule finVarsOnly(.KoreSorts, _) => true
+  rule finVarsOnly(`kore'Sorts`(V:KoreId, Xs:KoreSorts), Q:KoreId) => V ==K Q andBool finVarsOnly(Xs, Q)
+  rule finVarsOnly(`kore'Sorts`(`kore'Sort'App`(_:KoreId, Ss:KoreSorts), Xs:KoreSorts), Q:KoreId) => finVarsOnly(Ss, Q) andBool finVarsOnly(Xs, Q)
+  // finVarAny: some symbol carrying constructor{}() has a sort variable as its declared result.
+  rule finVarAny(_, _, .List) => false
+  rule finVarAny(At, Sy, ListItem(D:KoreSymbolId) L)
+    => (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)) orBool finVarAny(At, Sy, L)
+    requires D in_keys(Sy)
+  rule finVarAny(At, Sy, ListItem(_) L) => finVarAny(At, Sy, L) [owise]
+  // The refusal's test (rule [t710-var-result-refused], above): the family fixpoint over the
+  // candidates widened by the plain sorts of the scope leaves one out.
+  rule [t710-var-result-refused]: finVarResOpen(facts(Fu, _, _, At, Sy), So:Map)
+    => finVarAny(At, Sy, symIds(At))
+       andBool finFamLoop(Fu, At, Sy,
+                          finFamCands(Fu, At, Sy, symIds(At), .Set) |Set finListSet(finPlainSorts(Fu, At, So, attrIds(At))),
+                          finFamCandList(Fu, At, Sy, symIds(At)) finPlainSorts(Fu, At, So, attrIds(At)), .Set)
+  rule finVarResOpen(_, _) => false [owise]
+  // The plain sorts of the scope: a sort sentence's name (attrIds lists every sort and symbol name
+  // once; a key of the sort map is a sort's) with no sort parameter and no hook, which finPlainSort
+  // and the subsort test read as finPlainDecl does.
+  rule finPlainSorts(_, _, _, .List) => .List
+  rule finPlainSorts(Fu, At, So, ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) finPlainSorts(Fu, At, So, L)
+    requires N in_keys(So) andBool (So:Map [ N ] orDefault N) ==K srt(.KoreSortVars, false)
+             andBool finPlainSort(At, `kore'Sort'App`(N, .KoreSorts)) andBool notBool sortHasBelow(`kore'Sort'App`(N, .KoreSorts)) in Fu
+  rule finPlainSorts(Fu, At, So, ListItem(_) L) => finPlainSorts(Fu, At, So, L) [owise]
+  rule finListSet(.List) => .Set
+  rule finListSet(ListItem(X) L) => SetItem(X) |Set finListSet(L)
   syntax Bool ::= finGen(Set, Map, Map, KoreSymbolId)           [function, total, symbol(finGen)]   // facts' Fu, attributes, symbols, D
   rule [t396-nojunk-member-generator]: finGen(Fu, At, Sy, D:KoreSymbolId)
     => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))
@@ -6345,7 +6427,7 @@ module KORE-NATIVE
                 | finFamNoBase(Facts)                           [function, total, symbol(finFamNoBase)]
                 | finFamVarFree(Map, Map, List)                 [function, total, symbol(finFamVarFree)]
                 | finFamFix(Set, Map, Map, Set, Set)            [function, total, symbol(finFamFix)]       // facts' Fu, attributes, symbols, candidates, those with a finite term
-                | finFamNext(Set, Map, Map, Set, Set, Set)      [function, total, symbol(finFamNext)]      // .., and after one more pass
+                | finFamNext(Set, Map, Map, Set, List, Set, Set) [function, total, symbol(finFamNext)]     // .., the candidates as a List, .., and after one more pass
                 | finFamBuilt(Set, Set, KoreSorts)              [function, total, symbol(finFamBuilt)]
                 | finApartOpen(Facts)                           [function, total, symbol(finApartOpen)]
                 | finApartIn(Set, Map, Map, List)               [function, total, symbol(finApartIn)]
@@ -6498,11 +6580,15 @@ module KORE-NATIVE
   rule finAllTake(_, _, _, _, .List) => true
   rule finAllTake(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(Fu, At, Sy, S, L)
     requires finGen(Fu, At, Sy, D) andBool cycResIs(Sy, D, S)
-  // A constructor whose result is a sort variable is a generator at S too, and takes no S. Where S is
-  // that variable itself (no sort the caller passes: finPlainDecl's S is an application), D's result
-  // is S and the rule above reads it (apart from it by cycResIs). A member finGen counts has no sort
-  // parameter (ctorSym), so its result is no sort variable.
-  rule finAllTake(_, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
+  // A constructor whose result is a sort variable Q is a generator at S at each of its instances
+  // binding Q to S (kk:t396-ctor-attribute-alone (14), "Sort-parametric constructors", above): it
+  // takes S where S is among its argument sorts with S for Q (finInstArgs), whatever its other
+  // parameters are bound to, and is otherwise read as a possible base (false, giving way to the
+  // family rule). Where S is that variable itself (no sort the caller passes: finPlainDecl's S is an
+  // application), D's result is S and the rule above reads it (apart from it by cycResIs). A member
+  // finGen counts has no sort parameter (ctorSym), so its result is no sort variable.
+  rule finAllTake(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L)
+    => sortAmong(S, finInstArgs({Sy:Map [ D ]}:>SymDecl, S)) andBool finAllTake(Fu, At, Sy, S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult({Sy:Map [ D ]}:>SymDecl)
              andBool notBool cycResIs(Sy, D, S)
   rule finAllTake(Fu, At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(Fu, At, Sy, S, L) [owise]
@@ -6511,15 +6597,23 @@ module KORE-NATIVE
   rule finTakes(sym(_, As:KoreSorts, _, _), S:KoreSort) => sortAmong(S, As)
   rule finTakes(_, _) => false [owise]
   // The family no base (NOBASEFAM; the comment before finCountNoModel's syntax): a candidate left
-  // with no finite term at the least fixpoint, where no constructor's result is a sort variable.
+  // with no finite term at the least fixpoint, where every constructor whose result is a sort
+  // variable has its instance at each candidate read as one symbol (finArgsFixed; "Sort-parametric
+  // constructors", above).
   rule [t710-generated-no-base-family]: finFamNoBase(facts(Fu, _, _, At, Sy))
     => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(Fu, At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)
   rule finFamNoBase(_) => false [owise]
   rule finFamVarFree(_, _, .List) => true
   rule finFamVarFree(At, Sy, ListItem(D:KoreSymbolId) L)
-    => notBool (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)) andBool finFamVarFree(At, Sy, L)
+    => notBool (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D) andBool notBool finArgsFixed(Sy:Map [ D ] orDefault D))
+       andBool finFamVarFree(At, Sy, L)
     requires D in_keys(Sy)
   rule finFamVarFree(At, Sy, ListItem(_) L) => finFamVarFree(At, Sy, L) [owise]
+  // The candidates as a List (finFamVarPass reads each), the same sorts finFamCands collects.
+  rule finFamCandList(_, _, _, .List) => .List
+  rule finFamCandList(Fu, At, Sy, ListItem(C:KoreSymbolId) L) => ListItem(resultIn(Sy:Map [ C ] orDefault C)) finFamCandList(Fu, At, Sy, L)
+    requires C in_keys(Sy) andBool symHas(At, C, #token("constructor", "KoreId")) andBool finPlainDecl(Fu, At, Sy:Map [ C ] orDefault C)
+  rule finFamCandList(Fu, At, Sy, ListItem(_) L) => finFamCandList(Fu, At, Sy, L) [owise]
   // The candidates: the result sort of every constructor finPlainDecl admits.
   rule finFamCands(_, _, _, .List, Cs:Set) => Cs
   rule finFamCands(Fu, At, Sy, ListItem(C:KoreSymbolId) L, Cs:Set) => finFamCands(Fu, At, Sy, L, Cs |Set SetItem(resultIn(Sy:Map [ C ] orDefault C)))
@@ -6528,10 +6622,24 @@ module KORE-NATIVE
   // I: the candidates found to have a finite term; a pass adds the result of every generator
   // (finGen: a constructor, or an overload member, NOBASE) at a candidate whose arguments all have
   // one. At the fixpoint (a pass adds none) the answer is whether a candidate is left out. I only
-  // grows within Cs, so the passes are at most |Cs| + 1.
-  rule finFamFix(Fu, At, Sy, Cs:Set, I:Set) => finFamNext(Fu, At, Sy, Cs, I, finFamPass(Fu, At, Sy, Cs, I, symIds(At)))
-  rule finFamNext(Fu, At, Sy, Cs:Set, I:Set, I2:Set) => finFamFix(Fu, At, Sy, Cs, I2) requires size(I2) >Int size(I)
-  rule finFamNext(_, _, _, Cs:Set, I:Set, _) => notBool (Cs <=Set I) [owise]
+  // grows within Cs, so the passes are at most |Cs| + 1. A pass also adds a candidate C at the
+  // instance at C of a constructor whose result is a sort variable, where its arguments are fixed
+  // and each of its instantiated argument sorts is built (finFamVarPass; PARNOBASE).
+  rule finFamFix(Fu, At, Sy, Cs:Set, I:Set) => finFamLoop(Fu, At, Sy, Cs, finFamCandList(Fu, At, Sy, symIds(At)), I)
+  rule finFamLoop(Fu, At, Sy, Cs:Set, CL:List, I:Set)
+    => finFamNext(Fu, At, Sy, Cs, CL, I, finFamVarPass(At, Sy, Cs, CL, finFamPass(Fu, At, Sy, Cs, I, symIds(At)), symIds(At)))
+  rule finFamNext(Fu, At, Sy, Cs:Set, CL:List, I:Set, I2:Set) => finFamLoop(Fu, At, Sy, Cs, CL, I2) requires size(I2) >Int size(I)
+  rule finFamNext(_, _, _, Cs:Set, _, I:Set, _) => notBool (Cs <=Set I) [owise]
+  rule finFamVarPass(_, _, _, _, I:Set, .List) => I
+  rule finFamVarPass(At, Sy, Cs:Set, CL:List, I:Set, ListItem(D:KoreSymbolId) L)
+    => finFamVarPass(At, Sy, Cs, CL, finFamVarAt(Cs, I, Sy:Map [ D ] orDefault D, CL), L)
+    requires D in_keys(Sy) andBool symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)
+             andBool finArgsFixed(Sy:Map [ D ] orDefault D)
+  rule finFamVarPass(At, Sy, Cs:Set, CL:List, I:Set, ListItem(_) L) => finFamVarPass(At, Sy, Cs, CL, I, L) [owise]
+  rule finFamVarAt(_, I:Set, _, .List) => I
+  rule finFamVarAt(Cs:Set, I:Set, Dd, ListItem(C:KoreSort) L) => finFamVarAt(Cs, I |Set SetItem(C), Dd, L)
+    requires finFamBuilt(Cs, I, finInstArgs(Dd, C))
+  rule finFamVarAt(Cs:Set, I:Set, Dd, ListItem(_) L) => finFamVarAt(Cs, I, Dd, L) [owise]
   rule finFamPass(_, _, _, _, I:Set, .List) => I
   rule finFamPass(Fu, At, Sy, Cs:Set, I:Set, ListItem(D:KoreSymbolId) L)
     => finFamPass(Fu, At, Sy, Cs, I |Set SetItem(resultIn(Sy:Map [ D ] orDefault D)), L)
@@ -8399,8 +8507,8 @@ module KORE-NATIVE
   // which depends on no order). Answering only the first check met in the code's order made the id
   // depend on that order, not on meaning: the order-dependence KEYSORDER removed, which a8 rules out.
   // Control native/controls/c4310-wholeunion-nojunk-and-bound-nomodel holds t836's and t842's
-  // conditions both, and its default end names both. Where no check holds the run goes on to the two
-  // tickets (finOpenBy, finApartBy) and then the rules; a no model that holds is answered before
+  // conditions both, and its default end names both. Where no check holds the run goes on to the
+  // tickets (finOpenBy, finApartBy, finVarResBy) and then the rules; a no model that holds is answered before
   // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
@@ -12473,9 +12581,11 @@ module KORE-NATIVE
   // rule t710-generated-no-base, finBaseAny), or such a sort with no finite term across its family
   // (NOBASEFAM, rule t710-generated-no-base-family): nomodel(kk:t710-ctor-terms-finite). The count and the
   // one-way recursive shape at a sort hooked MINT.MInt of a literal width (finMint):
-  // nomodel(kk:t810-mint-carrier). Where none of the checks holds, the two tickets: finOpen's, where
-  // a constructor of a finite hooked sort is read by neither, and a written apart pair's at a finite
-  // hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART), then the run.
+  // nomodel(kk:t810-mint-carrier). Where none of the checks holds, the tickets: finOpen's, where
+  // a constructor of a finite hooked sort is read by neither, a written apart pair's at a finite
+  // hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART), and a no-base left unread at a
+  // sort-parametric constructor's instances (finVarResOpen, KK-NOBASE-VAR-RESULT-UNREAD, PARNOBASE),
+  // then the run.
   syntax KItem ::= finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
   // A sort a no-junk sentence makes one element, against an equation that maps it onto two
   // apart elements (CONDNFDECIDE, k-rust-a8's ruling of 2026-12-02 on CONDNFINJ: decide by value
@@ -13729,7 +13839,15 @@ module KORE-NATIVE
   syntax KItem ::= finApartBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finApartBy)]
   rule <k> finApartBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinApart()) </answer>
-  rule <k> finApartBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> finApartBy(false, Cx, S:KoreSort, P:KorePattern) => finVarResBy(finVarResOpen(cxFa(Cx), So), Cx, S, P) </k>
+       <sorts> So </sorts>
+  // PARNOBASE: a no-base the readers did not decide where a sort-parametric constructor's instances
+  // are not all read (finVarResOpen, rule [t710-var-result-refused], section 3): its ticket, never a
+  // value. A no model that holds is answered before it (wholeBy).
+  syntax KItem ::= finVarResBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finVarResBy)]
+  rule <k> finVarResBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketVarResult()) </answer>
+  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>

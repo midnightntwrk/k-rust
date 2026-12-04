@@ -3551,11 +3551,19 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972
 
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5413-parprobe-no-base-var-result-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+program = "native/controls/c5421-parnobase-var-result-plain-sort-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\"))" } }] }
 cites = "kk:t710-ctor-terms-finite"
 ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
-reason = "WRONG VALUE (default end); PARPROBE: a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q}(Q) : Q, start go. h is a generator at its instance at S (KCore's ruling of 2026-12-05, edge (b)), h{S}(S) : S, which takes S: S has no base, so under t396's default no junk and t710's generated the default end is nomodel{t710} (strict open on t396, t710). finAllTake gives false at any constructor whose declared result is a sort variable without instantiating it (finFamVarFree likewise), and the run answers {go}. Closed forward by KK-NOBASE-VAR-RESULT-UNREAD"
+reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): plain sorts S and X, S's one constructor without sort parameters s(X) : S, X the declared result of no such symbol, beside the sort-parametric constructor h{Q}(Q) : Q, start go. By t396 (14) h{X}(X) : X is X's one generator and takes X, so under t396's default no junk and t710's generated X has no finite term: the default end is nomodel{t710} (strict open on t396, t710). The no-base readers take their candidates from constructors without sort parameters, so X is read as built; the refusal (finVarResOpen) widens the candidates by every plain sort, finds X left out, and the run answers the ticket, never the value {go}. A precision gap, closed by a ruling on widening the candidates to every plain sort where a sort-parametric constructor's instance reaches it"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5422-parnobase-var-result-unfixed-value/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NOBASE-VAR-RESULT-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t710-ctor-terms-finite"
+ticket = "KK-NOBASE-VAR-RESULT-UNREAD"
+reason = "KK-NOBASE-VAR-RESULT-UNREAD (PARNOBASE): a plain S whose one constructor without sort parameters s takes S, beside the sort-parametric constructor h{Q, R}(R) : Q, start go. By t396 (14) h{S, P}(P) : S is a generator at S taking P, which has go, so S has a finite term and the end is {go} under every reading. h's instance at S leaves R unbound (finArgsFixed false), which the family reader does not enumerate; the refusal counts h as no generator, finds S left out, and the run answers the ticket, never nomodel. A precision gap, closed by enumerating the unbound parameters' sorts"
 
 [[waiver]]
 check = "expectation"

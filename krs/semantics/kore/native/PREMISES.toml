@@ -1065,6 +1065,10 @@ t710-generated-no-base-family-dropped = ["defaults"]
 # constructor-attribute-meaning) states no junk with overload members among the generators
 # ([ruling.kore] (4), reason (14)).
 t396-nojunk-member-generator-dropped = ["defaults"]
+# PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric constructor among the generators ((14),
+# "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
+t396-ctor-instance-at-sort-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
