@@ -905,20 +905,63 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
     }
 }
 
-/// The contrast: c3573's text with only c's existence sentence left out. Nothing then states
-/// that c denotes an element, and where it denotes none the no-junk sentence and the apart
-/// sentences hold: the sentence is found and not decided, and the run refuses with the count's
-/// ticket in both modes.
+/// c3573's text with only c's existence sentence left out. c carries no attribute, so
+/// kk:t400-ctor-functional's reader's test selects it, and each of that entry's readings states
+/// that c has an element (the at-least part both share): that element is a generator's by the
+/// no-junk sentence and no generator's by the apart sentences, so the sentence is decided false
+/// and the answer names t400 beside t192 in both modes (KCore's ruling of 2026-12-04; WNM-7). Until
+/// WNM-7 the sentence was found and not decided and the run refused with the count's ticket, on
+/// the premise that nothing states c's element, which t400's shared part does.
+///
+/// The contrast: the same with c carrying `macro{}()`, which takes it out of t400's test. Nothing
+/// then states that c denotes an element, and where it denotes none the no-junk sentence and the
+/// apart sentences hold: the sentence is found and not decided, and the run refuses with the
+/// count's ticket in both modes.
 #[test]
-fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_is_refused() {
+fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_is_refused() {
     let name = "c3573-condnfnarrow2-nojunk-three-apart-nomodel";
-    let inputs = edited(name, |definition| {
+    let without_existence = |definition: &mut Definition| {
         remove_axioms(definition, 1, |pattern| {
             matches!(pattern, Pattern::Exists { body, .. }
                 if matches!(body.as_ref(), Pattern::Equals { right, .. }
                     if matches!(right.as_ref(), Pattern::Application { symbol, .. }
                         if symbol.name == "Lblc")))
         });
+    };
+    answers_no_model(
+        name,
+        &edited(name, without_existence),
+        UndecidedForm::NoJunkApart,
+        &BTreeSet::from([
+            "kk:t192-sort-no-constructor".to_owned(),
+            "kk:t400-ctor-functional".to_owned(),
+        ]),
+    );
+    let macro_attributes = match &parse_definition(
+        "[]\nmodule Z\n  sort SortD{} []\n  symbol Lblc{}() : SortD{} [macro{}()]\nendmodule []\n",
+    )
+    .unwrap()
+    .modules[0]
+        .sentences[1]
+    {
+        Sentence::SymbolDeclaration { attributes, .. } => attributes.clone(),
+        other => panic!("{other:?}"),
+    };
+    let inputs = edited(name, |definition| {
+        without_existence(definition);
+        for sentence in definition
+            .modules
+            .iter_mut()
+            .flat_map(|module| &mut module.sentences)
+        {
+            if let Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } = sentence
+                && symbol.name == "Lblc"
+            {
+                *attributes = macro_attributes.clone();
+            }
+        }
     });
     refuses_inputs(
         name,

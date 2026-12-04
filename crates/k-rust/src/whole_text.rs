@@ -107,7 +107,9 @@
 //!   (kk:t398-hooked-algebraic-attribute (3); [`hooked_sentence_false`]).
 //! - A no-junk sentence beside a symbol whose existence sentence is written and which is written
 //!   apart from every generator at every argument (entry kk:t192-sort-no-constructor): its element
-//!   is a generator's and no generator's ([`no_junk_false`]).
+//!   is a generator's and no generator's ([`no_junk_false`]). Where the existence sentence is not
+//!   written but kk:t400-ctor-functional's reader's test selects the symbol, the element is that
+//!   entry's shared at-least part, and the answer names t400 beside t192.
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
 //!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
@@ -820,11 +822,6 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
-        .chain(no_junk_sentences(
-            &errata_declarations,
-            &modules,
-            &declarations,
-        ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
@@ -850,6 +847,20 @@ pub fn read_sentences(
                 form: found.form,
                 entry,
                 ingredient: None,
+                sentence: found.sentence,
+                witness,
+            }),
+            None => sentences.undecided.push(found),
+        }
+    }
+    // The no-junk form, whose verdict may name an ingredient's entry.
+    for (found, verdict) in no_junk_sentences(loaded, &errata_declarations, &modules, &declarations)
+    {
+        match verdict {
+            Some((witness, ingredient)) => sentences.decided_false.push(FalseSentence {
+                form: found.form,
+                entry: NO_JUNK_ENTRY,
+                ingredient,
                 sentence: found.sentence,
                 witness,
             }),
@@ -3117,12 +3128,15 @@ fn is_collection_law(
 
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
-/// sort parameters that is no generator, not hooked and no function or anywhere symbol.
+/// sort parameters that is no generator, not hooked and no function or anywhere symbol. Each is
+/// found with its verdict where decided false ([`no_junk_false`]): the witness, and the entry of
+/// the symbol's element where kk:t400-ctor-functional's readings state it ([`element_by`]).
 fn no_junk_sentences(
+    loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<Found> {
+) -> Vec<(UndecidedSentence, Option<(String, Option<&'static str>)>)> {
     let axioms: Vec<&Pattern> = modules
         .iter()
         .flat_map(|module| &module.sentences)
@@ -3176,11 +3190,14 @@ fn no_junk_sentences(
                         .iter()
                         .any(|axiom| written_apart(axiom, name, generator))
                 });
+                let selected = loaded
+                    .symbols()
+                    .get(name)
+                    .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
                 let verdict = (apart
                     && errata::matching_in(errata_declarations, sentence).is_none())
-                .then(|| no_junk_false(&theory, declarations, &generators, name))
-                .flatten()
-                .map(|witness| (NO_JUNK_ENTRY, witness));
+                .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
+                .flatten();
                 found.push((
                     UndecidedSentence {
                         form: if apart {
@@ -3204,9 +3221,13 @@ fn no_junk_sentences(
 
 /// Where a no-junk sentence of the generators `generators` at the sort of `symbol` leaves the
 /// text no model by `symbol`, read from the axioms of the theory `theory`:
-/// - `symbol`'s existence sentence is written, `\exists Val. \equals(Val, symbol(V1, .., Vk))`,
-///   the `Vi` distinct element variables (not read from `functional{}()` or `total{}()`, whose
-///   one value rests on a reading, kk:t397, kk:t400);
+/// - `symbol` has an element at every argument ([`element_by`]): its existence sentence is
+///   written, `\exists Val. \equals(Val, symbol(V1, .., Vk))`, the `Vi` distinct element
+///   variables; or, with none written, kk:t400-ctor-functional's reader's test selects it
+///   (`selected`), and each of that entry's readings states the element (its at-least part, which
+///   both share; the at-most part is not used), so the entry is named beside t192 (KCore's ruling
+///   of 2026-12-04). `functional{}()` and `total{}()` are not read as the source: their entries
+///   (kk:t397, kk:t464) are not settled, and t400's shared part suffices;
 /// - for each generator, which has no sort parameter, an apart sentence
 ///   `\not(\and(symbol(..), generator(..)))`, in either order, whose arguments are pairwise
 ///   distinct element variables, so that it holds at every pair of arguments.
@@ -3217,13 +3238,14 @@ fn no_junk_sentences(
 /// argument. Every carrier is nonempty (t192 (1)), so `symbol` has an argument and, by its
 /// existence sentence, an element there; by the apart sentences that element is no generator's
 /// at any argument. It is one and not one: no model, under every reading, since only written
-/// sentences are read.
+/// sentences, and t400's at-least part where it gives the element, are read.
 fn no_junk_false(
     theory: &[&Pattern],
     declarations: &BTreeMap<&str, Declared<'_>>,
     generators: &BTreeSet<&str>,
     symbol: &str,
-) -> Option<String> {
+    selected: bool,
+) -> Option<(String, Option<&'static str>)> {
     if generators.iter().any(|generator| {
         declarations
             .get(generator)
@@ -3231,9 +3253,10 @@ fn no_junk_false(
     }) {
         return None;
     }
-    if !theory.iter().any(|axiom| written_existence(axiom, symbol)) {
-        return None;
-    }
+    let parametric = declarations
+        .get(symbol)
+        .is_none_or(|declared| declared.parametric);
+    let ingredient = element_by(theory, symbol, parametric, selected)?;
     generators
         .iter()
         .all(|generator| {
@@ -3242,10 +3265,14 @@ fn no_junk_false(
                 .any(|axiom| apart_everywhere(axiom, symbol, generator))
         })
         .then(|| {
-            format!(
-                "at {symbol}'s element, which its existence sentence states and which it writes \
-                 apart from every generator ({}) at every argument",
-                generators.iter().copied().collect::<Vec<_>>().join(", ")
+            (
+                format!(
+                    "at {symbol}'s element, which {} and which it writes apart from every \
+                     generator ({}) at every argument",
+                    element_stated_by(ingredient),
+                    generators.iter().copied().collect::<Vec<_>>().join(", ")
+                ),
+                ingredient,
             )
         })
 }
