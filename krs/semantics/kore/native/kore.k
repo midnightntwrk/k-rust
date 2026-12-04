@@ -4081,8 +4081,9 @@ module KORE-NATIVE
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
   rule ovlLinvRecord(ListItem(_) Ls, St, Fa) => ovlLinvRecord(Ls, St, Fa) [owise]
   rule linvPut(Fa, .List, _) => Fa
-  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
-  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
+  // |Set, not concatenation: since LINVPREM one sentence records a sort as often as it has positions there
+  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu |Set SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
+  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu |Set SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
   rule linvPut(Fa, ListItem(_) L, B) => linvPut(Fa, L, B) [owise]
   rule linvOk(Fa, St, P:KorePattern) => linvOkEq(linvAug(Fa, St), St, P, linvPremL(P), linvEqOf(P))
   // The closed subsort relation the injection test reads (subBelow, linvInjSym). ovlLinvRecord runs in
