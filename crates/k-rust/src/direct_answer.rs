@@ -2217,9 +2217,13 @@ fn record_under<S: AsRef<str>>(
     // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
     // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
     // left unevaluated: no sentence determined it there.
+    // So is a no-junk coverage at a symbol the run may compute, where a final holds an
+    // application of it at a covered position (NJCOV-2 (1)).
     let sentences = if let DirectAnswer::Finals(finals) = &record.answer {
         let met = crate::whole_text::applied_in(finals);
-        sentences.met_by(|name| met.contains(name))
+        sentences
+            .met_by(|name| met.contains(name))
+            .coverage_met_in(&finals.iter().collect::<Vec<_>>())
     } else {
         sentences
     };
@@ -2389,12 +2393,42 @@ fn whole_text_record(
         if let Some(readings) = found.form.value_count_readings() {
             return unlisted_injection_refusal(cause, mode, named, readings, also_open);
         }
+        let mut ids = named_ids(named);
+        // A coverage whose no junk is the one t396's default reading states (NJCOV-2 (2)): a
+        // strict run naming no reading of the point stops open there; a default run refuses,
+        // recording the reading it rests on; a run naming a reading refuses as named.
+        if found.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+            && constructor_asked.is_none()
+        {
+            if mode == ReadingModeArg::Strict {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point(s) {}: {cause}; that the \
+                             sort's elements are its constructors' rests on the no junk the \
+                             reading constructors-unless-equated states, which a strict run does \
+                             not take",
+                            CONSTRUCTORS_UNLESS_EQUATED.parameter
+                        ),
+                    },
+                    readings: ids,
+                    picks: Vec::new(),
+                });
+            }
+            ids.push(reading_id(
+                CONSTRUCTORS_UNLESS_EQUATED.parameter,
+                CONSTRUCTORS_UNLESS_EQUATED.reading,
+            )?);
+            ids.sort();
+            ids.dedup();
+        }
         return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
                 cause,
             },
-            readings: named_ids(named),
+            readings: ids,
             picks: Vec::new(),
         });
     }

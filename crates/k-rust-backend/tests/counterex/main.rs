@@ -11,6 +11,7 @@
 #![cfg(feature = "z3")]
 
 mod engine;
+mod sweep;
 mod validation;
 
 use std::path::PathBuf;
