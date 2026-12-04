@@ -1,0 +1,31 @@
+[]
+module C5062-WTINJ2-NOJUNK-SECOND-INJECTION-LISTED
+  sort SortS{} []
+  // A, the sort below; T, the sort of the no-junk sentence below
+  sort SortA{} []
+  sort SortT{} []
+  // two symbols declared with sortInjection{}(): inj before inj2 (kk:t841-several-sort-injections's shape)
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol inj2{From, To}(From) : To [sortInjection{}()]
+  // the run's two constants: go steps to done
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbldone{}() : SortS{} [constructor{}(), functional{}()]
+  // a1 of A; d and c of T; none carries an attribute
+  symbol Lbla1{}() : SortA{} []
+  symbol Lbld{}() : SortT{} []
+  symbol Lblc{}() : SortT{} []
+  // go, done, a1, d and c denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{R} \exists{R} (Val:SortA{}, \equals{SortA{}, R} (Val:SortA{}, Lbla1{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  // the subsort pair A < T, written with inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortA{}, SortT{}} (From:SortA{}))) [subsort{SortA{}, SortT{}}()]
+  // c and d are apart: no element of T is both
+  axiom{} \not{SortT{}} (\and{SortT{}} (Lblc{}(), Lbld{}())) []
+  // every element of T is d's or inj2{A,T}'s at some element of A (inj2 named here alone)
+  axiom{} \or{SortT{}} (Lbld{}(), \exists{SortT{}} (V:SortA{}, inj2{SortA{}, SortT{}} (V:SortA{}))) [constructor{}()]
+  // go steps to done; the start is go
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []

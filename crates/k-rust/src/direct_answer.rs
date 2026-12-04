@@ -110,8 +110,8 @@ use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
-    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment,
-    unit_law_top_meetings, unread_unit_laws,
+    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, hooked_unit_laws_unread,
+    unit_law_fragment, unit_law_top_meetings, unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -2420,9 +2420,12 @@ fn theory_no_model_under(
     // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
     // `crate::whole_text`'s unit-law-unread form). Both routes read one set, the same-rank union
     // (`kore::unit_law::unit_law_top_meetings`, KCore R3): a meeting resting on a reading is
-    // answered here only where no law's meeting rests on none.
+    // answered here only where no law's meeting rests on none. So is a hooked law beside a
+    // sentence krust reads without it (`kore::unit_law::hooked_unit_laws_unread`, HOOKUNIT): the
+    // text's own refusal stands there.
     if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
         && unread_unit_laws(definition, module_name).is_none()
+        && hooked_unit_laws_unread(definition, module_name).is_empty()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(Some(record));
@@ -2457,9 +2460,7 @@ fn theory_no_model_under(
             .is_none_or(|asked| asked == reading.reading)
     {
         return no_model_resting_on(
-            std::iter::once(found.entry)
-                .chain(found.ingredient)
-                .collect(),
+            found.entries().collect(),
             found.to_string(),
             [reading],
             (mode, named, ids),

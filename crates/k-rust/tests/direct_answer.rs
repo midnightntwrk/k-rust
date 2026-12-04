@@ -5572,3 +5572,101 @@ module M
   axiom{R, SortX} \exists{R}(Val:SortX, \equals{SortX, R}(Val:SortX, Lblpick{SortX}(K0:SortB{}, K1:SortX, K2:SortX))) [functional{}()]
 endmodule []
 "#;
+
+/// KRS's LAWPROBE5 controls c5193 and c5197, each a written law at a rule's left side whose
+/// theory has no model under the reading that ends it (c5193: default nomodel {t396, t836},
+/// strict open on t396; c5197: nomodel {t401, t836} under every reading). In each the law is a
+/// bare `\equals` axiom with no attribute and no `\implies` (sentence 12: c5193's
+/// `K = c(K, e())`, c5197's `g(X, X) = X`), which the load neither runs nor reads as a
+/// constraint: both texts are unsupported at the load in both modes, taking no reading. That is a
+/// precision gap, not a wrong value: no finals are answered where the end has no model. When the
+/// load reads either law, this pin moves, and the answer must then be the end's nomodel set (or
+/// a sound refusal), never the start's finals.
+#[test]
+fn lawprobe5_written_laws_at_a_rules_left_side_are_refused_at_the_load() {
+    for (name, text, module, start) in [
+        ("c5193", C5193_TEXT, C5193_MODULE, C5193_START),
+        ("c5197", C5197_TEXT, C5197_MODULE, C5197_START),
+    ] {
+        let (strict, default) = strict_and_default(text, module, start);
+        for (mode, record) in [("strict", &strict), ("default", &default)] {
+            match &record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(*ticket, tickets::AXIOM, "{name} {mode}: {cause}");
+                    assert!(
+                        cause.contains("the axiom at sentence 12 of module ")
+                            && cause.contains("krust-theory-sentence-unread"),
+                        "{name} {mode}: {cause}"
+                    );
+                }
+                other => panic!("{name} {mode}: {other:?}"),
+            }
+            assert!(
+                record.readings.is_empty(),
+                "{name} {mode}: {:?}",
+                record.readings
+            );
+        }
+    }
+}
+
+/// c5193-lawprobe5-default-valued-partner-rewrite-lhs-step's text, verbatim (KRS, branch
+/// kdlawprobe5).
+const C5193_TEXT: &str = r#"[]
+module C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP
+  sort SortS{} []
+  sort SortP{} []
+  // e carries functional{}() and no constructor{}(): no convention states c apart from e
+  symbol Lble{}() : SortS{} [functional{}()]
+  // a carries constructor{}() alone: no functional{}() and no written one-value sentence
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  // c carries constructor{}() and no unit{}(): its unit law is written below, c on the right side
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // e, every c-term, every check-term and found have exactly one value; a has no written one
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // the right unit law of c with e, written with no attribute, the variable on the left side
+  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblc{}(K:SortS{}, Lble{}())) []
+  // r: check(c(a, e())) => found; its left side's c-term is a's set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblc{}(Lbla{}(), Lble{}())), Lblfound{}()) []
+endmodule []
+"#;
+const C5193_MODULE: &str = "C5193-LAWPROBE5-DEFAULT-VALUED-PARTNER-REWRITE-LHS-STEP";
+const C5193_START: &str = "Lblcheck{}(Lbla{}())";
+
+/// c5197-lawprobe5-t401-bare-variable-law-rewrite-lhs-nomodel's text, verbatim (KRS, branch
+/// kdlawprobe5).
+const C5197_TEXT: &str = r#"[]
+module C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL
+  sort SortB{} []
+  sort SortT{} []
+  sort SortP{} []
+  // the one symbol declared with sortInjection{}()
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortB{} [constructor{}(), functional{}()]
+  // g carries no attribute: none of those t401's scope test reads, no unit{}() and no idem{}()
+  symbol Lblg{}(SortT{}, SortT{}) : SortT{} []
+  symbol Lblcheck{}(SortT{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // b, every check-term and found denote exactly one element each
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // the subsort pair B < T, written with inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortB{}, SortT{}} (From:SortB{}))) [subsort{SortB{}, SortT{}}()]
+  // an idempotence law of g at a bare variable of T, written as an axiom with no attribute: no injection on its right side
+  axiom{R} \equals{SortT{}, R} (Lblg{}(X:SortT{}, X:SortT{}), X:SortT{}) []
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblfound{}())) []
+  // r: check(g(inj(b()), inj(b()))) => found; its left side's g-term is inj(b())'s set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblg{}(inj{SortB{}, SortT{}} (Lblb{}()), inj{SortB{}, SortT{}} (Lblb{}()))), Lblfound{}()) []
+endmodule []
+"#;
+const C5197_MODULE: &str = "C5197-LAWPROBE5-T401-BARE-VARIABLE-LAW-REWRITE-LHS-NOMODEL";
+const C5197_START: &str = "Lblcheck{}(inj{SortB{}, SortT{}} (Lblb{}()))";

@@ -34761,6 +34761,55 @@ fn kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with() {
     }
 }
 
+/// HOOKUNIT (KCore Q-T3, 2026-12-04): a hooked `LIST.concat` carrying `unit{}(dotLI())` holds the
+/// unit law (kk:t100-ctor-unit [ruling.kore] (2)), which krust reads only through the hook. Beside
+/// t100 (4)(a)'s form under `axiom{R}`, a sentence at kk:t833-erratum-parametric-variant's silence
+/// that the load reads as no rule, `kore-exec`, run or search, refuses the undecided text (exit
+/// 6, `unit-law-unread`) and prints no final; it printed `liItem(1)` before. The cause: the same
+/// text with (4)(a)'s exact form, an erratum at the hooked symbol too and out of the theory by
+/// (4), prints its final.
+#[test]
+fn kore_exec_refuses_a_hooked_unit_law_beside_a_sentence_read_without_it() {
+    let (root, _) = fixture();
+    let text = |axiom: &str| {
+        format!(
+            "[]\nmodule M\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\"), hasDomainValues{{}}()]\n  \
+             hooked-sort SortLI{{}} [hook{{}}(\"LIST.List\"), unit{{}}(dotLI{{}}()), element{{}}(liItem{{}}()), concat{{}}(liConcat{{}}())]\n  \
+             hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.unit\")]\n  \
+             hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.element\")]\n  \
+             hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}(\"LIST.concat\"), unit{{}}(dotLI{{}}())]\n  \
+             {axiom} \\not{{SortLI{{}}}} (\\and{{SortLI{{}}}} (liConcat{{}}(X0:SortLI{{}}, X1:SortLI{{}}), dotLI{{}}())) []\nendmodule []\n"
+        )
+    };
+    let start = root.join("start.kore");
+    fs::write(
+        &start,
+        r#"liConcat{}(liItem{}(\dv{SortInt{}}("1")), dotLI{}())"#,
+    )
+    .unwrap();
+    let variant = root.join("variant.kore");
+    fs::write(&variant, text("axiom{R}")).unwrap();
+    let erratum = root.join("erratum.kore");
+    fs::write(&erratum, text("axiom{}")).unwrap();
+    for search in [false, true] {
+        let (status, stdout, stderr) = kore_exec_files(&variant, "M", &start, search);
+        assert_eq!(status, Some(6), "search {search}: {stdout}{stderr}");
+        assert!(
+            stdout.is_empty()
+                && stderr.contains("undecided text")
+                && stderr.contains("(unit-law-unread)"),
+            "search {search}: {stdout}{stderr}"
+        );
+        let (status, stdout, stderr) = kore_exec_files(&erratum, "M", &start, search);
+        assert_eq!(
+            status,
+            Some(0),
+            "erratum, search {search}: {stdout}{stderr}"
+        );
+        assert!(!stdout.is_empty(), "erratum, search {search}: {stderr}");
+    }
+}
+
 /// UNITCONTRA-2 (KCore 2026-12-04, fix B): outside the fragments, a unit law with no meeting of
 /// its own is refused before any meeting at another law. The text of
 /// [`kore_exec_refuses_a_unit_law_beside_a_sentence_no_check_meets_it_with`] (`c`'s law beside its

@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5121-ovlfix8-nojunk-complete-members-listed-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5120-ovlfix8-nojunk-incomplete-member-unlisted-nomodel's, its hand-written
+#   no-junk of Exp also listing g: every element of Exp is c's, done's, some inj{Int,Exp}(i), some
+#   inj{Key,Exp}(k), some p(i) or some g(x). The start is top(c()).
+#   The point. The no-junk lists every generator of Exp: each symbol of Exp carrying constructor{}() (c,
+#   done, and the members g and p), and an injection from each sort below Exp (Int, Key). Every term of
+#   Exp is then already one of its alternatives', so the sentence equates no term with another (KCore's
+#   ruling of 2026-12-04 via a8: a no-junk states no equality where its generators are complete); it is
+#   the no junk kk:t396-ctor-attribute-alone's default constructors-unless-equated states, members counted
+#   among the generators ([ruling.kore], on members). g heads the family's overload axiom and no other
+#   equation or claim: the family {g, p} is one no other sentence reaches.
+#   The default pick. The family is closed under meets, so the policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal (kk:t407-overload-uncovered#overload-equal). p is
+#   the least member, every argument of p uncovered, and c a constructor of Exp outside every family that
+#   kk:t228-ctor-distinct's scope holds: p(i) shares no element with c at every i. So r's left side
+#   top(p(X)) meets the start top(c()) at no valuation (top one way by its written sentence), r does not
+#   apply, and the start is final (kk:t06-final-configuration): the finals top(c()). The text has a model
+#   there: Int = {1}, Key = {k}, Exp the finite terms over c, done, inj{Int,Exp}(1), inj{Key,Exp}(k), p(1)
+#   and g at every argument that is no injected integer, pairwise apart, g(inj{Int,Exp}(1)) the term p(1);
+#   every written sentence holds, the no-junk among them, with t396's default no junk and
+#   kk:t710-ctor-terms-finite's default generated.
+#   The strict end. Under overload-equal-covered-only nothing is stated of p against c: the model of
+#   c5120's argument with p(1) = c and g every argument to c keeps this no-junk too (every element is c's
+#   or listed), and r applies there (the end holds fin); the model above has the end {top(c())}. So the
+#   strict end is open on kk:t407-overload-uncovered; in default mode it is the finals top(c()).
+
+[inputs]
+DEF = { "$file" = "c5121-ovlfix8-nojunk-complete-members-listed-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5121-OVLFIX8-NOJUNK-COMPLETE-MEMBERS-LISTED-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"c\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

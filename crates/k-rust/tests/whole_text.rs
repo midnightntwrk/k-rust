@@ -1391,8 +1391,10 @@ const ONTO_INJECTION: &str =
 /// c5080: T's no-junk sentence makes every element of T inj{A,T}'s, and c, written one value and
 /// carrying none of the attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads,
 /// is apart from inj{A,T}'s image by the convention's sentence ((6)): its element is the
-/// injection's and not, so the text has no model by t401's (7), in both modes, recording no
-/// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
+/// injection's and not, so the text has no model by t401's (7) and kk:t836-written-facts-no-
+/// denotation's clause (i), the membership alone, in both modes, recording no reading (t401 is
+/// settled): `nomodel {t401, t836}`, end.toml's (t836 (6i) names t401 beside t836). The cause:
+/// without the whole-text step the run gives its finals.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
     let name = "c5080-soundprobe-onto-one-inj-apart";
@@ -1509,8 +1511,9 @@ const B_DECLARED: &str = r"  symbol Lblb{}() : SortT{} []
 
 /// c5080 with a second generator b that the text writes apart from c: c is apart from b by the
 /// written sentence and from inj{A,T}'s image by t401's convention, so the text has no model by
-/// t401's (7) as before, in both modes. The contrast, differing only in the cause: without the
-/// written apartness of c and b, c's element may be b's, and nothing is decided false.
+/// t401's (7) and t836's clause (i) as before, `nomodel {t401, t836}`, in both modes. The
+/// contrast, differing only in the cause: without the written apartness of c and b, c's element
+/// may be b's, and nothing is decided false.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model() {
     let apart = format!(
@@ -1520,7 +1523,7 @@ fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_mo
         "c5080 with b written apart",
         &onto_one_injection(ONTO_B_AND_INJECTION, "", &apart),
         UndecidedForm::NoJunkInjectionApart,
-        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
     );
     let inputs = onto_one_injection(ONTO_B_AND_INJECTION, "", B_DECLARED);
     let parsed = parse_definition(&inputs.0).unwrap();
@@ -1581,15 +1584,18 @@ fn onto_one_injection_unvalued(c_attributes: &str, extra: &str) -> (String, Stri
     )
 }
 
-/// The given texts answer `nomodel` of t400 and t401 in both modes, recording no reading: the
-/// contradiction is t401's (7), and c's element, stated by no written sentence, is
-/// kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4): `one-value` and
-/// `at-least-one` share the at-least part), so it rests on no reading and the entry is named as a
-/// convention ingredient no clause of t401 admits.
+/// The given texts answer `nomodel` of t400 and t401, and of the entries `beside`, in both modes,
+/// recording no reading: the contradiction is t401's (7), and c's element, stated by no written
+/// sentence, is kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4):
+/// `one-value` and `at-least-one` share the at-least part), so it rests on no reading and the
+/// entry is named as a convention ingredient no clause of t401 admits.
 fn answers_no_model_of_count_and_injection(
     cases: &[(&str, (String, String, String))],
     form: UndecidedForm,
+    beside: &[&str],
 ) {
+    let mut entries = count_and_injection_entries();
+    entries.extend(beside.iter().map(|entry| (*entry).to_owned()));
     for (context, inputs) in cases {
         for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
             let record = record(inputs, mode);
@@ -1600,7 +1606,7 @@ fn answers_no_model_of_count_and_injection(
                 "{context} in {mode:?}: {record:?}"
             );
         }
-        answers_no_model(context, inputs, form, &count_and_injection_entries());
+        answers_no_model(context, inputs, form, &entries);
     }
 }
 
@@ -1608,8 +1614,10 @@ fn answers_no_model_of_count_and_injection(
 /// `total{}()` alone): c5080 with no written sentence stating c's element. kk:t400-ctor-functional
 /// [ruling.kore] (3)'s reader's test selects c in each (it reads neither attribute), and both of
 /// its readings give c an element; t401's convention holds c apart from inj{A,T}'s image, onto
-/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401}`, in both
-/// modes, recording nothing. The cause: without the whole-text step the run gives finals {done}.
+/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401, t836}`
+/// (t836's clause (i), the membership alone, t401 named beside it as the entry supplying the
+/// apartness, t836 (6i); the controls' end.toml), in both modes, recording nothing. The cause:
+/// without the whole-text step the run gives finals {done}.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
     answers_no_model_of_count_and_injection(
@@ -1619,6 +1627,7 @@ fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_
             ("c5103", onto_one_injection_unvalued(r"total{}()", "")),
         ],
         UndecidedForm::NoJunkInjectionApart,
+        &[T836],
     );
 }
 
@@ -1673,6 +1682,7 @@ fn an_equation_of_a_symbol_the_count_reader_values_to_an_injected_element_answer
             one_injection_text_of(EQUATED_MODULE, "", false, C_EQUALS_INJECTED),
         )],
         UndecidedForm::EquatedInjectionApart,
+        &[],
     );
 }
 
@@ -5868,6 +5878,145 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
             }
         }
     }
+}
+
+/// A list sort hooked `LIST.List` whose concatenation `liConcat`, hooked `LIST.concat`, carries
+/// `unit{}(dotLI())`, so the theory holds its unit law (kk:t100-ctor-unit [ruling.kore] (2), hooked
+/// included by KCore's Q-T3 of 2026-12-04), beside `extra`; its start
+/// `liConcat(liItem(1), dotLI())`, which the law and the hook make `liItem(1)`.
+fn hooked_unit_text(extra: &str) -> (String, String, String) {
+    (
+        format!(
+            r#"[]
+module M
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortLI{{}} [hook{{}}("LIST.List"), unit{{}}(dotLI{{}}()), element{{}}(liItem{{}}()), concat{{}}(liConcat{{}}())]
+  hooked-symbol dotLI{{}}() : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.unit")]
+  hooked-symbol liItem{{}}(SortInt{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.element")]
+  hooked-symbol liConcat{{}}(SortLI{{}}, SortLI{{}}) : SortLI{{}} [function{{}}(), total{{}}(), hook{{}}("LIST.concat"), unit{{}}(dotLI{{}}())]
+  {extra}
+endmodule []
+"#
+        ),
+        r#"liConcat{}(liItem{}(\dv{SortInt{}}("1")), dotLI{}())"#.to_owned(),
+        "M".to_owned(),
+    )
+}
+
+/// A hooked unit symbol's law is read only through the hook's computation. Beside it, a sentence
+/// the load reads as no rule and that applies the symbol or its unit may contradict the law
+/// (kk:t100-ctor-unit [ruling.kore] (4), its last point), and no check meets the two, so the text
+/// is refused with the unit-law-unread form, in both modes. Before, `kore-exec` and the direct
+/// record answered the final `liItem(1)` at each of: (4)(a)'s form under `axiom{R}` and (4)(b)'s
+/// under `axiom{R}` (kk:t833-erratum-parametric-variant's silence), (4)(b) with one inner pair
+/// exchanged (a written one way), and the unit written apart from `liItem`. A hand-written
+/// `\not` of the law at one argument is refused by the load (krust-theory-sentence-unread).
+///
+/// The contrasts run as before, giving `liItem(1)`: the text alone; (4)(a)'s exact erratum form,
+/// which reaches a hooked symbol too and is out of the theory by (4); and a one-value sentence at
+/// the concatenation. A kompiled text importing `MAP` (cases/c25-map-equal), whose `_Map_` carries
+/// `unit{}(.Map)` beside kompile's unit, assoc and comm laws and rules matching maps, finds no
+/// such sentence and gives its final by default (its strict run stops at a reading, as before).
+#[test]
+fn a_hooked_unit_law_beside_a_sentence_read_without_it_refuses() {
+    let modes = [ReadingModeArg::Default, ReadingModeArg::Strict];
+    for (context, extra) in [
+        (
+            "(a) under axiom{R}",
+            r"axiom{R} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+        ),
+        (
+            "(b) under axiom{R}",
+            r"axiom{R} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (X1:SortLI{}, Y1:SortLI{}))) []",
+        ),
+        (
+            "one pair exchanged",
+            r"axiom{} \implies{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), liConcat{}(Y0:SortLI{}, Y1:SortLI{})), liConcat{}(\and{SortLI{}} (X0:SortLI{}, Y0:SortLI{}), \and{SortLI{}} (Y1:SortLI{}, X1:SortLI{}))) []",
+        ),
+        (
+            "unit apart",
+            r"axiom{} \not{SortLI{}} (\and{SortLI{}} (dotLI{}(), liItem{}(Y:SortInt{}))) []",
+        ),
+    ] {
+        let inputs = hooked_unit_text(extra);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, "M").unwrap();
+        let sentences = read_sentences(&parsed, "M", &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        assert_eq!(
+            sentences
+                .undecided
+                .iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [UndecidedForm::UnitLawUnread],
+            "{context}: {sentences:?}"
+        );
+        for mode in modes {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::DECLARATION, "{context}, {mode:?}: {cause}");
+                    assert!(
+                        cause.contains("(unit-law-unread)")
+                            && cause.contains("liConcat with dotLI")
+                            && cause.contains("liConcat hooked"),
+                        "{context}, {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{context}, {mode:?}: {other:?}"),
+            }
+        }
+    }
+    let not_law = hooked_unit_text(
+        r"axiom{} \not{SortLI{}} (\equals{SortLI{}, SortLI{}} (liConcat{}(X:SortLI{}, dotLI{}()), X:SortLI{})) []",
+    );
+    for mode in modes {
+        match record(&not_law, mode).answer {
+            DirectAnswer::Unsupported { .. } | DirectAnswer::Refused { .. } => {}
+            other => panic!("not of the law, {mode:?}: {other:?}"),
+        }
+    }
+    for (context, extra) in [
+        ("alone", ""),
+        (
+            "exact erratum",
+            r"axiom{} \not{SortLI{}} (\and{SortLI{}} (liConcat{}(X0:SortLI{}, X1:SortLI{}), dotLI{}())) []",
+        ),
+        (
+            "one value",
+            r"axiom{R} \exists{R} (Val:SortLI{}, \equals{SortLI{}, R} (Val:SortLI{}, liConcat{}(K0:SortLI{}, K1:SortLI{}))) [functional{}()]",
+        ),
+    ] {
+        let inputs = hooked_unit_text(extra);
+        for mode in modes {
+            assert_eq!(
+                summary(&record(&inputs, mode).answer),
+                "finals (1)",
+                "{context}, {mode:?}"
+            );
+        }
+    }
+    let kompiled = case_inputs(&kore_root::kore_root().join("cases/c25-map-equal/kore-k.toml"));
+    let parsed = parse_definition(&kompiled.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &kompiled.2).unwrap();
+    assert!(
+        !read_sentences(&parsed, &kompiled.2, &loaded)
+            .undecided
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLawUnread)
+    );
+    assert_eq!(
+        summary(&record(&kompiled, ReadingModeArg::Default).answer),
+        "finals (1)"
+    );
+    // The strict run stops at a reading its run takes, as before; no declaration refusal.
+    assert_ne!(
+        summary(&record(&kompiled, ReadingModeArg::Strict).answer),
+        format!("unsupported({})", tickets::DECLARATION)
+    );
 }
 
 /// A symbol `y` of `S` with no sentence of its value, declared `anywhere{}()`, which takes it out
