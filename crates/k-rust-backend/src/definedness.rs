@@ -63,6 +63,8 @@ use crate::{
     },
 };
 
+mod claim_validation;
+
 pub(crate) fn rule_is_defined(definition: &BackendDefinition, rule: &RewriteRule) -> bool {
     if rule.computed_attributes.undefined_symbols.is_empty() {
         return true;
@@ -1004,8 +1006,17 @@ impl BackendDefinition {
                         TermKind::Application { symbol, .. } if symbol.attributes.hook.is_some()
                     )
                 });
-                if !hooked {
+                // A claim at a head no hook carries that its head's equations prove
+                // (`CeilClaimGate::Validated`) rests on those equations, axioms of the text.
+                if !hooked
+                    && !ceil
+                        .iter()
+                        .all(|rule| matches!(ceil_claim_gate(self, rule), CeilClaimGate::Validated))
+                {
                     return Some(ValueNotShown::UnhookedCeilEquation(id.clone()));
+                }
+                if !hooked {
+                    continue;
                 }
                 if ceil.iter().any(|rule| rule.attributes.simplification)
                     && self.ceil_claim_row(id).is_none()
@@ -1402,6 +1413,23 @@ impl BackendDefinition {
         scope: &crate::term::Variables,
         facts: &[Predicate],
     ) -> Option<(Vec<EquationCase>, bool)> {
+        self.equation_cases_covered(application, scope, facts)
+            .map(|(cases, cover)| (cases, cover.attribute_no_junk()))
+    }
+
+    /// [`Self::equation_cases`], with how the cases cover every instance ([`CaseCover`]). Beside
+    /// the covers that function names, the cases cover every instance where, at a variable of
+    /// the case of a library list sort, one case binds it to the empty list and one to a list of
+    /// one fresh element followed by a fresh list ([`list_narrowing`], [`list_shapes_cover`]):
+    /// every list is the empty one or an element followed by a list, which rests on the list
+    /// sort's values being the finite sequences of its elements (kk:t405-hook-attribute (D),
+    /// kk:t34-collection-values), and on no reading.
+    fn equation_cases_covered(
+        &self,
+        application: &Term,
+        scope: &crate::term::Variables,
+        facts: &[Predicate],
+    ) -> Option<(Vec<EquationCase>, CaseCover)> {
         let TermKind::Application {
             symbol, arguments, ..
         } = application.kind()
@@ -1431,6 +1459,7 @@ impl BackendDefinition {
         // binds them otherwise.
         let mut guards: Vec<Vec<Predicate>> = Vec::new();
         let mut narrowed: Vec<(Variable, crate::definition::ConstructorHead)> = Vec::new();
+        let mut listed: Vec<(Variable, ListShape)> = Vec::new();
         let mut narrowed_elsewhere = false;
         for rules in groups.values() {
             let rules: Vec<Arc<RewriteRule>> = rules
@@ -1515,6 +1544,11 @@ impl BackendDefinition {
                                 constructor_narrowing(&unified.substitution, scope)
                         {
                             narrowed.push((variable, constructor));
+                        } else if !matches
+                            && implied
+                            && let Some(shape) = list_narrowing(&unified.substitution, scope)
+                        {
+                            listed.push(shape);
                         } else if !matches {
                             narrowed_elsewhere = true;
                         }
@@ -1533,13 +1567,19 @@ impl BackendDefinition {
             higher.extend(rules);
         }
         if covered || self.guards_cover(facts, &guards) {
-            return Some((cases, false));
+            return Some((cases, CaseCover::Applies));
         }
         if narrowed_elsewhere {
             return None;
         }
+        if narrowed.is_empty() {
+            return list_shapes_cover(&listed).then_some((cases, CaseCover::ListShapes));
+        }
+        if !listed.is_empty() {
+            return None;
+        }
         let attribute_no_junk = self.constructors_cover(&narrowed)?;
-        Some((cases, attribute_no_junk))
+        Some((cases, CaseCover::Constructors { attribute_no_junk }))
     }
 
     /// Whether the `requires` of the equations whose left sides match an application outright
@@ -2028,6 +2068,101 @@ fn constructor_narrowing(
             },
         )
     })
+}
+
+/// How the cases of [`BackendDefinition::equation_cases_covered`] cover every instance.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CaseCover {
+    /// An equation applies at every instance: a catch-all one, one that matches the application
+    /// with an implied `requires`, or guards over hooked sorts whose disjunction the facts imply.
+    Applies,
+    /// One case per constructor of a variable's sort ([`BackendDefinition::constructors_cover`]),
+    /// with whether that rests on the attribute `constructor{}()` alone.
+    Constructors { attribute_no_junk: bool },
+    /// The empty list and one element followed by a list, at a variable of a library list sort
+    /// ([`list_shapes_cover`]).
+    ListShapes,
+}
+
+impl CaseCover {
+    /// Whether the cover rests on the one-step no junk `constructor{}()` states
+    /// (kk:t396-ctor-attribute-alone).
+    fn attribute_no_junk(self) -> bool {
+        matches!(
+            self,
+            Self::Constructors {
+                attribute_no_junk: true
+            }
+        )
+    }
+}
+
+/// The shape a case's unifier binds a list variable of the case to ([`list_narrowing`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ListShape {
+    /// The empty list.
+    Empty,
+    /// One element followed by a list, both fresh variables.
+    Item,
+}
+
+/// The one binding a case's unifier `substitution` makes of a variable of the case (`scope`),
+/// where it binds exactly one, the variable is of a sort hooked `LIST.List`, and it is bound to
+/// the empty list or to a list of one head element followed by a rest, the head and the rest
+/// distinct element variables, none of the case's and none bound by the unifier: the variable
+/// and the shape. `None` otherwise ([`list_shapes_cover`]).
+fn list_narrowing(
+    substitution: &crate::substitution::Substitution,
+    scope: &crate::term::Variables,
+) -> Option<(Variable, ListShape)> {
+    let mut bound = substitution
+        .iter()
+        .filter(|(variable, _)| scope.contains(variable));
+    let (Some((variable, value)), None) = (bound.next(), bound.next()) else {
+        return None;
+    };
+    let TermKind::List {
+        definition: list,
+        heads,
+        rest,
+    } = value.kind()
+    else {
+        return None;
+    };
+    if variable.kind != VariableKind::Element
+        || !matches!(variable.sort.node(), SortNode::Application { name, .. } if *name == list.list_sort)
+    {
+        return None;
+    }
+    let fresh = |term: &Term| {
+        matches!(term.kind(), TermKind::Variable(fresh)
+            if fresh.kind == VariableKind::Element
+                && !scope.contains(fresh)
+                && !substitution.contains_key(fresh))
+    };
+    match (heads.len(), heads.first(), rest) {
+        (0, _, None) => Some((variable.clone(), ListShape::Empty)),
+        (1, Some(head), Some((rest, tails)))
+            if tails.is_empty() && fresh(head) && fresh(rest) && head != rest =>
+        {
+            Some((variable.clone(), ListShape::Item))
+        }
+        _ => None,
+    }
+}
+
+/// Whether the list narrowings `listed` ([`list_narrowing`]) bind one variable to the empty list
+/// and to one element followed by a list. They then cover every instance: the values of a
+/// library list sort are the finite sequences of its elements (kk:t405-hook-attribute (D),
+/// kk:t34-collection-values), and every finite sequence is empty or an element followed by a
+/// finite sequence, its first element and the rest. That rests on no reading.
+fn list_shapes_cover(listed: &[(Variable, ListShape)]) -> bool {
+    let Some((variable, _)) = listed.first() else {
+        return false;
+    };
+    listed.iter().all(|(other, _)| other == variable)
+        && listed.iter().any(|(_, shape)| *shape == ListShape::Empty)
+        && listed.iter().any(|(_, shape)| *shape == ListShape::Item)
 }
 
 /// `term[from := to]` at every occurrence of `from` reached through application arguments.
@@ -4257,9 +4392,14 @@ pub(crate) enum CeilClaimGate {
     /// A claim at a hooked head that this row of `builtin::HOST_HOOK_DOMAINS` decides true
     /// ([`ceil_equation_row`]): applying it gives the row's condition, and rests on the row.
     DecidedBy(&'static crate::builtin::HookDomainRow),
+    /// A claim at a head no hook carries, `\ceil(f(X1, ..., Xn)) = \top`, that the head's own
+    /// equations prove (`claim_validation::validated`): applying it rests on those equations,
+    /// axioms of the text, and on no reading.
+    Validated,
     /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
-    /// carries every claim ([`ceil_claim_gate`]). No sentence of the theory, so it is not
-    /// applied, and the definedness stays what the axioms and the rows state.
+    /// carries one its equations are not shown to prove ([`ceil_claim_gate`]). No sentence of
+    /// the theory, so it is not applied, and the definedness stays what the axioms and the rows
+    /// state.
     Withheld,
 }
 
@@ -4281,20 +4421,23 @@ impl CeilClaimGate {
 /// is its concatenation symbol where it has a rest or several items, its element symbol at one
 /// item, its unit at none.
 ///
-/// A claim at a head no hook carries passes only where an existing decider proves it (ruling a8
-/// Q49, Q-M1), and none does: no row speaks of such a head, and the simplification deciders
-/// ([`BackendDefinition::simplification_proved`]) read term and predicate simplifications, not
-/// ceil equations. The claim states which arguments the head's equations give a value at, a
-/// lemma about their models: `\ceil(len(X)) = \top` for a recursive `len` holds only where its
-/// equations cover every integer and its recursion ends, which needs an induction no decider
-/// makes (the walk's unfolding stops at a recursive head, [`unfolding_loop`]). So every such
-/// claim is withheld, and the sites read the head's equations and axioms as without it.
+/// A claim at a head no hook carries passes only where a validator proves it (ruling a8 Q49,
+/// Q-M1, Q-M3): no row speaks of such a head. The claim states which arguments the head's
+/// equations give a value at, a lemma about their models: `\ceil(len(L)) = \top` for a `len`
+/// recursive over a list holds because its equations cover every list and its recursion ends,
+/// an induction over the list's length. `claim_validation::validated` makes that proof, from
+/// the head's equations alone and with no claim, this one included; where it does not, the claim
+/// is withheld, and the sites read the head's equations and axioms as without it.
 pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule) -> CeilClaimGate {
     if !rule.attributes.simplification {
         return CeilClaimGate::Axiom;
     }
     if !written_head_hooked(definition, &rule.lhs) {
-        return CeilClaimGate::Withheld;
+        return if claim_validation::validated(definition, rule) {
+            CeilClaimGate::Validated
+        } else {
+            CeilClaimGate::Withheld
+        };
     }
     if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
         return CeilClaimGate::OpenPointReading;

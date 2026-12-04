@@ -16470,17 +16470,20 @@ endmodule
 }
 
 /// A ceil claim the definition writes of its own function, at a head no hook carries, is no
-/// sentence of its theory (kk:t217-simp-ens), and it passes only where an existing decider proves
-/// it (ruling a8 Q49, Q-M1). None proves `#Ceil(len(_)) => #Top` for a recursive `len`: it holds
-/// only because `len`'s equations cover every integer and its recursion ends after `|X|` steps,
-/// an induction no decider makes. So the gate withholds it, and a strict proof of
-/// `go(Y) => done(len(Y))` reads `\ceil(len(Y))` as without it: not decided at a symbolic `Y`,
-/// the step's undefined part is not shown empty, and the proof stops at
-/// `rule-blocks-with-undefined-result`, with the claim and without it alike. The cause contrast is
-/// the recursion: a `sign` whose equations' guards partition the integers and name no function
-/// is proven with no reading taken, by the equations' cover, with the same claim beside it and
-/// without it alike (the claim only restates the cover). (This pin once read the claim unvalidated, and before that used a ceil claim
-/// of `^Int`: see
+/// sentence of its theory (kk:t217-simp-ens), and it passes only where a validator proves it
+/// (ruling a8 Q49, Q-M1, Q-M3). `#Ceil(len(_)) => #Top` for an integer-recursive `len` holds
+/// because `len`'s equations cover every integer and its recursion ends after `|X|` steps, an
+/// induction over an integer measure the validator does not make. So the gate withholds it, and
+/// a strict proof of `go(Y) => done(len(Y))` reads `\ceil(len(Y))` as without it: not decided at
+/// a symbolic `Y`, the step's undefined part is not shown empty, and the proof stops at
+/// `rule-blocks-with-undefined-result`, with the claim and without it alike. Two cause
+/// contrasts: a `sign` whose equations' guards partition the integers and name no function is
+/// proven with no reading taken, by the equations' cover, with the same claim beside it and
+/// without it alike (the claim only restates the cover); and a `len` recursive over a list, the
+/// claim validated by its equations (the cover `.List` / `ListItem(_) L`, the induction over the
+/// list's length, kk:t405-hook-attribute (D)), is proven with the claim and no reading, and
+/// stops without it (`kprove_proves_a_list_length_by_its_validated_ceil_claim_under_strict_readings`).
+/// (This pin once read the claim unvalidated, and before that used a ceil claim of `^Int`: see
 /// `kprove_proves_a_power_at_a_nonnegative_exponent_beside_a_withheld_ceil_claim_strictly`.)
 #[test]
 fn kprove_withholds_a_definitions_unproved_ceil_claim_of_its_recursive_function_under_strict_readings()
@@ -16540,6 +16543,76 @@ endmodule
             "{claim}: {output}"
         );
         assert!(readings.is_empty(), "{claim}: {readings:?}");
+    }
+}
+
+/// `#Ceil(len(_)) => #Top` for a `len` recursive over a list is a claim (kk:t217-simp-ens) its
+/// equations prove: they cover every list (`.List`, `ListItem(_) L`: a list is a finite sequence,
+/// kk:t405-hook-attribute (D)), and the recursive call is at the shorter rest. So the gate
+/// passes it, with no reading, and a strict proof of `go(Y) => done(len(Y))` is proven with no
+/// reading taken. The cause contrast is the claim: without it the walk's split cannot end the
+/// recursion, `\ceil(len(Y))` is not decided, and the proof stops at
+/// `rule-blocks-with-undefined-result`. A claim of a `len` whose recursion does not shrink the
+/// list (`len(ListItem(_) L) => 1 +Int len(ListItem(0) L)`) is withheld, and stops alike; so is
+/// the claim of a `len` with no equation at a nonempty list (no cover).
+#[test]
+fn kprove_proves_a_list_length_by_its_validated_ceil_claim_under_strict_readings() {
+    let source = |recursive: &str, claim: &str| {
+        format!(
+            r#"
+module LEN
+  imports INT
+  imports BOOL
+  imports LIST
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= go(List) | done(Int)
+  syntax Int ::= len(List) [function]
+  rule len(.List) => 0
+  {recursive}
+  rule <k> go(Y) => done(len(Y)) </k>
+  {claim}
+endmodule
+module LEN-SPEC
+  imports LEN
+  claim [defined]: <k> go(Y) => done(len(Y)) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
+endmodule
+"#
+        )
+    };
+    let shrinking = "rule len(ListItem(_) L) => 1 +Int len(L)";
+    let claim = "rule #Ceil(len(_:List)) => #Top [simplification]";
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        &source(shrinking, claim),
+        "LEN",
+        "LEN-SPEC",
+        &["--strict-readings"],
+    );
+    assert_eq!(
+        claim_verdict(&verdicts, "defined", &output),
+        "proven",
+        "{output}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
+    for (recursive, claim) in [
+        (shrinking, ""),
+        (
+            "rule len(ListItem(_) L) => 1 +Int len(ListItem(0) L)",
+            claim,
+        ),
+        // No equation covers a nonempty list: withheld, by the cover.
+        ("", claim),
+    ] {
+        let (verdicts, output) = claim_verdicts_with(
+            &source(recursive, claim),
+            "LEN",
+            "LEN-SPEC",
+            &["--strict-readings"],
+        );
+        assert_undecided(&verdicts, "defined", &output);
+        assert!(
+            output.contains("open(rule-blocks-with-undefined-result)"),
+            "{recursive} {claim}: {output}"
+        );
     }
 }
 
