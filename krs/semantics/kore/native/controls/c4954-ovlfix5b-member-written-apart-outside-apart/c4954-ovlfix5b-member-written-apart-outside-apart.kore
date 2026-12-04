@@ -1,0 +1,31 @@
+[]
+module C4954-OVLFIX5B-MEMBER-WRITTEN-APART-OUTSIDE-APART
+  // c4953's text: a two-member family g(Exp), p(Int), Int below Exp, meet-closed; Key below Exp is no member's argument sort
+  sort SortInt{} []
+  sort SortKey{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  axiom{} \not{SortExp{}}(\and{SortExp{}}(c{}(), done{}())) [constructor{}()]
+  // the one addition to c4953: g written apart from done, an apart sentence naming a member
+  axiom{} \not{SortExp{}}(\and{SortExp{}}(g{}(X0:SortExp{}), done{}())) []
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the pattern g(X:Exp), the general member; the start top(c()), c a constructor outside every family
+  axiom{} \rewrites{SortTop{}}(top{}(g{}(X:SortExp{})), fin{}()) []
+endmodule []
