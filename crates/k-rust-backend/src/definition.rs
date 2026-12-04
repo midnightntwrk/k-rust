@@ -5769,12 +5769,21 @@ impl BackendDefinition {
                         rule.computed_attributes.left_side_key =
                             crate::matching::LeftSideKey::of(&result, &rule.lhs);
                     }
+                    // A symbol whose one value rests on `functional{}()` alone claims it in the
+                    // reading `functional-axiom` of kk:t397-functional-attribute-alone: the claim
+                    // is checked, and the check asks the reading where it uses the one value
+                    // (`simplify::is_total_application`), so a strict run stops there rather
+                    // than give the application's `\bottom` as if no claim were made.
                     result.declares_claims |=
                         matches!(kind, RuleKind::Function | RuleKind::Simplification)
                             && matches!(
                                 rule.lhs.kind(),
                                 TermKind::Application { symbol, .. }
                                     if symbol.attributes.is_total_function()
+                                        || (symbol.attributes.is_computed()
+                                            && symbol
+                                                .attributes
+                                                .one_value_rests_on_functional_axiom())
                             );
                     let theory = match kind {
                         RuleKind::Function => &mut result.function_theory,
