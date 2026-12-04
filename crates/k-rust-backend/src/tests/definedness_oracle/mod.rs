@@ -802,7 +802,7 @@ fn the_axiom_harness_judges_totality_with_the_oracles_evaluator() {
 /// as the left value, against `wrap(V)`.
 #[test]
 fn a_valuation_under_which_a_map_pattern_repeats_a_key_is_no_instance() {
-    use language::{app, int, var};
+    use language::{app, int, map_item, var};
     on_large_stack(|| {
         let definition = Definition::new(&["A"])
             .with_collections()
@@ -812,10 +812,7 @@ fn a_valuation_under_which_a_map_pattern_repeats_a_key_is_no_instance() {
                     "get",
                     vec![app(
                         "mapConcat",
-                        vec![
-                            app("mapItem", vec![int(1), var("VarV", "Mv")]),
-                            var("VarM", "Map"),
-                        ],
+                        vec![map_item(int(1), var("VarV", "Mv")), var("VarM", "Map")],
                     )],
                 ),
                 app("wrap", vec![var("VarV", "Mv")]),
