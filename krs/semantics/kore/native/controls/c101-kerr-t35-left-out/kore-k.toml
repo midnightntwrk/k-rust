@@ -20,7 +20,11 @@
 #   The erratum. The axiom has kk:t35-set-concat-overlap [ruling.kore] (4)'s form: axiom{R}, unconditional,
 #   \equals{C, R}(f(K:C, K:C), K:C) with f declared with hook{}("SET.concat") at (C, C) : C, C passing
 #   (2)'s test and no cell collection's sort. Its attribute idem{}() is not part of the match. It is left
-#   out by t35's id. Read, it would leave the text with no model ((3)).
+#   out by t35's id. Read, it would leave the text with no model ((3)). The conditional law
+#   \ceil(cat(K, K)) -> cat(K, K) = K that the convention keyed on cat's idem{}() adds stays in the theory
+#   (kk:t406-ctor-algebraic-attribute [ruling.kore] (5): where the written axiom is an erratum out of the
+#   theory, the convention's sentence stays); at C's sets cat(K, K) has a value only at the empty set,
+#   where it is K, so it takes no model away, and the value below never concatenates a set with itself.
 #   The value. a and b are one element each and apart, so el(a) and el(b) are sets with no item in common,
 #   and cat(el(a), el(b)) is the set {a, b}, one element (kk:t35-set-concat-overlap [ruling]; t34). r of it
 #   is one element. With no rewrite axiom it is final (kk:t06-final-configuration). Written in
