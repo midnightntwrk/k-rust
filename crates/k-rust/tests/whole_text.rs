@@ -1750,6 +1750,53 @@ endmodule []
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
+/// NJONE-5 probe 7 (KCore, 2026-12-05): an infinite no-junk sort D = z() | s(D), z and s free
+/// constructors, beside f : D -> P empty at both (f(z()) = \bottom, f(s(X)) = \bottom), h at D a
+/// one-value symbol that is no generator, go one value, and go => f(h()). Every element of D is
+/// z's or some s(d)'s, so f(h()) is empty, the step's target is nothing, and go, which has one
+/// element, steps to none: no model, and only through the no-junk sentence. A final is a wrong
+/// value. Pinned as KCore's ruling states the end; the fix belongs to another lane.
+fn infinite_no_junk_probe() -> (String, String, String) {
+    let module = "NJONE-FIVE-INFINITE";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lblz{{}}(), \exists{{SortD{{}}}} (X:SortD{{}}, Lbls{{}}(X:SortD{{}})), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblz{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbls{{}}(X:SortD{{}})), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// NJONE-5 probe 7: at d5da461e65 merged with main 6f02ce6066 the default run answers the final
+/// f(h()) /\ not(go) recording t03's applied-blocks and t400's one-value, a wrong value; the strict
+/// run stops open at t03's rule-blocks-with-undefined-result. The default must not answer a final.
+#[test]
+#[ignore = "wrong value: the default answers the final f(h()) where the no-junk sentence of an \
+            infinite sort leaves no model (NJONE-5 probe 7, KCore 2026-12-05; fix in another lane)"]
+fn an_infinite_no_junk_sort_beside_a_rewrite_to_an_empty_application_answers_no_final() {
+    let inputs = infinite_no_junk_probe();
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&inputs, mode).answer;
+        assert!(
+            !matches!(answer, DirectAnswer::Finals(_)),
+            "{mode:?}: {answer:?}"
+        );
+    }
+}
+
 /// NJONE-4 (KCore, t493): where the bounding generator declares `injective{}()` within
 /// kk:t493-injective-attribute-alone's scope ((9): no `function{}()`), that entry's
 /// `unique-output` states its one value too, so a strict run's open set names
