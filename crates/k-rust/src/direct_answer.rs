@@ -329,8 +329,8 @@ pub mod tickets {
     /// than `T`, where some function on the chain has a value at every argument
     /// (`crate::whole_text`, the `equation-value-cycle` form, lanes TARGETCYC and TARGETCYC-2):
     /// under kk:t710-ctor-terms-finite's default `generated` no element is a proper subterm of
-    /// itself and no descent of proper subterms is endless, so the text has no model, which
-    /// krust does not decide; no answer that presumes a model is reported beside it, in either
+    /// itself and no descent of proper subterms is endless, so the text has no model wherever the
+    /// equations apply again at `V` (always at `V = T`), which krust does not decide; no answer that presumes a model is reported beside it, in either
     /// mode (k-rust-a8's ruling of 2026-12-05 and its correction (3)). Of the class
     /// [`UNDECIDED`], named on its own so the deciding step (a `nomodel` from the constructors'
     /// apartness and injectivity) is counted apart. Spelling confirmed by k-rust-a8 (2026-12-05).

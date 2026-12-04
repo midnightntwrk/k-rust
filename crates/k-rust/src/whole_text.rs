@@ -118,9 +118,9 @@
 //! `f(T) = C[f(V)]` for a non-empty constructor context `C` and arguments `V` not structurally
 //! smaller than `T`, where some function on the chain has a value at every argument
 //! ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC and TARGETCYC-2): under
-//! kk:t710-ctor-terms-finite's default `generated` those values would be terms each a proper
-//! subterm of the one before without end (at `V = T`, its own), and the text has no model, which
-//! a run that never applies `f` does not see.
+//! kk:t710-ctor-terms-finite's default `generated`, wherever the equations apply again, those
+//! values would be terms each a proper subterm of the one before without end (at `V = T`, its
+//! own), and the text may have no model, which a run that never applies `f` does not see.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
