@@ -41,7 +41,15 @@
 #   injective-unreached-nomodel, this text at another start). So the run ends at no model before any
 #   step: nomodel(kk:t836-written-facts-no-denotation). (Re-ended from nomodel(kk:t399-inj-coherence-
 #   convention, kk:t405-hook-attribute) at WHOLEINJ-BC, when kore.k first answered t836's id here: the
-#   whole-text probe, kore.k section 5, rule [wholeinj-ovl-probe], form C, at (0, 1) and (1, 0).)
+#   whole-text probe, kore.k section 5, rule [wholeinj-ovl-probe], form C.)
+#   The witness valuation. Clause (g)'s witness above is the pair of valuations (K0, K1) = (1, 2) and
+#   (K0, K1) = (2, 1) of :19: plusInt's value 3 at both, so the one element inj(3) in plusExp(inj(1),
+#   inj(2)) and in plusExp(inj(2), inj(1)), whose arguments are apart at the first place (and the second)
+#   by t399's one-to-one inj over 1 and 2, apart by t405. Both lie among the probe's valuations: the text
+#   writes no integer literal (:1-22), so each of K0 and K1 ranges over the literals 0, 1 and 2, the nine
+#   pairs of them. The same chain holds at every other pair of those valuations with one sum and apart
+#   arguments, (0, 1) and (1, 0) at inj(1), and (0, 2), (1, 1) and (2, 0) at inj(2); any one is a
+#   witness of clause (g), and the end rests on none in particular.
 #   No open point bears.
 #   - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Its readings are of the K
 #     source's convention for an overload: overload-equal, that the constructor sentences hold at the

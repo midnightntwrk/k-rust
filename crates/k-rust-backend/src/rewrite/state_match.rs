@@ -24,7 +24,8 @@
 //! reached it is handled by [`StateMatcher::absorbed`]).
 //!
 //! The verdict of a state ([`Verdict`]) is decided as a final configuration's would be: a state
-//! *reaches* when it is decided (no constraint, no variable), shown to exist
+//! *reaches* when it is decided (no variable, and no constraint but the opaque definedness of
+//! its own term, `decided_state`), shown to exist
 //! ([`BackendDefinition::ground_defined_in_scope`]: it denotes exactly one value; it runs in
 //! `Proof` evaluation mode whatever the run's evaluation mode, so it reads no value the
 //! definition leaves to the implementation, and in the run's reading mode, as below) and
@@ -176,7 +177,8 @@ pub struct StateMatchOptions {
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum UndecidedMatchReason {
     /// The state has a constraint or a variable after its normalization: it may stand for
-    /// several configurations, some of which may match.
+    /// several configurations, some of which may match. A constraint stating only its own
+    /// term's definedness is not one (`decided_state`): the state's existence is asked instead.
     UndecidedState,
     /// The pattern matches, but the state's term is not shown to exist
     /// ([`BackendDefinition::ground_defined`]): it holds an application of a partial function
@@ -607,8 +609,7 @@ impl<'a> StateMatcher<'a> {
 
     /// The verdict on `pattern` (module documentation).
     fn verdict(&self, definition: &BackendDefinition, pattern: &Pattern) -> Verdict {
-        let attributes = pattern.term.attributes();
-        if !pattern.constraints.is_empty() || !attributes.variables.is_empty() {
+        if !decided_state(pattern) {
             return Verdict::Undecided(UndecidedMatchReason::UndecidedState);
         }
         let ways = self.reader.ways(definition, &self.target, pattern, &[]);
@@ -627,6 +628,20 @@ impl<'a> StateMatcher<'a> {
             Some(Incomplete::Bounded) => Verdict::Undecided(UndecidedMatchReason::PlacementBound),
         }
     }
+}
+
+/// Whether `pattern` stands for one configuration at most, so a match decides it: its term has
+/// no variable and each constraint states only the term's own definedness
+/// ([`crate::simplify::states_the_terms_own_definedness`]: the opaque `\ceil` of a collection a
+/// strict run leaves undecided, kept explicit, a8 Q-C3). Such a constraint restricts where the
+/// state exists, not which configuration it is: existence is asked of the term itself
+/// (`ground_defined_in_scope`), so the state is `not-ceil-free` where it is undecided, as
+/// without the conjunct, and a pattern that does not match the term is refuted in every reading.
+fn decided_state(pattern: &Pattern) -> bool {
+    pattern.term.attributes().variables.is_empty()
+        && pattern.constraints.iter().all(|constraint| {
+            crate::simplify::states_the_terms_own_definedness(constraint, &pattern.term)
+        })
 }
 
 /// `verdict` on a state whose path owes `owed` (module documentation, on counted states): a
@@ -722,8 +737,11 @@ impl<'a> StateReader<'a> {
         }
     }
 
-    /// The ways `target` matches the decided state `pattern` (no constraint, no variable), keyed
-    /// by the values of `carried` (module documentation). In execution mode, and, when proof
+    /// The ways `target` matches the decided state `pattern` (no variable, no constraint but its
+    /// term's own definedness: `decided_state`), keyed by the values of `carried` (module
+    /// documentation). The term is matched alone: a constraint stating its definedness is the
+    /// state's existence, which the caller asks of the term (`ground_defined_in_scope`), not a
+    /// condition of the match. In execution mode, and, when proof
     /// agreement is required, in proof mode too, which is asked only when it can change the
     /// answer: the first mode decided some way or decided that there is none. The two answers
     /// are then combined by [`StateWays::agreeing`]. With nothing carried the matcher stops at
@@ -736,6 +754,16 @@ impl<'a> StateReader<'a> {
         pattern: &Pattern,
         carried: &[Variable],
     ) -> StateWays {
+        let bare;
+        let pattern = if pattern.constraints.is_empty() {
+            pattern
+        } else {
+            bare = Pattern {
+                term: pattern.term.clone(),
+                constraints: Vec::new(),
+            };
+            &bare
+        };
         let execution = self.ways_in(
             definition,
             target,
@@ -909,19 +937,28 @@ mod tests {
         assert!(!clean(&path("unconstrained")));
     }
 
-    /// A map of an unhooked `SortId`, whose literals are hookless (`crate::hookless`), in a
-    /// constructor cell.
+    /// A map whose keys are literals of an unhooked `SortId`, which are hookless
+    /// (`crate::hookless`), in a constructor cell. The map is the library's Map, its element at
+    /// `(KItem, KItem)` (kk:t405-hook-attribute [ruling.kore] (2)), whose binding and
+    /// concatenation K's text states (kk:t36-map-concat): keys and values are injected into
+    /// `KItem`, so the map's existence is its keys' apartness alone, which the test is about.
     fn hookless_map_definition() -> BackendDefinition {
         let syntax = k_rust_kore::kore::parser::parse_definition(
             r#"[]
             module MAIN
+                sort SortKItem{} []
                 sort SortId{} [hasDomainValues{}()]
                 sort SortV{} []
                 sort SortCfg{} []
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortId{}, SortKItem{}}(X:SortId{})))
+                    [subsort{SortId{}, SortKItem{}}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortV{}, SortKItem{}}(X:SortV{})))
+                    [subsort{SortV{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortId{}, SortV{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
                 symbol v{}() : SortV{} [constructor{}(), functional{}()]
                 symbol cfg{}(SortMap{}) : SortCfg{} [constructor{}(), functional{}()]
@@ -956,11 +993,14 @@ mod tests {
         use crate::open_point::{DISTINCT_ELEMENTS, ReadingScope};
 
         let definition = hookless_map_definition();
-        let key = |name: &str| format!(r#"\dv{{SortId{{}}}}("{name}")"#);
+        let key = |name: &str| {
+            format!(r#"inj{{SortId{{}}, SortKItem{{}}}}(\dv{{SortId{{}}}}("{name}"))"#)
+        };
+        let value = "inj{SortV{}, SortKItem{}}(v{}())";
         let state = decided(
             &definition,
             &format!(
-                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, v{{}}()), mapItem{{}}({}, v{{}}())))",
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, {value}), mapItem{{}}({}, {value})))",
                 key("x"),
                 key("y")
             ),
@@ -968,7 +1008,7 @@ mod tests {
         let target = decided(
             &definition,
             &format!(
-                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, V:SortV{{}}), R:SortMap{{}}))",
+                "cfg{{}}(mapConcat{{}}(mapItem{{}}({}, inj{{SortV{{}}, SortKItem{{}}}}(V:SortV{{}})), R:SortMap{{}}))",
                 key("x")
             ),
         );

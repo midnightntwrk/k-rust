@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4931-wholeinjae-rhs-noconf-binder-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4931-wholeinjae-rhs-noconf-binder-nomodel.kore):
+#   c4930-wholeinjae-rhs-noconf-covered-value's, with one sentence more, :22,
+#   \exists Y:SortT. z \in Q(inj(v), Y): z is in some Q-term at a covered tuple. It reaches Q's covered
+#   terms through a binder, so the shared condition of rule [wholeinj-ovl-rhs-noconf] (wieRhsAlone: E is
+#   Q's only sentence but its one-value sentences) fails, and the overload axiom :20 stays case (iv)'s.
+#   The end. In any model, :22 gives an element y of SortT with z's element (one element, :13) in
+#   Q(inj(v), y); :20 at K0 = v, K1 = y makes Q(inj(v), y) the set L(v, y), so z's element is in L(v, y);
+#   :18 states that L(v, y) and z share no element. Every one of these is written and holds at every
+#   valuation whatever any reading states (t197 [ruling] (4) for :20), so no interpretation satisfies
+#   them: the text has no model, by written sentences alone (kk:t836-written-facts-no-denotation, clause
+#   (f): written sentences making two sets one, a written sentence making them share no element, and a
+#   written one-value sentence giving one of them an element). The end is nomodel under every reading.
+#   What kore.k reaches: the whole-text check keeps :20 open (KK-WHOLETEXT-INJ-EQ-UNDECIDED), never a
+#   value; it does not read :22's \in under a binder, so it does not find the no model.
+#   The mutant that drops the shared condition (wholeinj-ae-alone-dropped) marks :20 consistent, and the
+#   run answers the value {z}, as at c4930: a value against this nomodel end.
+
+[inputs]
+DEF = { "$file" = "c4931-wholeinjae-rhs-noconf-binder-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4931-WHOLEINJAE-RHS-NOCONF-BINDER-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
