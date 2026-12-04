@@ -1283,29 +1283,36 @@ fn a_bare_left_side_answers_the_finals_of_its_conjunction_with_top() {
 }
 
 // A plain constant, whose definedness no sentence states: it may denote no element, one or
-// several.
+// several. `SortS`'s constructor `Lbls`, which no sentence applies, keeps it infinite under
+// kk:t396-ctor-attribute-alone's default no junk (no no-junk sentence is written): without it
+// the default confines `SortS` to `Lblb`'s elements, and `Lbla`, no generator, which the start
+// applies, refuses first (AUDIT396-5), which is incidental to the pins reading this text.
 const PLAIN_START: &str = r"
 []
 module M
   sort SortS{} []
   symbol Lbla{}() : SortS{} []
   symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
 endmodule []
 ";
 
+// [`PLAIN_START`] with the rule `a => b` (and `Lbls`, for the same reason).
 const PLAIN_START_STEPS: &str = r"
 []
 module M
   sort SortS{} []
   symbol Lbla{}() : SortS{} []
   symbol Lblb{}() : SortS{} [constructor{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) []
 endmodule []
 ";
 
 // A plain constant of `SortB` and a rule that matches an injection along no stated subsort, which
 // the load does not take: whether `Lblb{}()` is in the image of `inj{SortA{}, SortB{}}` no sentence
-// states (kk:t413-inj-no-subsort-pair [ruling] (2), (3)).
+// states (kk:t413-inj-no-subsort-pair [ruling] (2), (3)). `Lbls` keeps `SortB` infinite under
+// kk:t396-ctor-attribute-alone's default no junk, as in [`PLAIN_START`] (AUDIT396-5).
 const PLAIN_START_UNTAKEN_RULE: &str = r"
 []
 module M
@@ -1314,6 +1321,7 @@ module M
   symbol inj{From, To}(From) : To [sortInjection{}()]
   symbol Lblb{}() : SortB{} []
   symbol Lblc{}() : SortB{} [constructor{}()]
+  symbol Lbls{}(SortB{}) : SortB{} [constructor{}()]
   axiom{} \rewrites{SortB{}}(inj{SortA{}, SortB{}}(X:SortA{}), Lblc{}()) []
 endmodule []
 ";
@@ -5037,6 +5045,13 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
 /// declared `anywhere{}(), functional{}()` instead of `constructor{}(), functional{}()`: the
 /// family is still ruled (no `function{}()` production), each application still one element,
 /// and the arguments above do not read `constructor{}()` of a member.
+///
+/// Exp's constructor `succ : Exp -> Exp`, which no sentence applies, keeps Exp infinite under
+/// kk:t396-ctor-attribute-alone's default no junk (Exp has no written no-junk sentence, and the
+/// members, declared without `constructor{}()`, are no generators of it): without it the default
+/// confines Exp to the elements of c, done, inj(one) and inj(key), and each member, no
+/// generator, refuses there first (AUDIT396-5), which is incidental to these pins. The controls'
+/// members, declared `constructor{}()`, are generators, so the controls' Exp is infinite as is.
 fn g_p_overload_text(extra_symbols: &str, equations: &[(&str, &str, &str)]) -> String {
     let equations = equations
         .iter()
@@ -5057,6 +5072,7 @@ module M
   symbol key{{}}() : SortKey{{}} [constructor{{}}(), functional{{}}()]
   symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
   symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol succ{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}()]
 {extra_symbols}  symbol g{{}}(SortExp{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}()]
   symbol p{{}}(SortInt{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}()]
   axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(F:SortInt{{}}))) [subsort{{SortInt{{}}, SortExp{{}}}}()]
@@ -5333,7 +5349,11 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
     let applied_twice = format!(
         "{exp}  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortK{{}}, R}}(X0:SortK{{}}, dotk{{}}()), \\top{{R}}())), \\equals{{SortExp{{}}, R}}(projectExp{{}}(X0:SortK{{}}), \\and{{SortExp{{}}}}(c{{}}(), \\top{{SortExp{{}}}}()))) []\n"
     );
-    let a8_sum = r"  symbol plus{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]
+    // `succInt`, which no sentence applies, keeps Int infinite under kk:t396-ctor-attribute-alone's
+    // default no junk, as the case's `1 + 2` and `2 + 1` ask: without it the default confines Int
+    // to one's element, and plus, no generator, refuses there first (AUDIT396-5).
+    let a8_sum = r"  symbol succInt{}(SortInt{}) : SortInt{} [constructor{}(), functional{}()]
+  symbol plus{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]
   symbol f{}(SortInt{}) : SortExp{} [function{}()]
   axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, plus{}(X:SortInt{}, Y:SortInt{})), \top{R}())), \equals{SortExp{}, R}(f{}(X0:SortInt{}), \and{SortExp{}}(p{}(X:SortInt{}), \top{SortExp{}}()))) []
 ";
@@ -5443,7 +5463,8 @@ fn a_premise_membership_is_claimed_where_its_variable_is() {
 /// the sort, the members among them, every injection into it from a declared subsort, and the
 /// sort's domain values where it is hooked. Such a sentence states that every element of the
 /// sort is a generator's, which every term of the sort already is, so it equates nothing.
-/// [`g_p_overload_text`]'s `SortExp` has the constructors `c`, `done`, the members `g`, `p`
+/// [`g_p_overload_text`]'s `SortExp` has the constructors `c`, `done`, `succ` (listed in both
+/// cases since AUDIT396-5 added it), the members `g`, `p`
 /// (each one value at every argument by its functional sentence) and the injections from
 /// `SortInt` and `SortKey`. A hand-written no-junk of `SortExp` leaving out the general member
 /// `g` states that each `g(t)` is one of the listed generators' terms, an equation of a member's
@@ -5462,6 +5483,7 @@ fn an_incomplete_no_junk_keeps_no_overload_family_clean() {
         let mut alternatives = vec![
             "c{}()".to_owned(),
             "done{}()".to_owned(),
+            r"\exists{SortExp{}}(X0:SortExp{}, succ{}(X0:SortExp{}))".to_owned(),
             r"\exists{SortExp{}}(X0:SortInt{}, inj{SortInt{}, SortExp{}}(X0:SortInt{}))".to_owned(),
             r"\exists{SortExp{}}(X0:SortKey{}, inj{SortKey{}, SortExp{}}(X0:SortKey{}))".to_owned(),
         ];
@@ -6134,7 +6156,8 @@ endmodule []
 /// asks, though its cause names the end count's points and not the withheld application.
 #[test]
 fn lawprobe7_c1345_total_declared_withholds_in_both_modes() {
-    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");    match &default.answer {
+    let (strict, default) = strict_and_default(C1345_TOTAL_TEXT, "C1345-TOTAL", "Lblgo{}()");
+    match &default.answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(*ticket, tickets::HOOK, "default: {cause}");
             assert!(
@@ -6366,12 +6389,16 @@ endmodule []
 /// `\equals(g1(), d())`, all in kompile's equation form. `APART` is where a written sentence may
 /// state `g1` and `g2` apart. `h()` has a value (`total{}()`, its one-value sentence), so the
 /// equation states `g1() = d() = g2()`; the text has a model only where `g1` and `g2` may be one
-/// element.
+/// element. The constructor `s : S -> S`, which no sentence applies, keeps `S` infinite under
+/// kk:t396-ctor-attribute-alone's default no junk (no no-junk sentence is written): without it
+/// the default confines `S` to the elements of `g1` and `g2`, and `h`, no generator, which the
+/// start applies, refuses first in both modes (AUDIT396-5), which is incidental to these pins.
 const ENSURES_AGAINST_CONSTRUCTORS: &str = r"[]
 module M
   sort SortS{} []
   symbol Lblg1{}() : SortS{} [constructor{}(), functional{}()]
   symbol Lblg2{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
   symbol Lbld{}() : SortS{} [function{}(), functional{}()]
   symbol Lblh{}() : SortS{} [function{}(), functional{}(), total{}()]
   axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg1{}())) [functional{}()]
