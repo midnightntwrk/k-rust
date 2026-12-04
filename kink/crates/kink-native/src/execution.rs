@@ -819,6 +819,20 @@ pub fn contradicts_a_claim(records: &[ContradictedClaimOutput<Pattern>]) -> bool
     records.iter().any(|record| !record.withheld_claim)
 }
 
+/// Whether a backend diagnostic bears on the leaf or match it is on: every one does but a
+/// withheld claim's contradicted record ([`contradicts_a_claim`]), which k-rust also lists on the
+/// leaf whose path observed it. No step of the path rests on that claim, so the leaf's state is
+/// the normal form and its conditions are decided as if the record were absent; the record is a
+/// specification diagnostic of the run, never a reason to leave the leaf undecided.
+pub fn bears_on_its_leaf(diagnostic: &BackendDiagnosticOutput<Pattern>) -> bool {
+    !matches!(diagnostic, BackendDiagnosticOutput::ContradictedClaim(record) if record.withheld_claim)
+}
+
+/// Whether any of `diagnostics` bears on its leaf ([`bears_on_its_leaf`]).
+pub fn any_bearing(diagnostics: &[BackendDiagnosticOutput<Pattern>]) -> bool {
+    diagnostics.iter().any(bears_on_its_leaf)
+}
+
 /// One execution leaf with its typed halt class, diagnostics, adapted branch, and state
 /// feasibility.
 ///
