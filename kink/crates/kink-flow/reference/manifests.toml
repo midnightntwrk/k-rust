@@ -1,5 +1,5 @@
 # The tables of kink's input files and the keys each takes, as the readers declare them
-# (`known_keys`). tests/reference.rs decodes each `probe`, a file that writes the key `zz_unknown`
+# (`known_keys`). tests/all/reference.rs decodes each `probe`, a file that writes the key `zz_unknown`
 # in the table, and checks that the reader refuses it at `refused_at` and lists exactly `keys`, in
 # this order. A table not listed here, or a key added or renamed, fails that test until this file
 # says so. `meaning` says what the table is for, in one sentence; the README's sections hold the
@@ -7,7 +7,7 @@
 #
 # Words follow kink/terminology.toml where a key is a term. A key a table took before and takes no
 # more keeps a row in [renamed], per input file: its path with no array index, and what the reader
-# says in place of the unknown-key detail (the key's new name, or why it is gone). tests/reference.rs
+# says in place of the unknown-key detail (the key's new name, or why it is gone). tests/all/reference.rs
 # checks that each row is refused with exactly its text.
 
 [renamed."FLOW.toml"]
