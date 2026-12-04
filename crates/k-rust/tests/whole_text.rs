@@ -4170,7 +4170,9 @@ fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
 ///   function, so `f(0)`'s result reaches an undefined hook application;
 /// - `Lblg`, whose one equation states `g(X) = h(X)`, with `h` a partial function whose one
 ///   equation states `h(X)` the empty set (kk:t128-eq-rhs-bottom), so `g(0)`'s result is found
-///   `\bottom` a step after `g`'s equation.
+///   `\bottom` a step after `g`'s equation;
+/// - `Lblt`, declared `total{}()` beside `function{}()`, whose one equation states
+///   `t(X) = g(X)`, with `g` and `h` as for `Lblg`: here a stated claim is made too.
 ///
 /// No sentence states the one value of any symbol.
 fn functional_alone_route(symbol: &str, functional: &str) -> String {
@@ -4198,6 +4200,15 @@ fn functional_alone_route(symbol: &str, functional: &str) -> String {
         "Lblg" => [
             declaration("Lblh", ""),
             declaration("Lblg", functional),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lblt" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            declaration("Lblt", ", total{}()"),
+            equation("Lblt", "Lblg{}(VarX:SortInt{})"),
             equation("Lblg", "Lblh{}(VarX:SortInt{})"),
             equation("Lblh", "\\bottom{SortInt{}} ()"),
         ]
@@ -4280,6 +4291,39 @@ fn functional_attribute_alone_value_rests_on_nothing(symbol: &str) {
 fn an_empty_hook_against_a_functional_attribute_alone_rests_on_t397() {
     empty_functional_attribute_alone_rests_on_t397("Lbllog2");
     functional_attribute_alone_value_rests_on_nothing("Lbllog2");
+}
+
+/// An equation's result that reaches `\bottom` a step after the equation, at an undefined hook
+/// application (`f`) or at an equation's own empty right side (`g`). Before, the lineage asked
+/// the reading where it took the equation's step, before the work's dependence was read when
+/// the record was made: a default run answered "possibly no model", and a strict one gave the
+/// empty finals, deciding t397 silently; and at `f(1)`, whose value rests on no reading, a
+/// default run recorded the reading and a strict one stopped at it.
+#[test]
+fn an_empty_result_against_a_functional_attribute_alone_rests_on_t397() {
+    for symbol in ["Lblf", "Lblg"] {
+        empty_functional_attribute_alone_rests_on_t397(symbol);
+    }
+    functional_attribute_alone_value_rests_on_nothing("Lblf");
+}
+
+/// `t(0)`, `t` declared `total{}()`, reaches `\bottom` through `g(0)`, whose one value rests on
+/// `functional{}()` alone: `t`'s claim is contradicted in every reading of
+/// kk:t397-functional-attribute-alone, so both modes answer no model and record no reading, as
+/// they do where `g` carries no `functional{}()`. Without `t`'s step the end rests on the
+/// reading ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]'s `g`).
+#[test]
+fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
+    for functional in [true, false] {
+        let inputs = functional_alone_inputs("Lblt", functional, "0");
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                matches!(record.answer, DirectAnswer::NoModel { .. }) && record.readings.is_empty(),
+                "t(0) with functional{{}}() {functional} in {mode:?}: {record:?}"
+            );
+        }
+    }
 }
 
 /// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with

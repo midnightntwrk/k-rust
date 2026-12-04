@@ -1346,7 +1346,7 @@ struct TermAssumptions<'a> {
 impl TermAssumptions<'_> {
     /// Whether nothing is assumed but `\top`: every known predicate is `\top` and the path
     /// condition replaces nothing. A bottom found under such assumptions is found from the
-    /// definition and the term alone (`crate::path_facts::note_contradicted_total`).
+    /// definition and the term alone (`crate::path_facts::note_contradicted_total_depending`).
     fn unconditional(&self) -> bool {
         self.predicates
             .iter()
@@ -8618,7 +8618,7 @@ impl Lineage {
     ) -> SimplifyResult<ControlFlow<Term, Term>> {
         // Where the root step's work begins: a record of the claim of a `total` application
         // the step applies an equation to asks what the work from here on depended on
-        // (`crate::path_facts::note_contradicted_total`).
+        // (`asked_claim`).
         let before_root = if self.checks {
             crate::path_facts::marker()
         } else {
@@ -8715,31 +8715,28 @@ impl Lineage {
                 None => {
                     // Observed here, as an equation's record is below.
                     let contradicted = match hook_contradicted {
-                        Some(contradicted) => hook_claim(contradicted, before_root, assumptions)?,
+                        Some(contradicted) => asked_claim(contradicted, before_root, assumptions)?,
                         None => None,
                     };
                     (root.undefined_term, contradicted)
                 }
             };
             if let Some(undefined) = &undefined {
-                self.accumulated.contradicted_total = contradicted.or_else(|| {
-                    self.total_step.as_ref().map(|step| {
-                        let contradicted = ContradictedTotal::new(
+                self.accumulated.contradicted_total = match (contradicted, &self.total_step) {
+                    (Some(contradicted), _) => Some(contradicted),
+                    // Observed here, whatever becomes of this lineage's result: the paths whose
+                    // decisions rest on it carry the record (`crate::path_facts`).
+                    (None, Some(step)) => asked_claim(
+                        ContradictedTotal::new(
                             step.application.clone(),
                             &step.rule,
                             undefined.clone(),
-                        );
-                        // Observed here, whatever becomes of this lineage's result: the
-                        // paths whose decisions rest on it carry the record
-                        // (`crate::path_facts`).
-                        crate::path_facts::note_contradicted_total(
-                            &contradicted,
-                            assumptions.unconditional(),
-                            step.from,
-                        );
-                        contradicted
-                    })
-                });
+                        ),
+                        step.from,
+                        assumptions,
+                    )?,
+                    (None, None) => None,
+                };
             }
             self.accumulated.undefined_term = undefined;
         }
@@ -8750,7 +8747,7 @@ impl Lineage {
             && let Some(found) = &children.bottom
         {
             self.accumulated.bottom =
-                Some(found_bottom(found, self.total_step.as_ref(), assumptions));
+                Some(found_bottom(found, self.total_step.as_ref(), assumptions)?);
         }
         if let (Some(step), Some(mut before)) = (unspecified, before_step.take()) {
             // The step's own result carries no report, so the reports now are those of the
@@ -8782,7 +8779,7 @@ impl Lineage {
         if self.accumulated.undefined_term.is_none() && self.accumulated.bottom.is_none() {
             if let Some(found) = &root.bottom {
                 self.accumulated.bottom =
-                    Some(found_bottom(found, self.total_step.as_ref(), assumptions));
+                    Some(found_bottom(found, self.total_step.as_ref(), assumptions)?);
             } else if root_bottom {
                 self.accumulated.bottom = Some(found_root_bottom(
                     &children.term,
@@ -8802,9 +8799,19 @@ impl Lineage {
                 assumptions,
             );
         }
+        // The step is a candidate, its claim asked only where a record of it is made
+        // (`asked_claim`). One whose one value rests on `functional{}()` alone does not displace
+        // an earlier step whose claim is stated: `\bottom` found after both contradicts the
+        // earlier claim in every reading of kk:t397-functional-attribute-alone, so the record
+        // rests on none.
         if self.accumulated.undefined_term.is_none()
             && let Some(rule) = root_equation
-            && is_total_application(&children.term)
+            && may_claim_one_value(&children.term)
+            && !(rests_on_functional_attribute(&children.term)
+                && self
+                    .total_step
+                    .as_ref()
+                    .is_some_and(|step| !rests_on_functional_attribute(&step.application)))
         {
             self.total_step = Some(TotalStep {
                 application: children.term.clone(),
@@ -9001,25 +9008,27 @@ impl Lineage {
 /// lineage was `\bottom`, that equation's result reached `found`: the claim is contradicted, as
 /// when the result reaches an undefined term, unless an inner equation's record already names
 /// `found`. Whether the record is ground is asked of the work from the step on and of the
-/// lineage's `assumptions` (`crate::path_facts::note_contradicted_total`).
+/// lineage's `assumptions`, before the step's claim is ([`asked_claim`]); where the work
+/// withholds the reading the claim rests on, nothing is named.
 #[inline(never)]
 fn found_bottom(
     found: &FoundBottom,
     total_step: Option<&TotalStep>,
     assumptions: &TermAssumptions<'_>,
-) -> Box<FoundBottom> {
+) -> SimplifyResult<Box<FoundBottom>> {
     let mut found = Box::new(found.clone());
     if found.named.is_empty()
         && let Some(step) = total_step
-    {
-        crate::path_facts::note_contradicted_total(
-            &ContradictedTotal::new(step.application.clone(), &step.rule, found.term.clone()),
-            assumptions.unconditional(),
+        && asked_claim(
+            ContradictedTotal::new(step.application.clone(), &step.rule, found.term.clone()),
             step.from,
-        );
+            assumptions,
+        )?
+        .is_some()
+    {
         found.named.push(step.application.clone());
     }
-    found
+    Ok(found)
 }
 
 /// The root step on `subject` gave a result with `\bottom` conjoined, nothing in the lineage
@@ -9050,11 +9059,11 @@ fn found_root_bottom(
         named: Vec::new(),
     };
     let Some(rule) = equation else {
-        return Ok(found_bottom(&found, total_step, assumptions));
+        return found_bottom(&found, total_step, assumptions);
     };
     let depends = crate::path_facts::depends_since(before_root);
     if !claimed_one_value(subject)? {
-        return Ok(found_bottom(&found, total_step, assumptions));
+        return found_bottom(&found, total_step, assumptions);
     }
     crate::path_facts::note_contradicted_total_depending(
         &ContradictedTotal::new(subject.clone(), rule, subject.clone()),
@@ -9067,23 +9076,22 @@ fn found_root_bottom(
     }))
 }
 
-/// The root step's hook stated `contradicted.application` empty at defined arguments, a
-/// candidate record of its symbol's claim of one value ([`may_claim_one_value`]), or a set or
-/// map holding an element or key twice against a written one-value sentence of its
-/// concatenation ([`ContradictedTotal::repeated_collection`]). What the step's work from
-/// `before_root` depended on is read first, then the application's claim is asked
-/// ([`claimed_one_value`]), so that a reading the one value rests on is recorded on the path and
-/// the record holds under it, as at [`found_root_bottom`]. The record is noted and kept where the
-/// claim is made, and dropped where the work withholds the reading: then the hook's `\bottom`
-/// contradicts nothing.
-fn hook_claim(
+/// A candidate record of a claim of one value found contradicted: a root step's hook stated
+/// `contradicted.application` empty at defined arguments ([`may_claim_one_value`]), the result
+/// of an equation a lineage applied to it ([`TotalStep`]) reached `\bottom`, or a set or map
+/// holds an element or key twice against a written one-value sentence of its concatenation
+/// ([`ContradictedTotal::repeated_collection`]). What the work from `from` depended on is read
+/// first, then the application's claim is asked ([`claimed_one_value`]), so that a reading the
+/// one value rests on is recorded on the path and the record holds under it, as at
+/// [`found_root_bottom`]. The record is noted and kept where the claim is made, and dropped
+/// where the work withholds the reading: then the `\bottom` contradicts no claim.
+fn asked_claim(
     contradicted: Box<ContradictedTotal>,
-    before_root: crate::path_facts::Marker,
+    from: crate::path_facts::Marker,
     assumptions: &TermAssumptions<'_>,
 ) -> SimplifyResult<Option<Box<ContradictedTotal>>> {
     // Read only where a note would be kept (`note_contradicted_total_depending`).
-    let depends =
-        crate::path_facts::checking_claims() && crate::path_facts::depends_since(before_root);
+    let depends = crate::path_facts::checking_claims() && crate::path_facts::depends_since(from);
     if matches!(
         contradicted.application.kind(),
         TermKind::Application { .. }
@@ -9110,6 +9118,17 @@ fn may_claim_one_value(term: &Term) -> bool {
         TermKind::Application { symbol, sort_arguments, .. }
             if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
                 != crate::builtin::Totality::Stated(false)
+    )
+}
+
+/// Whether `term` is an application whose one value rests on `functional{}()` alone at its
+/// instance (`builtin::Totality::RestsOnFunctionalAttribute`), asking no reading.
+fn rests_on_functional_attribute(term: &Term) -> bool {
+    matches!(
+        term.kind(),
+        TermKind::Application { symbol, sort_arguments, .. }
+            if crate::builtin::Totality::of(&symbol.attributes, sort_arguments)
+                == crate::builtin::Totality::RestsOnFunctionalAttribute
     )
 }
 
@@ -9145,10 +9164,11 @@ fn claimed_one_value(term: &Term) -> SimplifyResult<bool> {
     }
 }
 
-/// The last equation a lineage applied to an application of a `total` symbol, before any
-/// undefined term appeared, and the point at which that step's work began, just before the
-/// equation was selected: a record of the claim asks what the work from there on depended on
-/// (`crate::path_facts::note_contradicted_total`).
+/// The last equation a lineage applied to an application of a `total` symbol (or one whose one
+/// value rests on `functional{}()` alone, [`may_claim_one_value`], unless such a step would
+/// displace one whose claim is stated), before any undefined term appeared, and the point at
+/// which that step's work began, just before the equation was selected: a record of the claim
+/// asks what the work from there on depended on, then the claim itself ([`asked_claim`]).
 #[derive(Clone)]
 struct TotalStep {
     application: Term,
@@ -10684,7 +10704,7 @@ fn root_builtin(
             // symbol (`builtin::evaluate_declared` leaves it unevaluated), nor does a reading's
             // no value, which the declaration excludes. Where the one value rests on
             // `functional{}()` alone the record is a candidate: the lineage asks the reading
-            // after reading what the step's work depended on (`hook_claim`).
+            // after reading what the step's work depended on (`asked_claim`).
             let stated_at_total = builtin
                 == BuiltinResult::Bottom(crate::builtin::Undefinedness::Stated)
                 && may_claim_one_value(term);
