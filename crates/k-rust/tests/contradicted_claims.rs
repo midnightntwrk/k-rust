@@ -2937,6 +2937,24 @@ mod checks_off {
                 Ground("runc(-1)"),
             ],
         );
+        // The mark's work finds the tie in the claim-free variant too: its `execute`, checks on,
+        // records an `equation-tie`, so the extra work is a record of the text's own equations,
+        // not a check that runs where nothing can be found.
+        let (kore, initial) = Ground("run(1)").pattern(&strip(super::refusals::REFUSALS), "MAIN");
+        let (response, _) = counted(true, move || {
+            json(backend_in(&kore, "MAIN").execute_kore(ExecuteRequest::new(initial)))
+        });
+        fn ties(value: &Value) -> bool {
+            match value {
+                Value::Object(object) => {
+                    object.get("claim").and_then(Value::as_str) == Some("equation-tie")
+                        || object.values().any(ties)
+                }
+                Value::Array(values) => values.iter().any(ties),
+                _ => false,
+            }
+        }
+        assert!(ties(&response), "REFUSALS claim-free: run(1): {response:#}");
     }
 
     #[test]
