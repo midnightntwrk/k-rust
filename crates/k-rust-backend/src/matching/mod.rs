@@ -5998,7 +5998,9 @@ impl<'a> Matcher<'a> {
             // `k-sequence-freeness` where the path also passes a `kseq`); otherwise the pair is
             // left so.
             return match rigid_occurrence(&variable, &term) {
-                Some(cycle) if cycle.refutes() => Err(FailReason::VariableRecursion(cycle)),
+                Some(cycle) if cycle.refutes(self.definition) => {
+                    Err(FailReason::VariableRecursion(cycle))
+                }
                 Some(_) | None => self.defer(Term::variable(variable), term),
             };
         }

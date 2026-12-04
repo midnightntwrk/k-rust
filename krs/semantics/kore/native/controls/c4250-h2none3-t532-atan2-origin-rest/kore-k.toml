@@ -15,15 +15,22 @@
 #   an unnamed value needs a basis that reaches the text, and this text writes neither a functional axiom of
 #   at2 (basis (a)) nor functional{}() (basis (d)) nor total{}() beside function{}() (basis (e), a8
 #   2026-12-02 05:00); t405 reason (14)): at2 is a function and not total, so
-#   at2(0.0, 0.0) is one Float or nothing, kk:t468-rand-uuid-results's point (closure-none, any-member, rest).
+#   at2(0.0, 0.0) is, per interpretation, one Float or nothing, the same at every occurrence. atan2Float is a
+#   hook K's text describes, so kk:t468-rand-uuid-results is not this point (KCore's ruling of 2026-12-04:
+#   t468 only at a hook no sentence describes), and KCore's FLOATROWS list (item (6)) gives atan2 at a zero
+#   operand no reading: a silence of a described hook that is not total, whose value and existence are
+#   withheld, and nothing is recorded.
 #   The steps, per interpretation: {d} where the application has a value; where it has none, no final under
-#   kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. The strict end is
-#   open on kk:t468-rand-uuid-results and kk:t03-applied-rule-blocks, and on kk:t400-ctor-functional for d's
-#   count (as at c3684).
-#   The end under the registry's decided defaults (rest, applied-blocks, one-value): the one conditioned
-#   final \and(d, \ceil(at2(0.0, 0.0))), d not holding the application, so the condition is not absorbed
+#   kk:t03-applied-rule-blocks's applied-blocks, {go} under undefined-rhs-does-not-block. Under
+#   applied-blocks every interpretation's finals are what the conditioned final below denotes, so the
+#   silence adds no id: the strict end is open on kk:t03-applied-rule-blocks, and on kk:t400-ctor-functional
+#   for d's count (as at c3684).
+#   The end under the registry's decided defaults (applied-blocks, one-value): the one conditioned final
+#   \and(d, \ceil(at2(0.0, 0.0))), d not holding the application, so the condition is not absorbed
 #   (../SCHEMA.md 2.3, CONDNF). kore.k reads it at rule t532-origin-declared (hDeclSilent, section 9's
-#   declSilentEv with no one-value fact: t468's rest).
+#   declSilentEv with no one-value fact, whose rule is still labelled t468-declared-none-rest; the label
+#   names no point and decides no answer). FLOATRELABEL (2026-12-04) moved the end's citation, not its
+#   finals: the open set loses t468 and the defaults its random-and-uuid-results.
 #   What this control kills. t532-origin-no-value-taken: the origin read as no value, as if a sentence
 #   stated the absence, go's rule applied with no successor (applied-blocks), {} (measured 2026-12-02, branch
 #   m-h2none3-7). An unnamed reading of the origin with no basis (hUnnamed) would give {d}, also apart.

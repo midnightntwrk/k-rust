@@ -371,6 +371,53 @@ fn kore_exec_zero_query_run_accepts_an_inconsistent_smt_prelude() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A no-model message names the attribute the contradicted claim rests on: at `log2(0)`, hooked
+/// `INT.log2`, whose hook gives it no value, the claim of a symbol written `functional{}()`
+/// alone is that attribute's (under kk:t397-functional-attribute-alone's default reading
+/// `functional-axiom`), and the message names `functional`; the same text with `total{}()`
+/// instead names `total`.
+#[test]
+fn kore_exec_no_model_names_the_attribute_the_claim_rests_on() {
+    for attribute in ["functional", "total"] {
+        let (root, definition) = fixture();
+        fs::write(
+            &definition,
+            format!(
+                "[]\nmodule MAIN\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n  hooked-symbol Lbllog2{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), {attribute}{{}}(), hook{{}}(\"INT.log2\")]\nendmodule []\n"
+            ),
+        )
+        .unwrap();
+        let initial = root.join("initial.kore");
+        fs::write(&initial, "Lblk{}(Lbllog2{}(\\dv{SortInt{}}(\"0\")))\n").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "kore-exec",
+                definition.to_str().unwrap(),
+                "--module",
+                "MAIN",
+                "--pattern",
+                initial.to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
+            "{attribute}: {output:?}"
+        );
+        // The message names the fact stating the one value (`one_value_fact`, NOMODELIDS), in
+        // its opening and against the hook: `functional` with the reading it is read under,
+        // `total` bare.
+        let fact = format!("the `{attribute}` attribute");
+        assert!(
+            stderr.contains(&fact) && stderr.contains(&format!("undefined, against {fact}")),
+            "{attribute}: {stderr}"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
 #[test]
 fn kore_exec_stops_after_a_prelude_failure_before_an_unbounded_sibling() {
     let (root, definition) = fixture();

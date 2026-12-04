@@ -111,7 +111,10 @@
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
 //!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
-//!   ([`no_junk_injection_sentences`], [`UndecidedForm::NoJunkInjectionApart`]).
+//!   ([`no_junk_injection_sentences`], [`UndecidedForm::NoJunkInjectionApart`]). Where the
+//!   symbol's existence sentence is not written but kk:t400-ctor-functional's reader's test
+//!   selects it, each of that entry's readings states its element, and the answer names t400
+//!   beside t401 ([`FalseSentence::ingredient`]).
 //! - An equation at a symbol whose existence sentence is written whose evaluation, at a ground
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
@@ -128,6 +131,13 @@
 //!   argument and `s`'s written one-value sentence (entry kk:t836-written-facts-no-denotation,
 //!   its clause (f)): the one set is not empty and shares no element with itself
 //!   ([`written_equality_sentences`], [`UndecidedForm::WrittenEqualityApart`]).
+//! - An equation axiom that applies at every valuation and equates an application of a symbol
+//!   kk:t401-inj-ctor-distinct's convention holds apart from an injection, its one-value sentence
+//!   written, with an element of that injection (entry kk:t401-inj-ctor-distinct, its (7)): the
+//!   element is the injection's and not ([`equated_injection_sentences`],
+//!   [`UndecidedForm::EquatedInjectionApart`]). As above, a symbol kk:t400-ctor-functional's
+//!   reader's test selects has its element with no written sentence, and the answer names t400
+//!   beside t401.
 //! - Two equation axioms of one function symbol, of one number with no equation axiom of the
 //!   symbol of a smaller one, that both apply at one argument by written memberships and state
 //!   there two values written one element each and written apart (entry
@@ -187,6 +197,12 @@ const NO_JUNK_ENTRY: &str = "kk:t192-sort-no-constructor";
 /// the symbol's result sort ([ruling.kore] (6)), and by whose (7) a written sentence that
 /// contradicts the convention's sentence leaves the text no model (settled).
 const INJECTION_APART_ENTRY: &str = "kk:t401-inj-ctor-distinct";
+
+/// The entry whose reader's test selects a symbol whose application, under each of its readings,
+/// denotes at least one element at every argument ([ruling.kore] (3), (4)). Where that element
+/// is an ingredient of a no model that the deciding entry's clauses do not admit, the entry is
+/// named beside it ([`FalseSentence::ingredient`]).
+const VALUE_COUNT_ENTRY: &str = "kk:t400-ctor-functional";
 
 /// The entry whose ruling an equation giving no value to an application of a symbol whose
 /// existence sentence is written leaves the text no model by (settled, form no-model).
@@ -274,8 +290,9 @@ pub enum UndecidedForm {
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
     /// A no-junk sentence at a sort `S`, at least one of whose generators is the text's one sort
-    /// injection at `{S', S}`, beside a symbol at `S` whose one-value sentence is written and which
-    /// is apart from every generator: from each injection by kk:t401-inj-ctor-distinct's
+    /// injection at `{S', S}`, beside a symbol at `S` with an element at every argument (its
+    /// one-value sentence written, or kk:t400-ctor-functional's reader's test selecting it) and
+    /// which is apart from every generator: from each injection by kk:t401-inj-ctor-distinct's
     /// convention ([ruling.kore] (6)), from each other generator by a written sentence
     /// ([`no_junk_injection_sentences`]). Found only where decided false: no refusal names it.
     NoJunkInjectionApart,
@@ -308,6 +325,14 @@ pub enum UndecidedForm {
     /// Found only where decided false: an equality not decided says nothing of the model. So no
     /// refusal names it.
     WrittenEqualityApart,
+    /// An equation axiom that applies at every valuation, `c(X1, .., Xk) = inj{S', S}(T)`, of a
+    /// symbol `c` with an element at every argument (its one-value sentence written, or
+    /// kk:t400-ctor-functional's reader's test selecting it) and which kk:t401-inj-ctor-distinct's
+    /// convention holds apart from the text's one sort injection at `S'` ([ruling.kore] (6)), `T`
+    /// one element by written sentences: `c`'s element is the injection's and not, so the text
+    /// has no model by t401's (7) ([`equated_injection_sentences`]). Found only where decided
+    /// false: no refusal names it.
+    EquatedInjectionApart,
     /// Two equation axioms of one function symbol, of one number and none of its equation axioms
     /// of a smaller one, that both apply at one argument by written sentences and state there two
     /// values written one element each and written apart (kk:t836-written-facts-no-denotation,
@@ -469,6 +494,7 @@ impl UndecidedForm {
             | Self::CeilAxiomRefuted
             | Self::UnitLaw
             | Self::WrittenEqualityApart
+            | Self::EquatedInjectionApart
             | Self::EquationTieApart
             | Self::WrittenInjectivityShared => false,
         }
@@ -514,6 +540,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenEqualityApart`]): no refusal names
             // it, and it has no ticket of its own.
             Self::WrittenEqualityApart => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::EquatedInjectionApart`]): no refusal names
+            // it, and it has no ticket of its own.
+            Self::EquatedInjectionApart => crate::direct_answer::tickets::UNDECIDED,
             // Found only where decided false ([`Self::EquationTieApart`]): no refusal names it,
             // and it has no ticket of its own.
             Self::EquationTieApart => crate::direct_answer::tickets::UNDECIDED,
@@ -551,6 +580,7 @@ impl UndecidedForm {
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
             Self::WrittenEqualityApart => "written-equality-apart",
+            Self::EquatedInjectionApart => "equated-injection-apart",
             Self::EquationTieApart => "equation-tie-apart",
             Self::WrittenInjectivityShared => "written-injectivity-shared",
             Self::CeilAxiomUnread(_) => "ceil-axiom-unread",
@@ -577,11 +607,17 @@ impl fmt::Display for UndecidedSentence {
 
 /// A sentence of the text's own that krust decides false of every model (module documentation):
 /// the form the detector finds it in, the entry whose ruling leaves the text no model by it, the
-/// sentence, and the valuation at which it is false.
+/// entry of an ingredient that ruling does not admit (where there is one), the sentence, and the
+/// valuation at which it is false.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FalseSentence {
     pub form: UndecidedForm,
     pub entry: &'static str,
+    /// An entry whose convention states an ingredient of the no model that no clause of
+    /// `entry`'s admits, named beside `entry` in the answer's set (ruling a8 NOMODELSET (ii)):
+    /// kk:t400-ctor-functional where a symbol's element is its reader's rather than a written
+    /// sentence's. `None` where `entry`'s ruling and the written sentences give every ingredient.
+    pub ingredient: Option<&'static str>,
     pub sentence: String,
     pub witness: String,
 }
@@ -590,12 +626,16 @@ impl fmt::Display for FalseSentence {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "{} ({}), false {}: no model ({})",
+            "{} ({}), false {}: no model ({}",
             self.sentence,
             self.form.name(),
             self.witness,
             self.entry
-        )
+        )?;
+        if let Some(ingredient) = self.ingredient {
+            write!(formatter, ", with {ingredient}")?;
+        }
+        write!(formatter, ")")
     }
 }
 
@@ -653,12 +693,13 @@ impl fmt::Display for UnitKeyAbsent {
 }
 
 impl TextSentences {
-    /// The entries the sentences decided false leave the text no model by: empty where none is.
+    /// The entries the sentences decided false leave the text no model by, each with the entry of
+    /// its ingredient where it names one ([`FalseSentence::ingredient`]): empty where none is.
     #[must_use]
     pub fn no_model_entries(&self) -> BTreeSet<&'static str> {
         self.decided_false
             .iter()
-            .map(|sentence| sentence.entry)
+            .flat_map(|sentence| std::iter::once(sentence.entry).chain(sentence.ingredient))
             .collect()
     }
 }
@@ -708,6 +749,7 @@ pub fn refuted_ceil_axiom(
     Some(FalseSentence {
         form: UndecidedForm::CeilAxiomRefuted,
         entry: crate::direct_answer::CEIL_AXIOM_REFUTED,
+        ingredient: None,
         sentence: format!("the ceil axiom {}{label}{head}", ceil.rule_id),
         witness: format!(
             "at {}, which the text's equations and hooks reduce to bottom (undefined at {}){observed}",
@@ -782,12 +824,6 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ))
-        .chain(no_junk_injection_sentences(
-            &errata_declarations,
-            loaded,
-            &modules,
-            &declarations,
-        ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
         .chain(unit_law_sentences(definition, module))
         .chain(written_equality_sentences(&errata_declarations, &modules))
@@ -813,12 +849,26 @@ pub fn read_sentences(
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
                 form: found.form,
                 entry,
+                ingredient: None,
                 sentence: found.sentence,
                 witness,
             }),
             None => sentences.undecided.push(found),
         }
     }
+    // The forms found only where decided false, some naming an ingredient's entry.
+    sentences.decided_false.extend(no_junk_injection_sentences(
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+    ));
+    sentences.decided_false.extend(equated_injection_sentences(
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+    ));
     sentences
         .decided_false
         .sort_by(|left, right| (left.form, &left.sentence).cmp(&(right.form, &right.sentence)));
@@ -3186,6 +3236,41 @@ fn no_junk_false(
         })
 }
 
+/// What gives a symbol `name` of no sort parameters an element at every argument, for the forms
+/// that hold it apart from an injection by kk:t401-inj-ctor-distinct's convention: its one-value
+/// sentence, written in `theory` ([`written_existence`]), with no further entry named (`Some(None)`);
+/// else, where kk:t400-ctor-functional's reader's test selects it (`selected`), that entry's
+/// readings, each of which states it ([ruling.kore] (4): `one-value`'s one-value sentence,
+/// `at-least-one`'s `\ceil`), so the element rests on no reading, and the entry is named as the
+/// ingredient t401's clauses do not admit (`Some(Some(VALUE_COUNT_ENTRY))`); else nothing states
+/// one (`None`). Where the sentence is written it states the element whatever t400 reads, so the
+/// entry is not named. A symbol written `functional{}()` with no one-value sentence is selected
+/// all the same, and its element is t400's: t400's readings give it whichever
+/// kk:t397-functional-attribute-alone reads, so t397 is not asked.
+fn element_by(
+    theory: &[&Pattern],
+    name: &str,
+    parametric: bool,
+    selected: bool,
+) -> Option<Option<&'static str>> {
+    if theory.iter().any(|axiom| written_existence(axiom, name)) {
+        Some(None)
+    } else if selected && !parametric {
+        Some(Some(VALUE_COUNT_ENTRY))
+    } else {
+        None
+    }
+}
+
+/// What states a symbol's element, as [`element_by`] found it, for a witness.
+fn element_stated_by(ingredient: Option<&str>) -> &'static str {
+    if ingredient.is_some() {
+        "kk:t400-ctor-functional's readings each state, no sentence of it written"
+    } else {
+        "its existence sentence states"
+    }
+}
+
 /// The no-junk sentences onto an injection's image that leave the text no model beside a symbol
 /// kk:t401-inj-ctor-distinct's convention holds apart from that injection
 /// ([`UndecidedForm::NoJunkInjectionApart`]), each decided false.
@@ -3193,7 +3278,8 @@ fn no_junk_false(
 /// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
 /// carrying `constructor{}()`, `\or{S}(g1, .., gn, \bottom{S}())` with each `gi` an application
 /// under existential binders. Beside it, a symbol `c` declared at `S`, no generator, with:
-/// - `c`'s one-value sentence written ([`written_existence`]);
+/// - an element at every argument ([`element_by`]): `c`'s one-value sentence written, or else
+///   kk:t400-ctor-functional's reader's test selecting `c`, each of whose readings states one;
 /// - each generator either an application of the text's one symbol declared `sortInjection{}()`
 ///   at `{S', S}`, where the load holds `c` apart from `inj{S', S}` at `S'`
 ///   (`SymbolAttributes::apart_from_injection`: t401 [ruling.kore] (4)'s scope test, read from the
@@ -3205,8 +3291,8 @@ fn no_junk_false(
 /// each such `S' < S`, `\not(\and(c(X1, .., Xk), inj{S', S}(Y0)))`, its variables ranging over
 /// every element: no element is both among those `c` gives at any argument and `inj{S', S}`'s at
 /// any element of `S'`, with no premise on how many elements `c` gives. Every carrier is
-/// non-empty, so `c` has an argument, and its one-value sentence gives it an element `e` of `S`
-/// there. The no-junk sentence holds only where it denotes the whole carrier of `S`: an `\or` is
+/// non-empty, so `c` has an argument, and its one-value sentence, or t400's reading whichever it
+/// is, gives it an element `e` of `S` there. The no-junk sentence holds only where it denotes the whole carrier of `S`: an `\or` is
 /// the union of its operands, an existential the union over its variables' elements, `\bottom`
 /// nothing (kk:t192-sort-no-constructor (3)), and an injection applied to a set the union of its
 /// applications to the set's elements; so `e` is a generator's element at some argument. Each
@@ -3214,8 +3300,11 @@ fn no_junk_false(
 /// `e` is no generator's. No model, and that is t401's (7): a written sentence contradicting the
 /// convention's leaves the text no model, the convention's sentence staying in the theory.
 ///
-/// No reading takes part: the convention is settled and read from the written text alone, and the
-/// other sentences are written. So the answer is `nomodel` in both modes, and it records nothing.
+/// No reading takes part: the convention is settled and read from the written text alone, the
+/// other sentences are written, and where `c`'s element is t400's every one of its readings states
+/// it. So the answer is `nomodel` in both modes, and it records nothing. Its entries are t401's,
+/// and t400's beside it where `c`'s element is that entry's: an ingredient no clause of t401
+/// admits (ruling a8 NOMODELSET (ii); [`FalseSentence::ingredient`]).
 /// Narrowed to one `sortInjection{}()` symbol in the text: with several, which of them the
 /// convention and the no-junk sentence name is kk:t841-several-sort-injections's matter, and the
 /// form is not read.
@@ -3224,7 +3313,7 @@ fn no_junk_injection_sentences(
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<Found> {
+) -> Vec<FalseSentence> {
     /// The sort and the generators' heads of a no-junk sentence, sort parameters kept: an `\or`
     /// (nested `\or`s at one sort flattened) of a `\bottom` and applications under existential
     /// binders, at least one of them.
@@ -3291,13 +3380,18 @@ fn no_junk_injection_sentences(
                 continue;
             };
             for (&name, declared) in declarations {
-                if declared.result_sort != sort
-                    || heads.iter().any(|head| head.name == name)
-                    || !theory.iter().any(|axiom| written_existence(axiom, name))
-                {
+                if declared.result_sort != sort || heads.iter().any(|head| head.name == name) {
                     continue;
                 }
                 let Some(symbol) = loaded.symbols().get(name) else {
+                    continue;
+                };
+                let Some(ingredient) = element_by(
+                    &theory,
+                    name,
+                    declared.parametric,
+                    symbol.attributes.value_count_reader_selects(),
+                ) else {
                     continue;
                 };
                 let apart_sources: BTreeSet<Sort> = symbol
@@ -3339,25 +3433,22 @@ fn no_junk_injection_sentences(
                         written.into_iter().collect::<Vec<_>>().join(", ")
                     )
                 };
-                found.push((
-                    UndecidedSentence {
-                        form: UndecidedForm::NoJunkInjectionApart,
-                        sentence: format!(
-                            "the no-junk axiom {} of the module {}, beside {name}",
-                            Printer::compact().print_pattern(pattern),
-                            module.name
-                        ),
-                    },
-                    Some((
-                        INJECTION_APART_ENTRY,
-                        format!(
-                            "at {name}'s element, which its existence sentence states, which \
-                             kk:t401-inj-ctor-distinct's convention holds apart from {injection} \
-                             at every element of {}{written}",
-                            by_convention.into_iter().collect::<Vec<_>>().join(", ")
-                        ),
-                    )),
-                ));
+                found.push(FalseSentence {
+                    form: UndecidedForm::NoJunkInjectionApart,
+                    entry: INJECTION_APART_ENTRY,
+                    ingredient,
+                    sentence: format!(
+                        "the no-junk axiom {} of the module {}, beside {name}",
+                        Printer::compact().print_pattern(pattern),
+                        module.name
+                    ),
+                    witness: format!(
+                        "at {name}'s element, which {}, which kk:t401-inj-ctor-distinct's \
+                         convention holds apart from {injection} at every element of {}{written}",
+                        element_stated_by(ingredient),
+                        by_convention.into_iter().collect::<Vec<_>>().join(", ")
+                    ),
+                });
             }
         }
     }
@@ -3495,6 +3586,170 @@ fn written_equality_sentences(
                 },
                 Some((WRITTEN_FACTS_ENTRY, reason)),
             ));
+        }
+    }
+    found
+}
+
+/// The equation axioms that equate an application of a symbol kk:t401-inj-ctor-distinct's
+/// convention holds apart from an injection with an element of that injection, which leave the
+/// text no model ([`UndecidedForm::EquatedInjectionApart`]), each decided false.
+///
+/// The sentence is an equation axiom of the theory ([`EquationAxiom`]), `\implies(P, \equals(c(X1,
+/// .., Xk), Q))`, with:
+/// - `c` declared without sort parameters, with an element at every argument ([`element_by`]:
+///   its one-value sentence written, or else kk:t400-ctor-functional's reader's test selecting
+///   it, each of whose readings states one), and the load holding `c` apart from `inj{S', S}` at
+///   some `S'`
+///   (`SymbolAttributes::injection_sources_apart`: t401 [ruling.kore] (4)'s scope test, read from
+///   the written text alone, which reads no equation of `c`, this one included: its (7));
+/// - the `Xi` pairwise distinct element variables, and `P` a conjunction of `\top`s, so the
+///   axiom applies at every valuation;
+/// - `Q`, alone or as `\and(Q, \top)`, `inj{S', S}(T)` at such an `S'` and `c`'s result sort
+///   `S`, applying the text's one symbol declared `sortInjection{}()`, with `T` one element by
+///   written one-value sentences ([`written_one_element`]);
+/// - no `concrete` or `symbolic` attribute, and no equation axiom of `c` of a smaller number or
+///   of a number not read ([`EquationAxiom::number`]): by kk:t12-eq-priority-owise [ruling.kore]
+///   the sentence of an equation holds where no equation of a smaller number applies, so this one
+///   holds at every valuation.
+///
+/// The sentences have no common model. Every carrier is non-empty, so the axiom has a valuation,
+/// and there `c(X1, .., Xk)` has an element `e` of `S` (one by its one-value sentence, at least
+/// one by either of t400's readings) and `T` is one element `t` of `S'`. The equation makes
+/// `c(X1, .., Xk)`'s set `inj{S', S}(t)`'s, so `e` is in `inj{S', S}(t)`. t401 [ruling.kore] (6)
+/// puts in the theory `\not(\and(c(X1, .., Xk), inj{S', S}(Y0)))`, its variables ranging over
+/// every element, with no premise: no element is both `c`'s at any argument and `inj{S', S}`'s at
+/// any element of `S'`, and `e` is both. No model, and that is t401's (7): a written sentence
+/// contradicting the convention's leaves the text no model, the convention's sentence staying in
+/// the theory.
+///
+/// No reading takes part: the convention is settled and read from the written text alone, the
+/// other sentences are written (kk:t836-written-facts-no-denotation takes written facts only, so
+/// it is not the entry), and where `c`'s element is t400's every one of its readings states it.
+/// So the answer is `nomodel` in both modes, and it records nothing. Its entries are t401's, and
+/// t400's beside it where `c`'s element is that entry's: an ingredient no clause of t401 admits
+/// (ruling a8 NOMODELSET (ii); [`FalseSentence::ingredient`]).
+///
+/// Narrowed to one `sortInjection{}()` symbol in the text: with several, which of them the
+/// convention names is kk:t841-several-sort-injections's matter, and the form is not read. Only
+/// the form the load reads as an equation of `c` is reached here: a bare `\equals` of the two, or
+/// an equation whose left side is the injection's, is a sentence the load refuses before the
+/// whole text is read.
+fn equated_injection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<FalseSentence> {
+    /// Whether `premise` is `\top` or a conjunction (`\and`, nested) of `\top`s.
+    fn always(premise: &Pattern) -> bool {
+        match premise {
+            Pattern::Top { .. } => true,
+            Pattern::And { arguments, .. } => arguments.iter().all(always),
+            _ => false,
+        }
+    }
+    let injections: Vec<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "sortInjection"))
+        .map(|(&name, _)| name)
+        .collect();
+    let [injection] = injections.as_slice() else {
+        return Vec::new();
+    };
+    let theory = theory_axioms(errata_declarations, modules);
+    let mut found = Vec::new();
+    for (name, equations) in equation_axioms(errata_declarations, modules) {
+        let (Some(declared), Some(symbol)) = (declarations.get(name), loaded.symbols().get(name))
+        else {
+            continue;
+        };
+        let apart_sources: BTreeSet<Sort> = symbol
+            .attributes
+            .injection_sources_apart()
+            .iter()
+            .map(k_rust_backend::externalize::sort)
+            .collect();
+        if declared.parametric || apart_sources.is_empty() {
+            continue;
+        }
+        let Some(ingredient) = element_by(
+            &theory,
+            name,
+            declared.parametric,
+            symbol.attributes.value_count_reader_selects(),
+        ) else {
+            continue;
+        };
+        let Some(numbers) = equations
+            .iter()
+            .map(EquationAxiom::number)
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        let Some(&least) = numbers.iter().min() else {
+            continue;
+        };
+        for (equation, number) in equations.iter().zip(&numbers) {
+            if *number != least
+                || has_attribute(equation.attributes, "concrete")
+                || has_attribute(equation.attributes, "symbolic")
+                || !equation.head.sort_parameters.is_empty()
+                || !distinct_variables(equation.arguments, &mut BTreeSet::new())
+                || !always(equation.premise)
+            {
+                continue;
+            }
+            let value = match equation.value {
+                Pattern::And { arguments, .. } => match arguments.as_slice() {
+                    [value, Pattern::Top { .. }] => value,
+                    _ => continue,
+                },
+                value => value,
+            };
+            let Pattern::Application {
+                symbol: head,
+                arguments,
+            } = value
+            else {
+                continue;
+            };
+            let ([source, target], [argument]) =
+                (head.sort_parameters.as_slice(), arguments.as_slice())
+            else {
+                continue;
+            };
+            if head.name != *injection
+                || target != declared.result_sort
+                || !apart_sources.contains(source)
+                || !written_one_element(&theory, argument)
+            {
+                continue;
+            }
+            let element = if ingredient.is_some() {
+                format!(
+                    "kk:t400-ctor-functional's readings each give {name}'s side an element, no \
+                     sentence of it written"
+                )
+            } else {
+                format!("{name}'s one-value sentence gives its side one element")
+            };
+            found.push(FalseSentence {
+                form: UndecidedForm::EquatedInjectionApart,
+                entry: INJECTION_APART_ENTRY,
+                ingredient,
+                sentence: format!(
+                    "the equation {} of the module {}",
+                    Printer::compact().print_pattern(equation.pattern),
+                    equation.module
+                ),
+                witness: format!(
+                    "at every valuation, where {element}, which the equation makes \
+                     {injection}'s at an element of {source} and kk:t401-inj-ctor-distinct's \
+                     convention holds apart from {injection} at every element of {source}"
+                ),
+            });
         }
     }
     found
