@@ -3461,7 +3461,10 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
     // the value of the application's own operand. `SortISet`'s element symbol `isetItem` has
     // no one-value sentence, so the value of a set of it rests on the reading `hook-carries` of
     // hook-at-declared-sort (kk:t207-hook-result-sort; a8 Q47 (b), Q50), recorded where the
-    // end is written; the library's Set and the `MAP.Map` sorts rest on none.
+    // end is written; the library's Set and Map rest on none. `SortIMap` is a `MAP.Map` sort of
+    // the text's own whose element is not at `KItem`, where K's text states no concatenation,
+    // of distinct keys as of a shared one (kk:t207-hook-result-sort (7)): the value of the map
+    // of keys 9 and 10 rests on `hook-carries` too (re-recorded, a8 Q74; was none).
     let none: &[(&str, &str)] = &[];
     let carried: &[(&str, &str)] = &[("hook-at-declared-sort", "hook-carries")];
     let elsewhere = [
@@ -3506,7 +3509,7 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                 int(0)
             ),
             ground,
-            none,
+            carried,
         ),
         (
             "doneI",

@@ -5393,30 +5393,77 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
             ),
             "{mode:?}"
         );
-        assert!(
-            steps_to_an_end_asking_only_the_count(
-                &definition,
-                &format!("take{{}}({injected})"),
-                &internal_term(&definition, "got{}(a{}())"),
-                mode
-            ),
-            "{mode:?}"
-        );
     }
+    // `take` starts from the list of the one instance, whose value K's text does not state at a
+    // List cell collection's sort: t405 [ruling.kore] (5) states the SET and MAP hooks there,
+    // not the LIST hooks, and `itemListItem` has no F1 sentence (kk:t207-hook-result-sort (6)).
+    // It is one list under the reading `hook-carries` of hook-at-declared-sort, which a
+    // default-mode run takes and records beside the end's count (re-recorded, a8 Q74; was the
+    // count alone).
+    let hook_carries = ParameterReading {
+        parameter: "hook-at-declared-sort",
+        reading: "hook-carries",
+    };
+    let got = internal_term(&definition, "got{}(a{}())");
+    let default = run(
+        &definition,
+        &format!("take{{}}({injected})"),
+        ReadingMode::Default,
+    );
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == got
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ONE_VALUE, FUNCTIONAL_AXIOM, hook_carries]
+                && leaf.diagnostics.len() == 3
+        ),
+        "Default"
+    );
+    // A strict run withholds that reading and reaches the same end, where it halts at the
+    // count's points as before: the start's value is no step's condition here.
+    assert!(
+        steps_to_an_end_asking_only_the_count(
+            &definition,
+            &format!("take{{}}({injected})"),
+            &got,
+            ReadingMode::Strict
+        ),
+        "Strict"
+    );
     // Contrast: two instances.
     let two = "itemListConcat{}(itemListItem{}(a{}()), itemListItem{}(b{}()))";
     assert_ne!(
         internal_term(&definition, injected),
         internal_term(&definition, two)
     );
+    // The list of two instances is a concatenation at a List cell collection's sort, which K's
+    // text does not state either (t207 (6)): a default-mode run records `hook-carries` at the
+    // stuck start (re-recorded, a8 Q74; was no reading); a strict run is stuck with none.
     let stuck = format!("take{{}}({two})");
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        assert_eq!(
-            leaves(&definition, &stuck, mode),
-            vec![(true, internal_term(&definition, &stuck), 0)],
-            "{mode:?}"
-        );
-    }
+    let stuck_term = internal_term(&definition, &stuck);
+    let ends = |mode| {
+        run(&definition, &stuck, mode)
+            .into_iter()
+            .map(|leaf| {
+                (
+                    matches!(leaf.halt_reason, HaltReason::Stuck),
+                    leaf.pattern.term == stuck_term,
+                    leaf.readings().to_vec(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        ends(ReadingMode::Default),
+        vec![(true, true, vec![hook_carries])],
+        "Default"
+    );
+    assert_eq!(
+        ends(ReadingMode::Strict),
+        vec![(true, true, vec![])],
+        "Strict"
+    );
 }
 
 /// kk:t796-binder-middle-nonterminals' production `syntax Exp ::= "let" KVar "=" Exp "in" Exp

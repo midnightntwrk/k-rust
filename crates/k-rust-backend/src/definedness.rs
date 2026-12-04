@@ -291,8 +291,8 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// concatenation of two sets with no item in common has a value
 /// (kk:t35-set-concat-overlap, settled). The operands' own obligations are not this shape's: the
 /// walk states them separately ([`ceil_term_node`] walks an application's arguments), so they
-/// stay owed. At any other `SET.Set` sort K's text does not state the hooks' values
-/// ([`crate::term::SetSortKind`]), and the shape is not taken.
+/// stay owed. At another `SET.Set` sort than the library's K's text does not state
+/// `SET.difference` ([`crate::term::SetSortKind`]), and the shape is not taken.
 ///
 /// It is the evaluator of `SET.concat`'s row of `builtin::HOST_HOOK_DOMAINS`
 /// (`builtin::DomainEvaluator::DisjointSetOperands`), so every reader of the table takes the shape
@@ -300,7 +300,11 @@ fn model_literal(definition: &BackendDefinition, term: &Term) -> Option<Term> {
 /// the solver's domain plan ([`apply_ceil_equation`]).
 ///
 /// The concatenation of two sets that list their elements, every element of one apart from every
-/// element of the other, is shown too ([`keys_disjoint`]): the sets share no item.
+/// element of the other, is shown too ([`keys_disjoint`]): the sets share no item. This alone is
+/// taken at a Set cell collection's sort, where kk:t405-hook-attribute [ruling] A states the
+/// concatenation of two collections with no instance in common (the collection of the
+/// instances of both); a shared or undecided instance is not shown, and stays open
+/// (kk:t207-hook-result-sort (5)). At another sort (t207 (7)) nothing is taken.
 pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
     let hooked =
         |symbol: &crate::term::Symbol, hook: &str| symbol.attributes.hook.as_deref() == Some(hook);
@@ -313,11 +317,15 @@ pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &
     let Some(crate::term::CollectionMetadata::Set(set)) = &symbol.attributes.collection else {
         return false;
     };
-    if !hooked(symbol, "SET.concat")
-        || set.set_kind.repeat_open_point().is_some()
-        || arguments.len() != 2
-    {
+    if !hooked(symbol, "SET.concat") || arguments.len() != 2 {
         return false;
+    }
+    match set.set_kind {
+        crate::term::SetSortKind::Library => {}
+        crate::term::SetSortKind::CellCollection => {
+            return keys_disjoint(definition, &arguments[0], &arguments[1]);
+        }
+        crate::term::SetSortKind::Other { .. } => return false,
     }
     let subtracts = |difference: &Term, subtrahend: &Term| {
         matches!(
@@ -335,10 +343,12 @@ pub(crate) fn disjoint_set_concatenation(definition: &BackendDefinition, term: &
 
 /// Whether `term` is a concatenation of maps (`MAP.concat`) of two operands with no key in
 /// common, shown by [`keys_disjoint`]: such a concatenation has a value at defined operands
-/// (kk:t36-map-concat [ruling.kore] (3), settled). It is the evaluator of `MAP.concat`'s row of
-/// `builtin::HOST_HOOK_DOMAINS` (`builtin::DomainEvaluator::DisjointMapKeys`), which reads it only
-/// at the library's Map sort (`builtin::HostSort::Map`). The operands' own obligations stay
-/// owed, as at [`disjoint_set_concatenation`].
+/// (kk:t36-map-concat [ruling.kore] (3), settled; at a Map cell collection's sort
+/// kk:t405-hook-attribute [ruling] A, the collection of both). It is the evaluator of
+/// `MAP.concat`'s row of `builtin::HOST_HOOK_DOMAINS` (`builtin::DomainEvaluator::DisjointMapKeys`),
+/// which reads it only at the library's Map sort and a Map cell collection's
+/// (`builtin::HostSort::Map`), never at another Map sort (kk:t207-hook-result-sort (7)). The
+/// operands' own obligations stay owed, as at [`disjoint_set_concatenation`].
 pub(crate) fn disjoint_map_concatenation(definition: &BackendDefinition, term: &Term) -> bool {
     let TermKind::Application {
         symbol, arguments, ..
@@ -2939,6 +2949,22 @@ fn ceil_term_node<'a>(
                 children.extend(entries.iter().flat_map(|(key, value)| [key, value]));
             }
             children.extend(rest);
+            // At a `MAP.Map` sort where K's text does not state the hooks
+            // (kk:t207-hook-result-sort (7)) the map's value rests on the reading
+            // `hook-carries`: its element symbol's where no F1 sentence is written, and its
+            // concatenation's, of distinct keys as of a shared one (`term::element_open_point`).
+            // As at a set below, it is stated only where a symbolic decider takes that reading
+            // (`repeat_reading_stated`), under which a shared key has no value, as at the
+            // library's Map (kk:t36-map-concat); otherwise the map's definedness stays one opaque
+            // `\ceil`. At the library's Map and at a cell Map collection's sort K's text states
+            // the binding one element and a shared key no value (kk:t405-hook-attribute [ruling]
+            // A, [ruling.kore] (5)), so the disequalities below are stated with no reading.
+            if let Some(point) = crate::term::element_open_point(term.kind())
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+                return Ok(Vec::new());
+            }
             if skip && rest.is_none() && keys_apart(&entries.summary()) {
                 return Ok(Vec::new());
             }
@@ -2965,6 +2991,17 @@ fn ceil_term_node<'a>(
                 children.push(middle);
                 push_list_items(definition, tails, skip, children);
             }
+            // At a List cell collection's sort and a text's own `LIST.List` sort whose element
+            // is not at `KItem`, K's text does not state the LIST hooks
+            // (kk:t207-hook-result-sort (6), (7)): the list's value rests on the reading
+            // `hook-carries` (`term::element_open_point`), stated where a symbolic decider takes
+            // it, and otherwise its definedness stays one opaque `\ceil`. Under that reading,
+            // as at the library's List, a list owes nothing of its own.
+            if let Some(point) = crate::term::element_open_point(term.kind())
+                && !repeat_reading_stated(point)
+            {
+                before.push(Predicate::Ceil(term.clone()));
+            }
             Ok(Vec::new())
         }
         TermKind::Set {
@@ -2985,17 +3022,17 @@ fn ceil_term_node<'a>(
             // only where the hook carries to that sort (kk:t207-hook-result-sort (7)), or where
             // the text writes its F1 sentence `∃V. V = elem(K)`
             // (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)): otherwise it is
-            // a declared symbol, and a set holding even one element may have no value. Where no
-            // such sentence is written (`SetSortKind::element_open_point`), a set with an
-            // element is defined there under the reading `hook-carries` of hook-at-declared-sort,
-            // stated only where a symbolic decider takes it (`repeat_reading_stated`); otherwise
-            // its definedness stays one opaque `\ceil`, which holds in every reading. At the
-            // library's sort K's own `SET.element` has a value at every element
-            // (kk:t35-set-concat-overlap), and at a cell collection's sort K's text states the
-            // element the collection of one instance (kk:t405-hook-attribute [ruling] A,
-            // [ruling.kore] (2), (5)).
-            if !elements.is_empty()
-                && let Some(point) = set.set_kind.element_open_point()
+            // a declared symbol, and a set holding even one element may have no value. Nor is
+            // the concatenation stated there, of distinct elements as of a repeated one (t207
+            // (7)). Where either is so (`term::element_open_point`), the set is defined under
+            // the reading `hook-carries` of hook-at-declared-sort, stated only where a symbolic
+            // decider takes it (`repeat_reading_stated`); otherwise its definedness stays one
+            // opaque `\ceil`, which holds in every reading. At the library's sort K's own
+            // `SET.element` has a value at every element (kk:t35-set-concat-overlap), and at a
+            // cell collection's sort K's text states the element the collection of one instance
+            // and the concatenation of collections with no instance in common their union
+            // (kk:t405-hook-attribute [ruling] A, [ruling.kore] (2), (5)).
+            if let Some(point) = crate::term::element_open_point(term.kind())
                 && !repeat_reading_stated(point)
             {
                 before.push(Predicate::Ceil(term.clone()));
@@ -7233,38 +7270,72 @@ mod tests {
 
         // Work that takes no reading states none of `hook-carries`: under `dedup` the set is
         // defined where its element is in its rest too, so the set's own definedness stays one
-        // opaque `\ceil`, beside its element's. The map's absence is K's text at every map sort.
+        // opaque `\ceil`, beside its element's. So does the map's: `SortMap`'s element is at
+        // `SortKey`, where K's text states no concatenation (kk:t207-hook-result-sort (7)).
         let (withheld, _) = collection_obligations(&definition, map_source, set_source);
         assert!(withheld.contains(&expected[0]), "{withheld:?}");
-        assert!(withheld.contains(&expected[1]), "{withheld:?}");
+        assert!(!withheld.contains(&expected[1]), "{withheld:?}");
         assert!(!withheld.contains(&expected[2]), "{withheld:?}");
-        assert!(
-            withheld.contains(&Predicate::Ceil(internal(&definition, set_source))),
-            "{withheld:?}"
+        for source in [map_source, set_source] {
+            assert!(
+                withheld.contains(&Predicate::Ceil(internal(&definition, source))),
+                "{withheld:?}"
+            );
+        }
+        // The cause contrast: at the library's Map K's text states the concatenation
+        // (kk:t36-map-concat), and the absence is stated with no reading.
+        let library = library_collections_definition();
+        let library_source = "mapConcat{}(mapItem{}(K:SortKItem{}, V:SortKItem{}), M:SortMap{})";
+        assert_eq!(
+            ceil_term(&library, &internal(&library, library_source)).unwrap(),
+            vec![absence(
+                &library,
+                &library_map(&library),
+                "K:SortKItem{}",
+                "M:SortMap{}"
+            )]
         );
     }
 
     /// Two entries over one rest: one absence per entry, each from the rest alone, beside the
-    /// keys' disequality.
+    /// keys' disequality. The map is the library's (`library_collections_definition`), whose
+    /// concatenation K's text states (kk:t36-map-concat), so work that takes no reading states
+    /// all three. (Moved from `collection_definition`'s `SortMap`, whose element is at
+    /// `SortKey`: there K's text states no concatenation (kk:t207-hook-result-sort (7)) and
+    /// such work leaves the map one opaque `\ceil`.)
     #[test]
     fn each_entry_beside_an_opaque_rest_has_its_own_absence_obligation() {
-        let definition = collection_definition("");
-        let (map, _) = keyed_collections(&definition);
-        let source = r#"mapConcat{}(mapConcat{}(mapItem{}(A:SortKey{}, V:SortValue{}),
-            mapItem{}(B:SortKey{}, W:SortValue{})), M:SortMap{})"#;
-        let (obligations, _) =
-            collection_obligations(&definition, source, "setItem{}(A:SortKey{})");
+        let definition = library_collections_definition();
+        let map = library_map(&definition);
+        let source = r#"mapConcat{}(mapConcat{}(mapItem{}(A:SortKItem{}, V:SortKItem{}),
+            mapItem{}(B:SortKItem{}, W:SortKItem{})), M:SortMap{})"#;
+        let obligations = ceil_term(&definition, &internal(&definition, source)).unwrap();
         assert_eq!(
             obligations,
             vec![
                 Predicate::Not(Arc::new(Predicate::Equals(
-                    internal(&definition, "A:SortKey{}"),
-                    internal(&definition, "B:SortKey{}")
+                    internal(&definition, "A:SortKItem{}"),
+                    internal(&definition, "B:SortKItem{}")
                 ))),
-                absence(&definition, &map, "A:SortKey{}", "M:SortMap{}"),
-                absence(&definition, &map, "B:SortKey{}", "M:SortMap{}"),
+                absence(&definition, &map, "A:SortKItem{}", "M:SortMap{}"),
+                absence(&definition, &map, "B:SortKItem{}", "M:SortMap{}"),
             ]
         );
+    }
+
+    /// The library Map of [`library_collections_definition`], as a keyed collection.
+    fn library_map(definition: &BackendDefinition) -> KeyedCollection {
+        let map = internal(
+            definition,
+            "mapConcat{}(mapItem{}(K:SortKItem{}, V:SortKItem{}), M:SortMap{})",
+        );
+        let TermKind::Map {
+            definition: map, ..
+        } = map.kind()
+        else {
+            panic!("a map: {map:?}");
+        };
+        KeyedCollection::Map(map.clone())
     }
 
     /// A membership function at exactly the key (or element) and collection sorts states the
@@ -7304,14 +7375,19 @@ mod tests {
 
     /// Once its rest is a collection with entries, an absence is decided through them: false
     /// when they bind the key, the absences of the key and of theirs from their own rest when
-    /// they do not, and no obligation over a unit.
+    /// they do not, and no obligation over a unit. The map cases are at the library's Map,
+    /// whose concatenation K's text states (kk:t36-map-concat), with no reading. (Moved from
+    /// `collection_definition`'s `SortMap`, whose element is at `SortKey`, where K's text states
+    /// no concatenation, kk:t207-hook-result-sort (7).)
     #[test]
     fn an_absence_is_decided_through_the_entries_of_its_rest() {
+        let library = library_collections_definition();
+        let map = library_map(&library);
         let definition = collection_definition("");
-        let (map, set) = keyed_collections(&definition);
-        let simplified = |predicate: Predicate| {
+        let (_, set) = keyed_collections(&definition);
+        let simplified_in = |definition: &BackendDefinition, predicate: Predicate| {
             simplify_predicates_with_solver(
-                &definition,
+                definition,
                 &[predicate],
                 &[],
                 SimplificationOptions::default(),
@@ -7320,26 +7396,29 @@ mod tests {
             .unwrap()
             .unwrap()
         };
+        let simplified = |predicate: Predicate| simplified_in(&definition, predicate);
+        let one = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))"#;
+        let two = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))"#;
+        let map_rest = |key: &str| {
+            format!("mapConcat{{}}(mapItem{{}}({key}, W:SortKItem{{}}), N:SortMap{{}})")
+        };
         let a = r#"\dv{SortKey{}}("a")"#;
         let b = r#"\dv{SortKey{}}("b")"#;
-        let map_rest = |key: &str| {
-            format!("mapConcat{{}}(mapItem{{}}({key}, W:SortValue{{}}), N:SortMap{{}})")
-        };
         let set_rest = |key: &str| format!("setConcat{{}}(setItem{{}}({key}), T:SortSet{{}})");
 
         assert_eq!(
-            simplified(absence(&definition, &map, a, &map_rest(a))),
+            simplified_in(&library, absence(&library, &map, one, &map_rest(one))),
             vec![Predicate::False]
         );
         assert_eq!(
-            simplified(absence(&definition, &map, a, &map_rest(b))),
+            simplified_in(&library, absence(&library, &map, one, &map_rest(two))),
             vec![
-                absence(&definition, &map, a, "N:SortMap{}"),
-                absence(&definition, &map, b, "N:SortMap{}"),
+                absence(&library, &map, one, "N:SortMap{}"),
+                absence(&library, &map, two, "N:SortMap{}"),
             ]
         );
         assert_eq!(
-            simplified(absence(&definition, &map, a, "mapUnit{}()")),
+            simplified_in(&library, absence(&library, &map, one, "mapUnit{}()")),
             Vec::<Predicate>::new()
         );
 
@@ -10003,6 +10082,132 @@ mod tests {
             panic!("two map variables stay one application: {other_opaque:?}");
         };
         assert!(crate::builtin::host_hook_row(&other, symbol).is_none());
+    }
+
+    /// A text with a Map cell collection `<accts>` of `<acct>` instances keyed on an Int, and a
+    /// Set cell collection `<items>` of `<item>` instances, in the shapes the reader's test of
+    /// kk:t405-hook-attribute [ruling.kore] (5) reads (`query::cell_collection_sort`); beside
+    /// them `SortZMap` and `SortZSet`, the same declarations at sorts no collection cell holds.
+    fn cell_collections_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                sort SortAcctCell{} [] sort SortAcctsCell{} []
+                sort SortItemCell{} [] sort SortItemsCell{} []
+                symbol acct{}(SortInt{}) : SortAcctCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                symbol accts{}(SortAcctCellMap{}) : SortAcctsCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                symbol item{}(SortInt{}) : SortItemCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                symbol items{}(SortItemCellSet{}) : SortItemsCell{}
+                    [cell{}(), constructor{}(), functional{}(), injective{}()]
+                hooked-sort SortAcctCellMap{}
+                    [hook{}("MAP.Map"), unit{}(cmUnit{}()), element{}(cmItem{}()), concat{}(cmConcat{}())]
+                hooked-symbol cmUnit{}() : SortAcctCellMap{} [function{}(), hook{}("MAP.unit")]
+                hooked-symbol cmItem{}(SortInt{}, SortAcctCell{}) : SortAcctCellMap{}
+                    [function{}(), hook{}("MAP.element")]
+                hooked-symbol cmConcat{}(SortAcctCellMap{}, SortAcctCellMap{}) : SortAcctCellMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-sort SortItemCellSet{}
+                    [hook{}("SET.Set"), unit{}(csUnit{}()), element{}(csItem{}()), concat{}(csConcat{}())]
+                hooked-symbol csUnit{}() : SortItemCellSet{} [function{}(), hook{}("SET.unit")]
+                hooked-symbol csItem{}(SortItemCell{}) : SortItemCellSet{}
+                    [function{}(), hook{}("SET.element")]
+                hooked-symbol csConcat{}(SortItemCellSet{}, SortItemCellSet{}) : SortItemCellSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+                hooked-sort SortZMap{}
+                    [hook{}("MAP.Map"), unit{}(zmUnit{}()), element{}(zmItem{}()), concat{}(zmConcat{}())]
+                hooked-symbol zmUnit{}() : SortZMap{} [function{}(), hook{}("MAP.unit")]
+                hooked-symbol zmItem{}(SortInt{}, SortAcctCell{}) : SortZMap{}
+                    [function{}(), hook{}("MAP.element")]
+                hooked-symbol zmConcat{}(SortZMap{}, SortZMap{}) : SortZMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                hooked-sort SortZSet{}
+                    [hook{}("SET.Set"), unit{}(zsUnit{}()), element{}(zsItem{}()), concat{}(zsConcat{}())]
+                hooked-symbol zsUnit{}() : SortZSet{} [function{}(), hook{}("SET.unit")]
+                hooked-symbol zsItem{}(SortItemCell{}) : SortZSet{}
+                    [function{}(), hook{}("SET.element")]
+                hooked-symbol zsConcat{}(SortZSet{}, SortZSet{}) : SortZSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}()]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the cell collections' text parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the cell collections' text loads")
+    }
+
+    /// `MAP.concat`'s and `SET.concat`'s rows of `builtin::HOST_HOOK_DOMAINS` at a cell
+    /// collection's sort (kk:t405-hook-attribute [ruling] A, [ruling.kore] (5)): the concatenation
+    /// of two Map collections with no key in common is the collection of both, and of two Set
+    /// collections with no instance in common likewise, so the rows are read there and give a
+    /// value exactly where their evaluators show the operands disjoint ([`keys_disjoint`]:
+    /// `1 |-> _` and `2 |-> _` apart, `1 |-> _` twice not). The term builder merges two operands
+    /// that list their keys into one collection, whose definedness the walk states (nothing at
+    /// apart keys, no value at a shared Map key); the row meets `L R`, two operands of unknown
+    /// keys, where it shows nothing and gives no domain. The contrast differs only in the sort:
+    /// `SortZMap` and `SortZSet` pass no reader's test, K's text does not state the hooks there
+    /// (t207 (7)), and no row is read.
+    #[test]
+    fn cell_collection_concatenation_is_defined_where_its_listed_keys_are_apart() {
+        let definition = cell_collections_definition();
+        let term = |source: &str| {
+            definition
+                .internalize_term(&parse_pattern(source).unwrap(), &[])
+                .unwrap()
+        };
+        let int = |n: u8| format!(r#"\dv{{SortInt{{}}}}("{n}")"#);
+        let binding =
+            |item: &str, n: u8| term(&format!("{item}{{}}({}, acct{{}}({}))", int(n), int(n)));
+        // `concat(L, R)` of two variables: one application, its symbol the row's.
+        let opaque = |concat: &str, sort: &str| {
+            let opaque = term(&format!("{concat}{{}}(L:{sort}{{}}, R:{sort}{{}})"));
+            let TermKind::Application { symbol, .. } = opaque.kind() else {
+                panic!("two variables stay one application: {opaque:?}");
+            };
+            (symbol.clone(), opaque)
+        };
+        assert!(keys_disjoint(
+            &definition,
+            &binding("cmItem", 1),
+            &binding("cmItem", 2)
+        ));
+        assert!(!keys_disjoint(
+            &definition,
+            &binding("cmItem", 1),
+            &binding("cmItem", 1)
+        ));
+        let apart = term(&format!(
+            "cmConcat{{}}({}, {})",
+            format_args!("cmItem{{}}({}, acct{{}}({}))", int(1), int(1)),
+            format_args!("cmItem{{}}({}, acct{{}}({}))", int(2), int(2))
+        ));
+        assert!(
+            matches!(apart.kind(), TermKind::Map { rest: None, .. }),
+            "{apart:?}"
+        );
+        assert_eq!(ceil_term(&definition, &apart).unwrap(), Vec::new());
+        for (concat, sort, hook) in [
+            ("cmConcat", "SortAcctCellMap", "MAP.concat"),
+            ("csConcat", "SortItemCellSet", "SET.concat"),
+        ] {
+            let (symbol, opaque) = opaque(concat, sort);
+            assert_eq!(
+                crate::builtin::host_hook_row(&definition, &symbol).map(|row| row.hook),
+                Some(hook),
+                "{concat}"
+            );
+            assert!(
+                crate::builtin::host_hook_domain(&definition, &opaque).is_none(),
+                "{concat}"
+            );
+        }
+        for (concat, sort) in [("zmConcat", "SortZMap"), ("zsConcat", "SortZSet")] {
+            let (symbol, _) = opaque(concat, sort);
+            assert!(
+                crate::builtin::host_hook_row(&definition, &symbol).is_none(),
+                "{concat}"
+            );
+        }
     }
 
     /// A total head `{head}(X) = rhs` over `SortInt`, of result sort `result`, for
