@@ -410,36 +410,160 @@ fn holds_overload(modules: &[&Module]) -> bool {
 /// them ([`UnitNoModel::constructor_facts`], the module's header).
 #[must_use]
 pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option<UnitNoModel<'a>> {
+    // A law's own first meeting is found in the first pass that finds it, so the first pass that
+    // finds any law's is the least of the laws' own, the first law (in symbol order) among ties.
+    let mut first: Option<(usize, UnitNoModel<'a>)> = None;
+    for (pass, found) in law_meetings(definition, module).into_iter().flatten() {
+        if first.as_ref().is_none_or(|(least, _)| pass < *least) {
+            first = Some((pass, found));
+        }
+    }
+    first.map(|(_, found)| found)
+}
+
+/// Each unit law of the theory of `module` ([`unit_laws`], in symbol order) with its own first
+/// meeting ([`NoModelCase`]) in the passes of [`unit_law_no_model`], or `None` where no pass finds
+/// one at that law. Every law is `None` in a theory that holds an overload family
+/// ([`holds_overload`]).
+///
+/// A meeting at a law leaves the theory no model by that law and the facts it reads, and names
+/// that law's entries ([`UnitNoModel::ingredient`]); it says nothing of another law, which is a
+/// sentence of the theory of its own.
+#[must_use]
+pub fn unit_law_meetings<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Vec<(UnitLaw<'a>, Option<UnitNoModel<'a>>)> {
+    let laws = unit_laws(definition, module);
+    let meetings = law_meetings(definition, module);
+    laws.into_iter()
+        .zip(meetings)
+        .map(|(law, found)| (law, found.map(|(_, found)| found)))
+        .collect()
+}
+
+/// Each unit law's own first meeting with the index of the pass that finds it, in the order of
+/// [`unit_laws`]: the passes read growing sets of facts (the module's header), each first without
+/// t400's existence, then with it.
+fn law_meetings<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Vec<Option<(usize, UnitNoModel<'a>)>> {
     let modules = closure(definition, module);
     let declarations = declared(&modules);
     let laws = unit_laws_of(&declarations);
     if laws.is_empty() || holds_overload(&modules) {
-        return None;
+        return vec![None; laws.len()];
     }
     let written = stated_facts(definition, module);
-    [(false, false), (false, true), (true, false), (true, true)]
-        .into_iter()
-        .flat_map(|readings| [(readings, false), (readings, true)])
-        .find_map(
-            |((constructor_facts, one_value_reading), value_count_existence)| {
-                let facts = Facts {
-                    written: &written,
-                    declarations: &declarations,
-                    constructor_facts,
-                    one_value_reading,
-                    value_count_existence,
-                };
-                laws.iter().find_map(|law| {
-                    meeting(law, &facts, &declarations).map(|case| UnitNoModel {
-                        law: law.clone(),
-                        case,
+    let passes: Vec<(bool, bool, bool)> =
+        [(false, false), (false, true), (true, false), (true, true)]
+            .into_iter()
+            .flat_map(|(constructor_facts, one_value_reading)| {
+                [false, true].map(|value_count_existence| {
+                    (constructor_facts, one_value_reading, value_count_existence)
+                })
+            })
+            .collect();
+    laws.iter()
+        .map(|law| {
+            passes.iter().enumerate().find_map(
+                |(pass, &(constructor_facts, one_value_reading, value_count_existence))| {
+                    let facts = Facts {
+                        written: &written,
+                        declarations: &declarations,
                         constructor_facts,
                         one_value_reading,
-                        value_count_element: value_count_existence,
+                        value_count_existence,
+                    };
+                    meeting(law, &facts, &declarations).map(|case| {
+                        (
+                            pass,
+                            UnitNoModel {
+                                law: law.clone(),
+                                case,
+                                constructor_facts,
+                                one_value_reading,
+                                value_count_element: value_count_existence,
+                            },
+                        )
                     })
-                })
-            },
-        )
+                },
+            )
+        })
+        .collect()
+}
+
+/// The unit-law sentences of a theory outside [`UnitFragment`]'s fragments that no meeting reads
+/// ([`unread_unit_laws`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnreadUnitLaws<'a> {
+    /// Why the theory lies in neither fragment.
+    pub outside: Outside,
+    /// The unit laws at which [`unit_law_meetings`] finds no meeting of their own.
+    pub unmet: Vec<UnitLaw<'a>>,
+    /// The unhooked symbols carrying `unit{}(..)` that state no law of [`unit_laws`]' shape (a
+    /// unit declared nowhere, an argument of another shape, a symbol declared twice or with sort
+    /// parameters): what each states is open (kk:t100-ctor-unit [ruling.kore] (2)), so no meeting
+    /// is found at it.
+    pub shapeless: Vec<&'a str>,
+}
+
+/// The unit laws of the theory of `module` that krust does not read, law by law: where the
+/// theory lies in neither of [`UnitFragment`]'s fragments ([`unit_law_fragment`]), each law at
+/// which [`unit_law_meetings`] finds no meeting of its own, and each unhooked `unit{}(..)` in no
+/// law's shape; `None` where the theory lies in a fragment or every law has its own meeting and
+/// every `unit{}(..)` is a law.
+///
+/// Outside the fragments a law is a sentence of the theory that no check computes but its own
+/// meeting: a meeting at another law shows the theory no model by that law and its facts, and
+/// says nothing of this one. An answer that leaves an unread law out is an answer about the
+/// theory without that sentence, a different theory, so a reader refuses where this is `Some`,
+/// before any meeting at another law, whether that meeting rests on a reading or on none.
+///
+/// A parametric variant [`variant_no_model`] decides is its law's own meeting: the variant's
+/// sentence and that law leave the theory no model by kk:t833-erratum-parametric-variant's
+/// steps, so the law is read there. It reads no other law.
+#[must_use]
+pub fn unread_unit_laws<'a>(
+    definition: &'a Definition,
+    module: &str,
+) -> Option<UnreadUnitLaws<'a>> {
+    let outside = unit_law_fragment(definition, module).err()?;
+    let variant_law = variant_no_model(definition, module).map(|variant| variant.law);
+    let unmet: Vec<UnitLaw<'a>> = unit_law_meetings(definition, module)
+        .into_iter()
+        .filter_map(|(law, found)| found.is_none().then_some(law))
+        .filter(|law| variant_law.as_ref() != Some(law))
+        .collect();
+    let laws: BTreeSet<&str> = unit_laws(definition, module)
+        .into_iter()
+        .map(|law| law.symbol)
+        .collect();
+    let shapeless: Vec<&'a str> = closure(definition, module)
+        .into_iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } if attribute(attributes, "unit").is_some()
+                && !laws.contains(symbol.name.as_str()) =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    (!unmet.is_empty() || !shapeless.is_empty()).then_some(UnreadUnitLaws {
+        outside,
+        unmet,
+        shapeless,
+    })
 }
 
 /// The first of [`NoModelCase`]'s meetings of `law` with `facts`, in its order.
