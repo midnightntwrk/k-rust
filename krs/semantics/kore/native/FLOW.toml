@@ -2923,14 +2923,12 @@ reason = "precision; LAWPROBE3 (b): c : S, S -> S with constructor{}(), function
 # (section 5's use of the verdict and oneWayAt at check are not read here). kore.k is not changed here.
 # `reaches` by krust 75ce2b3a34 krun of the kcompile of a kore.k byte-identical to main 3378c48458's (wvpair/kc,
 # nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
-[[waiver]]
-check = "expectation"
-program = "native/controls/c5183-lawprobe4-written-unit-shape-inj-rewrite-lhs-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
-cites = "kk:t401-inj-ctor-distinct"
-ticket = "KK-LAWPROBE4-T401-WRITTEN-LAW"
-reason = "a wrong value: kore.k answers the start's finals {check(inj{B,T}(b()))} where the end is nomodel{kk:t401-inj-ctor-distinct} under every reading (Strict included). LAWPROBE4 (a): t401 [ruling.kore] (7)'s own text with c5182's wrapper step: g : T, T -> T with no attribute, the subsort sentence of B < T, the written equation g(inj{B,T}(X), Y) = inj{B,T}(X) with no attribute, the rewrite axiom check(g(inj{B,T}(b()), d())) => found, the start check(inj{B,T}(b())). t401's scope test reads attributes only, so it selects g, the convention's sentence \\not(\\and(g(X1, X2), inj{B,T}(Y0))) stays in the theory, and the equation at any x of B, y of T makes g(inj(x), y) inj(x)'s one element: no model. Decided by rule [t401-inj-ctor-apart] (section 18, apartAt): the matcher meets r's left side's g(inj(b()), d()) against the start's inj{B,T}(b()), injCtorApart holds (guard t401Selected/t401Excluded: no function{}(), idem{}(), unit{}(), overload, ..; no written axiom read, as t401 (4) rules), the heads are apart (headsApart(noWhy)), check is one way, so r does not apply and the start is final. No whole-text check sets the convention's sentence beside the equation: WREQINJ's weqInjNoModelIn reads a nullary c() = inj(t) only. Closed forward by a whole-text check of t401 (7) that reads a written equation equating a term of a symbol t401 selects with an injection at one of its arguments (the unit and idem shapes), as WREQINJ does at a nullary c"
-
+# LAWFIX1 (2026-12-04): c5183's waiver KK-LAWPROBE4-T401-WRITTEN-LAW is dropped. kore.k's rule
+# [t401-written-eq-inj-apart-arg] (section 5b, WREQINJ extended to c at any arguments, the injection's side valued)
+# reads the written equation beside t401's convention, and the WREQINJ check now names t836 (f) beside t401 (KCore,
+# 2026-12-04): expected nomodel {t401, t836}, c5183's end, and c5110's (its end now names t836 too). Expected, not
+# yet measured. c5185-lawfix1-written-unit-shape-idem-attr-rewrite-lhs-step, c5183's text with idem{}() on g, ends
+# {found}; its answer is not yet measured.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step/kore-k.toml"

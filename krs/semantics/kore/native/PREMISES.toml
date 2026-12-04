@@ -1397,3 +1397,5 @@ t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
 t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]
+# LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
+t401-written-eq-inj-apart-arg-dropped = ["conventions", "ml-meaning"]

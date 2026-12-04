@@ -7218,7 +7218,8 @@ module KORE-NATIVE
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 alone (KCore 2026-12-04)
          ListItem(njInjCtorIds(cxFa(Cx), cxSens(Cx)))                                 // C5101: the same, the term's element t400's under every reading; t400 and t401 (KCore 2026-12-04)
-         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c() = inj(t), c valued and t401-selected; t401 alone, (7)
+         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
+         ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
@@ -11571,13 +11572,16 @@ module KORE-NATIVE
   // contradicting the convention's leaves the convention in the theory and the text no model ((7):
   // the scope test reads no written axiom, and its second bullet names the \implies form among those
   // stating what the bare shape states). Only written sentences and t401's settled convention are
-  // read, so the check holds under every reading (Strict included), and the id is t401's alone
-  // (njInjApartEntry, as at c5080): (7) states the contradiction, the other ingredients are written.
-  // Not read here, and answering as before: a c with no written one-value sentence (its element
-  // t400's, which would name t400 beside t401 as at C5101), a c whose element only the equation
-  // gives through a valued t, and a c with arguments. Control
+  // read, so the check holds under every reading (Strict included). The ids are t401's (njInjApartEntry:
+  // (7) states the contradiction) and t836's (writtenFactsNoDen: its clause (f), two applications a
+  // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
+  // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
+  // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
+  // Not read here: a c with no written one-value sentence (its element t400's, which would name
+  // t400 beside t401 as at C5101) unless t is valued, and a c with arguments; the rule
+  // t401-written-eq-inj-apart-arg below reads both where the injection's side is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
-  // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 alone. Without the rule no check
+  // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
   // (MUTATIONS.toml t401-written-eq-inj-apart-dropped): the check never holds.
   syntax Bool ::= weqInjNoModelIn(Facts, List)                                [function, total, symbol(weqInjNoModelIn)]   // the facts, the stated List
@@ -11589,6 +11593,7 @@ module KORE-NATIVE
   rule weqInjNoModelIn(Fa, ListItem(_) L) => weqInjNoModelIn(Fa, L) [owise]
   rule weqInjAx(Fa, \equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ))
     => weqInjEq(Fa, andTop(X), andTop(Y)) orBool weqInjEq(Fa, andTop(Y), andTop(X))
+       orBool weqArgEq(Fa, andTop(X), andTop(Y)) orBool weqArgEq(Fa, andTop(Y), andTop(X))
   rule weqInjAx(Fa, \implies { _:KoreSort } ( P:KorePattern , Q:KorePattern )) => weqInjAx(Fa, eqBody(Q))
     requires wieTop(andTop(P)) andBool isEquality(eqBody(Q))
   rule weqInjAx(_, _) => false [owise]
@@ -11597,6 +11602,46 @@ module KORE-NATIVE
     => C in Fu andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
        andBool njInjOne(injSymIn(At, symIds(At)))
   rule weqInjEq(_, _, _) => false [owise]
+  // The same equation at a term of c at any arguments, its element given by the injection's side
+  // (LAWFIX1; kk:t401-inj-ctor-distinct [ruling.kore] (7)'s own example, g(inj{B,T}(X), Y) =
+  // inj{B,T}(X)). Let a written axiom of the forms above state c(P1, .., Pn) = inj{A, S}(t), either
+  // side first, with c selected by t401's scope test at A < S (injCtorApart, as above), the text
+  // declaring one sortInjection{}() symbol (njInjOne), inj{A, S}'s one-value sentence written
+  // (inst(inj, A, S) in Fu: the subsort axiom, \exists Val. Val = inj{A, S}(From), as kompile writes
+  // it), and t either an element variable of A or a nullary symbol with a written one-value
+  // sentence (weqArgValued). Take any valuation (carriers are non-empty,
+  // introduction-to-matching-logic.tex:703-707): t denotes an element y of A, and the one-value
+  // sentence makes inj{A, S}(y) one element e (tex:960-964). The equation holds at that valuation,
+  // so c(P1, .., Pn) denotes {e} (tex:880-885). An application at sets is the union of its
+  // applications at their elements (tex:704-715), so e is c's at some elements x1, .., xn of the
+  // Pi's sets, and \and{S}(c(x1, .., xn), inj{A, S}(y)) holds e, which the convention's sentence
+  // \not{S}(\and{S}(c(X1, .., Xn), inj{A, S}(Y0:A))) ((6), settled) denies. Nothing of the Pi is
+  // read: the argument holds whatever they denote, so the unit shape g(inj(X), Y) = inj(X) and the
+  // idempotency shape g(inj(X), inj(X)) = inj(X) are both read, and a nullary c with no written
+  // one-value sentence too. Only written sentences and t401's settled convention are read, so the
+  // check holds under every reading (Strict included). The ids are the nullary rule's: t836's clause
+  // (f) (two applications a written sentence makes one set, apart by t401's settled convention, one
+  // of them given an element by a written one-value sentence, here inj's) and t401, at equal rank
+  // (KCore, 2026-12-04, LAWFIX1). Not read, and answering as before: a right side that is a
+  // variable of S (g(X, X) = X at X:S, which at X := an injected element is the same contradiction:
+  // left for a check of its own), t a term of another form, and a pair A < S whose inj{A, S} has no
+  // written one-value sentence (its element coherence's, kk:t399-inj-coherence-convention, under
+  // which t836's naming is not ruled). Control
+  // native/controls/c5183-lawprobe4-written-unit-shape-inj-rewrite-lhs-nomodel: nomodel of t401 and
+  // t836; without the rule the matcher's [t401-inj-ctor-apart] decides r's left side apart from the
+  // start and the run answers the start's finals, a value where the end is no model. Alternative
+  // (MUTATIONS.toml t401-written-eq-inj-apart-arg-dropped): the check never holds.
+  syntax Bool ::= weqArgEq(Facts, KorePattern, KorePattern)                   [function, total, symbol(weqArgEq)]          // .., c's side, the injection's side
+                | weqArgValued(Set, KoreSort, KorePattern)                    [function, total, symbol(weqArgValued)]      // Fu, A, t
+  rule [t401-written-eq-inj-apart-arg]: weqArgEq(facts(Fu, Di, In, At, Sy), `kore'App`(C:KoreSymbolId, .KoreSorts, _:KorePatterns),
+                                                 `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(T:KorePattern, .KorePatterns)))
+    => inst(I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))) in Fu andBool weqArgValued(Fu, A, T)
+       andBool injCtorApart(facts(Fu, Di, In, At, Sy), I, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)), C, .KoreSorts)
+       andBool njInjOne(injSymIn(At, symIds(At)))
+  rule weqArgEq(_, _, _) => false [owise]
+  rule weqArgValued(_, A:KoreSort, `kore'ElemVar`(_:KoreId, B:KoreSort)) => B ==K A
+  rule weqArgValued(Fu, _, `kore'App`(D:KoreSymbolId, .KoreSorts, .KorePatterns)) => D in Fu
+  rule weqArgValued(_, _, _) => false [owise]
 
   // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
   // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,
