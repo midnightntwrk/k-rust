@@ -190,9 +190,9 @@ light = [
   "package(kink-native) & kind(lib) & test(=execution::tests::a_reading_is_cited_by_its_entry_and_reading)",
   "package(kink-native) & kind(lib) & test(=execution::tests::a_leaf_with_a_reading_that_is_not_decided_is_open)",
   "binary(run_facts) & test(=a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook)",
-  "package(kink-flow) & binary(check) & test(/^a_start_with_no_value_under_/)",
-  "package(kink-flow) & binary(open_points) & test(=an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks)",
-  "package(kink-flow) & binary(stop) & test(=a_run_of_the_clock_ends_at_its_stop)",
+  "package(kink-flow) & binary(all) & test(/^check::a_start_with_no_value_under_/)",
+  "package(kink-flow) & binary(all) & test(=open_points::an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks)",
+  "package(kink-flow) & binary(all) & test(=stop::a_run_of_the_clock_ends_at_its_stop)",
 ]
 kink = [
   "binary(run_facts) & test(=kink_tier::an_open_value_on_the_run_list_excludes_the_run)",
@@ -204,11 +204,11 @@ kink = [
   "package(kink-native) & binary(exclusion) & test(=kink_tier::a_substitution_rule_excludes_its_runs_by_their_list)",
   "package(kink-native) & binary(exclusion) & test(=kink_tier::the_census_reads_only_open_hooks_k_rust_evaluates_without_a_record)",
   "package(kink-native) & binary(sweep) & test(=kink_tier::named_definitions_pass_every_definition_check)",
-  "package(kink-flow) & binary(claims) & test(=kink_tier::readings_alone_never_move_the_lock)",
-  "package(kink-flow) & binary(claims) & test(=kink_tier::a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one)",
+  "package(kink-flow) & binary(all) & test(=claims::kink_tier::readings_alone_never_move_the_lock)",
+  "package(kink-flow) & binary(all) & test(=claims::kink_tier::a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one)",
   "package(kink-campaign) & binary(claim_removal) & test(=kink_tier::a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant)",
-  "package(kink-flow) & binary(determinacy)",
-  "package(kink-flow) & binary(answers_k9)",
+  "package(kink-flow) & binary(all) & test(/^determinacy::/)",
+  "package(kink-flow) & binary(all) & test(/^answers_k9::/)",
 ]
 
 # krs's native kore.k and its programs: kink-flow's answers_k9 reads kore.k's committed answers
@@ -221,7 +221,7 @@ paths = [
   "krs/semantics/kore/native/FLOW.toml",
   "krs/semantics/kore/native/kompiled.toml",
 ]
-kink = ["package(kink-flow) & binary(answers_k9)"]
+kink = ["package(kink-flow) & binary(all) & test(/^answers_k9::/)"]
 
 # k-rust's own behaviour: every kink crate links k-rust by path (kink-flow's Cargo.toml), so a
 # change to k-rust's sources changes what kink runs and judges, though no kink file moves and
@@ -246,20 +246,20 @@ light = [
   "package(kink-native) & binary(run_facts)",
   "package(kink-native) & kind(lib) & test(/^execution::tests::/)",
   "package(kink-patch) & binary(premise)",
-  "package(kink-flow) & binary(stop)",
+  "package(kink-flow) & binary(all) & test(/^stop::/)",
 ]
 kink = [
   "package(kink-native) & binary(run_facts)",
-  "package(kink-flow) & binary(census_runlist) & test(=kink_tier::stock_simple_programs_are_comparable)",
-  "package(kink-flow) & binary(coverage) & test(=kink_tier::an_array_declaration_is_comparable)",
-  "package(kink-flow) & binary(overload_value) & test(=kink_tier::the_trial2_corpus_programs_have_their_classes)",
-  "package(kink-flow) & binary(overload_value) & test(=kink_tier::overloaded_list_ends_are_comparable)",
-  "package(kink-flow) & binary(whole_text) & test(=kink_tier::a_sentence_decided_false_is_reported_on_the_document_the_rows_and_stderr)",
-  "package(kink-flow) & binary(whole_text) & test(=kink_tier::a_text_with_no_sentence_decided_false_marks_no_row)",
-  "package(kink-flow) & binary(query) & test(=kink_tier::a_pattern_holding_a_reducible_array_access_is_never_no)",
-  "package(kink-flow) & binary(fuzz) & test(=comparable_b::kink_tier::a_string_hole_kill_is_repaired_into_one_kink_confirms)",
-  "package(kink-flow) & binary(fuzz) & test(=kink_tier::a_template_without_stdin_on_a_stream_definition_assembles_as_kinks)",
-  "package(kink-flow) & binary(claims) & test(=kink_tier::readings_alone_never_move_the_lock)",
+  "package(kink-flow) & binary(all) & test(=census_runlist::kink_tier::stock_simple_programs_are_comparable)",
+  "package(kink-flow) & binary(all) & test(=coverage::kink_tier::an_array_declaration_is_comparable)",
+  "package(kink-flow) & binary(all) & test(=overload_value::kink_tier::the_trial2_corpus_programs_have_their_classes)",
+  "package(kink-flow) & binary(all) & test(=overload_value::kink_tier::overloaded_list_ends_are_comparable)",
+  "package(kink-flow) & binary(all) & test(=whole_text::kink_tier::a_sentence_decided_false_is_reported_on_the_document_the_rows_and_stderr)",
+  "package(kink-flow) & binary(all) & test(=whole_text::kink_tier::a_text_with_no_sentence_decided_false_marks_no_row)",
+  "package(kink-flow) & binary(all) & test(=query::kink_tier::a_pattern_holding_a_reducible_array_access_is_never_no)",
+  "package(kink-flow) & binary(all) & test(=fuzz::comparable_b::kink_tier::a_string_hole_kill_is_repaired_into_one_kink_confirms)",
+  "package(kink-flow) & binary(all) & test(=fuzz::kink_tier::a_template_without_stdin_on_a_stream_definition_assembles_as_kinks)",
+  "package(kink-flow) & binary(all) & test(=claims::kink_tier::readings_alone_never_move_the_lock)",
 ]
 
 # `affected` sets: the kink tests that read other kink crates' files without naming them (a walk
