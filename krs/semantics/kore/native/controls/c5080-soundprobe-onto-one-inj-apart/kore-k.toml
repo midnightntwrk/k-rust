@@ -48,11 +48,13 @@
 #   t401's convention, a sentence of the theory that the gate's List does not hold, forbids here. A
 #   reader that takes the count as shown reads the no-junk sentence as denying no model and answers the
 #   run's value {done} where the end is nomodel: a wrong value.
-#   What kore.k answers. Rule [t401-nojunk-inj-apart-term] decides this no model and names t401 alone
-#   (njInjApartEntry): nomodel(kk:t401-inj-ctor-distinct), measured (T836I, krust krun of a definition
-#   whose kore.k is main 505a6defe5's, answer.ts --expect): a decided id set, a strict subset of the
-#   end's, withholding t836's id, ranked precision (FLOW.toml's expectation waiver), never the value
-#   {done}.
+#   What kore.k answers. Rule [t401-nojunk-inj-apart-term] decides this no model; since NAMEPREC
+#   wholeNoModel names t401 (njInjApartEntry) and, the no-junk sentence having no free variable
+#   (njClosed), t836 (writtenFactsNoDen): the end, nomodel({kk:t401-inj-ctor-distinct,
+#   kk:t836-written-facts-no-denotation}), measured (NAMEPREC, krust 75ce2b3a34 krun of a definition
+#   whose kore.k is 7afd75d560's, answer.ts --expect). (From T836I to NAMEPREC it named t401 alone,
+#   withholding t836's id, under a FLOW.toml expectation waiver, ticket
+#   KK-NOMODEL-CONVENTION-T836-UNNAMED, now closed.)
 
 [inputs]
 DEF = { "$file" = "c5080-soundprobe-onto-one-inj-apart.kore" }

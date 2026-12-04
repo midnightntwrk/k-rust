@@ -19,13 +19,16 @@ The theory has no model. Both laws hold at every valuation, so at any patterns p
 c(a, c(b, e)) (assoc), = c(c(b, e), a) (comm), = c(b, c(e, a)) (assoc). p has an element w (:13, its
 at-least part); by :15 and that chain w is in c(b, c(e, a)), which is q by :16. So w is in p and in q,
 against :17.
-Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
+Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (f):
+two applications, p and q, made one set beside a written sentence that makes them share no element
+(:17), p given an element by its written one-value sentence (:13). (f)'s "written sentences" cover a
+sentence added by a convention the naming line names (a law), KCore's ruling of 2026-12-05: here the one
+set comes of the written equalities :15 and :16 and t406's associativity and commutativity laws. The
 written sentences alone have a model (the ground terms over a, b, e, c, with p read as c(c(a, b), e)
-and q as c(b, c(e, a)), different terms, so :17 holds). t406's convention laws are the ingredients no
-named clause admits, and with the rest of the text they suffice, so the end names t406 alone. Only the
-at-least part of p's one-value sentence is used, so both readings of kk:t400-ctor-functional keep it;
-the other points reaching the text only add sentences. The end is nomodel {t406}.
+and q as c(b, c(e, a)), different terms, so :17 holds), so t406 is needed beside t836. t406 is settled.
+Only the at-least part of p's one-value sentence is used, so both readings of kk:t400-ctor-functional
+keep it; the other points reaching the text only add sentences. The end is nomodel {t406, t836}.
 '''
 
 [[end]]
-nomodel = ["kk:t406-ctor-algebraic-attribute"]
+nomodel = ["kk:t406-ctor-algebraic-attribute", "kk:t836-written-facts-no-denotation"]

@@ -196,6 +196,20 @@ impl PathFact {
         !self.is_ground_record() && !matches!(self, Self::ShortCircuitReading(_))
     }
 
+    /// Whether the fact is a reading that states the outcome it gives: any reading but `rest`,
+    /// which states only what holds in every interpretation, and krust's own picks
+    /// (`open_point::Parameter::krust_pick`), which are no reading of the semantics
+    /// ([`depends_since_beside_stating_readings`]).
+    fn is_stating_reading(&self) -> bool {
+        matches!(
+            self,
+            Self::ParameterReading(reading)
+                if reading.reading != crate::open_point::REST
+                    && !crate::open_point::Parameter::listed(reading.parameter)
+                        .is_some_and(|parameter| parameter.krust_pick(reading.reading))
+        )
+    }
+
     /// Whether the fact is a record of the `total` claim contradicted at `application`.
     pub(crate) fn is_total_record_of(&self, application: &Term) -> bool {
         matches!(
@@ -1298,6 +1312,22 @@ pub(crate) fn note_contradicted_ceil_equation(
 /// record itself rests on is taken ([`note_equation_tie`]).
 pub(crate) fn depends_since(from: Marker) -> bool {
     STATE.with_borrow(|state| state.depends_since(from))
+}
+
+/// [`depends_since`], where a reading taken since `from` that states the outcome it gives
+/// (any reading but `rest` and krust's own picks: a decided reading the run records, or a named
+/// one it runs under) is no dependence: it is recorded on the path as a fact of its own, and a
+/// record found under it holds under it, as the readings [`note_equation_tie`] and
+/// `simplify::claimed_one_value` rest on do. For a hook's record (`simplify::asked_claim`), whose
+/// no value a reading of its own open point may state (kk:t836-written-facts-no-denotation (c):
+/// the no model "holds only under the readings that state it"), taken inside the work whose
+/// dependence is read.
+pub(crate) fn depends_since_beside_stating_readings(from: Marker) -> bool {
+    STATE.with_borrow(|state| {
+        state.stamps.iter().any(|(fact, stamp)| {
+            *stamp > from.0 && fact.makes_dependent() && !fact.is_stating_reading()
+        })
+    })
 }
 
 /// Note that two equations of one priority group both apply at `tie.application` with values

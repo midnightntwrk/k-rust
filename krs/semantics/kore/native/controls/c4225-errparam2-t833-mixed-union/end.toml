@@ -19,8 +19,11 @@ Two no models, each standing on its own.
   - t100's. The theory without the variant is c106's text, which has no model by t100 (3)'s steps:
     .E and x are one element each and different, plus(x, .E) and plus(.E, x) are both x, and the
     exchanged sentence puts their conjunction x within plus(.E and x, x and .E), plus at the empty
-    set. t100 (4) rules that no model (c106's end, nomodel(kk:t100-ctor-unit)). The variant only
-    adds a sentence to it, and a text with more sentences has no model a fortiori.
+    set. t100 (4) rules that no model, and its construct is kk:t836-written-facts-no-denotation's
+    clause (g) with t100's law among the sentences that state the two applications one set (the
+    naming line, KCore's ruling of 2026-12-05): c106's end, nomodel {kk:t100-ctor-unit,
+    kk:t836-written-facts-no-denotation}. The variant only adds a sentence to it, and a text with
+    more sentences has no model a fortiori.
   - t833's. The variant's fact, beside the unit law, leaves the text no model by t833 (5)'s steps
     at (4)(a)'s variant with d = x, which need an element of an application of x: :19 (x's one
     value) makes x() have one, x1 (main 8c9519475f's narrowed (5), ruling hash 686c60e2). For e
@@ -28,17 +31,21 @@ Two no models, each standing on its own.
     conjunction of plus(X0, X1) and x at X0 = x1, X1 = e is not empty, against the sentence. Those
     steps use the variant, the unit law and the one-value axioms' existence of elements alone, not
     the exchanged sentence; they are c107's (its end nomodel(kk:t833-erratum-parametric-variant)).
-The end. Each no model is stated by a settled entry and stands without the other, so by k-rust-a8's
-ruling of 2026-12-01 22:00 (the t833 mixed case: the theory without the parametric variants already
-meets the unit law, and the variant also states a no model) the end's Set is their same-rank union,
-nomodel {kk:t100-ctor-unit, kk:t833-erratum-parametric-variant}, whatever the start.
+The end. Each no model is stated by settled entries and stands without the other, no reading used
+by either, so by k-rust-a8's ruling of 2026-12-01 22:00 (the t833 mixed case: the theory without the
+parametric variants already meets the unit law, and the variant also states a no model) the end's Set
+is their same-rank union, nomodel {kk:t100-ctor-unit, kk:t833-erratum-parametric-variant,
+kk:t836-written-facts-no-denotation}, whatever the start (t836 by the first route, KCore's ruling of
+2026-12-05; the union is the same whether or not t836 is also read into t833's route).
 What this control tells. A reader that names only the no model of the theory without the variants,
 as kore.k did before ERRPARAM2 (it read whether the variant is needed, not whether its fact
 suffices), gives nomodel({kk:t100-ctor-unit}) (mutation errparam2-t833-mixed-t100-only); this end's
 Set tells it apart: a different decided nomodel id Set is a different value (a8, 2026-12-01).
-What kore.k computes. The end (ERRPARAM2: rules t100-unit-no-model-ids and t833-mixed-union, the
-variant's apart pair a step of the meeting (a) of NOMODEL's check, plus apart from x, x valued).
+What kore.k computes. nomodel {kk:t100-ctor-unit, kk:t833-erratum-parametric-variant} (ERRPARAM2:
+rules t100-unit-no-model-ids and t833-mixed-union, the variant's apart pair a step of the meeting (a)
+of NOMODEL's check, plus apart from x, x valued), short of this end's t836 (a precision waiver in
+native/FLOW.toml, ticket KK-NOMODEL-CONVENTION-T836-UNNAMED).
 '''
 
 [[end]]
-nomodel = ["kk:t100-ctor-unit", "kk:t833-erratum-parametric-variant"]
+nomodel = ["kk:t100-ctor-unit", "kk:t833-erratum-parametric-variant", "kk:t836-written-facts-no-denotation"]
