@@ -2788,7 +2788,7 @@ mod tests {
     /// or takes a fresh name with its name as stem where the authored name is in use, so an
     /// authored binder whose variable does not occur in its body stays the author's), and `outer`
     /// of them wrapping the competitor's match and condition, one per free competitor variable (a
-    /// free variable bound inside instead is captured). `tests/owise_binders.rs` checks the class
+    /// free variable bound inside instead is captured). `tests/all/owise_binders.rs` checks the class
     /// of these shapes through the full compile route.
     #[test]
     fn owise_binds_each_competitor_variable_once_and_captures_none() {

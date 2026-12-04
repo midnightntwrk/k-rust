@@ -65,17 +65,17 @@ enum Operand<'a> {
 /// maximum of finite floats by their real values, and by kk:t814-float-max-min-zero (7) and
 /// kk:t821-float-max-min-formats (7); no entry of the catalogue states a value there, and the
 /// `smt-hook`s `fp.min` and `fp.max` state none (t523 (4); kk:t140-float-ieee-references (6)),
-/// so IEEE 754's value is no text's. A NaN at one format is
-/// kk:t846-float-max-min-special-operands's row float-max-min-nan-operand, read by the caller
-/// ([`max_min_nan_operand`]); no decided row krust reads yet reads the rest (t846's
-/// infinite-operand row is still to read). The hooks are described
+/// so IEEE 754's value is no text's. At one format kk:t846-float-max-min-special-operands's rows
+/// read both, by the caller: a NaN is float-max-min-nan-operand ([`max_min_nan_operand`]), an
+/// infinity and no NaN float-max-min-infinite-operand ([`max_min_at_an_infinity`]). No decided
+/// row reads the rest, operands of two formats. The hooks are described
 /// (domains.md:1590-1591), so this is a silence of their sentences, not kk:t468-rand-uuid-results's
 /// point (which is that of a hook described nowhere): withheld, nothing read or recorded
-/// ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04), at one format and at two alike,
-/// kk:t145-float-arith-two-formats not naming these hooks (a8's ruling (3), 2026-12-02). That
-/// holds at one term twice too (`maxFloat(Infinity, Infinity)`): t523 (2)'s one datum twice is
-/// said of finite floats, and (5) leaves the infinities out. `None` elsewhere, and at an arity
-/// other than 2, which [`binary`] answers.
+/// ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04), at two formats,
+/// kk:t145-float-arith-two-formats not naming these hooks (a8's ruling (3), 2026-12-02). One
+/// term twice at one format (`maxFloat(Infinity, Infinity)`) is t846's infinite-operand: t523
+/// (2)'s one datum twice is said of finite floats, and t846 (5) says it of the ends. `None`
+/// elsewhere, and at an arity other than 2, which [`binary`] answers.
 fn max_min_unruled<'a>(hook: &str, arguments: &'a [Term]) -> HookResult<Option<&'a Term>> {
     let [left, right] = arguments else {
         return Ok(None);
@@ -335,6 +335,73 @@ fn max_min_nan_operand(hook: &str, arguments: &[Term]) -> HookResult<bool> {
         return Ok(false);
     };
     Ok(left.format() == right.format() && (nan_operand(&left) || nan_operand(&right)))
+}
+
+/// The end of the order `operand` is, as read, if it is an infinity of a format the evaluator
+/// reads: `Some(true)` at the bottom (`-Infinity`), `Some(false)` at the top.
+fn end_of_the_order(operand: &Operand<'_>) -> Option<bool> {
+    match operand {
+        Operand::Computed(value) if value.infinite() => Some(value.sign_negative()),
+        Operand::Generic { value, .. } if value.infinite() => Some(value.sign_negative()),
+        _ => None,
+    }
+}
+
+/// `maxFloat` or `minFloat` (`hook`) over `arguments`, two operands of one format the evaluator
+/// reads, no NaN, at least one an infinity (`at`, the first): kk:t846-float-max-min-special-operands's
+/// point infinite-operand, row float-max-min-infinite-operand. Its readings are stated under
+/// kk:t144-float-comparisons's `ends` ([`OpenPoint::stated_under`]), so the application reads
+/// both ([`beside_its_premise`]). `order-extends`, the default, gives the operand higher
+/// (`maxFloat`) or lower (`minFloat`) in the order the ends extend: Infinity above every other
+/// value of the format, -Infinity below every other, and at one infinity twice that datum (t846
+/// (5)); the result is the operand, no rounding and no choice of format. `unnamed-or-none`
+/// states nothing. A default-mode run records both rows, a strict run stops at the premise
+/// first, work in no scope withholds. `None` where the application is not at that point: two
+/// formats (kk:t821-float-max-min-formats (7)'s silence, which no row reads) or a NaN (the
+/// nan-operand row, read before).
+fn max_min_at_an_infinity(
+    hook: &str,
+    arguments: &[Term],
+    at: &Term,
+) -> HookResult<Option<BuiltinResult>> {
+    use crate::open_point::ORDER_EXTENDS;
+    let Some((left, right)) = read_operands(hook, arguments)? else {
+        return Ok(None);
+    };
+    if left.format() != right.format() || nan_operand(&left) || nan_operand(&right) {
+        return Ok(None);
+    }
+    let (left_end, right_end) = (end_of_the_order(&left), end_of_the_order(&right));
+    if left_end.is_none() && right_end.is_none() {
+        return Ok(None);
+    }
+    // The place in the order: the bottom end, a finite value, the top end. Two operands at one
+    // place are one infinity twice, one datum.
+    let place = |end: Option<bool>| match end {
+        Some(true) => Ordering::Less,
+        None => Ordering::Equal,
+        Some(false) => Ordering::Greater,
+    };
+    let wanted = if hook == "FLOAT.max" {
+        Ordering::Greater
+    } else {
+        Ordering::Less
+    };
+    // The operand as written, which names its datum whatever reading a token's value rests on
+    // (a zero token's sign, kk:t290-float-literal-neg-zero): the result is that datum.
+    let chosen = if place(right_end).cmp(&place(left_end)) == wanted {
+        arguments[1].clone()
+    } else {
+        arguments[0].clone()
+    };
+    let point = OpenPoint::FLOAT_MAX_MIN_INFINITE_OPERAND;
+    let reading = crate::open_point::chosen_reading(point, false);
+    let readings: Vec<_> = beside_its_premise(point, reading).collect();
+    super::at_open_points(point, &readings, at, || match reading? {
+        ORDER_EXTENDS => Some(super::Stated::Answer(BuiltinResult::Value(chosen))),
+        _ => None,
+    })
+    .map(Some)
 }
 
 /// `hook` at a NaN operand `at`, the point `point` of a nan-operand row (float-root-nan-operand,
@@ -1426,12 +1493,18 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
             Some(at) if max_min_nan_operand(hook, arguments)? => {
                 nan_operand_row(OpenPoint::FLOAT_MAX_MIN_NAN_OPERAND, at)
             }
-            Some(_) => Ok(super::withheld_at_a_silence(
-                "maxFloat or minFloat with a NaN or an infinite operand, at which no sentence \
-                 states a value (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7), \
-                 kk:t821-float-max-min-formats (7))"
-                    .to_owned(),
-            )),
+            // An infinity and no NaN at one format: t846's infinite-operand
+            // ([`max_min_at_an_infinity`]), read at the infinity `max_min_unruled` names first.
+            // Moved: a silence, withheld (cause: FLOATROWS-6, t846's decided row).
+            Some(at) => match max_min_at_an_infinity(hook, arguments, at)? {
+                Some(result) => Ok(result),
+                None => Ok(super::withheld_at_a_silence(
+                    "maxFloat or minFloat with a NaN or an infinite operand, at which no \
+                     sentence states a value (kk:t523-float-max-min (5), \
+                     kk:t814-float-max-min-zero (7), kk:t821-float-max-min-formats (7))"
+                        .to_owned(),
+                )),
+            },
             None => {
                 let operation = BinaryOperation::of(hook).expect("a binary Float operation");
                 binary(hook, arguments, operation)
@@ -2262,6 +2335,30 @@ fn nonpositive_field(precision: &Term, exponent_bits: &Term) -> HookResult<Built
     )
 }
 
+/// `roundFloat` at an infinite `operand`, of sign `negative`, and a target `format` of positive
+/// fields with no field of 1: kk:t847-float-round-special-operands's point infinite-operand, row
+/// float-round-infinite-operand. Its readings are stated under kk:t144-float-comparisons's `ends`
+/// ([`OpenPoint::stated_under`]), so the application reads both ([`beside_its_premise`]):
+/// `infinity-kept`, the default, gives the infinity of the operand's sign in the target format
+/// (the end of that format's order on the operand's side); `unnamed-or-none` states nothing. A
+/// default-mode run records both rows, a strict run stops at the premise first, work in no
+/// scope withholds.
+fn round_at_an_infinity(
+    format: &FloatFormat,
+    negative: bool,
+    operand: &Term,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::INFINITY_KEPT;
+    let point = OpenPoint::FLOAT_ROUND_INFINITE_OPERAND;
+    let reading = crate::open_point::chosen_reading(point, false);
+    let readings: Vec<_> = beside_its_premise(point, reading).collect();
+    let kept = datum_term(&FloatValue::infinity(format.clone(), negative));
+    super::at_open_points(point, &readings, operand, || match reading? {
+        INFINITY_KEPT => Some(super::Stated::Answer(BuiltinResult::Value(kept))),
+        _ => None,
+    })
+}
+
 /// `roundFloat(F, P, E)`. The format arguments are read first: where one is not positive the
 /// application is the open point [`nonpositive_field`] whatever `F` is.
 fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -2292,6 +2389,17 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
              (kk:t142-float-inexact-rounding, kk:t143-float-special-operands)"
                 .to_owned(),
         ));
+    }
+    // At an infinity and positive fields: kk:t847-float-round-special-operands's point
+    // infinite-operand ([`round_at_an_infinity`]). Moved: the hook gave the infinity of the
+    // operand's sign in the target format reading nothing, a value resting on t847's
+    // infinity-kept and t144's ends that no run recorded and a strict run did not stop at
+    // (cause: FLOATROWS-6). A target with a field of 1 stays as below, unsupported (no datum of
+    // such a format is computed, t141's question).
+    if let Some(negative) = end_of_the_order(&value)
+        && !format.has_a_field_of_one()
+    {
+        return round_at_an_infinity(&format, negative, &arguments[0]);
     }
     // IEEE 754's convertFormat under roundTiesToEven, which is the input itself where the input is
     // a datum of the format and float-inexact-conversion's `nearest-even` elsewhere.
@@ -3731,18 +3839,39 @@ enum RealValue {
     None,
 }
 
+/// `logFloat` at `value`, Infinity of binary64, written `operand`:
+/// kk:t848-float-log-tan-asin-acos-special-operands's point log-infinity, row
+/// float-log-infinity. Its readings are stated under kk:t144-float-comparisons's `ends`
+/// ([`OpenPoint::stated_under`]), so the application reads both ([`beside_its_premise`]):
+/// `infinity-limit`, the default, gives Infinity (the logarithm's limit toward the top of the
+/// order); `unnamed-or-none` states nothing. A default-mode run records both rows, a strict run
+/// stops at the premise first, work in no scope withholds.
+fn log_at_infinity(value: &FloatValue, operand: &Term) -> HookResult<BuiltinResult> {
+    use crate::open_point::INFINITY_LIMIT;
+    let point = OpenPoint::FLOAT_LOG_INFINITY;
+    let reading = crate::open_point::chosen_reading(point, false);
+    let readings: Vec<_> = beside_its_premise(point, reading).collect();
+    let itself = datum_term(value);
+    super::at_open_points(point, &readings, operand, || match reading? {
+        INFINITY_LIMIT => Some(super::Stated::Answer(BuiltinResult::Value(itself))),
+        _ => None,
+    })
+}
+
 /// `logFloat`, `tanFloat`, `asinFloat` or `acosFloat` (`hook`) at `value`, a value of `operand`
 /// that is no NaN. Every entry that rules them rules binary64 operands only
 /// (kk:t531-float-log-tan-asin-acos (6), kk:t824-float-log-tan-asin-acos-operands (9),
-/// kk:t820-float-log-zero (7)) and leaves an infinity unruled (the same paragraphs).
+/// kk:t820-float-log-zero (7), kk:t848-float-log-tan-asin-acos-special-operands (8)).
 ///
-/// - An infinity, of every format the evaluator reads: each sentence names a mathematical
-///   function of a real value (t531 (2)) and an infinite value is none (domains.md:1541), so no
-///   sentence names a value there, and no sentence reads the infinities as extended reals (t820
-///   (3), (6); kk:t725-float-exp-sin-cos-atan (5)); no decided row reads it either. So, as at a
-///   NaN and as for `expFloat` at an infinity, a silence of described hooks, withheld
-///   ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04). Which token names the
-///   infinity does not change it.
+/// - `logFloat` at Infinity of binary64: t848's point log-infinity ([`log_at_infinity`]).
+/// - Every other infinity, of every format the evaluator reads: each sentence names a
+///   mathematical function of a real value (t531 (2)) and an infinite value is none
+///   (domains.md:1541), so no sentence names a value there (t820 (3), (6);
+///   kk:t725-float-exp-sin-cos-atan (5)), and t848 (5) records `logFloat(-Infinity)` and the
+///   other three at either infinity as silences with no reading, no limit giving a candidate.
+///   So, as at a NaN and as for `expFloat` at an infinity, a silence of described hooks,
+///   withheld ([`super::withheld_at_a_silence`]; KCore's ruling 2026-12-04). Which token names
+///   the infinity does not change it.
 /// - A finite operand of another format than binary64: the ticket, reading nothing.
 ///
 /// At a finite binary64 operand, split by the real value the sentence names (t824 (2)):
@@ -3764,6 +3893,17 @@ enum RealValue {
 ///   run stops at the row. `unnamed-or-none`, the other reading, states nothing
 ///   ([`irrational_value`]).
 fn log_tan_asin_acos(hook: &str, operand: &Term, value: &FloatValue) -> HookResult<BuiltinResult> {
+    // logFloat at Infinity of binary64: kk:t848-float-log-tan-asin-acos-special-operands's point
+    // log-infinity ([`log_at_infinity`]). Moved: a silence, withheld (cause: FLOATROWS-6, t848's
+    // decided row). logFloat(-Infinity), tanFloat, asinFloat and acosFloat at either infinity
+    // (t848 (5)), and an infinity of another format (t848 (8)), stay silences.
+    if hook == "FLOAT.log"
+        && value.infinite()
+        && !value.sign_negative()
+        && value.binary64().is_some()
+    {
+        return log_at_infinity(value, operand);
+    }
     if value.infinite() {
         return Ok(super::withheld_at_a_silence(format!(
             "{hook} of an infinity, which is no real number (kk:t531-float-log-tan-asin-acos \
@@ -9735,13 +9875,19 @@ mod tests {
     /// sentence reads the infinities as extended reals (kk:t820-float-log-zero (3)), so no
     /// sentence names a value: a silence of described hooks, withheld, nothing read or recorded,
     /// no stop. Re-pinned (cause: KCore's ruling 2026-12-04): before, kk:t468-rand-uuid-results's
-    /// `rest`. The contrast differing only in the operand's value, a finite one of the same
-    /// formats, is pinned in `log_tan_asin_acos_take_what_t531_t824_and_t820_state` (the rounding
-    /// row at binary64, the unsupported hook reading nothing at binary32 and p113x15).
+    /// `rest`. Moved: `logFloat(Infinity)` of binary64 was withheld here too; it is
+    /// kk:t848-float-log-tan-asin-acos-special-operands's log-infinity now (cause: FLOATROWS-6;
+    /// `an_infinite_operand_reads_the_max_min_round_and_log_rows`). The contrast differing only in
+    /// the operand's value, a finite one of the same formats, is pinned in
+    /// `log_tan_asin_acos_take_what_t531_t824_and_t820_state` (the rounding row at binary64, the
+    /// unsupported hook reading nothing at binary32 and p113x15).
     #[test]
     fn log_tan_asin_acos_at_an_infinity_are_withheld() {
         for hook in ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"] {
             for operand in ["Infinity", "-Infinity", "Infinityf", "-Infinityp113x15"] {
+                if hook == "FLOAT.log" && operand == "Infinity" {
+                    continue;
+                }
                 assert_withheld_at_a_silence_at(hook, &[operand]);
             }
         }
@@ -11090,11 +11236,10 @@ mod tests {
                 vec![float("0.5"), small(24), small(8)],
                 binary32(0.5),
             ),
-            (
-                "FLOAT.round",
-                vec![float("Infinity"), small(24), small(8)],
-                binary32(f32::INFINITY),
-            ),
+            // Moved: `roundFloat(Infinity, 24, 8)` was pinned here, Infinity of binary32 reading
+            // nothing; that value rests on kk:t847-float-round-special-operands's
+            // `infinity-kept` under kk:t144-float-comparisons's `ends`, so it reads both now
+            // (cause: FLOATROWS-6; `an_infinite_operand_reads_the_max_min_round_and_log_rows`).
         ];
         for (hook, arguments, expected) in &exact {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -11123,12 +11268,12 @@ mod tests {
     ///   class float-destination, k-rust's binary64 operand in an execution.)
     /// - A NaN or an infinite operand, two included, which t523 (5) and t821 (7) leave unruled:
     ///   a silence of the described hooks, withheld ([`max_min_unruled`],
-    ///   `super::withheld_at_a_silence`), at two formats, and at one at an infinity. The contrast
-    ///   for the cause: one format is withheld the same way at an infinity
-    ///   (`maxFloat(Infinity, 1.0)`), so the infinity, not the second format, is what withholds.
-    ///   Moved: a NaN at one format (`maxFloat(1.0f, NaNf)`, `minFloat(NaN, 1.0)`) was withheld
-    ///   too; it reads kk:t846-float-max-min-special-operands's row float-max-min-nan-operand now
-    ///   (cause: FLOATROWS-5), while a NaN at two formats stays t821 (7)'s silence.
+    ///   `super::withheld_at_a_silence`), at two formats. Moved: a NaN at one format
+    ///   (`maxFloat(1.0f, NaNf)`, `minFloat(NaN, 1.0)`) was withheld too; it reads
+    ///   kk:t846-float-max-min-special-operands's row float-max-min-nan-operand now (cause:
+    ///   FLOATROWS-5), and an infinity at one format (`maxFloat(Infinity, 1.0)`) its row
+    ///   float-max-min-infinite-operand (cause: FLOATROWS-6), while both at two formats stay
+    ///   t821 (7)'s silence.
     #[test]
     fn min_and_max_over_two_formats_give_the_selected_operand_and_leave_the_rest_unevaluated() {
         let result = |hook: &str, left: &str, right: &str| {
@@ -11197,12 +11342,13 @@ mod tests {
                 unevaluated(hook, left, right, true);
             }
         }
-        // A NaN or an infinity, at two formats and, the contrast, at one: a silence of the
-        // described hooks (no catalogue entry states min or max there, t523 (5), t814 (7), t821
-        // (7)), withheld, nothing read, no stop. Re-pinned (cause: KCore's ruling 2026-12-04):
-        // before, t468's `rest`, recorded, and a strict stop. One term twice
-        // (`maxFloat(Infinity, Infinity)`) too, t523 (2)'s one datum twice being said of finite
-        // floats.
+        // A NaN or an infinity at two formats: a silence of the described hooks (no catalogue
+        // entry states min or max there, t523 (5), t821 (7)), withheld, nothing read, no stop.
+        // Re-pinned (cause: KCore's ruling 2026-12-04): before, t468's `rest`, recorded, and a
+        // strict stop. Moved: the contrast at one format (`maxFloat(Infinity, 1.0)`,
+        // `maxFloat(Infinity, Infinity)`, `maxFloat(Infinityp20x4, 1.0p20x4)`) was withheld the
+        // same way; it reads t846's row float-max-min-infinite-operand now (cause: FLOATROWS-6;
+        // `an_infinite_operand_reads_the_max_min_round_and_log_rows`).
         for (hook, left, right) in [
             ("FLOAT.max", "NaNf", "1.0"),
             ("FLOAT.min", "1.0f", "NaN"),
@@ -11211,11 +11357,6 @@ mod tests {
             ("FLOAT.min", "1.0f", "-Infinity"),
             ("FLOAT.max", "Infinityf", "Infinity"),
             ("FLOAT.min", "-Infinity", "-Infinityf"),
-            ("FLOAT.max", "Infinity", "1.0"),
-            ("FLOAT.min", "-Infinity", "1.0"),
-            ("FLOAT.max", "Infinity", "Infinity"),
-            ("FLOAT.min", "-Infinityf", "-Infinityf"),
-            ("FLOAT.max", "Infinityp20x4", "1.0p20x4"),
         ] {
             assert_withheld_at_a_silence_at(hook, &[left, right]);
         }
@@ -11741,6 +11882,120 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    /// The infinity rows of kk:t846-float-max-min-special-operands (maxFloat, minFloat at one
+    /// format, no NaN: `order-extends`, the operand higher or lower in the order the ends extend,
+    /// as written), kk:t847-float-round-special-operands (roundFloat at positive fields:
+    /// `infinity-kept`, the infinity of the operand's sign in the target format) and
+    /// kk:t848-float-log-tan-asin-acos-special-operands (logFloat at Infinity of binary64:
+    /// `infinity-limit`, Infinity), each stated under kk:t144-float-comparisons's `ends`: a
+    /// default-mode run gives the value and records both rows, a strict run stops at the premise
+    /// first. Moved: roundFloat gave the infinity reading nothing in every mode, a silent pick;
+    /// maxFloat and minFloat at one format and logFloat(Infinity) were withheld as silences
+    /// (cause: FLOATROWS-6). The contrasts stay silences, withheld, nothing read: an infinity at
+    /// two formats (t821 (7)), logFloat(-Infinity), tanFloat, asinFloat and acosFloat at either
+    /// infinity (t848 (5)), logFloat of an infinity of binary32 (t848 rules binary64); and a round
+    /// to a format with a field of 1 reads nothing and gives no value.
+    #[test]
+    fn an_infinite_operand_reads_the_max_min_round_and_log_rows() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{
+            ENDS, INFINITY_KEPT, INFINITY_LIMIT, ORDER_EXTENDS, ParameterReading, ReadingMode,
+        };
+        let int = |value: i64| int_term(BigInt::from(value));
+        let rows = |point: OpenPoint, reading: &'static str| {
+            let mut both = vec![
+                ParameterReading::of(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER, ENDS),
+                ParameterReading::of(point, reading),
+            ];
+            both.sort_by_key(|reading| reading.parameter);
+            both
+        };
+        let max_min = rows(OpenPoint::FLOAT_MAX_MIN_INFINITE_OPERAND, ORDER_EXTENDS);
+        let round = rows(OpenPoint::FLOAT_ROUND_INFINITE_OPERAND, INFINITY_KEPT);
+        let log = rows(OpenPoint::FLOAT_LOG_INFINITY, INFINITY_LIMIT);
+        let max_min_cases = [
+            ("FLOAT.max", ["Infinity", "1.0"], "Infinity"),
+            ("FLOAT.min", ["Infinity", "1.0"], "1.0"),
+            ("FLOAT.max", ["-Infinity", "1.0"], "1.0"),
+            ("FLOAT.min", ["-Infinity", "-0.0"], "-Infinity"),
+            ("FLOAT.min", ["-0.0", "Infinity"], "-0.0"),
+            ("FLOAT.max", ["Infinity", "-Infinity"], "Infinity"),
+            ("FLOAT.min", ["Infinity", "-Infinity"], "-Infinity"),
+            ("FLOAT.max", ["Infinity", "Infinity"], "Infinity"),
+            ("FLOAT.max", ["Infinityf", "1.0f"], "Infinityf"),
+            ("FLOAT.max", ["1.0p20x4", "Infinityp20x4"], "Infinityp20x4"),
+        ];
+        let mut cases: Vec<(&str, Vec<Term>, Term, &Vec<ParameterReading>)> = max_min_cases
+            .iter()
+            .map(|(hook, operands, expected)| {
+                (
+                    *hook,
+                    operands.iter().map(|operand| float(operand)).collect(),
+                    float(expected),
+                    &max_min,
+                )
+            })
+            .collect();
+        for (operand, precision, exponent_bits, expected) in [
+            ("Infinity", 24, 8, "Infinityf"),
+            ("-Infinity", 24, 8, "-Infinityf"),
+            ("Infinity", 53, 11, "Infinity"),
+            ("Infinityf", 53, 11, "Infinity"),
+            ("-Infinity", 2, 3, "-Infinityp2x3"),
+            ("Infinityp11x5", 24, 8, "Infinityf"),
+        ] {
+            let BuiltinResult::Value(expected) = datum(expected) else {
+                unreachable!()
+            };
+            cases.push((
+                "FLOAT.round",
+                vec![float(operand), int(precision), int(exponent_bits)],
+                expected,
+                &round,
+            ));
+        }
+        let BuiltinResult::Value(infinity) = datum("Infinity") else {
+            unreachable!()
+        };
+        cases.push(("FLOAT.log", vec![float("Infinity")], infinity.clone(), &log));
+        cases.push(("FLOAT.log", vec![float("Infinityp53x11")], infinity, &log));
+        for (hook, arguments, expected, readings) in cases {
+            let evaluation = || evaluate(hook, &arguments);
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((BuiltinResult::Value(expected), readings.clone())),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_INFINITY_TOKEN_ORDER),
+                "{hook}{arguments:?}"
+            );
+        }
+        for (hook, operands) in [
+            ("FLOAT.max", &["Infinityf", "1.0"][..]),
+            ("FLOAT.min", &["-Infinity", "-Infinityf"][..]),
+            ("FLOAT.log", &["-Infinity"][..]),
+            ("FLOAT.log", &["Infinityf"][..]),
+            ("FLOAT.tan", &["Infinity"][..]),
+            ("FLOAT.asin", &["-Infinity"][..]),
+            ("FLOAT.acos", &["Infinity"][..]),
+        ] {
+            assert_withheld_at_a_silence_at(hook, operands);
+        }
+        let thin = [float("Infinity"), int(1), int(3)];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let result = in_mode(mode, || evaluate("FLOAT.round", &thin));
+            assert!(
+                matches!(
+                    &result,
+                    Ok((BuiltinResult::Unsupported(_), readings)) if readings.is_empty()
+                ),
+                "roundFloat(Infinity, 1, 3) {mode:?}: {result:?}"
+            );
+        }
     }
 
     /// `rootFloat` at a format other than binary32 and binary64 is refused with the ticket

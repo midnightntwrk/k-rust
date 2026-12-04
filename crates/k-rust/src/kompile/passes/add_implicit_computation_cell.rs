@@ -419,7 +419,7 @@ mod tests {
         "/tests/support/typing_corpus.rs"
     ));
 
-    /// `source` loaded as `tests/sentence_typing.rs` loads the corpus: the embedded `kast.md`
+    /// `source` loaded as `tests/all/sentence_typing.rs` loads the corpus: the embedded `kast.md`
     /// and `prelude.md` implicit, `requires` from the embedded sources, then from `directory`.
     fn load(
         name: &str,

@@ -1,0 +1,56 @@
+# The end the native kore.k must give the control c5232-linvleft-unreached-sort-variables-one-way-nomodel
+# (README.md, "Controls"; LINVLEFT's extra probe of the overload clean test's exemption (1), the reach
+# of a member's result sort): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C5232-LINVLEFT-UNREACHED-SORT-VARIABLES-ONE-WAY-NOMODEL"
+argument = '''
+The text: native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel's, with h
+and its one-value sentence dropped and the one sentence written X:T = Y:T in place of h() = c2(Y:Exp).
+c2 is a constructor from Exp into a sort T with its one-value sentence and its one way written
+(\implies(\and(c2(X0), c2(Y0)), c2(\and(X0, Y0)))); no subsort sentence enters T. The rest: the
+two-member family g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp,
+closed under meets; the constant one of Int; one-value sentences of one, g and p written; the harness
+top and fin; the rewrite axiom r: top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())). Every
+position of the sentence is at T.
+The written text alone. Every written axiom holds at every valuation (k-rust-a8's ruling 3 of
+2026-12-03), so any two elements of T are one: T is one element. c2's one-value sentence makes c2(y)
+one element of T at every element y of Exp, so T's one element. Take two elements y, z of Exp: c2(y)
+and c2(z) meet, and by c2's written one way that element is in c2(\and(y, z)); were y and z different,
+\and(y, z) would be empty and c2 of the empty set is empty (introduction-to-matching-logic.tex's
+propagation), so y = z. So Exp is one element, and for any element i of Int (carriers are non-empty)
+p(i) and inj{Int,Exp}(one()) are one element. So in every model of the written text r applies to the
+start at X = i, its successor fin is final (kk:t06-final-configuration), and the start is no final. The
+written text has models: Int = {1}, Exp = {e} with inj{Int,Exp}(1) = e, g(e) = e, p(1) = e, T = {k}
+with c2(e) = k, Top free over Exp with fin; every written sentence holds.
+The point. No position of the sentence is at a sort a member's result sort reaches through the written
+subsort pairs: T is reached by none. But the written one way of c2 carries an equality at T back to Exp,
+the members' result sort: the sentence speaks of the members' terms through c2. Under
+kk:t407-overload-uncovered's reading overload-equal p(x) shares no element with inj{Int,Exp}(v) at every
+x and v, while the written text makes p(i) inj{Int,Exp}(one())'s element: under that reading the text
+has no model. Under overload-equal-covered-only the end is the finals fin. The policy meet-closed-family
+(registry row overload-uncovered-arguments) picks overload-equal, {g, p} being closed under meets. So the
+strict end is open on kk:t407-overload-uncovered, and in default mode the theory has no model. No other
+entry separates two elements of Exp here: g and p are members (kk:t396's members left out, and named by
+symbol-overload{}(), outside kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope), the one injection
+into Exp is into it from one sort, and no constructor outside the family is declared at Exp. c2 is the
+one constructor of T and no injection enters T, so kk:t401's convention separates nothing in T, and
+kk:t396 makes c2 injective, as its written one way does. In no reading is top(inj{Int,Exp}(one())) the
+end: under every pick it is either fin or no model.
+What kore.k reaches (main 7b1de56910, krust 75ce2b3a34 krun of the kcompile of kdtopside3's
+8a93fa6c46, whose section 3 is main's; LINVLEFT leaves this path as it is): the start's finals
+done({top(inj{Int,Exp}(one()))}), a wrong value. The sentence's variable sides count at T
+(ovlVarAt(T)), and ovlVarAbove reads them only at a member's result cone, the written subsort pairs'
+closure upward, which holds no T: the reach test does not follow c2's written one way (or any
+injective symbol) from T back to Exp, so the family reads clean and rule
+[t407-overload-equal-injection] reads p apart from the injection. See FLOW.toml's waiver
+(KK-OVL-REACH-ONE-WAY).
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+nomodel = ["kk:t407-overload-uncovered"]
+defaults = { overload-uncovered-arguments = "overload-equal" }

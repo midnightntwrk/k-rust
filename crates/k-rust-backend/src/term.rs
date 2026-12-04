@@ -1852,9 +1852,10 @@ impl SymbolAttributes {
     /// row. Where the symbol heads no written equation's left side it stays a free constructor
     /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
     /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
-    /// 2026-12-01). A constructor declared with `unit{}()` none of whose argument sorts is at or
-    /// below its result sort (an optional cell's symbol), or whose unit's sort is at or below
-    /// none of its argument sorts, is marked so too: no unit law is well sorted there, so it
+    /// 2026-12-01). A constructor declared with `unit{}()` none of whose argument sorts is at,
+    /// above or below its result sort (an optional cell's symbol), or whose unit's sort is at or
+    /// below none of its argument sorts, is marked so too: no unit law is well sorted there
+    /// (kk:t100-ctor-unit [ruling.kore] (2)(i)), so it
     /// heads none (not [`Self::unit_law`]), and its written no-confusion
     /// sentences are errata (kk:t100-ctor-unit [ruling.kore] (4)), so only the row's default
     /// gives its no confusion.
@@ -1872,9 +1873,11 @@ impl SymbolAttributes {
     /// separates nothing under the default and records the reading, and a strict run stops
     /// there (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01). The
     /// symbol keeps the role [`HeadRole::FreeConstructor`], so that a written sentence of no
-    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`). Not where no
-    /// argument sort is at or below the result sort, nor where the unit's sort is at or below
-    /// no argument sort ([`Self::equated_with_variable`] instead).
+    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`). So too where
+    /// the operand and the unit reach the arguments only by injection, `c : U, U -> T` with
+    /// `e : T` and `T < U` ((2)(ii), open under KK-UNIT-SHAPE). Not where no argument sort is
+    /// at, above or below the result sort, nor where the unit's sort is at or below no argument
+    /// sort ((2)(i); [`Self::equated_with_variable`] instead).
     #[must_use]
     pub(crate) fn unit_law(&self) -> bool {
         self.unit_law

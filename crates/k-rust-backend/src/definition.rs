@@ -6570,9 +6570,9 @@ impl BackendDefinition {
         // default of kk:t396 states no no confusion of it (`SymbolAttributes::unit_law`). At a
         // declaration of another shape than that law's `c : S, S -> S` the law's form is open
         // (the same paragraph); the symbol is marked too, so that no step reads its no
-        // confusion as the default's, except where no argument sort is at or below the result's,
-        // or the unit's sort is at or below no argument sort (no unit law of any form is well
-        // sorted there, below).
+        // confusion as the default's, except where no argument sort is at, above or below the
+        // result's, or the unit's sort is at or below no argument sort (no unit law of any form
+        // is well sorted there, below).
         let unit_declared = declared_with(KoreAttribute::Unit);
         // The sort of each such symbol's unit where it is read off the declaration: a nullary
         // symbol of the definition with no sort parameter. Elsewhere the unit's sort is unknown
@@ -7178,22 +7178,30 @@ impl BackendDefinition {
             {
                 // A unit is an operand that leaves the other operand as it is, so a unit law
                 // equates the symbol applied with the unit in one argument position with the
-                // operand in another, which needs both an argument sort at or below the result's
-                // (the operand's) and one at or above the unit's (KCore, 2026-12-04). Where no
-                // argument sort is at or below the result's, as at an optional cell's
+                // operand in another, both sides of the result sort, and an argument of sort A
+                // takes a pattern of A or, through `inj`, of a sort below A (kk:t100-ctor-unit
+                // [ruling.kore] (2)(i), KCore 2026-12-04 and its second read). So the law needs
+                // an argument sort the operand reaches, the result's or one above it, as at
+                // `c : U, U -> T` with `T < U`, where `c(inj{T, U}(K:T), inj{T, U}(e())) = K:T`
+                // is well sorted ((2)(ii)), and one at or above the unit's. Where no argument
+                // sort is related to the result's, as at an optional cell's
                 // `<c> : CCell's children -> CCell` with `unit{}(.CCell)`, or the unit's sort is
                 // at or below no argument sort, no sentence of the concept is well sorted, and
                 // the convention heads none at the symbol: the default of kk:t396 keeps its no
                 // confusion, which it alone gives there (the written no-confusion sentences of a
                 // symbol with `unit{}()` are errata, kk:t100-ctor-unit [ruling.kore] (4)), so a
-                // step that rests on it asks the row (`equated_with_variable`'s ground). A
-                // parametric declaration, or a unit whose sort is not read off the declaration,
-                // is read as possibly heading one.
+                // step that rests on it asks the row (`equated_with_variable`'s ground). An
+                // argument sort below the result's, none at or above it, is read as possibly
+                // heading one too, as is a parametric declaration or a unit whose sort is not
+                // read off the declaration.
                 let parametric = !symbol.sort_variables.is_empty();
                 let operand_sorted = symbol.argument_sorts.iter().any(|argument| {
                     sort_graph
-                        .check_subsort(argument, &symbol.result_sort)
+                        .check_subsort(&symbol.result_sort, argument)
                         .unwrap_or(true)
+                        || sort_graph
+                            .check_subsort(argument, &symbol.result_sort)
+                            .unwrap_or(true)
                 });
                 let unit_fits = unit_sorts.get(name).is_none_or(|unit| {
                     symbol

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The two feature sets of k-rust compile one language (crates/k-rust/tests/build_agreement.rs):
+# The two feature sets of k-rust compile one language (crates/k-rust/tests/all/build_agreement.rs):
 # compile the manifest's compile cases through the library in the native (`z3-inference`) build,
 # then in the portable build, and fail on every case they compile differently, on every case
 # expected to compile that a build did not compile, and on every portable refusal
@@ -80,8 +80,8 @@ trap 'rm -rf "$work"' EXIT
 # native build's default features would add.
 agreement() {
   cargo test --release --locked --manifest-path "$workspace/Cargo.toml" --target-dir "$target_dir" \
-    -p k-rust --no-default-features "$@" --test build_agreement \
-    -- --ignored --exact both_builds_compile_every_local_manifest_case_alike --nocapture
+    -p k-rust --no-default-features "$@" --test all \
+    -- --ignored --exact build_agreement::both_builds_compile_every_local_manifest_case_alike --nocapture
 }
 
 echo "[build-agreement] native build (features $native_features)" >&2
