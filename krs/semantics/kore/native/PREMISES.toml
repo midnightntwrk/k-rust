@@ -1362,6 +1362,8 @@ ovlfix6-clean-variable-side-unread = ["ml-meaning"]
 ovlfix7-injection-unclean-unstated = ["ml-meaning"]
 # OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-clean-variable-side-and-top]): a side \and{S}(V, \top) read as if it were no variable side.
 ovlfix7-and-top-side-unread = ["ml-meaning"]
+# OVLATTR (kore.k section 4b, rule [t407-overload-equal-cycle-member]): a member of a closed, clean family read free in the cycle reader only by written sentences, as if t407's decided pick overload-equal stated nothing of its terms.
+ovlattr-cycle-member-unread = ["defaults"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
 wholeinj-a-partners-dropped = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
