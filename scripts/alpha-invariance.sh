@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The alpha-invariance harness (crates/k-rust/tests/alpha_invariance.rs): run all of its tests,
+# The alpha-invariance harness (crates/k-rust/tests/all/alpha_invariance.rs): run all of its tests,
 # the ignored whole-corpus and whole-generated-grammar tests included, in the portable build and
 # then in the native (`z3-inference`) build, both in the test profile, so debug assertions and
 # the kompile invariants run on every compile. Each test prints its counts and the corpus files it
@@ -12,7 +12,7 @@ usage() {
   cat <<'EOF_USAGE'
 usage: scripts/alpha-invariance.sh [TEST...]
 
-Run the tests of crates/k-rust/tests/alpha_invariance.rs (every test by default, the ignored ones
+Run the tests of crates/k-rust/tests/all/alpha_invariance.rs (every test by default, the ignored ones
 included; a TEST is a test name filter such as the_whole_generated_grammar) in the portable and
 the native build. KRUST_GATE_Z3 selects how the native build acquires Z3 as for the reference
 gates (gh-release, the default, downloads the release; system links the Z3 the environment
@@ -54,11 +54,16 @@ target_dir=${KRUST_GATE_TARGET_DIR:-$workspace/target/gates}
 
 harness() {
   cargo test --locked --manifest-path "$workspace/Cargo.toml" --target-dir "$target_dir" \
-    -p k-rust --no-default-features "$@" --test alpha_invariance -- --include-ignored \
-    --test-threads 1 --show-output "${tests[@]}"
+    -p k-rust --no-default-features "$@" --test all -- --include-ignored \
+    --test-threads 1 --show-output "${filters[@]}"
 }
 
 tests=("$@")
+# The harness is the module alpha_invariance of the test binary `all`: every filter is a name in it.
+filters=(alpha_invariance::)
+if ((${#tests[@]} > 0)); then
+  filters=("${tests[@]/#/alpha_invariance::}")
+fi
 echo "[alpha-invariance] portable build" >&2
 harness || exit 1
 echo "[alpha-invariance] native build (features $native_features)" >&2

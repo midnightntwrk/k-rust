@@ -48,7 +48,7 @@
 # Each reference [[gate]] is one command and the manifest cases it runs, and this list is the only
 # record of which gate runs which case: every runnable case of a coverage section of
 # scripts/reference-differential.toml is named by a gate command or carries `manual = "<reason>"`
-# saying why no gate runs it (crates/k-rust/tests/differential_manifest.rs).
+# saying why no gate runs it (crates/k-rust/tests/all/differential_manifest.rs).
 #
 # Every reference gate observes the krust binary, and kompile itself runs backend code (hook
 # evaluation while folding constants, the backend's terms and definition), so no source krust is
@@ -326,13 +326,13 @@ command = "scripts/build-agreement.sh"
 paths = [
   "@inference",
   '^scripts/build-agreement\.sh$',
-  '^crates/k-rust/tests/build_agreement\.rs$',
+  '^crates/k-rust/tests/all/build_agreement\.rs$',
   '^scripts/reference-differential\.toml$',
 ]
 
 # The matching-logic position matrix: every matching-logic construct at every sentence position
 # and on the search-pattern route, against the outcome its meaning states, with the cells still
-# pending a ticket listed in the test (crates/k-rust/tests/ml_positions.rs). Its shards are
+# pending a ticket listed in the test (crates/k-rust/tests/all/ml_positions.rs). Its shards are
 # ignored tests, run here in both builds and the test profile.
 [[gate]]
 name = "ml-positions"
@@ -341,13 +341,13 @@ command = "scripts/ml-positions.sh"
 paths = [
   "@krust",
   '^scripts/ml-positions\.sh$',
-  '^crates/k-rust/tests/ml_positions(\.rs|/)',
+  '^crates/k-rust/tests/all/ml_positions(\.rs|/)',
 ]
 
 # The alpha-invariance harness: every corpus definition and every definition of a generated
 # grammar of binders, compiled with each alpha-renaming of its sentences, against the base's KORE
 # up to alpha-equivalence and its krun answers, with the results that fail today listed in the
-# test with their tickets (crates/k-rust/tests/alpha_invariance.rs). Its whole-corpus and
+# test with their tickets (crates/k-rust/tests/all/alpha_invariance.rs). Its whole-corpus and
 # whole-grammar tests are ignored tests, run here in both builds and the test profile.
 [[gate]]
 name = "alpha-invariance"
@@ -356,8 +356,8 @@ command = "scripts/alpha-invariance.sh"
 paths = [
   "@krust",
   '^scripts/alpha-invariance\.sh$',
-  '^crates/k-rust/tests/alpha_invariance(\.rs|/)',
-  '^crates/k-rust/tests/owise_binders/',
+  '^crates/k-rust/tests/all/alpha_invariance(\.rs|/)',
+  '^crates/k-rust/tests/all/owise_binders/',
 ]
 
 # The Python unit tests of the scripts' helpers.

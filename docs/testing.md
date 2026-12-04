@@ -28,11 +28,21 @@ A filterset over the workspace reuses the workspace build:
 
 ```sh
 cargo nextest run --workspace -E 'package(k-rust-backend)'
-cargo nextest run --workspace -E 'binary_id(k-rust::inner_rules)'
-cargo nextest run --workspace -E 'binary_id(k-rust::cli) & test(/kprove/)'
+cargo nextest run --workspace -E 'binary_id(k-rust::all) & test(/^inner_rules::/)'
+cargo nextest run --workspace -E 'binary_id(k-rust::all) & test(/^cli::.*kprove/)'
 ```
 
-`-p k-rust --test inner_rules` builds less after a change, but Cargo resolves the features of the selected crates alone, so its first run builds a second copy of the workspace crates.
+`-p k-rust --test all -- inner_rules::` builds less after a change, but Cargo resolves the features of the selected crates alone, so its first run builds a second copy of the workspace crates.
+
+### Where a k-rust integration test goes
+
+k-rust's integration tests are modules of one test binary, `all` (`crates/k-rust/tests/all/main.rs`), which links the crate, its dependencies and static Z3 once for all of them; a binary per file linked them once per file.
+A new test goes in `crates/k-rust/tests/all/`, with a `mod` line in `main.rs` (carrying the file's `#[cfg(feature = ...)]` if it has one).
+Its tests are named `FILE::TEST`: `cargo test -p k-rust --test all -- FILE::` runs one file, nextest selects it with `binary_id(k-rust::all) & test(/^FILE::/)`, a test that reruns its own binary passes `--exact FILE::TEST`, and its insta snapshots are `tests/all/snapshots/all__FILE__*.snap`.
+Paths in `include_str!` and `#[path]` resolve from `tests/all/`; the shared helpers stay in `tests/support/` and the fixtures in `tests/fixtures/`.
+
+A file at the top of `crates/k-rust/tests/` still builds and runs as a binary of its own, because Cargo discovers it, so it is allowed only with an entry in `crates/k-rust/tests/separate.toml` that gives its kind and its reason: a `#[global_allocator]`, process state no other test may share (the machine measurements), `harness = false`, `required-features`, an attribute only a crate root takes, or a binary the gates run by name.
+`test_layout` (in `all`) fails on a top-level file without an entry, on an entry without a file, and on a file of `tests/all/` that `main.rs` does not declare, which would never compile.
 
 A change to code under a `cfg(feature = ...)` gate, to the backend's `z3` sites, or to the bindings also needs the portable build, which compiles the other side of those gates:
 
@@ -210,7 +220,7 @@ It is a manual check, not a gate: run it before removing tests or restructuring 
 
 A kompile stage's contract belongs in its pass module, stated on the definition the pipeline hands that stage: `kompile::stage_harness::run_to_stage` (test-only) loads a prelude-free source with the load options `kcompile --no-prelude` uses, compiles it with the compiler's own driver, and returns what the named stage received and produced in that compile, so the test needs no hand-built input that later drifts from what the earlier stages produce. The source declares the `BOOL` and `INT` productions the stages generate terms of, and must compile in full: the harness fails the test when the named stage succeeds and the rest of the compile rejects the definition.
 A backend semantic contract belongs with backend tests even when it was discovered through a CLI command.
-When its input is a definition only the frontend writes (one that imports the prelude), the test compiles that definition in-process and hands the KORE to the backend (`crates/k-rust/tests/proof_semantics.rs`, `execution_semantics.rs`), so no committed KORE goes stale when the frontend changes; the CLI test of the same definition stays for what the CLI adds (verdict lines, printed results, exit status).
+When its input is a definition only the frontend writes (one that imports the prelude), the test compiles that definition in-process and hands the KORE to the backend (`crates/k-rust/tests/all/proof_semantics.rs`, `execution_semantics.rs`), so no committed KORE goes stale when the frontend changes; the CLI test of the same definition stays for what the CLI adds (verdict lines, printed results, exit status).
 Within `crates/k-rust-backend`, a contract stated through `pub` items belongs in `tests/backend/`, one that needs a `pub(crate)` entry point in `src/tests/`, and the invariant of a private helper stays inline next to the helper.
 A separate CLI test is warranted when argument handling, initialization, rendering, or process status contributes to the defect.
 Snapshots are an assertion format within these homes, not a separate test system.
@@ -281,7 +291,7 @@ The pinned `kore-exec` and `kore-rpc` executables accept the threaded-runtime `G
 The conformance driver therefore clears `GHCRTS` for parser calls and for `krun --pattern`, which delegates to `kore-match-disjunction`, and gives the other reference calls `-N1`, or `REFERENCE_GHCRTS` when it is set.
 A caller's `GHCRTS` reaches no reference call: the gates' guard removes it (README, "Compatibility evidence").
 
-Every accepted non-`match` verdict is either justified by an exclusion category with an inline reason or is pending work with an empty exclusion and a measured reason ([compatibility.md](compatibility.md#driver-scope)); `crates/k-rust/tests/conformance_ratchet.rs` fails when a committed accepted non-`match` verdict has neither.
+Every accepted non-`match` verdict is either justified by an exclusion category with an inline reason or is pending work with an empty exclusion and a measured reason ([compatibility.md](compatibility.md#driver-scope)); `crates/k-rust/tests/all/conformance_ratchet.rs` fails when a committed accepted non-`match` verdict has neither.
 That reason is the whole justification for a pending case, so judging one needs nothing beyond the log and the expectations file: a non-excluded case measured below `match` is either at or above an accepted non-`match` verdict, whose reason states the pending work, or below its required floor, which `--audit` lists and fails on with status 3.
 Ticket identifiers never appear in the expectations file.
 
@@ -376,7 +386,7 @@ A finding becomes a focused regression in its owning subsystem as described abov
 
 ## Alpha-invariance harness
 
-`crates/k-rust/tests/alpha_invariance.rs` checks one property of the compiler on whole definitions: a sentence and any renaming of its variables that keeps sigils (`?`, `!`, `@`), `_` prefixes and the fixed names `HOLE`, `HERE` and `#Configuration` compile to alpha-equivalent KORE and give the same `krun` answers.
+`crates/k-rust/tests/all/alpha_invariance.rs` checks one property of the compiler on whole definitions: a sentence and any renaming of its variables that keeps sigils (`?`, `!`, `@`), `_` prefixes and the fixed names `HOLE`, `HERE` and `#Configuration` compile to alpha-equivalent KORE and give the same `krun` answers.
 The binding rule it assumes is the KORE rule: after anonymous resolution, anonymity never affects binding, `#Exists V . P` and `#Forall V . P` bind exactly `V` with lexical scope, each `_` is its own variable, and every other variable is bound by its sentence (a rule, context, context alias, macro rule or claim).
 A difference is a defect of the compiler whichever spelling it gets wrong, so the harness needs no expected answer for a definition.
 
@@ -413,7 +423,7 @@ A listed result must still fail with that kind and that signature and an unliste
 An entry is expected to pass only when every ticket of its set has landed: for example, a compiled source twin and a base that binds one name at two sorts in two scopes waited for both the parser's scoping (BIND/A5) and the renaming of bound variables apart before cast resolution (BIND/A6), and pass since both landed, while the twins' parse-stage results waited for BIND/A5 alone.
 A binding finding is stated as a new axis value or family of the generator, or as a new probe, and its failing results become entries of the list; it is never fixed as a one-off shape without one.
 
-`cargo test --test alpha_invariance` runs the probes, the prelude, the manifest's runnable workspace cases and a sample of the generated grammar (in each family, the first case that holds an entry of each ticket set of `EXPECTED`, so each family's defects run on every push for every ticket they wait for, and every 24th case), on worker threads (`ALPHA_INVARIANCE_JOBS`, default the available parallelism, at most 4), in about 30 seconds per build (27 s portable and 28 s native on 2026-10-19, with a memory peak of 0.6 to 0.9 GB for the test binary alone).
+`cargo test --test all -- alpha_invariance::` runs the probes, the prelude, the manifest's runnable workspace cases and a sample of the generated grammar (in each family, the first case that holds an entry of each ticket set of `EXPECTED`, so each family's defects run on every push for every ticket they wait for, and every 24th case), on worker threads (`ALPHA_INVARIANCE_JOBS`, default the available parallelism, at most 4), in about 30 seconds per build (27 s portable and 28 s native on 2026-10-19, with a memory peak of 0.6 to 0.9 GB for the test binary alone).
 The whole corpus and the whole generated grammar are ignored tests, run in the portable and the native build by the `alpha-invariance` gate (`scripts/alpha-invariance.sh`, `scripts/gates.toml`), which a change to krust's sources owes; at the default of 4 jobs its tests take 7 to 8 minutes in each build, 14 to 15 minutes in all (2026-10-19, `--test-threads 1`, on a loaded host), with a maximum resident set of 0.9 to 1.3 GB and a memory peak of 1.4 to 3 GB for the whole script, the builds and the page cache included.
 `ALPHA_INVARIANCE_OUT=<directory>` writes one line per result to `<directory>/<test>.tsv` (the result, its kind, its signature and its report) and each case's wall time to `<directory>/<test>.times.tsv`.
 
@@ -432,7 +442,7 @@ A provenance record may identify a historical tool invocation, but local paths m
 
 `k_rust_kore::measure` holds fifty-three named work counters (`Counter::ALL`) that the compiler, the parser, provenance tracking, and the backend increment at the loops whose cost they measure.
 Without the `measure` Cargo feature the increments compile to nothing and `krust` behaves exactly as before; the shipped binary is feature-off.
-Test builds enable the feature through each crate's dev-dependencies, so `cargo test --workspace` runs the counter ratchets (`crates/k-rust/tests/measure_ratchet.rs`, `crates/k-rust-backend/tests/measure_ratchet.rs`) without a CI change.
+Test builds enable the feature through each crate's dev-dependencies, so `cargo test --workspace` runs the counter ratchets (`crates/k-rust/tests/all/measure_ratchet.rs`, `crates/k-rust-backend/tests/measure_ratchet.rs`) without a CI change.
 
 To read the counters from a run, build with the feature and name the output file:
 

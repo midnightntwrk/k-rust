@@ -124,12 +124,12 @@ echo "[runtime] the system Z3 is $system_z3"
 echo "[runtime] exercising Z3 inference against the system library"
 # libtest exits 0 when its filter selects nothing, so a renamed test would pass this step without
 # running. Select the test by its exact name and require the run to report that one test passing.
-runtime_test=z3_prunes_ill_typed_ambiguity_branches
+runtime_test=inner_rules::z3_prunes_ill_typed_ambiguity_branches
 CARGO_TARGET_DIR="$work/target" cargo test \
   "${unoptimized[@]}" \
   --manifest-path "$workspace/Cargo.toml" \
   -p k-rust \
-  --test inner_rules \
+  --test all \
   --no-default-features \
   --features z3-inference \
   --locked \
