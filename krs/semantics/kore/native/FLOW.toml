@@ -47,20 +47,38 @@ root = ".."
 # the cell out.
 # The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
 # answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
+# Facts (ANSWERFACTS, 2026-12-04, for e5's KDIFF): each [[end]] reports three facts of the run's end,
+# functions of kore.k's answers section, which enter no lock, digest or key and decide no class or
+# verdict. The contract, which kink does not check: answerKind is total and gives exactly one of
+# the six strings below; each row names the answer cell's constructor, by its KAST label as the
+# binding's parseKast reads an expectation, and what `count` (answerFinalCount, an Int) and `point`
+# (answerPoint, a String) hold there.
+#   kind          answer cell                              count               point
+#   finals        done(Fs)                                 size of the Set Fs  ""
+#   nomodel       nomodel(Ids)                             0                   ""
+#   ticket        unsupported(T)                           0                   T, the ticket's name
+#   open-point    open(Ids)                                0                   "" (Ids is a Set, not taken apart)
+#   unsupported   never given: every unsupported(T) carries a ticket, so it is "ticket"
+#   stuck         no answer (.K), refused(Id), unwritable(S, E), undetermined(E)   0   ""
+# refused, unwritable and undetermined are answers the six names do not name (asked of a8 and e5).
+# The three [[end]] tables below state the same facts.
 [[end]]
 class = "finished"
 function = "answerFinished"
+facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint" }
 
 [[end]]
 class = "refused"
 function = "answerRefused"
 reason = "answerReason"
+facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint" }
 
 [[end]]
 class = "refused"
 function = "answerUnsupported"
 reason = "answerReason"
 incomplete = true
+facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint" }
 
 # kore.k's runs are deterministic. A run is bounded by work, not by the clock (a8, from kink):
 # baseline_max_work is kink's bound of one baseline run of kore.k by krust (L4), in states visited
