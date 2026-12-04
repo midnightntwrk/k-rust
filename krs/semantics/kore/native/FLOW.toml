@@ -2297,8 +2297,9 @@ reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-applicati
 # probe p1) answered the start's finals at kdtopside2 fcdd23b45b (krust 75ce2b3a34 krun of 2913db45b1's kcompile),
 # a wrong value waived there as KK-TOPSIDE-UNREACHED; c5149 answered the same finals there (the same measurement,
 # its text at kdtopside3). Since TOPSIDEFIX-3 c5148 answers KK-OVL-UNCOVERED, a ticket, measured by kink-flow
-# 0e2b4add35's live baseline run (KRUST_GATE_Z3=system, nice 19) at a37ba01700's kore.k; c5149 is expected to
-# answer the same, to be confirmed by the guard's krun of kdtopside3's kcompile.
+# 0e2b4add35's live baseline run (KRUST_GATE_Z3=system, nice 19) at a37ba01700's kore.k; both answer it in the
+# guard (krust 75ce2b3a34 krun of 930242f6a4's kcompile, whose kore.k is a37ba01700's; answer.ts --expect with
+# these waivers: all 48 guard controls equal or waived).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5148-topsidefix3-function-equals-unreached-sort-application-nomodel/kore-k.toml"
