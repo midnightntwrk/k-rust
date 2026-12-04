@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5371-wtonto2-ctor-omitted-mixed-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5371-wtonto2-ctor-omitted-mixed-apart-nomodel.kore): one sort S with
+#   no hook and no domain values; three nullary symbols a, b and d of result S, each carrying
+#   constructor{}() (:5-:7), each with a written one-value sentence (:9-:11); d written apart from a (:13);
+#   and n, \or{S}(a, b, \bottom{S}()) (:15), the no-junk form, which lists a and b and not d. No sentence is
+#   an equation and no rewrite axiom is written. The start is a.
+#   The theory has no model. d's one-value sentence gives d's term an element e (its at-least part, under
+#   every reading of kk:t400-ctor-functional), and n denotes the union of its disjuncts, a's and b's sets
+#   (introduction-to-matching-logic.tex:732-736), and holds only where that is the whole carrier: so e is
+#   a's or b's. :13 states that no element is both d's and a's, so e is b's. kk:t396-ctor-attribute-alone
+#   parts b and d under every reading: no sentence equates b's or d's terms (:13 and n equate nothing, the
+#   one-value sentences give each its own value), so stated-laws-only, no-confusion, constructors-for-sort
+#   and constructors-unless-equated (the default) each state that no element is built both by b and by d.
+#   e is then b's and not b's: written facts leave d's application no allowed denotation beside the
+#   apartness t396 supplies.
+#   The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+#   end). No route reaches the no model with written sentences alone: they leave the model S = {u, v},
+#   a = {u}, b = d = {v}, in which :9-:13 and n hold. Every route needs t396, the supplier of the apart fact
+#   of b and d, and every reading of it states that fact. The construct is
+#   kk:t836-written-facts-no-denotation's (written facts leave an application no allowed denotation; the
+#   no-junk no model is t836's, KCore's ruling of 2026-12-04, NJIDS), as at
+#   native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel. So the end is nomodel{t396, t836},
+#   strict and default alike.
+#   What this tells (WTONTO2). kore.k's whole-text check rule [wtonto2-nojunk-default-apart-term] reads
+#   each listed generator's apartness from d through either source, a written apart sentence or t396's
+#   default; the written-only check (rule [t192-nojunk-apart-term]) does not hold here, b not being written
+#   apart from d, so t396 is named beside t836. A reader that took the two sources only one at a time, or
+#   that named t836 alone, would answer another end.
+
+[inputs]
+DEF = { "$file" = "c5371-wtonto2-ctor-omitted-mixed-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5371-WTONTO2-CTOR-OMITTED-MIXED-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

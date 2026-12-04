@@ -3117,6 +3117,24 @@ impl PendingReads {
         }
     }
 
+    /// The ask of `point` at `readings` as [`answer`] would put it to the innermost scope, not
+    /// yet put: for a step that needs a reading of `point` beside the points its provisional
+    /// work met, so that it stops at them together ([`Self::stop_jointly`]).
+    pub(crate) fn of_point(point: OpenPoint, readings: &[ParameterReading]) -> Self {
+        let decided = decided_at(point, readings, |parameter| {
+            SCOPE.with_borrow(|scope| {
+                scope
+                    .as_ref()
+                    .and_then(|record| record.named.reading_of(parameter))
+            })
+        });
+        Self(vec![Ask::Point {
+            point,
+            decided,
+            readings: readings.to_vec(),
+        }])
+    }
+
     /// Whether the work met no point: what it gave rests on no reading, in any scope.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -3732,6 +3750,26 @@ pub(crate) fn marking_functional_axiom<R>(action: impl FnOnce() -> R) -> (R, boo
 /// the application's definedness stays an obligation.
 pub(crate) fn rests_on_functional_axiom() -> bool {
     functional_axiom_answer() == Answer::Read
+}
+
+/// Whether [`functional_axiom_answer`] would stop the run here, asking nothing: the innermost
+/// scope is a strict run's own, which stops at a point, and its named readings do not take
+/// [`FUNCTIONAL_AXIOM`]. A step that would stop there may first gather the other points its
+/// answer rests on, to stop at them all together ([`PendingReads::stop_jointly`]).
+pub(crate) fn functional_axiom_would_stop() -> bool {
+    let point = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+    let readings = [FUNCTIONAL_AXIOM];
+    SCOPE.with_borrow(|scope| {
+        scope.as_ref().is_some_and(|record| {
+            let decided = decided_at(point, &readings, |parameter| {
+                record.named.reading_of(parameter)
+            });
+            record.provisional.is_none()
+                && record.answers_open
+                && record.mode == ReadingMode::Strict
+                && !takes_in(record.mode, decided, &readings, &record.named)
+        })
+    })
 }
 
 /// How work answers [`rests_on_functional_axiom`]'s point, by the same rules: [`Answer::Read`]
@@ -7310,6 +7348,54 @@ mod tests {
             assert_eq!(work.opened(), None);
             assert_eq!(work.readings(), Vec::new());
         }
+    }
+
+    /// [`functional_axiom_would_stop`] says, asking nothing, where [`functional_axiom_answer`]
+    /// stops: a strict run's own scope, unless its named readings take `functional-axiom`; and
+    /// asks built by [`PendingReads::of_point`] stop such a run once, jointly, at t397's point and
+    /// t03's (`rewrite::apply`'s `functional_axiom_joint_stop`), taking no reading.
+    #[test]
+    fn a_strict_run_that_would_stop_at_the_functional_axiom_stops_jointly_beside_it() {
+        let meaning = OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let asks = || {
+            let mut asks = PendingReads::of_point(meaning, &[FUNCTIONAL_AXIOM]);
+            asks.absorb(PendingReads::of_point(blocks, &[applied]));
+            asks
+        };
+        {
+            let before = stops();
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            assert!(functional_axiom_would_stop());
+            assert_eq!(stopped_since(&before), None);
+            assert_eq!(run.opened(), None);
+            assert!(asks().stop_jointly());
+            let joint = OpenPoints::joint([meaning, blocks]).unwrap();
+            assert!(joint.is_joint());
+            assert_eq!(run.opened(), Some(joint));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        {
+            let run = ReadingScope::enter_named(
+                ReadingMode::Strict,
+                NamedReadings::from_ids(&["kk:t397-functional-attribute-alone#functional-axiom"])
+                    .unwrap(),
+            );
+            assert!(!functional_axiom_would_stop());
+            assert_eq!(run.opened(), None);
+        }
+        {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            assert!(!functional_axiom_would_stop());
+            assert!(!asks().stop_jointly());
+        }
+        {
+            let _work = ReadingScope::withholding();
+            assert!(!functional_axiom_would_stop());
+        }
+        assert!(!functional_axiom_would_stop());
     }
 
     /// A stop open at a point and at one that bears only under a reading of it ([`BEARS_UNDER`])

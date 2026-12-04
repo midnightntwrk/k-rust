@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c5321-probec-cycle-anywhere-ctor-inj-conditioned
+# (README.md, "Controls"; PROBEC): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5321-PROBEC-CYCLE-ANYWHERE-CTOR-INJ-CONDITIONED"
+argument = '''
+The text (a bare :N is a line of c5321-probec-cycle-anywhere-ctor-inj-conditioned.kore):
+native/controls/c5320-probec-cycle-several-inj-unstated-conditioned's, with one sortInjection{}()
+symbol, inj (:6), and s carrying anywhere{}() beside constructor{}() (:9). z and s(T) of T and
+check(T, T), found and other of P all carry constructor{}() and have one value at every argument by
+written sentences (:16-:20); A < T by the written subsort axiom (:14); r1 check(X, X) => found of
+priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
+check(Y, s(Y)), Y an element variable of T.
+The point, as at c5320: r2 matches the start at every valuation, r1 exactly where y = s(y).
+The cycle is possible. The no junk at T (t396's default constructors-unless-equated, and
+constructors-for-sort) has the generators kk:t396-ctor-attribute-alone (14) settles: z and s, which
+carry constructor{}() (anywhere{}() is no exception there), and inj{A, T} along A < T. s heads no
+equation, so t396 states s one way and z apart from s. kk:t401-inj-ctor-distinct's convention parts an
+injection's elements from the terms of a constructor its scope test selects, and that test leaves out
+a production with an anywhere rule (t401 [ruling.kore] (4); kore.k's t401Excluded, ctorExcluded's
+anywhere{}()), so it states nothing of s; nor does a written sentence. c5320's two interpretations
+(the shift, with inj(a) = e_0 and s(e_n) = e_(n+1); the fixed point, with inj(a) = e and s(e) = e) are
+models here under every reading of t396, t710 and t711, by c5320's argument word for word: s one to
+one, z no s-value, every element z's, an s-term's or inj(a)'s, each the value of a finite term of the
+generators, no cycle through an injection. z is selected by t401's test, so z apart from inj(a) is
+stated, and both interpretations keep it (z_0 is no e).
+The end under one value is c5320's (and c2094's) list: found under the predicate that the start meets
+\exists X. check(X, X), other under its \not; kk:t400-ctor-functional parts it as there, so the strict
+end is open on t400 and the [default_end] is the list under t400's decided default one-value.
+What this control tells. This is c5320's site with one injection symbol. Before CYCINJ kore.k's cycle
+reader took s for a constructor of a family at T (ctorOneWayAt, cycSortClean, cycUnhooked) without
+asking that s's terms be apart from the injected elements, refuted y = s(y), and answered {other}, an
+end the fixed point denies. Since CYCINJ cycFam also asks rule [t710-injections-parted] of s: T has a
+sort below it, t401's scope test does not select s (anywhere{}()), and s is no overload member
+(cycOvlFree), so the reader decides nothing and section 4b splits on the unstated fact: the
+conditioned list.
+'''
+
+[[end]]
+open = "kk:t400-ctor-functional"
+
+[default_end]
+defaults = { constructor-term-value-count = "one-value" }
+finals = [
+  '''\and{SortP{}}(Lblfound{}(), \ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{})))))''',
+  '''\and{SortP{}}(Lblother{}(), \not{SortP{}}(\ceil{SortP{}, SortP{}}(\and{SortP{}}(Lblcheck{}(Y:SortT{}, Lbls{}(Y:SortT{})), \exists{SortP{}}(VarAlpha0:SortT{}, Lblcheck{}(VarAlpha0:SortT{}, VarAlpha0:SortT{}))))))''',
+]

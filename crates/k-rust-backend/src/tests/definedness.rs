@@ -927,11 +927,322 @@ fn grouped_disequalities_are_the_pairwise_ones_on_one_edit_neighbours() {
     assert!(neighbours > 0, "no key has a neighbour");
 }
 
+/// A definition for the text-separated keys (`definedness::text_separated_keys`): `Int` and
+/// `Nat` hold domain values, `Nat` is below `Num`, and `Int`, `Nat` and `Num` are below `KItem`;
+/// `S` and `Id` are below no sort.
+fn text_separation_definition() -> BackendDefinition {
+    let source = r#"[]
+        module MAIN
+            sort SortKItem{} []
+            sort SortInt{} [hasDomainValues{}()]
+            sort SortNat{} [hasDomainValues{}()]
+            sort SortNum{} []
+            sort SortS{} []
+            sort SortId{} []
+            symbol inj{From, To}(From) : To [sortInjection{}()]
+            axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{},
+                inj{SortInt{}, SortKItem{}}(From:SortInt{}))) [subsort{SortInt{}, SortKItem{}}()]
+            axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{},
+                inj{SortNat{}, SortKItem{}}(From:SortNat{}))) [subsort{SortNat{}, SortKItem{}}()]
+            axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{},
+                inj{SortNum{}, SortKItem{}}(From:SortNum{}))) [subsort{SortNum{}, SortKItem{}}()]
+            axiom{R} \exists{R}(Val:SortNum{}, \equals{SortNum{}, R}(Val:SortNum{},
+                inj{SortNat{}, SortNum{}}(From:SortNat{}))) [subsort{SortNat{}, SortNum{}}()]
+        endmodule []"#;
+    let syntax = parse_definition(source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// Ground, well-sorted `KItem` keys, most of them text-separated (domain values of `Int`, of
+/// `Nat` through `Num`, and trees of free constructors of `S` over `Int` values, injected into
+/// `KItem`), and some that are not, each in a way the class must leave to the pairwise checks:
+/// an injection from `Nat`, below `Num`; and, at `S` below an injection, a constructor a written
+/// sentence equates with a variable (whose decomposition and clash rest on kk:t396's
+/// `constructors-unless-equated`), one carrying `unit{}()` (of which the default states
+/// nothing), an unhooked `comm` constructor, a production of an overload family (kk:t407), a
+/// hookless literal (kk:t440) below a free constructor, and a domain value of `S`, a sort that
+/// also holds built nodes.
+fn text_separation_key() -> impl Strategy<Value = Term> {
+    use proptest::prelude::*;
+    let (int, nat, num, kitem, s, id) = (
+        Sort::simple("SortInt"),
+        Sort::simple("SortNat"),
+        Sort::simple("SortNum"),
+        Sort::simple("SortKItem"),
+        Sort::simple("SortS"),
+        Sort::simple("SortId"),
+    );
+    let symbol = |name: &str, arguments: Vec<Sort>| {
+        let mut symbol = Symbol::constructor(name, arguments, s);
+        symbol.attributes = crate::term::SymbolAttributes::constructor();
+        symbol
+    };
+    let shared = |symbol: Symbol| Arc::new(symbol);
+    let nil = shared(symbol("nil", vec![]));
+    let loc = shared(symbol("loc", vec![int]));
+    let pair = shared(symbol("pair", vec![s, s]));
+    let equated = shared({
+        let mut symbol = symbol("equated", vec![s]);
+        symbol.attributes.equated_with_variable = true;
+        symbol
+    });
+    let unit = shared({
+        let mut symbol = symbol("unit", vec![s]);
+        symbol.attributes.unit_law = true;
+        symbol
+    });
+    let comm = shared({
+        let mut symbol = symbol("comm", vec![s, s]);
+        symbol.attributes = symbol
+            .attributes
+            .with_algebraic_axioms(crate::term::AlgebraicAxioms::comm());
+        symbol
+    });
+    let member = shared({
+        let mut symbol = symbol("member", vec![s]);
+        symbol.attributes.overload_family = Some(crate::definition::FamilyClosure::MeetClosed);
+        symbol
+    });
+    let has_id = shared(symbol("named", vec![id]));
+    let value = || prop_oneof![Just("0"), Just("1"), Just("2")];
+    let leaf = {
+        let (nil, loc) = (nil.clone(), loc.clone());
+        prop_oneof![
+            1 => Just(Term::application(nil, vec![], vec![])),
+            3 => value().prop_map(move |text| Term::application(
+                loc.clone(),
+                vec![],
+                vec![Term::raw_domain_value(int, text)],
+            )),
+        ]
+    };
+    let tree = leaf.prop_recursive(3, 12, 2, move |inner| {
+        let pair = pair.clone();
+        (inner.clone(), inner).prop_map(move |(left, right)| {
+            Term::application(pair.clone(), vec![], vec![left, right])
+        })
+    });
+    let unary =
+        |symbol: &Arc<Symbol>, tree: Term| Term::application(symbol.clone(), vec![], vec![tree]);
+    let separated = prop_oneof![
+        2 => value().prop_map(move |text| Term::injection(int, kitem, Term::raw_domain_value(int, text))),
+        1 => value().prop_map(move |text| Term::injection(
+            num,
+            kitem,
+            Term::injection(nat, num, Term::raw_domain_value(nat, text)),
+        )),
+        5 => tree.clone().prop_map(move |tree| Term::injection(s, kitem, tree)),
+    ];
+    let other = (0..7usize, tree, value()).prop_map(move |(kind, tree, text)| {
+        let inner = match kind {
+            0 => return Term::injection(nat, kitem, Term::raw_domain_value(nat, text)),
+            1 => unary(&equated, tree),
+            2 => unary(&unit, tree),
+            3 => Term::application(comm.clone(), vec![], vec![tree.clone(), tree]),
+            4 => unary(&member, tree),
+            5 => unary(
+                &has_id,
+                Term::domain_value_of(crate::term::DomainKind::Token, id, text),
+            ),
+            _ => Term::raw_domain_value(s, text),
+        };
+        Term::injection(s, kitem, inner)
+    });
+    prop_oneof![12 => separated, 1 => other]
+}
+
+/// The text-separated keys (`definedness::text_separated_keys`) state the pairwise
+/// disequalities, record the pairwise readings and open the pairwise points, and leave unread
+/// what the pairwise checks leave unread, with no scope, in default mode and in strict mode, on
+/// collections that mix them with keys whose pairs ask kk:t396, kk:t407 or kk:t440, or that a
+/// subsort or a domain value beside a built node keeps from being apart. Collections whose keys
+/// are all text-separated, of many skeletons, are decided with fewer checks.
+#[test]
+fn text_separated_keys_state_and_record_what_the_pairwise_checks_do() {
+    use proptest::prelude::*;
+
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let definition = text_separation_definition();
+    let (_, set_definition, _) = collection_definitions();
+    let strategy = prop::collection::vec(text_separation_key(), 0..14);
+    let mut runner = TestRunner::new_with_rng(
+        Config::default(),
+        TestRng::deterministic_rng(RngAlgorithm::ChaCha),
+    );
+    let (mut fewer, mut read, mut opened, mut stated, mut algebraic) = (0, 0, 0, 0, 0);
+    for case in 0..CASES / 4 {
+        let keys = strategy.new_tree(&mut runner).expect("a case").current();
+        let set = Term::set(set_definition.clone(), keys, None);
+        let TermKind::Set { elements, .. } = set.kind() else {
+            unreachable!("a set without a rest is a set");
+        };
+        let keys = elements.iter().collect::<Vec<_>>();
+        let run = |mode: Option<ReadingMode>, grouped: bool| {
+            let scope = mode.map(ReadingScope::enter);
+            let mark = crate::hookless::unread_mark();
+            let pair_mark = crate::term::head::unread_pair_mark();
+            crate::definedness::APARTNESS_CHECKS.set(0);
+            let disequalities =
+                crate::definedness::collection_disequalities(&definition, &keys, grouped);
+            let checks = crate::definedness::APARTNESS_CHECKS.get();
+            let unread = (
+                crate::hookless::unread_since(mark),
+                crate::term::head::unread_pair_since(pair_mark),
+            );
+            let record = scope.map(|scope| (scope.readings().to_vec(), scope.opened()));
+            (disequalities, unread, record, checks)
+        };
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let (pairwise, pairwise_unread, pairwise_record, all) = run(mode, false);
+            let (grouped, grouped_unread, grouped_record, made) = run(mode, true);
+            assert_eq!(
+                grouped, pairwise,
+                "case {case} {mode:?}: disequalities of {keys:?}"
+            );
+            assert_eq!(
+                grouped_unread, pairwise_unread,
+                "case {case} {mode:?}: unread"
+            );
+            assert_eq!(
+                grouped_record, pairwise_record,
+                "case {case} {mode:?}: record"
+            );
+            fewer += usize::from(made < all);
+            if let Some((readings, points)) = &pairwise_record {
+                read += usize::from(!readings.is_empty());
+                opened += usize::from(points.is_some());
+            }
+            match &pairwise {
+                Ok(disequalities) => stated += usize::from(!disequalities.is_empty()),
+                Err(_) => algebraic += 1,
+            }
+        }
+    }
+    eprintln!(
+        "fewer checks {fewer}, readings recorded {read}, points opened {opened}, \
+         disequalities stated {stated}, algebraic pairs {algebraic}"
+    );
+    assert!(fewer > 0 && read > 0 && opened > 0 && stated > 0 && algebraic > 0);
+}
+
+/// Text-separated keys of seven skeletons, two of them repeated, are decided by one check per
+/// repeated key, and state exactly the repeats' disequalities, as the pairwise checks do; with an
+/// injection from `Nat` beside one from `Num`, above it, they keep the pair the subsort leaves
+/// open.
+#[test]
+fn text_separated_keys_of_many_skeletons_skip_their_pairs() {
+    let definition = text_separation_definition();
+    let (int, nat, num, kitem, s) = (
+        Sort::simple("SortInt"),
+        Sort::simple("SortNat"),
+        Sort::simple("SortNum"),
+        Sort::simple("SortKItem"),
+        Sort::simple("SortS"),
+    );
+    let symbol = |name: &str, arguments: Vec<Sort>| {
+        let mut symbol = Symbol::constructor(name, arguments, s);
+        symbol.attributes = crate::term::SymbolAttributes::constructor();
+        Arc::new(symbol)
+    };
+    let (nil, loc, pair) = (
+        symbol("nil", vec![]),
+        symbol("loc", vec![int]),
+        symbol("pair", vec![s, s]),
+    );
+    let number = |text: &str| Term::raw_domain_value(int, text);
+    let located = |text: &str| Term::application(loc.clone(), vec![], vec![number(text)]);
+    let nil = Term::application(nil, vec![], vec![]);
+    let paired =
+        |left: Term, right: Term| Term::application(pair.clone(), vec![], vec![left, right]);
+    let in_kitem = |tree: Term| Term::injection(s, kitem, tree);
+    let keys = vec![
+        Term::injection(int, kitem, number("1")),
+        Term::injection(int, kitem, number("2")),
+        in_kitem(nil.clone()),
+        in_kitem(located("1")),
+        in_kitem(paired(nil.clone(), located("1"))),
+        in_kitem(paired(located("1"), nil.clone())),
+        in_kitem(paired(paired(nil.clone(), nil.clone()), located("2"))),
+        in_kitem(paired(nil.clone(), located("1"))),
+        Term::injection(int, kitem, number("2")),
+        Term::injection(
+            num,
+            kitem,
+            Term::injection(nat, num, Term::raw_domain_value(nat, "1")),
+        ),
+    ];
+    let checks = |keys: &[Term], grouped: bool| {
+        let keys = keys.iter().collect::<Vec<_>>();
+        crate::definedness::APARTNESS_CHECKS.set(0);
+        let disequalities =
+            crate::definedness::collection_disequalities(&definition, &keys, grouped)
+                .expect("no key applies an algebraic symbol");
+        (disequalities, crate::definedness::APARTNESS_CHECKS.get())
+    };
+    let (pairwise, all) = checks(&keys, false);
+    let (grouped, made) = checks(&keys, true);
+    assert_eq!(grouped, pairwise);
+    assert_eq!(pairwise.len(), 2, "the two repeats: {pairwise:?}");
+    assert_eq!(all, keys.len() * (keys.len() - 1) / 2);
+    assert_eq!(made, 2, "one check per repeated key");
+    // `inj{Nat, KItem}(1)` and `inj{Num, KItem}(inj{Nat, Num}(1))` are one element: the class
+    // keeps the later on the pairwise checks, which state their disequality.
+    let mut with_nat = keys;
+    with_nat.push(Term::injection(
+        nat,
+        kitem,
+        Term::raw_domain_value(nat, "1"),
+    ));
+    let (pairwise, all) = checks(&with_nat, false);
+    let (grouped, made) = checks(&with_nat, true);
+    assert_eq!(grouped, pairwise);
+    assert!(
+        pairwise.len() > 2,
+        "the subsort leaves a pair open: {pairwise:?}"
+    );
+    assert!(made < all);
+}
+
+/// `holds_ruled_overload`, which answers `None` at once where the stored
+/// `may_hold_ruled_overload` is false, returns what its walk over every node returns: on the
+/// text-separation keys (some of which apply a production of an overload family below an
+/// injection), on sets of them, on the grouping keys and on the bridge's terms, which hold every
+/// kind of node at every depth.
+#[test]
+fn holds_ruled_overload_shortcut_returns_the_walk() {
+    use proptest::prelude::*;
+
+    use crate::term::{holds_ruled_overload, holds_ruled_overload_walk};
+    let mut runner = TestRunner::new_with_rng(
+        Config::default(),
+        TestRng::deterministic_rng(RngAlgorithm::ChaCha),
+    );
+    let (_, set_definition, _) = collection_definitions();
+    let separation = text_separation_key();
+    let sets = prop::collection::vec(text_separation_key(), 0..4)
+        .prop_map(move |keys| Term::set(set_definition.clone(), keys, None));
+    let (keys, terms) = (grouping_key(), term_with_ground_keys());
+    let mut held = 0;
+    for case in 0..CASES {
+        let term = match case % 4 {
+            0 => separation.new_tree(&mut runner).expect("a case").current(),
+            1 => sets.new_tree(&mut runner).expect("a case").current(),
+            2 => keys.new_tree(&mut runner).expect("a case").current(),
+            _ => terms.new_tree(&mut runner).expect("a case").current(),
+        };
+        let walked = holds_ruled_overload_walk(&term);
+        assert_eq!(holds_ruled_overload(&term), walked, "case {case}: {term:?}");
+        held += usize::from(walked.is_some());
+    }
+    assert!(held > 0, "no term holds an overload production");
+}
+
 /// R-def: the ceil of a map whose keys are rigid with one skeleton makes no apartness check
 /// beyond its repeated keys, however many keys it has: two distinct keys of one skeleton are
 /// apart. A value that is not `ceil_free` keeps the walk from skipping the map, as the store of
-/// an interpreter's configuration does when it holds a closure. Keys of a second skeleton are
-/// checked against the first ones and among themselves only when they are not rigid.
+/// an interpreter's configuration does when it holds a closure. Keys of a second skeleton that
+/// are not text-separated are checked against the first ones, and among themselves only when
+/// they are not rigid.
 #[test]
 fn keys_of_one_skeleton_need_no_apartness_check() {
     let definition = definition();
@@ -988,12 +1299,25 @@ fn keys_of_one_skeleton_need_no_apartness_check() {
     assert!(obligations.contains(&crate::rule::Predicate::Not(Arc::new(
         crate::rule::Predicate::Equals(key(7), key(7))
     ))));
-    // Keys of a second skeleton (`inj{S, KItem}(\dv{S}(…))`): each is checked against the 201
-    // keys of the first, not against its own group.
     entries.pop();
-    entries.extend((0..3).map(|index| {
+    // Keys of a second skeleton (`inj{S, KItem}(\dv{S}(…))`), from a source that shares no value
+    // with `Int`: every key is text-separated (`definedness::text_separated_keys`), so no pair
+    // is checked.
+    let mut separated = entries.clone();
+    separated.extend((0..3).map(|index| {
         (
             Term::injection(s, kitem, Term::raw_domain_value(s, index.to_string())),
+            value.clone(),
+        )
+    }));
+    let (made, _) = checks(separated);
+    assert_eq!(made, 0);
+    // Keys of a second skeleton that are not text-separated (`\dv{KItem}(…)`, a domain value of
+    // the sort the first keys' injections build): each is checked against the 201 keys of the
+    // first, not against its own group.
+    entries.extend((0..3).map(|index| {
+        (
+            Term::raw_domain_value(kitem, index.to_string()),
             value.clone(),
         )
     }));

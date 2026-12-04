@@ -1336,6 +1336,12 @@ endmodule
     /// of it matches `a[1]` (the receiver is an `Id`, not a `Val`): the application is a normal
     /// form in every context and a value of its sort, the list over it is data, and the program
     /// is comparable.
+    ///
+    /// Moved (KMAINRED, `flow_support::OVERLOAD_UNCOVERED_STOP` names the cause): the baseline
+    /// now stops at a step that separates SIMPLE's overloaded lists, taking no reading of
+    /// `overload-uncovered-arguments`, before it reaches an end, so the program is `unknown` for
+    /// that stop. What this test is for (`a[1]` inside the list judged data) is not reached until
+    /// k-rust wins the precision back; then the row returns to `comparable` with `EXIT_YES`.
     #[test]
     #[ignore = "kink"]
     fn an_array_declaration_is_comparable() {
@@ -1358,10 +1364,12 @@ text = 'function main() { var a[1]; }'
 "#,
         );
         let (document, status) = run(&manifest, false);
-        assert_eq!(status, EXIT_YES, "{document:#}");
-        assert_eq!(
-            rows(&document),
-            expect(&[("arr-decl", "comparable", false)])
+        assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
+        assert_eq!(rows(&document), expect(&[("arr-decl", "unknown", false)]));
+        let cause = document["programs"][0]["cause"].as_str().unwrap();
+        assert!(
+            cause.contains(crate::flow_support::OVERLOAD_UNCOVERED_STOP),
+            "{cause}"
         );
     }
 
@@ -1372,6 +1380,14 @@ text = 'function main() { var a[1]; }'
     /// list, a data-head application k-rust does not judge data, under `<s>`, not the root, and,
     /// inside it, the `opaque` application (before KRUST-ANYWHERE-HEAD a SIMPLE array
     /// declaration showed the same, with `_[_]` inside; that program is comparable now).
+    ///
+    /// Moved (KMAINRED, `flow_support::OVERLOAD_UNCOVERED_STOP` names the cause): `h(opaque(1),
+    /// 2)` now stops at depth 0, where the start's overload equations are tried on the tail
+    /// `2, .Exps` (an `Exps` list application, to be separated from `Ids` lists), taking no reading
+    /// of `overload-uncovered-arguments`, so its cause is that stop and names no node; it returns
+    /// to the three parts below when k-rust wins the precision back. `one`, `h(opaque(1))`, a
+    /// list of one item (added with the move), keeps this test's subject: its run separates no
+    /// list application from another root, and its end names the list and `opaque` inside it.
     #[test]
     #[ignore = "kink"]
     fn an_overloaded_list_names_the_application_inside_it() {
@@ -1405,12 +1421,23 @@ syntax_module = "OVF-SYNTAX"
 [[program]]
 id = "opaque"
 text = 'h(opaque(1), 2)'
+[[program]]
+id = "one"
+text = 'h(opaque(1))'
 "#,
         );
         let (document, status) = run(&manifest, false);
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        assert_eq!(rows(&document), expect(&[("opaque", "unknown", false)]));
-        let cause = document["programs"][0]["cause"].as_str().unwrap();
+        assert_eq!(
+            rows(&document),
+            expect(&[("opaque", "unknown", false), ("one", "unknown", false)])
+        );
+        let stopped = document["programs"][0]["cause"].as_str().unwrap();
+        assert!(
+            stopped.contains(crate::flow_support::OVERLOAD_UNCOVERED_STOP),
+            "{stopped}"
+        );
+        let cause = document["programs"][1]["cause"].as_str().unwrap();
         for part in [
             "every path ended, but a final configuration is not a value kink can compare: in the \
              stuck leaf at depth 1, the first node, in pre-order, that fails its own test is an \

@@ -165,6 +165,7 @@ pub(crate) mod jobs;
 mod protocol;
 mod report;
 mod rows;
+mod serve;
 mod silence;
 mod staged;
 mod store;
@@ -175,6 +176,7 @@ pub use command::*;
 pub use protocol::*;
 pub use report::*;
 pub use rows::*;
+pub use serve::SERVE_PROTOCOL;
 pub use silence::{AGREE_INCOMPLETE, INCOMPLETE_VERDICT, Silence};
 pub(crate) use staged::CallKey;
 pub use staged::{

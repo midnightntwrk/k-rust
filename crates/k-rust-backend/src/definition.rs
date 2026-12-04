@@ -1661,6 +1661,74 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     }
 }
 
+/// Add to `heads` the symbol at the top of each side of an equality its `ensures` states, at an
+/// equation of `pattern` (read as [`equation_left_heads`] reads it): the `\equals` atoms, read
+/// through `\and`, of the operands after the first of the `\and` that is the equation's right
+/// side (kompile's spelling, `L = \and(R, E)`) or that holds the equation as its left operand
+/// (`\and(L = R, E)`). Such an equation states that the application `L` denotes `R` where `E`
+/// holds and nothing elsewhere, so where `L` has a value, by a `total{}()` or one-value sentence,
+/// the sentences together state `E`: `\equals(g1(), d())` beside `d() = g2()` states `g1()` and
+/// `g2()` one element. The theory's own sentences then stand against the no confusion of a
+/// constructor at a side of `E`, and kk:t396-ctor-attribute-alone's readings part there as at a
+/// variable side ((4), "the test is pairwise"): under `stated-laws-only` the sentences hold (a
+/// model may make the two terms one element), while `constructors-unless-equated`, at a
+/// constructor that heads no equation's left side, keeps its no confusion. So the side's
+/// constructor is marked as a variable side's is ([`variable_side_heads`],
+/// `SymbolAttributes::equated_with_variable`): its injectivity and its distinctness from its
+/// sort's other constructors are no reading-free fact, and a step resting on them asks the row.
+/// Each side is marked, whatever the other: a function's term ranges, as a variable does, over
+/// values the attribute's syntactic test does not see, and a constructor's term on the other
+/// side is the pair the sentence speaks of. An `\equals` under `\or`, `\exists` or `\not`
+/// states no equality and marks nothing.
+fn ensures_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    fn equalities<'p>(condition: &'p kore::Pattern, sides: &mut Vec<&'p kore::Pattern>) {
+        match condition {
+            kore::Pattern::And { arguments, .. } => {
+                for argument in arguments {
+                    equalities(argument, sides);
+                }
+            }
+            kore::Pattern::Equals { left, right, .. } => {
+                sides.push(left.as_ref());
+                sides.push(right.as_ref());
+            }
+            _ => {}
+        }
+    }
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    if let kore::Pattern::Implies { right, .. } = body {
+        body = right.as_ref();
+    }
+    let mut sides = Vec::new();
+    if let kore::Pattern::And { arguments, .. } = body {
+        let Some((first, conditions)) = arguments.split_first() else {
+            return;
+        };
+        for condition in conditions {
+            equalities(condition, &mut sides);
+        }
+        body = first;
+    }
+    let kore::Pattern::Equals { right, .. } = body else {
+        return;
+    };
+    if let kore::Pattern::And { arguments, .. } = right.as_ref() {
+        for condition in arguments.iter().skip(1) {
+            equalities(condition, &mut sides);
+        }
+    }
+    for side in sides {
+        if let kore::Pattern::Application { symbol, .. }
+        | kore::Pattern::AssociativeApplication { symbol, .. } = side
+        {
+            heads.insert(Name::from(symbol.name.as_str()));
+        }
+    }
+}
+
 /// Add to `unclean` the overload families (by [`OverloadGraph::family_index`]) the axiom
 /// `pattern` with `attributes` keeps from being clean (`SymbolAttributes::overload_family_clean`).
 ///
@@ -7227,7 +7295,8 @@ impl BackendDefinition {
         // The constructors a written no-claim sentence equates with a variable of their sort, of
         // which kk:t396's readings part though no equation's left side is theirs
         // (`SymbolAttributes::equated_with_variable`): the other side of a written equation
-        // whose left side is a variable (`variable_side_heads`).
+        // whose left side is a variable (`variable_side_heads`), and each side of an equality
+        // an equation's `ensures` states (`ensures_side_heads`).
         let mut variable_equated = BTreeSet::new();
         // The symbols declared with `unit{}()`, whose unit law `c(K, e()) = K`, `c(e(), K) = K`
         // a convention adds (kk:t100-ctor-unit [ruling.kore] (2)), headed by the symbol, so the
@@ -7577,6 +7646,7 @@ impl BackendDefinition {
                     clean_check.push((&**pattern, attributes));
                     equation_left_heads(pattern, &mut equated);
                     variable_side_heads(pattern, &mut variable_equated);
+                    ensures_side_heads(pattern, &mut variable_equated);
                     if attributes.has(KoreAttribute::Anywhere) {
                         anywhere_equations.push(&**pattern);
                         if !anywhere_equation_in_apart_scope(pattern, &symbols) {
@@ -11249,6 +11319,13 @@ const T401_EXCLUDED: [KoreAttribute; 9] = [
 ];
 
 /// [`t401_scope`]'s test with the attributes `excluded` in place of [`T401_EXCLUDED`].
+///
+/// Nothing where the text declares several `sortInjection{}()` symbols
+/// (`SortGraph::several_sort_injections`): which of them kk:t401-inj-ctor-distinct's convention
+/// is about is unstated, with no reading (kk:t841-several-sort-injections [ruling] (4)), so the
+/// convention adds no sentence there and holds no symbol apart from any injection. Every reader
+/// of the scope only parts terms by it, so an empty scope parts nothing and withholds where it
+/// would have parted.
 fn t401_scope_excluding(
     ordered: &[&kore::Module],
     left_out: &BTreeSet<(Name, usize)>,
@@ -11256,6 +11333,9 @@ fn t401_scope_excluding(
     sort_graph: &SortGraph,
     excluded: &[KoreAttribute],
 ) -> BTreeMap<Name, BTreeSet<Sort>> {
+    if sort_graph.several_sort_injections() {
+        return BTreeMap::new();
+    }
     let mut overloaded = BTreeSet::new();
     for module in ordered {
         for (index, sentence) in module.sentences.iter().enumerate() {
@@ -11748,6 +11828,59 @@ mod tests {
         assert_eq!(left_heads(constructor_left), c);
         assert!(variable_side(r"\equals{SortS{}, R}(k{}(X0:SortNat{}), c{}())").is_empty());
         assert!(variable_side(&format!(r"\not{{R}}({variable_left})")).is_empty());
+    }
+
+    /// The symbols `ensures_side_heads` marks in the axiom pattern `source`.
+    fn ensures_sides(source: &str) -> BTreeSet<Name> {
+        let mut heads = BTreeSet::new();
+        ensures_side_heads(
+            &parse_pattern(source).expect("the axiom parses"),
+            &mut heads,
+        );
+        heads
+    }
+
+    /// An equation's `ensures` that states an equality marks the top symbol of each side, in
+    /// kompile's spelling `L = \and(R, E)` and in `\and(L = R, E)`, under a requires clause and
+    /// the `\forall` prefix, and through a conjunction of conditions. The equation's own sides
+    /// are not marked, nor an equality under `\not` or `\or`, nor a variable side; an equation
+    /// with no `ensures` marks nothing.
+    #[test]
+    fn an_ensures_equality_marks_the_heads_of_its_sides() {
+        let ensures = r"\equals{SortS{}, SortS{}}(g1{}(), d{}())";
+        let kompiled = format!(
+            r"\implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()), \equals{{SortS{{}}, R}}(h{{}}(), \and{{SortS{{}}}}(g2{{}}(), {ensures})))"
+        );
+        let both = BTreeSet::from([Name::from("d"), Name::from("g1")]);
+        assert_eq!(ensures_sides(&kompiled), both);
+        assert_eq!(
+            ensures_sides(&format!(r"\forall{{R}}(X:SortS{{}}, {kompiled})")),
+            both
+        );
+        assert_eq!(
+            ensures_sides(&format!(
+                r"\and{{R}}(\equals{{SortS{{}}, R}}(h{{}}(), g2{{}}()), \and{{R}}(\top{{R}}(), {ensures}))"
+            )),
+            both
+        );
+        assert_eq!(
+            ensures_sides(
+                r"\equals{SortS{}, R}(h{}(), \and{SortS{}}(g2{}(), \equals{SortS{}, SortS{}}(X:SortS{}, g1{}())))"
+            ),
+            BTreeSet::from([Name::from("g1")])
+        );
+        for unmarked in [
+            r"\equals{SortS{}, R}(h{}(), \and{SortS{}}(g2{}(), \top{SortS{}}()))".to_owned(),
+            r"\equals{SortS{}, R}(h{}(), g2{}())".to_owned(),
+            format!(
+                r"\equals{{SortS{{}}, R}}(h{{}}(), \and{{SortS{{}}}}(g2{{}}(), \not{{SortS{{}}}}({ensures})))"
+            ),
+            format!(
+                r"\equals{{SortS{{}}, R}}(h{{}}(), \and{{SortS{{}}}}(g2{{}}(), \or{{SortS{{}}}}({ensures}, \bottom{{SortS{{}}}}())))"
+            ),
+        ] {
+            assert!(ensures_sides(&unmarked).is_empty(), "{unmarked}");
+        }
     }
 
     /// Adding an application of an attribute to an axiom leaves the digest unchanged exactly

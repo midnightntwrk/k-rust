@@ -56,7 +56,7 @@ pub(crate) mod check;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use super::{HeadRole, InjectionComparison, Term, TermKind, Variable};
+use super::{HeadRole, InjectionComparison, SortNode, Term, TermKind, Variable};
 use crate::{
     confluence::{GateSite, UntaintedIndex},
     definition::{BackendDefinition, SelectionComplete},
@@ -1173,6 +1173,60 @@ std::thread_local! {
     /// ([`ReadingPair::separates`] gave `None`), and the last pair's point.
     static UNREAD_PAIR: std::cell::Cell<(u64, Option<crate::open_point::OpenPoint>)> =
         const { std::cell::Cell::new((0, None)) };
+    /// Whether the work on this thread compares the two sides of an equality an equation's
+    /// `ensures` states ([`EnsuresEquality`]).
+    static ENSURES_EQUALITY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The comparison of the two sides of an equality an equation's `ensures` states, in a position
+/// where its falsity refutes the `ensures` (through `\and` and `\or`,
+/// `simplify::EnsuresPosition`), once each side was simplified: from the moment it is entered
+/// until the guard drops, a clash or a decomposition of free constructors that no written
+/// sentence states reads as [`ConstructorGround::AttributeOnly`], not
+/// [`ConstructorGround::ReadingFree`] ([`ConstructorGround::of_clash`],
+/// [`ConstructorGround::of_decomposition`]).
+///
+/// Such an equation `f(...) = R ensures s = t` states, where `f`'s application has a value,
+/// that `s` and `t` denote one element, so the theory's own sentences speak of the two values
+/// the sides reach: of the constructors that head them, and of those a decomposition of the two
+/// meets below. kk:t396-ctor-attribute-alone's readings bear wherever a sentence stands against
+/// a pair's no confusion (reason (4): "Where no sentence stands against it, it holds"; "the
+/// test is pairwise"): under `stated-laws-only` the sentences hold in a model that makes the
+/// two values one element, while the default `constructors-unless-equated` keeps the pair
+/// apart where no equation's left side is headed by either constructor. So the step that
+/// separates them, or that decomposes them into their arguments, rests on that reading, however
+/// the sides are spelled: `\equals(d1(), d())` with `d1() = g1()` and `d() = g2()` speaks of
+/// `g1` against `g2` as `\equals(g1(), d())` does (which `definition::ensures_side_heads` reads
+/// at load, from the spelling). A default run records the reading, a strict run stops at
+/// `constructor-attribute-meaning`, work outside a run withholds
+/// ([`ConstructorGround::separates`]); the refutation's record keeps that reading as its own
+/// ingredient (`simplify::found_root_bottom`, `path_facts::depends_since_beside`).
+///
+/// The scope is the comparison alone: the simplification of the sides, and every equation's
+/// `requires` and nested `ensures` inside it, run outside it, so that no memo of their results
+/// (the condition memo, the normal forms, a ground term's evaluated mark) holds a result that
+/// depends on it. `kseq` and `dotk` keep [`ConstructorGround::ReadingFree`]: a kompiled text
+/// writes no apartness for them and no sentence equates them, so their separation is
+/// reading-free by kk:t396-ctor-attribute-alone reasons (4) and (11) (KCore and a8, ENSURESNC-3).
+pub(crate) struct EnsuresEquality(bool);
+
+impl EnsuresEquality {
+    /// Enter the comparison where `within` holds, else leave the work outside it; the guard
+    /// restores what held before.
+    pub(crate) fn enter(within: bool) -> Self {
+        Self(ENSURES_EQUALITY.replace(within))
+    }
+
+    /// Whether the work on this thread is inside the comparison.
+    fn within() -> bool {
+        ENSURES_EQUALITY.get()
+    }
+}
+
+impl Drop for EnsuresEquality {
+    fn drop(&mut self) {
+        ENSURES_EQUALITY.set(self.0);
+    }
 }
 
 /// A mark of the unread pair answers on this thread so far ([`unread_pair_since`]).
@@ -1552,7 +1606,9 @@ impl ConstructorGround {
         } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
             Self::DefaultStatesNothing
         } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
-            || (free_constructor(left) && free_constructor(right))
+            // Inside an `ensures`' equality two other free constructors are a pair a sentence
+            // speaks of ([`EnsuresEquality`]).
+            || (free_constructor(left) && free_constructor(right) && !EnsuresEquality::within())
         {
             Self::ReadingFree
         } else {
@@ -1747,9 +1803,13 @@ impl ConstructorGround {
             Self::Unstated
         } else if Self::default_states_nothing(symbol) {
             Self::DefaultStatesNothing
-        } else if k_sequence_constructor(symbol) || free_constructor(symbol) {
+        } else if k_sequence_constructor(symbol)
+            || (free_constructor(symbol) && !EnsuresEquality::within())
+        {
             Self::ReadingFree
         } else {
+            // Inside an `ensures`' equality the decomposition is of two terms a sentence equates
+            // ([`EnsuresEquality`]).
             Self::AttributeOnly
         }
     }
@@ -2978,7 +3038,7 @@ impl RigidCycle {
 /// decided apart from them (CYCLEWITH; KCore Q-Y1, 2026-12-04). `generated`
 /// (kk:t710-ctor-terms-finite) makes every element a finite term of the sort's generators, and
 /// gives acyclicity only with the no confusion between each generator and the cycle's
-/// constructors (its (1)). Two kinds of generator lack it under the default:
+/// constructors (its (1)). Three kinds of generator lack it under the default:
 ///
 /// - a symbol of the sort that carries `constructor{}()` and heads an equation that is no claim:
 ///   `unit{}()` (kk:t100-ctor-unit [ruling.kore] (2)), a written equation's left side, or the
@@ -2998,7 +3058,10 @@ impl RigidCycle {
 ///   (`SymbolAttributes::apart_from_injection`; its [ruling.kore] (4) scope test). A member of
 ///   an overload family is left to kk:t407-overload-uncovered's row, which the cycle asks
 ///   ([`crate::open_point::separates_overload_family`]): its apartness from an injection is
-///   that row's point, not t401's.
+///   that row's point, not t401's;
+/// - a domain value of a sort that has them, by a sort hook or by `hasDomainValues{}()` with
+///   none (kk:t396 (13), (14); a8's ruling from KCore, AUDIT396): no reading states a
+///   constructor apart from a domain value.
 ///
 /// A constructor a written sentence equates with a variable of its sort
 /// (`SymbolAttributes::equated_with_variable`) heads no equation's left side: the default keeps
@@ -3021,6 +3084,20 @@ fn withheld_beside_unseparated_generators(
         .values()
         .any(|symbol| sorts.contains(&symbol.result_sort) && heads_no_claim_equation(symbol))
     {
+        return true;
+    }
+    // A sort with domain values (a sort hook, or `hasDomainValues{}()` without one) has them
+    // among its generators (kk:t396-ctor-attribute-alone (13), (14); a8's ruling from KCore,
+    // AUDIT396), and no reading states a constructor apart from a domain value (its (13)): at
+    // such a sort `g(v) = v` keeps everything the default states, and `Y = v` solves `Y = g(Y)`.
+    // A sort that is no application of a declared sort is not known to have none.
+    if sorts.iter().any(|sort| match sort.node() {
+        SortNode::Application { name, .. } => definition
+            .sorts()
+            .get(name)
+            .is_none_or(|info| info.hook.is_some() || info.has_domain_values),
+        SortNode::Variable(_) => true,
+    }) {
         return true;
     }
     constructors.iter().any(|symbol| {
