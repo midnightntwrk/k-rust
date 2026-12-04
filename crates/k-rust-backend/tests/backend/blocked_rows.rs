@@ -836,9 +836,13 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 /// - The family alone, and beside the use `f(c()) = go(c())`, the ceil sentence
 ///   `\ceil(go(c())) = \top` (whose sides are predicates and equate no two terms), the one with
 ///   the nested one-value form `\exists V. V = done()` (a count, exempt by form), or the
-///   application and nested shapes at `Away`, a sort no member's result sort reaches: clean, so
-///   a default match fails, recording overload-equal (and `functional-axiom`, `l` and `r` being
-///   rigid by `functional{}()` alone).
+///   application and nested shapes at `Away`, a sort no member's result sort reaches at any of
+///   their positions: clean, so a default match fails, recording overload-equal (and
+///   `functional-axiom`, `l` and `r` being rigid by `functional{}()` alone).
+/// - KCore's ruling TOPSIDEFIX-2 (OVLTOP-3): a side is read per position. `kb() = c2(Y)`, `c2`
+///   injective from `Exp` into `Away`, at top sort `Away`, holds at every `Y` only where `Exp` is
+///   one element, equating the members' terms: unclean (a wrong value before, clean), as is
+///   `kb() = hop(c2(Y))`. Below an opaque function, `kb() = fo(Y)`, `Y` is not counted: clean.
 /// - Beside a variable side `k() = Z`, or `R` any of the whole-sort shapes above (written
 ///   `non-executable{}()`, since the load refuses an executable equation whose right side is
 ///   `\top`, `TopFunctionEquation`, and reads `\exists{Exp}(Z, Z)` there as no predicate), or
@@ -932,6 +936,23 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
       \ceil{SortAway{}, SortAway{}}(hop{}(away{}())),
       \and{SortAway{}}(\equals{SortAway{}, SortAway{}}(W:SortAway{}, away{}()), \top{SortAway{}}()))) []
 "#;
+    // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `away`'s equation with its argument at `Exp`,
+    // `kb() = R` with `c2` injective from `Exp` into `Away`.
+    let away_argument = |right: &str| {
+        format!(
+            r#"
+  sort SortAway{{}} []
+  symbol away{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
+  symbol hop{{}}(SortAway{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol c2{{}}(SortExp{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol fo{{}}(SortExp{{}}) : SortAway{{}} [function{{}}()]
+  symbol kb{{}}() : SortAway{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(Y:SortAway{{}}, \equals{{SortAway{{}}, R}}(Y:SortAway{{}}, kb{{}}())) [functional{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+      \equals{{SortAway{{}}, R}}(kb{{}}(), \and{{SortAway{{}}}}({right}, \top{{SortAway{{}}}}()))) [non-executable{{}}()]
+"#
+        )
+    };
     let clean = [
         ("family alone", String::new()),
         ("ceil", ceil(r"\top{SortExp{}}()")),
@@ -941,6 +962,10 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         ("use", unary("go{}(c{}())")),
         // OVLTOP-2: the same shapes as the application and nested sides below, at `Away`.
         ("away", AWAY.to_owned()),
+        // OVLTOP-3: below an opaque function `fo`, injective in no reading, `kb() = fo(Y)`
+        // states only that `fo` takes one value at every `Y`, equating no two of them: `Y` is
+        // not counted, `fo(Y)` counts at `Away` alone.
+        ("away opaque argument", away_argument("fo{}(Y:SortExp{})")),
         // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
         // form (`V` would count at `Exp` otherwise).
         (
@@ -993,6 +1018,15 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         (
             "ceil nested equals",
             ceil(r"\equals{SortExp{}, SortExp{}}(Z:SortExp{}, done{}())"),
+        ),
+        // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `kb() = c2(Y)` holds at every `Y` only where
+        // `Exp` is one element (`c2` injective), equating the members' terms, though `Away`, the
+        // side's top sort, reaches no member: `Y` counts at its own sort. Was clean, the match
+        // failing recording overload-equal: a wrong value. Below `hop` too.
+        ("away argument", away_argument("c2{}(Y:SortExp{})")),
+        (
+            "away argument depth 2",
+            away_argument("hop{}(c2{}(Y:SortExp{}))"),
         ),
     ];
     for (name, extra) in &clean {

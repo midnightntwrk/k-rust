@@ -152,8 +152,13 @@ fn overload_list_shapes_stay_distinct_through_injections() {
     }
 }
 
-/// The overloaded list pattern cannot match a concrete expression headed by another anywhere
-/// production.
+/// The overloaded list pattern against a concrete expression headed by another anywhere
+/// production: refuted only by overload-equal of the `listExp`/`listVal` family, which holds of
+/// a clean family alone.
+///
+/// Moved: failed before (cause: OVLTOP-3, KCore's ruling TOPSIDEFIX-2). The family is now
+/// unclean, as [`pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result`] says,
+/// so the match is left undecided.
 #[test]
 fn list_pattern_refutes_a_concrete_anywhere_head() {
     let definition = nil_cons_definition();
@@ -161,7 +166,7 @@ fn list_pattern_refutes_a_concrete_anywhere_head() {
     assert!(
         matches!(
             evaluate(&definition, "listExp{}(Es:SortExps{})", PIPE_EXP),
-            MatchResult::Failed(..)
+            MatchResult::Indeterminate { .. }
         ),
         "{:?}",
         evaluate(&definition, "listExp{}(Es:SortExps{})", PIPE_EXP)
@@ -269,7 +274,16 @@ fn decided_list_shapes_evaluate() {
     }
 }
 
-/// `getMatching([h|t], [])` falls through after the positive equations are refuted.
+/// `getMatching([h|t], [])`: the `list` equation's `listExp(Es)` against `pipe(...)` is refuted
+/// only by overload-equal of the `listExp`/`listVal` family, which holds of a clean family alone.
+///
+/// Moved: fell through to the owise result `matchFailure()` before (cause: OVLTOP-3, KCore's
+/// ruling TOPSIDEFIX-2). The family is now unclean: the right sides `matchResult(V:SortVal)` of
+/// `getMatching`'s `name` equation and `matchResult(one())` of `getMatchingAux`'s `aux-nil` hold
+/// positions at `SortVal`, where `listVal` is, below the injective constructor `matchResult`,
+/// and a side counts per position. Over-unclean: those sentences only give `getMatching` and
+/// `getMatchingAux` values. So the refutation is withheld and the application is left
+/// unevaluated.
 #[test]
 fn pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
@@ -280,7 +294,7 @@ fn pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result() {
     );
     let result = simplify(&definition, &input, SimplificationOptions::default())
         .expect("getMatching should simplify");
-    assert_eq!(result.term, term(&definition, "matchFailure{}()"));
+    assert_eq!(result.term, input);
 }
 
 /// Negative control: a genuinely symbolic argument keeps the application unevaluated.

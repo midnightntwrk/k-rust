@@ -86,19 +86,26 @@ fn an_irreducible_overload_application_over_data_is_data() {
         &heads,
         &format!("vals{{}}(one{{}}(), {EMPTY_VALS})")
     ));
-    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor. That no overload equation of
-    // `exps` reaches it separates `listExp(..)` from `inj{Val, Exp}(V)` at arguments no lesser
-    // production covers, overload-equal of overload-uncovered-arguments (kk:t407, a family closed
-    // under meets): a default-mode scope, as a run's judgement of its ends, takes and records it;
-    // outside every scope it is withheld and the term is not judged data.
+    // Nested: `[fun, .Exps]` as an `Exp`, inside a constructor. Separating `listExp(..)` from
+    // `inj{Val, Exp}(V)` at arguments no lesser production covers is overload-equal of
+    // overload-uncovered-arguments (kk:t407), which holds of a clean family alone; outside every
+    // scope it is withheld and the term is not judged data.
+    //
+    // Moved: data in a default-mode scope before, recording overload-equal (cause: OVLTOP-3,
+    // KCore's ruling TOPSIDEFIX-2). The `listExp`/`listVal` family is now unclean: the right
+    // sides `matchResult(V:SortVal)` of `getMatching`'s `name` equation and `matchResult(one())`
+    // of `getMatchingAux`'s `aux-nil` hold positions at `SortVal`, where `listVal` is, below the
+    // injective constructor `matchResult`, and a side counts per position. Over-unclean: those
+    // sentences only give `getMatching` and `getMatchingAux` values. So the scope withholds too.
+    // Observed: the scope still records overload-equal and `functional-axiom` (kk:t397), the
+    // same readings as before; the cause is not pinned here (the `exps`/`vals` family, still
+    // clean, is judged on the way).
     let nested = format!("exps{{}}(listExp{{}}({FUN_EXPS}), {EMPTY_EXPS})");
     assert!(!data(&definition, &heads, &nested));
     let scope = k_rust_backend::open_point::ReadingScope::enter(
         k_rust_backend::open_point::ReadingMode::Default,
     );
-    assert!(data(&definition, &heads, &nested));
-    // The judgement also uses the one value of a symbol that has it from `functional{}()` alone,
-    // so the scope records kk:t397's `functional-axiom` beside it.
+    assert!(!data(&definition, &heads, &nested));
     assert_eq!(
         scope.readings(),
         [

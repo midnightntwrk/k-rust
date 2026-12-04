@@ -1691,7 +1691,10 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// `\and(R, \top)` read as `R`, makes unclean the family of every member whose result sort is at
 /// the side's sort or below it (`members_below`, [`side_ranging_sort`]; KCore's ruling Q-O1..3 of
 /// 2026-12-04, OVLTOP-2): such a side may hold each such member's terms, a bare variable, a side
-/// that denotes the whole sort, `\top{S}()`, and an application of any head alike.
+/// that denotes the whole sort, `\top{S}()`, and an application of any head alike. The side is
+/// read per position ([`side_positions_sorts`], TOPSIDEFIX-2, OVLTOP-3): each of its subterms
+/// and variables counts at its own sort, so a side whose top sort no member reaches still counts
+/// for the members at its arguments' sorts.
 ///
 /// A use equation (below) is the one exemption beside sorts: its left side, its own head's
 /// application, and its right side proper where that is an application, give the head a value
@@ -1800,11 +1803,51 @@ fn overload_unclean_by(
             {
                 continue;
             }
-            if let Some(sort) = side_ranging_sort(side, other) {
-                unclean.extend(members_below(sort));
+            if side_ranging_sort(side, other).is_some() {
+                side_positions_sorts(side, opaque, &mut |sort| {
+                    unclean.extend(members_below(sort));
+                });
             }
         }
     });
+}
+
+/// Visit the sort of every position of `side`, a side [`overload_unclean_by`] counts, itself
+/// included ([`position_sort`]; KCore's ruling TOPSIDEFIX-2 of 2026-12-04, OVLTOP-3). A side is
+/// read per position, not at its top sort alone: `h() = c2(Y)`, with `Y` universal at `Exp` and
+/// `c2` injective into a sort no member reaches, holds at every `Y` only where all of `Exp`'s
+/// elements are one, `c2(Y1) = h() = c2(Y2)` giving `Y1 = Y2`, which equates every two members'
+/// terms at `Exp` while the top sort names none. So each variable, domain value, application or
+/// connective inside the side counts at its own sort, a sort variable at every member's.
+///
+/// Not entered: the operands of a nested `\equals` or `\in`, which [`asserted_pairs`] reads as a
+/// pair of its own (its one-value form exempt there), and the arguments of a symbol `opaque`
+/// holds of, injective in no reading, as [`claimed_applications`] reads them. The forcing above
+/// runs down through `c2`'s injectivity: `c2(Y1) = c2(Y2)` gives `Y1 = Y2`. Below an opaque `f`,
+/// `f(Y1) = f(Y2)` states only that `f` takes one value at `Y1` and `Y2`, equating no two of
+/// its arguments (equalities pass up a congruence, never down), so `f(X) = t`, a function's
+/// equation at a variable argument, states nothing of `X`'s sort; the application `f(X)` itself
+/// counts at its own sort.
+fn side_positions_sorts<'p>(
+    side: &'p kore::Pattern,
+    opaque: &dyn Fn(&str) -> bool,
+    visit: &mut dyn FnMut(SideSort<'p>),
+) {
+    let mut work = vec![side];
+    while let Some(node) = work.pop() {
+        if let Some(sort) = position_sort(node) {
+            visit(sort);
+        }
+        let enters = match node {
+            kore::Pattern::Equals { .. } | kore::Pattern::In { .. } => false,
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } => !opaque(&symbol.name),
+            _ => true,
+        };
+        if enters {
+            work.extend(k_rust_kore::kore::walk::children(node));
+        }
+    }
 }
 
 /// Visit the two sides of each equality or membership the axiom body `body` (its pattern below
@@ -1918,8 +1961,9 @@ enum SideSort<'p> {
 /// a member whose result sort is at that sort or below it: where none is, sorts alone exclude
 /// the members' terms from the side.
 ///
-/// An application counts at its result sort by its head and sort alone, its arguments not read:
-/// a constructor head no member shares does not exempt it, since whether its terms share
+/// An application counts at its result sort by its head and sort, and the caller counts each of
+/// its positions at its own sort too ([`side_positions_sorts`]): a constructor head no member
+/// shares does not exempt it, since whether its terms share
 /// elements with a member's is kk:t407-overload-uncovered's question (a member's no confusion
 /// with its sort's other constructors belongs to t407, krs/semantics/kore/texts/
 /// t396-ctor-attribute-alone/entry.toml). `k() = \and(go(Z), \top)` counts both sides at
@@ -1938,14 +1982,30 @@ enum SideSort<'p> {
 /// it, though it names no member; `\not(\bottom)`, `\exists Z. Z`, `\or(d(), Z)`, `\not(c())` and
 /// `\or(d(), \top)` hold members' terms too.
 fn side_ranging_sort<'p>(side: &'p kore::Pattern, other: &kore::Pattern) -> Option<SideSort<'p>> {
-    let sort = match side {
+    if !matches!(
+        side,
+        kore::Pattern::Variable(_)
+            | kore::Pattern::Application { .. }
+            | kore::Pattern::AssociativeApplication { .. }
+    ) && predicate_shaped(side)
+        && predicate_shaped(other)
+    {
+        return None;
+    }
+    position_sort(side)
+}
+
+/// The sort `position`, a subpattern of a counted side ([`side_positions_sorts`]), ranges at: a
+/// variable's, a domain value's or a connective's written sort, or an application's result sort
+/// by its head. `None` only for a string literal, a pattern of no sort.
+fn position_sort(position: &kore::Pattern) -> Option<SideSort<'_>> {
+    let sort = match position {
         kore::Pattern::Variable(variable) => &variable.sort,
         kore::Pattern::Application { symbol, .. }
         | kore::Pattern::AssociativeApplication { symbol, .. } => {
             return Some(SideSort::Applied(symbol));
         }
         kore::Pattern::String(_) => return None,
-        _ if predicate_shaped(side) && predicate_shaped(other) => return None,
         kore::Pattern::DomainValue { sort, .. }
         | kore::Pattern::Top { sort }
         | kore::Pattern::Bottom { sort }
@@ -5967,21 +6027,22 @@ impl BackendDefinition {
                 Some(substitute_sort(&declared.result_sort, &substitution))
             }
         };
+        // The members and their families, read once: [`overload_unclean_by`] asks at every
+        // position of a counted side.
+        let members = symbols
+            .iter()
+            .filter_map(|(name, symbol)| Some((&symbol.result_sort, overloads.family_index(name)?)))
+            .collect::<Vec<_>>();
         let members_below = |side: SideSort<'_>| match side_sort(side) {
-            Some(sort) => symbols
+            Some(sort) => members
                 .iter()
-                .filter(|(_, symbol)| {
-                    sort_graph
-                        .check_subsort(&symbol.result_sort, &sort)
-                        .unwrap_or(true)
+                .filter(|(result_sort, _)| {
+                    sort_graph.check_subsort(result_sort, &sort).unwrap_or(true)
                 })
-                .filter_map(|(name, _)| overloads.family_index(name))
+                .map(|&(_, family)| family)
                 .collect(),
             // A sort variable ranges over every sort, the members' among them.
-            None => symbols
-                .keys()
-                .filter_map(|name| overloads.family_index(name))
-                .collect(),
+            None => members.iter().map(|&(_, family)| family).collect(),
         };
         let mut unclean_families = symbols
             .iter()
