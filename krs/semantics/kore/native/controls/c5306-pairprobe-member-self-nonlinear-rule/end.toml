@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c5306-pairprobe-member-self-nonlinear-rule
+# (README.md, "Controls"; PAIRPROBE): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C5306-PAIRPROBE-MEMBER-SELF-NONLINEAR-RULE"
+argument = '''
+The text: native/controls/c5305-pairprobe-member-self-rule-lhs-apart-arg's family {g, p} and its
+written facts, the harness chk(Exp, Exp) in place of check (one value, one way and apart from fin, all
+written), and r: chk(X, X) => fin, nonlinear. The start is chk(p(one, a), p(one, b)).
+The point. r applies where some X is an element of both p(one, a) and p(one, b) (kk:t17-nonlinear: a
+variable met twice denotes one element at a valuation; chk one way), so where those two share an
+element: c5305's point, the member p against itself at argument tuples that differ (a apart from b),
+here reached through the variable met twice rather than through a left side's argument.
+The default end. As at c5305: the family is closed under meets, the policy meet-closed-family picks
+kk:t407-overload-uncovered#overload-equal, whose P-against-itself statement (T407SELF) keeps p(one, a)
+and p(one, b) apart, no argument of the least member being covered; r does not apply and the start is
+final (kk:t06-final-configuration): the finals chk(p(one, a), p(one, b)). The text has c5305's model,
+chk in place of check.
+The strict end. Under overload-equal-covered-only c5305's model with p(1, a) = p(1, b) keeps every
+written sentence, and there r applies at X := that element, the end {fin}. So the strict end is open on
+kk:t407-overload-uncovered.
+What this control tells (PAIRPROBE). kore.k compares the two subterms the variable binds by match
+(mergeSub, sameAt, ground), so by the same-head rule of section 4 and its one-way ask (oneWayAt): the
+expected answer is the unstated fact's (a ticket or a conditioned list), a precision loss; a value other
+than these finals would be a split that skipped that ask.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['''chk{}(p{}(one{}(), a{}()), p{}(one{}(), b{}()))''']
+defaults = { overload-uncovered-arguments = "overload-equal" }

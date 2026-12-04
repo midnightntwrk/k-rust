@@ -3728,6 +3728,20 @@ impl Backend {
         &self,
         module: Option<&str>,
     ) -> Result<crate::whole_text::TextSentences, BackendError> {
+        self.text_sentences_from(module, None)
+    }
+
+    /// [`Self::text_sentences`], where a run starts from `start`: the symbols the start applies
+    /// are read as an axiom's are (`crate::whole_text::read_sentences_from`).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::text_sentences`].
+    pub fn text_sentences_from(
+        &self,
+        module: Option<&str>,
+        start: Option<&KorePattern>,
+    ) -> Result<crate::whole_text::TextSentences, BackendError> {
         let definition = self
             .session
             .definition(module)
@@ -3743,10 +3757,11 @@ impl Backend {
                      theory are not read"
                 ))
             })?;
-        Ok(crate::whole_text::read_sentences(
+        Ok(crate::whole_text::read_sentences_from(
             syntax,
             &name,
             &definition,
+            start,
         ))
     }
 

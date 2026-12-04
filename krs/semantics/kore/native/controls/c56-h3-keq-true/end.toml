@@ -32,30 +32,35 @@ c's written one-value axioms are stated too (t400 [ruling.kore] (1), (4)). Under
 keeps its at-least part alone. k and c also carry functional{}(): under
 kk:t397-functional-attribute-alone's functional-axiom, the registry's decided default
 (functional-attribute-meaning), the attribute states one value at every argument and restores the
-bound t400's at-least-one sets aside; under its stated-laws-only it adds none (a8's ruling,
-2026-12-01: where a t400-selected symbol carries functional{}(), the open set is {t397, t400}).
-Under one-value, or under functional-axiom. k(7) is one element, so A is one element, and eqk of it and itself is true (t32: true
+bound t400's at-least-one sets aside; under its stated-laws-only it adds none. k and c also carry
+injective{}() without function{}(), so they are in kk:t493-injective-attribute-alone's scope (its (9)):
+t493's unique-output states the functional pattern for each (its (6);
+introduction-to-matching-logic.tex:960-964), whose at-most half restores the same bound, and t493's
+other readings state an injectivity or nothing, and no value count.
+Under one-value, under functional-axiom, or under unique-output. k(7) is one element, so A is one element, and eqk of it and itself is true (t32: true
 where they denote the same element), the element \dv{B}("true") denotes (t405 [ruling] (D);
 domains.md:1084). go is go's left side, and c(true) denotes one element by c's one-value axiom (or
-by its attribute under functional-axiom), so go
+by its attributes under functional-axiom or unique-output), so go
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
 element by the apart axiom, so c(true) is final (kk:t06-final-configuration). The end is the finals
 pattern c(\dv{B}("true")), the [default_end] below.
-Under at-least-one and stated-laws-only together. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
+Under at-least-one, stated-laws-only and a reading of t493 other than unique-output together. k(7) may denote two elements u1 and u2. kseq is one-to-one, so A may hold the two
 different elements kseq(u1, dotk) and kseq(u2, dotk), and eqk applied to A at both arguments holds its
 value at each pair of their elements (tex:704-715), false at the pair of different ones (t32), beside
 true: go's right side then holds c(false) beside c(true). And c(true) may itself denote two elements,
 as at native/controls/c57-h3-keq-literals-apart (T400REGEN; a8's t400 parting test 3(a), 2026-11-30).
 Whether either happens varies from model to model, so no pattern list gives the finals in every
-model. The two points part the end only together, so the strict end is open on both,
-kk:t397-functional-attribute-alone and kk:t400-ctor-functional. (This control's earlier arguments held
+model. The three points part the end only together, so the strict end is open on {t397, t400, t493}:
+the at-most parts of k and c stand under kk:t397-functional-attribute-alone's functional-axiom,
+kk:t400-ctor-functional's one-value, or t493's unique-output (the functional pattern) (a8 with KCore,
+2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). (This control's earlier arguments held
 the end to be the same in every model, and then open on t400 alone; the first read k's and c's
 one-value axioms as stated under both of t400's readings, the second left out the bound
 functional{}() restores under t397's functional-axiom.)
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

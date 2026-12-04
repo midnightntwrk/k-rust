@@ -22,10 +22,18 @@ a be an element of d. If .E denotes nothing, plus(a, .E) denotes nothing and the
 singleton empty, a contradiction. Else, for an element u of .E, plus(a, u) is within plus(a, .E) = a,
 and the law at K = a gives plus(a, .E) = a nonempty, so plus(a, u) is a for some u: a plus-term with
 d's element a, which the apart axiom denies. By t100 (3)'s principle, ruled in its (4) for a written
-sentence of another form than its errata that states the law's negation, the theory has no model: the
-end is nomodel(kk:t100-ctor-unit) under the default. kore.k computes it by section 3's no-model check
-(unitClash's apartValued: dpair(plus, d), d valued by valuedAt's totalAtLeastOne, rule
-t464-at-least-one).
+sentence of another form than its errata that states the law's negation, the theory has no model
+under the default.
+Which entries the default end names. The construct is kk:t836-written-facts-no-denotation's clause
+(f), as at c4058-audit7-judge-alias-ground-arg: plus(a, .E) and d's element a made one set beside the
+written sentence that makes them share no element. (f)'s "written sentences" cover a sentence added by
+a convention the naming line names (a law), KCore's ruling of 2026-12-05: here t100's unit law. d's
+element rests on total{}() alone, t464's point, a value count (its at-least part), recorded among the
+defaults and not named, with the strict end open on it, as t836's naming line records t397's. So the
+default end is nomodel {t100, t836}. kore.k decides it by section 3's no-model check (unitClash's
+apartValued: dpair(plus, d), d valued by valuedAt's totalAtLeastOne, rule t464-at-least-one) and
+names t100 alone, short of this end's ids (a precision waiver in native/FLOW.toml, ticket
+KK-NOMODEL-CONVENTION-T836-UNNAMED).
 Why the strict end is open. Under t464's reading states-nothing the attribute adds nothing, d may
 denote nothing, and the theory has a model where it does (plus(t, .E) = plus(.E, t) = t, the apart
 axiom then empty of content): go steps to done, final by the apart axiom of go and done, and that
@@ -38,4 +46,4 @@ open = "kk:t464-total-attribute-alone"
 
 [default_end]
 defaults = { total-attribute-meaning = "at-least-one" }
-nomodel = ["kk:t100-ctor-unit"]
+nomodel = ["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]

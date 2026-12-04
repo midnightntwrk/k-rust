@@ -2199,6 +2199,12 @@ fn reference_krun_honours_the_configuration_cell_parser_attribute() {
         !rejected.status.success(),
         "the per-cell parser unexpectedly accepted main-module-only syntax"
     );
+    assert_ne!(
+        rejected.status.code(),
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "the main-module-only value reached the text: {}",
+        String::from_utf8_lossy(&rejected.stderr)
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -34540,17 +34546,32 @@ fn kore_exec_answers_no_junk_controls_no_model_or_refusal_in_both_modes() {
 
 /// LISTHOLE's and NJCOUNT's commuting-list controls at `kore-exec` (lane NJONE): KItem's no-junk
 /// sentence of one constant bounds the element sort of a hooked List beside List values no hook
-/// gives, so whether the text has a model is a count through the at-most parts of
-/// kk:t400-ctor-functional's one-value and kk:t397-functional-attribute-alone's
-/// functional-axiom (no model under one-value, the end d under at-least-one: k-rust-a8's ruling
-/// with e5 and KCore). krust printed `Lbld{}()` by default until NJONE. The default refuses
-/// as an undecided text with the no-junk count's ticket; the strict run stops open at the two
-/// points, as an open-point halt. Neither prints a final.
+/// gives, so whether the text has a model is a count through the at-most part of
+/// kk:t400-ctor-functional's one-value (no model under one-value, the end d under at-least-one:
+/// k-rust-a8's ruling with e5 and KCore); a declares no functional{}(), so
+/// kk:t397-functional-attribute-alone does not join (KCore Q-N2). krust printed `Lbld{}()` by
+/// default until NJONE. The default refuses as an undecided text with the no-junk count's
+/// ticket; the strict run stops open at t400's point alone, as an open-point halt. Neither
+/// prints a final. MULTISORT2's c4570 (lane NJONE-2)
+/// likewise: JSON's no-junk sentence of the one constant null beside s2j hooked
+/// JSON.string2json at JSON, whose values j2s's equations tell apart; krust printed `Lbld{}()`
+/// by default until NJONE-2.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): p's (and c4570's j2s's) equations apply a
+/// function in their argument patterns beside a sibling of their number, so the text also states
+/// an overlap no check decides (equation-argument-equated). That refusal rests on no reading and
+/// is the same in both modes, so both runs report it, with no final. The no-junk bound is still
+/// found there (`whole_text.rs`); the per-mode count refusal is pinned at shapes with no equated
+/// argument (`whole_text.rs`, `a_rewrite_applying_a_symbol_at_a_confined_sort_withholds` and
+/// `a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`). Before, the strict run
+/// stopped open at t400's point (exit 1) and the default refused with the no-junk count's ticket.
 #[test]
 fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
     for name in [
         "c4503-listhole-nojunk-list-commute-nomodel",
         "c4581-njcount-world-list-commute-nomodel",
+        "c4570-multisort-h2-related-nomodel",
     ] {
         for strict in [false, true] {
             let directory = native_control(name);
@@ -34568,33 +34589,12 @@ fn kore_exec_withholds_no_junk_collection_count_controls_by_mode() {
             if strict {
                 args.push("--strict-readings".as_ref());
             }
-            let (status, stdout, stderr) = krust_command(&args);
-            assert!(
-                stdout.is_empty(),
-                "{name}, strict {strict}: {stdout}{stderr}"
+            assert_whole_text_refusal(
+                &krust_command(&args),
+                k_rust::direct_answer::tickets::EQ_ARG_EQUATED,
+                "equation-argument-equated",
+                &format!("{name}, strict {strict}"),
             );
-            assert!(
-                stderr.contains("KK-KRUST-L3-NOJUNK-COUNT")
-                    && stderr.contains("nojunk-collection-count"),
-                "{name}, strict {strict}: {stderr}"
-            );
-            if strict {
-                assert_eq!(status, Some(1), "{name}, strict: {stderr}");
-                assert!(
-                    stderr.contains(
-                        "open-point halt open(functional-attribute-meaning, \
-                         constructor-term-value-count)"
-                    ),
-                    "{name}, strict: {stderr}"
-                );
-            } else {
-                assert_eq!(
-                    status,
-                    Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
-                    "{name}: {stderr}"
-                );
-                assert!(stderr.contains("undecided text"), "{name}: {stderr}");
-            }
         }
     }
 }

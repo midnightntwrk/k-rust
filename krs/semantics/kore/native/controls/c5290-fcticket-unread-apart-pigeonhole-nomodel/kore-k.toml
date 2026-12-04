@@ -1,0 +1,66 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5290-fcticket-unread-apart-pigeonhole-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5290-fcticket-unread-apart-pigeonhole-nomodel.kore): one sort S;
+#   constants a, b, e, u and v of S, none carrying an attribute (:5-:9); the one-value sentences of a, b
+#   and e (:11-:13); the apart sentences \not(\and(a, b)) and \not(\and(a, e)) (:15, :16); the bound
+#   \forall X, Y, Z:S. \or(X = Y, Y = Z, X = Z) (:18); the written equalities u = b and v = e (:20, :21);
+#   \or{S}(\not{S}(u), \not{S}(v)) (:23); and the rewrite axiom b => a (:25). The start is e.
+#   The theory has no model. :18 holds only where S's carrier has at most two elements (of any three, two
+#   are one). a, b and e each have an element (the at-least parts of :11-:13), and a shares none with b
+#   or with e (:15, :16). :20 and :21 hold exactly where u's set is b's and v's set is e's
+#   (introduction-to-matching-logic.tex:880-885). :23 denotes the union of the complements of u's and v's
+#   sets, and holds where that is the whole carrier, that is where u and v share no element
+#   (introduction-to-matching-logic.tex:732-736): so b and e share none. a, b and e are three pairwise
+#   disjoint non-empty subsets of a carrier of at most two elements, which no carrier is. Only at-least
+#   parts, the written sentences and the denotations of \forall, \or, \not, \and and \equals are read:
+#   no symbol carries an attribute, so kk:t396-ctor-attribute-alone, kk:t397-functional-attribute-alone
+#   and kk:t493-injective-attribute-alone do not reach the text, and kk:t400-ctor-functional's point
+#   (its reader's test selects every symbol here) sets aside at most the at-most parts, which the
+#   argument does not use. So no reading of any point parts the end.
+#   The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+#   end). Every route needs no reading. kk:t842-carrier-bound-nomodel names the end: its bound of class
+#   (i), :18 at n = 2, beside a lower side its ruling admits, written sentences that hold in no carrier of
+#   at most two elements as the denotations of \forall, \or, \not, \and and \equals and the at-least parts
+#   of written one-value sentences show, with no at-most part and no convention (a, b and e as above). No
+#   other entry's class is met on a route of that rank. kk:t836-written-facts-no-denotation (f), as
+#   KCore widened it on 2026-12-05, asks of two applications that written sentences make them one set,
+#   or assert that they share an element (\ceil(\and(t1, t2)), \in(t1, t2), or an asserted \and(t1, t2)
+#   or \floor(\and(t1, t2)), each also under \implies(\top, .)), beside a written sentence that makes
+#   them share no element, a written one-value sentence giving one of them an element where they are
+#   made one set. No sentence of the text asserts a meet: :23 is an apartness (the complement of u's
+#   and v's meet), and the rest are one-value sentences, apart sentences, the bound, two bare
+#   equalities and a rewrite axiom. Nor do written sentences make one set two applications a written
+#   sentence makes apart. :23 makes u and v share no element; :20 and :21 make u b's set and v e's, and
+#   may carry :23 to b and e as a chain of written equalities would ((6f), "Narrowed"); but b and e are
+#   one set only by :18's count, the pigeonhole, which is no written equality or chain of them, and
+#   :15 and :16 speak of a, which no written equality joins to b or e. Nor does (i) reach the text: a
+#   carrier confined so that applications at different arguments meet is (i)'s only through a written
+#   no-junk sentence \or{D}(t_1, ..., t_k), and :18 is no such sentence but t842's class (i) bound,
+#   whose count is t842's (by analogy with t836's (6i), "Relation", which gives a count at a no-junk
+#   confinement to t842's bound (iii)). So every route through t836 needs a premise the
+#   text does not write, t836 does not join, and the end is nomodel{t842} under every reading, the
+#   strict end and the default end alike.
+#   What this probes. FORCEDEQ (kore.k section 5, "forced equalities") makes b and e one set by the
+#   pigeonhole (rule [forcedeq-pigeonhole]: a is written apart from both, n - 1 = 1) and u = b, v = e by
+#   the written equalities (rule [forcedeq-written]); the closure joins u and v. Its consistency test asks
+#   the matcher at each pair without the forced facts: no apart sentence of a read form names u and v,
+#   b and e, or u and e, so each verdict is the unstated fact's ticket, KK-WAVE0-L3-UNSTATED, and :23,
+#   which states them apart, is a sentence no reader takes. Under LAWGUARD3's rule a missing fact's ticket
+#   counted as no clash: the pairs were recorded, rule [forcedeq-meet] took the start e as b's element,
+#   the run stepped to a, which is written apart from b and is final, and kore.k answered {a}, a value
+#   where the end is no model (measured at caac2195f6's kcompile, the mutation
+#   fc-consistent-fact-ticket-taken's rule). Since FCTICKET no ticket counts as no clash (rule
+#   [fc-consistent-theory-silent]): nothing is recorded and kore.k answers a ticket, a precision gap
+#   (FLOW.toml waiver).
+
+[inputs]
+DEF = { "$file" = "c5290-fcticket-unread-apart-pigeonhole-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5290-FCTICKET-UNREAD-APART-PIGEONHOLE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t842-carrier-bound-nomodel\\\"\",\"String\")))" } }]

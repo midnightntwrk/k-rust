@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5297-reach-non-injective-map-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c5232-linvleft-unreached-sort-variables-one-way-nomodel's, with the
+#   constructor c2 and its written one way replaced by h, a symbol from Exp into a sort T with no attribute
+#   and no one-way sentence, its one-value sentence written. The rest as c5232's: the two-member family g at
+#   Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X), Int below Exp, closed under meets; the
+#   constant one of Int; one-value sentences of one, g and p written; the sentence X:T \in Y:T (as
+#   native/controls/c5298-reach-membership-collapse-nomodel's: no \equals at T, so no equation ties a
+#   pair); the harness top and fin with their apart and one-way sentences written; the rewrite axiom r:
+#   top(p(X:Int)) => fin. The start is top(inj{Int,Exp}(one())). Every position of the sentence is at T.
+#   Every written axiom holds at every valuation (k-rust-a8's ruling 3 of 2026-12-03); X \in Y with X and Y
+#   element variables holds exactly where X's element is Y's, so T is one element and h is constant on Exp. That states nothing of Exp: every constant map satisfies it, whatever Exp's
+#   elements, and no sentence, attribute or entry makes h one way (h carries neither constructor{}() nor
+#   injective{}(), so neither kk:t396 nor kk:t493 speaks of it). The text has models with Exp of many
+#   elements: Int = {1}, Exp the terms over inj(1), p(1), g (g(inj(1)) = p(1)), T = {k} with h constant k,
+#   Top free over Exp with fin; every written sentence holds. Under kk:t407-overload-uncovered's
+#   overload-equal (policy meet-closed-family, registry row overload-uncovered-arguments, {g, p} closed
+#   under meets) p(x) shares no element with inj{Int,Exp}(v) at every x and v, which those models keep, so in
+#   every model of it r's left side top(p(X)) holds no element of the start and the start has no
+#   successor: the end is the start's finals. Under overload-equal-covered-only p(i) may or may not be the
+#   start's integer: open. So the strict end is open on kk:t407-overload-uncovered, and in default mode the
+#   end is the start's finals. No other entry is in play (c5232's argument for Exp; h carries no attribute
+#   a convention reads, and its one value is written).
+#   What kore.k should reach: T is reached by no written subsort pair and by no symbol read one way (h is
+#   none), so the sentence's positions at T do not count toward the family's clean test (ovlResultCone,
+#   REACH), the family reads clean, and rule [t407-overload-equal-injection] reads p apart from the
+#   injection: the start's finals.
+
+[inputs]
+DEF = { "$file" = "c5297-reach-non-injective-map-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5297-REACH-NON-INJECTIVE-MAP-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
