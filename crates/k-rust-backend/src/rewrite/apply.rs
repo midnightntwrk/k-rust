@@ -2533,13 +2533,26 @@ fn requires(
     // The instance satisfies `requires` only where its terms are defined; state that before the
     // simplifier or a solver can answer for instances where they are not.
     let mark = crate::open_point::stops();
-    let simplified = simplify_rule_condition(
-        context.definition,
-        rule.requires.instantiate(substitution),
-        &match_knowledge,
-        context.simplification_options,
-        context.solver,
-    );
+    // A variable the match left unbound is the `requires`' to bind (the re-entry below): an atom
+    // over it completes the match, and is not discharged as implied by the match conditions.
+    let open = rule
+        .lhs
+        .attributes()
+        .variables
+        .iter()
+        .filter(|variable| !substitution.contains_key(*variable))
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let simplified = {
+        let _open = crate::simplify::MatchOpenScope::enter(open);
+        simplify_rule_condition(
+            context.definition,
+            rule.requires.instantiate(substitution),
+            &match_knowledge,
+            context.simplification_options,
+            context.solver,
+        )
+    };
     if simplified.is_err() {
         condition_verdict(guard, Decided::Stopped);
     }
