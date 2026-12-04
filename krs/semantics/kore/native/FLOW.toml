@@ -292,10 +292,11 @@ ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
 reason = "precision; t841 (4): the text declares inj and inj2 with sortInjection{}(), so which of them t401 (1)'s convention is about is unstated and no sentence puts c's element outside inj2{A,T}'s image; the no-junk sentence \\or{T}(d, \\exists V:A. inj2{A,T}(V)) leaves a model (c in inj2's image) and the end is {done} (end.toml's argument); kore.k's whole-text count admits inj2{A,T} as a listed injection but not c, a non-generator the written apart sentence applies (wtOnto), and answers KK-WHOLETEXT-NOJUNK-COUNT; the count's rules on this path (wtListedOne, wtCovered, wtNoOther, wtOnto) read no injection's one way or apartness"
 
 # T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-03): c4537's text writes a constructor overload
-# family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
-# element rests on its attributes alone (functional{}(), kk:t397-functional-attribute-alone; the lower
-# bound of constructor{}(), kk:t396-ctor-attribute-alone; the strict end open on both, the default end
-# no model). kore.k reads the element only from a written one-value sentence and leaves the text open
+# family's no-confusion beside its overload axiom with no one-value sentence of either head. P's
+# element is stated under every reading all the same (KCore, 2026-12-05): kk:t400-ctor-functional's
+# test selects p (no function{}(), no anywhere{}()), and both its readings give at least one value, so
+# the end is no model in both modes, nothing open. kore.k reads the element only from a written
+# one-value sentence, not from t400's test, and leaves the text open
 # (ovlConfOpen, KK-WHOLETEXT-OVL-NOCONF), never a value. Since WHOLEINJ the whole-text check of a
 # written no-confusion beside written equalities leaves it open too (injEqOpen: the overload axiom has
 # variables and its sides apply the two heads written apart, case (iv)), and wtTicket names the first
@@ -306,9 +307,9 @@ reason = "precision; t841 (4): the text declares inj and inj2 with sortInjection
 check = "expectation"
 program = "native/controls/c4537-t197written-noval-t397-open/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
-cites = "kk:t397-functional-attribute-alone"
+cites = "kk:t400-ctor-functional"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "the written no-confusion and overload axiom make p(v) empty; whether p(v) has an element rests on functional{}() and constructor{}() alone (t397's and t396's points, whose defaults give it: no model), which kore.k does not read as the element at this form, so the value end is held at a ticket: both open whole-text forms stand (KK-WHOLETEXT-OVL-NOCONF and KK-WHOLETEXT-INJ-EQ-UNDECIDED), and the answer names the latter, first in String order"
+reason = "the written no-confusion and overload axiom make p(v) empty, and p(v) has an element under every reading: t400 (3)'s test selects p (constructor{}(), functional{}(), injective{}(); no function{}() or anywhere{}()) and both t400 readings state at least one value (t400 (4)), so the end is no model (t836 (f)) in both modes, with nothing open (KCore, 2026-12-05); kore.k does not read that element from t400's test at this form, only from a written one-value sentence, so it holds the text at a ticket, never a value: both open whole-text forms stand (KK-WHOLETEXT-OVL-NOCONF and KK-WHOLETEXT-INJ-EQ-UNDECIDED), and the answer names the latter, first in String order"
 
 # INJAPART4 (a8 2026-12-02 on c4139's end, a held residual): c4139-injapart-two-injections-range-key
 # answers its end, ink("m", M) held at the point kk:t841-several-sort-injections (4) (rules

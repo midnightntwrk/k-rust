@@ -18,12 +18,15 @@
 #   g(done) keeps every written sentence and has c a g-term. So whether r applies is a fact the decided
 #   theory does not state: kk:t423-unstated-fact-conditional-end's kind (its (6)(ii)).
 #   The finals, as at c4945: top(c) cut by \exists X. top(g(X)) (W1), and fin, written apart from every
-#   top-term and so final with no cut, under W2's predicate that the start meets that left side. The one
-#   values of fin and of the start rest on c4943's two routes (kk:t400-ctor-functional's one-value,
-#   kk:t397-functional-attribute-alone's functional-axiom; t423 (7)).
-#   The strict end is open on t197, t397, t400 and t407; the default end is the conditioned list under
-#   overload-equal at covered arguments, meet-closed-family's pick overload-equal-covered-only, and the two
-#   value-count defaults.
+#   top-term and so final with no cut, under W2's predicate that the start meets that left side.
+#   No count of values enters this end (KCore, 2026-12-05). The condition is whether c's element lies in
+#   some g-term, which reads no count of g's terms; c and fin have their elements under every reading
+#   (kk:t400-ctor-functional's test selects both, and both its readings state at least one value), the
+#   step to fin needs only fin's at-least part, and W2 names fin's set, whatever its size. So neither
+#   kk:t400-ctor-functional's at-most part nor kk:t397-functional-attribute-alone's functional-axiom is
+#   used, and neither is recorded or open.
+#   The strict end is open on t197 and t407; the default end is the conditioned list under overload-equal
+#   at covered arguments and meet-closed-family's pick overload-equal-covered-only.
 
 [inputs]
 DEF = { "$file" = "c4946-ovlfix-nomeet-general-outside-open.kore" }

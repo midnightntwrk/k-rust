@@ -30,11 +30,13 @@ p(x) := g(inj(x)) and s(x) := g(inj(x)); Top the terms top(e) and fin. Every wri
 (the overload axioms by definition, the one ways by freeness and inj's injectivity), overload-equal's
 distinctness holds, and t396's no junk at Exp, Int and Key holds, the members and the injections among
 the generators (kk:t396-ctor-attribute-alone (14)).
-The strict end. Under kk:t197-overload-ctor's distinct and kk:t407-overload-uncovered's distinct the
-members share no element at any argument, covered ones included, while the written overload axiom at
-X = key makes g(inj(key)) the set s(key), which has an element: kk:t400-ctor-functional's test selects
-s and key, and both its readings state their at-least-one value ([ruling.kore] (4)); inj gives key's
-element one element. So under either distinct the text has no model, as at
+The strict end. No no-confusion of a member pair is written, at covered arguments or elsewhere, so the
+text is in kk:t197-overload-ctor's scope as in kk:t407-overload-uncovered's (KCore, 2026-12-05).
+Under t197's distinct and t407's distinct the members share no element at any argument, covered ones
+included, while the written overload axiom at X = key makes g(inj(key)) the set s(key), which has an
+element under every reading: kk:t400-ctor-functional's test ([ruling.kore] (3)) selects s and key
+(constructor{}() and functional{}(), none of the attributes it excludes), and both its readings state
+their at-least-one value ([ruling.kore] (4)); inj gives key's element one element (the subsort axiom). So under either distinct the text has no model, as at
 c4531-t197written-twin-covered-lower and c4930-wholeinjae-rhs-noconf-covered-value, and both points
 move the end: the strict end is open on t197 and t407. The default end is under the registry's
 overload-equal at covered arguments and meet-closed-family's pick overload-equal.

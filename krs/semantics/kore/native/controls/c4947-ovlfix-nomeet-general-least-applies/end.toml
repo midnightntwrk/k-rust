@@ -15,16 +15,18 @@ side, by written sentences alone; r applies, every successor is fin's element, a
 from every top-term, is final (kk:t06-final-configuration): {fin}. The family's not being closed under
 meets does not bear on it (c4901-covctrl-t407-family-apart-uncovered's shape: the written axioms
 decide the match).
-The value count, as at c4943: fin's one value rests on kk:t400-ctor-functional's one-value or
-kk:t397-functional-attribute-alone's functional-axiom, the two inclusion-minimal routes.
-The strict end is open on t197, t397, t400 and t407; the default end is {fin} under overload-equal at
-covered arguments, meet-closed-family's pick overload-equal-covered-only, and the two value-count
-defaults.
+No count of values enters this end, as at c4943 (KCore, 2026-12-05): s(key) is wholly g-terms by the
+written overload axiom, whatever its size; s(key), key and fin have their elements under every reading
+(kk:t400-ctor-functional's test selects them, and both its readings state at least one value); and the
+finals end names fin's set, whatever its size. So neither kk:t400-ctor-functional's at-most part nor
+kk:t397-functional-attribute-alone's functional-axiom is used, and neither is recorded or open.
+The strict end is open on t197 and t407; the default end is {fin} under overload-equal at covered
+arguments and meet-closed-family's pick overload-equal-covered-only.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''fin{}()''']
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal-covered-only", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal-covered-only" }

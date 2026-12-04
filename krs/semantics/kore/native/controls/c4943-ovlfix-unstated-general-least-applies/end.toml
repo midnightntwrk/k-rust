@@ -10,26 +10,25 @@ family is closed under meets (c4940), the pick of meet-closed-family overload-eq
 The point. The written overload axiom at X = key makes s(key) the set g(inj{Key,Exp}(key)), and
 inj{Key,Exp}(key) is an element of Exp at each element of key (the subsort axiom). So every element of
 the start is an instance of r's left side top(g(X)), by written sentences alone, and r applies there;
-r's right side holds no variable, so every successor is an element of fin. fin is written apart from
-every top-term, so no rule applies to it and it is final (kk:t06-final-configuration). Neither reading
-of t407 that keeps a model is used (overload-equal and overload-equal-covered-only both keep the
-written axiom): the end is {fin}. c4940's model is a model under the defaults.
-The value count. The successor is fin. Where fin had two elements, the step would reach one in one
-model and the other in another, while every pattern without \next or \rewrites denotes one set in
-both: kk:t423-unstated-fact-conditional-end (7)'s case, no finals list. fin's one value is no written
-sentence: kk:t400-ctor-functional's one-value states it (its test selects fin), and so does
-kk:t397-functional-attribute-alone's functional-axiom (fin carries functional{}()); under
-at-least-one with stated-laws-only neither does. The two are the inclusion-minimal routes, so the
-default end records both defaults and the strict end is open on both points. The start's own count
-does not matter: each of its elements steps to fin.
+r's right side holds no variable, so every successor is an element of fin's set. fin is written apart
+from every top-term, so no rule applies to it and it is final (kk:t06-final-configuration). Neither
+reading of t407 that keeps a model is used (overload-equal and overload-equal-covered-only both keep
+the written axiom): the end is {fin}. c4940's model is a model under the defaults.
+No count of values enters this end (KCore, 2026-12-05). The step needs the start to have elements and
+fin to have one: s(key) has an element and fin has one under every reading, kk:t400-ctor-functional's
+test ([ruling.kore] (3)) selecting s, key and fin and both its readings stating at least one value
+([ruling.kore] (4)), so that part is reading-free. The finals end names fin's set, whatever its size,
+and no step is read from fin. s(key) is wholly g-terms by the written overload axiom, whatever its
+size. So neither kk:t400-ctor-functional's at-most part nor kk:t397-functional-attribute-alone's
+functional-axiom is used, and neither is recorded or open.
 The strict end. Under either distinct (kk:t197-overload-ctor, kk:t407-overload-uncovered) the text has
-no model, as c4940 argues. So the strict end is open on t197, t397, t400 and t407; the default end is
-{fin} under overload-equal at both rows and the two value-count defaults.
+no model, as c4940 argues. So the strict end is open on t197 and t407; the default end is {fin} under
+overload-equal at covered arguments and meet-closed-family's pick overload-equal.
 '''
 
 [[end]]
-open = ["kk:t197-overload-ctor", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
 
 [default_end]
 finals = ['''fin{}()''']
-defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

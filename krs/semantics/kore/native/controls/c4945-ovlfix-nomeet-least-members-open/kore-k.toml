@@ -37,12 +37,15 @@
 #   \and(top(s(key)), \not(\exists X. top(p(X)))). Where it does, r takes it to fin's element; fin is
 #   written apart from every top-term, so it is final with no cut, under W2's predicate that the start
 #   meets the left side: \and(fin, \ceil(\and(top(s(key)), \exists X. top(p(X))))) (../SCHEMA.md 2.3).
-#   t423 (7)'s limit: the one values of fin and of the start are no written sentence; c4943's two routes
-#   state them (kk:t400-ctor-functional's one-value, kk:t397-functional-attribute-alone's
-#   functional-axiom), and under at-least-one with stated-laws-only the list is no end (t423 (7)).
-#   The strict end is open on t197, t397, t400 and t407; the default end is the conditioned list under
-#   overload-equal at covered arguments, meet-closed-family's pick overload-equal-covered-only, and the two
-#   value-count defaults.
+#   No count of values enters this end (KCore, 2026-12-05). The condition is whether inj{Key,Exp}(key)'s
+#   one element (key's element, which kk:t400-ctor-functional's test selects key for and both its readings
+#   give, and inj's one element of it) lies in some inj{Int,Exp}(x), to which g's one way reduces the
+#   match above: it reads no count of p's terms. The step to fin needs fin's at-least part, reading-free (the test selects fin,
+#   both readings state at least one value), and W2 names fin's set, whatever its size. So neither
+#   kk:t400-ctor-functional's at-most part nor kk:t397-functional-attribute-alone's functional-axiom is
+#   used, and neither is recorded or open.
+#   The strict end is open on t197 and t407; the default end is the conditioned list under overload-equal
+#   at covered arguments and meet-closed-family's pick overload-equal-covered-only.
 
 [inputs]
 DEF = { "$file" = "c4945-ovlfix-nomeet-least-members-open.kore" }
