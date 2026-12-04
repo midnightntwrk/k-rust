@@ -110,8 +110,8 @@ use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
-    Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, hooked_unit_laws_unread, unit_law_fragment,
-    unit_law_no_model, unread_unit_laws,
+    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, hooked_unit_laws_unread,
+    unit_law_fragment, unit_law_top_meetings, unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -2197,7 +2197,9 @@ struct RunRequest<'a> {
 /// information ([`own_refusal`]); the answer and its entries are the text's alone.
 ///
 /// A no-junk sentence beside an unlisted injection
-/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)) refuses in
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), or one that
+/// bounds an element sort of a hooked collection
+/// ([`UndecidedForm::NoJunkCollectionCount`](crate::whole_text::UndecidedForm)), refuses in
 /// both modes as the others do, spelled by the readings its no model would rest on
 /// ([`unlisted_injection_refusal`]).
 fn whole_text_record(
@@ -2247,7 +2249,7 @@ fn whole_text_record(
         .chain(own_refusal(&record.answer))
         .collect::<Vec<_>>()
         .join("; ");
-        if found.form == crate::whole_text::UndecidedForm::NoJunkInjectionUnlisted {
+        if found.form.rests_on_value_counts() {
             return unlisted_injection_refusal(cause, mode, named);
         }
         return Ok(DirectRecord {
@@ -2370,6 +2372,105 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
     ))
 }
 
+/// What the theory of `module_name` answers before any run, whatever the start holds, where its
+/// no model rests on a reading ([`theory_no_model_under`]): `nomodel` recording the readings it
+/// rests on, a strict stop at one of them, or a hypothesis not applied; `None` where none is
+/// found or the request's readings are ones under which the theory may have a model. `named` is
+/// the request's named readings, whose ids every record names.
+///
+/// Every route that answers a run reads this one function, so the routes answer one value
+/// (KCore's K1 ruling of 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text
+/// whose default answer is `nomodel`, a wrong value).
+///
+/// # Errors
+///
+/// A reading the derivation rests on that krust's registry does not name, a defect of krust.
+pub fn theory_no_model(
+    definition: &Definition,
+    module_name: &str,
+    loaded: &BackendDefinition,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    theory_no_model_under(
+        definition,
+        module_name,
+        loaded,
+        (mode, named, named_ids(named)),
+    )
+}
+
+/// [`theory_no_model`] under the request's mode, named readings and the ids its record names.
+fn theory_no_model_under(
+    definition: &Definition,
+    module_name: &str,
+    loaded: &BackendDefinition,
+    (mode, named, ids): (ReadingModeArg, &NamedReadings, Vec<String>),
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    // A unit law that meets the theory's facts in a way that leaves the theory no model
+    // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
+    // the theory's, not the start's, so it is answered before the search, whatever the start
+    // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
+    // the request names not, a default run goes on as where none is found. A meeting that rests
+    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
+    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
+    // none is found, and the no model is not joined twice. A unit law with no meeting of its own
+    // outside the fragments (`kore::unit_law::unread_unit_laws`) is refused before any meeting at
+    // another law: that meeting reads no other law, and its no model would be one of a different
+    // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
+    // `crate::whole_text`'s unit-law-unread form). Both routes read one set, the same-rank union
+    // (`kore::unit_law::unit_law_top_meetings`, KCore R3): a meeting resting on a reading is
+    // answered here only where no law's meeting rests on none. So is a hooked law beside a
+    // sentence krust reads without it (`kore::unit_law::hooked_unit_laws_unread`, HOOKUNIT): the
+    // text's own refusal stands there.
+    if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
+        && unread_unit_laws(definition, module_name).is_none()
+        && hooked_unit_laws_unread(definition, module_name).is_empty()
+        && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(Some(record));
+    }
+    // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
+    // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
+    // not the start's, so it is answered before the search and before a unit law's fragment
+    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
+    if let Some(found) = no_base_sort(definition, module_name)
+        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(Some(record));
+    }
+    // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
+    // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
+    // model of the theory under that reading, whatever the start holds and whether or not a
+    // sentence applies the symbol, so it is answered before the search ([`hook_silence_answer`]).
+    if let Some(found) = crate::whole_text::hook_silence(definition, module_name)
+        && let Some(record) = hook_silence_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(Some(record));
+    }
+    // A class of constants written equal whose no model rests on one reading
+    // (`crate::whole_text::written_class_apart_resting`): the theory's, not the start's, so it is
+    // answered before the search, by that reading ([`no_model_resting_on`]). A request that
+    // names another reading of its point is one under which the theory may have a model: the run
+    // goes on as where nothing is found.
+    if let Some((found, reading)) =
+        crate::whole_text::written_class_apart_resting(definition, module_name, loaded)
+        && named
+            .reading_of(reading.parameter)
+            .is_none_or(|asked| asked == reading.reading)
+    {
+        return no_model_resting_on(
+            std::iter::once(found.entry)
+                .chain(found.ingredient)
+                .collect(),
+            found.to_string(),
+            [reading],
+            (mode, named, ids),
+        );
+    }
+    Ok(None)
+}
+
 /// The record the run of the loaded text `loaded` from `start` (a state of `module_name`'s, of
 /// sort `start_sort`) gives under `request`, before the whole text's answer
 /// ([`whole_text_record`]).
@@ -2394,63 +2495,8 @@ fn run_record(
             picks: Vec::new(),
         })
     };
-    // A unit law that meets the theory's facts in a way that leaves the theory no model
-    // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
-    // the theory's, not the start's, so it is answered before the search, whatever the start
-    // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
-    // the request names not, a default run goes on as where none is found. A meeting that rests
-    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
-    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
-    // none is found, and the no model is not joined twice. A unit law with no meeting of its own
-    // outside the fragments (`kore::unit_law::unread_unit_laws`) is refused before any meeting at
-    // another law: that meeting reads no other law, and its no model would be one of a different
-    // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
-    // `crate::whole_text`'s unit-law-unread form). So is a hooked law beside a sentence krust
-    // reads without it (`kore::unit_law::hooked_unit_laws_unread`).
-    if let Some(found) = unit_law_no_model(definition, module_name)
-        && !found.rests_on_no_reading()
-        && unread_unit_laws(definition, module_name).is_none()
-        && hooked_unit_laws_unread(definition, module_name).is_empty()
-        && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(record);
-    }
-    // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
-    // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
-    // not the start's, so it is answered before the search and before a unit law's fragment
-    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
-    if let Some(found) = no_base_sort(definition, module_name)
-        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(record);
-    }
-    // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
-    // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
-    // model of the theory under that reading, whatever the start holds and whether or not a
-    // sentence applies the symbol, so it is answered before the search ([`hook_silence_answer`]).
-    if let Some(found) = crate::whole_text::hook_silence(definition, module_name)
-        && let Some(record) = hook_silence_answer(&found, mode, named, ids.clone())?
-    {
-        return Ok(record);
-    }
-    // A class of constants written equal whose no model rests on one reading
-    // (`crate::whole_text::written_class_apart_resting`): the theory's, not the start's, so it is
-    // answered before the search, by that reading ([`no_model_resting_on`]). A request that
-    // names another reading of its point is one under which the theory may have a model: the run
-    // goes on as where nothing is found.
-    if let Some((found, reading)) =
-        crate::whole_text::written_class_apart_resting(definition, module_name, &loaded)
-        && named
-            .reading_of(reading.parameter)
-            .is_none_or(|asked| asked == reading.reading)
-        && let Some(record) = no_model_resting_on(
-            std::iter::once(found.entry)
-                .chain(found.ingredient)
-                .collect(),
-            found.to_string(),
-            [reading],
-            (mode, named, ids.clone()),
-        )?
+    if let Some(record) =
+        theory_no_model_under(definition, module_name, &loaded, (mode, named, ids.clone()))?
     {
         return Ok(record);
     }
@@ -2855,7 +2901,7 @@ fn no_base_answer(
 /// Two conditions, each sufficient for its half, and both conservative:
 ///
 /// 1. the theory lies in a fragment where it has a model ([`unit_law_fragment`]): the no-model
-///    check finding nothing ([`unit_law_no_model`], asked before) shows no model is missed only
+///    check finding nothing ([`unit_law_top_meetings`], asked before) shows no model is missed only
 ///    there, since outside a fragment its silence is no evidence. The fragment's model is one of
 ///    kk:t710-ctor-terms-finite's `one-step` where a sort's generators build no finite term; a
 ///    run reaches here past [`no_base_answer`] only where the request names a reading under

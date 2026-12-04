@@ -3303,28 +3303,6 @@ const WITHHELD_AT_A_SILENCE: [&str; 3] = [
     "c3936-floatnan3-exp-nan-not-total",
 ];
 
-/// The FLOATNAN controls whose end.toml reads a decided row krust does not read yet, beside the
-/// entry it opens the end on: `logFloat(NaN)` (t848 float-transcendental-nan-operand),
-/// `maxFloat(NaN, 1.0)` (t846 float-max-min-nan-operand) and `roundFloat(NaN, ..)` (t847
-/// float-round-nan-operand), each decided `nan-propagates`, final `d`. krust withholds there as
-/// at [`WITHHELD_AT_A_SILENCE`] (FLOATROWS-4 item 4 reads the rows): it gives no value the end
-/// does not, so no wrong value, but its end differs (a conditioned final, t03 recorded, a strict
-/// stop at t03 rather than at the row).
-const ROW_NOT_YET_READ: [(&str, &str); 3] = [
-    (
-        "c3683-floatnan2-log-nan-rest",
-        "kk:t848-float-log-tan-asin-acos-special-operands",
-    ),
-    (
-        "c3685-floatnan2-max-nan-rest",
-        "kk:t846-float-max-min-special-operands",
-    ),
-    (
-        "c3931-floatnan3-round-nan-rest",
-        "kk:t847-float-round-special-operands",
-    ),
-];
-
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
 /// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
 /// application
@@ -3361,15 +3339,13 @@ fn floatnan_controls_reach_their_declaration_readings() {
     for control in [
         "c3488-floatnan-floor-nan",
         "c3489-floatnan-exponent-nan",
-        "c3686-floatnan2-min-nan-total",
         // Declared a function alone, at a silence of a described hook: withheld, a held final
-        // (KCore's (b2) ruling, below). c3932 reads t844's row now
-        // (`a_root_at_a_nan_reads_t844s_nan_operand_row`).
+        // (KCore's (b2) ruling, below). c3932, c3683, c3685, c3931 and c3686 read their
+        // nan-operand rows now (`a_nan_operand_reads_its_rows_nan_propagates`). Moved: c3683,
+        // c3685 and c3931 were withheld here, the rows unread, and c3686 reached its finals by
+        // the declaration without recording t846 (cause: FLOATROWS-5; KRS DECIDED7).
         "c3682-floatnan2-exponent-nan-not-total",
-        "c3683-floatnan2-log-nan-rest",
         "c3684-floatnan2-atan2-nan-rest",
-        "c3685-floatnan2-max-nan-rest",
-        "c3931-floatnan3-round-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
     ] {
         let mut open = control_open_entries(control);
@@ -3388,17 +3364,8 @@ fn floatnan_controls_reach_their_declaration_readings() {
         let open_on = |entry: &str| open.iter().any(|open| open == entry);
         // The ends KRS rewrote (kdt468float, c7239b274a): a described hook's silence withholds,
         // its end open on t03 and t400 with the final conditioned on the application's
-        // definedness; or a row of t846/t847/t848 reads it (`ROW_NOT_YET_READ`).
-        let row = ROW_NOT_YET_READ
-            .iter()
-            .find(|(at, _)| *at == control)
-            .map(|(_, entry)| *entry);
-        let withheld = row.is_some() || WITHHELD_AT_A_SILENCE.contains(&control);
-        if let Some(entry) = row {
-            // krust reads no such row yet (FLOATROWS-4 item 4): it withholds there, the end
-            // records the row and decides `d`. The test fails once krust reads the row.
-            assert!(open_on(entry), "{control}: open {open:?}");
-        }
+        // definedness.
+        let withheld = WITHHELD_AT_A_SILENCE.contains(&control);
         let (on_rest, on_count) = (withheld, open_on(VALUE_COUNT_ENTRY));
         // kk:t03-applied-rule-blocks beside t400 (c3682, e5-t400end): which rules block once
         // the step's hook application is read.
@@ -3407,7 +3374,6 @@ fn floatnan_controls_reach_their_declaration_readings() {
                 entry == "kk:t03-applied-rule-blocks"
                     || entry == VALUE_COUNT_ENTRY
                     || entry == FUNCTIONAL_MEANING_ENTRY
-                    || Some(entry.as_str()) == row
             }),
             "{control}: open {open:?}"
         );
@@ -3585,13 +3551,55 @@ fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
 /// strict run stops at the row: end.toml's end (KRS kdt468float, c7239b274a, opens it on t844).
 /// Moved: the default run recorded t468's `rest` and split on the application's definedness; the
 /// strict run stopped at t468.
+///
+/// The same holds at the other nan-operand rows, each decided `nan-propagates` ("a NaN of ...
+/// Which NaN datum is not said"): c3683 `logFloat(NaN)` (kk:t848, float-transcendental-nan-operand),
+/// c3685 `maxFloat(NaN, 1.0)` (kk:t846, float-max-min-nan-operand) and c3931 `roundFloat(NaN, ..)`
+/// (kk:t847, float-round-nan-operand), each ending in `d`; and c3686 `mn(2.0, NaN)`, `minFloat`
+/// declared total, whose end is the application itself, `{c(mn(2.0, NaN))}`, and whose strict end
+/// is open on t846 beside {t397, t400}: krust stops at t846's row first, the step's hook read
+/// before the end's count. Moved: c3683, c3685 and c3931 were withheld as silences (a conditioned
+/// final, t03 recorded); c3686 reached its finals by the declaration without recording t846
+/// (cause: FLOATROWS-5; KRS DECIDED7 opened c3686 on t846).
 #[test]
-fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
-    let control = "c3932-floatnan3-root-nan-rest";
+fn a_nan_operand_reads_its_rows_nan_propagates() {
+    for (control, entry, row) in [
+        (
+            "c3932-floatnan3-root-nan-rest",
+            "kk:t844-float-root-special-operands",
+            "float-root-nan-operand",
+        ),
+        (
+            "c3683-floatnan2-log-nan-rest",
+            "kk:t848-float-log-tan-asin-acos-special-operands",
+            "float-transcendental-nan-operand",
+        ),
+        (
+            "c3685-floatnan2-max-nan-rest",
+            "kk:t846-float-max-min-special-operands",
+            "float-max-min-nan-operand",
+        ),
+        (
+            "c3931-floatnan3-round-nan-rest",
+            "kk:t847-float-round-special-operands",
+            "float-round-nan-operand",
+        ),
+        (
+            "c3686-floatnan2-min-nan-total",
+            "kk:t846-float-max-min-special-operands",
+            "float-max-min-nan-operand",
+        ),
+    ] {
+        reads_its_nan_operand_row(control, entry, row);
+    }
+}
+
+/// [`a_nan_operand_reads_its_rows_nan_propagates`] at one control.
+fn reads_its_nan_operand_row(control: &str, entry: &str, row: &str) {
     assert!(
         control_open_entries(control)
             .iter()
-            .any(|entry| entry == "kk:t844-float-root-special-operands"),
+            .any(|open| open == entry),
         "{control}"
     );
     assert_eq!(control_default_finals(control).len(), 1, "{control}");
@@ -3600,8 +3608,8 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
         record
             .readings
             .iter()
-            .any(|taken| taken.starts_with("kk:t844") && taken.ends_with("#nan-propagates")),
-        "{:?}",
+            .any(|taken| taken == &format!("{entry}/nan-operand#nan-propagates")),
+        "{control}: {:?}",
         record.readings
     );
     assert!(
@@ -3609,16 +3617,16 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
             .readings
             .iter()
             .any(|taken| taken.starts_with("kk:t468-rand-uuid-results")),
-        "{:?}",
+        "{control}: {:?}",
         record.readings
     );
     match &record.answer {
         DirectAnswer::Finals(finals) => {
-            assert_eq!(finals.len(), 1, "{:?}", printed(finals));
+            assert_eq!(finals.len(), 1, "{control}: {:?}", printed(finals));
             for final_ in finals {
                 assert!(
                     !matches!(final_, Pattern::And { .. }),
-                    "an unconditioned final: {:?}",
+                    "{control}: an unconditioned final: {:?}",
                     printed(finals)
                 );
             }
@@ -3628,10 +3636,7 @@ fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
     match control_record(control, ReadingModeArg::Strict).answer {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
-            assert!(
-                cause.contains("float-root-nan-operand"),
-                "{control}: {cause}"
-            );
+            assert!(cause.contains(row), "{control}: {cause}");
         }
         other => panic!("{control} strict: {other:?}"),
     }

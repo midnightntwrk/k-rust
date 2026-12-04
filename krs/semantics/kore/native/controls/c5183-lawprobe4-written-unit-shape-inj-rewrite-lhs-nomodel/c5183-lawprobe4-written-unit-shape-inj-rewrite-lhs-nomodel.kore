@@ -1,0 +1,27 @@
+[]
+module C5183-LAWPROBE4-WRITTEN-UNIT-SHAPE-INJ-REWRITE-LHS-NOMODEL
+  sort SortB{} []
+  sort SortT{} []
+  sort SortP{} []
+  // the one symbol declared with sortInjection{}()
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblb{}() : SortB{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortT{} [constructor{}(), functional{}()]
+  // g carries no attribute: none of those t401's scope test reads, no unit{}() and no idem{}()
+  symbol Lblg{}(SortT{}, SortT{}) : SortT{} []
+  symbol Lblcheck{}(SortT{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // b, d, every check-term and found denote exactly one element each
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbld{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // the subsort pair B < T, written with inj
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortB{}, SortT{}} (From:SortB{}))) [subsort{SortB{}, SortT{}}()]
+  // a unit law of g's left argument's injected elements, written as an axiom with no attribute: t401 [ruling.kore] (7)'s shape
+  axiom{R} \equals{SortT{}, R} (Lblg{}(inj{SortB{}, SortT{}} (X:SortB{}), Y:SortT{}), inj{SortB{}, SortT{}} (X:SortB{})) []
+  // found written apart from every check-term
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortT{}), Lblfound{}())) []
+  // r: check(g(inj(b()), d())) => found; its left side's g-term is inj(b())'s set by the written law
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblg{}(inj{SortB{}, SortT{}} (Lblb{}()), Lbld{}())), Lblfound{}()) []
+endmodule []

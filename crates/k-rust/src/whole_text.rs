@@ -57,7 +57,11 @@
 //!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
 //!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
 //!   the listed generators', a count krust does not make: refused
-//!   ([`UndecidedForm::NoJunkInjectionUnlisted`]).
+//!   ([`UndecidedForm::NoJunkInjectionUnlisted`]). A sentence whose constant generators bound
+//!   the element sort of a hooked collection bounds the collection's sort too
+//!   (kk:t34-collection-values), by at-most parts that rest on kk:t400-ctor-functional's
+//!   reading, a count krust does not make where a symbol at the collection's sort no hook gives
+//!   is applied: refused ([`UndecidedForm::NoJunkCollectionCount`]).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -121,7 +125,9 @@
 //!   written facts demand, at one application, a subset no subset is): its element is a
 //!   generator's and no generator's ([`no_junk_false`]). Where the existence sentence is not
 //!   written but kk:t400-ctor-functional's reader's test selects the symbol, the element is that
-//!   entry's shared at-least part, and the answer names t400 beside t836.
+//!   entry's shared at-least part, and the answer names t400 beside t836; where it is not written
+//!   and the symbol carries `function{}()` with `total{}()`, the element is
+//!   kk:t465-total-with-function's at-least part, and the answer names t465 beside t836.
 //! - The same where a generator is an injection `inj{S', S}` and the symbol is apart from it by
 //!   kk:t401-inj-ctor-distinct's convention, which puts its sentence in the theory beside the
 //!   written ones ([ruling.kore] (6)), and the text then has no model by its (7)
@@ -196,7 +202,9 @@ use k_rust_kore::kore::ast::{
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
-use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::query::{
+    applied_symbols, attribute, attribute_string, cell_collection_sort, library_collection_sort,
+};
 use k_rust_kore::kore::stated_facts::{StatedFacts, stated_facts_of};
 use k_rust_kore::kore::unit_law;
 use k_rust_kore::names::{
@@ -312,7 +320,8 @@ pub enum UndecidedForm {
     /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
     /// A no-junk sentence at a sort with a symbol, no generator, written apart from every
-    /// generator: no function, or a function decided false by its written one-value sentence.
+    /// generator: no function, or a function decided false by its written one-value sentence or
+    /// by `function{}()` with `total{}()` (kk:t465-total-with-function).
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
@@ -335,6 +344,21 @@ pub enum UndecidedForm {
     /// direct record spells a strict run's refusal as the stop at those two points
     /// (`direct_answer`).
     NoJunkInjectionUnlisted,
+    /// A no-junk sentence at a sort `E` all of whose generators are constants, one of them
+    /// selected by kk:t400-ctor-functional's reader's test, where `E` is an argument sort of the
+    /// element symbol of a sort `C` hooked `LIST.List`, `SET.Set` or `MAP.Map`, beside a symbol
+    /// at `C` that no hook of the collection's domain gives and that a sentence other than its
+    /// own one-value sentence applies ([`no_junk_collection_sentences`], LISTHOLE, lane NJONE).
+    /// `C`'s elements are the collections over `E`'s (kk:t34-collection-values [ruling.kore]
+    /// (2), (3)), so the sentence bounds `C` too, by the at-most parts of the generators'
+    /// one-value sentences: under t400's `one-value` a lone generator makes `E` one element and
+    /// every two lists of one length one list, and the symbol's sentences may then state two
+    /// values of one application (c4503, c4581). Under `at-least-one` `E` may be larger, and the
+    /// text has a model there. So whether it has one rests on those readings (k-rust-a8's ruling
+    /// with e5 and KCore, NJONE), a count krust does not make: refused, as
+    /// [`Self::NoJunkInjectionUnlisted`] is, the direct record and a strict `kore-exec` or
+    /// `krun` spelling a strict run's refusal as the stop at the points the count rests on.
+    NoJunkCollectionCount,
     /// An equation (a function's or an `anywhere` one) at a symbol whose existence sentence is
     /// written, `\exists Val. Val = f(V1, .., Vk)`, that may give an application of it no value:
     /// its right side may be undefined, or its `ensures` false, at an instance where it applies
@@ -453,7 +477,10 @@ pub enum UndecidedForm {
     /// sentence of the shapes read that is not read, krust does not establish that a model
     /// exists, and every answer that presumes one refuses with
     /// [`crate::direct_answer::tickets::FINITE_APART`] (k-rust-a8's ruling, lane FINCARRIER: a
-    /// sound fallback, not a complete solver). Last in form order.
+    /// sound fallback, not a complete solver). So does a class, at any sort, that merges two
+    /// literals whose identity K's text does not state in every reading (two NaNs, an
+    /// above-range Float, MInt literals, a sort with no builtin hook's `\dv`s; KCore,
+    /// 2026-12-04, lane FINCARRIER-4). Last in form order.
     FiniteCarrierApart,
     /// A unit law, `c(K, e()) = K = c(e(), K)` at an unhooked symbol declared with `unit{}(e())`
     /// (kk:t100-ctor-unit [ruling.kore] (2)), or an unhooked `unit{}(..)` in no law's shape (an
@@ -581,7 +608,9 @@ impl UndecidedForm {
     /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
     /// HOOKTICKET-2), a no-junk sentence beside a symbol written apart from its generators, and
     /// one beside a written subsort pair whose injection it does not list
-    /// ([`Self::NoJunkInjectionUnlisted`], NJWRONG).
+    /// ([`Self::NoJunkInjectionUnlisted`], NJWRONG), and one that bounds an element sort of a
+    /// hooked collection beside a symbol at the collection's sort no hook gives
+    /// ([`Self::NoJunkCollectionCount`], NJONE).
     /// So is a ceil axiom no check reads ([`Self::CeilAxiomUnread`], whatever the clause it
     /// fails): an answer beside it would claim it judged consistent, which nothing did (a8's
     /// rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04). So is a law a convention adds where no
@@ -610,6 +639,7 @@ impl UndecidedForm {
             | Self::HookAlgebraic
             | Self::NoJunkApart
             | Self::NoJunkInjectionUnlisted
+            | Self::NoJunkCollectionCount
             | Self::CeilAxiomUnread(_)
             | Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -630,6 +660,20 @@ impl UndecidedForm {
             | Self::EquationTieApart
             | Self::WrittenInjectivityShared => false,
         }
+    }
+
+    /// Whether the no model a sentence of this form may give is a count whose upper side goes
+    /// through the at-most parts of one-value sentences, kk:t400-ctor-functional's `one-value`
+    /// and kk:t397-functional-attribute-alone's `functional-axiom` (KCore's ruling of 2026-12-04
+    /// on c4500; k-rust-a8's NJONE ruling): the forms refused in both modes whose refusal the
+    /// direct record spells by those readings (`direct_answer`), a strict run's as the stop at
+    /// their points.
+    #[must_use]
+    pub const fn rests_on_value_counts(self) -> bool {
+        matches!(
+            self,
+            Self::NoJunkInjectionUnlisted | Self::NoJunkCollectionCount
+        )
     }
 
     /// The open point whose readings decide a sentence of this form, where one does: the form is
@@ -656,9 +700,10 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::HookAlgebraic => crate::direct_answer::tickets::COLLECTION_SENTENCE,
-            Self::NoJunkApart | Self::NoJunkUnlisted | Self::NoJunkInjectionUnlisted => {
-                crate::direct_answer::tickets::NOJUNK_COUNT
-            }
+            Self::NoJunkApart
+            | Self::NoJunkUnlisted
+            | Self::NoJunkInjectionUnlisted
+            | Self::NoJunkCollectionCount => crate::direct_answer::tickets::NOJUNK_COUNT,
             // Found only where decided false ([`Self::NoJunkInjectionApart`]): no refusal names
             // it; the ticket of its family is the no-junk count's.
             Self::NoJunkInjectionApart => crate::direct_answer::tickets::NOJUNK_COUNT,
@@ -715,6 +760,7 @@ impl UndecidedForm {
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::NoJunkInjectionApart => "nojunk-injection-apart",
             Self::NoJunkInjectionUnlisted => "nojunk-injection-unlisted",
+            Self::NoJunkCollectionCount => "nojunk-collection-count",
             Self::ExistenceNoValue => "existence-no-value",
             Self::CeilAxiomRefuted => "ceil-axiom-refuted",
             Self::UnitLaw => "unit-law",
@@ -979,6 +1025,11 @@ pub fn read_sentences(
             &errata_declarations,
             &modules,
         ))
+        .chain(finite_carrier::merged_literal_sentences(
+            &errata_declarations,
+            loaded,
+            &modules,
+        ))
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
     {
@@ -1014,6 +1065,12 @@ pub fn read_sentences(
             &modules,
             &declarations,
         ));
+    sentences.undecided.extend(no_junk_collection_sentences(
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+    ));
     // The forms found only where decided false, some naming an ingredient's entry.
     sentences
         .decided_false
@@ -1777,8 +1834,10 @@ const HOOK_VARIABLES: usize = 6;
 /// 2026-12-04): the at-least part both readings share, an ingredient no written sentence states.
 /// The elements the law supplies itself (`e()` not empty, `c(a, e())` an element) name none.
 ///
-/// Law by law (`unit_law::unit_law_meetings`): each law whose own meeting rests on no reading is
-/// a sentence decided false, so where several are, the no model names the union of their entries.
+/// Law by law (`unit_law::unit_law_top_meetings`): each law whose own meeting rests on no reading
+/// is a sentence decided false, so where several are, the no model names the union of their
+/// entries; a meeting resting on a reading beside them ranks below and adds no id (the same-rank
+/// union, KCore R3, 2026-12-04), on this route and the direct one alike.
 /// None is found where a unit law is unread (`unit_law::unread_unit_laws`, [`unit_law_unread`]):
 /// a meeting at one law says nothing of another, and the answer without the unread law would be
 /// one about a different theory, so the refusal stands before it. A hooked law beside a sentence
@@ -1789,9 +1848,14 @@ fn unit_law_sentences(definition: &Definition, module: &str) -> Vec<FalseSentenc
     {
         return Vec::new();
     }
-    unit_law::unit_law_meetings(definition, module)
-        .into_iter()
-        .filter_map(|(_, found)| found.filter(unit_law::UnitNoModel::rests_on_no_reading))
+    // The same-rank union (KCore R3): the meetings resting on no reading, one id set with the
+    // direct route's (`direct_answer::run_record` reads the same `unit_law_top_meetings`).
+    let unit_law::TopMeetings::ReadingFree(top) =
+        unit_law::unit_law_top_meetings(definition, module)
+    else {
+        return Vec::new();
+    };
+    top.into_iter()
         .map(|found| {
             let unit_law::UnitLaw { symbol, unit, .. } = found.law;
             let ingredient = found.ingredient();
@@ -3576,9 +3640,10 @@ type NoJunkVerdict = (String, Option<&'static str>);
 /// The no-junk form: a sentence `\or{D}(g1, .., gn, \bottom{D}())` carrying `constructor{}()`,
 /// each `gi` an application under existential binders, beside a symbol declared at `D` without
 /// sort parameters that is no generator, not hooked and no anywhere symbol, and no function
-/// symbol unless decided false by its written one-value sentence. Each is found with its verdict
-/// where decided false ([`no_junk_false`]): the witness, and the entry of the symbol's element
-/// where kk:t400-ctor-functional's readings state it ([`element_by`]).
+/// symbol unless decided false by its written one-value sentence or by `function{}()` with
+/// `total{}()`. Each is found with its verdict where decided false ([`no_junk_false`]): the
+/// witness, and the entry of the symbol's element where kk:t400-ctor-functional's readings or
+/// kk:t465-total-with-function's `total{}()` state it.
 fn no_junk_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -3646,13 +3711,14 @@ fn no_junk_sentences(
                     && errata::matching_in(errata_declarations, sentence).is_none())
                 .then(|| no_junk_false(&theory, declarations, &generators, name, selected))
                 .flatten();
-                // A function symbol is found only where decided false by its written one-value
-                // sentence: beside a no-junk sentence a function's value is commonly a
-                // generator's by its equations, so one not decided says nothing of the model,
-                // while the derivation of [`no_junk_false`] reads only the written one-value
-                // sentence, the no-junk sentence and the apart sentences, none of which a
-                // function's equations can weaken (NJWRONG, c4883).
-                if function && !matches!(verdict, Some((_, None))) {
+                // A function symbol is found only where decided false, its element by its written
+                // one-value sentence or by function{}() with total{}(): beside a no-junk sentence
+                // a function's value is commonly a generator's by its equations, so one not
+                // decided says nothing of the model, while the derivation of [`no_junk_false`]
+                // reads only what states the element, the no-junk sentence and the apart
+                // sentences, none of which a function's equations can weaken (NJWRONG, c4883;
+                // NJWRONG-2, t465's at-least part).
+                if function && !matches!(verdict, Some((_, None | Some(TOTAL_FUNCTION_ENTRY)))) {
                     continue;
                 }
                 found.push((
@@ -3683,8 +3749,12 @@ fn no_junk_sentences(
 ///   variables; or, with none written, kk:t400-ctor-functional's reader's test selects it
 ///   (`selected`), and each of that entry's readings states the element (its at-least part, which
 ///   both share; the at-most part is not used), so the entry is named beside t836 (KCore's rulings
-///   of 2026-12-04). `functional{}()` and `total{}()` are not read as the source: their entries
-///   (kk:t397, kk:t464) are not settled, and t400's shared part suffices;
+///   of 2026-12-04); or, with none written, `function{}()` with `total{}()` ([`total_function`]),
+///   whose `total{}()` states the element (kk:t465-total-with-function's at-least part; the
+///   at-most part is not used), so t465 is named beside t836 (KCore's ruling Q-N1 of 2026-12-04,
+///   NJWRONG-2). Where the sentence is written it is the source, and t836 alone is named.
+///   `functional{}()` and `total{}()` without `function{}()` are not read as the source: their
+///   entries (kk:t397, kk:t464) are not settled;
 /// - for each generator, which has no sort parameter, an apart sentence
 ///   `\not(\and(symbol(..), generator(..)))`, in either order, whose arguments are pairwise
 ///   distinct element variables, so that it holds at every pair of arguments.
@@ -3695,9 +3765,10 @@ fn no_junk_sentences(
 /// generator's at some argument. Every carrier is nonempty (tex:704-713), so `symbol` has an
 /// argument and, by its existence sentence, an element there; by the apart sentences that element
 /// is no generator's at any argument. The written facts demand, at that application, a subset no
-/// subset is: no model, under every reading, since only written sentences, and t400's at-least
-/// part where it gives the element, are read (kk:t836-written-facts-no-denotation (3), KCore's
-/// ruling of 2026-12-04). No convention takes part: the no-junk and apart sentences are written.
+/// subset is: no model, under every reading, since only written sentences, and t400's or t465's
+/// at-least part where it gives the element, are read (kk:t836-written-facts-no-denotation (3),
+/// KCore's rulings of 2026-12-04). No convention takes part: the no-junk and apart sentences are
+/// written.
 fn no_junk_false(
     theory: &[&Pattern],
     declarations: &BTreeMap<&str, Declared<'_>>,
@@ -3712,10 +3783,13 @@ fn no_junk_false(
     }) {
         return None;
     }
-    let parametric = declarations
-        .get(symbol)
-        .is_none_or(|declared| declared.parametric);
-    let ingredient = element_by(theory, symbol, parametric, selected)?;
+    let declared = declarations.get(symbol);
+    let parametric = declared.is_none_or(|declared| declared.parametric);
+    let ingredient = element_by(theory, symbol, parametric, selected).or_else(|| {
+        declared
+            .is_some_and(|declared| total_function(declared))
+            .then_some(Some(TOTAL_FUNCTION_ENTRY))
+    })?;
     generators
         .iter()
         .all(|generator| {
@@ -3762,12 +3836,32 @@ fn element_by(
     }
 }
 
-/// What states a symbol's element, as [`element_by`] found it, for a witness.
+/// Whether `declared` carries `function{}()` and `total{}()`, each written with no argument, at
+/// no sort parameter and no hook: kk:t465-total-with-function's shape, whose `total{}()` states
+/// the lower bound, at least one value at every argument (its [ruling.kore]: the sentence
+/// `\ceil(g(X))` at every element). `functional{}()` beside them is not asked: whatever
+/// kk:t397-functional-attribute-alone reads it as only adds sentences, and no added sentence takes
+/// away the at-least part (KCore's ruling Q-N1 of 2026-12-04). A `function` attribute written
+/// with arguments is kk:t811-function-attribute-arguments's point, and is not read here.
+fn total_function(declared: &Declared<'_>) -> bool {
+    let bare = |key: &str| {
+        declared.attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, arguments }
+                if symbol.name == key && arguments.is_empty())
+        })
+    };
+    !declared.parametric && !declared.hooked && bare("function") && bare("total")
+}
+
+/// What states a symbol's element, as [`no_junk_false`] or [`element_by`] found it, for a witness.
 fn element_stated_by(ingredient: Option<&str>) -> &'static str {
-    if ingredient.is_some() {
-        "kk:t400-ctor-functional's readings each state, no sentence of it written"
-    } else {
-        "its existence sentence states"
+    match ingredient {
+        Some(TOTAL_FUNCTION_ENTRY) => {
+            "its function{}() with total{}() states (kk:t465-total-with-function's at-least part), \
+             no sentence of it written"
+        }
+        Some(_) => "kk:t400-ctor-functional's readings each state, no sentence of it written",
+        None => "its existence sentence states",
     }
 }
 
@@ -3954,6 +4048,157 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
         }
     }
     (bottom && !heads.is_empty()).then_some((sort, heads))
+}
+
+/// The no-junk sentences that bound an element sort of a hooked collection beside a symbol at
+/// the collection's sort no hook gives ([`UndecidedForm::NoJunkCollectionCount`]), each found
+/// and not decided.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{E}(g1, .., gn, \bottom{E}())` ([`no_junk`]), every `gi` a
+/// constant (no argument, no sort parameter) and at least one selected by
+/// kk:t400-ctor-functional's reader's test. `E` is an argument sort of the element symbol a sort
+/// `C` hooked `LIST.List`, `SET.Set` or `MAP.Map` names (`element{}(..)`). Beside it a symbol
+/// whose result sort is `C`, no sort parameter, not hooked in the collection's own domain
+/// (`LIST.`, `SET.`, `MAP.`), applied by an axiom of the theory other than its own one-value
+/// sentence ([`existence_head`]).
+///
+/// Why it bears on the model. The sentence holds only where every element of `E` is a
+/// generator's (introduction-to-matching-logic.tex:732-741), and `C`'s elements are the
+/// collections over `E`'s (kk:t34-collection-values [ruling.kore] (2), (3)), so it bounds `C`
+/// too. The model of the other sentences the whole text's checks presume is one where `E` may
+/// hold more elements than the generators denote: it keeps the no-junk sentence only where
+/// every symbol at `C` keeps its values among the collections over the generators' elements.
+/// A hook of the collection's domain computes its value from its arguments, so it does. The
+/// symbol found need not: under t400's `one-value` the generators' one-value sentences state
+/// at most one element each (the at-most part; under `at-least-one` they state the at-least
+/// part alone, [ruling.kore] (1), (4)), so with one generator `E` is one element `e`, every
+/// list is `e^n`, and two concatenations of the symbol's values in two orders are one list, at
+/// which its sentences may state two values (c4503, c4581: `nomodel {t34, t836}` under
+/// `one-value`, a model and the end `d` under `at-least-one`, k-rust-a8's ruling with e5 and
+/// KCore, NJONE). Whether the text has a model is a count over those at-most parts, which krust
+/// does not make: the sentence is not decided, and every answer that presumes a model refuses.
+///
+/// A world hook at `C` applied by no sentence but its one-value sentence is not found: no
+/// sentence tells its values apart, so it takes them among the restricted collections (c4580).
+/// Not found either: a sort `E` some generator of which has arguments (its bound is the
+/// argument sorts', a count of its own), or whose generators no reader selects (their at-most
+/// parts rest on no reading).
+fn no_junk_collection_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<UndecidedSentence> {
+    // The hooked collection sorts: the sort's name, its hook, the hook's domain and the argument
+    // sorts of its element symbol.
+    let collections: Vec<(&str, &str, &str, &[Sort])> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| {
+            let Sentence::SortDeclaration {
+                name,
+                parameters,
+                attributes,
+                ..
+            } = sentence
+            else {
+                return None;
+            };
+            if !parameters.is_empty() {
+                return None;
+            }
+            let hook = attribute_string(attributes, "hook")?;
+            let domain = match hook {
+                "LIST.List" => "LIST.",
+                "SET.Set" => "SET.",
+                "MAP.Map" => "MAP.",
+                _ => return None,
+            };
+            let Pattern::Application { arguments, .. } = attribute(attributes, "element")? else {
+                return None;
+            };
+            let [Pattern::Application { symbol, .. }] = arguments.as_slice() else {
+                return None;
+            };
+            let element = declarations.get(symbol.name.as_str())?;
+            Some((name.as_str(), hook, domain, element.argument_sorts))
+        })
+        .collect();
+    if collections.is_empty() {
+        return Vec::new();
+    }
+    let theory = theory_axioms(errata_declarations, modules);
+    let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
+    let mut found = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, generators)) = no_junk(pattern) else {
+                continue;
+            };
+            let constants = generators.iter().all(|generator| {
+                declarations.get(generator).is_some_and(|declared| {
+                    declared.argument_sorts.is_empty() && !declared.parametric
+                })
+            });
+            let selected = generators.iter().any(|generator| {
+                loaded
+                    .symbols()
+                    .get(*generator)
+                    .is_some_and(|symbol| symbol.attributes.value_count_reader_selects())
+            });
+            if !constants || !selected {
+                continue;
+            }
+            for (collection, hook, domain, element_sorts) in &collections {
+                if !element_sorts.contains(sort) {
+                    continue;
+                }
+                for (&name, declared) in declarations {
+                    if !at(declared.result_sort, collection)
+                        || declared.parametric
+                        || attribute_string(declared.attributes, "hook")
+                            .is_some_and(|own| own.starts_with(domain))
+                    {
+                        continue;
+                    }
+                    let applied = theory.iter().any(|axiom| {
+                        existence_head(axiom).is_none_or(|head| head.name != name)
+                            && applied_symbols(axiom).contains(name)
+                    });
+                    if !applied {
+                        continue;
+                    }
+                    found.push(UndecidedSentence {
+                        form: UndecidedForm::NoJunkCollectionCount,
+                        sentence: format!(
+                            "the no-junk axiom {} of the module {}, whose constant generators \
+                             bound the element sort {sort} of the collection sort {collection}{{}} \
+                             hooked {hook}, beside {name} at {collection}{{}}, which no hook of \
+                             the \
+                             collection gives and a sentence applies",
+                            Printer::compact().print_pattern(pattern),
+                            module.name
+                        ),
+                    });
+                }
+            }
+        }
+    }
+    found
 }
 
 /// The no-junk sentences beside a written subsort pair whose injection they do not list
@@ -5490,10 +5735,11 @@ impl fmt::Display for HookSilence {
 /// kk:t454-sort-parametric-hook-signature [ruling.kore] (2)), so it is t207 (7)'s point: under its
 /// other reading, `rest`, the hook states nothing there and the symbol keeps its models. The
 /// one-value fact is the symbol's written one-value sentence covering every instance
-/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter and
-/// no `functional{}()`, `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and
-/// t836); `total{}()` alone or `functional{}()` with no written sentence is not read (their
-/// meanings are kk:t464's and kk:t397's points).
+/// (kk:t836-written-facts-no-denotation alone), or else, at a symbol with no sort parameter,
+/// `function{}()` together with `total{}()` ([`TOTAL_FUNCTION_ENTRY`] and t836), whether or not
+/// `functional{}()` is declared too; `total{}()` alone or `functional{}()` with no written
+/// sentence and no `function{}()` beside `total{}()` is not read (their meanings are kk:t464's
+/// and kk:t397's points).
 #[must_use]
 pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence> {
     let modules = closure(definition, module);
@@ -5540,8 +5786,14 @@ pub fn hook_silence(definition: &Definition, module: &str) -> Option<HookSilence
 /// the fact that gives `symbol`, declared with `attributes`, exactly one value at every argument
 /// of every instance ([`hook_silence`]), where one does: a written one-value sentence covering
 /// every instance is kk:t836-written-facts-no-denotation's (c) alone; `function{}()` with
-/// `total{}()` at a symbol with no sort parameter, no written one-value sentence and no
-/// `functional{}()` is [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+/// `total{}()` at a symbol with no sort parameter and no written one-value sentence is
+/// [`TOTAL_FUNCTION_ENTRY`]'s and, by t836 (c)'s existence basis (e), t836's.
+///
+/// That holds with `functional{}()` declared too (KCore, 2026-12-04, lane FINCARRIER-4, Q-F3):
+/// function's at-most part (kk:t244-eq-many-valued-no-functional) and total's at-least part
+/// (user_manual.md:546-551) hold verbatim with `functional{}()` present, and no reading of
+/// kk:t397-functional-attribute-alone sets either sentence aside, so the fact rests on no t397
+/// reading.
 fn one_value_fact(
     theory: &[&Pattern],
     symbol: &Symbol,
@@ -5568,13 +5820,12 @@ fn one_value_fact(
                 if symbol.name == key && arguments.is_empty())
         })
     };
-    (symbol.sort_parameters.is_empty() && bare("function") && bare("total") && !bare("functional"))
-        .then(|| {
-            (
-                BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
-                "function{}() together with total{}()".to_owned(),
-            )
-        })
+    (symbol.sort_parameters.is_empty() && bare("function") && bare("total")).then(|| {
+        (
+            BTreeSet::from([TOTAL_FUNCTION_ENTRY, WRITTEN_FACTS_ENTRY]),
+            "function{}() together with total{}()".to_owned(),
+        )
+    })
 }
 
 /// The text's written sorts as [`hook_silence`] reads them: each declared sort with no sort

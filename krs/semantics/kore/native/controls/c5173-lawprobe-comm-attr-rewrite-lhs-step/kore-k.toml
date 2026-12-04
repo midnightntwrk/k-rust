@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5173-lawprobe-comm-attr-rewrite-lhs-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5173-lawprobe-comm-attr-rewrite-lhs-step.kore): one sort S; constants
+#   a, b and done with constructor{}() and functional{}() (:4-:6); c : S, S -> S carrying comm{}() alone
+#   (:8): no constructor{}(), and no commutativity axiom written; one-value sentences of a, b, done and every
+#   c-term (:10-:13); a and b written apart (:15); done written apart from every c-term (:16); one rewrite
+#   axiom r, c(a, b) => done, of the default priority (:18). No equation. The start is c(b, a).
+#   What comm{}() states. kk:t406-ctor-algebraic-attribute [ruling.kore] (5): a convention keyed on the
+#   attribute alone, at a declaration c : S, S -> S, adds c(K1, K2) = c(K2, K1) as a sentence of the
+#   theory, whatever axioms the text writes. It is ruled, not a reading: READINGS.toml has no t406
+#   hypothesis, and DEFAULTS.toml names the law only as the label KORE-NATIVE.t406-conv-law-equated of the
+#   rows kk:t396-ctor-attribute-alone#constructors-unless-equated and
+#   kk:t493-injective-attribute-alone#injectivity-unless-equated (what the law withholds of c; c carries
+#   neither constructor{}() nor injective{}() here, so neither row reaches it).
+#   The step. a has an element u and b an element v (:10, :11), c(v, u) an element w (:13), the start's
+#   element (one value). The law at K1 := v, K2 := u gives c(v, u) = c(u, v), so w is in c(a, b), r's left
+#   side: r applies at w and its right side done has an element (:12), so the start steps to done
+#   (kk:t02-step-successors [ruling.kore] (2), (3)). r is the only rewrite axiom, so done is w's only
+#   successor. done is final: its element d is in no c-term (:16), so not in c(a, b), and no left side holds
+#   it (kk:t06-final-configuration). The finals are {done}, in every model. A model: S = {u, v, d, w},
+#   a = {u}, b = {v}, done = {d}, c = {w} at every argument; every written sentence and the law hold.
+#   No reading parts the end. kk:t396-ctor-attribute-alone speaks of a, b and done only (c carries no
+#   constructor{}()): their no confusion with one another, stated by every reading since none heads an
+#   equation, and under constructors-for-sort and constructors-unless-equated no junk (every element of S
+#   an a, b or done; c(u, v) then u's or v's, not d's by :16), each only adding sentences the step does not
+#   use; the model above becomes S = {u, v, d}, c = {u} everywhere. kk:t710-ctor-terms-finite's generated
+#   has a, b and done as finite generators. Only at-least parts of the one-value sentences are used, so both
+#   readings of kk:t400-ctor-functional keep it. The end is the finals {done}, decided under every
+#   reading, the strict end and the default one alike.
+#   What this probes. ACFIX's law-equal variants are judged at a function's equations only; its comment
+#   lists a rewrite axiom's left side applying a law symbol (the step's matcher, section 5) as not covered.
+#   A step matcher reading the term written fails r at c(b, a) (a and b apart) and answers c(b, a) final: a
+#   missing successor, a wrong step answer. A ticket or a conditioned answer is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5173-lawprobe-comm-attr-rewrite-lhs-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5173-LAWPROBE-COMM-ATTR-REWRITE-LHS-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
