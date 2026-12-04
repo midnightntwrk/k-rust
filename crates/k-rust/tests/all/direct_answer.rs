@@ -3642,6 +3642,58 @@ fn reads_its_nan_operand_row(control: &str, entry: &str, row: &str) {
     }
 }
 
+/// c4751: `log(Infinity)`, `logFloat` declared a function alone, is
+/// kk:t848-float-log-tan-asin-acos-special-operands's point log-infinity, row float-log-infinity,
+/// decided `infinity-limit` under kk:t144-float-comparisons's `ends`: `c(Infinity)`, then `d`. A
+/// default-mode run records both rows and ends in end.toml's `[default_end]`, `{d}`, no
+/// condition; a strict run stops at the premise float-infinity-token-order first (the end open on
+/// t848 and t144). Moved: the application was withheld as a silence, a conditioned final (cause:
+/// FLOATROWS-6).
+#[test]
+fn log_at_infinity_reads_t848s_log_infinity_row() {
+    let control = "c4751-floatsup7-log-infinity-rest";
+    let open = control_open_entries(control);
+    for entry in [
+        "kk:t848-float-log-tan-asin-acos-special-operands",
+        "kk:t144-float-comparisons",
+    ] {
+        assert!(open.iter().any(|open| open == entry), "{control}: {open:?}");
+    }
+    let record = control_record(control, ReadingModeArg::Default);
+    for (entry, reading) in [
+        (
+            "kk:t848-float-log-tan-asin-acos-special-operands",
+            "#infinity-limit",
+        ),
+        ("kk:t144-float-comparisons", "#ends"),
+    ] {
+        assert!(
+            record
+                .readings
+                .iter()
+                .any(|taken| taken.starts_with(entry) && taken.ends_with(reading)),
+            "{entry}{reading}: {:?}",
+            record.readings
+        );
+    }
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-infinity-token-order"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
 /// c4431: `rt(-0.0, 3)`, `rootFloat` at a negative zero, is kk:t819-float-root-off-domain's
 /// point (5), row float-root-zero-sign, decided `operand-sign`: the root of a zero is the operand
 /// itself, -0.0. A default-mode run records that reading beside kk:t290-float-literal-neg-zero's

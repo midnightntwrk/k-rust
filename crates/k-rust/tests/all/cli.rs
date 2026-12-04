@@ -4792,6 +4792,112 @@ fn krun_records_an_inexact_float_sum_and_strict_stops_there() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// The infinity rows, end to end through `krust krun`: `roundFloat(Infinity, 24, 8)` and
+/// `roundFloat(-Infinity, 53, 11)` (kk:t847-float-round-special-operands, row
+/// float-round-infinite-operand, `infinity-kept`), `maxFloat(Infinity, 1.0)`
+/// (kk:t846-float-max-min-special-operands, float-max-min-infinite-operand, `order-extends`) and
+/// `logFloat(Infinity)` (kk:t848-float-log-tan-asin-acos-special-operands, float-log-infinity,
+/// `infinity-limit`), each stated under kk:t144-float-comparisons's `ends`. A default run reaches
+/// `res` of the infinity and reports both rows; a strict run granted only the start's reading
+/// stops at the premise float-infinity-token-order, reporting neither; granted `ends`, the row's
+/// reading and t400's `one-value` ([`ONE_VALUE_GRANT`]), it runs through and reports both.
+/// Moved: `roundFloat` at an infinity gave the infinity reading nothing, so a strict run reached
+/// it unstopped, a silent pick; maxFloat and logFloat there were withheld (cause: FLOATROWS-6).
+#[test]
+fn krun_records_the_infinity_rows_and_strict_stops_at_their_premise() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  imports DOMAINS\n  imports FLOAT\n  syntax Pgm ::= \"up\" [symbol(up)] | \"down\" [symbol(down)] | \"top\" [symbol(top)] | \"log\" [symbol(log)] | res(Float) [symbol(res)]\n  configuration <k> $PGM:Pgm </k>\n  rule <k> up => res(roundFloat(Infinity, 24, 8)) </k>\n  rule <k> down => res(roundFloat(-Infinity, 53, 11)) </k>\n  rule <k> top => res(maxFloat(Infinity, 1.0)) </k>\n  rule <k> log => res(logFloat(Infinity)) </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |program: &str, strict: bool, granted: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            definition.to_str().unwrap(),
+            "-m",
+            "MAIN",
+            "-s",
+            "Pgm",
+            "-e",
+            program,
+        ]);
+        if strict {
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
+        }
+        if let Some(grant) = granted {
+            command
+                .args(["--reading", "kk:t144-float-comparisons#ends"])
+                .args(["--reading", grant])
+                .args(ONE_VALUE_GRANT);
+        }
+        let (output, readings) = output_with_readings(command.stdin(Stdio::null()));
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let text = format!("{stdout}\n{}", String::from_utf8_lossy(&output.stderr));
+        (output.status.success(), stdout, text, readings)
+    };
+    let ends = "float-infinity-token-order=ends".to_owned();
+    for (program, row, grant, infinity) in [
+        (
+            "up",
+            "float-round-infinite-operand=infinity-kept",
+            "kk:t847-float-round-special-operands/infinite-operand#infinity-kept",
+            "\"Infinityp24x8\"",
+        ),
+        (
+            "down",
+            "float-round-infinite-operand=infinity-kept",
+            "kk:t847-float-round-special-operands/infinite-operand#infinity-kept",
+            "\"-Infinityp53x11\"",
+        ),
+        (
+            "top",
+            "float-max-min-infinite-operand=order-extends",
+            "kk:t846-float-max-min-special-operands/infinite-operand#order-extends",
+            "\"Infinityp53x11\"",
+        ),
+        (
+            "log",
+            "float-log-infinity=infinity-limit",
+            "kk:t848-float-log-tan-asin-acos-special-operands/log-infinity#infinity-limit",
+            "\"Infinityp53x11\"",
+        ),
+    ] {
+        let row = row.to_owned();
+        let (success, stdout, text, readings) = run(program, false, None);
+        assert!(success, "{program}: {text}");
+        assert!(
+            readings.contains(&ends) && readings.contains(&row),
+            "{program}: {readings:?}\n{text}"
+        );
+        assert!(
+            stdout.contains(&format!("Lblres{{}}(\\dv{{SortFloat{{}}}}({infinity}))")),
+            "{program}: {text}"
+        );
+        let (_, _, text, readings) = run(program, true, None);
+        assert!(
+            !readings.contains(&ends) && !readings.contains(&row),
+            "{program} strict: {readings:?}\n{text}"
+        );
+        assert!(
+            text.contains("float-infinity-token-order"),
+            "{program} strict: {text}"
+        );
+        let (success, stdout, text, readings) = run(program, true, Some(grant));
+        assert!(success, "{program} granted: {text}");
+        assert!(
+            readings.contains(&ends) && readings.contains(&row),
+            "{program} granted: {readings:?}\n{text}"
+        );
+        assert!(
+            stdout.contains(&format!("Lblres{{}}(\\dv{{SortFloat{{}}}}({infinity}))")),
+            "{program} granted: {text}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// hookless-token-beyond-regex (kk:t443-hookless-token-beyond-regex, default `element`), end to
 /// end through `krust krun`: `Key` is a hookless token sort whose one regex reads no `"x y"`, so
 /// `take`, whose left side holds `#token("x y", "Key")`, and `feed`, whose right side builds it,
