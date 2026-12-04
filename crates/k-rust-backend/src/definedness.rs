@@ -1027,11 +1027,12 @@ impl BackendDefinition {
                     )
                 });
                 // A claim at a head no hook carries that its head's equations prove
-                // (`CeilClaimGate::Validated`) rests on those equations, axioms of the text.
+                // (`CeilClaimGate::Validated`) rests on those equations, axioms of the text; the
+                // site that applied it asked what its induction rests on there.
                 if !hooked
-                    && !ceil
-                        .iter()
-                        .all(|rule| matches!(ceil_claim_gate(self, rule), CeilClaimGate::Validated))
+                    && !ceil.iter().all(|rule| {
+                        matches!(ceil_claim_gate(self, rule), CeilClaimGate::Validated(_))
+                    })
                 {
                     return Some(ValueNotShown::UnhookedCeilEquation(id.clone()));
                 }
@@ -4700,8 +4701,9 @@ pub(crate) enum CeilClaimGate {
     DecidedBy(&'static crate::builtin::HookDomainRow),
     /// A claim at a head no hook carries, `\ceil(f(X1, ..., Xn)) = \top`, that the head's own
     /// equations prove (`claim_validation::validated`): applying it rests on those equations,
-    /// axioms of the text, and on no reading.
-    Validated,
+    /// axioms of the text, and on what the proof's induction rests on, which the site that
+    /// applies it asks in its scope ([`Self::withheld_in_scope`]).
+    Validated(claim_validation::Induction),
     /// A claim no existing decider proves: at a hooked head one no row decides, at a head no hook
     /// carries one its equations are not shown to prove ([`ceil_claim_gate`]). No sentence of
     /// the theory, so it is not applied, and the definedness stays what the axioms and the rows
@@ -4710,9 +4712,23 @@ pub(crate) enum CeilClaimGate {
 }
 
 impl CeilClaimGate {
-    /// Whether the site does not apply the equation.
+    /// Whether no site applies the equation in any scope. A site that only inspects the ceil
+    /// theory asks this; a site that applies the equation asks [`Self::withheld_in_scope`].
     pub(crate) fn withheld(self) -> bool {
         matches!(self, Self::Withheld)
+    }
+
+    /// Whether the site that would apply the equation now leaves it unapplied: where it is
+    /// [`Self::withheld`], and where it is [`Self::Validated`] by an induction whose readings the
+    /// work's scope does not take, each asked here (`claim_validation::Induction::read`: a
+    /// default-mode run records them, a strict run stops there, work no run answers withholds).
+    /// Asked once per application, where the equation is applied, and nowhere else.
+    pub(crate) fn withheld_in_scope(self) -> bool {
+        match self {
+            Self::Withheld => true,
+            Self::Validated(induction) => !induction.read(),
+            Self::Axiom | Self::OpenPointReading | Self::DecidedBy(_) => false,
+        }
     }
 }
 
@@ -4739,11 +4755,8 @@ pub(crate) fn ceil_claim_gate(definition: &BackendDefinition, rule: &RewriteRule
         return CeilClaimGate::Axiom;
     }
     if !written_head_hooked(definition, &rule.lhs) {
-        return if claim_validation::validated(definition, rule) {
-            CeilClaimGate::Validated
-        } else {
-            CeilClaimGate::Withheld
-        };
+        return claim_validation::validated(definition, rule)
+            .map_or(CeilClaimGate::Withheld, CeilClaimGate::Validated);
     }
     if crate::builtin::builtin_power_ceil_equation(rule).is_some() {
         return CeilClaimGate::OpenPointReading;
@@ -5444,8 +5457,9 @@ fn value_production_ceil_equations(
         // A withheld ceil claim ([`ceil_claim_gate`]: a claim at an unhooked head, or at a
         // hooked head no row decides) is no sentence of the theory: it is not offered. It is set
         // aside before anything of it is read, so a literal it holds opens no point and takes no
-        // reading (kk:t217-simp-ens).
-        if ceil_claim_gate(definition, rule).withheld() {
+        // reading (kk:t217-simp-ens). A validated claim is offered as an axiom is, where the
+        // scope takes what its induction rests on ([`CeilClaimGate::withheld_in_scope`]).
+        if ceil_claim_gate(definition, rule).withheld_in_scope() {
             continue;
         }
         // A ceil equation holding an out-of-range machine-integer literal is taken with the
@@ -5655,8 +5669,9 @@ fn ceil_theory_instance(
             // hooked head no row decides) is no sentence of the theory: not used, and the walk
             // reads the rows as without it (`exact_hook_domain`). It is set aside before
             // anything of it is read, so a literal it holds takes no reading
-            // (kk:t217-simp-ens).
-            if ceil_claim_gate(definition, rule).withheld() {
+            // (kk:t217-simp-ens). A validated claim is used as an axiom is, where the scope
+            // takes what its induction rests on ([`CeilClaimGate::withheld_in_scope`]).
+            if ceil_claim_gate(definition, rule).withheld_in_scope() {
                 continue;
             }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
@@ -10006,6 +10021,196 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// The validator of ceil claims at heads no hook carries (`claim_validation`), one accepting
+    /// and one rejecting pin per obligation, each claim `\ceil(sN(X)) = \top` over `SortCD`, built
+    /// from `c` and `d(_)` with its no junk written, or over `SortAB`, whose no junk is the
+    /// attribute's alone. `f` is partial, defined at `1` and `2`; `g(c) = 1`, `g(d(Y)) = 2`.
+    ///
+    /// - Cover: `s1(c) = 1`, `s1(d(Y)) = s1(Y)` is validated; `s2`, without the `d` case, is
+    ///   withheld. `sab`, `s1`'s twin over `SortAB`, is withheld: its cover rests on the
+    ///   attribute `constructor{}()` alone, under which no case per constructor is taken.
+    /// - Shrink: `s1`'s call is at `Y`, a proper subterm the case binds under `d`, an induction
+    ///   on the least depth of a constructor term, which rests on kk:t710-ctor-terms-finite's
+    ///   `generated`. The gate carries that (`Induction::generated`) and asks it where the claim
+    ///   is applied (`CeilClaimGate::withheld_in_scope`): a default-mode scope applies it and
+    ///   records `generated`, a strict one stops at the point, work no run answers withholds it.
+    ///   `s3(d(Y)) = s3(d(Y))` does not shrink, and is withheld.
+    /// - Other partial calls: `s5(d(Y)) = f(g(Y))` is validated, the call of `f` shown by a split
+    ///   over `g`'s equations, with no recursion and so no reading: applied in every scope.
+    ///   `s4(d(Y)) = f(s4(Y))` is withheld: `f` at `s4(Y)`'s unknown value is not shown.
+    /// - Self-discharge: no claim is used in its own proof. `s6(X) = s6(X)`'s claim would
+    ///   discharge the call its walk leaves; it is withheld, its call at the same argument. `s1`'s
+    ///   walk leaves its call to the induction, not to its claim.
+    #[test]
+    fn a_ceil_claim_at_an_unhooked_head_is_validated_by_each_obligation() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let claim = |head: &str, sort: &str| {
+            format!(
+                r#"axiom{{R, Q0}} \implies{{R}}(\top{{R}}(), \equals{{Q0, R}}(
+                    \ceil{{SortInt{{}}, Q0}}({head}{{}}(X:{sort}{{}})), \top{{Q0}}()))
+                    [UNIQUE'Unds'ID{{}}("{head}-ceil"), simplification{{}}()]"#
+            )
+        };
+        let mut extra = vec![
+            r#"sort SortAB{} []
+                symbol a{}() : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                symbol b{}(SortAB{}) : SortAB{} [constructor{}(), functional{}(), injective{}()]
+                sort SortCD{} []
+                symbol c{}() : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                symbol d{}(SortCD{}) : SortCD{} [constructor{}(), functional{}(), injective{}()]
+                axiom{} \or{SortCD{}}(c{}(), \or{SortCD{}}(
+                    \exists{SortCD{}}(Y:SortCD{}, d{}(Y:SortCD{})), \bottom{SortCD{}}()))
+                    [constructor{}()]
+                symbol f{}(SortInt{}) : SortInt{} [function{}()]
+                symbol g{}(SortCD{}) : SortInt{} [function{}()]"#
+                .to_owned(),
+        ];
+        for d in ["1", "2"] {
+            extra.push(int_case(
+                "f",
+                &int(d),
+                r"\top{R}()",
+                &int("0"),
+                &format!("f-{d}"),
+                "",
+            ));
+        }
+        for (case, pattern, value) in [("c", "c{}()", "1"), ("d", "d{}(Y:SortCD{})", "2")] {
+            extra.push(sorted_case(
+                "g",
+                "SortCD",
+                "SortInt",
+                pattern,
+                r"\top{R}()",
+                &int(value),
+                &format!("g-{case}"),
+            ));
+        }
+        let one = int("1");
+        let one = one.as_str();
+        let functions: [(&str, &str, &[(&str, &str, &str)]); 7] = [
+            (
+                "s1",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "s1{}(Y:SortCD{})"),
+                ],
+            ),
+            ("s2", "SortCD", &[("c", "c{}()", one)]),
+            (
+                "s3",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "s3{}(d{}(Y:SortCD{}))"),
+                ],
+            ),
+            (
+                "s4",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "f{}(s4{}(Y:SortCD{}))"),
+                ],
+            ),
+            (
+                "s5",
+                "SortCD",
+                &[
+                    ("c", "c{}()", one),
+                    ("d", "d{}(Y:SortCD{})", "f{}(g{}(Y:SortCD{}))"),
+                ],
+            ),
+            ("s6", "SortCD", &[("x", "X:SortCD{}", "s6{}(X0:SortCD{})")]),
+            (
+                "sab",
+                "SortAB",
+                &[
+                    ("a", "a{}()", one),
+                    ("b", "b{}(Y:SortAB{})", "sab{}(Y:SortAB{})"),
+                ],
+            ),
+        ];
+        for (head, sort, cases) in functions {
+            extra.push(format!(
+                "symbol {head}{{}}({sort}{{}}) : SortInt{{}} [function{{}}()]"
+            ));
+            for (case, pattern, rhs) in cases {
+                extra.push(sorted_case(
+                    head,
+                    sort,
+                    "SortInt",
+                    pattern,
+                    r"\top{R}()",
+                    rhs,
+                    &format!("{head}-{case}"),
+                ));
+            }
+            extra.push(claim(head, sort));
+        }
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", &extra.join("\n"));
+        let syntax = parse_definition(&source).expect("the claims' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads");
+        let gate = |head: &str| {
+            ceil_claim_gate(
+                &definition,
+                &ceil_claim(&definition, &format!("{head}-ceil")),
+            )
+        };
+
+        // Cover, shrink and self-discharge accepted: an induction on constructor-term depth.
+        let CeilClaimGate::Validated(induction) = gate("s1") else {
+            panic!("{:?}", gate("s1"));
+        };
+        assert!(induction.generated, "{induction:?}");
+        assert!(
+            crate::term::head::ConstructorGround::every_reading(induction.ground),
+            "{induction:?}"
+        );
+        // Asked where it is applied: withheld outside a run, applied and recorded in a
+        // default-mode run, a stop in a strict one.
+        assert!(gate("s1").withheld_in_scope());
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(!gate("s1").withheld_in_scope());
+        assert_eq!(default.readings(), [CONSTRUCTOR_TERMS_GENERATED]);
+        drop(default);
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(gate("s1").withheld_in_scope());
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE.into())
+        );
+        drop(strict);
+
+        // Other partial calls accepted, with no recursion: no reading, applied in every scope.
+        let CeilClaimGate::Validated(induction) = gate("s5") else {
+            panic!("{:?}", gate("s5"));
+        };
+        assert!(
+            !induction.generated && induction.ground.is_none(),
+            "{induction:?}"
+        );
+        assert!(!gate("s5").withheld_in_scope());
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            assert!(!gate("s5").withheld_in_scope(), "{mode:?}");
+            assert!(scope.readings().is_empty(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+
+        // Each rejection, by its cause: no `d` case (s2), the attribute's cover (sab), a call
+        // that does not shrink (s3), a partial call not shown (s4), a call its own claim would
+        // discharge (s6).
+        for head in ["s2", "sab", "s3", "s4", "s6"] {
+            assert!(gate(head).withheld(), "{head}: {:?}", gate(head));
+        }
     }
 
     /// Guards over hooked sorts cover by their Boolean structure (`guard_cases_cover`): each

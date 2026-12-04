@@ -16471,12 +16471,16 @@ endmodule
 
 /// A ceil claim the definition writes of its own function, at a head no hook carries, is no
 /// sentence of its theory (kk:t217-simp-ens), and it passes only where a validator proves it
-/// (ruling a8 Q49, Q-M1, Q-M3). `#Ceil(len(_)) => #Top` for an integer-recursive `len` holds
-/// because `len`'s equations cover every integer and its recursion ends after `|X|` steps, an
-/// induction over an integer measure the validator does not make. So the gate withholds it, and
-/// a strict proof of `go(Y) => done(len(Y))` reads `\ceil(len(Y))` as without it: not decided at
-/// a symbolic `Y`, the step's undefined part is not shown empty, and the proof stops at
-/// `rule-blocks-with-undefined-result`, with the claim and without it alike. Two cause
+/// (ruling a8 Q49, Q-M1, Q-M3, Q-CV1). `#Ceil(len(_)) => #Top` for an integer-recursive `len`
+/// holds because `len`'s guards cover every integer and its recursive call, under `X >Int 0`,
+/// is at `X -Int 1`, strictly below `X` and above the bound `0` the guard writes: a chain
+/// descending so is finite, the sort's values being the integers (kk:t405-hook-attribute (D)).
+/// The validator makes that induction, so the gate passes the claim with no reading, and a
+/// strict proof of `go(Y) => done(len(Y))` is proven with no reading taken. Without the claim
+/// the walk does not decide `\ceil(len(Y))` at a symbolic `Y`, and the proof stops at
+/// `rule-blocks-with-undefined-result`. So does it beside the claim of a `len` whose recursion
+/// has no lower bound (`requires X <Int 0`, the call at `X -Int 1`) or does not descend (the
+/// call at `X +Int 1`): each claim is withheld, by its cause alone. Two further
 /// contrasts: a `sign` whose equations' guards partition the integers and name no function is
 /// proven with no reading taken, by the equations' cover, with the same claim beside it and
 /// without it alike (the claim only restates the cover); and a `len` recursive over a list, the
@@ -16486,8 +16490,7 @@ endmodule
 /// (This pin once read the claim unvalidated, and before that used a ceil claim of `^Int`: see
 /// `kprove_proves_a_power_at_a_nonnegative_exponent_beside_a_withheld_ceil_claim_strictly`.)
 #[test]
-fn kprove_withholds_a_definitions_unproved_ceil_claim_of_its_recursive_function_under_strict_readings()
- {
+fn kprove_proves_an_integer_recursive_function_by_its_validated_ceil_claim_under_strict_readings() {
     let source = |head: &str, equations: &str, claim: &str| {
         format!(
             r#"
@@ -16510,9 +16513,36 @@ endmodule
     };
     let recursive = "rule len(X) => 0 requires X <=Int 0
   rule len(X) => 1 +Int len(X -Int 1) requires X >Int 0";
-    for claim in ["rule #Ceil(len(_:Int)) => #Top [simplification]", ""] {
+    let claim = "rule #Ceil(len(_:Int)) => #Top [simplification]";
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        &source("len", recursive, claim),
+        "LEN",
+        "LEN-SPEC",
+        &["--strict-readings"],
+    );
+    assert_eq!(
+        claim_verdict(&verdicts, "defined", &output),
+        "proven",
+        "{output}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
+    for (equations, claim) in [
+        (recursive, ""),
+        // No lower bound: the recursion runs down from the negatives.
+        (
+            "rule len(X) => 0 requires X >=Int 0
+  rule len(X) => 1 +Int len(X -Int 1) requires X <Int 0",
+            claim,
+        ),
+        // No descent: the call is above its instance.
+        (
+            "rule len(X) => 0 requires X <=Int 0
+  rule len(X) => 1 +Int len(X +Int 1) requires X >Int 0",
+            claim,
+        ),
+    ] {
         let (verdicts, output) = claim_verdicts_with(
-            &source("len", recursive, claim),
+            &source("len", equations, claim),
             "LEN",
             "LEN-SPEC",
             &["--strict-readings"],
@@ -16520,7 +16550,7 @@ endmodule
         assert_undecided(&verdicts, "defined", &output);
         assert!(
             output.contains("open(rule-blocks-with-undefined-result)"),
-            "{claim}: {output}"
+            "{equations} {claim}: {output}"
         );
     }
     // The cover proves `sign` defined, with the claim and without it alike: the claim adds
@@ -16614,6 +16644,85 @@ endmodule
             "{recursive} {claim}: {output}"
         );
     }
+}
+
+/// `#Ceil(size(_)) => #Top` for a `size` recursive over a tree sort of free constructors is a
+/// claim (kk:t217-simp-ens) its equations prove: one equation per constructor (`leaf()`,
+/// `node(L, R)`), covering the sort by its written no-junk sentence, and each recursive call at
+/// a proper subterm the case binds under `node`. The induction is on the least depth of a finite
+/// constructor term denoting the element, which needs every element to be one
+/// (kk:t710-ctor-terms-finite's `generated`), so the site that applies the claim asks it: a
+/// default-mode proof of `go(T) => done(size(T))` is proven and records
+/// `constructor-terms-finite=generated`, and a strict one stops there,
+/// `open(constructor-terms-finite)`. The cause contrast is the shrinking call: a `size` whose
+/// recursion swaps the subtrees under `node` (`size(node(L, R)) => size(node(R, L))`) has its
+/// claim withheld, so neither run reads `generated`, and both stop at
+/// `rule-blocks-with-undefined-result`.
+#[test]
+fn kprove_proves_a_tree_size_by_its_validated_ceil_claim_reading_finite_constructor_terms() {
+    let source = |recursive: &str| {
+        format!(
+            r#"
+module TREE
+  imports INT
+  imports BOOL
+  configuration <k> $PGM:Pgm </k>
+  syntax Tree ::= leaf() | node(Tree, Tree)
+  syntax Pgm ::= go(Tree) | done(Int)
+  syntax Int ::= size(Tree) [function]
+  rule size(leaf()) => 1
+  {recursive}
+  rule <k> go(T) => done(size(T)) </k>
+  rule #Ceil(size(_:Tree)) => #Top [simplification]
+endmodule
+module TREE-SPEC
+  imports TREE
+  claim [defined]: <k> go(T) => done(size(T)) </k> <generatedCounter> _C => ?_D </generatedCounter> [all-path]
+endmodule
+"#
+        )
+    };
+    let generated = "constructor-terms-finite=generated".to_owned();
+    let shrinking = "rule size(node(L, R)) => size(L) +Int size(R)";
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source(shrinking), "TREE", "TREE-SPEC", &[]);
+    assert_eq!(
+        claim_verdict(&verdicts, "defined", &output),
+        "proven",
+        "{output}"
+    );
+    assert!(readings.contains(&generated), "{readings:?}");
+    let (verdicts, output) = claim_verdicts_with(
+        &source(shrinking),
+        "TREE",
+        "TREE-SPEC",
+        &["--strict-readings"],
+    );
+    assert_undecided(&verdicts, "defined", &output);
+    assert!(
+        output.contains("open(constructor-terms-finite)"),
+        "{output}"
+    );
+    let swapping = "rule size(node(L, R)) => size(node(R, L))";
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source(swapping), "TREE", "TREE-SPEC", &[]);
+    assert_undecided(&verdicts, "defined", &output);
+    assert!(!readings.contains(&generated), "{readings:?}");
+    assert!(
+        output.contains("rule-blocks-with-undefined-result"),
+        "{output}"
+    );
+    let (verdicts, output) = claim_verdicts_with(
+        &source(swapping),
+        "TREE",
+        "TREE-SPEC",
+        &["--strict-readings"],
+    );
+    assert_undecided(&verdicts, "defined", &output);
+    assert!(
+        output.contains("open(rule-blocks-with-undefined-result)"),
+        "{output}"
+    );
 }
 
 const PARTIAL_HALF: &str = r#"
