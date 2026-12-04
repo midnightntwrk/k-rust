@@ -1167,6 +1167,68 @@ fn a_unit_constructor_whose_unit_fits_no_argument_rests_on_the_default() {
     assert_open_reading_constructors_unless_equated(&definition, &paired);
 }
 
+/// The text of [`a_unit_constructor_whose_operand_reaches_an_argument_by_injection`]: `up : U,
+/// U -> S` with unit `a : S` and the subsort `S < U`, and `flat : V, V -> S` with unit `a`, `V`
+/// unrelated to `S`, with constructors `uBox : Int -> U` and `vBox : Int -> V`.
+fn unit_through_injection_definition() -> BackendDefinition {
+    set_definition_with(
+        r"sort SortU{} []
+          sort SortV{} []
+          axiom{R} \exists{R}(Value:SortU{}, \equals{SortU{}, R}(Value:SortU{}, inj{SortS{}, SortU{}}(From:SortS{}))) [subsort{SortS{}, SortU{}}()]
+          symbol uBox{}(SortInt{}) : SortU{} [constructor{}()]
+          symbol vBox{}(SortInt{}) : SortV{} [constructor{}()]
+          symbol up{}(SortU{}, SortU{}) : SortS{} [constructor{}(), unit{}(a{}())]
+          symbol flat{}(SortV{}, SortV{}) : SortS{} [constructor{}(), unit{}(a{}())]",
+    )
+}
+
+/// `up(uBox(n), uBox(0))` for `n`.
+fn up_of(value: &str) -> String {
+    format!(r#"up{{}}(uBox{{}}(\dv{{SortInt{{}}}}("{value}")), uBox{{}}(\dv{{SortInt{{}}}}("0")))"#)
+}
+
+/// A `unit{}()` constructor whose argument sorts are above its result sort, `up : U, U -> S` with
+/// unit `a : S` and `S < U`: the operand and the unit each reach an argument by injection, so
+/// `up(inj{S, U}(K:S), inj{S, U}(a())) = K:S` and its left counterpart are well sorted though not
+/// of kk:t100-ctor-unit [ruling.kore] (2)'s form `c : S, S -> S`. That is (2)(ii), open under
+/// KK-UNIT-SHAPE (KCore's second read, 2026-12-05): a law may head `up`, and the default states
+/// nothing of its no confusion. The contrast is `flat : V, V -> S` with unit `a`, `V` unrelated
+/// to `S`, c5152's shape: no argument sort is or is above `S`, no form of the law is well sorted,
+/// so (2)(i), the attribute states nothing and the default decides `flat(vBox(1), vBox(0))`
+/// against `flat(vBox(2), vBox(0))`, recording `constructors-unless-equated`. `up`'s set stays
+/// open in a default-mode scope, recording the reading, as at the other (ii) shapes; a strict
+/// one stops at kk:t396's point at both. (Main at 6473de425b decided `up`'s set as `flat`'s, a
+/// wrong value: its unit mark asked for an argument sort at or below the result's only.)
+#[test]
+fn a_unit_constructor_whose_operand_reaches_an_argument_by_injection() {
+    let definition = unit_through_injection_definition();
+    assert_open_reading_constructors_unless_equated(
+        &definition,
+        &set_of(&[&up_of("1"), &up_of("2")]),
+    );
+    let flat = |value: &str| {
+        format!(
+            r#"flat{{}}(vBox{{}}(\dv{{SortInt{{}}}}("{value}")), vBox{{}}(\dv{{SortInt{{}}}}("0")))"#
+        )
+    };
+    let subject = set_of(&[&flat("1"), &flat("2")]);
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(decided.is_none_or(|decided| decided == defined(&definition, &subject)));
+    assert_eq!(readings, []);
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
+}
+
 /// A free constructor's application against an injection, `box(1)` against `inj{Key, S}(k)`
 /// under a subsort `Key < S`, outside kk:t401-inj-ctor-distinct's convention (no written
 /// sentence): kk:t401 and kk:t399 are settled (ruling a8), so the pair reads nothing of kk:t396,

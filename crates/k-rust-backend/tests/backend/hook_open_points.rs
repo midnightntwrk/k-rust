@@ -5185,6 +5185,44 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         ],
         Pick::Value(float("Infinity")),
     );
+    // The infinity rows of kk:t846 (maxFloat, minFloat at one format), kk:t847 (roundFloat at
+    // positive fields) and kk:t848 (logFloat at Infinity of binary64), each stated under t144's
+    // `ends`, read as t844's infinite-operand is: the row's value, both rows recorded, a strict
+    // run stopping at the premise first. Moved: `partialMax(Infinity, 1.0)` and
+    // `partialLog(Infinity)` were withheld as silences, and `partialRound(-Infinity, 24, 8)`
+    // gave `-Infinityf` reading nothing, a strict run not stopping (cause: FLOATROWS-6).
+    for (application, row, value) in [
+        (
+            format!("partialMax{{}}({}, {})", float("Infinity"), float("1.0")),
+            ("float-max-min-infinite-operand", "order-extends"),
+            float("Infinity"),
+        ),
+        (
+            format!(
+                "partialRound{{}}({}, {}, {})",
+                float("-Infinity"),
+                int(24),
+                int(8)
+            ),
+            ("float-round-infinite-operand", "infinity-kept"),
+            // The canonical text of binary32's negative infinity, which the hook writes.
+            float("-Infinityp24x8"),
+        ),
+        (
+            format!("partialLog{{}}({})", float("Infinity")),
+            ("float-log-infinity", "infinity-limit"),
+            float("Infinity"),
+        ),
+    ] {
+        assert_reads_with_beside(
+            &declarations,
+            "doneF",
+            &application,
+            OpenPoint::FLOAT_INFINITY_TOKEN_ORDER,
+            vec![("float-infinity-token-order", "ends"), row],
+            Pick::Value(value),
+        );
+    }
     // The nan-operand rows of kk:t846 (maxFloat, minFloat at one format), kk:t847 (roundFloat at
     // positive fields) and kk:t848 (logFloat at a NaN of binary64), each decided
     // `nan-propagates`, read as t844's is: the application kept, a NaN, defined, at either

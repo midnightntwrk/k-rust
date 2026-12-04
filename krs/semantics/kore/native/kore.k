@@ -3808,6 +3808,7 @@ module KORE-NATIVE
   rule ovlPosOf(_) => ListItem(ovlAnyPos) [owise]
   rule ovlPosSorts(_, .List) => .List
   rule ovlPosSorts(Sy, ListItem(ovlAppPos(F:KoreSymbolId, Ss:KoreSorts)) L) => ovlAppSort(Sy:Map [ F ] orDefault F, Ss) ovlPosSorts(Sy, L)
+  rule ovlPosSorts(Sy, ListItem(linvPrem(Ps:List)) L) => linvPremOf(ovlPosSorts(Sy, Ps)) ovlPosSorts(Sy, L)   // LINVPREM, at ovlLinvSides
   rule ovlPosSorts(Sy, ListItem(X) L) => ListItem(X) ovlPosSorts(Sy, L) [owise]
   rule ovlAppSort(sym(Vs:KoreSortVars, _:KoreSorts, R:KoreSort, _), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
   rule ovlAppSort(ali(Vs:KoreSortVars, _:KoreSorts, R:KoreSort), Ss:KoreSorts) => ovlInstSort(instOf(Vs, Ss, .Map), R)
@@ -4020,8 +4021,45 @@ module KORE-NATIVE
   syntax Facts ::= ovlLinvRecord(List, List, Facts)       [function, total, symbol(ovlLinvRecord)]   // to read, the stated sentences, the facts
                  | linvPut(Facts, List, Bool)             [function, total, symbol(linvPut)]
   rule ovlLinvCounts(Fu, S:KoreSort) => ovlVarLinv(S) in Fu andBool notBool (ovlLinvGood(S) in Fu andBool notBool ovlLinvBad(S) in Fu)
-  rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => ovlVarSides(Pr) linvSide(E)
+  rule [t407-overload-equal-clean-left-inverse-side]: ovlLinvSides(\implies { _:KoreSort } ( Pr:KorePattern , E:KorePattern )) => linvPremSides(Pr) linvSide(E)
     requires linvShape(E)
+  // LINVPREM: a left inverse's premise counts with its sentence. TOPSIDEFIX-3 counts every position of
+  // an \in's side at its sort, so the premise X0 \in kseq(inj{Exp,KItem}(K), dotk) of c5090's projection
+  // counted K at Exp and inj's application at KItem, both in g's result cone, and the family read not
+  // clean though the sentence is read good (native/controls/c5090-ovlfix8-projection-left-inverse-clean,
+  // KK-OVL-UNCOVERED where its default end is the start's finals). By meaning the premise asserts nothing
+  // alone: \implies(Pr, E) holds at a valuation where Pr is empty or E holds, so what the sentence states
+  // is the equation at the valuations the premise admits. Where it is read good (linvOk) that is a partial
+  // function: at each element of the image the one K the image determines (injective path), nowhere else.
+  // Every model of the other sentences extends to one of it: they apply f only in its one-value sentence
+  // and domain sentences no narrower than the image (linvOthers; f no member, not overload-named), and
+  // f's interpretation set to the inverse on the image, anything those sentences allow elsewhere, keeps
+  // them, as it keeps every other symbol's interpretation and so every member's term. So the sentence,
+  // premise included, narrows no model and equates no member's term with another, and none of its
+  // positions is counted. Where it is read bad (or kore.k never reads it), every premise position counts,
+  // the strict side. The recording: each premise position at a sort S without a sort variable is tagged
+  // linvAt(S), as the right side's K is (ovlPosSorts reads an application's sort first, linvPremOf), so
+  // ovlLinvRecord records ovlLinvGood(S) or ovlLinvBad(S) for it with the sentence, and ovlLinvCounts
+  // counts S unless some sentence there is good and none bad. No exemption crosses to another sentence:
+  // only a left-inverse-shaped sentence tags ovlVarLinv(S), every such sentence that factsOf collects is
+  // one ovlLinvRecord reads (both leave claims and ovlStatesNoEq's forms out, and both read linvShape of
+  // the equation under one \implies), and it records at every sort it tags, a bad one ovlLinvBad(S),
+  // which outweighs every good record at S; any other sentence's position at S is ovlVarAt(S), which no
+  // record reads. A position at a sort variable, or one whose sort is not read, stays ovlVarAny (rule
+  // [t407-overload-equal-clean-sort-variable]), counted at every member as before. A new ovlLinvBad(S)
+  // comes only from a bad sentence's premise position at S, which counted at S before LINVPREM, so no
+  // family reads less clean than before.
+  // Alternative (MUTATIONS.toml linvprem-premise-counted): rule
+  // [t407-overload-equal-clean-left-inverse-premise] ovlVarSides(Pr), the premise's positions counted
+  // whatever the sentence is read, as before LINVPREM.
+  syntax KItem ::= linvPrem(List) [symbol(linvPrem)]   // a left inverse's premise positions, their application sorts not yet read
+  syntax List ::= linvPremSides(KorePattern)          [function, total, symbol(linvPremSides)]
+                | linvPremOf(List)                    [function, total, symbol(linvPremOf)]
+  rule [t407-overload-equal-clean-left-inverse-premise]: linvPremSides(Pr:KorePattern) => ListItem(linvPrem(ovlVarSides(Pr)))
+  rule linvPremOf(.List) => .List
+  rule linvPremOf(ListItem(S:KoreSort) L) => ListItem(linvAt(S)) linvPremOf(L)
+    requires sortVarsOf(S) ==K .Set
+  rule linvPremOf(ListItem(X) L) => ListItem(X) linvPremOf(L) [owise]
   rule ovlLinvSides(E:KorePattern) => linvSide(E) requires linvShape(E)
   rule ovlLinvSides(P:KorePattern) => ovlVarSides(P) [owise]
   rule linvShape(\equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, _:KorePatterns) , B:KorePattern )) => linvIsVar(andTop(B))
@@ -4038,12 +4076,53 @@ module KORE-NATIVE
   rule linvEqOf(E:KorePattern) => E [owise]
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
   rule ovlLinvRecord(.List, _, Fa) => Fa
-  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvPut(Fa, ovlVarsOf(P), linvOk(Fa, St, P)))
+  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvRead(Fa, P, linvOk(Fa, St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
   rule ovlLinvRecord(ListItem(_) Ls, St, Fa) => ovlLinvRecord(Ls, St, Fa) [owise]
+  // LINVLEFT: a sentence read as no left inverse is an equation like any other, so all its sides
+  // count, the left side's positions among them. linvSide records of an equation f(A1, .., An) = K
+  // the side linvAt(S) at K's sort S and the nested \equals and \in below the left side
+  // (ovlVarSidesAll), not the left side's own positions: the arguments Ai and every position in them.
+  // That is right only where the sentence is a left inverse: two of its instances at one argument
+  // then agree on K, so it relates no two elements the arguments range over, and its one claim is the
+  // value at K's sort, the exemption ovlLinvCounts reads. Where it is none, nothing holds the
+  // arguments apart: f(X0:Exp) = K:T with K free (not determined by X0) states at every valuation that
+  // f(x) is every element k of T, so T is one element; with a constructor c2 from Exp into T whose one
+  // way is written (any written sentence carrying T back to Exp) Exp is one element, and the members'
+  // terms in Exp are one with every injected term, which overload-equal denies
+  // (native/controls/c5230-linvleft-function-free-value-and-top-nomodel, f(X0:Exp) = \and(K:T,
+  // \top{T}()), and c5231, the bare K:T; main at 7b1de56910 read the sentence bad, counted only
+  // linvAt(T) at T, which no member's cone holds, read the family clean and answered the start's
+  // finals there, a wrong value). As at TOPSIDEFIX-3 the test is syntactic: a position at a sort a
+  // member's result cone holds counts, whether or not a written sentence carries the equality there
+  // (a reach that follows such sentences is not read yet: native/controls/c5232, whose positions are
+  // all at T, is the ticket KK-OVL-REACH-ONE-WAY's wrong value). So a sentence read bad records, beside its ovlLinvBad(S), every side
+  // ovlVarSides(\equals ..) records of any other equation (ovlVarSides(P), the premise's and both
+  // operands', each position at its sort, ovlPosSorts as ovlEqRecord resolves them): the left side's
+  // positions count unless THIS sentence is read good. A sentence read good keeps them exempt, as
+  // before: kompile's projections project:S(X0:SortK{}) = \and(K:S, \top) under X0 \in kseq(inj(K),
+  // dotk) are left inverses, and X0's position at SortK is no claim about the members' terms beyond
+  // the inverse's. The record is per sentence, made once the facts are complete (ctxWith); the one
+  // other caller of factsOf (t833StepBy) reads no item of Fu. A clean test asked of facts before
+  // ovlLinvRecord (none is known; the recorders inside factsOf were not traced for one) would count
+  // linvAt(S) but not the left side's positions. Counting more only turns a value into a ticket.
+  // Alternative (MUTATIONS.toml linvleft-bad-left-positions-unread): rule
+  // [t407-overload-equal-clean-left-inverse-bad-sides] linvPut alone, the left side's positions
+  // unread at a bad sentence, as before LINVLEFT.
+  // Both readings hand linvPut the tagged positions through ovlPosSorts (LINVPREM: a premise position
+  // linvPrem(..) is resolved to linvAt(S) at its application sort there), so a bad sentence records
+  // ovlLinvBad at its premise's sorts too, and its premise positions are among ovlVarSides(P) as well.
+  syntax Facts ::= linvRead(Facts, KorePattern, Bool) [function, total, symbol(linvRead)]   // the facts, the sentence, whether it is read as a left inverse
+                 | linvSidesPut(Facts, List)          [function, total, symbol(linvSidesPut)]
+  rule linvRead(facts(Fu, Di, In, At, Sy), P:KorePattern, true) => linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), true)
+  rule [t407-overload-equal-clean-left-inverse-bad-sides]: linvRead(facts(Fu, Di, In, At, Sy), P:KorePattern, false) => linvSidesPut(linvPut(facts(Fu, Di, In, At, Sy), ovlPosSorts(Sy, ovlVarsOf(P)), false), ovlVarSides(P))
+  rule linvRead(Fa, _, _) => Fa [owise]
+  rule linvSidesPut(facts(Fu, Di, In, At, Sy), L) => facts(Fu |Set ovlVarTag(ovlPosSorts(Sy, L)), Di, In, At, Sy)
+  rule linvSidesPut(Fa, _) => Fa [owise]
   rule linvPut(Fa, .List, _) => Fa
-  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
-  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
+  // |Set, not concatenation: since LINVPREM one sentence records a sort as often as it has positions there
+  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu |Set SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
+  rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu |Set SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
   rule linvPut(Fa, ListItem(_) L, B) => linvPut(Fa, L, B) [owise]
   rule linvOk(Fa, St, P:KorePattern) => linvOkEq(linvAug(Fa, St), St, P, linvPremL(P), linvEqOf(P))
   // The closed subsort relation the injection test reads (subBelow, linvInjSym). ovlLinvRecord runs in
@@ -4060,9 +4139,16 @@ module KORE-NATIVE
   rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
   rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
   rule linvAug(Fa, _) => Fa [owise]
+  // LINVLEFT: f carrying constructor{}() is no left inverse. The argument above builds a model in
+  // which f is the inverse defined on the image, its values the elements K the image is made of. A
+  // constructor's terms are what the constructor conventions read (kk:t401-inj-ctor-distinct's
+  // separation from the other constructors and injections of its sort, the no-junk counting of its
+  // generators), so that inverse, whose values are other constructors' terms, need not satisfy them:
+  // the sentence may then state an equality the clean test must count. Read bad: the strict side.
   rule linvOkEq(facts(Fu, Di, In, At, Sy), St, P:KorePattern, PrL,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Args:KorePatterns) , B:KorePattern ))
     => notBool overloadNamed(F) in Fu
+       andBool notBool symHas(At, F, #token("constructor", "KoreId"))
        andBool linvDet(facts(Fu, Di, In, At, Sy), linvIms(Args, PrL), andTop(B))
        andBool linvOthers(St, St, F, P, linvImg(Args, PrL), andTop(B), SetItem(F))
     requires linvIsVar(andTop(B))

@@ -730,14 +730,18 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
     {
         return Spec::unspecified();
     }
-    // `minFloat` and `maxFloat` at an infinity, at one format or two: no catalogue entry states
-    // min or max there (kk:t523-float-max-min (5), kk:t814-float-max-min-zero (7),
-    // kk:t821-float-max-min-formats (7)), so the evaluator gives the declaration reading, as at
-    // a NaN (a8's ruling C, 2026-12-02).
+    // `minFloat` and `maxFloat` at an infinity and two formats: no catalogue entry states min or
+    // max there (kk:t523-float-max-min (5), kk:t821-float-max-min-formats (7)), so the evaluator
+    // withholds, as at a NaN (a8's ruling C, 2026-12-02). At one format it is
+    // kk:t846-float-max-min-special-operands's infinite-operand, whose default `order-extends`
+    // gives the operand higher (lower) in the order the ends extend: `extremum` below, whose
+    // comparison ranks the infinities at the ends. Moved: unspecified at one format too (cause:
+    // FLOATROWS-6, t846's decided row).
     let infinite_operand = arguments.iter().any(
         |argument| matches!(argument, Float(format, bits) if matches!(classify(*format, *bits), Exact::Infinite(_))),
     );
-    if infinite_operand && matches!(hook, "FLOAT.max" | "FLOAT.min") {
+    let two_formats = matches!(arguments, [Float(left, _), Float(right, _)] if left != right);
+    if infinite_operand && two_formats && matches!(hook, "FLOAT.max" | "FLOAT.min") {
         return Spec::unspecified();
     }
     // `absFloat` and `--Float` of a NaN (kk:t143-float-special-operands, points abs-nan and
@@ -807,8 +811,9 @@ fn float_model(hook: &str, arguments: &[Val]) -> Spec {
         let (format, left, right) = common();
         Spec::value(Bool(compare(format, left, right).is_some_and(holds)))
     };
-    // `minFloat` and `maxFloat` of two finite operands (a NaN or an infinity returned above).
-    // One format: the format's two zeros give a zero whose sign the text does not state, which
+    // `minFloat` and `maxFloat` of two operands, no NaN (returned above), an infinity only at one
+    // format (t846's `order-extends`, ranked at the ends by `compare`). One format: the format's
+    // two zeros give a zero whose sign the text does not state, which
     // the hook leaves unevaluated (kk:t814-float-max-min-zero (4)); otherwise the operand of
     // smaller (larger) value. Two formats (kk:t821-float-max-min-formats): two values that
     // differ give the operand of smaller (larger) value in its own format (3); one value (4)

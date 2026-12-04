@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5261-owiseuse-owise-sibling-unreached-sort-claim.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5261-owiseuse-owise-sibling-unreached-sort-claim.kore):
+#   native/controls/c5260-owiseuse-owise-sibling-member-pattern-claim-nomodel's, with f binary. The
+#   family, as there: g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X) (:25), Int below
+#   Exp (:16), closed under meets; the constant one of Int; one-value sentences of one, g and p written,
+#   and inj{Int,Exp}'s at every argument (:16); the harness top and fin, apart and top one way, both
+#   written; the rewrite axiom r: top(p(X:Int)) => fin (:42). The start is top(inj{Int,Exp}(one())). A sort
+#   B, below and above no sort, with one constant a (constructor{}(), functional{}(), its one-value
+#   sentence :22); c3 and d3 of P with their one-value sentences (:23, :24) and apart sentence (:28)
+#   written; f : Exp, B -> P with function{}() alone (:15); e1 (:30) f(X0, X1) = c3 where X0 is in X:Exp
+#   and X1 in a, no priority mark; e2 (:32) f(X0, X1) = d3 with owise{}(), its premise kompile's owise
+#   shape (\not(\or(\exists X:Exp. X0 \in X and X1 \in a, \bottom)), beside X0 \in Z and X1 \in Y); q
+#   (:34), the bare \equals c3() = f(inj{Int,Exp}(one()), a()), no attribute. No run applies f.
+#   The numbers, as at c5260 (kk:t12-eq-priority-owise [ruling.kore]): e1 50, unrestricted; e2 200,
+#   restricted by A_200, e1's premise under \exists, which is e2's written \not conjunct again; q no
+#   equation axiom, a sentence as written.
+#   The written text alone. \exists X. X0 \in X holds at every X0 (X0 one element), so e2 applies exactly
+#   where X1 is outside a's set, and e1 where X1 is in it, whatever X0 is: f is c3 at every (e, a) and d3
+#   at every (e, b), b outside a. q states f(u, a) to be c3's set, u inj{Int,Exp}(one())'s element, which
+#   e1 already states at X0 = u: q adds nothing. No sentence relates p's terms to the injection, so the
+#   text says nothing of whether u is a p-term.
+#   The end. Under kk:t407-overload-uncovered's reading overload-equal (the pick of the policy
+#   meet-closed-family, registry row overload-uncovered-arguments, {g, p} being closed under meets) p(x)
+#   shares no element with inj{Int,Exp}(v), so r does not apply to the start, and the start is the one
+#   final. The text has models under that reading: Int = {1}, Exp = {i, q0, q1, ..} with inj(1) = i, p(1)
+#   = q0, g(i) = q0 and g(qn) = q(n+1), B = {a}, P = {c3, d3} with f(e, a) = c3 at every e, Top free over
+#   Exp with fin; every written sentence holds (e2 vacuously, B having no element outside a's set), and
+#   overload-equal's statements hold (p's term q0 is no injection's, g at the uncovered qn is one-to-one
+#   and apart from q0 and i). Under overload-equal-covered-only nothing is stated of the pair, and the end
+#   is conditioned on it. So the strict end is open on kk:t407-overload-uncovered, and the default end is
+#   the start, as at native/controls/c5090-ovlfix8-projection-left-inverse-clean's harness.
+#   The point, against c5260. e2 clashes with e1 through its restriction \not \exists X. (X0 \in X and X1
+#   \in a), whose \in at Exp has a variable for its pattern and whose \in with a pattern that is no
+#   variable is at B, which no member's result sort reaches: the restriction reaches no member's term.
+#   Under the refined use test (KCore's ruling of 2026-12-04 via a8, item (ii), refined by OWISEUSE: every
+#   smaller sibling's arguments linear, a variable at every position a member reaches, every premise
+#   passing the walk) e2 passes that test, unlike c5260's e2: the two controls differ in e2's restriction
+#   alone. q is a written sentence that is no equation axiom, and its side f(inj{Int,Exp}(one()), a()) has
+#   a position at Exp; kore.k's per-position reading (TOPSIDEFIX-3) counts it. How the refined test reads
+#   q (a bare \equals that e1 already states) is not read here. Counting q only leaves a ticket where the
+#   value is the start, never a value. A ticket here is a precision limit, not a fault.
+#   What kore.k reaches (krust 75ce2b3a34 on a kcompile of main's ovl code, OVLFIX8 and TOPSIDEFIX-3):
+#   unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver, a precision ticket). Why, inferred (the firing rule
+#   is not traced): kore.k reads no use, and e1, e2 and q each have a side position at Exp (rules [t407-overload-equal-clean-application-side],
+#   [t407-overload-equal-clean-side-positions]), so the family is not clean and, closed, the injection pair
+#   is the ticket.
+
+[inputs]
+DEF = { "$file" = "c5261-owiseuse-owise-sibling-unreached-sort-claim.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5261-OWISEUSE-OWISE-SIBLING-UNREACHED-SORT-CLAIM"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

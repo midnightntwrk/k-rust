@@ -535,9 +535,10 @@ pub enum UndecidedForm {
     /// arguments, and the patterns its memberships `\in(Xi, Pi)` put an argument in) apply a
     /// symbol `g` that is no free generator, beside another equation axiom of `f` of the same
     /// number (kk:t12-eq-priority-owise [ruling.kore]'s key; or a number not read)
-    /// ([`equated_argument_sentences`], lanes OVLAP and OVLAP-2). `g` is no free generator where
-    /// it is in the tie class (it heads the left side of an equation, or a convention law
-    /// or an overload names it; [`tie_class`]) or is declared `function{}()`.
+    /// ([`equated_argument_sentences`], lanes OVLAP, OVLAP-2 and OVLAP-3). `g` is no free
+    /// generator where it is in the tie class (a tied generator, equated on either side with a
+    /// term not headed by a function, or a symbol heading the left side of an equation, or one a
+    /// convention law or an overload names; [`tie_class`]) or is declared `function{}()`.
     ///
     /// A tie makes an application of `g` one set with another term: `a() = b()` makes
     /// `\in(X, a())` hold exactly where `\in(X, b())` does. A function's application denotes its
@@ -5416,27 +5417,27 @@ fn no_junk_coverage_sentences(
 }
 
 /// The tie class of the theory of `modules`: the symbols whose applications an equation or a
-/// convention law may make one set with a term of another spelling, the complement (among the
-/// declared `constructor{}()` and not `function{}()` symbols) of the free generators. A symbol
-/// is tied where:
-/// - it heads the left side of an equation of the theory not marked `simplification{}()`, no
-///   erratum, whatever the other side (the equation gives its terms another term's element), in
-///   the forms: an `\equals` at the top, under an `\implies` premise whatever the premise, as the
-///   first operand of an `\and` (an ensures beside it), through a top-level `\forall` prefix; a
-///   side read up to its `\top` conjuncts (`\and(x, \top)`);
-/// - its declaration carries a convention law's attribute (`assoc`, `comm`, `idem`, `unit`) or
-///   `overload`/`symbol-overload`, or such an attribute of any sentence names it (a unit law's
-///   unit, an overload's members): the law equates its terms with others.
+/// convention law may make one set with a term of another spelling, so that no pattern applying
+/// them is decided by its spelling alone. It is the tied generators ([`tied_generators`],
+/// k-rust-a8's rule of 2026-12-05, the one notion shared with the no-junk bound's free generators
+/// and KRS's LAWGUARD tie items, kore.k section 3, `tiedBy`), together with two clauses kept from
+/// OVLAP-2 that only add symbols, so the class is never smaller than either:
+/// - a symbol heading the LEFT side of an equation of the theory not marked
+///   `simplification{}()`, no erratum, in the forms [`equation_sides`] reads, whatever the other
+///   side: the equation gives its terms the other side's element. This keeps tied a generator
+///   whose left-side equation has a function's term on the right (`c(X) = h(X)`, which
+///   [`tied_generators`] leaves free: `h`'s own equations may make `c(t)` another generator's
+///   element, and then both `f(c(Y)) = ..` and `f(b()) = ..` apply there), and a symbol that is
+///   no generator (an `anywhere{}()` head such as `seq` with `a ; S = S`);
+/// - a symbol whose declaration carries a convention law's attribute (`assoc`, `comm`, `idem`,
+///   `unit`) or `overload`/`symbol-overload`, or that such an attribute of any sentence names (a
+///   unit law's unit, an overload's members), generator or not.
 ///
-/// This is meant to be one notion with NJONE-4's `free_generators` (branch krust-njone2, commit
-/// 386e3f1607), the complement of the tie items KRS's LAWGUARD reads (kore.k section 3,
-/// `tiedBy`), and is written here because that helper is not on this branch: when both land, the
-/// second to land keeps one helper for both. It differs from that set in one clause, pending
-/// k-rust-a8 (OVLAP-2): a symbol heading only the RIGHT side of an equation is not tied here.
-/// With that clause every kompiled text refuses: the prelude's `append(kseq(K, KS), T) =
-/// kseq(K, append(KS, T))` ties `kseq`, which `append`'s own equation applies in its argument
-/// beside `append(dotk(), T) = T`, an overlap the written no-confusion of `kseq` and `dotk`
-/// already rules out.
+/// [`tied_generators`] adds what OVLAP-2's class lacked: a generator heading the RIGHT side of an
+/// equation whose other side is headed by another generator, a variable, a connective or a
+/// domain value (`c() = d()` ties `d`; `K = c(K, e())` ties `c`). A function-headed other side
+/// leaves the generator free, so the prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))`
+/// does not tie `kseq`.
 fn tie_class<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
@@ -5449,43 +5450,7 @@ fn tie_class<'m>(
         "overload",
         "symbol-overload",
     ];
-    fn sides(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
-        match pattern {
-            Pattern::Equals { left, right, .. } => Some((left, right)),
-            Pattern::Implies { right, .. } => match right.as_ref() {
-                Pattern::Implies { .. } | Pattern::Forall { .. } => None,
-                body => sides(body),
-            },
-            Pattern::Forall { body, .. } => sides(body),
-            Pattern::And { arguments, .. } => match arguments.first() {
-                Some(first @ Pattern::Equals { .. }) => sides(first),
-                _ => None,
-            },
-            _ => None,
-        }
-    }
-    fn without_top(side: &Pattern) -> &Pattern {
-        match side {
-            Pattern::And { arguments, .. } => {
-                let mut rest = arguments
-                    .iter()
-                    .filter(|operand| !matches!(operand, Pattern::Top { .. }));
-                match (rest.next(), rest.next()) {
-                    (Some(one), None) => without_top(one),
-                    _ => side,
-                }
-            }
-            _ => side,
-        }
-    }
-    fn head(side: &Pattern) -> Option<&str> {
-        match without_top(side) {
-            Pattern::Application { symbol, .. }
-            | Pattern::AssociativeApplication { symbol, .. } => Some(symbol.name.as_str()),
-            _ => None,
-        }
-    }
-    let mut tied: BTreeSet<&str> = BTreeSet::new();
+    let mut tied = tied_generators(errata_declarations, modules);
     for module in modules {
         for sentence in &module.sentences {
             let attributes = match sentence {
@@ -5496,8 +5461,8 @@ fn tie_class<'m>(
                 } => {
                     if !has_attribute(attributes, "simplification")
                         && errata::matching_in(errata_declarations, sentence).is_none()
-                        && let Some((left, _)) = sides(pattern)
-                        && let Some(head) = head(left)
+                        && let Some((left, _)) = equation_sides(pattern)
+                        && let Some(head) = side_head(left)
                     {
                         tied.insert(head);
                     }
@@ -5525,6 +5490,188 @@ fn tie_class<'m>(
         }
     }
     tied
+}
+
+/// The generators of the theory of `modules`: the symbols declared `constructor{}()`, the sort
+/// injections (`sortInjection{}()`, generators by kk:t401-inj-ctor-distinct), and the symbols a
+/// written no-junk sentence lists (no erratum's ruling leaving it out), function generators
+/// among them.
+pub(crate) fn generators<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeSet<&'m str> {
+    let declared = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if has_attribute(attributes, "constructor")
+                || has_attribute(attributes, "sortInjection") =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        });
+    let listed = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if has_attribute(attributes, "constructor")
+                && errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                no_junk_heads(pattern)
+            }
+            _ => None,
+        })
+        .flat_map(|(_, heads)| heads.into_iter().map(|head| head.name.as_str()));
+    declared.chain(listed).collect()
+}
+
+/// The tied generators of the theory of `modules` (k-rust-a8's rule, NJONE-5 (2), 2026-12-05;
+/// shared by the no-junk bound's free generators and the overload lanes' tie classes): the
+/// generators ([`generators`]) that some sentence may make one element with another term. A
+/// generator is tied iff:
+/// - a sentence of the theory not marked `simplification{}()` (a claim, no sentence of the
+///   theory: kk:t217-simp-ens), in the forms [`equation_sides`] reads at the sentence's own
+///   equation position (`\equals` at the top, kompile's `\implies(P, \equals(..))`, an ensures
+///   beside it, a `\forall` prefix), equates a term it heads, on EITHER side, with a term whose
+///   head is another generator, a variable, a connective or a domain value: `\equals(K, c(K,
+///   e()))` ties c. Only an other side headed by a function (a symbol declared `function{}()`
+///   that is no generator) leaves it free: `append(kseq(..), T) = kseq(..)` gives append's
+///   value and makes no two generator terms one;
+/// - a convention law names it: its declaration carries `assoc`, `comm`, `idem`, `unit`,
+///   `overload` or `symbol-overload`, or such an attribute of any sentence names it (a unit
+///   law's unit, an overload's members): the law equates its terms with others.
+///
+/// Written here for OVLAP-3 as on branch krust-njone2 (commits ca3a578a2b, 13a9ec2b25), which is
+/// not on this branch: the branch landing second keeps one helper.
+pub(crate) fn tied_generators<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeSet<&'m str> {
+    let generators = generators(errata_declarations, modules);
+    let functions: BTreeSet<&str> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if has_attribute(attributes, "function")
+                && !generators.contains(symbol.name.as_str()) =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    // The generator `side` heads, unless `other` is a function's term.
+    let tying = |side: &'m Pattern, other: &Pattern| {
+        let head = side_head(side).filter(|head| generators.contains(head))?;
+        match side_head(other) {
+            Some(other) if functions.contains(other) => None,
+            _ => Some(head),
+        }
+    };
+    const LAWS: [&str; 6] = [
+        "assoc",
+        "comm",
+        "idem",
+        "unit",
+        "overload",
+        "symbol-overload",
+    ];
+    let mut tied: BTreeSet<&str> = BTreeSet::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let attributes = match sentence {
+                Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } => {
+                    if !has_attribute(attributes, "simplification")
+                        && errata::matching_in(errata_declarations, sentence).is_none()
+                        && let Some((left, right)) = equation_sides(pattern)
+                    {
+                        tied.extend(tying(left, right));
+                        tied.extend(tying(right, left));
+                    }
+                    attributes
+                }
+                Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } => {
+                    if LAWS.iter().any(|law| has_attribute(attributes, law)) {
+                        tied.insert(symbol.name.as_str());
+                    }
+                    attributes
+                }
+                _ => continue,
+            };
+            for law in LAWS {
+                if let Some(named) = attribute(attributes, law) {
+                    tied.extend(
+                        applied_symbols(named)
+                            .into_iter()
+                            .filter(|name| *name != law),
+                    );
+                }
+            }
+        }
+    }
+    tied.retain(|name| generators.contains(name));
+    tied
+}
+
+/// The two sides of an equation axiom, in the forms KRS's `tiedBy` reads: an `\equals` at the
+/// top, under an `\implies` premise whatever the premise, as the first operand of an `\and` (an
+/// ensures beside it), and through a top-level `\forall` prefix.
+fn equation_sides(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
+    match pattern {
+        Pattern::Equals { left, right, .. } => Some((left, right)),
+        Pattern::Implies { right, .. } => match right.as_ref() {
+            Pattern::Implies { .. } | Pattern::Forall { .. } => None,
+            body => equation_sides(body),
+        },
+        Pattern::Forall { body, .. } => equation_sides(body),
+        Pattern::And { arguments, .. } => match arguments.first() {
+            Some(first @ Pattern::Equals { .. }) => equation_sides(first),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A side of an equation with its `\top` conjuncts set aside (`\and(x, \top)`, as kompile writes
+/// a right side): the one operand left.
+fn without_top(side: &Pattern) -> &Pattern {
+    match side {
+        Pattern::And { arguments, .. } => {
+            let mut rest = arguments
+                .iter()
+                .filter(|operand| !matches!(operand, Pattern::Top { .. }));
+            match (rest.next(), rest.next()) {
+                (Some(one), None) => without_top(one),
+                _ => side,
+            }
+        }
+        _ => side,
+    }
+}
+
+/// The head of an equation's side, read up to its `\top` conjuncts ([`without_top`]).
+fn side_head(side: &Pattern) -> Option<&str> {
+    match without_top(side) {
+        Pattern::Application { symbol, .. } | Pattern::AssociativeApplication { symbol, .. } => {
+            Some(symbol.name.as_str())
+        }
+        _ => None,
+    }
 }
 
 /// The head `t` of the right side of `symbol`'s one equation axiom, where that axiom applies at
@@ -6584,4 +6731,91 @@ fn branch_outside_result<'s>(
                 )
             })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use k_rust_kore::kore::parser::parse_definition;
+
+    /// The tied generators ([`tied_generators`]) and the tie class ([`tie_class`]) of the module
+    /// `M` of `text`, whose sort `S` has the constructors `c`, `d`, `e` and `kseq(S, S)`, the
+    /// constant constructor `dotk`, and the functions `h()` and `append(S, S)`; `sentences` are
+    /// added to it.
+    fn ties(sentences: &str) -> (Vec<String>, Vec<String>) {
+        let text = format!(
+            r#"[]
+module M
+  sort SortS{{}} []
+  symbol Lblc{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblcc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblkseq{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbldotk{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortS{{}} [function{{}}(), functional{{}}()]
+  symbol Lblappend{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [function{{}}(), functional{{}}()]
+{sentences}
+endmodule []
+"#
+        );
+        let definition = parse_definition(&text).unwrap();
+        let modules = closure(&definition, "M");
+        let errata_declarations = errata::Declarations::indexed(&definition);
+        let names = |set: BTreeSet<&str>| set.into_iter().map(str::to_owned).collect();
+        (
+            names(tied_generators(&errata_declarations, &modules)),
+            names(tie_class(&errata_declarations, &modules)),
+        )
+    }
+
+    /// k-rust-a8's tie rule of 2026-12-05 (OVLAP-3): a generator is tied by an equation on either
+    /// side whose other side is headed by another generator, a variable, a connective or a domain
+    /// value; a function-headed other side leaves it free.
+    #[test]
+    fn a_generator_is_tied_on_either_side_unless_a_function_heads_the_other() {
+        // Both constructors: the right side's d is tied as well as the left side's c.
+        let (generators, class) = ties(
+            r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblc{}(), \and{SortS{}} (Lbld{}(), \top{SortS{}} ()))) []"#,
+        );
+        assert_eq!(generators, ["Lblc", "Lbld"]);
+        assert_eq!(class, ["Lblc", "Lbld"]);
+        // c5184's written unit law, the variable on the left: cc, on the right only, is tied.
+        let (generators, class) =
+            ties(r#"  axiom{R} \equals{SortS{}, R} (K:SortS{}, Lblcc{}(K:SortS{}, Lble{}())) []"#);
+        assert_eq!(generators, ["Lblcc"]);
+        assert_eq!(class, ["Lblcc"]);
+        // A domain value on either side.
+        let (generators, _) = ties(
+            r#"  axiom{R} \equals{SortS{}, R} (Lblc{}(), \dv{SortS{}}("x")) []
+  axiom{R} \equals{SortS{}, R} (\dv{SortS{}}("y"), Lbld{}()) []"#,
+        );
+        assert_eq!(generators, ["Lblc", "Lbld"]);
+        // A connective on the other side.
+        let (generators, _) = ties(
+            r#"  axiom{R} \equals{SortS{}, R} (\or{SortS{}} (Lblc{}(), Lbld{}()), Lble{}()) []"#,
+        );
+        assert_eq!(generators, ["Lble"]);
+        // The prelude's append: kseq heads only right sides opposite append, a function, and
+        // dotk only appears in append's argument, so neither is tied; append, heading the left
+        // sides, is in the tie class.
+        let (generators, class) = ties(
+            r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbldotk{}()), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarT:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblappend{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (VarT:SortS{}, \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lblkseq{}(VarK:SortS{}, VarKS:SortS{})), \and{R} (\in{SortS{}, R} (X1:SortS{}, VarT:SortS{}), \top{R} ()))), \equals{SortS{}, R} (Lblappend{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (Lblkseq{}(VarK:SortS{}, Lblappend{}(VarKS:SortS{}, VarT:SortS{})), \top{SortS{}} ()))) []"#,
+        );
+        assert!(generators.is_empty(), "{generators:?}");
+        assert_eq!(class, ["Lblappend"]);
+    }
+
+    /// The tie class keeps OVLAP-2's left-side clause beside [`tied_generators`]: a constructor
+    /// heading the left side of an equation is tied even where a function heads the other side
+    /// (`c() = h()`, which [`tied_generators`] leaves free).
+    #[test]
+    fn the_tie_class_keeps_a_left_side_constructor_opposite_a_function() {
+        let (generators, class) = ties(
+            r#"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortS{}, R} (Lblc{}(), \and{SortS{}} (Lblh{}(), \top{SortS{}} ()))) []"#,
+        );
+        assert!(generators.is_empty(), "{generators:?}");
+        assert_eq!(class, ["Lblc"]);
+    }
 }
