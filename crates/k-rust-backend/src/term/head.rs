@@ -1681,9 +1681,21 @@ impl ConstructorGround {
     }
 
     /// The ground of the injectivity of the free constructor `symbol`.
+    ///
+    /// A member of an overload family (`SymbolAttributes::overload_family`) without a written
+    /// sentence of its injectivity is [`Self::Unstated`]: no reading of kk:t396 states a
+    /// member's no confusion, with itself included
+    /// (krs/semantics/kore/texts/t396-ctor-attribute-alone/entry.toml, the reason "No reading
+    /// states the no confusion of a member of an overload family", k-rust-a8 2026-12-04), and
+    /// kk:t407-overload-uncovered states nothing of one production against itself. Where the
+    /// member carries `injective{}()` in the scope of kk:t493-injective-attribute-alone and heads
+    /// no equation, that row's default `injectivity-unless-equated` states its injectivity; no
+    /// ground names that route yet, so it is withheld there too, which holds in every reading.
     pub(crate) fn of_decomposition(symbol: &super::Symbol) -> Self {
         if symbol.attributes.stated_facts().one_way() {
             Self::WrittenAxiom
+        } else if symbol.attributes.overload_family.is_some() {
+            Self::Unstated
         } else if Self::default_states_nothing(symbol) {
             Self::DefaultStatesNothing
         } else if k_sequence_constructor(symbol) || free_constructor(symbol) {

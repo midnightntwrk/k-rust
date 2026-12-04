@@ -4419,3 +4419,153 @@ fn an_overload_member_clash_rests_on_the_overload_row() {
     );
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
 }
+
+/// A member of an overload family is injective only where a sentence states it, never by
+/// kk:t396-ctor-attribute-alone, which states no member's no confusion, with itself included
+/// (its reason "No reading states the no confusion of a member of an overload family",
+/// k-rust-a8 2026-12-04); kk:t407-overload-uncovered states nothing of one production against
+/// itself. Over `tests/fixtures/overload-members-no-one-way.kore`, where no sentence states the
+/// injectivity of `g`, `p` or `s`, the decomposition of a member is
+/// `ConstructorGround::Unstated`: a refutation below it refutes nothing and asks nothing, and a
+/// problem solved past it is withheld, in both modes. Measured before the change: `p` and `s`
+/// were `ReadingFree` and `g` `DefaultStatesNothing`, and the unifier and the matcher refuted
+/// `p(X, a)` against `p(one, b)` in both modes with nothing recorded, a wrong value (nothing
+/// keeps `p(one, a)` and `p(one, b)` apart).
+///
+/// `s` carries `injective{}()` and heads no equation, where kk:t493-injective-attribute-alone's
+/// default `injectivity-unless-equated` states its injectivity; that route is not named yet, so
+/// `s` is withheld too, which holds in every reading. The contrast is `k`, a constructor outside
+/// every family no sentence equates (`ReadingFree`), refuted and solved asking nothing; and `p`
+/// over `tests/fixtures/overload-lift-arguments.kore`, whose written form F3 makes it
+/// `WrittenAxiom`.
+#[test]
+fn an_overload_member_decomposes_only_by_a_written_sentence() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    use crate::substitution::Substitution;
+    use crate::term::head::ConstructorGround;
+    use crate::unification::{UnificationResult, unify_term_pairs};
+    let load = |text: &str| {
+        let syntax = parse_definition(text).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+    };
+    let definition = load(include_str!(
+        "../../tests/fixtures/overload-members-no-one-way.kore"
+    ));
+    let written = load(include_str!(
+        "../../tests/fixtures/overload-lift-arguments.kore"
+    ));
+    let mut mismatches = Vec::new();
+    for (definition, source, expected) in [
+        (
+            &definition,
+            "g{}(c{}(), a{}())",
+            ConstructorGround::Unstated,
+        ),
+        (
+            &definition,
+            "p{}(one{}(), a{}())",
+            ConstructorGround::Unstated,
+        ),
+        (
+            &definition,
+            "s{}(key{}(), a{}())",
+            ConstructorGround::Unstated,
+        ),
+        (
+            &definition,
+            "k{}(c{}(), a{}())",
+            ConstructorGround::ReadingFree,
+        ),
+        (
+            &written,
+            "p{}(one{}(), c{}(), a{}())",
+            ConstructorGround::WrittenAxiom,
+        ),
+    ] {
+        let term = internal_term(definition, source);
+        let TermKind::Application { symbol, .. } = term.kind() else {
+            panic!("{source} is an application");
+        };
+        let got = ConstructorGround::of_decomposition(symbol);
+        if got != expected {
+            mismatches.push(format!("ground {source}: {got:?}"));
+        }
+    }
+    for (left, right, unified, matched) in [
+        (
+            "p{}(X:SortInt{}, a{}())",
+            "p{}(one{}(), b{}())",
+            "withheld",
+            Some("undecided UnstatedApartness"),
+        ),
+        (
+            "p{}(X:SortInt{}, a{}())",
+            "p{}(one{}(), a{}())",
+            "withheld",
+            None,
+        ),
+        (
+            "s{}(X:SortKey{}, a{}())",
+            "s{}(key{}(), b{}())",
+            "withheld",
+            Some("undecided UnstatedApartness"),
+        ),
+        (
+            "k{}(X:SortExp{}, a{}())",
+            "k{}(c{}(), b{}())",
+            "bottom",
+            Some("failed"),
+        ),
+        (
+            "k{}(X:SortExp{}, a{}())",
+            "k{}(c{}(), a{}())",
+            "solved",
+            None,
+        ),
+    ] {
+        let pair = (
+            internal_term(&definition, left),
+            internal_term(&definition, right),
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let result = unify_term_pairs(&definition, Substitution::default(), [pair.clone()]);
+            let recorded = (scope.readings(), scope.opened());
+            drop(scope);
+            let got = match &result {
+                UnificationResult::Bottom(_) => "bottom",
+                UnificationResult::Unsupported { substitution, .. } if substitution.is_empty() => {
+                    "withheld"
+                }
+                UnificationResult::Unified(unification)
+                    if !unification.substitution.is_empty()
+                        && unification.constraints.is_empty() =>
+                {
+                    "solved"
+                }
+                _ => "other",
+            };
+            if got != unified || recorded != (Vec::new(), None) {
+                mismatches.push(format!("unify {left} {right} {mode:?}: {got} {recorded:?}"));
+            }
+            let Some(matched) = matched else {
+                continue;
+            };
+            let scope = ReadingScope::enter(mode);
+            let result =
+                match_terms_in_definition(MatchMode::Rewrite, &definition, &pair.0, &pair.1);
+            let recorded = (scope.readings(), scope.opened());
+            drop(scope);
+            let got = match &result {
+                MatchResult::Failed(_) => "failed".to_owned(),
+                MatchResult::Undecided(reason) => format!("undecided {reason:?}"),
+                MatchResult::Success(_) => "success".to_owned(),
+                MatchResult::Indeterminate { .. } => "indeterminate".to_owned(),
+            };
+            if got != matched || recorded != (Vec::new(), None) {
+                mismatches.push(format!("match {left} {right} {mode:?}: {got} {recorded:?}"));
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
