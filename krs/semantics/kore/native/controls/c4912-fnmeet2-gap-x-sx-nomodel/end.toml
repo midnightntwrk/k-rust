@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c4912-fnmeet2-gap-x-sx-nomodel (README.md,
+# "Controls"; FNMEET2, k-rust-a8's ruling of 2026-12-04): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4912-FNMEET2-GAP-X-SX-NOMODEL"
+argument = '''
+The text (a bare :N is a line of c4912-fnmeet2-gap-x-sx-nomodel.kore): one sort S; constants z, s and
+d, the unary symbol succ and the unary function symbol f (:5-9), no other attribute. One-value
+sentences of z, s and d (:10-12); z and every succ-term written apart, \not(\and(z, succ(X0))) (:13);
+s and d written apart (:14). f's two equation axioms, neither with a priority or owise mark, so of one
+number (50): e1, f(X0) = X where X0 is in X (:15); e2, f(X0) = succ(X) where X0 is in X (:16). One
+rewrite axiom r, s => d (:18). The start is s. No run applies f: d is named by no rule's left side.
+The numbers. Both have 50 (kk:t12-eq-priority-owise [ruling.kore]); an equation is restricted only by
+its siblings of smaller numbers, and neither has one, so both enter as written, at every argument.
+At z. By :10 z denotes exactly one element u. Every written axiom holds at every valuation
+(introduction-to-matching-logic.tex:767-768), so at X0 = X = u both premises hold, and e1 states that
+f(u) is u's set, e2 that f(u) is succ(u)'s set. So in a model succ(u) is the set {u}, and u is in
+both z's set and succ(u)'s. :13 at X0 = u states that z's set and succ(u)'s share no element. No
+interpretation satisfies :10, :13, e1 and e2 together, so the text has no model whatever its start
+(kk:t836-written-facts-no-denotation: two equation axioms of one number whose values meet at a tuple
+where the written sentences keep them apart). The derivation uses only those written sentences. The
+end: no model, nomodel(kk:t836-written-facts-no-denotation).
+kore.k. FNMEET's read (b) does not take the pair: X and succ(X) are not ground constructor terms. Since
+FNMEET2 the pair is read by fmGap: the left sides f(X) (with \in substituted) meet as patterns, no
+premise conjunct bounds X, and the right sides X and succ(X) are two patterns, so the pair is
+undecided, and the whole-text check answers its ticket KK-WHOLETEXT-FN-MEET-UNDECIDED (rule
+[fnmeet-gap-undecided]; rule a8-wholetext-ticket turns the value end into the ticket), recorded by
+native/FLOW.toml's expectation waiver. Before FNMEET2 the class was not read and the run's value d
+stood against the no model.
+What this control kills. fnmeet2-gap-undecided-silent (MUTATIONS.toml): an undecided pair gives
+nothing, so the run answers the value d, a different end from this no model.
+'''
+
+[[end]]
+nomodel = ["kk:t836-written-facts-no-denotation"]

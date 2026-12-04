@@ -7757,6 +7757,14 @@ mod set_overlap_readings {
   axiom{} \rewrites{SortC{}}(
     \and{SortC{}}(mkI{}(X:SortInt{}, Y:SortInt{}), \top{SortC{}}()),
     builtI{}(isetConcat{}(isetItem{}(X:SortInt{}), isetItem{}(Y:SortInt{})))) [label{}("mk-i")]
+  symbol sameI{}(SortISet{}, SortISet{}) : SortC{} [constructor{}()]
+  symbol sameK{}(SortSet{}, SortSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(sameI{}(S:SortISet{}, S:SortISet{}), \top{SortC{}}()),
+    done{}()) [label{}("same-i")]
+  axiom{} \rewrites{SortC{}}(
+    \and{SortC{}}(sameK{}(S:SortSet{}, S:SortSet{}), \top{SortC{}}()),
+    done{}()) [label{}("same-k")]
 "#;
 
     fn definition() -> BackendDefinition {
@@ -7885,6 +7893,54 @@ mod set_overlap_readings {
             int(1),
             int(1)
         );
+        let start = printed(&definition, &library);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                run(&definition, &library, mode),
+                [(start.clone(), vec![], vec![], None)],
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// `same-i`'s nonlinear pattern `sameI(S, S)` against `sameI({1}, {2})` binds `S` to two
+    /// written sets of `isetItem`, whose element symbol no sentence gives one value. Refuting the
+    /// match decomposes nothing: it claims that the two bindings denote different values
+    /// (`TermAttributes::constructor_claimed`), which holds under `hook-carries` of
+    /// hook-at-declared-sort and may fail under another reading, where both may denote one
+    /// element the interpretation chooses (kk:t207-hook-result-sort; a8 Q50, Q54). So the
+    /// refutation is a step that depends on the point: a default-mode run takes and records the
+    /// reading and the rule does not apply; a strict run stops at the step, naming the point and
+    /// the rule (before the claim was asked, it refuted the match silently and the run ended at
+    /// the start). The contrast, the same rule at the library's Set (`same-k`), is refuted in
+    /// every mode, taking no reading of the point (kk:t35-set-concat-overlap).
+    #[test]
+    fn a_nonlinear_pattern_refuted_by_two_cell_sets_values_is_the_point() {
+        let definition = definition();
+        let initial = format!(
+            "sameI{{}}(isetItem{{}}({}), isetItem{{}}({}))",
+            int(1),
+            int(2)
+        );
+        let start = printed(&definition, &initial);
+        let strict = run(&definition, &initial, ReadingMode::Strict);
+        assert_eq!(strict.len(), 1, "{strict:?}");
+        assert_eq!(strict[0].0, start);
+        assert_eq!(strict[0].1, Vec::<String>::new());
+        assert_eq!(strict[0].2, Vec::<(&str, &str)>::new());
+        assert_eq!(strict[0].3, Some(("same-i".to_owned(), POINT.into())));
+        assert_eq!(
+            run(&definition, &initial, ReadingMode::Default),
+            [(start, vec![], vec![CARRIES], None)]
+        );
+
+        let item = |value| {
+            format!(
+                "setItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({}))",
+                int(value)
+            )
+        };
+        let library = format!("sameK{{}}({}, {})", item(1), item(2));
         let start = printed(&definition, &library);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(

@@ -367,7 +367,9 @@ pub(crate) fn check_concreteness(
         let Some(term) = substitution.get(&variable) else {
             return Some(variable);
         };
-        let concrete = term.attributes().constructor_like;
+        // `concrete` and `symbolic` condition an equation on how the bound term is written,
+        // not on the value it denotes: the shape.
+        let concrete = term.attributes().constructor_shape();
         let satisfied = match kind {
             ConstraintKind::Concrete => concrete,
             ConstraintKind::Symbolic => !concrete,
@@ -815,16 +817,17 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         // below); two other apart terms refute their equality only where one is defined
         // (`Term::structurally_distinct_after_normalization`): both are `\bottom` otherwise. Where
         // a side holds a set whose value rests on the reading `hook-carries`
-        // (`TermAttributes::constructor_like_claimed`), its being defined, and so the two
-        // different values, rest on that reading, asked once the texts separate.
+        // (`TermAttributes::constructor_claimed`), its being defined, and so the two
+        // different values, rest on that reading, asked once the texts separate: the shape
+        // guards before it decide nothing of the value.
         Predicate::Equals(left, right)
-            if (left.attributes().constructor_like
-                && right.attributes().constructor_like
+            if (left.attributes().constructor_shape()
+                && right.attributes().constructor_shape()
                 && !left.holds_reading_pair_value()
                 && !right.holds_reading_pair_value()
                 && left.constructor_like_terms_separate(right)
-                && left.attributes().constructor_like_claimed()
-                && right.attributes().constructor_like_claimed())
+                && left.attributes().constructor_claimed()
+                && right.attributes().constructor_claimed())
                 || left.structurally_distinct_after_normalization(right) =>
         {
             Truth::False
@@ -857,13 +860,13 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         // not `ceil_free`, and the definedness walk reads the point. Where it holds a set whose
         // value rests on the reading `hook-carries` of hook-at-declared-sort, its definedness
         // rests on that reading, asked as the definedness walk asks it
-        // (`TermAttributes::constructor_like_claimed`): a default run takes and records it;
+        // (`TermAttributes::constructor_claimed`): a default run takes and records it;
         // strict work and work that takes no reading leave the atom to the walk, which keeps
-        // the set's one opaque `\ceil`.
+        // the set's one opaque `\ceil`. The shape guard before it decides nothing of the value.
         Predicate::Ceil(term) | Predicate::Defined(term)
-            if term.attributes().constructor_like
+            if term.attributes().constructor_shape()
                 && (!term.holds_reading_pair_value() || term.attributes().ceil_free())
-                && term.attributes().constructor_like_claimed() =>
+                && term.attributes().constructor_claimed() =>
         {
             Truth::True
         }

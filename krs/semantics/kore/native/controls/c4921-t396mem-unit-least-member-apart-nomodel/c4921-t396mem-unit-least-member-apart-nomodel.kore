@@ -1,0 +1,29 @@
+[]
+module C4921-T396MEM-UNIT-LEAST-MEMBER-APART-NOMODEL
+  sort SortS{} []
+  sort SortE{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortE{} [constructor{}(), functional{}()]
+  // e is c's unit; c's injectivity is written below
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}(), unit{}(Lble{}())]
+  // the family of result sort S: Q at (E, E), L at (V, E), R at (E, V), and no production at (V, V)
+  symbol LblQ{}(SortE{}, SortE{}) : SortS{} [anywhere{}(), functional{}()]
+  symbol LblL{}(SortV{}, SortE{}) : SortS{} [constructor{}(), functional{}()]
+  symbol LblR{}(SortE{}, SortV{}) : SortS{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, inj{SortV{}, SortE{}} (From:SortV{}))) [subsort{SortV{}, SortE{}}()]
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}, K1:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblQ{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblL{}(K0:SortV{}, K1:SortE{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, LblR{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  // c's injectivity with both inner pairs exchanged (c106's form): not kk:t100-ctor-unit (4)(b)'s erratum, so it stays
+  axiom{}\implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []
+  // the overload axioms: L and R are each a more specific overload of Q
+  axiom{R} \equals{SortS{}, R} (LblQ{}(inj{SortV{}, SortE{}} (K0:SortV{}), K1:SortE{}), LblL{}(K0:SortV{}, K1:SortE{})) [symbol-overload{}(LblQ{}(), LblL{}())]
+  axiom{R} \equals{SortS{}, R} (LblQ{}(K0:SortE{}, inj{SortV{}, SortE{}} (K1:SortV{})), LblR{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblQ{}(), LblR{}())]
+endmodule []

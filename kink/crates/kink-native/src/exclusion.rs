@@ -1854,7 +1854,9 @@ impl DefinitionExclusions {
         if stack_stops > 0 {
             exclusions.push(Exclusion::StackStop);
         }
-        if self.contradiction_on_leaves(leaves) || !facts.contradicted_claims.is_empty() {
+        if self.contradiction_on_leaves(leaves)
+            || crate::execution::contradicts_a_claim(&facts.contradicted_claims)
+        {
             exclusions.push(Exclusion::ContradictedClaim);
         }
         if !facts.implementation_chosen_values.is_empty() {

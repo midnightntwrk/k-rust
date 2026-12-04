@@ -881,6 +881,15 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// instance is admitted only where the hook's `HOST_HOOK_DOMAINS` row states its domain exactly),
 /// `ground_defined` by HOOKLAW66, DEFERDEF-6..10 and SHORTCIRC (a discarded operand's ground map or
 /// set decided by its row). The probes answer as before.
+/// Then, over main 17961c358b: `ceil_theory_instance`, `apply_ceil_equation` and
+/// `value_production_ceil_equations` by CEILCLAIM-5/6 (a claim instance's admission and the walk's
+/// own kk:t397 ask are asked in the run's mode) and EXECGATE/EXECGATE-2 (hooked ceil claims applied
+/// only where a host-domain row decides them; the pad rows of kk:t181); `ground_defined` and
+/// `ceil_term_node` by DEFERDEF-11 (a cell Set or Map collection's element stated by its hook),
+/// CLAIMREADERS and CEILIMPLIED (a carried `\ceil` implies its application subterms'); and
+/// `repeat_reading_stated`, now `pub(crate)` (its anchor follows), read by DEFERDEF-11's deferred
+/// path. Every one asks a reading only where a ruling (kk:t181, t397, t405) says the definition does
+/// not decide; none answers `true` where it asked. The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1077,7 +1086,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             "length_bound",
         ),
         (
-            between(DEFINEDNESS, "\nfn repeat_reading_stated(", "\n}\n"),
+            between(
+                DEFINEDNESS,
+                "\npub(crate) fn repeat_reading_stated(",
+                "\n}\n",
+            ),
             "repeat_reading_stated",
         ),
         (
@@ -1155,7 +1168,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "6938e52760e6b71a0f4a031a251197e6ce85264f1bfba67f85d33da745d236f6"
+                "ee0b6fc64599960a87b5d0d15aba2ab82a8ce101f13f60caf4a51e59b56b01db"
             ),
             (
                 "only_top",
@@ -1175,15 +1188,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "070ad9eca5192383dd41c07603a4dcd2ab04e5a3353128995195ed6c72a5ba96"
+                "4d0009d43f07ddce73296c2d3866ab70adfc19e822106f6ef36c380f039d0d13"
             ),
             (
                 "apply_ceil_equation",
-                "3514abeecc7c36af430ecce53174f3663f41adc3293dd08d51410fe5245639cf"
+                "ce4e0f00edf4d2dae6566ee214ed19b6591b5da3e80658ad2f55a9c8e9483906"
             ),
             (
                 "value_production_ceil_equations",
-                "1af8f8398494ad582fc6fb24c2d899713595928239146acf55a17fad8776b10d"
+                "f1e932de5e1c9ae8f27c6e0b26a2784ca8322dbbdafea42a44da990bd951f804"
             ),
             (
                 "ceil_theory_condition",
@@ -1191,7 +1204,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "7f25a4afec01d2e13d12a80f945aff37d2c33900bd1bc337c9c3d26561b75a7b"
+                "71a028d0dd1b43d6d0dc2bd2815347d1e5997cc8c8eccbb673639fc97ce8e8f1"
             ),
             (
                 "irreducible_application_is_defined",
@@ -1279,7 +1292,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "repeat_reading_stated",
-                "439fdfc2061f4634c62dd088120cce89ea4d12468b8de8de8eb95cbb170bde08"
+                "d29d8853e4b5637956efa5548e8d263c0388bd8e8ba080031e06a975fb68c203"
             ),
             (
                 "exactly_one_value_stated",

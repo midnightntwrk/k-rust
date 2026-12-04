@@ -1546,6 +1546,33 @@ impl SymbolAttributes {
         self.stated.one_value_at(sort_arguments) || self.has_one_value(count)
     }
 
+    /// [`Self::has_one_value_at`] with [`OneValue::AtMost`] at a site whose answer no stays
+    /// sound in every reading: where the at most one value rests on a reading (kk:t400's
+    /// `one-value` at a constructor, kk:t397's `functional-axiom` at a symbol whose one value
+    /// rests on `functional{}()` alone), a default-mode scope takes it and records it, and
+    /// anywhere else (strict, work no run answers with) the answer is no without stopping
+    /// (`open_point::value_count_decides_symbolically`). Where the attributes or a written
+    /// sentence state it (a `function{}()` symbol by that attribute's convention,
+    /// kk:t244-eq-many-valued-no-functional), it holds and nothing is asked.
+    #[must_use]
+    pub(crate) fn has_at_most_one_value_at_symbolically(&self, sort_arguments: &[Sort]) -> bool {
+        let constructor = || ConstructorCountAsks::of_symbol(self).read_symbolically();
+        if self.t400_selected && self.one_value_rests_on_constructor_reading() {
+            return constructor();
+        }
+        if self.stated.one_value_at(sort_arguments) {
+            return true;
+        }
+        if self.one_value_rests_on_constructor_reading() {
+            return constructor();
+        }
+        self.at_most_one_value()
+            || (self.at_most_one_value_rests_on_functional_axiom()
+                && crate::open_point::value_count_decides_symbolically(
+                    crate::open_point::ValueCountReading::FunctionalAxiom,
+                ))
+    }
+
     /// An equation may replace an application by another term: a function, a macro or alias,
     /// or an `anywhere{}()` symbol, whose anywhere rules are equations of it. This is a shape of
     /// the definition, no fact of the symbol: a plain `anywhere{}()` symbol is computed though
@@ -2312,6 +2339,9 @@ pub struct TermAttributes {
     /// The term is a normal form built of normal forms, so two different constructor-like
     /// terms denote different values. Hereditary; an injection of a cell collection's instance
     /// (`SymbolAttributes::cell_collection_instance`) is never one, nor any term above it.
+    /// Readers choose [`TermAttributes::constructor_shape`] or
+    /// [`TermAttributes::constructor_claimed`]; the remaining direct reads of this field are
+    /// being moved onto one of them (claimreaders audit, a8 Q54).
     pub constructor_like: bool,
     pub concrete_after_normalization: bool,
     pub can_be_evaluated: bool,
@@ -2465,9 +2495,21 @@ impl TermAttributes {
 
     /// Whether the term holds a set whose value rests on the reading `hook-carries` of
     /// hook-at-declared-sort (`element_value_reading`), so that [`Self::value_claimed`] and
-    /// [`Self::constructor_like_claimed`] ask that reading.
+    /// [`Self::constructor_claimed`] ask that reading.
     pub(crate) fn rests_on_element_value_reading(&self) -> bool {
         self.element_value_reading
+    }
+
+    /// Whether the term is built as a constructor-like term is (the stored `constructor_like`
+    /// mark), read as a fact about its writing only: a normal form built of normal forms, with
+    /// no claim that it denotes one value. A reader takes this only where its answer is the same
+    /// whether or not each element application in the term is defined and has one value (a
+    /// guard that a claim read after it decides, a syntactic side condition, a root's being a
+    /// constructor of its own sort). A reader that concludes a definedness, a disequality, or
+    /// a decomposition by a constructor's injectivity or distinctness from the mark concludes
+    /// something of the value, and reads [`Self::constructor_claimed`].
+    pub fn constructor_shape(&self) -> bool {
+        self.constructor_like
     }
 
     /// Whether `constructor_like` holds as a claim about the value the term denotes: that it is
@@ -2476,8 +2518,10 @@ impl TermAttributes {
     /// set whose value rests on it (`element_value_reading`); there the reading is asked in the
     /// reader's scope as [`Self::value_claimed`] asks it: a default run takes and records it,
     /// strict work and work that takes no reading withhold the claim. A reader that concludes
-    /// a definedness or a disequality from the mark reads this.
-    pub fn constructor_like_claimed(&self) -> bool {
+    /// a definedness or a disequality from the mark reads this; one whose answer the withheld
+    /// claim leaves undecided carries that undecided answer, or a step that depends on it asks
+    /// the point (`definedness::element_value_at_step`), never a bare "no".
+    pub fn constructor_claimed(&self) -> bool {
         self.constructor_like
             && (!self.element_value_reading || crate::definedness::element_value_stated())
     }

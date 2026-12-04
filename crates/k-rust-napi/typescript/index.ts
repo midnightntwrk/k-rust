@@ -1236,6 +1236,8 @@ export interface ContradictedClaimFields {
   rewriteRuleOrigin?: RuleOrigin
   ground: boolean
   observedIn: ObservedIn
+  /** `ceil-equation` only: the equation is a `simplification` claim no site applies (no row decides it at its hooked head), a diagnostic of the text on which no step rests and which bears on no verdict. Absent otherwise. */
+  withheldClaim?: boolean
 }
 
 /**

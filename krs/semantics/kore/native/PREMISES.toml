@@ -280,6 +280,8 @@ t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
 t396-no-confusion-taken = ["defaults"]
 t396-stated-laws-only-taken = ["defaults"]
+t396-members-left-out-dropped = ["defaults"]
+t407-outside-meet-test-dropped = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -651,6 +653,10 @@ t451-values-refuses-when-one-value = ["defaults"]
 "whole836-owise-no-point-agrees" = ["equations"]
 # FNMEET: a function symbol's own sentences whose values meet read only where the run applies f.
 "fnmeet-check-dropped" = ["ml-meaning"]
+# FNMEET2: an undecided pair of the other right sides gives nothing; each apartness reader removed.
+"fnmeet2-gap-undecided-silent" = ["ml-meaning"]
+"fnmeet2-int-requires-unread" = ["hooks"]
+"fnmeet2-map-unit-unread" = ["collections"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1303,3 +1309,10 @@ multisort-h2-related = ["hooks"]
 t35-njdisj-rebound-concat = ["collections"]
 # C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
 c10reads-nojunk-onepoint-self = ["ml-meaning"]
+# NJINIT (kore.k, wtInitApp): any symbol at S taken as generated inside an initializer's value, so a no-junk sentence denies a model wrongly.
+njinit-value-any-at-s = ["ml-meaning"]
+# COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
+# c4900 reaches it).
+bytesowise-get-owise-dropped = ["ends"]
+# C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
+c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]

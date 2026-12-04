@@ -1,0 +1,20 @@
+[]
+module C4900-COVCTRL-BYTESOWISE-GET-ENUM-INDEX
+  sort SortS{} []
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // n, a constant of N; its id is the one kompile writes for BYTES' bigEndianBytes, here at N
+  symbol LblbigEndianBytes{}() : SortN{} []
+  hooked-symbol Lblemp{}() : SortB{} [function{}(), total{}(), hook{}("BYTES.empty"), functional{}()]
+  // get is BYTES.get, by its hook: function, not total, as K's text declares it; no one-value sentence of get
+  hooked-symbol Lblget{}(SortB{}, SortN{}) : SortN{} [function{}(), hook{}("BYTES.get")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortN{}, \equals{SortN{}, R} (Val:SortN{}, LblbigEndianBytes{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblemp{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of get at the empty Bytes and index n
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblget{}(Lblemp{}(), LblbigEndianBytes{}()))) []
+endmodule []

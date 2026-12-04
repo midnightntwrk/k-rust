@@ -383,8 +383,13 @@ pub const OWISE_TIE: &str = "kk:t210-eq-several-owise";
 /// so it answers [`tickets::CONTRADICTED_CEIL_LEMMA`], as `krun` does
 /// (`backend::execution::NoModelAnswer`). A `preserves-definedness` record answers nothing: the
 /// attribute is no axiom, its refutation leaves every axiom satisfiable, and the step that
-/// applied the rule gave the instance no successor, so the finals stand.
+/// applied the rule gave the instance no successor, so the finals stand. Nor does a
+/// ceil-equation record of a withheld claim (`withheldClaim`): no step applied it and it is no
+/// sentence, so the run rests on nothing it says (a8 ruling A, 2026-12-04).
 pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
+    if claim.withheld_claim {
+        return None;
+    }
     match (&claim.claim, claim.ground) {
         (ContradictedClaimKind::Total, true) => Some(Reason::NoModel(TOTAL_CONTRADICTED)),
         (ContradictedClaimKind::Total, false) => {
