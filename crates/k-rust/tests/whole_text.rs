@@ -2739,6 +2739,135 @@ fn equation_place(loaded: &BackendDefinition, id: &str) -> String {
     }
 }
 
+/// A text with one ceil sentence, `ceil-g`, at the unhooked function `g`: `\ceil(g(X)) = \top
+/// requires X =/=Int 0`, written as a claim (`simplification`). The start `go` steps to `b` by a
+/// rewrite axiom that no ceil sentence bears on.
+const CEIL_SENTENCE_TEXT: &str = r#"[]
+module CEILAXIOM
+  sort SortS{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblg{}(SortInt{}) : SortInt{} [function{}()]
+  hooked-symbol Lblne{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.ne"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}())) []
+  axiom{R} \implies{R} (\equals{SortBool{}, R} (Lblne{}(VarX:SortInt{}, \dv{SortInt{}}("0")), \dv{SortBool{}}("true")), \equals{R, R} (\ceil{SortInt{}, R} (Lblg{}(VarX:SortInt{})), \and{R} (\top{R}(), \top{R}()))) [UNIQUE'Unds'ID{}("ceil-g"), simplification{}()]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblb{}()) []
+endmodule []
+"#;
+
+/// [`CEIL_SENTENCE_TEXT`]'s inputs with its ceil sentence edited on the parsed text: `axiom`
+/// drops its `simplification` attribute, so that it is a sentence of the theory and no claim;
+/// `unconditional` replaces its `requires` by `\top`. Nothing else changes.
+fn ceil_sentence_inputs(axiom: bool, unconditional: bool) -> (String, String, String) {
+    let mut parsed = parse_definition(CEIL_SENTENCE_TEXT).unwrap();
+    let mut edited = 0;
+    for sentence in parsed
+        .modules
+        .iter_mut()
+        .flat_map(|module| module.sentences.iter_mut())
+    {
+        let Sentence::Axiom {
+            pattern,
+            attributes,
+            ..
+        } = sentence
+        else {
+            continue;
+        };
+        if attribute_string(attributes, "UNIQUE'Unds'ID") != Some("ceil-g") {
+            continue;
+        }
+        if axiom {
+            let before = attributes.0.len();
+            attributes.0.retain(|attribute| {
+                !matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "simplification")
+            });
+            assert_eq!(
+                attributes.0.len() + 1,
+                before,
+                "one simplification attribute"
+            );
+        }
+        if unconditional {
+            let Pattern::Implies { sort, left, .. } = pattern.as_mut() else {
+                panic!("ceil-g is an implication: {pattern:?}");
+            };
+            **left = Pattern::Top { sort: sort.clone() };
+        }
+        edited += 1;
+    }
+    assert_eq!(edited, 1, "the text holds ceil-g once");
+    (
+        Printer::compact().print_definition(&parsed),
+        "Lblgo{}()\n".to_owned(),
+        "CEILAXIOM".to_owned(),
+    )
+}
+
+/// The sentences of `form` found in `inputs`' text.
+fn found_of_form(inputs: &(String, String, String), form: UndecidedForm) -> Vec<String> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter(|found| found.form == form)
+        .map(|found| found.sentence)
+        .collect()
+}
+
+/// A conditional ceil axiom, `\ceil(g(X)) = \top requires X =/=Int 0` with no `simplification`,
+/// is a sentence of the theory that the claim check and the definedness walk do not read (they
+/// read only unconditional ceil equations), so the whole text answers its ticket, naming it, in
+/// both modes, and never nothing (k-rust-a8's ruling Q-M6 of 2026-12-04). The text is valid and
+/// loads. The cause: without the whole-text step the run gives its finals, and the two contrasts
+/// below differ only in the sentence.
+#[test]
+fn a_conditional_ceil_axiom_answers_its_ticket() {
+    let inputs = ceil_sentence_inputs(true, false);
+    refuses_inputs(
+        "conditional ceil axiom",
+        &inputs,
+        UndecidedForm::CeilAxiomConditional,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    assert_eq!(
+        found_of_form(&inputs, UndecidedForm::CeilAxiomConditional),
+        ["the ceil axiom ceil-g at Lblg, whose requires no check reads"],
+    );
+    assert!(UndecidedForm::CeilAxiomConditional.refuses());
+    assert_eq!(
+        UndecidedForm::CeilAxiomConditional.ticket(),
+        tickets::UNREAD_CEIL_AXIOM
+    );
+    assert!(tickets::ALL.contains(&tickets::UNREAD_CEIL_AXIOM));
+}
+
+/// The contrasts of [`a_conditional_ceil_axiom_answers_its_ticket`], each differing from it in
+/// one thing: the same sentence carrying `simplification` is a claim, which the definedness gate
+/// validates or withholds, so no sentence of the form is found; and the axiom without its
+/// `requires` is one the checks read. Neither text holds a refusing form, and the default run
+/// gives finals.
+#[test]
+fn a_ceil_claim_or_an_unconditional_ceil_axiom_gives_no_ceil_ticket() {
+    for (context, inputs) in [
+        ("conditional ceil claim", ceil_sentence_inputs(false, false)),
+        ("unconditional ceil axiom", ceil_sentence_inputs(true, true)),
+    ] {
+        let refused: Vec<UndecidedSentence> = found(&inputs.0, &inputs.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(refused.is_empty(), "{context}: {refused:?}");
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
 fn summary(answer: &DirectAnswer) -> String {
     match answer {
         DirectAnswer::Finals(finals) => format!("finals ({})", finals.len()),

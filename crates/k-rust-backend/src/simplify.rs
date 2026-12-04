@@ -1897,6 +1897,13 @@ fn simplify_conjunction_with_budget(
                 )?
             }
         };
+        // An integer atom the known predicates imply is `\top` where they hold.
+        let result = if conjunction.implied_by_integer_facts(definition, &result, known_predicates)
+        {
+            Predicate::True
+        } else {
+            result
+        };
         if conjunction.absorb(index, result) {
             return Ok(vec![Predicate::False]);
         }
@@ -1953,6 +1960,10 @@ struct Conjunction<'p> {
     /// `\ceil` conjunct: such a conjunct over one of them holds (`known_defined_subterms`). The
     /// known predicates are kept by the caller, so the definedness stays stated by them.
     known_defined: Option<FxHashSet<Term>>,
+    /// Whether some known predicate, nested `And`s flattened, is an integer comparison, found at
+    /// the first conjunct that is built of integer comparisons alone: only then can the known
+    /// predicates imply one ([`Conjunction::implied_by_integer_facts`]).
+    integer_facts: Option<bool>,
     simplified: Vec<Predicate>,
 }
 
@@ -2005,8 +2016,64 @@ impl<'p> Conjunction<'p> {
             conjunct_equalities,
             full_path_condition: None,
             known_defined: None,
+            integer_facts: None,
             simplified,
         })
+    }
+
+    /// Whether `result`, a conjunct's simplified value, is built of integer comparisons alone
+    /// and the known predicates imply it by the integer readers
+    /// ([`crate::confluence::conditions::implied_by_integers`]), so that it holds on every
+    /// instance this conjunction is simplified over and is `\top` here.
+    ///
+    /// The facts read are the known predicates of this conjunction alone, the facts in force
+    /// where it stands: the caller's facts and, for a conjunction nested in a conjunct of an
+    /// enclosing one (under a `\not`, an `\or`, an implication), that enclosing conjunction's
+    /// other conjuncts as they stand, which [`other_predicate`] passes as known; under a binder,
+    /// without the facts that mention its variable free ([`UnshadowedAssumptions`]). Never this
+    /// conjunction's own other conjuncts, which a round may replace in turn (in
+    /// `X <Int 5 ∧ X <=Int 4` each implies the other, and dropping both would lose the bound),
+    /// and never another branch's facts, which this simplification does not receive. Under the
+    /// facts an implied atom is true, so the conjunction with it replaced by `\top` is equivalent
+    /// to it wherever they hold, as a conjunct the facts hold syntactically is
+    /// ([`PredicateAssumptions::truth`]). The integer readers ask nothing
+    /// and record nothing: the integer hooks they read are total and exact on `Int`, and they
+    /// read a `\not` only of terms that denote one element asking nothing. So an atom whose
+    /// implication would rest on a reading (a hook's carry, an open point's region) is never
+    /// shown implied here and stays.
+    #[inline(never)]
+    fn implied_by_integer_facts(
+        &mut self,
+        definition: &BackendDefinition,
+        result: &Predicate,
+        known_predicates: &[Predicate],
+    ) -> bool {
+        if matches!(result, Predicate::True | Predicate::False)
+            || !crate::confluence::conditions::integer_atoms_only(definition, result)
+        {
+            return false;
+        }
+        let integer_facts = *self.integer_facts.get_or_insert_with(|| {
+            fn any_comparison(definition: &BackendDefinition, predicate: &Predicate) -> bool {
+                match predicate {
+                    Predicate::And(inner) => {
+                        inner.iter().any(|inner| any_comparison(definition, inner))
+                    }
+                    predicate => {
+                        crate::confluence::conditions::integer_atoms_only(definition, predicate)
+                    }
+                }
+            }
+            known_predicates
+                .iter()
+                .any(|predicate| any_comparison(definition, predicate))
+        });
+        integer_facts
+            && crate::confluence::conditions::implied_by_integers(
+                definition,
+                known_predicates,
+                result,
+            )
     }
 
     /// The path condition of the known equalities and those of every conjunct but `excluded`.
@@ -16054,15 +16121,16 @@ mod tests {
     /// it is apart reading nothing too. The contrast is the cause: where a key is apart from
     /// the other map's only by the no confusion of `cell`, a constructor carrying `unit{}()`,
     /// which the default `constructors-unless-equated` does not state (t396 (11), ruling a8),
-    /// the equation stays open in every scope, after the default records that reading; a
-    /// strict run stops there.
+    /// the equation stays open in every scope, recording nothing and stopping nowhere: an
+    /// undecided answer asks no reading (k-rust-a8's ruling Q-O4 of 2026-12-04,
+    /// `Term::constructor_like_terms_separate`). Before the ruling the default recorded that
+    /// reading and a strict run stopped there.
     ///
     /// The maps are the library's Map, their element at `(KItem, KItem)` (kk:t405-hook-attribute
     /// [ruling.kore] (2)), keys and values injected into `KItem`: K's text states their binding
     /// and concatenation (kk:t36-map-concat), so what is read is the keys' apartness alone.
     #[test]
     fn map_key_sets_are_apart_reading_nothing_only_where_their_keys_are() {
-        use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
         use crate::rewrite::Truth;
         let definition = BackendDefinition::internalize(
             &parse_definition(
@@ -16134,11 +16202,7 @@ mod tests {
                 &map(&[("pA{}()", "pA{}()"), ("cell{}(pB{}(), pB{}())", "pB{}()")]),
                 &map(&[("pA{}()", "pA{}()"), ("pB{}()", "pB{}()")])
             ),
-            (
-                Truth::Unknown,
-                true,
-                (Truth::Unknown, vec![CONSTRUCTORS_UNLESS_EQUATED])
-            )
+            (Truth::Unknown, false, (Truth::Unknown, Vec::new()))
         );
     }
 
@@ -16585,6 +16649,61 @@ mod tests {
             .recv_timeout(std::time::Duration::from_secs(10))
             .expect("the simplification ends within the 10 s guard");
         assert!(exhausted, "the budget ends it: {result}");
+    }
+
+    /// An implied integer atom: a conjunct built of integer comparisons alone that the known
+    /// predicates imply by the integer readers is `\top` where they hold, so the conjunction drops
+    /// it. Under `0 <= X < 128`, `X < 1114112` and `X < 55296 ∨ X >= 57344` are dropped; under
+    /// `0 <= X < 2000000`, the contrast, neither is implied and both stay. Only the known
+    /// predicates are read, never the other conjuncts: `X < 5 ∧ X <= 4` beside `0 <= X` keeps a
+    /// bound, though each conjunct implies the other.
+    #[test]
+    fn a_conjunct_the_facts_imply_by_integers_is_dropped() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]
+            endmodule []"#,
+        )
+        .expect("the text parses");
+        let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads");
+        let x = term(&definition, "X:SortInt{}");
+        let at_least = |bound: &str| crate::definedness::int_at_least(&definition, &x, bound);
+        let below = |bound: &str| crate::definedness::int_below(&definition, &x, bound);
+        let at_least = |bound: &str| at_least(bound).expect("`>=Int` is declared");
+        let below = |bound: &str| below(bound).expect("`<Int` is declared");
+        let within = |high: &str| vec![at_least("0"), below(high)];
+        let below_code_points = below("1114112");
+        let off_surrogates = Predicate::Or(vec![below("55296"), at_least("57344")].into());
+        let simplified = |predicates: &[Predicate], known: &[Predicate]| {
+            unstopped(simplify_predicates_with_solver(
+                &definition,
+                predicates,
+                known,
+                SimplificationOptions::default(),
+                &NoSolver,
+            ))
+            .expect("the conjunction simplifies")
+        };
+        let conjunction = [below_code_points.clone(), off_surrogates.clone()];
+        assert_eq!(simplified(&conjunction, &within("128")), Vec::new());
+        assert_eq!(
+            simplified(&conjunction, &within("2000000")),
+            conjunction.to_vec()
+        );
+        let at_most_four = Predicate::Term(term(
+            &definition,
+            r#"leInt{}(X:SortInt{}, \dv{SortInt{}}("4"))"#,
+        ));
+        let bounds = [below("5"), at_most_four];
+        assert_eq!(simplified(&bounds, &[at_least("0")]), bounds.to_vec());
     }
 }
 

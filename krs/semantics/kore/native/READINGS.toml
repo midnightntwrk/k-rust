@@ -84,7 +84,8 @@ point = "t396-ctor-attribute-alone"
 
 # WHOLEINJ-AE2 (k-rust-a8's ruling of 2026-12-04): kore.k computes these two decided defaults in
 # every run too (kore.k section 3b, OVLSLICE; t407 a policy whose pick at a meet-closed family is
-# overload-equal), and rule [wholeinj-ovl-rhs-noconf] (section 5, form E) rests on them, so each is
+# overload-equal), and rules [wholeinj-ovl-rhs-noconf] (section 5, form E) and [wholeinj-ovl-rhs-apart]
+# (form A, WHOLEINJ-A; t407's also at its partner test) rest on them, so each is
 # named by its hypothesis, which assumes what the strict run computes. The entries' other readings
 # have no row: kore.k does not compute them.
 

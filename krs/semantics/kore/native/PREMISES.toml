@@ -1340,3 +1340,11 @@ wholeinj-ae2-bare-dropped = ["ml-meaning"]
 ovlfix5-clean-heads-only = ["ml-meaning"]
 # OVLFIX5 (kore.k section 3b, rule [t407-overload-equal-uncovered-clean]): the uncovered verdict read as if the overload axioms were the only sentences reaching member terms.
 ovlfix5-uncovered-clean-unread = ["ml-meaning"]
+# WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
+wholeinj-a-partners-dropped = ["ml-meaning"]
+# WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
+wholeinj-a-p-alone-dropped = ["ml-meaning"]
+# WHOLEINJ-A2 (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever attribute laws P carries (unit's and idem's laws apply P unseen by <stated>).
+wholeinj-a2-p-laws-dropped = ["ml-meaning"]
+# WHOLEINJ-A2 (kore.k section 5, rule [wholeinj-ovl-rhs-apart-injective]): form A's Q carrying injective{}() left open, against t493's decided default injectivity-unless-equated, which states nothing at a symbol heading an overload axiom's left side.
+wholeinj-a2-injective-refused = ["defaults"]
