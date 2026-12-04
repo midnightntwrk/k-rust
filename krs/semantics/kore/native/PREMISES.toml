@@ -1391,5 +1391,7 @@ convprobe-unread-instances-consistent = ["conventions", "ml-meaning"]
 t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
 # C5101 (kore.k section 5b, rule [t400-nojunk-inj-apart-unvalued]): the same no-junk sentence beside a symbol c with no written one-value sentence, which kk:t400-ctor-functional [ruling.kore] (3)'s test selects, read as if c's term could be empty; against t401 [ruling.kore] (6)-(7)'s convention sentence, the no-junk sentence's matching-logic meaning, and t400's at-least-one value, which both its readings state ([ruling.kore] (4); no READINGS.toml row, DEFAULTS.toml's t400 row one-value not read), so every reading ends in no model.
 t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
+# ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
+acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
 t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]
