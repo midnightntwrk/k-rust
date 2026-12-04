@@ -4516,12 +4516,12 @@ fn argument_outside_domain(
 /// Where `KEQUAL.ite`, the hook of `symbol` declared at `argument_sorts` and `result_sort`, is
 /// silent at an instance of the symbol's sort parameters at the text's sorts, its value a branch
 /// outside the result sort ([`hook_silence`]'s second form).
-fn branch_outside_result(
+fn branch_outside_result<'s>(
     hook: &str,
-    symbol: &Symbol,
-    argument_sorts: &[Sort],
-    result_sort: &Sort,
-    sorts: &WrittenSorts<'_>,
+    symbol: &'s Symbol,
+    argument_sorts: &'s [Sort],
+    result_sort: &'s Sort,
+    sorts: &WrittenSorts<'s>,
 ) -> Option<String> {
     let [condition, then_branch, else_branch] = argument_sorts else {
         return None;
@@ -4551,9 +4551,11 @@ fn branch_outside_result(
             assignment.insert(*parameter, candidates[rest % candidates.len()]);
             rest /= candidates.len();
         }
-        let at = |sort: &Sort| match sort {
-            Sort::Variable(name) => assignment.get(name.as_str()).copied(),
-            Sort::Application { .. } => nullary_sort(sort),
+        let at = |sort: &'s Sort| -> Option<&'s str> {
+            match sort {
+                Sort::Variable(name) => assignment.get(name.as_str()).copied(),
+                Sort::Application { .. } => nullary_sort(sort),
+            }
         };
         let (condition, then_sort, else_sort, result) = (
             at(condition)?,
