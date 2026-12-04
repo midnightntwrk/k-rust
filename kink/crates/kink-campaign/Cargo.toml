@@ -24,7 +24,7 @@ kink-pattern.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-# The source scan of tests/identity.rs (packet CACHE-ID-fix-1): syn parses every kink member's
+# The source scan of tests/all/identity.rs (packet CACHE-ID-fix-1): syn parses every kink member's
 # sources, toml reads the workspace's members and k-rust's version.
 syn = { workspace = true, features = ["full", "parsing", "visit"] }
 toml.workspace = true

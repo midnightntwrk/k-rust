@@ -31,8 +31,9 @@
 #   worst stretch of kink's end-to-end tests, which run whole kink-flow commands with threads of
 #   their own (1.8 to 3.4; kink-tier-time-budgets, 2026-11-27: 24 light tests of 8-55 s alone ran
 #   31-142 s in a judged gate run).
-# - the protected replay rows of kink-campaign's `replay` test, named here: 30 s / 2, less a
-#   tenth, is 13.5 s. 2 is their measured stretch (SI-04: 9-12 s alone, 15-22 s in the tier run).
+# - the protected replay rows of kink-campaign's `replay` module (test binary `all`), named
+#   here: 30 s / 2, less a tenth, is 13.5 s. 2 is their measured stretch (SI-04: 9-12 s
+#   alone, 15-22 s in the tier run).
 #   The rows are counter_reproduces_in_first_kill, counter_reproduces_from_files,
 #   counter_reproduces_in_full, counter_tampers_with_a_verdict_diverge and
 #   counter_tampers_with_another_operator_version_are_refused (8.1-11.2 s alone, 2026-11-27).
@@ -82,11 +83,11 @@ instructions_g = 76
 instructions_total_g = 20000
 protected_instructions_g = 128
 protected = [
-  "kink-campaign::replay counter_reproduces_in_first_kill",
-  "kink-campaign::replay counter_reproduces_from_files",
-  "kink-campaign::replay counter_reproduces_in_full",
-  "kink-campaign::replay counter_tampers_with_a_verdict_diverge",
-  "kink-campaign::replay counter_tampers_with_another_operator_version_are_refused",
+  "kink-campaign::all replay::counter_reproduces_in_first_kill",
+  "kink-campaign::all replay::counter_reproduces_from_files",
+  "kink-campaign::all replay::counter_reproduces_in_full",
+  "kink-campaign::all replay::counter_tampers_with_a_verdict_diverge",
+  "kink-campaign::all replay::counter_tampers_with_another_operator_version_are_refused",
 ]
 
 [tier.kink]
@@ -146,6 +147,7 @@ paths = [
   "crates/k-rust-backend/tests/fixtures/**",
 ]
 light = [
+<<<<<<< HEAD
   "binary(representation) & test(/_are_pinned$/)",
   "binary(consistency) & test(=the_premise_k_rust_documents_is_pinned)",
   "binary(exclusion) & test(=the_passages_the_census_leaves_to_the_run_list_are_pinned)",
@@ -163,6 +165,25 @@ light = [
   "package(kink-patch) & binary(all) & test(=premise::the_premise_passages_are_pinned)",
   "package(kink-patch) & binary(all) & test(=grammar::a_follow_restriction_has_no_place_in_k_rust_definitions)",
   "package(kink-patch) & binary(all) & test(=grammar::the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
+=======
+  "package(kink-native) & binary(all) & test(/^representation::.*_are_pinned$/)",
+  "package(kink-native) & binary(all) & test(=consistency::the_premise_k_rust_documents_is_pinned)",
+  "package(kink-native) & binary(all) & test(=exclusion::the_passages_the_census_leaves_to_the_run_list_are_pinned)",
+  "package(kink-native) & binary(all) & test(=exclusion::the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned)",
+  "package(kink-native) & binary(all) & test(=exclusion::implementation_chosen_hooks_are_k_rusts)",
+  "package(kink-native) & binary(all) & test(/^census::the_krypto_reference_is_/)",
+  "package(kink-native) & binary(all) & test(/^run_facts::the_passages_.*_are_pinned$/)",
+  "package(kink-native) & binary(all) & test(=run_facts::the_recording_path_kink_reads_is_pinned)",
+  "package(kink-native) & binary(all) & test(=trust_base::the_solver_reading_t_unsat_rests_on_is_pinned)",
+  "package(kink-native) & binary(all) & test(=data::the_data_judgement_kink_reads_is_pinned)",
+  "package(kink-native) & binary(all) & test(=data::a_decided_finding_is_never_assumed_and_its_name_is_refused)",
+  "package(kink-native) & binary(all) & test(=data::the_symbol_classes_kink_reads_are_decided_by_the_declaration)",
+  "package(kink-patch) & binary(claims) & test(=trusted_claims_are_pinned)",
+  "package(kink-patch) & binary(claims) & test(/^a_passage_pin_/)",
+  "binary(premise) & test(=the_premise_passages_are_pinned)",
+  "package(kink-patch) & binary(grammar) & test(=a_follow_restriction_has_no_place_in_k_rust_definitions)",
+  "package(kink-patch) & binary(grammar) & test(=the_ambiguity_reading_and_the_parser_constructors_are_pinned)",
+>>>>>>> main
 ]
 
 # KCore's open-point registry and the catalogue entries it names (both generate the backend's
@@ -185,28 +206,28 @@ paths = [
   "crates/k-rust-backend/src/hook_table.rs",
 ]
 light = [
-  "package(kink-native) & binary(exclusion)",
-  "package(kink-native) & binary(census)",
+  "package(kink-native) & binary(all) & test(/^exclusion::/)",
+  "package(kink-native) & binary(all) & test(/^census::/)",
   "package(kink-native) & kind(lib) & test(=execution::tests::a_reading_is_cited_by_its_entry_and_reading)",
   "package(kink-native) & kind(lib) & test(=execution::tests::a_leaf_with_a_reading_that_is_not_decided_is_open)",
-  "binary(run_facts) & test(=a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook)",
+  "package(kink-native) & binary(all) & test(=run_facts::a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook)",
   "package(kink-flow) & binary(check) & test(/^a_start_with_no_value_under_/)",
   "package(kink-flow) & binary(open_points) & test(=an_undefined_step_a_lower_rule_may_take_reads_the_decided_applied_blocks)",
   "package(kink-flow) & binary(stop) & test(=a_run_of_the_clock_ends_at_its_stop)",
 ]
 kink = [
-  "binary(run_facts) & test(=kink_tier::an_open_value_on_the_run_list_excludes_the_run)",
-  "binary(run_facts) & test(=kink_tier::list_only_refusals_and_unsupported_hooks_exclude_the_run)",
-  "binary(run_facts) & test(=kink_tier::the_decided_bytes_string_map_is_judged_per_run)",
-  "binary(run_facts) & test(=kink_tier::every_k_rust_class_is_judged_per_run)",
-  "binary(run_facts) & test(=kink_tier::every_crypto_open_value_is_judged_per_run)",
-  "binary(run_facts) & test(=kink_tier::krusts_picks_at_rest_rows_are_not_decided)",
-  "package(kink-native) & binary(exclusion) & test(=kink_tier::a_substitution_rule_excludes_its_runs_by_their_list)",
-  "package(kink-native) & binary(exclusion) & test(=kink_tier::the_census_reads_only_open_hooks_k_rust_evaluates_without_a_record)",
-  "package(kink-native) & binary(sweep) & test(=kink_tier::named_definitions_pass_every_definition_check)",
+  "package(kink-native) & binary(all) & test(=run_facts::kink_tier::an_open_value_on_the_run_list_excludes_the_run)",
+  "package(kink-native) & binary(all) & test(=run_facts::kink_tier::list_only_refusals_and_unsupported_hooks_exclude_the_run)",
+  "package(kink-native) & binary(all) & test(=run_facts::kink_tier::the_decided_bytes_string_map_is_judged_per_run)",
+  "package(kink-native) & binary(all) & test(=run_facts::kink_tier::every_k_rust_class_is_judged_per_run)",
+  "package(kink-native) & binary(all) & test(=run_facts::kink_tier::every_crypto_open_value_is_judged_per_run)",
+  "package(kink-native) & binary(all) & test(=run_facts::kink_tier::krusts_picks_at_rest_rows_are_not_decided)",
+  "package(kink-native) & binary(all) & test(=exclusion::kink_tier::a_substitution_rule_excludes_its_runs_by_their_list)",
+  "package(kink-native) & binary(all) & test(=exclusion::kink_tier::the_census_reads_only_open_hooks_k_rust_evaluates_without_a_record)",
+  "package(kink-native) & binary(all) & test(=sweep::kink_tier::named_definitions_pass_every_definition_check)",
   "package(kink-flow) & binary(claims) & test(=kink_tier::readings_alone_never_move_the_lock)",
   "package(kink-flow) & binary(claims) & test(=kink_tier::a_check_where_the_clock_stops_a_run_or_a_decided_reading_ends_one)",
-  "package(kink-campaign) & binary(claim_removal) & test(=kink_tier::a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant)",
+  "package(kink-campaign) & binary(all) & test(=claim_removal::kink_tier::a_condition_through_a_claim_the_edit_falsified_kills_on_the_claim_free_mutant)",
   "package(kink-flow) & binary(determinacy)",
   "package(kink-flow) & binary(answers_k9)",
 ]
@@ -242,14 +263,14 @@ paths = [
   "crates/k-rust/builtin/**",
 ]
 light = [
-  "package(kink-native) & binary(exclusion)",
-  "package(kink-native) & binary(run_facts)",
+  "package(kink-native) & binary(all) & test(/^exclusion::/)",
+  "package(kink-native) & binary(all) & test(/^run_facts::/)",
   "package(kink-native) & kind(lib) & test(/^execution::tests::/)",
   "package(kink-patch) & binary(all) & test(/^premise::/)",
   "package(kink-flow) & binary(stop)",
 ]
 kink = [
-  "package(kink-native) & binary(run_facts)",
+  "package(kink-native) & binary(all) & test(/^run_facts::/)",
   "package(kink-flow) & binary(census_runlist) & test(=kink_tier::stock_simple_programs_are_comparable)",
   "package(kink-flow) & binary(coverage) & test(=kink_tier::an_array_declaration_is_comparable)",
   "package(kink-flow) & binary(overload_value) & test(=kink_tier::the_trial2_corpus_programs_have_their_classes)",
@@ -272,7 +293,7 @@ kink = [
 # triggers and terms as it holds an input set's.
 
 # kink-campaign's identity test parses the sources, build script and manifest of every kink member
-# (tests/identity.rs, `members`), so a change to any of them can move its classification.
+# (tests/all/identity.rs, `members`), so a change to any of them can move its classification.
 [affected.identity]
 about = "kink-campaign's identity scan of every kink member's sources and manifest"
 paths = [
@@ -280,6 +301,7 @@ paths = [
   "kink/crates/*/build.rs",
   "kink/crates/*/Cargo.toml",
 ]
+<<<<<<< HEAD
 light = ["binary_id(kink-campaign::identity)"]
 
 # Separate test binaries: the integration-test files of a kink crate that stay binaries of their
@@ -302,3 +324,6 @@ bubble_cache = "asserts deltas of the process's bubble-parse cache counters (`ki
 external = "its measurement records log the process's peak resident set (`VmHWM`, a process-lifetime high-water mark), which every other test of a shared process would raise"
 
 [separate-tests.kink-flow]
+=======
+light = ["binary_id(kink-campaign::all) & test(/^identity::/)"]
+>>>>>>> main
