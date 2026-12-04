@@ -6444,13 +6444,15 @@ mod tests {
     /// `KEQUAL` on `cell(a, a)` against `b`, where `cell` carries the unit law
     /// (`SymbolAttributes::unit_law`): the default `constructors-unless-equated` states no
     /// distinctness of `cell` (kk:t396 (11), ruling a8 2026-12-01), while `no-confusion` states
-    /// it, so the equality is open under the reading a default-mode run takes: the reading is
-    /// recorded and the application's value is left open at kk:t396's point, not uncomputed.
-    /// A strict run stops there. The contrast differs only in the binary constructor, `pair`,
-    /// which carries no unit law: `false` in either mode, reading nothing (kk:t396 (4)).
+    /// it, so the equality is undecided, and an undecided answer records no reading and stops
+    /// nowhere (k-rust-a8's ruling Q-O4 of 2026-12-04, `Term::constructor_like_terms_separate`):
+    /// the hook does not apply, in either mode, nothing recorded. The contrast differs only in
+    /// the binary constructor, `pair`, which carries no unit law: `false` in either mode,
+    /// reading nothing (kk:t396 (4)). Before the ruling a default run recorded the reading and
+    /// left the value open at kk:t396's point, and a strict run stopped there.
     #[test]
-    fn equality_the_default_states_nothing_of_is_open_under_the_reading_taken() {
-        use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode};
+    fn equality_the_default_states_nothing_of_is_undecided_recording_nothing() {
+        use crate::open_point::ReadingMode;
         use open_point_scopes::in_mode;
         let s = Sort::simple("SortS");
         let constant = |name: &str| {
@@ -6471,22 +6473,13 @@ mod tests {
         let celled = equality(binary("cell", true));
         let evaluated =
             |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
-        match in_mode(ReadingMode::Default, || evaluated(&celled)) {
-            Ok((
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { point, .. }),
-                readings,
-            )) => {
-                assert_eq!(point, Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING));
-                assert_eq!(readings, [CONSTRUCTORS_UNLESS_EQUATED]);
-            }
-            other => panic!("default: {other:?}"),
-        }
-        assert_eq!(
-            in_mode(ReadingMode::Strict, || evaluated(&celled)),
-            Err(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING)
-        );
         let paired = equality(binary("pair", false));
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, || evaluated(&celled)),
+                Ok((BuiltinResult::NotApplicable, vec![])),
+                "{mode:?}"
+            );
             assert_eq!(
                 in_mode(mode, || evaluated(&paired)),
                 Ok((BuiltinResult::Value(bool_term(false)), vec![])),
