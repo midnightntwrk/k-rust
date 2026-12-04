@@ -5188,6 +5188,216 @@ fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
     }
 }
 
+/// A text of one sort `S` with `e` and `x` of no argument, each written one value and written
+/// apart, and `c : S, S -> S` declared with `c_attributes` (which carry `unit{}(e())`, so the
+/// theory holds `c(K, e()) = K = c(e(), K)`, kk:t100-ctor-unit [ruling.kore] (2)), beside the
+/// sentences `extra`; its start `c(x, e())`, which the law makes `x`.
+fn unit_text(c_attributes: &str, extra: &[&str]) -> (String, String, String) {
+    let text = format!(
+        "[]\nmodule M\n  sort SortS{{}} []\n  symbol Lble{{}}() : SortS{{}} []\n  \
+         symbol Lblx{{}}() : SortS{{}} []\n  \
+         symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [{c_attributes}]\n  \
+         axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lble{{}}())) [functional{{}}()]\n  \
+         axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) [functional{{}}()]\n  \
+         axiom{{}} \\not{{SortS{{}}}} (\\and{{SortS{{}}}} (Lble{{}}(), Lblx{{}}())) []\n{}endmodule []\n",
+        extra
+            .iter()
+            .map(|sentence| format!("  {sentence}\n"))
+            .collect::<String>()
+    );
+    (
+        text,
+        "Lblc{}(Lblx{}(), Lble{}())".to_owned(),
+        "M".to_owned(),
+    )
+}
+
+const UNIT_ATTRIBUTE: &str = "unit{}(Lble{}())";
+
+/// kk:t100-ctor-unit [ruling.kore] (4)'s exact erratum forms at `c`: (a) with `c`'s application
+/// first and `d = x`, (a) with the conjuncts exchanged and `d = e`, and (b), its inner pairs in
+/// the order written; each `axiom{}`, unconditional, its variables pairwise different.
+const UNIT_ERRATA: [&str; 3] = [
+    r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) [constructor{}()]",
+    r"axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lblc{}(Y0:SortS{}, Y1:SortS{}))) [constructor{}()]",
+    r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}), \and{SortS{}} (X1:SortS{}, Y1:SortS{}))) [constructor{}()]",
+];
+
+/// The erratum control (KCore Q-C2): kk:t100-ctor-unit [ruling.kore] (4)'s exact forms are
+/// dropped, not sentences, so they leave the text its model ((5): `e`, `x` and the terms `c`
+/// builds from them modulo the law). Nothing of the whole text is found, the unit-law form not
+/// decided among it, and both modes answer the start's law normal form `x`, recording nothing.
+#[test]
+fn a_unit_laws_exact_errata_leave_the_text_its_finals() {
+    let inputs = unit_text(UNIT_ATTRIBUTE, &UNIT_ERRATA);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty() && sentences.undecided.is_empty(),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                finals
+                    .iter()
+                    .map(|pattern| Printer::compact().print_pattern(pattern))
+                    .collect::<Vec<_>>(),
+                ["Lblx{}()"],
+                "{mode:?}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+}
+
+/// A sentence of no erratum form that contradicts the unit law (KCore Q-C2; kk:t100-ctor-unit
+/// [ruling.kore] (4), its last point: it "stays in the theory, and the text has no model there
+/// by (3)'s principle"). Each has no model with the law: `c(x, e())` is `x`, one element apart
+/// from `e`. No answer may be a final:
+///
+/// - (b) with one inner pair exchanged (no renaming of the form) states `c` one way, which the
+///   no-model check meets with `x` apart from `e` (`unit_law_no_model` (b)): `nomodel` of t100,
+///   resting on no reading, in both modes;
+/// - a hand-written `\not(\equals(c(X, e()), X))`, (a) spelled `\implies(.., \bottom)`, (a)
+///   under a `\top` premise, and (a) with `e()` for a variable: the load reads none of them and
+///   refuses the text (ticket krust-theory-sentence-unread);
+/// - an equation `c(X0, X1) = X1` at `c` declared `function{}()` (so `c(x, e())` is `e` by it and
+///   `x` by the law), and (a) under `axiom{R}` (t100's sort-parameter silence, where the
+///   statement is open): the load reads both, and the whole text finds the law not decided
+///   ([`UndecidedForm::UnitLawUnread`]), so every answer that presumes a model refuses. Before
+///   that form, `kore-exec` answered `e` and `c(x, e())` as finals here.
+#[test]
+fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
+    let modes = [ReadingModeArg::Default, ReadingModeArg::Strict];
+    let one_pair_exchanged = unit_text(
+        UNIT_ATTRIBUTE,
+        &[
+            r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\and{SortS{}} (X0:SortS{}, Y0:SortS{}), \and{SortS{}} (Y1:SortS{}, X1:SortS{}))) [constructor{}()]",
+        ],
+    );
+    for mode in modes {
+        let record = record(&one_pair_exchanged, mode);
+        match &record.answer {
+            DirectAnswer::NoModel { entries, .. } => {
+                assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]), "{mode:?}");
+            }
+            other => panic!("one pair exchanged, {mode:?}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+    for (context, sentence) in [
+        (
+            "not equals",
+            r"axiom{} \not{SortS{}} (\equals{SortS{}, SortS{}} (Lblc{}(X:SortS{}, Lble{}()), X:SortS{})) []",
+        ),
+        (
+            "implies bottom",
+            r"axiom{} \implies{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}()), \bottom{SortS{}}()) []",
+        ),
+        (
+            "top premise",
+            r"axiom{} \implies{SortS{}} (\top{SortS{}}(), \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}()))) []",
+        ),
+        (
+            "unit argument",
+            r"axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, Lble{}()), Lblx{}())) []",
+        ),
+    ] {
+        let inputs = unit_text(UNIT_ATTRIBUTE, &[sentence]);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let load = BackendDefinition::internalize(&parsed, &inputs.2);
+        assert!(load.is_err(), "{context}: the load reads the sentence");
+        for mode in modes {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { .. } | DirectAnswer::Refused { .. } => {}
+                other => panic!("{context}, {mode:?}: {other:?}"),
+            }
+        }
+    }
+    for (context, c_attributes, sentence, names) in [
+        (
+            "equation",
+            "function{}(), unit{}(Lble{}())",
+            r"axiom{R} \implies{R} (\and{R} (\top{R}(), \and{R} (\in{SortS{}, R} (X0:SortS{}, V0:SortS{}), \and{R} (\in{SortS{}, R} (X1:SortS{}, V1:SortS{}), \top{R}()))), \equals{SortS{}, R} (Lblc{}(X0:SortS{}, X1:SortS{}), \and{SortS{}} (V1:SortS{}, \top{SortS{}}()))) []",
+            "function",
+        ),
+        (
+            "sort parameter",
+            UNIT_ATTRIBUTE,
+            r"axiom{R} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), Lblx{}())) []",
+            "KK-ERRATUM-PARAMETRIC",
+        ),
+    ] {
+        let inputs = unit_text(c_attributes, &[sentence]);
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        assert_eq!(
+            sentences
+                .undecided
+                .iter()
+                .map(|found| found.form)
+                .collect::<Vec<_>>(),
+            [UndecidedForm::UnitLawUnread],
+            "{context}: {sentences:?}"
+        );
+        assert!(UndecidedForm::UnitLawUnread.refuses());
+        for mode in modes {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::DECLARATION, "{context}, {mode:?}: {cause}");
+                    assert!(
+                        cause.contains("(unit-law-unread)")
+                            && cause.contains("Lblc with Lble")
+                            && cause.contains(names),
+                        "{context}, {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{context}, {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// The unit-law form not decided is found only outside the fragments where the theory has a
+/// model and where the no-model check finds no meeting: not at c97 (a fragment, its finals
+/// `{x}`), c99 (a fragment, its run refused by the direct route alone, since a step may meet the
+/// law), c106 (decided false, [`UndecidedForm::UnitLaw`]) or c170 (a meeting resting on a
+/// reading, a run's).
+#[test]
+fn the_unit_law_form_is_found_only_where_nothing_decides_the_model() {
+    for name in [
+        "c97-kerr-t100-unit",
+        "c99-kerr-t100-unit-unruled",
+        "c106-kerr-t100-b-swapped",
+        "c170-nomodel-t396-unit-ctor",
+    ] {
+        let inputs = control(name);
+        assert!(
+            !found(&inputs.0, &inputs.2)
+                .iter()
+                .any(|found| found.form == UndecidedForm::UnitLawUnread),
+            "{name}"
+        );
+    }
+}
+
 /// With no element stated for `a` or `b` (each declared `function{}()`, which t400's reader's
 /// test leaves out, and no one-value sentence written), `a` and `b` may both denote the empty
 /// set, which meets `a = b` and their apartness: not a no model, and the run's finals stand in

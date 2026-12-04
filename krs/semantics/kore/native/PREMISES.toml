@@ -1392,3 +1392,5 @@ t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
 t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
+# WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
+t401-written-eq-inj-apart-dropped = ["conventions", "ml-meaning"]

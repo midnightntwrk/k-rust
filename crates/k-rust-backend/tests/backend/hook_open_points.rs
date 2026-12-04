@@ -5876,14 +5876,15 @@ fn float_zero_divisors_and_zero_results_read_the_per_case_pick() {
             "{application}: execution"
         );
     }
-    // Off the points: a nonzero divisor, a nonzero result, binary64's `0.0 -Float 0.0`, which
-    // `domains.md`:1553 states positive zero, and infinite operands, whose result is no zero.
+    // Off the points: a nonzero divisor, a nonzero result, and binary64's `0.0 -Float 0.0`, which
+    // `domains.md`:1553 states positive zero. (Moved, FLOATINF: `Infinity +Float 1.0` was here,
+    // read nowhere; it is kk:t849-float-arith-infinite-operand's point infinite-operand now,
+    // pinned in `builtin::float`'s tests.)
     for (application, value) in [
         (float_binary("divFloat", "1.0", "2.0"), "0.5"),
         (float_binary("subFloat", "2.0", "1.0"), "1.0"),
         (float_binary("subFloat", "0.0", "0.0"), "0.0"),
         (float_binary("addFloat", "1.0f", "2.0f"), "3.0f"),
-        (float_binary("addFloat", "Infinity", "1.0"), "Infinity"),
     ] {
         let definition = definition(&format!(
             "{declarations}\n{}",

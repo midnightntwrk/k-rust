@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts T, U and P, no subsort between them. e of T, c at (U, U) : T carrying unit{}(e()), w at
+#   (T) : U, k of U; check(T, T), found and other of P. Every symbol carries constructor{}() and has one value
+#   at every argument by a written sentence. No sentence is an equation. r1 check(X, X) => found of priority
+#   40, r2 check(X, Z) => other of priority 50 (native/controls/c2090-nonground-t710-occurs's rules). The
+#   start is check(Y, c(w(Y), k)), Y an element variable of T.
+#   No unit law. A unit law equates c applied with its unit at one argument to the operand at another, so
+#   both its sides are of c's result sort T. No argument of c is of sort T, so no operand can be the side,
+#   and e, of sort T, fits no argument of c: no sentence of the law's form is well sorted, and the
+#   attribute states none (KCore's ruling of 2026-12-04, relayed with HARTSRES: a unit{}() constructor none
+#   of whose operands has its sort states no unit law). kk:t100-ctor-unit [ruling.kore] (2)'s convention
+#   is of c : S, S -> S only, and its "other shapes ... open" point does not arise where no form is well
+#   sorted. So c heads no equation.
+#   The default end. Under kk:t396-ctor-attribute-alone's default constructors-unless-equated every symbol
+#   here carries constructor{}() and heads no equation: each is a constructor of its sort, with no confusion
+#   and no junk (T: e or a c-term; U: k or a w-term). Under kk:t710-ctor-terms-finite's default generated,
+#   every element of T and U is the value of a finite term of e, c, w and k. y = c(w(y), k) then has no
+#   solution: c and w are one way, so a solution y would be c(w(y'), k) with y' = y, a proper subterm of
+#   itself, which no finite term is. So r1 applies at no valuation; r2 does, and the start steps to other,
+#   final (kk:t06-final-configuration): the default end is {other}, the same at every valuation.
+#   The strict end, by c2090's argument with c(w(-), k) in place of s. Under t710's one-step (or under
+#   t396's stated-laws-only and no-confusion, which state no no junk, kk:t710-ctor-terms-finite (5)) a model
+#   with an element a = c(w(a), k) beside the finite terms keeps every written sentence and the no
+#   confusion (a's w-image is fresh in U), and there r1 applies at y = a. kk:t400-ctor-functional parts the
+#   end at one-step as at c2090 (one-value gives the list conditioned on the start meeting
+#   \exists X. check(X, X); at-least-one admits c(w(a0), k) = {a0, a1}, where the finals at y = a0 are
+#   {found, other}). So the strict end is open on t396, t400 and t710; the [default_end] names their
+#   decided defaults.
+#   What this control tells. Here the generated refutation stands: a cycle reader that keeps c in T's
+#   acyclic family gives {other}. One that drops every unit{}() constructor from the family, whatever its
+#   shape, gives the conditioned list, a precision loss (krust's before HARTSRES).
+
+[inputs]
+DEF = { "$file" = "c5152-cycunit-hartsres-no-operand-sort-acyclic.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5152-CYCUNIT-HARTSRES-NO-OPERAND-SORT-ACYCLIC"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
