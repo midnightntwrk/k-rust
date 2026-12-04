@@ -6820,9 +6820,18 @@ impl BackendDefinition {
         // whose application at arguments with values has at least one value under both readings
         // of kk:t400-ctor-functional (its reason (2), the part (5) says both share), at every
         // `constructor{}()` symbol under every reading of kk:t396-ctor-attribute-alone (its
-        // reason (5)), and at a sort injection by its class, which embeds each element of its
-        // source sort as one element (`SymbolAttributes::one_value_without_instance_sentences`;
-        // kompile writes the subsort sentence `\exists V. V = inj{S1,S2}(X)` too). It
+        // reason (5)) where no written no-claim sentence gives its term no value, and at a sort
+        // injection by its class, which embeds each element of its source sort as one element
+        // (`SymbolAttributes::one_value_without_instance_sentences`; kompile writes the subsort
+        // sentence `\exists V. V = inj{S1,S2}(X)` too).
+        //
+        // TODO(OVLTOP-4c, question to a8): under t396's `stated-laws-only` (its reason (7)) a
+        // written no-claim sentence that gives a constructor term no value takes that value
+        // away, so a constructor without a written one-value sentence is nonempty by every
+        // reading only where no such sentence stands; this check does not look for one. Kept
+        // rather than counted: counting constructors would make the fixture's `lift` rewrite and
+        // every kompiled next state over `kseq`/`dotk` (no written one-value sentence) counted.
+        // It
         // does not hold where the one value rests on `functional{}()` alone
         // (kk:t397-functional-attribute-alone's reading `functional-axiom`) or on
         // `injective{}()` alone (kk:t493-injective-attribute-alone, a plain symbol here): a
