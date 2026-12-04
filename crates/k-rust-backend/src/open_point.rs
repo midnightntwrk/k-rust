@@ -3790,20 +3790,24 @@ pub(crate) fn rests_on_constructors_unless_equated() -> bool {
 
 /// Whether work that would separate kk:t764-array-sort's pair, `arr(.List, 2, 0)` and
 /// `arr(ListItem(0), 2, 0)`, by arr's no-confusion instance there takes a reading that separates
-/// it: never. Under `representations` the instance holds and the two are apart; under `rest`, the
+/// it. Under `representations` the instance holds and the two are apart; under `rest`, the
 /// registry's decided default of array-value-identity, the instance is held out of the theory and
 /// in each interpretation the two are one element or two (t764 [[reading]] rest, [ruling.kore]
 /// (3)), so no answer may take them apart; `maps` leaves ARRAY's sentences no model
-/// ([ruling.kore] (4)). The answer rests on the row all the same, so the point is asked as at any
-/// other ([`answer`]): a default-mode run takes `rest` and records it, a strict run stops there
-/// (the `open(array-value-identity)` halt), work no run answers with withholds, and a run naming
-/// another reading stops rather than compute by `rest`. Only the pair: the class of arrays of one
-/// length, one default and one value at every index below it is not read (k-rust-a8's ruling
-/// T764VAL, 2026-11-30).
+/// ([ruling.kore] (4)), which no site here computes, so it separates nothing either. The reading
+/// is the row's choice ([`chosen_reading`]), asked as at any other point ([`answer_readings`]): a
+/// default-mode run takes it and records it, a strict run stops there (the
+/// `open(array-value-identity)` halt), work no run answers with withholds, and a run naming
+/// another reading stops rather than compute by the choice. The pair is separated only where the
+/// reading taken is `representations`, which the decided `rest` is not. Only the pair: the class
+/// of arrays of one length, one default and one value at every index below it is not read
+/// (k-rust-a8's ruling T764VAL, 2026-11-30).
 pub(crate) fn separates_array_pair() -> bool {
+    /// kk:t764-array-sort's reading `representations`: arr's no confusion holds at the pair.
+    const REPRESENTATIONS: &str = "representations";
     let point = OpenPoint::ARRAY_VALUE_IDENTITY;
-    let _ = answer(point, &[ParameterReading::of(point, REST)]);
-    false
+    let reading = chosen_reading(point, false);
+    answer_readings(point, &[reading]) == Answer::Read && reading == Some(REPRESENTATIONS)
 }
 
 /// Work whose separation rests on a free constructor's no confusion that the default

@@ -8770,10 +8770,12 @@ fn array_pair_text(array: &str) -> BackendDefinition {
 /// contrast differing in it alone: `arr(ListItem(1), 2, 0)`, a different map, is apart from
 /// `arr(.List, 2, 0)` in every reading (`false`, no reading, in both modes), and so is the pair
 /// at a result sort not named `SortArray`, whose constructor's no confusion stands at every pair.
-/// Moved: `==K` gave `false` with no record and a strict run went on (representations taken
-/// silently; ticket krust-array-value-identity).
+/// The matcher and the unifier read the pair the same way (below). Moved: `==K` gave `false`
+/// with no record and a strict run went on (representations taken silently; ticket
+/// krust-array-value-identity).
 #[test]
 fn keq_at_the_array_pair_reads_array_value_identity() {
+    use k_rust_backend::matching::UndecidedReason;
     const REST: (&str, &str) = ("array-value-identity", "rest");
     let item = |n: &str| format!(r#"inj{{SortInt{{}}, SortKItem{{}}}}(\dv{{SortInt{{}}}}("{n}"))"#);
     let array = |sort: &str, list: &str| {
@@ -8804,6 +8806,77 @@ fn keq_at_the_array_pair_reads_array_value_identity() {
             matches!(strict.as_slice(), [(_, readings, Some(point))]
                 if readings.is_empty() && point == REST.0),
             "{strict:#?}"
+        );
+    }
+
+    // The matcher holds the refutation its decomposition would make back to the end of the
+    // match, which asks the point: undecided, recording `rest` in default mode and stopping at
+    // the row in strict mode. Against `arr(ListItem(1), 2, 0)` it refutes in both, reading
+    // nothing.
+    let point = OpenPoint::ARRAY_VALUE_IDENTITY;
+    for match_mode in [MatchMode::Rewrite, MatchMode::Evaluate] {
+        let at = |mode, right: &str| {
+            scoped_match(
+                &definition,
+                match_mode,
+                mode,
+                &array("SortArray", &empty),
+                &array("SortArray", right),
+            )
+        };
+        let (result, readings, opened) = at(ReadingMode::Default, &zero);
+        assert!(
+            matches!(result, MatchResult::Undecided(UndecidedReason::ReadingPair(at)) if at == point)
+                && readings
+                    .iter()
+                    .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+                    .eq([rest.clone()])
+                && opened.is_none(),
+            "{match_mode:?} default: {result:?} {readings:?} {opened:?}"
+        );
+        let (result, readings, opened) = at(ReadingMode::Strict, &zero);
+        assert!(
+            matches!(result, MatchResult::Undecided(UndecidedReason::ReadingPair(at)) if at == point)
+                && readings.is_empty()
+                && opened == Some(point.into()),
+            "{match_mode:?} strict: {result:?} {readings:?} {opened:?}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings, opened) = at(mode, &one);
+            assert!(
+                matches!(result, MatchResult::Failed(_)) && readings.is_empty() && opened.is_none(),
+                "{match_mode:?} {mode:?} contrast: {result:?} {readings:?} {opened:?}"
+            );
+        }
+    }
+    // The unifier keeps the pair's equation for the predicate layer, which reads the point
+    // there; it refutes the contrast.
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let unify = |right: &str| {
+            let scope = ReadingScope::enter(mode);
+            let unified = unify_term_pairs(
+                &definition,
+                Substitution::default(),
+                [(
+                    internal_term(&definition, &array("SortArray", &empty)),
+                    internal_term(&definition, &array("SortArray", right)),
+                )],
+            );
+            (unified, scope.readings(), scope.opened())
+        };
+        let (unified, readings, opened) = unify(&zero);
+        assert!(
+            matches!(unified, UnificationResult::Unified(_))
+                && readings.is_empty()
+                && opened.is_none(),
+            "{mode:?}: {unified:?}"
+        );
+        let (unified, readings, opened) = unify(&one);
+        assert!(
+            matches!(unified, UnificationResult::Bottom(_))
+                && readings.is_empty()
+                && opened.is_none(),
+            "{mode:?} contrast: {unified:?}"
         );
     }
 

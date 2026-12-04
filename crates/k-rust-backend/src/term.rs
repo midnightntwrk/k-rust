@@ -6276,10 +6276,16 @@ fn apart_step<'t>(
                 ApartStep::Undecided
             }
         }
-        // kk:t764-array-sort's pair is apart only under `representations`, which no work takes
-        // (`open_point::separates_array_pair`): routed as a pair of domain values apart only by
-        // a reading is, so that the point is asked where no other pair decides.
-        head::RootComparison::SameApplication(_) if array_pair(left, right) => {
+        // kk:t764-array-sort's pair is apart only under `representations`, which the decided
+        // `rest` is not (`open_point::separates_array_pair`): routed as a pair of domain values
+        // apart only by a reading is, so that the point is asked where no other pair decides,
+        // and decomposed as any other pair once the work took the reading that separates it.
+        head::RootComparison::SameApplication(_)
+            if array_pair(left, right)
+                && !TAKEN_READING
+                    .get()
+                    .is_some_and(|(taken, _)| taken == head::ReadingPair::ArrayRepresentations) =>
+        {
             let pair = head::ReadingPair::ArrayRepresentations;
             READING_PAIR.set(Some(READING_PAIR.get().map_or(pair, |met| met.min(pair))));
             ApartStep::Undecided
