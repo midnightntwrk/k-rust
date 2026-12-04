@@ -5143,17 +5143,128 @@ fn equated_argument_sentences(
 /// generators, each a name with its sort parameters.
 type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>);
 
-/// The patterns that may cover every generator of a no-junk sort at one argument position
+/// The patterns that may cover every generator of a no-junk sort at one position
 /// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 enum Cover {
-    /// The argument patterns of equation axioms ([`equation_axioms`]): the head's arguments, the
-    /// right sides of the memberships `\in(Xi, Pi)` among the conjuncts of the premise, and every
-    /// application within them. The position is a function's argument where the head is the
-    /// equation's own.
+    /// The left sides of equation axioms ([`equation_axioms`]) whose premise is a conjunction of
+    /// `\top` and memberships `\in(Xi, Pi)` of the head's variable arguments: the head applied to
+    /// its arguments, each `Xi` read as its `Pi`. A premise with another conjunct (a `requires`,
+    /// an `owise` negation) states the value only where that conjunct holds, so the equation
+    /// covers nothing.
     Equations,
-    /// The left sides of rewrite axioms, at every application within them.
+    /// The left sides of rewrite axioms: one application beside `\top` conjuncts only, for the
+    /// same reason.
     RuleLeftSides,
+}
+
+/// A position within a covering pattern ([`covered_forms`]): from its head down, the argument
+/// taken at each application.
+type CoverPath<'m> = Vec<(&'m Symbol, usize)>;
+
+/// The generators whose every form one covering pattern matches, at the position each is written:
+/// noted in `covers` under `cover`, for the application of `head` to `arguments`.
+///
+/// A pattern covers every form of a generator `g` at a position only where each of its instances
+/// with any `g`-form there is an instance of the pattern: the pattern is linear (no variable
+/// written twice, so no two positions are tied), every argument off the way down to the position
+/// is a variable, and the pattern written at the position is `g` applied to variables. A pattern
+/// fixing two arguments, or `g`'s arguments, matches only some of those instances: `g(z())`
+/// beside `g(s(z()))` is headed by z and s at g's argument, yet `g(s(s(z())))` is an instance of
+/// neither, so heads alone are no cover (lane NJCOV-LAND).
+fn covered_forms<'m>(
+    covers: &mut BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    cover: Cover,
+    head: &'m Symbol,
+    arguments: Vec<&'m Pattern>,
+) {
+    let mut seen = BTreeSet::new();
+    let mut work = arguments.clone();
+    while let Some(node) = work.pop() {
+        match node {
+            Pattern::Variable(variable) => {
+                if !seen.insert(&variable.name) {
+                    return;
+                }
+            }
+            _ => work.extend(k_rust_kore::kore::walk::children(node)),
+        }
+    }
+    let mut path = CoverPath::new();
+    let (mut symbol, mut arguments) = (head, arguments);
+    loop {
+        let mut written = arguments
+            .iter()
+            .enumerate()
+            .filter(|(_, argument)| !matches!(argument, Pattern::Variable(_)));
+        let (Some((position, argument)), None) = (written.next(), written.next()) else {
+            return;
+        };
+        let Pattern::Application {
+            symbol: generator,
+            arguments: inner,
+        } = argument
+        else {
+            return;
+        };
+        path.push((symbol, position));
+        if inner
+            .iter()
+            .all(|argument| matches!(argument, Pattern::Variable(_)))
+        {
+            covers.entry((cover, path)).or_default().insert(generator);
+            return;
+        }
+        (symbol, arguments) = (generator, inner.iter().collect());
+    }
+}
+
+/// The symbols the covering patterns of `cover` write at `path` ([`covered_forms`]): a generator
+/// applied to variables there, or one a longer path passes through.
+fn written_at<'h, 'm>(
+    covers: &'h BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    cover: Cover,
+    path: &'h [(&'m Symbol, usize)],
+) -> impl Iterator<Item = &'m Symbol> + 'h {
+    let ended = covers
+        .get(&(cover, path.to_vec()))
+        .into_iter()
+        .flatten()
+        .copied();
+    let passed = covers
+        .keys()
+        .filter(move |(kind, longer)| {
+            *kind == cover && longer.len() > path.len() && longer.starts_with(path)
+        })
+        .map(move |(_, longer)| longer[path.len()].0);
+    ended.chain(passed)
+}
+
+/// Whether the covering patterns of `cover` match every form of each of `generators` at `path`:
+/// each generator `g` is written there applied to variables, or `g` is written there with one
+/// argument `i` not a variable, and the patterns cover every form of every generator at `g`'s
+/// argument `i` below it (`f(z())`, `f(s(z()))`, `f(s(s(X)))` cover every form at f's argument).
+fn covers_every_form(
+    covers: &BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>>,
+    cover: Cover,
+    path: &[(&Symbol, usize)],
+    generators: &[(&str, &[Sort])],
+) -> bool {
+    let is = |symbol: &Symbol, (name, parameters): &(&str, &[Sort])| {
+        symbol.name == *name && symbol.sort_parameters.as_slice() == *parameters
+    };
+    generators.iter().all(|generator| {
+        covers
+            .get(&(cover, path.to_vec()))
+            .is_some_and(|ended| ended.iter().any(|symbol| is(symbol, generator)))
+            || covers.keys().any(|(kind, longer)| {
+                *kind == cover
+                    && longer.len() > path.len()
+                    && longer.starts_with(path)
+                    && is(longer[path.len()].0, generator)
+                    && covers_every_form(covers, cover, &longer[..=path.len()], generators)
+            })
+    })
 }
 
 impl Cover {
@@ -5162,29 +5273,6 @@ impl Cover {
             Self::Equations => "the equation axioms' argument patterns",
             Self::RuleLeftSides => "the rewrite axioms' left sides",
         }
-    }
-}
-
-/// The heads of the applications written at each argument position of each application within
-/// `pattern`, noted in `heads` under `cover`.
-fn note_argument_heads<'m>(
-    heads: &mut BTreeMap<(Cover, &'m Symbol, usize), BTreeSet<&'m Symbol>>,
-    cover: Cover,
-    pattern: &'m Pattern,
-) {
-    let mut work = vec![pattern];
-    while let Some(node) = work.pop() {
-        if let Pattern::Application { symbol, arguments } = node {
-            for (position, argument) in arguments.iter().enumerate() {
-                if let Pattern::Application { symbol: head, .. } = argument {
-                    heads
-                        .entry((cover, symbol, position))
-                        .or_default()
-                        .insert(head);
-                }
-            }
-        }
-        work.extend(k_rust_kore::kore::walk::children(node));
     }
 }
 
@@ -5204,10 +5292,10 @@ fn note_argument_heads<'m>(
 /// alias or macro symbol (each rewritten or expanded at its application), no symbol heading a
 /// pattern of the cover (matched as written there), and is no function symbol, or
 /// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
-/// application to a generator's form, so the run leaves it as written. The cover: at one argument
-/// position of one symbol, [`Cover`]'s patterns of one kind written there are headed by every
-/// generator `gi` (each `gi` the head of some pattern there; a variable written there is no
-/// generator's form and covers none).
+/// application to a generator's form, so the run leaves it as written. The cover: at one position
+/// of [`Cover`]'s patterns of one kind, those patterns match every form of every generator `gi`
+/// ([`covered_forms`], [`covers_every_form`]: heads alone are no cover, and a pattern under a
+/// condition covers nothing; a variable written there is no generator's form and covers none).
 ///
 /// Why it bears on the answer. The sentence holds only where every element of `D` is a
 /// generator's (introduction-to-matching-logic.tex:732-741), so `h`'s application, whatever it
@@ -5232,43 +5320,34 @@ fn no_junk_coverage_sentences(
     declarations: &BTreeMap<&str, Declared<'_>>,
 ) -> Vec<Found> {
     let equations = equation_axioms(errata_declarations, modules);
-    let mut heads: BTreeMap<(Cover, &Symbol, usize), BTreeSet<&Symbol>> = BTreeMap::new();
-    for equation in equations.values().flatten() {
-        for argument in equation.arguments {
-            note_argument_heads(&mut heads, Cover::Equations, argument);
-        }
+    let mut heads: BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>> = BTreeMap::new();
+    'equations: for equation in equations.values().flatten() {
         let mut conjuncts = vec![equation.premise];
         let mut members: Vec<(&Pattern, &Pattern)> = Vec::new();
         while let Some(conjunct) = conjuncts.pop() {
             match conjunct {
                 Pattern::And { arguments, .. } => conjuncts.extend(arguments),
-                Pattern::In { left, right, .. } => {
-                    note_argument_heads(&mut heads, Cover::Equations, right);
+                Pattern::Top { .. } => {}
+                Pattern::In { left, right, .. }
+                    if matches!(left.as_ref(), Pattern::Variable(_))
+                        && equation.arguments.contains(left) =>
+                {
                     members.push((left.as_ref(), right.as_ref()));
                 }
-                _ => {}
+                _ => continue 'equations,
             }
         }
-        // The head's own positions: an argument written as an application, or a variable a
-        // membership puts in an application.
-        for (position, argument) in equation.arguments.iter().enumerate() {
-            let written: Vec<&Symbol> = match argument {
-                Pattern::Application { symbol: head, .. } => vec![head],
-                Pattern::Variable(_) => members
-                    .iter()
-                    .filter(|(member, _)| *member == argument)
-                    .filter_map(|(_, pattern)| match pattern {
-                        Pattern::Application { symbol: head, .. } => Some(head),
-                        _ => None,
-                    })
-                    .collect(),
-                _ => Vec::new(),
-            };
-            heads
-                .entry((Cover::Equations, equation.head, position))
-                .or_default()
-                .extend(written);
+        // Each argument as the premise puts it: a variable's membership pattern, if it has one.
+        let mut arguments = Vec::new();
+        for argument in equation.arguments {
+            let mut put = members.iter().filter(|(member, _)| *member == argument);
+            match (put.next(), put.next()) {
+                (None, _) => arguments.push(argument),
+                (Some((_, pattern)), None) => arguments.push(*pattern),
+                (Some(_), Some(_)) => continue 'equations,
+            }
         }
+        covered_forms(&mut heads, Cover::Equations, equation.head, arguments);
     }
     for module in modules {
         for sentence in &module.sentences {
@@ -5281,7 +5360,27 @@ fn no_junk_coverage_sentences(
             let mut work = vec![pattern.as_ref()];
             while let Some(node) = work.pop() {
                 if let Pattern::Rewrites { left, .. } = node {
-                    note_argument_heads(&mut heads, Cover::RuleLeftSides, left);
+                    let mut conjuncts = vec![left.as_ref()];
+                    let mut applications = Vec::new();
+                    let mut conditioned = false;
+                    while let Some(conjunct) = conjuncts.pop() {
+                        match conjunct {
+                            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                            Pattern::Top { .. } => {}
+                            Pattern::Application { symbol, arguments } => {
+                                applications.push((symbol, arguments));
+                            }
+                            _ => conditioned = true,
+                        }
+                    }
+                    if let (false, [(symbol, arguments)]) = (conditioned, applications.as_slice()) {
+                        covered_forms(
+                            &mut heads,
+                            Cover::RuleLeftSides,
+                            symbol,
+                            arguments.iter().collect(),
+                        );
+                    }
                 } else {
                     work.extend(k_rust_kore::kore::walk::children(node));
                 }
@@ -5362,17 +5461,16 @@ fn no_junk_coverage_sentences(
             names.into_iter().map(|name| (name, &[][..])).collect(),
         ));
     }
+    // Every position a covering pattern passes through or ends at.
+    let paths: BTreeSet<(Cover, &[(&Symbol, usize)])> = heads
+        .keys()
+        .flat_map(|(cover, path)| (1..=path.len()).map(move |end| (*cover, &path[..end])))
+        .collect();
     let mut found = Vec::new();
     for (confinement, sort, generators) in &confinements {
-        let covers: Vec<_> = heads
+        let covers: Vec<_> = paths
             .iter()
-            .filter(|(_, written)| {
-                generators.iter().all(|(name, parameters)| {
-                    written.iter().any(|head| {
-                        head.name == *name && head.sort_parameters.as_slice() == *parameters
-                    })
-                })
-            })
+            .filter(|(cover, path)| covers_every_form(&heads, *cover, path, generators))
             .collect();
         if covers.is_empty() {
             continue;
@@ -5393,20 +5491,24 @@ fn no_junk_coverage_sentences(
             // application: the run applies that pattern's equation or rule there, and whether
             // another applies too is an overlap ([`UndecidedForm::EquationArgumentEquated`]'s
             // question), not a value the run leaves open.
-            let Some(((cover, context, position), _)) = covers
-                .iter()
-                .find(|(_, written)| !written.iter().any(|head| head.name == name))
-            else {
+            let Some((cover, path)) = covers.iter().find(|(cover, path)| {
+                !written_at(&heads, *cover, path).any(|head| head.name == name)
+            }) else {
                 continue;
             };
+            let position = path
+                .iter()
+                .rev()
+                .map(|(context, position)| format!("the argument {position} of {}", context.name))
+                .collect::<Vec<_>>()
+                .join(" within ");
             found.push((
                 UndecidedSentence {
                     form: UndecidedForm::NoJunkCoverage,
                     sentence: format!(
                         "{confinement}, beside {name}, whose application no equation computes, \
-                         where {} cover every generator at the argument {position} of {}",
+                         where {} cover every generator at {position}",
                         cover.name(),
-                        context.name
                     ),
                 },
                 None,

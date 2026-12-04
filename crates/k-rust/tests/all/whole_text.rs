@@ -7460,6 +7460,12 @@ const COVERAGE_G_AT_Z: &str = r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lblz{}()), 
 /// The rule `g(s(X)) => b()`.
 const COVERAGE_G_AT_S: &str =
     r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(X:SortD{})), Lblb{}()) []";
+/// The rule `g(s(z())) => b()`.
+const COVERAGE_G_AT_S_Z: &str =
+    r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(Lblz{}())), Lblb{}()) []";
+/// The rule `g(s(s(X))) => b()`.
+const COVERAGE_G_AT_S_S: &str =
+    r"  axiom{} \rewrites{SortP{}} (Lblg{}(Lbls{}(Lbls{}(X:SortD{}))), Lblb{}()) []";
 
 /// NJONE-5's probe 7 (KCore, 2026-12-05), with the sentences `sentences` beside the declarations
 /// and the one-value sentences of h and go: z and s free constructors at D, h a one-value symbol
@@ -7715,6 +7721,49 @@ fn a_rule_coverage_of_every_generator_refuses_beside_an_uncomputed_symbol() {
             "g at z() only in {mode:?}"
         );
     }
+}
+
+/// Heads alone are no cover (lane NJCOV-LAND): `g(z()) => a` and `g(s(z())) => b` write z and s
+/// at g's argument, yet g(h()) may be g(s(s(d))), an instance of neither, which no rule steps; the
+/// form is not found and the run's answer stands, in both modes. With `g(s(s(X))) => b` beside
+/// them, every form at s's argument under g(s(_)) is covered, so every form at g's argument is,
+/// and the text refuses at the coverage.
+#[test]
+fn a_rule_coverage_by_heads_alone_is_no_cover() {
+    let partial = coverage_probe(
+        "NJCOV-HEADS",
+        &[COVERAGE_NO_JUNK, COVERAGE_G_AT_Z, COVERAGE_G_AT_S_Z],
+        "Lblg{}(Lblh{}())",
+    );
+    assert!(
+        !found_forms(&partial).contains(&UndecidedForm::NoJunkCoverage),
+        "g at z() and s(z()): {:?}",
+        found(&partial.0, &partial.2)
+    );
+    let (definition, start, module) = &partial;
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&partial, mode).answer;
+        let unrefused =
+            direct_record_unrefused(definition, module, start, BUDGET, mode, &[] as &[&str])
+                .unwrap()
+                .answer;
+        assert_eq!(
+            summary(&refused),
+            summary(&unrefused),
+            "g at z() and s(z()) in {mode:?}"
+        );
+    }
+    let nested = coverage_probe(
+        "NJCOV-NESTED",
+        &[
+            COVERAGE_NO_JUNK,
+            COVERAGE_G_AT_Z,
+            COVERAGE_G_AT_S_Z,
+            COVERAGE_G_AT_S_S,
+        ],
+        "Lblg{}(Lblh{}())",
+    );
+    refuses_at_coverage("g at z(), s(z()) and s(s(X))", &nested);
 }
 
 /// c5184's shape (native control c5184-lawprobe4-written-unit-right-side-ctor-rewrite-lhs-step)
