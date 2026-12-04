@@ -3582,10 +3582,10 @@ reason = "WRONG VALUE (default end); PROBEC3: a plain S with one constructor c a
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-NOJUNK-DIAGONAL-GENERATOR"
-reason = "WRONG VALUE; PROBEC3: constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), which covers f's diagonal only, start a. f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396 (every reading) states f one way and apart from a: no model, nomodel{t396, t836}. njArgs asks only that a disjunct's arguments be bound element variables, not distinct ones, so njGens lists f as a whole generator, the count passes, and the run answers {a}. Closed forward by KK-NOJUNK-DIAGONAL-GENERATOR"
+ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972c23, krust 75ce2b3a34): constructors a and f(S, S) of a plain S, each valued by a written sentence, beside the written no-junk sentence \\or{S}(a, \\exists X. f(X, X)), start a. The disjunct \\exists X. f(X, X) denotes f's diagonal only, so it lists no generator (njGenOf, rule njdiag-nojunk-whole-distinct: a head is listed whole only at pairwise distinct bound variables); f is then another symbol of result S and S's no-junk sentence is not consistent by form. The end nomodel{t396, t836} stands (f(a, f(a, a))'s element is a's or some f(z, z)'s, and t396, every reading, states f one way and apart from a), reached once a model check decides it. Before NJDIAG (PROBEC3, KK-NOJUNK-DIAGONAL-GENERATOR) njGens listed f whole and the run answered {a}, a wrong value; mutation njdiag-nojunk-whole-distinct-dropped restores that"
 
 [[waiver]]
 check = "expectation"
