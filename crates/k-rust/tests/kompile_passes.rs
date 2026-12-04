@@ -4710,6 +4710,11 @@ module MAIN
 /// narrowed 2026-12-01: no sentence states the root of a NaN, so `rootFloat`, a function not
 /// declared `total`, is kk:t468-rand-uuid-results's point there, row `random-and-uuid-results`,
 /// whose reading only a run records).
+///
+/// Moved: `floorFloat(0.5)` and `ceilFloat(-0.5)` folded, to the zero of the operand's sign
+/// (AM-6), and stay now (cause: kk:t247-float-round-integral (4) states the value 0 and names
+/// neither zero, so the application is a zero of unstated sign, no token; `ceilFloat(-0.0)`
+/// stays for the same cause, no longer float-zero-literal-sign's).
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4724,6 +4729,8 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "Int2Float(16777217, 24, 8)",
         "roundFloat(0.1, 24, 8)",
         "rootFloat(NaN, 2)",
+        "floorFloat(0.5)",
+        "ceilFloat(-0.5)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
@@ -4734,8 +4741,6 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "truncFloat(2.7)",
         "Int2Float(0, 53, 11)",
         "rootFloat(2.0, 2)",
-        "floorFloat(0.5)",
-        "ceilFloat(-0.5)",
         "truncFloat(Infinity)",
         "rootFloat(-8.0, 3)",
         "rootFloat(Infinity, 2)",
@@ -4783,8 +4788,10 @@ module MAIN
 
 /// GAP K3: the fold reads no literal whose element the literal rule leaves open: an argument
 /// written `256p8`, which `MInt{8}` cannot hold, is one of several elements, so `m2s(256p8)`
-/// (`STRING.token2string`, which reads any token's text) stays as written, while `m2s(255p8)`
-/// folds.
+/// stays as written, while `MInt2Unsigned(255p8)` folds. Moved: the folding contrast was
+/// `m2s(255p8)` (`STRING.token2string`), which stays now (cause: `MInt{8}` carries a hook, so
+/// kk:t527-token2string (4) states no String there and `m2s`, a function not declared `total`, is
+/// the declaration's reading, kk:t468-rand-uuid-results's point, which only a run records).
 ///
 /// GAP A2: every Float literal in range names one element (`docs/amendments.md`, AM-8): IEEE
 /// 754's correctly rounded decimal-to-binary conversion, `-1.0e-400` the negative zero,
@@ -4810,9 +4817,9 @@ module MAIN
 /// is still the one its comment names (cause: the hooks rounded an inexact result silently).
 #[test]
 fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
-    let open = ["m2s(256p8)"];
+    let open = ["m2s(256p8)", "m2s(255p8)"];
     let determined = [
-        "m2s(255p8)",
+        "MInt2Unsigned(255p8)",
         "Infinity *Float 2.0",
         "signFloat(Infinity *Float -2.0)",
         "Infinity *Float 0.5",
