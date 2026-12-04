@@ -7245,9 +7245,10 @@ fn non_left_linear_sentences<'m>(
 /// What separates two equation axioms' argument patterns at every valuation, under no reading,
 /// for [`non_left_linear_sentences`]' unification (k-rust-a8's ruling of 2026-12-05, KLOPREF-2).
 struct Separators<'m> {
-    /// The free constructors: the free generators ([`free_generators`]) declared
-    /// `constructor{}()`. Two of different names share no element, and one is injective, by
-    /// kk:t396-ctor-attribute-alone (4) under every reading: no sentence equates their terms.
+    /// The free generators ([`free_generators`]), each instance apart; with
+    /// [`Self::constructors`], the free constructors ([`Self::free_constructor`]).
+    free: Free<'m>,
+    /// The symbols declared `constructor{}()`.
     constructors: BTreeSet<&'m str>,
     /// The unit, element and concatenation symbols of the collection sorts kk:t34-collection-values
     /// states (a sort passing [`library_collection_sort`]'s test) or kk:t405-hook-attribute
@@ -7298,13 +7299,11 @@ impl<'m> Separators<'m> {
         modules: &[&'m Module],
         declarations: &BTreeMap<&'m str, Declared<'m>>,
     ) -> Self {
-        let constructors = free_generators(errata_declarations, modules, declarations)
-            .into_iter()
-            .filter(|name| {
-                declarations
-                    .get(name)
-                    .is_some_and(|declared| has_attribute(declared.attributes, "constructor"))
-            })
+        let free = free_generators(errata_declarations, modules, declarations);
+        let constructors = declarations
+            .iter()
+            .filter(|(_, declared)| has_attribute(declared.attributes, "constructor"))
+            .map(|(name, _)| *name)
             .collect();
         let sorts = WrittenSorts::of(modules);
         let mut collections = BTreeMap::new();
@@ -7342,6 +7341,7 @@ impl<'m> Separators<'m> {
             .map(|(name, _)| *name)
             .collect();
         Separators {
+            free,
             constructors,
             collections,
             injection: match injections.as_slice() {
@@ -7491,8 +7491,7 @@ impl<'m> Separators<'m> {
                         arguments: right_arguments,
                     },
                 ) => {
-                    let free = |name: &str| self.constructors.contains(name);
-                    if free(&left.name) && free(&right.name) {
+                    if self.free_constructor(left) && self.free_constructor(right) {
                         if left.name != right.name {
                             return Unified::Separated;
                         }
@@ -7585,6 +7584,14 @@ impl<'m> Separators<'m> {
         [(one, other), (other, one)].into_iter().any(|(unit, collection)| {
             matches!(part(unit), Some((CollectionPart::Unit, sort)) if non_empty(collection, sort))
         })
+    }
+
+    /// Whether the instance `symbol` is a free constructor: a free generator ([`Free::contains`],
+    /// untied at that instance) declared `constructor{}()`. Two of different names share no
+    /// element, and one is injective, by kk:t396-ctor-attribute-alone (4) under every reading: no
+    /// sentence equates their terms.
+    fn free_constructor(&self, symbol: &Symbol) -> bool {
+        self.constructors.contains(symbol.name.as_str()) && self.free.contains(symbol)
     }
 
     /// Whether some written sort is below or equal to both `one` and `other` in the written
