@@ -2909,13 +2909,18 @@ ticket = "KK-LAWPROBE-REWRITE-LHS"
 reason = "precision; LAWPROBE3 (b): c : S, S -> S with constructor{}(), functional{}() and unit{}(e()) (t100 (2)'s form), e and a constants with constructor{}() and functional{}(), the rewrite axiom check(c(a, e())) => found, found written apart from every check-term, the start check(a). Strict open on t396 (no-confusion and constructors-for-sort put c apart from a, which t100's unit law c(a, e()) = a contradicts: no model); under the default constructors-unless-equated c heads the unit law's equation, its apartness from a is withheld, and the law makes the start r's left side's set: default finals {found}. Measured: kore.k reaches the step's matcher (a done answer, no ticket) and answers the conditioned list {check(a) and not check(c(a, e())), found where check(a) and check(c(a, e())) meet}. That it does not put c apart from a by their constructor{}() past the unit law's label is inferred from that answer; the section 5b rule that splits is not read here.The law makes the first item empty and the second's condition hold in every model of the default, so the list is true in every model: no missing successor, no decided no model, no value decided. Closed forward by a step matcher that reads a left side's unit term by the law (c(a, e()) as a)"
 
 # LAWPROBE4 (2026-12-04; a8, lane LAWREAD): the matcher's decided no-match branches read for law-carrying symbols.
-# Every decided apart verdict at two heads rests on [t396-apart] and [t396-one-way] (guard: notBool equatedSym, which
+# Of the branches read (match's two-head rule through apartAt and headsApart, argsDone's apartBelow through oneWayAt),
+# the attribute-and-default apart verdicts rest on [t396-apart] and [t396-one-way] (guard: notBool equatedSym, which
 # marks comm{}()/assoc{}()/idem{}() by name, unit{}(), and a written equation's LEFT side head), t493's and t801's
-# one-way rules (the same guard), a written apart sentence, or [t401-inj-ctor-apart] (guard: t401Selected's
-# attributes only, comm and assoc in scope by t401 reason (5): their laws relate c-terms to c-terms only). Two
+# one-way rules (the same guard), or [t401-inj-ctor-apart] (guard: t401Selected's attributes only, comm and assoc in
+# scope by t401 reason (5): their laws relate c-terms to c-terms only); a written apart sentence decides too. Not
+# read for this question: ovlOutsideApart, [t332-terms-only], [t469-element-apart-argument], matchOther's inj-inj
+# and \dv cases, the direct callers of apartWhy and oneWayWhy outside the matcher, the equation path. Two
 # written-law shapes pass those guards and reach a decided no match with a value: a unit-shaped law written as an
 # axiom on a symbol t401 selects (c5183), and a constructor's unit law written with the variable on the left side
-# (c5184). Both measured on the first try: the start's finals, a wrong value each. kore.k is not changed here.
+# (c5184). Both measured on the first try (the rewrite path only): the start's finals, a wrong value each. Which rule
+# decides is read up to the head verdict; that the step then answers the start final is inferred from the answer
+# (section 5's use of the verdict and oneWayAt at check are not read here). kore.k is not changed here.
 # `reaches` by krust 75ce2b3a34 krun of the kcompile of a kore.k byte-identical to main 3378c48458's (wvpair/kc,
 # nice 19, desktop), the answer cell printed by the binding (answer.ts's reader).
 [[waiver]]
