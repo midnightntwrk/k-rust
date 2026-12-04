@@ -6126,6 +6126,31 @@ fn a_proper_domain_at_a_total_head_answers_its_ticket() {
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
+/// A proper domain at a head whose one value rests on `functional{}()` alone: the same domain
+/// sentence as [`a_proper_domain_at_a_total_head_answers_its_ticket`], `f` declared
+/// `functional{}()` with no `function{}()`. Under kk:t397's reading `functional-axiom` `f` has one
+/// value at every argument, which the domain denies at `I = d()` (no model, kk:t836); under its
+/// other reading the domain states only where `f` has a value. Whether the domain fails somewhere
+/// is not decided and the reading is not opened, so the sentence is refused in both modes with
+/// the ceil axiom's ticket, where before it was not seen and the run gave its finals (a8's ruling
+/// (3) of 2026-12-05, OVLTOP-4d item 1: a proper domain must be seen).
+#[test]
+fn a_proper_domain_at_a_functional_alone_head_answers_its_ticket() {
+    const FORM: UndecidedForm = UndecidedForm::CeilDomainAtOneValueHead;
+    let inputs = domain_sentence_inputs("functional{}()");
+    refuses_inputs(
+        "proper domain at a functional-alone head",
+        &inputs,
+        FORM,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    let sentences = found_of_form(&inputs, FORM);
+    assert!(
+        matches!(sentences.as_slice(), [sentence] if sentence.contains("domain-f") && sentence.contains("Lblf")),
+        "{sentences:?}"
+    );
+}
+
 /// The reason is the readers' clause negated on the loaded rule
 /// (`definedness::ceil_equation_unread`, the clauses of `may_state_defined`), each in turn: the
 /// loaded conditional `ceil-g` fails the first; with its `requires` emptied it is read; with its

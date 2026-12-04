@@ -770,7 +770,8 @@ pub enum UndecidedForm {
     EquationNonLeftLinear,
     /// A ceil axiom the checks read, `\ceil(f(Ī)) = D` with no `simplification`, whose `D` is not
     /// `\top`, at a head `f` of exactly one value at every argument (a total function, a written
-    /// one-value sentence, a constructor): outside `D` it gives `f` no value, which the head's
+    /// one-value sentence, a constructor, or `functional{}()` alone on kk:t397's reading
+    /// `functional-axiom`): outside `D` it gives `f` no value, which the head's
     /// fact contradicts, so the text has a model only where `D` holds everywhere, which is not
     /// decided here ([`proper_domains_at_one_value_heads`]). Refused in both modes (a8's ruling
     /// (b) of 2026-12-05, OVLTOP-4d item 1). Last in form order, so a text with another refusing
@@ -1895,8 +1896,13 @@ fn unread_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
 /// value at every argument (`SymbolAttributes::exactly_one_value`): `function{}()` beside
 /// `total{}()` (kk:t465-total-with-function's at-least part), a written one-value sentence, or a
 /// constructor (kk:t400-ctor-functional's at-least part, which its readings share), and no hook
-/// (a ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s). Not seen: a head
-/// whose one value rests on `functional{}()` alone (kk:t397's reading).
+/// (a ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s). Seen too: a
+/// head whose one value rests on `functional{}()` alone
+/// (`SymbolAttributes::one_value_rests_on_functional_axiom`). Under kk:t397's reading
+/// `functional-axiom` that head has one value everywhere and the domain meets it as above; under
+/// its other reading the head has no stated value count and the domain is read. Which reading
+/// holds is not opened here: the sentence is refused in both modes, as at a total head (a8's
+/// ruling (3) of 2026-12-05, OVLTOP-4d item 1; a strict opening at kk:t397 is later precision).
 ///
 /// The sentence holds exactly where `\ceil(f(Ī))` and `D` denote one set: at an argument where
 /// `D` fails, `f` has no value there. The head's fact gives `f` a value at every argument. So the
@@ -1934,7 +1940,8 @@ fn proper_domains_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
             // A ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s, found
             // and measured (a8's NMREFUSE (3)).
             if !proper
-                || !declared.attributes.exactly_one_value()
+                || !(declared.attributes.exactly_one_value()
+                    || declared.attributes.one_value_rests_on_functional_axiom())
                 || declared.attributes.hook.is_some()
             {
                 return None;

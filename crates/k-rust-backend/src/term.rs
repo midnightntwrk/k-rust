@@ -1293,7 +1293,7 @@ impl SymbolAttributes {
     /// kk:t397-functional-attribute-alone and nothing else (the field `functional_axiom_alone`):
     /// a step that uses it asks the reading (`open_point::rests_on_functional_axiom`).
     #[must_use]
-    pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
+    pub fn one_value_rests_on_functional_axiom(&self) -> bool {
         self.functional_axiom_alone
     }
 
