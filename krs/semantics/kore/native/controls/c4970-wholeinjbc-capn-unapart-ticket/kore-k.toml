@@ -1,0 +1,55 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4970-wholeinjbc-capn-unapart-ticket.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4970-wholeinjbc-capn-unapart-ticket.kore):
+#   native/controls/c1811-kdoverload-t330-capn-not-redefined's sentences with one change: capN's
+#   equation gives d (:29), a constant of Gas declared with no attribute (:11) whose one-value sentence is
+#   written (:22) and which no apart sentence names. Sorts Gas and N (:4, :5); inj (:6); capGas with
+#   anywhere{}(), functional{}() and injective{}() (:7); capN a total function (:8); inf and z with
+#   constructor{}() (:9, :10); inj{N, Gas}'s subsort axiom (:13); capGas's one-value sentence (:15), its
+#   injectivity (:16) and its apartness from inf (:17); the one-value sentences of capN, inf, z and d
+#   (:19-22); the no-junk axioms of Gas (capGas-terms, inf, injected N's) and of N (z) (:24, :25); the
+#   overload axiom capGas(inj(K0)) = capN(K0) (:27); capN(z) = d in kompile's form (:29). No rewrite
+#   axiom stands. The start is capN(z).
+#   The theory has a model, M. N's carrier is {z}. Gas's is the terms over the two atoms inf and iz under
+#   one unary successor s: s^n(inf) and s^n(iz), n >= 0, all different. inf denotes {inf}, z {z},
+#   inj{N, Gas}(z) {iz}, capGas(x) {s(x)}, capN(z) {s(iz)} and d {s(iz)}. Every sentence holds: each
+#   symbol is one-valued (:13, :15, :19-22); capGas is one-to-one, so :16 holds at every pair of elements;
+#   s(x) is never inf, so :17 holds; every element of Gas is s(x), inf or iz, and N's is z, so :24 and :25
+#   hold; at K0 = z, the one element of N, capGas(inj(z)) = {s(iz)} = capN(z), so :27 holds; and :29
+#   holds at X0 = z. Every written axiom holds at every valuation (k-rust-a8's ruling of 2026-12-03), and
+#   M satisfies each one as written.
+#   The end. In every model capN(z) is d's set by :29, its premise holding at z's one element (:21), and
+#   d has exactly one element (:22); no rewrite axiom stands, so the start's finals are {d}.
+#   No open point bears.
+#   - kk:t330-ovl-fun-ctor (parameter constructor-overloading-function). Neither reading removes or
+#     narrows a written sentence (c1811's argument), and M satisfies every written sentence, so neither
+#     reading takes M away; the finals are read from :29 and :22 alone.
+#   - kk:t400-ctor-functional, kk:t397-functional-attribute-alone and kk:t493-injective-attribute-alone:
+#     a reading adds a one-value sentence of a symbol or capGas's injectivity, each of which M satisfies
+#     (every symbol one-valued, capGas one-to-one).
+#   - kk:t396-ctor-attribute-alone: its readings speak of symbols carrying constructor{}(), inf and z
+#     here (two sorts), whose terms M keeps apart from every other term; d carries no attribute, so no
+#     reading of it makes d apart from capGas, and in M d is a capGas-term (s(iz)).
+#   - kk:t401-inj-ctor-distinct: iz is apart from every constructor term of M (inf, and s(x) is capGas's).
+#   - The derivation of the finals uses no other unsettled entry.
+#   What kore.k answers. The whole-text check (kore.k section 5, WHOLEINJ-BC) probes the overload axiom
+#   (:27) at K0 = z, the one constant of N whose one-value sentence is written: capN(z) in the rest is d,
+#   which capGas is not written apart from, so form B finds no witness; capGas's injectivity (:16) meets
+#   one valuation only, so form C finds none. The probe leaves the sentence open and answers the ticket
+#   KK-WHOLETEXT-INJ-EQ-UNDECIDED, never a no model; the value end {d} is held at that ticket under a
+#   FLOW waiver.
+#   What this control kills. Mutation wholeinj-ovl-apart-ignored takes every value of the probe as apart
+#   from Q (form B's witness unchecked): it answers nomodel(kk:t836-written-facts-no-denotation) here,
+#   against the value end {d}.
+
+[inputs]
+DEF = { "$file" = "c4970-wholeinjbc-capn-unapart-ticket.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4970-WHOLEINJBC-CAPN-UNAPART-TICKET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
