@@ -45,13 +45,181 @@ pub enum OverloadPick {
     CoveredOnly,
 }
 
-/// The readings the theory is built under.
-#[derive(Clone, Copy, Debug)]
+/// Row constructor-attribute-meaning (kk:t396-ctor-attribute-alone).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CtorMeaning {
+    /// No no junk; injectivity and distinctness withheld only by t396 (4)'s pairwise test: a
+    /// no-claim equation, written or added by a convention, whose sides are each headed by a
+    /// constructor{}() symbol or a variable (a variable side withholds the other side's head
+    /// against every constructor).
+    StatedLawsOnly,
+    /// Injectivity and distinctness at every constructor{}() symbol outside the overload
+    /// families; no no junk.
+    NoConfusion,
+    /// As no-confusion, and no junk with t396 (14)'s generators.
+    ConstructorsForSort,
+    /// As constructors-for-sort, except that a symbol heading the left side of a no-claim
+    /// equation (written or added by a convention) gets neither injectivity nor distinctness.
+    ConstructorsUnlessEquated,
+}
+
+/// Row constructor-term-value-count (kk:t400-ctor-functional), at the symbols its reader's test
+/// ([ruling.kore] (3)) selects.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ValueCount {
+    /// Exactly one value at every argument tuple.
+    OneValue,
+    /// `\ceil` only; a written one-value axiom of a selected symbol keeps its at-least part, its
+    /// at-most part being the erratum of [ruling.kore] (1), (4).
+    AtLeastOne,
+}
+
+/// Row functional-attribute-meaning (kk:t397-functional-attribute-alone).
+// Alternatives the one-point variations of step 2 take.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FunctionalMeaning {
+    /// functional{}() gives exactly one value at every argument.
+    FunctionalAxiom,
+    /// functional{}() states nothing.
+    StatedLawsOnly,
+}
+
+/// Row injective-attribute-meaning (kk:t493-injective-attribute-alone).
+// Alternatives the one-point variations of step 2 take.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InjectiveMeaning {
+    /// Injectivity at injective{}() (without function{}(), or with anywhere{}()) unless the symbol
+    /// heads the left side of a no-claim equation.
+    InjectivityUnlessEquated,
+    /// Nothing.
+    AttributeOnly,
+    /// Injectivity at every symbol carrying injective{}().
+    InjectivityAxiom,
+    /// One value at every argument, no injectivity.
+    UniqueOutput,
+}
+
+/// Row constructor-terms-finite (kk:t710-ctor-terms-finite), at every sort with no junk.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TermsFinite {
+    /// Every element of a no-junk sort is the value of a finite generator term: a least fixed
+    /// point over all no-junk sorts jointly, from elements of sorts without no junk.
+    Generated,
+    /// Every element is in some generator's image (no finiteness).
+    OneStep,
+}
+
+/// Row hookless-token-literal (kk:t440-hookless-token-dv), at a sort with hasDomainValues{}()
+/// and no hook.
+// Alternatives the one-point variations of step 2 take.
+#[allow(dead_code)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HooklessToken {
+    /// One element per string, different strings different elements: the sort is infinite, so
+    /// no finite carrier holds it (NOT CHECKABLE).
+    DistinctElements,
+    /// Each written `\dv` one element.
+    EveryStringOneElement,
+    /// Written `\dv`s of different strings apart.
+    DistinctTexts,
+    /// Nothing.
+    Unconstrained,
+}
+
+/// Row dv-outside-domain (kk:t815-dv-outside-domain): a `\dv` at a sort with neither hook nor
+/// hasDomainValues{}().
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DvOutside {
+    /// An unconstrained pattern of the sort.
+    NoSentence,
+    /// The text is no definition (NOT CHECKABLE).
+    NotValid,
+}
+
+/// The readings the theory is built under: one field per registry row, and two switches for
+/// settled conventions.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Reading {
     pub overload: OverloadPick,
-    /// kk:t406-ctor-algebraic-attribute [ruling.kore] (5): assoc{}(), comm{}(), idem{}() and
-    /// unit{}(e) on a binary symbol `S, S → S` add their law.
+    /// kk:t100-ctor-unit and kk:t406-ctor-algebraic-attribute [ruling.kore] (5): assoc{}(),
+    /// comm{}(), idem{}() and unit{}(e) on a binary symbol `S, S → S` add their law.
     pub attribute_laws: bool,
+    pub ctor: CtorMeaning,
+    pub value_count: ValueCount,
+    pub functional: FunctionalMeaning,
+    pub injective: InjectiveMeaning,
+    pub finite: TermsFinite,
+    pub token: HooklessToken,
+    pub dv_outside: DvOutside,
+    /// kk:t401-inj-ctor-distinct (1), (2) and kk:t399-inj-coherence-convention's injectivity,
+    /// both only where exactly one sortInjection{}() symbol is declared (kk:t841 (4)).
+    pub injection_conventions: bool,
+}
+
+impl Reading {
+    /// The registry's decided defaults.
+    pub const DECIDED: Reading = Reading {
+        overload: OverloadPick::OverloadEqual,
+        attribute_laws: true,
+        ctor: CtorMeaning::ConstructorsUnlessEquated,
+        value_count: ValueCount::OneValue,
+        functional: FunctionalMeaning::FunctionalAxiom,
+        injective: InjectiveMeaning::InjectivityUnlessEquated,
+        finite: TermsFinite::Generated,
+        token: HooklessToken::DistinctElements,
+        dv_outside: DvOutside::NoSentence,
+        injection_conventions: true,
+    };
+
+    /// The decided defaults with finite generation off: the engine's assignment before the
+    /// points were switchable (e1's tests).
+    pub const TODAY: Reading = Reading {
+        finite: TermsFinite::OneStep,
+        ..Reading::DECIDED
+    };
+
+    /// The points where this assignment differs from the decided defaults.
+    pub fn label(&self) -> String {
+        let d = Reading::DECIDED;
+        let mut out = vec![];
+        if self.overload != d.overload {
+            out.push(format!("t407={:?}", self.overload));
+        }
+        if self.attribute_laws != d.attribute_laws {
+            out.push("t100/t406=off".to_string());
+        }
+        if self.ctor != d.ctor {
+            out.push(format!("t396={:?}", self.ctor));
+        }
+        if self.value_count != d.value_count {
+            out.push(format!("t400={:?}", self.value_count));
+        }
+        if self.functional != d.functional {
+            out.push(format!("t397={:?}", self.functional));
+        }
+        if self.injective != d.injective {
+            out.push(format!("t493={:?}", self.injective));
+        }
+        if self.finite != d.finite {
+            out.push(format!("t710={:?}", self.finite));
+        }
+        if self.token != d.token {
+            out.push(format!("t440={:?}", self.token));
+        }
+        if self.dv_outside != d.dv_outside {
+            out.push(format!("t815={:?}", self.dv_outside));
+        }
+        if self.injection_conventions != d.injection_conventions {
+            out.push("t401/t399=off".to_string());
+        }
+        if out.is_empty() {
+            "decided defaults".into()
+        } else {
+            out.join(", ")
+        }
+    }
 }
 
 /// A decided answer whose negation is searched for.
@@ -59,6 +227,8 @@ pub struct Reading {
 pub enum Answer {
     /// The theory has no model.
     NoModel,
+    /// The closed pattern denotes no element in any model (a refutation, such as of a cycle).
+    Empty(Pattern),
     /// In every model the configurations reached from the start that no rule applies to are
     /// the elements the listed patterns denote (a pattern may carry a condition).
     Finals(Vec<Pattern>),
@@ -94,6 +264,8 @@ struct Attrs {
     idem: bool,
     unit: Option<String>,
     hooked: bool,
+    /// macro, macro-rec, alias or alias-rec.
+    macro_like: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -125,6 +297,10 @@ pub struct Text {
     families: Vec<BTreeSet<Key>>,
     covers: Vec<Cover>,
     written_heads: BTreeSet<String>,
+    /// The no-claim equations: each side's head, and whether the right side is `\bottom`.
+    equations: Vec<(Side, Side, bool)>,
+    /// Sorts declared with hasDomainValues{}().
+    dv_sorts: BTreeSet<String>,
 }
 
 fn attr_named<'a>(attributes: &'a Attributes, name: &str) -> Option<&'a Pattern> {
@@ -158,6 +334,9 @@ fn read_attrs(attributes: &Attributes, hooked: bool) -> Attrs {
         idem: has_attr(attributes, "idem"),
         unit,
         hooked,
+        macro_like: ["macro", "macro-rec", "alias", "alias-rec"]
+            .iter()
+            .any(|n| has_attr(attributes, n)),
     }
 }
 
@@ -179,9 +358,38 @@ fn plain(name: &str) -> Sort {
     }
 }
 
+/// The head of an equation's side, for t396 (4)'s pairwise test.
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Side {
+    Sym(String),
+    Var,
+    Other,
+}
+
+/// A side's head: an application's symbol, a variable, or, through `\and` with `\top` operands
+/// (kompile's right side `\and{S}(t, \top{S}())`), the remaining operand's.
+fn side_of(pattern: &Pattern) -> Side {
+    match pattern {
+        Pattern::Application { symbol, .. } => Side::Sym(symbol.name.clone()),
+        Pattern::Variable(_) => Side::Var,
+        Pattern::And { arguments, .. } => {
+            let rest: Vec<&Pattern> = arguments
+                .iter()
+                .filter(|a| !matches!(a, Pattern::Top { .. }))
+                .collect();
+            match rest.as_slice() {
+                [one] => side_of(one),
+                _ => Side::Other,
+            }
+        }
+        _ => Side::Other,
+    }
+}
+
 /// The equation an axiom states, if it is one: `l = r`, under a premise or not.
 fn equation_of(pattern: &Pattern) -> Option<(&Pattern, &Pattern)> {
     match pattern {
+        Pattern::Forall { body, .. } => equation_of(body),
         Pattern::Equals { left, right, .. } => Some((left, right)),
         Pattern::Implies { right, .. } => match right.as_ref() {
             Pattern::Equals { left, right, .. } => Some((left, right)),
@@ -204,6 +412,8 @@ impl Text {
             families: vec![],
             covers: vec![],
             written_heads: BTreeSet::new(),
+            equations: vec![],
+            dv_sorts: BTreeSet::new(),
         };
         let mut seen = BTreeSet::new();
         text.read_module(definition, module, &mut seen)?;
@@ -232,13 +442,16 @@ impl Text {
                     hooked,
                     name,
                     parameters,
-                    ..
+                    attributes,
                 } => {
-                    if *hooked {
+                    if *hooked || has_attr(attributes, "hook") {
                         return Err(format!("hooked sort {name}: out of scope"));
                     }
                     if !parameters.is_empty() {
                         return Err(format!("parametric sort {name}: out of scope"));
+                    }
+                    if has_attr(attributes, "hasDomainValues") {
+                        self.dv_sorts.insert(name.clone());
                     }
                     self.sorts.push(name.clone());
                 }
@@ -285,6 +498,8 @@ impl Text {
                     Pattern::Rewrites { left, right, .. } => self
                         .rules
                         .push((left.as_ref().clone(), right.as_ref().clone())),
+                    // A simplification is a claim (kk:t217-simp-ens): no sentence of the theory.
+                    _ if has_attr(attributes, "simplification") => {}
                     _ => self.axioms.push((
                         parameters.clone(),
                         pattern.as_ref().clone(),
@@ -308,8 +523,15 @@ impl Text {
                 self.subsorts
                     .push((sort_name(low, &none)?, sort_name(high, &none)?));
             }
-            if let Some((Pattern::Application { symbol, .. }, _)) = equation_of(pattern) {
-                self.written_heads.insert(symbol.name.clone());
+            if let Some((left, right)) = equation_of(pattern) {
+                if let Pattern::Application { symbol, .. } = left {
+                    self.written_heads.insert(symbol.name.clone());
+                }
+                self.equations.push((
+                    side_of(left),
+                    side_of(right),
+                    matches!(right, Pattern::Bottom { .. }),
+                ));
             }
             if let Some(Pattern::Application { arguments, .. }) =
                 attr_named(attributes, "symbol-overload")
@@ -396,30 +618,102 @@ impl Text {
                     .is_some_and(|d| Self::has_law_attribute(&d.attrs)))
     }
 
-    /// Row constructor-attribute-meaning's default constructors-unless-equated, and
-    /// kk:t228-ctor-distinct's scope: constructor{}(), no function{}(), no anywhere{}(), no
-    /// overload family, no equation it heads, no law attribute.
+    /// kk:t396-ctor-attribute-alone's no confusion reaches a constructor{}() symbol, whatever
+    /// else it carries, outside every overload family ((4), member bullet).
+    fn ctor_candidate(&self, name: &str) -> bool {
+        self.decls
+            .get(name)
+            .is_some_and(|d| d.attrs.constructor && !self.in_family(name))
+    }
+
+    /// Row constructor-attribute-meaning: whether the reading states c's no confusion at all
+    /// (stated-laws-only's pairwise withholding is [`Text::withheld`]).
     fn constructor_scope(&self, name: &str, reading: &Reading) -> bool {
+        self.ctor_candidate(name)
+            && (reading.ctor != CtorMeaning::ConstructorsUnlessEquated
+                || !self.equation_head(name, reading))
+    }
+
+    fn is_ctor(&self, name: &str) -> bool {
+        self.decls.get(name).is_some_and(|d| d.attrs.constructor)
+    }
+
+    /// kk:t396-ctor-attribute-alone (4)'s pairwise test, for stated-laws-only: the pairs whose
+    /// distinctness (or, a symbol with itself, injectivity) a no-claim equation withholds, and
+    /// the symbols withheld against every constructor (a variable side). The equations are the
+    /// written ones and the laws kk:t100-ctor-unit and kk:t406 add (unit and idem: a variable
+    /// side; assoc and comm: the symbol on both sides).
+    fn withheld(&self, reading: &Reading) -> (BTreeSet<(String, String)>, BTreeSet<String>) {
+        let mut eqs = self.equations.clone();
+        if reading.attribute_laws {
+            for (n, d) in &self.decls {
+                let s = Side::Sym(n.clone());
+                if d.attrs.unit.is_some() || d.attrs.idem {
+                    eqs.push((s.clone(), Side::Var, false));
+                }
+                if d.attrs.assoc || d.attrs.comm {
+                    eqs.push((s.clone(), s, false));
+                }
+            }
+        }
+        let mut pairs = BTreeSet::new();
+        let mut every = BTreeSet::new();
+        for (l, r, _) in &eqs {
+            let ok = |s: &Side| match s {
+                Side::Sym(n) => self.is_ctor(n),
+                Side::Var => true,
+                Side::Other => false,
+            };
+            if !ok(l) || !ok(r) {
+                continue;
+            }
+            match (l, r) {
+                (Side::Sym(a), Side::Sym(b)) => {
+                    pairs.insert((a.clone(), b.clone()));
+                    pairs.insert((b.clone(), a.clone()));
+                }
+                (Side::Sym(a), Side::Var) | (Side::Var, Side::Sym(a)) => {
+                    every.insert(a.clone());
+                }
+                _ => {}
+            }
+        }
+        (pairs, every)
+    }
+
+    /// kk:t400-ctor-functional [ruling.kore] (3)'s reader's test: a symbol sentence of result
+    /// other than SortK carrying none of function, sortInjection, anywhere, macro, macro-rec,
+    /// alias, alias-rec. It does not read constructor{}().
+    fn t400_selected(&self, name: &str) -> bool {
         self.decls.get(name).is_some_and(|d| {
-            d.attrs.constructor
+            !matches!(&d.result, Sort::Application { name, .. } if name == "SortK")
                 && !d.attrs.function
+                && !d.attrs.sort_injection
                 && !d.attrs.anywhere
-                && !Self::has_law_attribute(&d.attrs)
-                && !self.in_family(name)
-                && !self.equation_head(name, reading)
+                && !d.attrs.macro_like
         })
     }
 
-    /// kk:t401-inj-ctor-distinct (1)'s productions: no function{}(), no anywhere{}(), no overload
-    /// family, neither idem nor unit.
+    /// kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test: none of function,
+    /// sortInjection, anywhere, macro, macro-rec, alias, alias-rec, idem, unit; named by no
+    /// symbol-overload{}() attribute.
     fn injection_apart_scope(&self, name: &str) -> bool {
         self.decls.get(name).is_some_and(|d| {
             !d.attrs.function
+                && !d.attrs.sort_injection
                 && !d.attrs.anywhere
+                && !d.attrs.macro_like
                 && !d.attrs.idem
                 && d.attrs.unit.is_none()
                 && !self.in_family(name)
         })
+    }
+
+    fn sort_injection_count(&self) -> usize {
+        self.decls
+            .values()
+            .filter(|d| d.attrs.sort_injection)
+            .count()
     }
 }
 
@@ -564,6 +858,18 @@ impl<'t> Theory<'t> {
                 keys.insert((inj.clone(), vec![low.clone(), high.clone()]));
             }
         }
+        // t396 (14): one generator per instance of a sort-parametric constructor{}()
+        // declaration, over the declared sorts.
+        for (n, d) in &text.decls {
+            if d.attrs.constructor && !d.params.is_empty() && !d.attrs.sort_injection {
+                for inst in tuples(&vec![text.sorts.len(); d.params.len()]) {
+                    keys.insert((
+                        n.clone(),
+                        inst.iter().map(|&i| text.sorts[i].clone()).collect(),
+                    ));
+                }
+            }
+        }
         for (params, pattern, _) in &text.axioms {
             collect_instances(pattern, &param_subst(params), &mut keys)?;
         }
@@ -583,23 +889,27 @@ impl<'t> Theory<'t> {
     }
 
     fn add_relation(&mut self, key: Key) -> Res<()> {
-        let decl = self
-            .text
-            .decls
-            .get(&key.0)
-            .ok_or_else(|| format!("undeclared symbol {}", key.0))?;
-        let subst: BTreeMap<String, String> = decl
-            .params
-            .iter()
-            .cloned()
-            .zip(key.1.iter().cloned())
-            .collect();
-        let args = decl
-            .args
-            .iter()
-            .map(|s| sort_name(s, &subst))
-            .collect::<Res<Vec<_>>>()?;
-        let result = sort_name(&decl.result, &subst)?;
+        let (args, result) = if key.0 == DV {
+            (vec![], key.1[0].clone())
+        } else {
+            let decl = self
+                .text
+                .decls
+                .get(&key.0)
+                .ok_or_else(|| format!("undeclared symbol {}", key.0))?;
+            let subst: BTreeMap<String, String> = decl
+                .params
+                .iter()
+                .cloned()
+                .zip(key.1.iter().cloned())
+                .collect();
+            let args = decl
+                .args
+                .iter()
+                .map(|s| sort_name(s, &subst))
+                .collect::<Res<Vec<_>>>()?;
+            (args, sort_name(&decl.result, &subst)?)
+        };
         for s in args.iter().chain([&result]) {
             if !self.active.contains_key(s) || s == PARAM_SORT {
                 return Err(format!("symbol {} at undeclared sort {s}", key.0));
@@ -696,6 +1006,14 @@ impl<'t> Theory<'t> {
                     }
                 }
                 (rel.result.clone(), den.iter().map(|c| or(c)).collect())
+            }
+            Pattern::DomainValue { sort, value } => {
+                let key = dv_key(sort, value, subst)?;
+                let rel = self
+                    .rels
+                    .get(&key)
+                    .ok_or_else(|| format!("no relation for {key:?}"))?;
+                (rel.result.clone(), rel.table[0].clone())
             }
             Pattern::Top { sort } => {
                 let sort = sort_name(sort, subst)?;
@@ -902,8 +1220,26 @@ impl<'t> Theory<'t> {
 
     fn written(&mut self) -> Res<()> {
         let mut out = vec![];
+        let mut weakened = vec![];
         for (params, pattern, _) in &self.text.axioms {
-            out.push(self.holds(pattern, &param_subst(params))?);
+            let subst = param_subst(params);
+            // kk:t400-ctor-functional [ruling.kore] (1), (4): under at-least-one, a written
+            // one-value axiom of a symbol the reader's test selects keeps its at-least part.
+            if self.reading.value_count == ValueCount::AtLeastOne
+                && let Some(symbol) = one_value_form(pattern)
+                && self.text.t400_selected(&symbol.name)
+            {
+                let key = instance_key(symbol, &subst)?;
+                out.push(self.ceil_all(&key));
+                weakened.push(symbol.name.clone());
+                continue;
+            }
+            out.push(self.holds(pattern, &subst)?);
+        }
+        if !weakened.is_empty() {
+            self.notes.push(format!(
+                "t400 at-least-one: written one-value axioms read as their at-least part (the at-most part an erratum): {weakened:?}"
+            ));
         }
         self.constraints.extend(out);
         self.notes.push(format!(
@@ -912,14 +1248,6 @@ impl<'t> Theory<'t> {
             self.text.rules.len()
         ));
         Ok(())
-    }
-
-    fn rel_keys_of(&self, name: &str) -> Vec<Key> {
-        self.rels
-            .keys()
-            .filter(|(n, _)| n == name)
-            .cloned()
-            .collect()
     }
 
     /// At every active tuple the application denotes exactly one element.
@@ -936,6 +1264,21 @@ impl<'t> Theory<'t> {
             }
             parts.push(self.tuple_active(&rel.args, tuple).implies(and(&one)));
         }
+        and(&parts)
+    }
+
+    /// At every active tuple the application denotes at least one element.
+    fn ceil_all(&self, key: &Key) -> Bool {
+        let rel = &self.rels[key];
+        let parts: Vec<Bool> = rel
+            .tuples
+            .iter()
+            .enumerate()
+            .map(|(t, tuple)| {
+                self.tuple_active(&rel.args, tuple)
+                    .implies(or(&rel.table[t]))
+            })
+            .collect();
         and(&parts)
     }
 
@@ -994,110 +1337,291 @@ impl<'t> Theory<'t> {
         and(&parts)
     }
 
+    fn keys_where(&self, pred: &dyn Fn(&str) -> bool) -> Vec<Key> {
+        self.rels
+            .keys()
+            .filter(|(n, _)| n != DV && pred(n))
+            .cloned()
+            .collect()
+    }
+
     fn conventions(&mut self) -> Res<()> {
         let text = self.text;
         let reading = self.reading;
         let mut out = vec![];
         let truth = |_: &[usize]| Bool::from_bool(true);
         let names: Vec<String> = text.decls.keys().cloned().collect();
-        // Row functional-attribute-meaning (functional-axiom) and row
-        // constructor-term-value-count (one-value): one value at every argument.
-        for name in &names {
-            let attrs = &text.decls[name].attrs;
-            if attrs.functional || attrs.constructor {
-                for key in self.rel_keys_of(name) {
-                    out.push(self.one_value(&key));
+        // Domain values: kk:t440-hookless-token-dv at a sort with hasDomainValues{}(), and
+        // kk:t815-dv-outside-domain elsewhere.
+        if reading.token == HooklessToken::DistinctElements && !text.dv_sorts.is_empty() {
+            return Err(format!(
+                "NOT CHECKABLE: t440 distinct-elements makes {:?} infinite (one element per string)",
+                text.dv_sorts
+            ));
+        }
+        let dvs: Vec<Key> = self.rels.keys().filter(|(n, _)| n == DV).cloned().collect();
+        for (i, dv) in dvs.iter().enumerate() {
+            if text.dv_sorts.contains(&dv.1[0]) {
+                match reading.token {
+                    HooklessToken::EveryStringOneElement => out.push(self.one_value(dv)),
+                    HooklessToken::DistinctTexts => {
+                        for other in dvs[i + 1..].iter().filter(|o| o.1[0] == dv.1[0]) {
+                            out.push(self.apart(dv, other, &truth, &truth));
+                        }
+                    }
+                    _ => {}
                 }
+            } else if reading.dv_outside == DvOutside::NotValid {
+                return Err(format!(
+                    "NOT CHECKABLE: t815 not-valid: \\dv at {} (no hook, no hasDomainValues) makes the text no definition",
+                    dv.1[0]
+                ));
             }
         }
-        self.notes.push("functional{}() and constructor{}(): one value at every argument (functional-axiom, one-value)".into());
-        // Row constructor-attribute-meaning (constructors-unless-equated): injectivity and
-        // distinctness in kk:t228-ctor-distinct's scope, and no junk at every sort with a
-        // constructor{}() symbol, its generators being its symbols without function{}() and the
-        // injections into it.
-        let scope: Vec<String> = names
+        if !dvs.is_empty() {
+            self.notes.push(format!(
+                "domain values {dvs:?}: t440 {:?} at hasDomainValues sorts, t815 {:?} elsewhere (an unconstrained pattern)",
+                reading.token, reading.dv_outside
+            ));
+        }
+        // Value counts. kk:t397-functional-attribute-alone at functional{}();
+        // kk:t400-ctor-functional at its reader's test (it does not read constructor{}());
+        // kk:t396-ctor-attribute-alone (5): at least one value at every constructor{}() symbol
+        // without anywhere{}(), under every reading (stated-laws-only excepted where a written
+        // no-claim equation gives its term no value, `c(…) = \bottom`).
+        let bottom_heads: BTreeSet<String> = text
+            .equations
             .iter()
-            .filter(|n| text.constructor_scope(n, &reading))
-            .cloned()
+            .filter_map(|(l, _, bottom)| match l {
+                Side::Sym(n) if *bottom => Some(n.clone()),
+                _ => None,
+            })
             .collect();
-        for (i, a) in scope.iter().enumerate() {
-            let ka = (a.clone(), vec![]);
-            out.push(self.apart(&ka, &ka, &truth, &truth));
-            for b in &scope[i + 1..] {
-                let kb = (b.clone(), vec![]);
-                if self.rels[&ka].result == self.rels[&kb].result {
-                    out.push(self.apart(&ka, &kb, &truth, &truth));
-                }
+        let mut one = BTreeSet::new();
+        let mut at_least = BTreeSet::new();
+        for key in self.keys_where(&|_| true) {
+            let attrs = &text.decls[&key.0].attrs;
+            let selected = text.t400_selected(&key.0);
+            if (attrs.functional && reading.functional == FunctionalMeaning::FunctionalAxiom)
+                || (selected && reading.value_count == ValueCount::OneValue)
+                || (attrs.injective && reading.injective == InjectiveMeaning::UniqueOutput)
+            {
+                one.insert(key);
+            } else if (selected && reading.value_count == ValueCount::AtLeastOne)
+                || (attrs.constructor
+                    && !attrs.anywhere
+                    && !(reading.ctor == CtorMeaning::StatedLawsOnly
+                        && bottom_heads.contains(&key.0)))
+            {
+                at_least.insert(key);
             }
         }
-        for sort in &text.sorts {
-            let with_ctor = text.decls.iter().any(|(n, d)| {
-                d.attrs.constructor
-                    && self
-                        .rels
-                        .get(&(n.clone(), vec![]))
-                        .is_some_and(|r| &r.result == sort)
-            });
-            if !with_ctor {
-                continue;
+        for key in &one {
+            out.push(self.one_value(key));
+        }
+        for key in &at_least {
+            out.push(self.ceil_all(key));
+        }
+        self.notes.push(format!(
+            "one value (t397 {:?}, t400 {:?}, t493 unique-output): {one:?}; at least one (t400 at-least-one, t396 (5)): {at_least:?}",
+            reading.functional, reading.value_count
+        ));
+        // Row constructor-attribute-meaning: no confusion.
+        let (pairs, every) = text.withheld(&reading);
+        let withheld = |a: &str, b: &str| {
+            reading.ctor == CtorMeaning::StatedLawsOnly
+                && (every.contains(a)
+                    || every.contains(b)
+                    || pairs.contains(&(a.to_string(), b.to_string())))
+        };
+        let scope_keys = self.keys_where(&|n| text.constructor_scope(n, &reading));
+        let mut stated = vec![];
+        for (i, ka) in scope_keys.iter().enumerate() {
+            if !withheld(&ka.0, &ka.0) {
+                out.push(self.apart(ka, ka, &truth, &truth));
+                stated.push(format!("{}~{}", ka.0, ka.0));
             }
-            let generators: Vec<Key> = self
-                .rels
-                .iter()
-                .filter(|((n, _), r)| &r.result == sort && !text.decls[n].attrs.function)
-                .map(|(k, _)| k.clone())
-                .collect();
-            for e in 0..self.bound {
-                let mut built = vec![];
-                for g in &generators {
-                    built.extend(self.rels[g].table.iter().map(|row| row[e].clone()));
+            for kb in &scope_keys[i + 1..] {
+                if self.rels[ka].result == self.rels[kb].result && !withheld(&ka.0, &kb.0) {
+                    out.push(self.apart(ka, kb, &truth, &truth));
+                    stated.push(format!("{}~{}", ka.0, kb.0));
                 }
-                out.push(self.active[sort][e].implies(or(&built)));
             }
         }
         self.notes.push(format!(
-            "constructors-unless-equated: injective and pairwise apart {scope:?}; one-step no junk at each sort with a constructor (generators: its symbols without function{{}}() and its injections)"
+            "t396 {:?}: no confusion stated at {stated:?} (overload-family members never)",
+            reading.ctor
         ));
-        // Row injective-attribute-meaning: injective{}() without function{}() (or with
-        // anywhere{}()), heading no equation.
-        let mut injective = vec![];
-        for name in &names {
-            let attrs = &text.decls[name].attrs;
-            if attrs.injective
-                && (!attrs.function || attrs.anywhere)
-                && !text.equation_head(name, &reading)
-            {
-                for key in self.rel_keys_of(name) {
-                    out.push(self.apart(&key, &key, &truth, &truth));
-                    injective.push(key);
-                }
-            }
-        }
-        self.notes
-            .push(format!("injective{{}}(): injective {injective:?}"));
-        // kk:t401-inj-ctor-distinct (1) and (2).
+        // The constructors outside every family that head no equation, for
+        // kk:t407-overload-uncovered's overload-equal.
+        let scope: Vec<String> = names
+            .iter()
+            .filter(|n| {
+                text.ctor_candidate(n)
+                    && !text.equation_head(n, &reading)
+                    && self.rels.contains_key(&((*n).clone(), vec![]))
+            })
+            .cloned()
+            .collect();
+        // No junk (constructors-for-sort, constructors-unless-equated), t396 (14)'s generators:
+        // constructor{}() symbols of result S (equation heads and family members included; one
+        // per instance of a sort-parametric one), the injections into S, and S's domain values.
+        // A symbol without constructor{}() is never a generator.
         let injections: Vec<Key> = self
             .rels
             .keys()
-            .filter(|(n, p)| p.len() == 2 && has_sort_injection(&text.decls[n]))
+            .filter(|(n, p)| n != DV && p.len() == 2 && has_sort_injection(&text.decls[n]))
             .cloned()
             .collect();
-        for inj in &injections {
-            let sort = &inj.1[1];
-            for name in names.iter().filter(|n| text.injection_apart_scope(n)) {
-                let key = (name.clone(), vec![]);
-                if self.rels.get(&key).is_some_and(|r| &r.result == sort) {
-                    out.push(self.apart(inj, &key, &truth, &truth));
+        if matches!(
+            reading.ctor,
+            CtorMeaning::ConstructorsForSort | CtorMeaning::ConstructorsUnlessEquated
+        ) {
+            let mut family: BTreeMap<String, Vec<Key>> = BTreeMap::new();
+            for (key, rel) in &self.rels {
+                if key.0 != DV && text.decls[&key.0].attrs.constructor {
+                    family.entry(rel.result.clone()).or_default();
                 }
             }
-            for other in &injections {
-                if other > inj && other.1[1] == *sort && !self.common_lower(&inj.1[0], &other.1[0])
-                {
-                    out.push(self.apart(inj, other, &truth, &truth));
+            let mut skipped = vec![];
+            family.retain(|s, _| {
+                // At a hasDomainValues sort the unwritten domain values are generators too, and
+                // no reading of t440 that has a finite model stops them covering the carrier.
+                let keep = !text.dv_sorts.contains(s);
+                if !keep {
+                    skipped.push(s.clone());
                 }
+                keep
+            });
+            for (key, rel) in &self.rels {
+                if let Some(gens) = family.get_mut(&rel.result)
+                    && key.0 != DV
+                    && (text.decls[&key.0].attrs.constructor || injections.contains(key))
+                {
+                    gens.push(key.clone());
+                }
+            }
+            let reached_arg = |reach: &BTreeMap<String, Vec<Bool>>, s: &String, i: usize| {
+                reach
+                    .get(s)
+                    .map(|r| r[i].clone())
+                    .unwrap_or_else(|| self.active[s][i].clone())
+            };
+            let image = |reach: &BTreeMap<String, Vec<Bool>>, s: &String, e: usize| {
+                let mut cells = vec![];
+                for g in &family[s] {
+                    let rel = &self.rels[g];
+                    for (t, tuple) in rel.tuples.iter().enumerate() {
+                        let mut parts: Vec<Bool> = rel
+                            .args
+                            .iter()
+                            .zip(tuple)
+                            .map(|(a, &i)| reached_arg(reach, a, i))
+                            .collect();
+                        parts.push(rel.table[t][e].clone());
+                        cells.push(and(&parts));
+                    }
+                }
+                or(&cells)
+            };
+            let reach = match reading.finite {
+                // One step: every element in some generator's image (arguments anywhere).
+                TermsFinite::OneStep => {
+                    let none = BTreeMap::new();
+                    family
+                        .keys()
+                        .map(|s| {
+                            (
+                                s.clone(),
+                                (0..self.bound).map(|e| image(&none, s, e)).collect(),
+                            )
+                        })
+                        .collect::<BTreeMap<String, Vec<Bool>>>()
+                }
+                // Generated: the least fixed point over all no-junk sorts jointly, from elements
+                // of sorts without no junk; it saturates within the total carrier size.
+                TermsFinite::Generated => {
+                    let mut reach: BTreeMap<String, Vec<Bool>> = family
+                        .keys()
+                        .map(|s| (s.clone(), vec![Bool::from_bool(false); self.bound]))
+                        .collect();
+                    for _ in 0..self.bound * family.len() {
+                        reach = family
+                            .keys()
+                            .map(|s| {
+                                let row = (0..self.bound)
+                                    .map(|e| or(&[reach[s][e].clone(), image(&reach, s, e)]))
+                                    .collect();
+                                (s.clone(), row)
+                            })
+                            .collect();
+                    }
+                    reach
+                }
+            };
+            for (s, row) in &reach {
+                for (e, r) in row.iter().enumerate() {
+                    out.push(self.active[s][e].implies(r));
+                }
+            }
+            self.notes.push(format!(
+                "no junk (t710 {:?}) at {:?}; generators {:?}; not stated at hasDomainValues sorts {skipped:?}",
+                reading.finite,
+                family.keys().collect::<Vec<_>>(),
+                family.values().collect::<Vec<_>>()
+            ));
+        }
+        // Row injective-attribute-meaning.
+        let mut injective = vec![];
+        for key in self.keys_where(&|n| text.decls[n].attrs.injective) {
+            let attrs = &text.decls[&key.0].attrs;
+            let states = match reading.injective {
+                InjectiveMeaning::InjectivityUnlessEquated => {
+                    (!attrs.function || attrs.anywhere) && !text.equation_head(&key.0, &reading)
+                }
+                InjectiveMeaning::InjectivityAxiom => true,
+                _ => false,
+            };
+            if states {
+                out.push(self.apart(&key, &key, &truth, &truth));
+                injective.push(key);
             }
         }
-        self.notes.push("kk:t401-inj-ctor-distinct (1), (2): injections apart from the sort's non-function, non-family productions without idem or unit, and from one another without a common lower sort".into());
+        self.notes.push(format!(
+            "t493 {:?}: injective {injective:?}",
+            reading.injective
+        ));
+        // kk:t401-inj-ctor-distinct (1), (2) and kk:t399-inj-coherence-convention's injectivity,
+        // only where exactly one symbol carries sortInjection{}() (kk:t841 (4)).
+        if reading.injection_conventions && text.sort_injection_count() == 1 {
+            for inj in &injections {
+                out.push(self.apart(inj, inj, &truth, &truth));
+                let sort = &inj.1[1];
+                if sort != "SortK" {
+                    for name in names.iter().filter(|n| text.injection_apart_scope(n)) {
+                        let key = (name.clone(), vec![]);
+                        if self.rels.get(&key).is_some_and(|r| &r.result == sort) {
+                            out.push(self.apart(inj, &key, &truth, &truth));
+                        }
+                    }
+                }
+                for other in &injections {
+                    if other > inj
+                        && other.1[1] == *sort
+                        && !self.common_lower(&inj.1[0], &other.1[0])
+                    {
+                        out.push(self.apart(inj, other, &truth, &truth));
+                    }
+                }
+            }
+            self.notes.push("t401 (1), (2): injections apart from the sort's productions in (4)'s scope and from one another without a common lower sort; t399: each injection injective".into());
+        } else {
+            self.notes.push(format!(
+                "t401/t399 not applied ({} sortInjection symbols, switch {})",
+                text.sort_injection_count(),
+                reading.injection_conventions
+            ));
+        }
         // Row overload-uncovered-arguments.
         if reading.overload == OverloadPick::OverloadEqual {
             for family in &text.families {
@@ -1158,7 +1682,7 @@ impl<'t> Theory<'t> {
                 "attribute laws (assoc, comm, idem as x x = x where defined, unit): {added:?}"
             ));
         }
-        self.notes.push("not encoded: finite generation (row constructor-terms-finite), the injection triangle (texts with subsort chains are refused), hooked sorts and symbols, errata exclusion".into());
+        self.notes.push("not encoded: the injection triangle and transitive subsorts (texts with subsort chains are refused), hooked sorts and symbols, errata exclusion".into());
         self.constraints.extend(out);
         Ok(())
     }
@@ -1212,6 +1736,10 @@ impl<'t> Theory<'t> {
     pub fn negation(&self, start: &Pattern, answer: &Answer) -> Res<Bool> {
         let finals = match answer {
             Answer::NoModel => return Ok(Bool::from_bool(true)),
+            Answer::Empty(p) => {
+                let (_, d) = self.eval(p, &BTreeMap::new(), &Env::new())?;
+                return Ok(or(&d));
+            }
             Answer::Finals(finals) => finals,
         };
         let none = BTreeMap::new();
@@ -1383,8 +1911,55 @@ fn collect_instances(
             collect_instances(left, subst, out)?;
             collect_instances(right, subst, out)
         }
+        Pattern::DomainValue { sort, value } => {
+            out.insert(dv_key(sort, value, subst)?);
+            Ok(())
+        }
         _ => Ok(()),
     }
+}
+
+/// The symbol of a written one-value axiom `\exists Val. Val = σ(K1, …, Kn)` (either side
+/// order), its arguments distinct element variables other than `Val`.
+fn one_value_form(pattern: &Pattern) -> Option<&Symbol> {
+    let Pattern::Exists { variable, body, .. } = pattern else {
+        return None;
+    };
+    let Pattern::Equals { left, right, .. } = body.as_ref() else {
+        return None;
+    };
+    let app = match (left.as_ref(), right.as_ref()) {
+        (Pattern::Variable(v), a) | (a, Pattern::Variable(v)) if v.name == variable.name => a,
+        _ => return None,
+    };
+    let Pattern::Application { symbol, arguments } = app else {
+        return None;
+    };
+    let mut seen = BTreeSet::new();
+    for a in arguments {
+        match a {
+            Pattern::Variable(v)
+                if v.kind == VariableKind::Element
+                    && v.name != variable.name
+                    && seen.insert(v.name.clone()) => {}
+            _ => return None,
+        }
+    }
+    Some(symbol)
+}
+
+/// The relation name of a written `\dv`: a nullary relation per sort and string.
+const DV: &str = "\\dv";
+
+fn dv_key(
+    sort: &Sort,
+    value: &k_rust_kore::kore::ast::KoreString,
+    subst: &BTreeMap<String, String>,
+) -> Res<Key> {
+    Ok((
+        DV.to_string(),
+        vec![sort_name(sort, subst)?, format!("{value:?}")],
+    ))
 }
 
 fn construct_name(pattern: &Pattern) -> &'static str {
