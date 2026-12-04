@@ -2761,6 +2761,22 @@ fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
     }
 }
 
+/// Whether the operation `hook` names is defined only at arguments that are builtin values at
+/// `position` (from 0), by the operation's own description, whatever sort the symbol carrying
+/// the hook declares there: every argument of an `INT` operation is an integer and every
+/// argument of a `BOOL` operation a Boolean (domains.md), and `KEQUAL.ite`'s condition is a
+/// Boolean. An element no builtin domain holds is then no argument of the operation, which gives
+/// it no value there. Narrower than [`reads_builtin_values`], which defers name-misreads and so
+/// may take in an operand the operation reads as any term: here a hook outside this list is
+/// never said to give no value.
+#[must_use]
+pub fn defined_only_at_builtin_values(hook: &str, position: usize) -> bool {
+    match HookName::parse(hook).map(HookName::kind) {
+        Some(HookNamespace::Int | HookNamespace::Bool) => true,
+        _ => hook == "KEQUAL.ite" && position == 0,
+    }
+}
+
 /// Whether `hook` reads its arguments as builtin values, which its evaluator recognises by their
 /// sorts' names. The `KEQUAL`, collection and `SUBSTITUTION` hooks compare, store and rebuild
 /// their arguments as terms, whatever they denote, and `STRING.token2string` reads any domain

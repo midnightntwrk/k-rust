@@ -4860,3 +4860,182 @@ fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The parameter kk:t207-hook-result-sort's readings of a hooked symbol at sorts at which K's
+/// text does not state its hook are read at.
+const HOOK_AT_DECLARED_SORT: &str = "hook-at-declared-sort";
+
+/// The id of [`HOOK_AT_DECLARED_SORT`]'s decided default, `hook-carries`.
+fn hook_carries_id() -> String {
+    k_rust::direct_answer::reading_id(HOOK_AT_DECLARED_SORT, "hook-carries").unwrap()
+}
+
+/// The control `control`'s ends where a hooked symbol's hook gives it no value at some argument
+/// under `hook-carries` and a fact of the text gives it one value at every argument
+/// (`k_rust::whole_text::hook_silence`): a default run answers `nomodel` of `nomodel`, recording
+/// `hook-carries` alone; a strict run, taking no reading, stops at the point the no model rests
+/// on, recording none.
+#[track_caller]
+fn assert_hook_silence_ends(control: &str, nomodel: &[&str]) {
+    let (text, start, module) =
+        case_inputs(&catalogue().join(format!("native/controls/{control}/kore-k.toml")));
+    let (strict, default) = strict_and_default(&text, &module, &start);
+    match &default.answer {
+        DirectAnswer::NoModel { entries, cause } => {
+            assert_eq!(
+                entries,
+                &nomodel.iter().copied().collect::<BTreeSet<_>>(),
+                "{control}: {cause}"
+            );
+            assert!(
+                cause.contains("under the reading hook-carries the theory has no model"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control}, default: {other:?}"),
+    }
+    assert_eq!(default.readings, [hook_carries_id()], "{control}");
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains(&format!("the open point {HOOK_AT_DECLARED_SORT}:")),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control}, strict: {other:?}"),
+    }
+    assert!(
+        strict.readings.is_empty(),
+        "{control}: {:?}",
+        strict.readings
+    );
+}
+
+/// The ends of `text`'s run from `go` where its hook gives a value at every argument of its
+/// declared sorts: no no model, nothing recorded of [`HOOK_AT_DECLARED_SORT`], and a default
+/// run's finals `finals`.
+#[track_caller]
+fn assert_hook_valued_ends(text: &str, module: &str, finals: &[&str]) {
+    let (strict, default) = strict_and_default(text, module, "Lblgo{}()");
+    for (record, mode) in [(&strict, "strict"), (&default, "default")] {
+        assert!(
+            !matches!(record.answer, DirectAnswer::NoModel { .. }),
+            "{mode}: {:?}",
+            record.answer
+        );
+        assert!(
+            !record.readings.contains(&hook_carries_id()),
+            "{mode}: {:?}",
+            record.readings
+        );
+    }
+    match &default.answer {
+        DirectAnswer::Finals(found) => assert_eq!(
+            printed(found),
+            finals.iter().copied().map(compact).collect::<Vec<_>>()
+        ),
+        other => panic!("default: {other:?}"),
+    }
+}
+
+/// c4462: `plus`, hooked `INT.add`, declared at `(L, N) : N` with `function{}()` and `total{}()`,
+/// `L` with no sort hook and in no subsort pair, and applied by no sentence. Under `hook-carries`
+/// `plus` is `INT.add` at its declared sorts, and no element of `L` is an integer, so `plus` has
+/// no value at any argument whose first is in `L`, which is not empty; kk:t465-total-with-function
+/// gives it one value there: no model, though the run never meets `plus` (the control's
+/// end.toml). The ends are read from that end.toml: `[default_end]`'s ids, and the strict end
+/// open on kk:t207-hook-result-sort alone. The contrast differs only in `plus`'s first argument
+/// sort, `N`, hooked `INT.Int`: `INT.add` has a value at every argument, and the run ends at
+/// `done`.
+#[test]
+fn a_hook_with_no_value_at_its_declared_sorts_beside_a_one_value_fact_answers_no_model_unapplied() {
+    let control = "c4462-singlesb3-t465-hook-no-value-unapplied";
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let strings = |value: &toml::Value| -> Vec<String> {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| item.as_str().unwrap().to_owned())
+            .collect()
+    };
+    let ends = end["end"].as_array().unwrap();
+    assert_eq!(ends.len(), 1, "{control}");
+    assert_eq!(strings(&ends[0]["open"]), ["kk:t207-hook-result-sort"]);
+    let default_end = &end["default_end"];
+    assert_eq!(
+        default_end["defaults"][HOOK_AT_DECLARED_SORT].as_str(),
+        Some("hook-carries")
+    );
+    let nomodel = strings(&default_end["nomodel"]);
+    assert_hook_silence_ends(
+        control,
+        &nomodel.iter().map(String::as_str).collect::<Vec<_>>(),
+    );
+    assert_hook_valued_ends(PLUS_AT_ITS_DOMAIN, "M", &["Lbldone{}()"]);
+}
+
+/// c4462's text with `plus` declared at `(N, N) : N`, `N` hooked `INT.Int`.
+const PLUS_AT_ITS_DOMAIN: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortL{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lbldone{}() : SortS{} []
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbldone{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbldone{}())) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbldone{}()) []
+endmodule []
+"#;
+
+/// c623: `pick{X, Y}`, hooked `KEQUAL.ite`, declared at `(B, X, Y) : X` with a written one-value
+/// sentence at every instance, `B` hooked `BOOL.Bool`. At the instance `pick{S, N}`, `S` and `N`
+/// in no subsort order, the operation's value at a false condition is its third argument, an
+/// element of `N` and none of `S`: under `hook-carries` no value there, against the one-value
+/// sentence, so no model, whatever the run's own instance `pick{N, N}` computes.
+///
+/// The ends are KCore's (KRS's correction of c623's end.toml, which still states the finals
+/// `c(2)` of the run alone, has not landed): under the default, `nomodel` of
+/// kk:t190-eq-ens-total (the written one-value sentence) and kk:t836-written-facts-no-denotation,
+/// recording `hook-carries`; strict, open on kk:t207-hook-result-sort. Under `rest` a model
+/// exists and the end is `{c(2)}`. When the end.toml correction lands, read these from it as the
+/// c4462 pin does. The contrast declares `pick` with one sort parameter at `(B, X, X) : X`, at
+/// whose every instance both branches are of the result sort: the run ends at `c(2)`.
+#[test]
+fn an_ite_whose_branch_lies_outside_its_result_sort_at_an_instance_answers_no_model() {
+    assert_hook_silence_ends(
+        "c623-keqite-instance-two-params",
+        &[
+            "kk:t190-eq-ens-total",
+            "kk:t836-written-facts-no-denotation",
+        ],
+    );
+    assert_hook_valued_ends(ITE_AT_ONE_PARAMETER, "M", &[r#"Lblc{}(\dv{SortN{}}("2"))"#]);
+}
+
+/// c623's hand-written sentences with `pick` declared with one sort parameter at `(B, X, X) : X`.
+const ITE_AT_ONE_PARAMETER: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblpick{SortX}(SortB{}, SortX, SortX) : SortX [function{}(), total{}(), hook{}("KEQUAL.ite"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpick{SortN{}}(\dv{SortB{}}("false"), \dv{SortN{}}("1"), \dv{SortN{}}("2")))) []
+  axiom{R, SortX} \exists{R}(Val:SortX, \equals{SortX, R}(Val:SortX, Lblpick{SortX}(K0:SortB{}, K1:SortX, K2:SortX))) [functional{}()]
+endmodule []
+"#;
