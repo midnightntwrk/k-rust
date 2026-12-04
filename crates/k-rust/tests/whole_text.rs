@@ -6221,7 +6221,8 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
 /// - "constructor" and "one-value" (`d`'s meeting needs kk:t396's `constructors-for-sort` or
 ///   kk:t400's `one-value`): the whole text decides `c`'s variant alone, and Strict answers
 ///   `nomodel{t833}` with no reading. Default answers `nomodel{t833}` with no reading at
-///   "constructor" (the reading-free set ranks above the reading's), but at "one-value" today
+///   "constructor", as K2/K3 give (its cause shows the request's own refusal at `c`, not `d`'s
+///   meeting ranked below, so it may agree with K2/K3 by accident), but at "one-value" today
 ///   answers `nomodel{t100, t833}` recording `kk:t400-ctor-functional#one-value`, where KCore
 ///   K2/K3 (the top rank is the minimal reading sets; reading-free outranks) gives
 ///   `nomodel{t833}` with no reading: UNITCONTRA-4 moves this row.
