@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c4503-listhole-nojunk-list-commute-nomodel.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text. A plain sort KItem with one constant a, carrying no attribute, and its one-value axiom; a
@@ -15,23 +16,33 @@
 #   no-junk sentence
 #   axiom{} \or{KItem}(a(), \bottom{KItem}()) [constructor{}()]; and a run sort S with constants go and
 #   d, go => d. The start is go.
-#   The theory has no model. A disjunction denotes the union of what its disjuncts denote, and an axiom
-#   holds in a model only where it denotes the whole carrier, so every element of KItem is a's; a's
-#   one-value axiom makes a one element e (its plain meaning, no attribute read), so KItem's carrier is
-#   {e}. List is hooked LIST.List with its unit, element and concatenation named, so its elements are the
-#   finite sequences of elements of KItem and cat their concatenation (kk:t34-collection-values
-#   [ruling.kore] (2), (3), settled): here the sequences e^n. k1 and k2 are one element each (their
-#   one-value axioms), k1 = e^n and k2 = e^m, so cat(k1(), k2()) and cat(k2(), k1()) both denote e^(n+m):
-#   over a one-element KItem sequences commute. p's two equations, of one number, both apply at that one
-#   element and state p there to be b's set and c's set, which the apart axiom and the one-value axioms
-#   make two different sets: written facts that demand, at one application, a subset no subset is
-#   (kk:t836-written-facts-no-denotation, its (a), a tie of apart values). No reading of an entry is needed
-#   beyond those statements: no constructor{}() or functional{}() attribute of a, k1, k2, b, c or the
-#   hooks is read (each one-value fact is a written axiom), so neither kk:t400-ctor-functional nor
-#   kk:t397-functional-attribute-alone is met. The end is nomodel {t34, t836}.
+#   The no model, and the reading it holds under. A disjunction denotes the union of what its disjuncts
+#   denote, and an axiom holds in a model only where it denotes the whole carrier, so every element of
+#   KItem is in a's set. List is hooked LIST.List with its unit, element and concatenation named, so its
+#   elements are the finite sequences of elements of KItem and cat their concatenation
+#   (kk:t34-collection-values [ruling.kore] (2), (3), settled). Where a's set is one element e, KItem's
+#   carrier is {e}, List's elements are the sequences e^n, and any two sets of them commute under cat
+#   (cat over sets is the union of its values at their elements): cat(k1(), k2()) and cat(k2(), k1())
+#   denote one non-empty set (k1's and k2's at-least parts). p's two equations, of one number, both apply
+#   at an element of it and state p there to be b's set and c's set, which the apart axiom and b's and c's
+#   at-least parts make two different sets: written facts that demand, at one application, a subset no
+#   subset is (kk:t836-written-facts-no-denotation, its (a), a tie of apart values). That KItem is one
+#   element is the at-most part of a's one-value axiom, the one at-most part the derivation uses.
+#   kk:t400-ctor-functional's reader's test ([ruling.kore] (3)) selects a (a symbol sentence at KItem,
+#   not SortK, with no attribute, so none the test excludes), whether its one-value sentence is written or
+#   not: under t400's one-value that part stands, under at-least-one it is set aside (its [ruling.kore]
+#   (4)). a carries no functional{}(), so kk:t397-functional-attribute-alone does not join. Under
+#   at-least-one the text has a model: KItem = {e1, e2}, a's set {e1, e2} (the no-junk sentence and a's
+#   at-least part hold), k1 = [e1], k2 = [e2], cat(k1(), k2()) = [e1, e2] and cat(k2(), k1()) = [e2, e1]
+#   two sequences, p([e1, e2]) = b, p([e2, e1]) = c, b and c two elements of T; the run then ends at d. So
+#   the strict end is open on t400, and under the decided default (one-value) the end is nomodel
+#   {t34, t836} (KCore's ruling of 2026-12-04 on t400 [ruling.kore] (3): the test does not read
+#   constructor{}(), so an attribute-less constant is selected). (Revised 2026-12-04: this end was
+#   nomodel {t34, t836}, settled, its argument saying that no attribute of a is read so t400 is not met.)
 #   Without the no-junk sentence the text has a model (KItem = {e, e'}, k1 = [e], k2 = [e'], p's two
 #   arguments two sequences), and the run's end is d. So the no-junk sentence's one effect is the model's
-#   existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): a value end d here is a wrong end.
+#   existence, a whole-text question (k-rust-a8's ruling on HOOKSUP2): under the default a value end d
+#   here is a wrong end.
 #   Why it is a LISTHOLE control. The whole-text check ([a8-wholetext-nojunk-consistent]) and section 5b's
 #   set-aside take a no-junk sentence as consistent by form where its generators' image can be S's whole
 #   carrier in a model of the other sentences. Restricting KItem to a's image changes List's carrier too

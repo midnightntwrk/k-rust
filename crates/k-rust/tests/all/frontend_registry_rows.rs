@@ -656,7 +656,12 @@ fn leaf(result: &KoreExecutionResult) -> (String, Vec<String>) {
 /// recording no reading, as no other rule's order depends on the marks, so the recorded reading
 /// is the competition's and krust's acceptance of the text does not depend on the second rule,
 /// where kompile's refusal does; and the text with `owise` alone on the first rule, one mark,
-/// where the unmarked rule (50) steps first to `c()`, recording no reading.
+/// where the unmarked rule (50) steps first to `c()`, recording no reading of the marks.
+///
+/// Each stepped end also lists [`END_COUNT_READINGS`], the readings its count rests on.
+/// Moved: the default ends listed no count readings (cause: krust-integ9, 3cd3079e18,
+/// T400-END: a stepped end owes its count, the {t397, t400} pair; applied ruling a8
+/// 2026-12-02 T400-END). The strict run halts at the marks' open point before any end, as before.
 #[test]
 fn a_definition_kompile_rejects_is_read_as_written() {
     assert!(
@@ -669,7 +674,11 @@ fn a_definition_kompile_rejects_is_read_as_written() {
     assert!(state.contains(b_of_one), "{state}");
     assert_eq!(
         readings,
-        ["rule-owise-beside-priority#priority-attribute"],
+        [
+            END_COUNT_READINGS[0],
+            END_COUNT_READINGS[1],
+            "rule-owise-beside-priority#priority-attribute"
+        ],
         "{state}"
     );
     let strict = run_a_of_one_in(T112_TEXT, ReadingModeArg::Strict);
@@ -688,7 +697,7 @@ fn a_definition_kompile_rejects_is_read_as_written() {
                        </k> [owise]\n  rule <k> a(_) => c() </k>\nendmodule\n";
     let (state, readings) = leaf(&run_a_of_one(owise_alone));
     assert!(state.contains("Lblc{}()"), "{state}");
-    assert_eq!(readings, Vec::<String>::new(), "{state}");
+    assert_eq!(readings, END_COUNT_READINGS, "{state}");
 
     let first_rule_alone = "module T112-PRIO-OWISE-WRITTEN-REJECTED\n  imports INT\n  imports \
                             BOOL\n  syntax Cmd ::= a(Int) [symbol(a)] | b(Int) [symbol(b)] | c() \
@@ -696,8 +705,15 @@ fn a_definition_kompile_rejects_is_read_as_written() {
                             b(X) </k> [owise, priority(40)]\nendmodule\n";
     let (state, readings) = leaf(&run_a_of_one(first_rule_alone));
     assert!(state.contains(b_of_one), "{state}");
-    assert_eq!(readings, Vec::<String>::new(), "{state}");
+    assert_eq!(readings, END_COUNT_READINGS, "{state}");
 }
+
+/// The readings a default stepped end lists for its count (T400-END): t400's `one-value` and
+/// t397's `functional-axiom`, the {t397, t400} pair a strict run leaves open at the end.
+const END_COUNT_READINGS: [&str; 2] = [
+    "constructor-term-value-count#one-value",
+    "functional-attribute-meaning#functional-axiom",
+];
 
 /// A function's equations, `f(5) => 5` of 50 and `f(X) => 0` marked `[owise, priority(40)]`,
 /// run from `go(5)`, which steps to `out(f(5), f(-5))`.
@@ -723,8 +739,13 @@ fn out_of(left: i64, right: i64) -> String {
 /// it: the axiom carries both marks, and its premise states what `owise` states whatever the
 /// number, that no other equation of `f` applies, so it negates the equation of 50. Under that
 /// premise the two equations never both apply, the readings give one theory, and the run gives
-/// `f(5) = 5` and `f(-5) = 0` in the default and strict modes with no reading, as KRS's
-/// `krs/semantics/kore/cases/c59-eq-owise-prio40` does on its KORE.
+/// `f(5) = 5` and `f(-5) = 0` in the default and strict modes with no reading of the marks, as
+/// KRS's `krs/semantics/kore/cases/c59-eq-owise-prio40` does on its KORE.
+///
+/// The stepped end owes its count (T400-END): the default end lists [`END_COUNT_READINGS`], and
+/// the strict end, the same state, is open at that pair and lists no reading. Moved: the default
+/// end listed no reading (cause: krust-integ9, 3cd3079e18, T400-END; applied ruling a8
+/// 2026-12-02 T400-END).
 #[test]
 fn a_function_rule_marked_owise_and_priority_compiles_and_runs_as_its_premise_states() {
     let text = OWISE_PRIO40_TEXT;
@@ -791,9 +812,22 @@ fn a_function_rule_marked_owise_and_priority_compiles_and_runs_as_its_premise_st
         "{arguments:?}"
     );
 
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let (state, readings) = leaf(&run_program_in(text, "OWISE-PRIO40", "go(5)", mode));
+    for (mode, expected) in [
+        (ReadingModeArg::Default, END_COUNT_READINGS.as_slice()),
+        (ReadingModeArg::Strict, [].as_slice()),
+    ] {
+        let result = run_program_in(text, "OWISE-PRIO40", "go(5)", mode);
+        let (state, readings) = leaf(&result);
         assert!(state.contains(&out_of(5, 0)), "{mode:?}: {state}");
-        assert_eq!(readings, Vec::<String>::new(), "{mode:?}: {state}");
+        assert_eq!(readings, expected, "{mode:?}: {state}");
+        if matches!(mode, ReadingModeArg::Strict) {
+            let json = serde_json::to_string(&result).expect("the result serializes");
+            assert!(
+                json.contains("open-point")
+                    && json.contains("functional-attribute-meaning")
+                    && json.contains("constructor-term-value-count"),
+                "{json}"
+            );
+        }
     }
 }

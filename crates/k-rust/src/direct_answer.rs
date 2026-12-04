@@ -110,8 +110,8 @@ use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
-    Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
-    unread_unit_laws,
+    Outside, TopMeetings, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment,
+    unit_law_top_meetings, unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -2197,7 +2197,9 @@ struct RunRequest<'a> {
 /// information ([`own_refusal`]); the answer and its entries are the text's alone.
 ///
 /// A no-junk sentence beside an unlisted injection
-/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)) refuses in
+/// ([`UndecidedForm::NoJunkInjectionUnlisted`](crate::whole_text::UndecidedForm)), or one that
+/// bounds an element sort of a hooked collection
+/// ([`UndecidedForm::NoJunkCollectionCount`](crate::whole_text::UndecidedForm)), refuses in
 /// both modes as the others do, spelled by the readings its no model would rest on
 /// ([`unlisted_injection_refusal`]).
 fn whole_text_record(
@@ -2247,7 +2249,7 @@ fn whole_text_record(
         .chain(own_refusal(&record.answer))
         .collect::<Vec<_>>()
         .join("; ");
-        if found.form == crate::whole_text::UndecidedForm::NoJunkInjectionUnlisted {
+        if found.form.rests_on_value_counts() {
             return unlisted_injection_refusal(cause, mode, named);
         }
         return Ok(DirectRecord {
@@ -2405,9 +2407,10 @@ fn run_record(
     // outside the fragments (`kore::unit_law::unread_unit_laws`) is refused before any meeting at
     // another law: that meeting reads no other law, and its no model would be one of a different
     // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
-    // `crate::whole_text`'s unit-law-unread form).
-    if let Some(found) = unit_law_no_model(definition, module_name)
-        && !found.rests_on_no_reading()
+    // `crate::whole_text`'s unit-law-unread form). Both routes read one set, the same-rank union
+    // (`kore::unit_law::unit_law_top_meetings`, KCore R3): a meeting resting on a reading is
+    // answered here only where no law's meeting rests on none.
+    if let TopMeetings::ReadingBased(found) = unit_law_top_meetings(definition, module_name)
         && unread_unit_laws(definition, module_name).is_none()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
@@ -2853,7 +2856,7 @@ fn no_base_answer(
 /// Two conditions, each sufficient for its half, and both conservative:
 ///
 /// 1. the theory lies in a fragment where it has a model ([`unit_law_fragment`]): the no-model
-///    check finding nothing ([`unit_law_no_model`], asked before) shows no model is missed only
+///    check finding nothing ([`unit_law_top_meetings`], asked before) shows no model is missed only
 ///    there, since outside a fragment its silence is no evidence. The fragment's model is one of
 ///    kk:t710-ctor-terms-finite's `one-step` where a sort's generators build no finite term; a
 ///    run reaches here past [`no_base_answer`] only where the request names a reading under
