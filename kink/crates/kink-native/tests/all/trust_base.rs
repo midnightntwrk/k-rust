@@ -15,10 +15,8 @@
 //! over the partial `/Int`, including the remainder k-rust builds, and check that no leaf with
 //! a K instance is refuted: they are regression rows for the solver's reading.
 
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::passage;
+use crate::support;
 
 use std::time::Duration;
 
@@ -178,10 +176,7 @@ const T_UNSAT_PASSAGES: [passage::Passage; 2] = [
 
 #[test]
 fn the_solver_reading_t_unsat_rests_on_is_pinned() {
-    passage::assert_pinned(
-        kink_patch::repo::repo_root(),
-        &T_UNSAT_PASSAGES,
-    );
+    passage::assert_pinned(kink_patch::repo::repo_root(), &T_UNSAT_PASSAGES);
 }
 
 /// One leaf with a K instance: its halt, feasibility and discard, and the relation query

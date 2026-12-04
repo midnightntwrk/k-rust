@@ -2,11 +2,8 @@
 //! on real k-rust runs and loads, the implementation-chosen hook list pinned against k-rust's
 //! source, and the testdata definitions each definition-level exclusion affects.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -2854,7 +2851,7 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
 /// no longer has; the sentences `RUN_LIST_HOOKS` rests on are otherwise byte-identical, so the
 /// run list reads the same.
 ///
-/// Converted (pins are no evidence, the standing decision quoted in `tests/data.rs`: a digest of
+/// Converted (pins are no evidence, the standing decision quoted in `tests/all/data.rs`: a digest of
 /// k-rust text is a change trigger, never evidence, and is never bumped; when a pin moves, its
 /// meaning is re-derived and the digest is replaced by a probe through krust of the behaviour
 /// kink relies on). The digest moved at k-rust's Float conversions (krust-float-conversion
@@ -3272,7 +3269,7 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 ///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
-/// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
+/// in `tests/all/run_facts.rs` runs each), and every other value it reads is the contract's.
 #[test]
 fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
     let backend = k_rust_backend();

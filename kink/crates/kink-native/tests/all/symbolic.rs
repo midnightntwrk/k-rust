@@ -1,12 +1,8 @@
 //! Live symbolic memory observations and path-level acceptance checks.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-
-mod cache;
+use crate::cache;
+use crate::step_support;
+use crate::support;
 
 use std::{num::NonZeroUsize, time::Duration};
 

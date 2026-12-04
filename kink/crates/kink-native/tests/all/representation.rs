@@ -1,9 +1,7 @@
 //! Clause-level representation premises and the pre-existing fixture admission boundary.
 
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::passage;
+use crate::support;
 
 use std::sync::Arc;
 
@@ -834,7 +832,7 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// its recorded ones (`absFloat` of a zero, `--Float` of a zero but binary64's `0.0`). That only
 /// narrows what the fold writes: no folded value admission reads is new or different, and the
 /// applications left as written are evaluated by the run, which marks the former (excluded as
-/// `implementation-chosen-value`, kink-native `tests/exclusion.rs`) and records the reading of
+/// `implementation-chosen-value`, kink-native `tests/all/exclusion.rs`) and records the reading of
 /// the latter. So admission reads the same.
 ///
 /// float-literal-above-range re-pin (2026-11-28; k-rust krust-float-above-range-repr, KCore rel17,
@@ -882,7 +880,7 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// leaves every hook but the format queries as written in a format with a field of 1. Re-derived:
 /// admission reads a folded value as the element a run computes there, so kink relies on two
 /// things. A fold writes only values a run computes unmarked, and an application whose value is
-/// left open stays as written, so the run that reaches it marks it. kink-native `tests/exclusion.rs`
+/// left open stays as written, so the run that reaches it marks it. kink-native `tests/all/exclusion.rs`
 /// `a_fold_writes_only_values_a_run_computes_unmarked` probes both through kink's own run path:
 /// `Float2String(1.0)` written ground is marked by its run, and `String2Float("1.5")` and
 /// `roundFloat(1.0, 113, 15)` end unmarked, exactly as the same applications the run evaluates.

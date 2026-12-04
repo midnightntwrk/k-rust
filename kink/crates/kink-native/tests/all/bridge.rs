@@ -3,13 +3,9 @@
 //! exhaustive leaf mapping tables are unit tests in `src/bridge.rs`, because adapted
 //! responses cannot be built outside the crate.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-
-mod cache;
+use crate::cache;
+use crate::step_support;
+use crate::support;
 
 use std::{cell::RefCell, num::NonZeroUsize, time::Duration};
 

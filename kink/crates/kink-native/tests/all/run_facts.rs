@@ -6,11 +6,8 @@
 //! on are pinned by digest. Since CF-03 the facts also carry the `shortCircuitReadings` list as
 //! the run's backend recorded it, and whether the run started from a ground state.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
+use crate::support;
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -1336,7 +1333,7 @@ mod kink_tier {
     /// kink27 R3-CENSUS-RUNLEVEL: k-rust's classes are judged per run. k-rust takes a class value
     /// only where its evaluator classifies it and notes it on the run's `implementationChosenValues`
     /// list in an execution, wherever the run reads it (compat "Implementation-chosen hook values",
-    /// pinned by `tests/exclusion.rs` `the_passages_the_census_leaves_to_the_run_list_are_pinned`),
+    /// pinned by `tests/all/exclusion.rs` `the_passages_the_census_leaves_to_the_run_list_are_pinned`),
     /// so the census reads none of them and `classes.k`, one rule per class, is not excluded as a
     /// whole. Each probe lists its class and is `implementation-chosen-value`: a rule's right-hand
     /// side (`keys`, `vals`, `s2l`, `choiceMap`, `choiceSet`, `mixed`, `mdiv`, `nan`, `mz`, `mx`,

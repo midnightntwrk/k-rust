@@ -1,7 +1,6 @@
 //! CS-16 N1-N12: terminal collection values; the boolean bridge and feasibility stay unchanged.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
@@ -93,7 +92,7 @@ fn normal(_: &Pattern) -> ExecutionTerminalKind {
 }
 
 /// Selects the expected value of a profile table: `(no_z3, z3)` columns (README R8), as in
-/// `tests/symbolic.rs`.
+/// `tests/all/symbolic.rs`.
 fn by_profile<T>(no_z3: T, z3: T) -> T {
     if cfg!(feature = "z3") { z3 } else { no_z3 }
 }

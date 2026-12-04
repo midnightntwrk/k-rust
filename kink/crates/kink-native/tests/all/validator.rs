@@ -1,8 +1,7 @@
 //! `NativeValidator` over `testdata/k/counter.k`: kink-patch application
 //! followed by k-rust compilation, publishing nothing unless both succeed.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use k_rust::kompile::{CompileOptions, compile_loaded_definition};
 use kink_native::{MutantRejection, NativeValidator};

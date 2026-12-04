@@ -7,8 +7,7 @@
 //! undecided root pair), its rules labelled as KRS labels every sentence; each test compiles an
 //! edit of its text as kink loads a specification.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

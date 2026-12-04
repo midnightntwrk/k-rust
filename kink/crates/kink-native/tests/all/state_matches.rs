@@ -15,8 +15,7 @@
 //!   with each step's depth, state and bindings, or, where an imported value or an `unless`
 //!   excludes every path, nothing completed, undecided or evicted.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::num::NonZeroU64;
 use std::time::Duration;

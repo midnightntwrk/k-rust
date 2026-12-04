@@ -10,8 +10,7 @@
 //! - Every run collects k-rust's run coverage and carries no trace; a result run carries no
 //!   branch identity, a stepped run does.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

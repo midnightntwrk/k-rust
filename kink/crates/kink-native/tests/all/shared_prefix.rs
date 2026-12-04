@@ -13,12 +13,9 @@
 //! declared vocabulary, with the shared `BackendRelations` the campaign uses and with the
 //! `StructuralDecider`. Equality is of the whole `Result<Evaluation, PatternFailure>`.
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-mod cache;
+use crate::cache;
+use crate::step_support;
+use crate::support;
 
 use std::collections::BTreeMap;
 use std::time::Duration;

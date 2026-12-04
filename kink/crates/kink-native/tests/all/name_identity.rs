@@ -2,8 +2,7 @@
 //! Name equality includes kind and sort; byte identity is recorded but is not required,
 //! because internalization can normalize collections and predicates independently of names.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::{collections::BTreeSet, time::Duration};
 

@@ -13,8 +13,7 @@
 //! - The names of a precondition row and of an equation finding are pinned (k-rust-fuzz pins the
 //!   same literals).
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::BTreeSet;
 
@@ -916,17 +915,20 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// order through `ceil_equation_unread`. The same ceil equations are offered; no meaning moves.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
-    const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
+    const DATA_TERM: &str = include_str!("../../../../../crates/k-rust-backend/src/data_term.rs");
     const INSTANCE_NORMAL: &str =
-        include_str!("../../../../crates/k-rust-backend/src/instance_normal.rs");
-    const DEFINEDNESS: &str = include_str!("../../../../crates/k-rust-backend/src/definedness.rs");
-    const DEFINITION: &str = include_str!("../../../../crates/k-rust-backend/src/definition.rs");
-    const OBSERVATION: &str = include_str!("../../../../crates/k-rust-backend/src/observation.rs");
+        include_str!("../../../../../crates/k-rust-backend/src/instance_normal.rs");
+    const DEFINEDNESS: &str =
+        include_str!("../../../../../crates/k-rust-backend/src/definedness.rs");
+    const DEFINITION: &str = include_str!("../../../../../crates/k-rust-backend/src/definition.rs");
+    const OBSERVATION: &str =
+        include_str!("../../../../../crates/k-rust-backend/src/observation.rs");
     const PRODUCTS: &str =
-        include_str!("../../../../crates/k-rust-backend/src/observation/products.rs");
-    const MAPS: &str = include_str!("../../../../crates/k-rust-backend/src/observation/maps.rs");
-    const LISTS: &str = include_str!("../../../../crates/k-rust-backend/src/observation/lists.rs");
-    const TERM: &str = include_str!("../../../../crates/k-rust-backend/src/term.rs");
+        include_str!("../../../../../crates/k-rust-backend/src/observation/products.rs");
+    const MAPS: &str = include_str!("../../../../../crates/k-rust-backend/src/observation/maps.rs");
+    const LISTS: &str =
+        include_str!("../../../../../crates/k-rust-backend/src/observation/lists.rs");
+    const TERM: &str = include_str!("../../../../../crates/k-rust-backend/src/term.rs");
     let between = |source: &'static str, from: &str, to: &str| {
         let start = source.find(from).unwrap_or_else(|| panic!("no {from:?}"));
         let end = source[start..]

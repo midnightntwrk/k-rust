@@ -1,11 +1,8 @@
 //! State-defined events over complete generated configurations.
 
-#[path = "../../../testdata/k/step_support.rs"]
-mod step_support;
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-mod cache;
+use crate::cache;
+use crate::step_support;
+use crate::support;
 
 use std::time::Duration;
 

@@ -4,8 +4,7 @@
 //! exclusions follow, an inherited witness does not originate, and the prelude depends on no
 //! reading.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,7 +18,7 @@ use k_rust_backend::short_circuit::{
 use kink_native::exclusion::{CauseLink, DefinitionExclusions, ShortCircuitEffect};
 use kink_native::{BACKEND_OPTIONS, NativeValidator};
 
-/// The short-circuit fixtures of `testdata/k/r0c` that `tests/exclusion.rs` judges.
+/// The short-circuit fixtures of `testdata/k/r0c` that `tests/all/exclusion.rs` judges.
 const FIXTURES: [&str; 13] = [
     "scrhs", "screq", "scstr", "scin", "scmlat", "scmloe", "scctl", "scceil", "scfetch", "scpd",
     "scpdc", "scsib", "scthru",
@@ -105,7 +104,7 @@ fn first_link(witness: &Witness, link: &CauseLink) -> bool {
 /// reading-dependent functions are the exclusions' short-circuit symbols: the exclusions present
 /// the shared readings without dropping, adding or changing one, so a reader of the readings
 /// (`krs check`) and kink see one analysis. The exclusions are built from the readings, so this
-/// does not show that the analysis kept its verdicts when it moved; `tests/exclusion.rs`, whose
+/// does not show that the analysis kept its verdicts when it moved; `tests/all/exclusion.rs`, whose
 /// assertions the move left unchanged, does.
 #[test]
 fn the_exclusions_present_the_rule_readings() {

@@ -1,10 +1,7 @@
 //! Pinned declaration-census rows and reference-prelude audits.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
+use crate::support;
 
 use std::{collections::BTreeSet, path::PathBuf};
 
@@ -372,7 +369,7 @@ fn the_krypto_reference_is_the_plugin_text_at_its_pin() {
 }
 
 /// The k-rust tree the workspace builds against: the root of k-rust-backend's path dependency in
-/// k-rust's root manifest, as `tests/exclusion.rs` reads it (kink is a part of k-rust's workspace).
+/// k-rust's root manifest, as `tests/all/exclusion.rs` reads it (kink is a part of k-rust's workspace).
 fn k_rust_tree() -> PathBuf {
     let kink = kink_patch::repo::kink_root();
     let manifest: toml::Value =

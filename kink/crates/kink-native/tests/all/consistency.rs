@@ -4,11 +4,8 @@
 //! the effect of an edit read from the compiled definitions, the source reading as a fail-closed
 //! cross-check (`admit_mutant`), and the probe head shown on self and inner pairs.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-#[path = "../../../testdata/k/passage.rs"]
-mod passage;
+use crate::passage;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;

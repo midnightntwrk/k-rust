@@ -11,8 +11,7 @@
 //! nesting; one rewrite later the leaf comes back as the chain, and kink admits it to k-rust
 //! with its collections associated again, so its length adds no level to the admission.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::time::Duration;
 

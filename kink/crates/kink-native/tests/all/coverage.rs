@@ -1,8 +1,7 @@
 //! Rule coverage of baseline runs and the compiled rule id -> `SentenceRef` map (corpus-scale
 //! CS-03, README section 4.5; semantic-input ticket SI-T04).
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
+use crate::support;
 
 use std::collections::BTreeSet;
 use std::time::Duration;

@@ -6,10 +6,8 @@
 //! no feasibility or discard. The campaign-level attacks are the
 //! `audit_vi_at*` tests of kink-campaign's `coupled.rs`.
 
-#[path = "../../../testdata/k/support.rs"]
-mod support;
-
-mod cache;
+use crate::cache;
+use crate::support;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
