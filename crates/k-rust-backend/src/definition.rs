@@ -6827,11 +6827,13 @@ impl BackendDefinition {
         // readings, so beside such a sentence the text has no model, and the whole text answers
         // `nomodel` before any run's finals (`k_rust::whole_text`, form `written-no-value`,
         // `no_value_sentences`). That form reads a symbol t400's reader's test selects or whose
-        // one-value sentence is written. Not read there: a `constructor{}()` symbol the test does
-        // not select (`kseq`/`dotk` at `SortK`, `anywhere{}()`, sort parameters) with no written
-        // one-value sentence, whose at-least part is kk:t396-ctor-attribute-alone's (5) alone and
-        // yields to such a sentence under its `stated-laws-only` (its (7)), and an injection.
-        // There this check still takes the constructor as nonempty (an open question to a8).
+        // one-value sentence is written. A `constructor{}()` symbol the test does not select
+        // (`kseq`/`dotk` at `SortK`, `anywhere{}()`, sort parameters) with no written one-value
+        // sentence, whose at-least part is kk:t396-ctor-attribute-alone's (5) alone and yields
+        // to such a sentence under its `stated-laws-only` (its (7)), and an injection, are not
+        // taken as nonempty there: such a sentence is refused at the whole text in both modes
+        // (form `written-no-value-residue`, a8's ruling 1 of 2026-12-05), so no run's finals
+        // stand beside it, and this check may keep taking the constructor as nonempty.
         //
         // `total` does not hold where the one value rests on `functional{}()` alone
         // (kk:t397-functional-attribute-alone's reading `functional-axiom`) or on

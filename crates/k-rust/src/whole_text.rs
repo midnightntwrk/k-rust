@@ -634,6 +634,16 @@ pub enum UndecidedForm {
     /// construct, a8's ruling of 2026-12-05 on OVLTOP-4d). Found only where decided false: no
     /// refusal names it.
     WrittenNoValue,
+    /// A sentence of [`Self::WrittenNoValue`]'s form whose term's element would rest, at some
+    /// symbol, on `constructor{}()` alone where kk:t400-ctor-functional's reader's test does not
+    /// select it (`kseq`/`dotk` at `SortK`, an `anywhere{}()` symbol, a sort-parametric symbol,
+    /// an injection), on an injection's or a sort-parametric symbol's written one-value
+    /// sentence, or on a domain value, every other symbol having an element. Such a symbol's
+    /// at-least part is kk:t396-ctor-attribute-alone's (5), which under that entry's
+    /// `stated-laws-only` yields to a written sentence giving its term no value (its (7)), so
+    /// whether the text has a model is not decided here, and the sentence is refused in both
+    /// modes (a8's ruling 1 of 2026-12-05, OVLTOP-4d) rather than taken as surely nonempty.
+    WrittenNoValueResidue,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -760,7 +770,8 @@ impl UndecidedForm {
             | Self::FiniteCarrierApart
             | Self::UnitLawUnread
             | Self::WrittenLawMeetsSpelling(..)
-            | Self::EquationArgumentEquated => true,
+            | Self::EquationArgumentEquated
+            | Self::WrittenNoValueResidue => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -867,6 +878,9 @@ impl UndecidedForm {
             // leaves undecided, is the step krust does not decide: of the class UNDECIDED, named
             // on its own so that step is counted apart (OVLAP-2).
             Self::EquationArgumentEquated => crate::direct_answer::tickets::EQ_ARG_EQUATED,
+            // Whether the term has an element is the open matter, of the class UNDECIDED; no
+            // ticket of its own is proposed.
+            Self::WrittenNoValueResidue => crate::direct_answer::tickets::UNDECIDED,
         }
     }
 
@@ -918,6 +932,7 @@ impl UndecidedForm {
             Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
             Self::EquationArgumentEquated => "equation-argument-equated",
             Self::WrittenNoValue => "written-no-value",
+            Self::WrittenNoValueResidue => "written-no-value-residue",
         }
     }
 }
@@ -1271,12 +1286,10 @@ pub fn read_sentences(
         &modules,
         &declarations,
     ));
-    sentences.decided_false.extend(no_value_sentences(
-        &errata_declarations,
-        loaded,
-        &modules,
-        &declarations,
-    ));
+    let (no_value, no_value_residue) =
+        no_value_sentences(&errata_declarations, loaded, &modules, &declarations);
+    sentences.decided_false.extend(no_value);
+    sentences.undecided.extend(no_value_residue);
     sentences
         .decided_false
         .extend(finite_carrier::written_class_apart_sentences(
@@ -5752,13 +5765,17 @@ fn equated_injection_sentences(
 /// that entry's: an ingredient no clause of t836 admits (ruling a8 NOMODELSET (ii);
 /// [`FalseSentence::ingredient`]), as at [`no_junk_false`].
 ///
-/// Not read: an application whose element rests on `constructor{}()` alone, where t400's test
-/// does not select the symbol (a result sort `SortK`, `anywhere{}()`, sort parameters) and no
-/// one-value sentence is written. Its at-least part is kk:t396-ctor-attribute-alone's (5), and
+/// Refused, not decided (the second list returned, [`UndecidedForm::WrittenNoValueResidue`]; a8's
+/// ruling 1 of 2026-12-05): a term whose element would rest at some symbol on `constructor{}()`
+/// or `sortInjection{}()` alone, where t400's test does not select the symbol (a result sort
+/// `SortK`, `anywhere{}()`, sort parameters, an injection) and no one-value sentence of it is
+/// read, or on a domain value. Its at-least part is kk:t396-ctor-attribute-alone's (5), and
 /// under that entry's reading `stated-laws-only` a written sentence giving its term no value
-/// holds and the attribute states no value there (its (7)), so the text may have a model. Nor
-/// an argument whose element rests on a hook, a function's `total{}()`, an injection's class or
-/// a domain value: those are other entries' elements, and the form names t400's alone. Nor an
+/// holds and the attribute states no value there (its (7)), so the text may have a model; the
+/// symbol is not taken as surely nonempty, and no answer is given beside the sentence.
+///
+/// Not read: an argument whose element rests on a hook, a function's `total{}()` or an
+/// injection's class: those are other entries' elements, and the form names t400's alone. Nor an
 /// equation axiom `\implies(P, \equals(A, \bottom))`: t12 restricts it, and its premise binds
 /// its arguments; at a `constructor{}()` symbol the load refuses it, as it refuses a bare
 /// `\equals`, a `\forall` and a `\not` with no `constructor{}()` (no answer is given beside them).
@@ -5767,7 +5784,7 @@ fn no_value_sentences(
     loaded: &BackendDefinition,
     modules: &[&Module],
     declarations: &BTreeMap<&str, Declared<'_>>,
-) -> Vec<FalseSentence> {
+) -> (Vec<FalseSentence>, Vec<UndecidedSentence>) {
     let theory = theory_axioms(errata_declarations, modules);
     // Each sentence stating an application empty at every valuation: the axiom, its module and
     // the application.
@@ -5815,9 +5832,22 @@ fn no_value_sentences(
         }
     }
     let mut found = Vec::new();
+    let mut residue = Vec::new();
     for (pattern, module, application) in empty {
-        let Some(ingredient) = element_of(&theory, loaded, declarations, application) else {
-            continue;
+        let sentence = format!(
+            "the axiom {} of the module {module}",
+            Printer::compact().print_pattern(pattern)
+        );
+        let ingredient = match element_of(&theory, loaded, declarations, application) {
+            None => continue,
+            Some(TermElement::Residue) => {
+                residue.push(UndecidedSentence {
+                    form: UndecidedForm::WrittenNoValueResidue,
+                    sentence,
+                });
+                continue;
+            }
+            Some(TermElement::Stated(ingredient)) => ingredient,
         };
         let element = if ingredient.is_some() {
             "kk:t400-ctor-functional's readings each give an element, with the written one-value \
@@ -5829,17 +5859,28 @@ fn no_value_sentences(
             form: UndecidedForm::WrittenNoValue,
             entry: WRITTEN_FACTS_ENTRY,
             ingredient,
-            sentence: format!(
-                "the axiom {} of the module {module}",
-                Printer::compact().print_pattern(pattern)
-            ),
+            sentence,
             witness: format!(
                 "at every valuation, where {element} to {}, which the axiom states empty",
                 Printer::compact().print_pattern(application)
             ),
         });
     }
-    found
+    (found, residue)
+}
+
+/// What [`element_of`] finds of a term at every valuation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum TermElement {
+    /// An element, given by written one-value sentences alone (`None`) or with
+    /// kk:t400-ctor-functional's reader's test at some symbol (`Some(VALUE_COUNT_ENTRY)`).
+    Stated(Option<&'static str>),
+    /// Every symbol of the term has an element or is a residue symbol, and some is a residue
+    /// symbol: one whose element would rest on `constructor{}()` or `sortInjection{}()` alone,
+    /// where t400's reader's test does not select it (a result sort `SortK`, `anywhere{}()`, sort
+    /// parameters, an injection) and no one-value sentence of it is read; or a domain value.
+    /// Whether its term has an element is not settled here (a8's ruling 1 of 2026-12-05).
+    Residue,
 }
 
 /// Whether `pattern` denotes the empty set at every valuation by its form alone: `\bottom`, or an
@@ -5855,28 +5896,52 @@ fn empty_by_form(pattern: &Pattern) -> bool {
 /// What gives `pattern` an element at every valuation, for [`no_value_sentences`]: an element
 /// variable, or an application of a symbol without sort parameters that has an element at every
 /// argument ([`element_by`]) to such patterns (a symbol's interpretation is extended to sets
-/// pointwise, so at arguments with elements it has one). `Some(None)` where written one-value
-/// sentences alone give it; `Some(Some(VALUE_COUNT_ENTRY))` where kk:t400-ctor-functional's
-/// readings give some symbol of it its element; `None` where neither does.
+/// pointwise, so at arguments with elements it has one). `Stated(None)` where written one-value
+/// sentences alone give it; `Stated(Some(VALUE_COUNT_ENTRY))` where kk:t400-ctor-functional's
+/// readings give some symbol of it its element; [`TermElement::Residue`] where each symbol has
+/// an element so or is a residue symbol, and some is one; `None` where some symbol is neither.
 fn element_of(
     theory: &[&Pattern],
     loaded: &BackendDefinition,
     declarations: &BTreeMap<&str, Declared<'_>>,
     pattern: &Pattern,
-) -> Option<Option<&'static str>> {
+) -> Option<TermElement> {
     match pattern {
-        Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(None),
-        Pattern::Application { symbol, arguments } if symbol.sort_parameters.is_empty() => {
+        Pattern::Variable(variable) if variable.kind == VariableKind::Element => {
+            Some(TermElement::Stated(None))
+        }
+        Pattern::DomainValue { .. } => Some(TermElement::Residue),
+        Pattern::Application { symbol, arguments } => {
             let declared = declarations.get(symbol.name.as_str())?;
             let selected = loaded
                 .symbols()
                 .get(symbol.name.as_str())
                 .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
-            let mut ingredient = element_by(theory, &symbol.name, declared.parametric, selected)?;
+            let mut found = if symbol.sort_parameters.is_empty()
+                && let Some(ingredient) =
+                    element_by(theory, &symbol.name, declared.parametric, selected)
+            {
+                TermElement::Stated(ingredient)
+            } else if has_attribute(declared.attributes, "constructor")
+                || has_attribute(declared.attributes, "sortInjection")
+                || (!symbol.sort_parameters.is_empty()
+                    && theory
+                        .iter()
+                        .any(|axiom| written_existence(axiom, &symbol.name)))
+            {
+                TermElement::Residue
+            } else {
+                return None;
+            };
             for argument in arguments {
-                ingredient = ingredient.or(element_of(theory, loaded, declarations, argument)?);
+                found = match (found, element_of(theory, loaded, declarations, argument)?) {
+                    (TermElement::Residue, _) | (_, TermElement::Residue) => TermElement::Residue,
+                    (TermElement::Stated(one), TermElement::Stated(other)) => {
+                        TermElement::Stated(one.or(other))
+                    }
+                };
             }
-            Some(ingredient)
+            Some(found)
         }
         _ => None,
     }

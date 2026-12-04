@@ -8792,3 +8792,47 @@ fn a_written_sentence_giving_a_term_not_surely_nonempty_no_value_keeps_the_run()
         );
     }
 }
+
+/// A `SortK` constant `dotk` carrying `constructor{}()` alone, as kompile declares `dotk`, and
+/// the sentence giving its term no value: t400's reader's test does not select a symbol of
+/// result `SortK`.
+const DOTK_NO_VALUE: &str = r"  sort SortK{} []
+  symbol Lbldotk{}() : SortK{} [constructor{}()]
+  axiom{R} \not{R} (\ceil{SortK{}, R} (Lbldotk{}())) [constructor{}()]";
+
+/// a8's ruling 1 of 2026-12-05 (OVLTOP-4d): a written sentence giving a term no value where an
+/// element of the term would rest on a `constructor{}()` symbol t400's reader's test does not
+/// select, with no written one-value sentence, is refused in both modes
+/// (`written-no-value-residue`, KK-KRUST-L3-UNDECIDED), not decided `nomodel`: that symbol's
+/// at-least part is kk:t396-ctor-attribute-alone's (5), which yields to the written sentence
+/// under that entry's `stated-laws-only` (its (7)). The cases: a `dotk`-like constant at
+/// `SortK`; `c` carrying `anywhere{}()` beside `constructor{}()`, its argument X or the constant
+/// a; and `c` selected, applied to the `dotk`-like constant (a residue symbol in an argument).
+/// The cause: without the refusal the run gives its finals {done}.
+#[test]
+fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
+    let anywhere = "constructor{}(), anywhere{}()";
+    let dotk_argument = r"  sort SortK{} []
+  symbol Lbldotk{}() : SortK{} [constructor{}()]
+  symbol Lblk{}(SortK{}) : SortT{} [constructor{}()]
+  axiom{R} \not{R} (\ceil{SortT{}, R} (Lblk{}(Lbldotk{}()))) [constructor{}()]";
+    for (context, inputs) in [
+        ("dotk at SortK", no_value_text(false, DOTK_NO_VALUE)),
+        (
+            "anywhere c at X",
+            no_value_text_of(anywhere, false, &not_ceil("X:SortT{}")),
+        ),
+        (
+            "anywhere c at a",
+            no_value_text_of(anywhere, false, &not_ceil("Lbla{}()")),
+        ),
+        ("k(dotk), k selected", no_value_text(false, dotk_argument)),
+    ] {
+        refuses_inputs(
+            context,
+            &inputs,
+            UndecidedForm::WrittenNoValueResidue,
+            tickets::UNDECIDED,
+        );
+    }
+}
