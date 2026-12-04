@@ -1137,6 +1137,49 @@ mod tests {
     const C_UNIT_E: &str =
         "symbol Lblc{}(SortS{}, SortS{}) : SortS{} [constructor{}(), unit{}(Lble{}())]";
 
+    fn variant(text: &str) -> Option<String> {
+        let definition = parse_definition(text).unwrap();
+        variant_no_model(&definition, "M").map(|found| found.to_string())
+    }
+
+    /// The parametric-variant reader reads exactly what kk:t833-erratum-parametric-variant rules:
+    /// (4)(a)'s form under `axiom{R}` at `d = x`, `x` written one value, is read; the same with
+    /// its connectives at `R` (a pattern using its sort variable, which (5) does not rule) and
+    /// the same at `d` an alias of `x` (whose expansion (6) reads, and which is not computed here)
+    /// are not, though each stands at the sort-parameter silence.
+    #[test]
+    fn the_variant_reader_reads_no_sort_variable_and_no_alias_head() {
+        let body = |other: &str, sort: &str| {
+            module(&format!(
+                "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  \
+                 symbol Lblc{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [unit{{}}(Lble{{}}())]\n  \
+                 alias Lbly{{}}() : SortS{{}} where Lbly{{}}() := Lblx{{}}() []\n  \
+                 axiom{{R}} \\exists{{R}} (Val:SortS{{}}, \\equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblx{{}}())) []\n  \
+                 axiom{{R}} \\not{{{sort}}} (\\and{{{sort}}} (Lblc{{}}(X0:SortS{{}}, X1:SortS{{}}), {other}{{}}())) []"
+            ))
+        };
+        let at_silence = |text: &str| {
+            let definition = parse_definition(text).unwrap();
+            let index = Declarations::indexed(&definition);
+            definition.modules[0]
+                .sentences
+                .iter()
+                .any(|sentence| passed_silence(&index, sentence).is_some())
+        };
+        let read = body("Lblx", "SortS{}");
+        assert_eq!(
+            variant(&read).as_deref(),
+            Some(
+                "an axiom whose sort parameters its pattern does not use states Lblc apart from \
+                 Lblx, beside the unit law of Lblc with Lble"
+            )
+        );
+        for unread in [body("Lblx", "R"), body("Lbly", "SortS{}")] {
+            assert!(at_silence(&unread), "{unread}");
+            assert_eq!(variant(&unread), None, "{unread}");
+        }
+    }
+
     #[test]
     fn a_constructor_unit_apart_from_a_constructor_has_no_model() {
         let text = module(&format!(
