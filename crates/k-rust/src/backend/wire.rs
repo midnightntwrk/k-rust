@@ -563,6 +563,17 @@ pub enum ReadingModeArg {
     Strict,
 }
 
+impl ReadingModeArg {
+    /// The wire's mode of the backend's `mode`.
+    #[must_use]
+    pub const fn of(mode: k_rust_backend::open_point::ReadingMode) -> Self {
+        match mode {
+            k_rust_backend::open_point::ReadingMode::Default => Self::Default,
+            k_rust_backend::open_point::ReadingMode::Strict => Self::Strict,
+        }
+    }
+}
+
 impl From<ReadingModeArg> for k_rust_backend::open_point::ReadingMode {
     fn from(mode: ReadingModeArg) -> Self {
         match mode {
