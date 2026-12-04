@@ -5266,7 +5266,15 @@ fn remainder_at_point(
         .map(|_| crate::open_point::chosen_reading(sign_point, false));
     let mut readings: Vec<_> = beside_its_premise(point, reading).collect();
     readings.extend(sign.map(|sign| (sign_point, sign)));
-    super::at_open_points(point, &readings, operands[1].1, || {
+    // A stop at float-infinity-token-order, the premise, names the infinity token it asks about,
+    // as the comparisons' stop there does (`compared`); every other stop here is renamed to the
+    // application (`super::answered_at_the_application`).
+    let at = if point.stated_under().is_some() && operands[0].0.infinite() {
+        operands[0].1
+    } else {
+        operands[1].1
+    };
+    super::at_open_points(point, &readings, at, || {
         if let Some(sign) = sign
             && sign? != WRITTEN_SIGN
         {
@@ -10583,6 +10591,36 @@ mod tests {
             "{result:?}"
         );
         assert_eq!(opened, None);
+    }
+
+    /// `precisionFloat` and `exponentBitsFloat` at a NaN literal are stated: kk:t726-float-
+    /// precision-exponent-bits (4) leaves the NaN tokens' format to the literal-forms entry, and
+    /// kk:t90-float-literal-forms (3), in what it states under every reading, gives it: `NaN`
+    /// with a suffix names a value of the suffix's format, every NaN literal of a format one
+    /// element of that format. So t726 (1)'s fields are 53 at `NaN`, 24 at `NaNf` and 5 bits of
+    /// exponent at `NaNp10x5`, in every mode, nothing read or recorded (FLOATROWS-3 item 2: not
+    /// kk:t296-total-silent-hook's unnamed value).
+    #[test]
+    fn the_format_fields_of_a_nan_literal_are_its_suffixs() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        for (hook, operand, field) in [
+            ("FLOAT.precision", "NaN", 53),
+            ("FLOAT.precision", "NaNf", 24),
+            ("FLOAT.exponentBits", "NaNp10x5", 5),
+        ] {
+            let arguments = [float(operand)];
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((
+                        BuiltinResult::Value(int_term(BigInt::from(field))),
+                        Vec::new()
+                    )),
+                    "{hook}({operand}) {mode:?}"
+                );
+            }
+        }
     }
 
     /// The two-format declaration reading of `^Float` (`declaration_reading_at_two_formats`)
