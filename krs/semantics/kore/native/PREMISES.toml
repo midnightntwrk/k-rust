@@ -1349,6 +1349,10 @@ ovlfix5b-clean-apart-counted = ["ml-meaning"]
 ovlfix5-uncovered-clean-unread = ["ml-meaning"]
 # OVLFIX6 (kore.k section 3b, rule [t407-overload-equal-clean-variable-side]): a bare-variable side at a member's result sort read as if it could not equate member terms.
 ovlfix6-clean-variable-side-unread = ["ml-meaning"]
+# OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-injection-unclean]): the injection pair at a closed family that is not clean read as the unstated fact, as if no pick stated it.
+ovlfix7-injection-unclean-unstated = ["ml-meaning"]
+# OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-clean-variable-side-and-top]): a side \and{S}(V, \top) read as if it were no variable side.
+ovlfix7-and-top-side-unread = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
 wholeinj-a-partners-dropped = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever other sentences apply P (the run's apartness of P and its partner then rests on a guard that misses a right-side equation).
