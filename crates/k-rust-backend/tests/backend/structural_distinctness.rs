@@ -50,7 +50,8 @@ fn internalized(source: &str) -> BackendDefinition {
 /// decomposed, by a written sentence, for a test whose subject is not
 /// kk:t396-ctor-attribute-alone.
 fn kompiled(source: &str) -> BackendDefinition {
-    let syntax = with_constructor_axioms(parse_definition(source).expect("definition should parse"));
+    let syntax =
+        with_constructor_axioms(parse_definition(source).expect("definition should parse"));
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
@@ -609,7 +610,7 @@ module MAIN
       [subsort{SortInt{}, SortKItem{}}()]
   sort SortR{} []
   hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-  hooked-symbol mapItem{}(SortInt{}, SortInt{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
   hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(mapUnit{}())]
   hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
   hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
@@ -623,17 +624,21 @@ endmodule []"#;
 
 fn disjoint_collection_cases() -> [(&'static str, &'static str, &'static str, &'static str); 3] {
     [
+        // The library Map (its key and value declared at `KItem`), where a shared key has no
+        // value; at a Map sort of the text's own the value of a concatenation, and of an item,
+        // would rest on the reading `hook-carries` of hook-at-declared-sort
+        // (kk:t207-hook-result-sort (6), (7)), which these collisions are not about.
         (
             "map equal values",
             "Map",
-            r#"mapConcat{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")), mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")))"#,
-            r#"mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1"))"#,
+            r#"mapConcat{}(mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))))"#,
+            r#"mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))"#,
         ),
         (
             "map different values",
             "Map",
-            r#"mapConcat{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1")), mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")))"#,
-            r#"mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("1"))"#,
+            r#"mapConcat{}(mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))"#,
+            r#"mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")))"#,
         ),
         // The library Set (its element declared at `KItem`), where an overlap has no value.
         (
