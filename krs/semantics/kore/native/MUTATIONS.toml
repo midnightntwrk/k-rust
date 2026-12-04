@@ -8602,3 +8602,12 @@ misunderstanding = "Two members of an overload family whose argument sorts at so
   file = "kore.k"
   find = "    requires ovlNoLower(Fu, A, B)"
   replace = "    requires false andBool ovlNoLower(Fu, A, B)"
+
+# OVLFIX3 (2026-12-04): rule [t407-overload-equal-outside-family] true (kore.k section 3b), a member that heads no equation read apart from an outside constructor whatever its family's other members head.
+[[mutation]]
+id = "ovlfix3-mirror-member-only"
+misunderstanding = "A member of a meet-closed overload family that heads no equation is read as if only its own equations could make its terms a constructor's, so kk:t407-overload-uncovered's reading overload-equal is read of it against a constructor outside every family even where another member heads a written equation. Against the meaning of the written text: the overload axioms equate the members' terms at covered arguments, so a written g(Y) = c at the general member makes every p(i) c's element (g(inj(i)) = p(i)); overload-equal states p(i) apart from c, so under the default pick the text has no model, and the finals the apart verdict leads to hold under no reading. The edit makes rule [t407-overload-equal-outside-family] true, as before OVLFIX3 (main at 67edc486f8). Expected killer: native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel (the family g(Exp), p(Int), g(inj(X)) = p(X), a written g(Y) = c, r = top(p(X)) => fin, the start top(c())): its default end is nomodel; under the mutant p is apart from c and kore.k answers the finals top(c()), a value (measured on main 67edc486f8's kcompile, krust 75ce2b3a34). Not yet measured as a mutant (OVLFIX3 handback)."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-overload-equal-outside-family]: ovlOutsideFam(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)"
+  replace = "rule [t407-overload-equal-outside-family]: ovlOutsideFam(_, _:KoreSymbolId) => true"

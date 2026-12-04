@@ -1417,12 +1417,18 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # Controls, by each family's meets (read in each control's end argument):
 #   c4533: {sumEE, sumEI}, two members, the meet sumEI's own, meet-closed;
 #   c640, c113: Q, L and R with no member at the meet of L's and R's argument sorts.
+# OVLFIX2/OVLFIX3 (k-rust-a8's rulings of 2026-12-04, the reading named, not silent): rules
+# [t407-overload-equal-outside-clean] (a member heading only its family's overload axioms, against a
+# constructor outside every family), [t407-overload-equal-injection] (a member against inj{A,S}(v))
+# and [t407-overload-equal-outside-family] (the family-wide clean test of the outside verdict) each
+# read kk:t407-overload-uncovered#overload-equal, the pick at a meet-closed family; the strict ends
+# of their controls stop at this row (open on t407): c4952, c4953, c4955.
 [[default]]
 entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered", "KORE-NATIVE.t407-overload-equal-outside-clean", "KORE-NATIVE.t407-overload-equal-injection", "KORE-NATIVE.t407-overload-equal-outside-family"]
 [default.controls]
 overload-equal = ["c4533-t197written-twin-uncovered"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
