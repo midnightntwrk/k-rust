@@ -907,6 +907,9 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// and BYTES.get/update/substr). Each decides from the written axioms, the host rows and the
 /// claims it proves, and none answers `true` where it asked. The probes answer as before, the
 /// power probe re-pinned to the ground power's own `\ceil` (`a_power_off_its_domain_is_never_shown_to_exist`).
+/// Then, over main e74b80614a: `selector_checked`, by MAINFIX-5 (a8 Q-M5): a projection's domain
+/// contract declines a withheld ceil claim, so a selector's definedness no longer rests on one;
+/// it decides from the projection's own equations and the host rows. The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1237,7 +1240,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "5cf99f0a91a827460865eeb4a4ed5ee2cf1529b4d066e70372651e7721f2f9fb"
+                "dc833e53943204cd85e78fb751c6f4cc1270f6b2341f028ab1773013e9b1c358"
             ),
             (
                 "map_lookup_domain",
