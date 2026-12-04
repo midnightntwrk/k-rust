@@ -62,6 +62,14 @@
 #   on both (a8's ruling, 2026-12-01: where a t400-selected symbol carries functional{}(), the open set is
 #   {t397, t400}). The count is asked at the end, where the done-term is final (C1); its arguments' values
 #   are the hooks' and freshInt's equation's and need none. No other unsettled entry bears.
+#   ENDS493B (a8 with KCore, 2026-12-05): every symbol of this text that carries functional{}() without
+#   function{}() also carries injective{}(), so the at-most part used above belongs to a symbol in
+#   kk:t493-injective-attribute-alone's scope (its (9)). t493's unique-output states the functional
+#   pattern for that symbol (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is
+#   that part; t493's other readings state an injectivity or nothing, and no value count, so the model
+#   above that parts the end stands under them. So t493 joins the strict end's open set: the at-most part
+#   stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+#   pattern). This supersedes the set {t397, t400} named above; the default end does not move.
 
 [inputs]
 DEF = { "$file" = "c1060-attr-no-sentence-keys.kore" }

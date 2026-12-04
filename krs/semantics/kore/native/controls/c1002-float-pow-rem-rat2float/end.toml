@@ -49,10 +49,18 @@ end, where the c-term is final (C1); its arguments' values are the settled entri
 What this control tells. The base against the exponent of pow, the nearest integer (not truncation:
 5.0 %Float 3.0 is 2.0 under fmod's truncated quotient) in rem, and r2f's argument order and its
 rounding to nearest at binary32 (1/3 rounded towards zero is 11184810 * 2^-25).
+ENDS493B (a8 with KCore, 2026-12-05): every symbol of this text that carries functional{}() without
+function{}() also carries injective{}(), so the at-most part used above belongs to a symbol in
+kk:t493-injective-attribute-alone's scope (its (9)). t493's unique-output states the functional
+pattern for that symbol (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is
+that part; t493's other readings state an injectivity or nothing, and no value count, so the model
+above that parts the end stands under them. So t493 joins the strict end's open set: the at-most part
+stands under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional
+pattern). This supersedes the set {t397, t400} named above; the default end does not move.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }

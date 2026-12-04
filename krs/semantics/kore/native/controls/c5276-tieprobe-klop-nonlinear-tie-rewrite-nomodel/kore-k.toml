@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel.kore): sorts S and P; at S the constants a and b, each with
+#   constructor{}() and functional{}() (:5, :6), the constant k with function{}() alone (:7), g : S -> S with
+#   constructor{}() and functional{}() (:8) and f : S, S -> S with function{}() and functional{}() (:9); at P
+#   check : S -> P and the constant found, each with constructor{}() and functional{}() (:10, :11); one-value
+#   sentences of a, b, k, every g-term, every f-term, every check-term and found (:12-:18); a and b written
+#   apart (:19); found written apart from every check-term (:20); f's two equation axioms in kompile's
+#   non-left-linear form, neither with a priority mark: e1, f(X0, X1) = a where X0 and X1 are in VarX (:21),
+#   and e2, f(X0, X1) = b where X0 is in VarX and X1 in g(VarX) (:22); the bare \equals k() = g(k()) (:23);
+#   one rewrite axiom r, check(a()) => found (:24). The start is check(b()).
+#   The no model (Klop's shape). k has exactly one element u (:14; k carries function{}(), so
+#   kk:t400-ctor-functional's reader's test leaves it out and :14 stands whole under each of its readings).
+#   :23 holds, so g(k())'s set, the union of g's values over k's elements, is g(u)'s, and it is {u}
+#   (tex:880-885, tex:728-730). At VarX = X0 = X1 = u e1's premise holds, so f(u, u) is a's set; at VarX = X0 =
+#   u and X1 = u, in g(u)'s set, e2's premise holds, so f(u, u) is b's set (kk:t11-eq-applies). Both are of
+#   the number 50 and neither has a sibling of a smaller number (kk:t12-eq-priority-owise [ruling.kore]), so
+#   both apply there: a's set is b's, which :19 makes share no element, and a has an element (:12's at-least
+#   part). No model: kk:t836-written-facts-no-denotation's clause (a), a tie of apart values, its apartness
+#   and the equality written. The derivation uses no reading of an unsettled entry (t400's at-least-one sets
+#   aside no part it uses; kk:t396-ctor-attribute-alone's readings add sentences only), so the end is
+#   settled: nomodel {kk:t836-written-facts-no-denotation}.
+#   What this probes. Whether a decided apart verdict of a and b gives a value where Klop's non-left-linear
+#   equations and the law k() = g(k()) force a = b. The matcher at r's left side meets a() against the
+#   start's b(), which :19 decides apart; LAWGUARD2's closure (kore.k section 3, rule
+#   [lawguard2-tie-closure]) joins e1's and e2's sides, f(X0, X1) twice at variable arguments, and so ties a
+#   with b, and the verdict is withheld. Measured (krust 75ce2b3a34 krun of the kcompile of caac2195f6):
+#   KK-APART-TIED-BY-EQUATION, no value. The closure ties a with b without :23 too, where the text has a
+#   model (f(x, g(x)) differs from f(x, x) wherever g has no fixed point) and the end is the start's finals:
+#   there the ticket is a precision loss (scratch, not committed). The starts check(f(k(), g(k()))) and
+#   check(f(k(), k())) answer KK-EQ-CYCLE, k's evaluation re-entering through :23.
+
+[inputs]
+DEF = { "$file" = "c5276-tieprobe-klop-nonlinear-tie-rewrite-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5276-TIEPROBE-KLOP-NONLINEAR-TIE-REWRITE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

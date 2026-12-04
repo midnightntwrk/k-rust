@@ -1591,10 +1591,39 @@ fn a_cycle_through_an_overload_member_rests_on_no_junk_finiteness_and_the_member
 /// (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)), so `b` is one element under both of
 /// kk:t400-ctor-functional's readings and the end `{b}` rests on no count. Each control's run
 /// answers end.toml's finals in both modes, recording no reading.
+///
+/// Moved, c7 only (cause: NJONE-6 (B): f's prioritised equations (owise 40/50) are not yet read
+/// as determined. Precision loss, not a wrong value. NJONE-8 restores {b}): S's no-junk sentence
+/// confines it to a, b, c and d beside f, which the rewrite applies, so the default refuses with
+/// the no-junk count's ticket (nojunk-bound) and the strict run stops open at the three points the
+/// bound rests on. The refusal is sound; the value `{b}` is lost until NJONE-8.
 #[test]
 fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
+    let control = "c7-t425-disjoint";
+    match control_record(control, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{control} Default: {cause}");
+            assert!(
+                cause.contains("(nojunk-bound)"),
+                "{control} Default: {cause}"
+            );
+        }
+        other => panic!("{control} Default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control} Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-term-value-count and \
+                     functional-attribute-meaning and injective-attribute-meaning: "
+                ),
+                "{control} Strict: {cause}"
+            );
+        }
+        other => panic!("{control} Strict: {other:?}"),
+    }
     for control in [
-        "c7-t425-disjoint",
         "c11-t210-tie-agrees",
         "c15-simplification-claim",
         "c77-dd-t03-unmet-applied",
@@ -3637,6 +3666,58 @@ fn reads_its_nan_operand_row(control: &str, entry: &str, row: &str) {
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
             assert!(cause.contains(row), "{control}: {cause}");
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
+/// c4751: `log(Infinity)`, `logFloat` declared a function alone, is
+/// kk:t848-float-log-tan-asin-acos-special-operands's point log-infinity, row float-log-infinity,
+/// decided `infinity-limit` under kk:t144-float-comparisons's `ends`: `c(Infinity)`, then `d`. A
+/// default-mode run records both rows and ends in end.toml's `[default_end]`, `{d}`, no
+/// condition; a strict run stops at the premise float-infinity-token-order first (the end open on
+/// t848 and t144). Moved: the application was withheld as a silence, a conditioned final (cause:
+/// FLOATROWS-6).
+#[test]
+fn log_at_infinity_reads_t848s_log_infinity_row() {
+    let control = "c4751-floatsup7-log-infinity-rest";
+    let open = control_open_entries(control);
+    for entry in [
+        "kk:t848-float-log-tan-asin-acos-special-operands",
+        "kk:t144-float-comparisons",
+    ] {
+        assert!(open.iter().any(|open| open == entry), "{control}: {open:?}");
+    }
+    let record = control_record(control, ReadingModeArg::Default);
+    for (entry, reading) in [
+        (
+            "kk:t848-float-log-tan-asin-acos-special-operands",
+            "#infinity-limit",
+        ),
+        ("kk:t144-float-comparisons", "#ends"),
+    ] {
+        assert!(
+            record
+                .readings
+                .iter()
+                .any(|taken| taken.starts_with(entry) && taken.ends_with(reading)),
+            "{entry}{reading}: {:?}",
+            record.readings
+        );
+    }
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(printed(finals), control_default_finals(control));
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-infinity-token-order"),
+                "{control}: {cause}"
+            );
         }
         other => panic!("{control} strict: {other:?}"),
     }

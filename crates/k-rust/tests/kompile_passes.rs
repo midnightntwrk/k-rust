@@ -4723,6 +4723,12 @@ module MAIN
 /// t844's infinite-operand, row float-root-infinite-operand, stated under row
 /// float-infinity-token-order, whose readings only a run records. The exact
 /// `rootFloat(-8.0, 3)` still folds to -2.0, reading nothing.
+///
+/// Moved: `roundFloat(Infinity, 24, 8)` folded to `Infinityf`, reading nothing, and stays now
+/// (cause: FLOATROWS-6: it is kk:t847-float-round-special-operands's infinite-operand, row
+/// float-round-infinite-operand, stated under float-infinity-token-order, whose readings only a
+/// run records). `logFloat(Infinity)`, withheld before, reads t848's row float-log-infinity,
+/// which only a run records, and stays too.
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4742,6 +4748,8 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "rootFloat(2.0, 2)",
         "rootFloat(Infinity, 2)",
         "rootFloat(-Infinity, 3)",
+        "roundFloat(Infinity, 24, 8)",
+        "logFloat(Infinity)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
