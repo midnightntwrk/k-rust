@@ -1850,7 +1850,11 @@ impl SymbolAttributes {
     /// row. Where the symbol heads no written equation's left side it stays a free constructor
     /// ([`Self::constructor_equated`] is false): the default `constructors-unless-equated` keeps
     /// its no confusion, so a default run records the reading and a strict run stops (ruling a8,
-    /// 2026-12-01).
+    /// 2026-12-01). A constructor declared with `unit{}()` none of whose argument sorts is at or
+    /// below its result sort (an optional cell's symbol) is marked so too: no unit law is well
+    /// sorted there, so it heads none (not [`Self::unit_law`]), and its written no-confusion
+    /// sentences are errata (kk:t100-ctor-unit [ruling.kore] (4)), so only the row's default
+    /// gives its no confusion.
     #[must_use]
     pub(crate) fn equated_with_variable(&self) -> bool {
         self.equated_with_variable
@@ -1865,7 +1869,8 @@ impl SymbolAttributes {
     /// separates nothing under the default and records the reading, and a strict run stops
     /// there (`head::ConstructorGround::DefaultStatesNothing`, ruling a8 2026-12-01). The
     /// symbol keeps the role [`HeadRole::FreeConstructor`], so that a written sentence of no
-    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`).
+    /// confusion still decides its pairs (`head::ConstructorGround::WrittenAxiom`). Not where no
+    /// argument sort is at or below the result sort ([`Self::equated_with_variable`] instead).
     #[must_use]
     pub(crate) fn unit_law(&self) -> bool {
         self.unit_law
