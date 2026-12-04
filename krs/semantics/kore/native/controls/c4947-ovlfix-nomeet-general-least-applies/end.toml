@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c4947-ovlfix-nomeet-general-least-applies
+# (README.md, "Controls"; OVLREC: e1's OVERREC fixtures, committed unrecorded by OVLFIX): the module
+# whose theory is read, the end, and the argument for it from the entries' rulings. Written by hand;
+# it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C4947-OVLFIX-NOMEET-GENERAL-LEAST-APPLIES"
+argument = '''
+The text: c4945-ovlfix-nomeet-least-members-open's (e1's no-meet fixture, its sentences verbatim, with
+the same harness), the rule r = top(g(X:Exp)) => fin; the start is top(s(key())). The family is not
+closed under meets (c4945), so the policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal-covered-only; under overload-equal, and under either
+distinct, the text has no model (c4945, c4940). c4945's model is a model under the defaults.
+The point, as at c4943-ovlfix-unstated-general-least-applies: the written overload axiom at X = key
+makes s(key) the set g(inj{Key,Exp}(key)), so every element of the start is an instance of r's left
+side, by written sentences alone; r applies, every successor is fin's element, and fin, written apart
+from every top-term, is final (kk:t06-final-configuration): {fin}. The family's not being closed under
+meets does not bear on it (c4901-covctrl-t407-family-apart-uncovered's shape: the written axioms
+decide the match).
+The value count, as at c4943: fin's one value rests on kk:t400-ctor-functional's one-value or
+kk:t397-functional-attribute-alone's functional-axiom, the two inclusion-minimal routes.
+The strict end is open on t197, t397, t400 and t407; the default end is {fin} under overload-equal at
+covered arguments, meet-closed-family's pick overload-equal-covered-only, and the two value-count
+defaults.
+'''
+
+[[end]]
+open = ["kk:t197-overload-ctor", "kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t407-overload-uncovered"]
+
+[default_end]
+finals = ['''fin{}()''']
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal-covered-only", functional-attribute-meaning = "functional-axiom", constructor-term-value-count = "one-value" }
