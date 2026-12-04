@@ -2183,11 +2183,13 @@ misunderstanding = "kk:t396-ctor-attribute-alone's no confusion is read at overl
 
 [[mutation]]
 id = "t407-outside-meet-test-dropped"
-misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test at a member against a constructor outside every family: overload-equal is picked at every family, so an unequated member's terms are apart from such a constructor's whether or not the family is closed under meets (against the policy's reason: in a family not closed under meets overload-equal misdescribes the constructor, and the pick there is overload-equal-covered-only, which states nothing of a member's terms against a constructor outside the family; T396MEM). The site twin of t407-meet-test-dropped, which edits the linked-pair matcher only. The edit drops ovlFamClosed from rule [t407-overload-equal-outside]. native/controls/c4920-t396mem-least-member-outside-unstated is the expected killer by value: under the edit L is apart from d and f, r applies to neither, and the answer is the finals {d} against the conditioned list; native/controls/c4921-t396mem-unit-least-member-apart-nomodel too (L apart from c's unit e: nomodel({kk:t100-ctor-unit}) against {e}). KILL by value (T396MEM, 2026-12-04, kink-flow-d3137a3b2b run --only t407-outside-meet-test-dropped --full --program c4921 --program c4920, the mutant's own kcompile on the desktop over kdt396mem 8a15c09617's kore.k, KRUST_GATE_Z3=system): killed, killer c4920, killed_by c4920 and c4921 (answer projection); not yet recorded in kink.lock."
+misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test at a member against a constructor outside every family: overload-equal is picked at every family, so an unequated member's terms are apart from such a constructor's whether or not the family is closed under meets (against the policy's reason: in a family not closed under meets overload-equal misdescribes the constructor, and the pick there is overload-equal-covered-only, which states nothing of a member's terms against a constructor outside the family; T396MEM). The site twin of t407-meet-test-dropped, which edits the linked-pair matcher only. The edit drops ovlFamClosed from rule [t407-overload-equal-outside]. native/controls/c4920-t396mem-least-member-outside-unstated is the expected killer by value: under the edit L is apart from d and f, r applies to neither, and the answer is the finals {d} against the conditioned list; native/controls/c4921-t396mem-unit-least-member-apart-nomodel too (L apart from c's unit e: nomodel({kk:t100-ctor-unit}) against {e}). KILL by value (T396MEM, 2026-12-04, kink-flow-d3137a3b2b run --only t407-outside-meet-test-dropped --full --program c4921 --program c4920, the mutant's own kcompile on the desktop over kdt396mem 8a15c09617's kore.k, KRUST_GATE_Z3=system): killed, killer c4920, killed_by c4920 and c4921 (answer projection); not yet recorded in kink.lock. Find re-pointed (OVLFIX4, 2026-12-04) to the rule's OVLFIX3 form, which adds ovlOutsideFam to each disjunct; the edit still drops ovlFamClosed alone and keeps ovlOutsideFam; not re-measured since."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F)) orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G))'''
-  replace = '''    => ovlOutside(Fa, F, G) orBool ovlOutside(Fa, G, F)'''
+  find = '''    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F) andBool ovlOutsideFam(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G) andBool ovlOutsideFam(Fa, G))'''
+  replace = '''    => (ovlOutside(Fa, F, G) andBool ovlOutsideFam(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool ovlOutsideFam(Fa, G))'''
 
 # CYCWRIT (2026-12-04): rule [t710-member-others-apart] (kore.k section 4b, cycWrittenFree) gives true.
 [[mutation]]
@@ -4774,11 +4776,13 @@ replace = "rule [whole836-owise-no-point]: w836Agree(_, R) => R [owise]"
 
 [[mutation]]
 id = "t401-inj-ctor-unread"
-misunderstanding = "kk:t401-inj-ctor-distinct (1) is not read: the written text holds no sentence that a constructor's terms and an injection's share no element ([ruling.kore] (1)), so the theory holds none, and an injection against a symbol at one place of a match asks apartWhy alone (against [ruling] (4): the convention is a sentence of the text's theory at every symbol and pair the scope test of [ruling.kore] (4) selects, \\not{S}(\\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))) by its (6)). The edit makes injCtorApart false. native/controls/c444-inj-ctor-apart kills it: S < T written, c and d constants of T selected by the test, r1: inj{S,T}(a) => c and r2: d => c, the start inj{S,T}(a); under the ruling r2's left side and the start are apart, the start steps to c, and at c r1's left side is apart from c, so the end is {c}; taken, d against inj{S,T}(a) is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
+misunderstanding = "kk:t401-inj-ctor-distinct (1) is not read: the written text holds no sentence that a constructor's terms and an injection's share no element ([ruling.kore] (1)), so the theory holds none, and an injection against a symbol at one place of a match asks apartWhy alone (against [ruling] (4): the convention is a sentence of the text's theory at every symbol and pair the scope test of [ruling.kore] (4) selects, \\not{S}(\\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))) by its (6)). The edit makes injCtorApart false. native/controls/c444-inj-ctor-apart kills it: S < T written, c and d constants of T selected by the test, r1: inj{S,T}(a) => c and r2: d => c, the start inj{S,T}(a); under the ruling r2's left side and the start are apart, the start steps to c, and at c r1's left side is apart from c, so the end is {c}; taken, d against inj{S,T}(a) is unstated and kore.k answers KK-WAVE0-L3-UNSTATED. Find widened (OVLFIX4, 2026-12-04) by injCtorApart's second line: OVLFIX2's rule [t407-overload-equal-injection] (injOvlApart) repeats the first line, which then occurred twice; the edit is unchanged."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''=> injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)'''
-  replace = '''=> false andBool injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)'''
+  find = '''=> injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+       andBool t401Selected(Sy, At, Fu, C, S)'''
+  replace = '''=> false andBool injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+       andBool t401Selected(Sy, At, Fu, C, S)'''
 
 [[mutation]]
 id = "t401-relation-written-pairs-only"
