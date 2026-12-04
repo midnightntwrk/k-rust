@@ -6358,6 +6358,43 @@ fn c5322_unlisted_constructor_apart_by_t396_is_a_wrong_value() {
     }
 }
 
+/// KRS's WTONTO2 controls c5372-c5376 (kdwtonto2 79dd3c058e): a written no-junk `\or` beside an
+/// unlisted constructor D, whose end.toml's end is nomodel{kk:t396-ctor-attribute-alone,
+/// kk:t836-written-facts-no-denotation} in both modes (D with an argument, a listed generator with
+/// an argument under `\exists`, D's element only from t396 (5), D's one-way fact merged, and two
+/// unlisted constructors beside a generator without `constructor{}()`). krust does not decide the
+/// no model, which rests on t396's apartness: each refuses in both modes at the no-junk count,
+/// never `done({a})` or another value. c5376 is a8's NJMIXED ruling (1)'s case: before NJMIXED its
+/// generator `a`, carrying no `constructor{}()`, left the measured broad form and the run's finals.
+#[test]
+fn wtonto2_unlisted_constructor_controls_refuse() {
+    for control in [
+        "c5372-wtonto2-ctor-args-omitted-apart-nomodel",
+        "c5373-wtonto2-gen-args-ctor-omitted-apart-nomodel",
+        "c5374-wtonto2-ctor-omitted-unvalued-apart-nomodel",
+        "c5375-wtonto2-ctor-args-oneway-merged-nomodel",
+        "c5376-wtonto2-two-ctors-omitted-one-gen-nomodel",
+    ] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = control_record(control, mode);
+            match &record.answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        *ticket,
+                        tickets::NOJUNK_COUNT,
+                        "{control} {mode:?}: {cause}"
+                    );
+                    assert!(
+                        cause.contains("(nojunk-unlisted-constructor)"),
+                        "{control} {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
 /// c5322's contrasts, which answer as before WTONTO-K: beside the same no-junk sentence of `a`,
 /// `d` is a function whose equation gives it `a`'s value (no sentence leaves the text without a
 /// model: `d`'s value is the generator's), or a symbol with neither `constructor{}()` nor
