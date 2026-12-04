@@ -48,7 +48,7 @@
 #   every such model.
 #   t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15). Under t400's at-least-one the at-most
 #   part of the written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the
-#   one sentence left that can bound c's count from above is its functional{}() attribute,
+#   one sentence left that can bound c's count from above is its functional{}() attribute (or its injective{}() under t493's unique-output, below),
 #   kk:t397-functional-attribute-alone's point. Every symbol of this text that t400's test selects (go, c,
 #   and JSON-SYNTAX's six constructors) carries functional{}(). Under t397's decided reading
 #   functional-axiom (parameter functional-attribute-meaning) the attribute states c's one value at every

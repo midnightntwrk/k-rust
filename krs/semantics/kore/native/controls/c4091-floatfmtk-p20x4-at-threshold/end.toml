@@ -43,7 +43,8 @@ registry's decided default, the default end is the one above.
 t400 together with t397 (k-rust-a8's ruling, 2026-12-02 07:15; T400K2). Under t400's at-least-one
 the at-most part of a written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1),
 (4)), so the one sentence left that can bound a selected symbol's count from above is its
-functional{}() attribute, kk:t397-functional-attribute-alone's point. Here every symbol whose count
+functional{}() attribute, kk:t397-functional-attribute-alone's point (and its injective{}() under
+kk:t493-injective-attribute-alone's unique-output, below). Here every symbol whose count
 can part the end carries functional{}(). Under t397's decided reading functional-axiom (parameter
 functional-attribute-meaning) the attribute states that symbol's one value at every argument, as
 though that sentence were written, so with t400 at at-least-one the term is one element and the end
@@ -63,7 +64,7 @@ decided defaults, functional-axiom and one-value, the
 end is the [default_end] below. (An earlier reading here held that functional{}() beside a written
 one-value axiom is not t397's point; that holds under one-value only, where the written axiom bounds
 the count, and not under at-least-one.) This paragraph is the same in every control T400K2 opens on
-both points.
+both points, but for the sentences naming its symbol and t493 (ENDS493E).
 What this control tells. p20x4 has more bits of precision than its largest exponent (N = 20 > emax
 = 7), so T = (2^(N+1) - 1) * 2^(emax - N) has a power of a negative exponent: a reader that states
 the threshold by 2^(emax - N + 1) as an integer has no T here (FLOATFMT-K: fOverT). One that leaves T

@@ -28,7 +28,7 @@
 #   so the test selects them (it does not read constructor{}()). Their one-value axioms are written too,
 #   but at a selected symbol the at-most part stands under t400's one-value only, and under
 #   at-least-one it is set aside as the erratum (t400 [ruling.kore] (4)). go, c, d and LE also carry
-#   functional{}() (the text's symbol sentences), the one source of an at-most left under
+#   functional{}() (the text's symbol sentences), beside injective{}() (below), a source of an at-most left under
 #   at-least-one: under t397's decided functional-axiom the attribute states one value at every
 #   argument and restores the bound, and under its stated-laws-only it states none (k-rust-a8's ruling
 #   on t400 with t397, 2026-12-02 07:15). Whether the two part the end: under at-least-one and

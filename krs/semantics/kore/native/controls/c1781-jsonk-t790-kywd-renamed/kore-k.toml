@@ -33,7 +33,7 @@
 #   stated-laws-only), c(v1, v2, v3) denotes two elements and go's step reaches a different one in each: the
 #   finals differ, and no pattern list gives them in every such model. Under t400's at-least-one the at-most
 #   part of c's written one-value axiom is set aside as the erratum (t400 [ruling.kore] (1), (4)), so the
-#   one sentence left that can bound c's count from above is its functional{}() attribute, t397's point;
+#   one sentence left that can bound c's count from above is its functional{}() attribute (or its injective{}() under t493's unique-output, below), t397's point;
 #   every symbol of this text that t400's test selects (go, c, and JSON-SYNTAX's six constructors, the
 #   renamed null among them) carries functional{}(). Under t397's functional-axiom (parameter
 #   functional-attribute-meaning) the attribute states c's one value, so the end parts only where both
