@@ -17,8 +17,8 @@ use crate::{
     },
     definition::BackendDefinition,
     rewrite::{
-        ExecutionMode, ExecutionOptions, ExecutionResult, HaltReason, Pattern, execute,
-        execute_with_io_state, execute_with_solver,
+        ExecutionMode, ExecutionOptions, ExecutionResult, HaltReason, IndeterminateReason, Pattern,
+        execute, execute_with_io_state, execute_with_solver,
     },
     rule::Predicate,
     search::ResultModality,
@@ -1715,9 +1715,9 @@ fn a_records_own_budget_bounds_it_and_not_the_run() {
 /// `re(3)` leaves `A` to the condition `\equals(A, 2)`), the attempt re-enters with the binding
 /// it found: its first record, without `A`, is marked re-entered, and the re-entered attempt's
 /// record has `A` and the attempt's own verdict. The match condition `plus(A, B) = 3` does not
-/// imply the condition; `plus(A, 1) = 3` would, and an implied condition that binds a variable to
-/// a value is kept as a substitution
-/// (`an_implied_condition_binding_a_value_is_applied_as_a_substitution`).
+/// imply the condition; `plus(A, 1) = 3` would, and an implied condition over a variable the match
+/// left open is kept all the same
+/// (`an_implied_condition_over_a_variable_the_match_left_open_completes_the_match`).
 #[test]
 fn an_entry_completed_by_its_condition_is_marked_reentered() {
     let source = format!(
@@ -1765,14 +1765,10 @@ fn an_entry_completed_by_its_condition_is_marked_reentered() {
     );
 }
 
-/// Where the match condition implies the condition and the condition binds a variable to a value
-/// (`re(plus(A, 1))` against `re(3)`: `plus(A, 1) = 3` implies `\equals(A, 2)`), the condition is
-/// kept and applied as a substitution, not dropped as implied: the attempt re-enters with
-/// `A = 2` and the step ends at `done(2)`. Contrast
-/// `an_entry_completed_by_its_condition_is_marked_reentered` (`plus(A, B)`, where the condition is
-/// not implied and the attempt re-enters the same way).
-#[test]
-fn an_implied_condition_binding_a_value_is_applied_as_a_substitution() {
+/// The run of `re(plus(A, 1)) => done(A) requires <requires>` from `re(3)`, recording the
+/// rule's conditions: the match leaves `A` to the condition under the match condition
+/// `plus(A, 1) = 3`.
+fn run_completed_by_condition(requires: &str) -> (BackendDefinition, ExecutionResult) {
     let source = format!(
         r#"[]
         module MAIN
@@ -1780,6 +1776,8 @@ fn an_implied_condition_binding_a_value_is_applied_as_a_substitution() {
             hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
             hooked-symbol plus{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
                 [function{{}}(), total{{}}(), hook{{}}("INT.add"), smt-hook{{}}("+")]
+            hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
             sort SortS{{}} []
             symbol re{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
             symbol done{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
@@ -1789,7 +1787,7 @@ fn an_implied_condition_binding_a_value_is_applied_as_a_substitution() {
             "reent",
             &format!("re{{}}(plus{{}}({A}, {}))", int(1)),
             &format!("done{{}}({A})"),
-            &format!(r"\equals{{SortInt{{}}, SortS{{}}}}({A}, {})", int(2)),
+            requires,
             "",
             "",
         ),
@@ -1803,28 +1801,101 @@ fn an_implied_condition_binding_a_value_is_applied_as_a_substitution() {
         recording(&["reent"]),
         &SatisfiableSolver,
     );
+    (definition, result)
+}
+
+/// Where the match leaves a variable to the condition and the match condition implies it
+/// (`re(plus(A, 1))` against `re(3)`: `plus(A, 1) = 3` implies each condition below), the
+/// condition is not discharged as implied: an atom over a variable the match left unbound
+/// completes the match and is no fact in force (`simplify::MatchOpenScope`). The attempt
+/// re-enters with `A = 2` and the step ends at `done(2)`, for the condition `\equals(A, 2)` and
+/// for `A ==Int 2` required true. Discharging it left `A` without a value, so the rule could not
+/// be applied though it applies. Contrasts:
+/// `an_entry_completed_by_its_condition_is_marked_reentered` (`plus(A, B)`, where the condition is
+/// not implied and the attempt re-enters the same way), and
+/// `a_kept_condition_that_binds_no_variable_leaves_the_step_undecided`.
+#[test]
+fn an_implied_condition_over_a_variable_the_match_left_open_completes_the_match() {
+    let requires_forms = [
+        format!(r"\equals{{SortInt{{}}, SortS{{}}}}({A}, {})", int(2)),
+        format!(
+            r#"\equals{{SortBool{{}}, SortS{{}}}}(eqInt{{}}({A}, {}), \dv{{SortBool{{}}}}("true"))"#,
+            int(2)
+        ),
+    ];
+    for requires in requires_forms {
+        let (definition, result) = run_completed_by_condition(&requires);
+        let [leaf] = result.leaves.as_slice() else {
+            panic!("{requires}: {:?}", result.leaves)
+        };
+        assert_eq!(
+            leaf.pattern.term,
+            term(&definition, &format!("done{{}}({})", int(2))),
+            "{requires}: {:?}",
+            leaf.halt_reason
+        );
+        assert_eq!(
+            leaf.pattern.constraints,
+            Vec::new(),
+            "{requires}: {:?}",
+            leaf.pattern
+        );
+        let [rule] = conditions(&result) else {
+            panic!("{requires}: {:?}", conditions(&result))
+        };
+        let verdicts = rule
+            .records
+            .iter()
+            .map(|record| (record.bindings.len(), record.verdict))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            verdicts,
+            [(0, Some(Verdict::Reentered)), (1, Some(Verdict::Held))],
+            "{requires}"
+        );
+    }
+}
+
+/// `\equals(A +Int 0, 2)`, implied by the match condition `plus(A, 1) = 3`, is kept as well
+/// (`simplify::MatchOpenScope`), but it simplifies to no binding of `A`: the attempt cannot
+/// complete the match, and the step is left undecided at that condition, naming it. The term
+/// is not reported as a final state (`Stuck`), and no successor is claimed: whether the rule
+/// applies is what is undecided. Contrast
+/// `an_implied_condition_over_a_variable_the_match_left_open_completes_the_match`, where the kept
+/// condition binds `A`.
+#[test]
+fn a_kept_condition_that_binds_no_variable_leaves_the_step_undecided() {
+    let (definition, result) = run_completed_by_condition(&format!(
+        r"\equals{{SortInt{{}}, SortS{{}}}}(plus{{}}({A}, {}), {})",
+        int(0),
+        int(2)
+    ));
     let [leaf] = result.leaves.as_slice() else {
         panic!("{:?}", result.leaves)
     };
     assert_eq!(
         leaf.pattern.term,
-        term(&definition, &format!("done{{}}({})", int(2))),
-        "{:?}",
-        leaf.pattern
+        term(&definition, &format!("re{{}}({})", int(3)))
     );
-    assert_eq!(leaf.pattern.constraints, Vec::new(), "{:?}", leaf.pattern);
-    let [rule] = conditions(&result) else {
-        panic!("{:?}", conditions(&result))
+    let HaltReason::Indeterminate(IndeterminateReason::Requires {
+        rule_id,
+        predicates,
+    }) = &leaf.halt_reason
+    else {
+        panic!("{:?}", leaf.halt_reason)
     };
-    let verdicts = rule
-        .records
-        .iter()
-        .map(|record| (record.bindings.len(), record.verdict))
-        .collect::<Vec<_>>();
-    assert_eq!(
-        verdicts,
-        [(0, Some(Verdict::Reentered)), (1, Some(Verdict::Held))]
+    assert_eq!(rule_id, "reent");
+    let [Predicate::Equals(left, right)] = predicates.as_slice() else {
+        panic!("{predicates:?}")
+    };
+    assert!(
+        left.attributes()
+            .variables
+            .iter()
+            .any(|variable| variable.name.ends_with('A')),
+        "{predicates:?}"
     );
+    assert_eq!(*right, term(&definition, &int(2)), "{predicates:?}");
 }
 
 /// FZ-G7 review S2 (the reviewer's probe): with a step timeout 1.6 times the unrecorded step's

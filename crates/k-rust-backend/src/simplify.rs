@@ -169,7 +169,8 @@ use crate::{
     },
     rule::{
         Absence, Predicate, PredicateRewriteRule, RewriteRule, RuleAttributes, RuleOrigin, RuleRhs,
-        applicable_groups, mentions_free, rename_apart, rename_predicate_rule_apart, term_index,
+        applicable_groups, mentions_any, mentions_free, rename_apart, rename_predicate_rule_apart,
+        term_index,
     },
     smt::{NoSolver, SmtError, SmtSolver, TranslationError, Validity},
     stop::{self, Layered, Stoppable, Unwind},
@@ -1786,6 +1787,48 @@ fn binds_variable_to_value(predicate: &Predicate) -> bool {
     binds(left, right) || binds(right, left)
 }
 
+thread_local! {
+    /// The variables a rule's match left for its `requires` to bind, while that `requires` is
+    /// simplified ([`MatchOpenScope`]); empty otherwise.
+    static MATCH_OPEN: RefCell<BTreeSet<Variable>> = const { RefCell::new(BTreeSet::new()) };
+}
+
+/// While alive, the variables a rule's match left unbound, which its `requires` is there to
+/// bind: an atom mentioning one is never discharged as implied by the facts in force
+/// ([`Conjunction::implied_by_integer_facts`]). Such an atom is not a fact about the instance
+/// but what completes it: the step reads its binding from the simplified `requires`
+/// (`rewrite::apply::requires`), and with the atom gone the instance has no value for the
+/// variable, so the rule could not be applied at all, though it applies wherever the facts hold.
+/// Keeping a conjunct is sound wherever dropping it would be, so the scope reaching nested work
+/// (an equation's condition over such a variable) only keeps what it could have dropped.
+/// Scopes close innermost first, as local guards do; the guard is not `Send`.
+#[must_use = "the variables are open only while the scope is alive"]
+pub(crate) struct MatchOpenScope {
+    replaced: BTreeSet<Variable>,
+    /// Not `Send` or `Sync`: the scope restores this thread's set.
+    _thread: std::marker::PhantomData<*const ()>,
+}
+
+impl MatchOpenScope {
+    pub(crate) fn enter(open: BTreeSet<Variable>) -> Self {
+        Self {
+            replaced: MATCH_OPEN.replace(open),
+            _thread: std::marker::PhantomData,
+        }
+    }
+}
+
+impl Drop for MatchOpenScope {
+    fn drop(&mut self) {
+        MATCH_OPEN.set(std::mem::take(&mut self.replaced));
+    }
+}
+
+/// Whether `predicate` mentions a variable the open [`MatchOpenScope`] holds.
+fn mentions_match_open(predicate: &Predicate) -> bool {
+    MATCH_OPEN.with_borrow(|open| !open.is_empty() && mentions_any(predicate, open))
+}
+
 /// The assumptions that hold under a quantifier binding `variable`: those that do not
 /// mention `variable` free. Facts about a free variable of the bound variable's name speak of
 /// another variable.
@@ -2075,6 +2118,9 @@ impl<'p> Conjunction<'p> {
     /// `X` (the path condition of the later conjuncts, a rule's re-entry with its binding), so a
     /// result shows `done(2)` rather than `done(A)` beside `A +Int 1 = 3`. Keeping it is sound, as
     /// keeping any conjunct is; where the facts imply it, `X` is `v` wherever they hold.
+    ///
+    /// Nor is an atom mentioning a variable a rule's match left for its `requires` to bind
+    /// ([`MatchOpenScope`]): that atom completes the match, and is no fact in force.
     #[inline(never)]
     fn implied_by_integer_facts(
         &mut self,
@@ -2084,6 +2130,7 @@ impl<'p> Conjunction<'p> {
     ) -> bool {
         if matches!(result, Predicate::True | Predicate::False)
             || binds_variable_to_value(result)
+            || mentions_match_open(result)
             || !crate::confluence::conditions::integer_atoms_only(definition, result)
         {
             return false;
@@ -16826,7 +16873,7 @@ mod tests {
     /// implied and kept; the contrast `X >=Int 1`, implied and no such binding, is dropped. An
     /// atom of another form is dropped as written before it is simplified, even where simplifying
     /// would make it a binding: `\equals(X +Int 0, 2)` is dropped (only the written form is
-    /// kept).
+    /// kept). Contrast: where a rule's match left `X` open ([`MatchOpenScope`]), both stay.
     #[test]
     fn an_implied_atom_binding_a_variable_to_a_value_stays() {
         let definition = implied_atom_definition();
@@ -16856,9 +16903,18 @@ mod tests {
         }
         let at_least_one =
             crate::definedness::int_at_least(&definition, &x, "1").expect("`>=Int` is declared");
-        assert_eq!(simplified(at_least_one), Vec::new());
+        assert_eq!(simplified(at_least_one.clone()), Vec::new());
         let plus_zero = term(&definition, r#"addInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#);
-        assert_eq!(simplified(Predicate::Equals(plus_zero, two)), Vec::new());
+        let plus_zero_is_two = Predicate::Equals(plus_zero, two);
+        assert_eq!(simplified(plus_zero_is_two.clone()), Vec::new());
+        // Where a rule's match left `X` for its `requires` to bind, no atom over `X` is
+        // discharged: it completes the match. Each atom dropped above stays.
+        let TermKind::Variable(x_variable) = x.kind() else {
+            panic!("{x:?}")
+        };
+        let _open = MatchOpenScope::enter(BTreeSet::from([x_variable.clone()]));
+        assert_ne!(simplified(at_least_one), Vec::new());
+        assert_ne!(simplified(plus_zero_is_two), Vec::new());
     }
 
     /// Under a binder, a fact is read only if it does not mention the bound variable: a fact
