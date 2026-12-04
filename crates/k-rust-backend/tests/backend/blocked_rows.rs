@@ -9217,3 +9217,169 @@ fn assert_every_site_asks_the_overload_row(extra: &str, case: &str) {
 fn every_decision_on_a_clean_familys_member_terms_asks_the_overload_row() {
     assert_every_site_asks_the_overload_row("", "bare");
 }
+
+/// The declarations the right-side-use controls' equations apply
+/// ([`an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_member_term`]):
+/// the functions `d()`, `f()`, `e(Exp)` and `k(Exp)` of `SortExp`, injective in no reading, and
+/// the hooked function `h(Exp)`.
+const USE_HEADS: &str = r#"
+  symbol d{}() : SortExp{} [function{}()]
+  symbol f{}() : SortExp{} [function{}()]
+  symbol e{}(SortExp{}) : SortExp{} [function{}()]
+  symbol k{}(SortExp{}) : SortExp{} [function{}()]
+  hooked-symbol h{}(SortExp{}) : SortExp{} [function{}(), hook{}("KREFLECTION.id")]
+"#;
+
+/// The equation `left = right` at sort `Exp`, `left` a nullary head's application, as kompile
+/// writes one with no requires clause (premise `\and(\top, \top)`); its free variables are
+/// universally quantified, as every axiom's are.
+fn exp_equation(left: &str, right: &str) -> String {
+    format!(
+        "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\top{{R}}()), \\equals{{SortExp{{}}, R}}({left}, \\and{{SortExp{{}}}}({right}, \\top{{SortExp{{}}}}()))) []\n"
+    )
+}
+
+/// `e`'s equation as kompile writes a function's: its argument the variable `X0`, bound by the
+/// premise membership `X0 \in argument`, and `right` under `\and` with `\top`.
+fn e_equation(label: &str, argument: &str, right: &str) -> String {
+    unary_equation("e", label, argument, right)
+}
+
+/// [`e_equation`] at the unary head `head`.
+fn unary_equation(head: &str, label: &str, argument: &str, right: &str) -> String {
+    format!(
+        r#"  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortExp{{}}, R}}(X0:SortExp{{}}, {argument}), \top{{R}}())),
+      \equals{{SortExp{{}}, R}}({head}{{}}(X0:SortExp{{}}), \and{{SortExp{{}}}}({right}, \top{{SortExp{{}}}}()))
+  ) [label{{}}("{label}")]
+"#
+    )
+}
+
+/// KCore's ruling of 2026-12-04 (OVLCLEAN-7): an equation's right side proper is a use, not a
+/// claim, only where its head is a declared function injective in no reading and not hooked,
+/// every two of the head's equations clash at an argument by apartness the decision already
+/// has, each equation's own instances equate no two terms, and the same holds of every head
+/// whose right sides reach a member through such heads.
+///
+/// Each control adds sentences to [`overload_family_text`] closed under meets and runs its
+/// pinned subject `go(r(c(), one()))` ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]).
+/// Where the family stays clean (`SymbolAttributes::overload_family_clean`), the default run is
+/// stuck at the subject recording `overload-equal`, as with no sentence added, and the strict run
+/// stops at its start at overload-uncovered-arguments. Where a sentence makes it unclean, no
+/// reading separates `r(c(), one())` from `l(X, E)`: the default run records no
+/// `overload-equal` and is not stuck there; the strict run takes no reading either. The member
+/// term each control reaches is `l(one(), c())`.
+///
+/// Unclean, each by its cause:
+/// 1. `d() = l(one(), c())`, `d() = c()`: the two equations do not clash (c4956's shape).
+/// 2. `f() = go(l(one(), c()))`, `f() = go(c())`: the same below a constructor.
+/// 3. `f() = d()`, `f() = c()`, `d() = l(one(), c())`: `d` alone passes, but `f`'s overlapping
+///    equations reach the member through `d` (the ruling's closure, (c)).
+/// 4. `e(k(X)) = l(one(), X)`, `k` a function: two instances at one argument may disagree on
+///    `X` (the ruling's (b)).
+/// 5. `\forall X. d() = l(X, c())`: a right-side variable the left side does not bind.
+/// 6. `h(X) = l(one(), X)`, `h` hooked: the hook's value is one more equation of `h`.
+/// 8. Control 7's text with its second equation at `m(X2, Y2)`: no clash, the cause control 7
+///    differs in alone.
+///
+/// Clean:
+/// 7. The mkDecls shape, as kompile writes a function's equations: `e(m(X, Y)) = l(X, c())` and
+///    `e(c()) = c()`, the two clashing at `m` against `c`, which the fixture's written no
+///    confusion (`with_constructor_axioms_outside_families`: F2 of `c` against every
+///    constructor of `Exp` outside its family, F3 of every constructor, `m` among them) states
+///    apart, the pattern `m(X, Y)` injective by its written F3. Nothing more is recorded than
+///    with no sentence added: the clash and the pattern rest on written sentences. A clash or a
+///    pattern that rests on a reading (kk:t407's member distinctness or injectivity, kk:t396's
+///    constructors-unless-equated) is not taken: the right side stays a claim, sound and
+///    imprecise (a precision ticket).
+#[test]
+fn an_opaque_equations_right_side_is_a_use_only_where_no_equation_equates_a_member_term() {
+    const SUBJECT: &str = "go{}(r{}(c{}(), one{}()))";
+    let member = "l{}(one{}(), c{}())";
+    let mkdecls = |second: &str| {
+        format!(
+            "{}{}",
+            e_equation(
+                "e-m",
+                "m{}(X:SortInt{}, Y:SortInt{})",
+                "l{}(X:SortInt{}, c{}())"
+            ),
+            e_equation("e-other", second, "c{}()"),
+        )
+    };
+    let unclean = [
+        (
+            "1",
+            exp_equation("d{}()", member) + &exp_equation("d{}()", "c{}()"),
+        ),
+        (
+            "2",
+            exp_equation("f{}()", &format!("go{{}}({member})"))
+                + &exp_equation("f{}()", "go{}(c{}())"),
+        ),
+        (
+            "3",
+            exp_equation("f{}()", "d{}()")
+                + &exp_equation("f{}()", "c{}()")
+                + &exp_equation("d{}()", member),
+        ),
+        (
+            "4",
+            e_equation("e-k", "k{}(X:SortExp{})", "l{}(one{}(), X:SortExp{})"),
+        ),
+        (
+            "5",
+            // `X` free: the axiom holds at every valuation, `\forall X. d() = l(X, c())`.
+            exp_equation("d{}()", "l{}(X:SortInt{}, c{}())"),
+        ),
+        (
+            "6",
+            unary_equation("h", "h-any", "X:SortExp{}", "l{}(one{}(), X:SortExp{})"),
+        ),
+        ("8", mkdecls("m{}(X2:SortInt{}, Y2:SortInt{})")),
+    ];
+    let clean = [("bare", String::new()), ("7", mkdecls("c{}()"))];
+    for (case, extra) in clean {
+        let definition = overload_family_text_with(true, &format!("{USE_HEADS}{extra}"));
+        let subject = internal_term(&definition, SUBJECT);
+        let default = run(&definition, SUBJECT, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == subject
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+            ),
+            "clean {case}, Default: {default:#?}"
+        );
+        let strict = run(&definition, SUBJECT, ReadingMode::Strict);
+        assert!(
+            stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
+            "clean {case}, Strict: {strict:#?}"
+        );
+    }
+    for (case, extra) in unclean {
+        let definition = overload_family_text_with(true, &format!("{USE_HEADS}{extra}"));
+        let subject = internal_term(&definition, SUBJECT);
+        // The default run stops at its start on the row, taking no reading of it: no reading
+        // separates an unclean family's terms.
+        let default = run(&definition, SUBJECT, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == subject
+                    && matches!(&leaf.halt_reason, HaltReason::Simplification(
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { points, .. })
+                        if points.to_string() == "overload-uncovered-arguments")
+                    && !leaf.readings().contains(&OVERLOAD_EQUAL)
+            ),
+            "unclean {case}, Default: {default:#?}"
+        );
+        let strict = run(&definition, SUBJECT, ReadingMode::Strict);
+        assert!(
+            stopped_at_start(&strict, &subject, "overload-uncovered-arguments"),
+            "unclean {case}, Strict: {strict:#?}"
+        );
+    }
+}
