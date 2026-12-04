@@ -8990,15 +8990,13 @@ mod tests {
                 "root({value}, {degree}): {outcome:?}"
             );
         }
-        // The root of a zero token at N >= 1 rests on which zero it names: in an odd degree the
-        // root has the zero's sign; in an even degree +0's root is +0 and -0's is left open
-        // (outside the described domain), so the two zeros have no one datum every model gives.
-        for (value, degree, expected) in [
-            ("0.0", 2, "0e+00p53x11"),
-            ("-0.0f", 2, "0e+00p24x8"),
-            ("-0.0", 2, "0e+00p53x11"),
-            ("-0.0", 3, "-0e+00p53x11"),
-        ] {
+        // The root of a positive zero token at N >= 1 is that zero, resting only on which zero
+        // the token names. Moved: the negative zero's rows (-0.0f and -0.0 at 2, +0 by IEEE
+        // `rootn`; -0.0 at 3) now read row float-root-zero-sign as well, `operand-sign` giving
+        // the operand, and are pinned by
+        // `float::tests::a_root_of_a_zero_is_that_zero_reading_float_root_zero_sign` (cause:
+        // FLOATROOT).
+        for (value, degree, expected) in [("0.0", 2, "0e+00p53x11"), ("0.0", 3, "0e+00p53x11")] {
             assert_written_sign(
                 "FLOAT.root",
                 &[float_term(value), int_term(BigInt::from(degree))],
