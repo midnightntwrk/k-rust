@@ -1347,6 +1347,8 @@ ovlfix5-uncovered-clean-unread = ["ml-meaning"]
 ovlfix6-clean-variable-side-unread = ["ml-meaning"]
 # OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-injection-unclean]): the injection pair at a closed family that is not clean read as the unstated fact, as if no pick stated it.
 ovlfix7-injection-unclean-unstated = ["ml-meaning"]
+# OVLFIX8 (kore.k section 3b, rule [t407-overload-equal-clean-left-inverse-injective]): every symbol on a projection-shaped equation's path to K read as injective, as if any premise pattern determined K.
+ovlfix8-linv-injective-unread = ["ml-meaning"]
 # OVLFIX7 (kore.k section 3b, rule [t407-overload-equal-clean-variable-side-and-top]): a side \and{S}(V, \top) read as if it were no variable side.
 ovlfix7-and-top-side-unread = ["ml-meaning"]
 # WHOLEINJ-A (kore.k section 5, rule [wholeinj-ovl-rhs-apart]): form A decided consistent whatever P's terms are against Q's written partners.
