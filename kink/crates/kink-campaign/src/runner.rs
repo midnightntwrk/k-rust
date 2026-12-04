@@ -1587,12 +1587,16 @@ impl LeafCensus {
             if let Some(k_rust::backend::SearchFailureOutput::OpenPoint {
                 parameter,
                 parameters,
+                points_kind,
                 ..
             }) = &leaf.cause
             {
-                let names =
-                    k_rust::backend::OpenPointNames::read(parameter.as_ref(), parameters.as_ref());
-                *open_points.entry(names.join(", ")).or_insert(0) += 1;
+                let names = kink_native::execution::open_point_names(
+                    parameter.as_ref(),
+                    parameters.as_ref(),
+                    *points_kind,
+                );
+                *open_points.entry(names).or_insert(0) += 1;
             }
         }
         let rule_ids = execution
