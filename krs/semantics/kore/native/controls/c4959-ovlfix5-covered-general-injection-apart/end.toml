@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c4959-ovlfix5-covered-general-injection-apart
+# (README.md, "Controls"; OVLFIX5): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4959-OVLFIX5-COVERED-GENERAL-INJECTION-APART"
+argument = '''
+The text: native/controls/c4952-ovlfix2-meetclosed-least-injection-apart's (sorts Int, Key and Exp,
+Int and Key each below Exp, no sort below either; constants one, key, c and done, c and done written
+apart; the two-member family g at Exp and p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X);
+no member at Key; the harness top and fin), with one-value sentences of one, key, c, done, g and p
+written, and the rewrite axiom r: top(inj{Key,Exp}(X:Key)) => fin. The start is
+top(g(inj{Int,Exp}(one()))), the general member at a covered argument.
+The family is closed under meets: its one pair, g and p, meets at Int, where p stands. The policy
+meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal.
+The point. r applies where g(inj{Int,Exp}(one()))'s element is some inj{Key,Exp}(k). By the overload
+axiom (kk:t197-overload-ctor's restriction, decided at covered arguments by both picks) that term is
+p(one()). p is the least member, so every argument of p is uncovered, and overload-equal states that
+p(x) there shares no element with inj{S',Exp}(v) for S' below Exp and Exp not below or equal to S'
+(its statement; t407 (5): nothing gives p's term another sort than Exp, so kk:t401-inj-ctor-distinct's
+projection applies to it). Key is such an S'. No sentence but the overload axiom and the one-value
+sentences names a member, and none of them carries unit, idem, assoc or comm, so no written sentence
+makes p(one()) anything else. So under overload-equal r does not apply to the start, which is final
+(kk:t06-final-configuration): the end is the finals top(g(inj{Int,Exp}(one()))).
+Under overload-equal-covered-only nothing is stated of p against an injection: a model with
+inj{Key,Exp}(key) = p(one) has r apply (the end holds fin), one without has the end {start}. So the
+strict end is open on kk:t407-overload-uncovered; in default mode it is the start's finals.
+What kore.k reaches (main at 1727f5ae43 and since OVLFIX5): the finals of the start, by rule
+[t407-overload-equal-injection] (injOvlApart: the family closed, clean and every member read, g of
+result sort Exp). This control pins the covered case of that rule: the chain from Q(inj(k)) to the
+most specific member's P(k) at uncovered arguments, which its comment states.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['''top{}(g{}(inj{SortInt{}, SortExp{}}(one{}())))''']
+defaults = { overload-uncovered-arguments = "overload-equal" }

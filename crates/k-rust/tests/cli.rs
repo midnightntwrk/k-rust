@@ -2245,8 +2245,14 @@ fn krun_at_kitem_matches_krun_at_the_concrete_sort() {
 
 /// A list of machine words, its sort hooked `LIST.List`, at an element symbol of argument sort
 /// `{element}` and a `get` of result sort `{got}`; `done` holds the count, the word `get` gives
-/// and the word a rule matched out of the list.
+/// and the word a rule matched out of the list. The concatenation's production carries
+/// `unit(.WL)`, which writes the sort's `unit{}()` key and the unit sentence.
 fn machine_word_list(element: &str, got: &str) -> String {
+    machine_word_list_with(element, got, "unit(.WL), ")
+}
+
+/// [`machine_word_list`] with `unit` written before the concatenation's `element(wItem)`.
+fn machine_word_list_with(element: &str, got: &str, unit: &str) -> String {
     format!(
         r#"
 module MAIN
@@ -2254,7 +2260,7 @@ module MAIN
   imports INT
   syntax MInt{{64}}
   syntax WL [hook(LIST.List)]
-  syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, unit(.WL), element(wItem)]
+  syntax WL ::= WL WL [left, function, total, hook(LIST.concat), symbol(_WL_), assoc, {unit}element(wItem)]
   syntax WL ::= ".WL" [function, total, hook(LIST.unit), symbol(.WL)]
   syntax WL ::= wItem({element}) [function, total, hook(LIST.element), symbol(wItem)]
   syntax {got} ::= WL "[" Int "]" [function, hook(LIST.get), symbol(wGet)]
@@ -2331,6 +2337,81 @@ fn krun_runs_a_list_of_machine_words() {
                 line.starts_with("error: undecided text: ")
                     && line.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
                     && line.contains("Lbl'Unds'WL'Unds'{}(K:SortWL{}, Lbl'Stop'WL{}())")
+                    && line.ends_with("(hook-algebraic)")
+            }),
+        "{stderr}"
+    );
+}
+
+/// The lists of [`krun_runs_a_list_of_machine_words`] with `unit(.WL)` left off the
+/// concatenation's production: the sort's declaration carries no `unit{}()` key and the text no
+/// unit sentence. The text is valid, and the key states no sentence
+/// (kk:t794-collection-sort-keys): the definition loads, its unit the symbol hooked `LIST.unit`,
+/// and `krun` answers krust's unsupported case naming `KK-KRUST-L3-COLLECTION-UNIT` (k-rust-a8's
+/// ruling A(i), 2026-12-04), its status `1` as at krust's other unsupported texts, and never the
+/// load refusal "Malformed collection". The cause: the `KItem` element list differs from the one
+/// that runs there in the attribute alone. At the `MInt{64}` element list the text loads too, and
+/// no unit sentence is written, but the `assoc` attribute still writes the associativity sentence
+/// at a concatenation hooked `LIST.concat` at a sort that is no collection sort at which K's text
+/// states the hook (as there), a sentence krust does not decide: its refusal, the undecided
+/// text naming that sentence (`UNDECIDED_TEXT_EXIT`), stands over this ticket, as an undecided
+/// sentence stands over every other refusal (`execution::TextAnswer`).
+#[test]
+fn krun_answers_the_ticket_of_a_list_sort_without_a_unit_key() {
+    let run = |element: &str| {
+        let (root, definition) = fixture();
+        fs::write(&definition, machine_word_list_with(element, element, "")).unwrap();
+        let compiled = root.join("compiled");
+        kcompile_for_krun(&definition, &["--main-module", "MAIN"], &compiled);
+        let program = root.join("go.main");
+        fs::write(&program, "go").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["krun", "--definition"])
+            .arg(&compiled)
+            .arg(&program)
+            .args(["--sort", "Pgm"])
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        fs::remove_dir_all(root).unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+
+    let (status, stdout, stderr) = run("KItem");
+    assert_eq!(status, Some(1), "{stdout}{stderr}");
+    assert!(
+        stdout.is_empty()
+            && !stderr.contains("Malformed collection")
+            && !stderr.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
+            && stderr.lines().any(|line| {
+                line.starts_with(
+                    "error: unsupported: the collection sort SortWL names its element and \
+                     concatenation and no unit{}() (its unit by the hook is Lbl'Stop'WL)",
+                ) && line.contains(k_rust::direct_answer::tickets::COLLECTION_UNIT)
+            }),
+        "{stderr}"
+    );
+
+    let (status, stdout, stderr) = run("MInt{64}");
+    assert_eq!(
+        status,
+        Some(i32::from(k_rust::backend::execution::UNDECIDED_TEXT_EXIT)),
+        "{stdout}{stderr}"
+    );
+    assert!(
+        stdout.is_empty()
+            && !stderr.contains("Malformed collection")
+            && stderr.lines().any(|line| {
+                line.starts_with("error: undecided text: ")
+                    && line.contains(k_rust::direct_answer::tickets::COLLECTION_SENTENCE)
+                    && line.contains(
+                        "Lbl'Unds'WL'Unds'{}(Lbl'Unds'WL'Unds'{}(K1:SortWL{}, K2:SortWL{}), \
+                         K3:SortWL{})",
+                    )
                     && line.ends_with("(hook-algebraic)")
             }),
         "{stderr}"
@@ -22221,7 +22302,7 @@ const CEIL_CDIV: &str = "rule [ceil-cdiv]: #Ceil(cDiv(_)) => #Top [simplificatio
 /// it answers nothing (applied a8 ruling A, 2026-12-04: a withheld claim's record is a
 /// diagnostic of the text). `krun ce(0)`, with or without `--search`, answers as the module
 /// without the claim does: `ce`'s right side is undefined at `cDiv(0)`, an undefined step,
-/// never "contradicted ceil lemma" (`CONTRADICTED_CEIL_LEMMA_EXIT`) and never "no model". The
+/// never "no model" (`NO_MODEL_EXIT`, the axiom's answer) and never "possibly no model". The
 /// claim check still observes the claim false there and warns of it, naming it. The control
 /// `ce(5)` contradicts nothing and prints `rc(2)`; the warning says the claim is withheld and
 /// that no result rests on it (a8's ruling 2 on MAINFIX-4, 2026-12-04). (This pin once read the
@@ -22252,15 +22333,18 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
             (bare_status, &bare_stdout),
             "{context}: {stdout}{stderr}\nwithout the claim: {bare_stdout}{bare_stderr}"
         );
-        assert_ne!(
-            status,
-            Some(i32::from(
-                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
-            )),
-            "{context}: {stdout}{stderr}"
-        );
+        for answer in [
+            k_rust::backend::execution::NO_MODEL_EXIT,
+            k_rust::backend::execution::POSSIBLY_NO_MODEL_EXIT,
+        ] {
+            assert_ne!(
+                status,
+                Some(i32::from(answer)),
+                "{context}: {stdout}{stderr}"
+            );
+        }
         assert!(
-            !stderr.contains("error: contradicted ceil lemma")
+            !stderr.contains("the ceil axiom ")
                 && !stderr.contains("no model")
                 && !stderr.contains("inconsistent"),
             "{context}: {stderr}"
@@ -22293,14 +22377,17 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
 /// from the compiled KORE through the AST (K source cannot write a ceil sentence without it). An
 /// axiom is a sentence of the theory and passes the claim gate (`definedness::ceil_claim_gate`'s
 /// `Axiom`), so the step `ce` rests on it and the run's record of it at `cDiv(0)` is not
-/// withheld. This is the one live path to `CONTRADICTED_CEIL_LEMMA_EXIT` found (MAINFIX-5, a8's
-/// ruling 1 on MAINFIX-4): `krun ce(0)`, with or without `--search`, answers "contradicted ceil
-/// lemma" with status 5 and no final. On this axiom path status 5 means the text has no model
-/// (a8 ruling Q-M5, interim): an axiom holds in every model, so its sound refutation at `cDiv(0)`
-/// shows there is none. Answering it in the whole-text form (status 3) is a planned follow-up,
-/// once a record marks an axiom apart from a claim; this pins the status as it stands. The
-/// edited `definition.kore` is republished under its own digest in `runtime.json`, which a run
-/// checks. The control `ce(5)` prints `rc(2)`.
+/// withheld; the record carries the axiom mark. An axiom holds in every model (kk:t217-simp-ens
+/// [ruling.kore]), and `cdiv-eq` with `INT.tdiv` reduces `cDiv(0)`, a variable-free instance that
+/// exists in every model, to `\bottom`: the two axioms have no common model there, so the text
+/// has none (a8 ruling Q-M5 (b), applied). `krun ce(0)`, with or without `--search`, answers the
+/// whole text's "no model" with status 3 (`NO_MODEL_EXIT`) and no final, naming the refuted
+/// axiom as a sentence of the text decided false (form `ceil-axiom-refuted`, by its unique id,
+/// its label and its head) and the entry. (It once answered "contradicted ceil lemma" with status
+/// 5, the right fact in the wrong form; that status is retired.) The edited `definition.kore` is
+/// republished under its own digest in `runtime.json`, which a run checks. The control `ce(5)`
+/// meets no refutation and prints `rc(2)`: the decision is found by the run's claim check, at
+/// the instance it reaches.
 #[test]
 fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
     let (root, definition) = fixture();
@@ -22311,16 +22398,22 @@ fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
         let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
         assert_eq!(
             status,
-            Some(i32::from(
-                k_rust::backend::execution::CONTRADICTED_CEIL_LEMMA_EXIT
-            )),
+            Some(i32::from(k_rust::backend::execution::NO_MODEL_EXIT)),
             "{context}: {stdout}{stderr}"
         );
         assert!(stdout.trim().is_empty(), "{context}: {stdout}");
         assert!(
-            stderr.contains("error: contradicted ceil lemma")
-                && stderr.contains("KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA")
-                && stderr.contains("the ceil equation NOMODEL.ceil-cdiv")
+            stderr.contains("error: no model: the text states a sentence of its own that is false of every model")
+                && stderr.contains(k_rust::direct_answer::tickets::NO_MODEL)
+                && stderr.contains("the ceil axiom ")
+                && stderr.contains(
+                    " (NOMODEL.ceil-cdiv) at LblcDiv'LParUndsRParUnds'NOMODEL'Unds'Int'Unds'Int (ceil-axiom-refuted), false at "
+                )
+                && stderr.contains(&format!(
+                    "no model ({})",
+                    k_rust::direct_answer::CEIL_AXIOM_REFUTED
+                ))
+                && stderr.contains("the ceil equation is an axiom")
                 && !stderr.contains("so it is withheld:"),
             "{context}: {stderr}"
         );

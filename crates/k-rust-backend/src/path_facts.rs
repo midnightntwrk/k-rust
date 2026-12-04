@@ -394,6 +394,14 @@ pub struct ContradictedCeilEquation {
     /// which sets every withheld claim aside, so it is never checked: a false guarded claim goes
     /// unreported. Nothing rests on it, since no site applies it.
     pub withheld_claim: bool,
+    /// The ceil equation is an axiom: it carries no `simplification`, so it is no claim but a
+    /// sentence of the theory, true in every model (kk:t217-simp-ens [ruling.kore]: read without
+    /// the attribute, the ceil sentence and the equations are axioms of one theory), and every
+    /// site applies it as written (`definedness::ceil_claim_gate`'s `Axiom`, the readers' own
+    /// clause). Its refutation at an instance that exists then leaves the text no model, a
+    /// question of the whole text, not of the run's path alone. Never set together with
+    /// [`Self::withheld_claim`].
+    pub axiom: bool,
 }
 
 impl ContradictedCeilEquation {
@@ -403,13 +411,15 @@ impl ContradictedCeilEquation {
         application: Term,
         undefined_term: Term,
     ) -> Self {
+        let gate = crate::definedness::ceil_claim_gate(definition, rule);
         Self {
             rule_id: rule.attributes.unique_id.clone(),
             label: rule.attributes.label.clone(),
             origin: rule.attributes.origins.first().cloned(),
             application,
             undefined_term,
-            withheld_claim: crate::definedness::ceil_claim_gate(definition, rule).withheld(),
+            withheld_claim: gate.withheld(),
+            axiom: gate.axiom(),
         }
     }
 }

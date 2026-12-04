@@ -6063,7 +6063,7 @@ pub(crate) fn rename_predicate_rule_apart(
 
 /// Whether `predicate` mentions one of `variables`, free or bound: whether the set
 /// `collect_all_variables` builds for it meets `variables`.
-fn mentions_any(predicate: &Predicate, variables: &BTreeSet<Variable>) -> bool {
+pub(crate) fn mentions_any(predicate: &Predicate, variables: &BTreeSet<Variable>) -> bool {
     measure::bump(Counter::SimplifyPredicateNodesVisited);
     match predicate {
         Predicate::True | Predicate::False => false,
