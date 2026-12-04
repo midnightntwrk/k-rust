@@ -1089,6 +1089,29 @@ fn left_open_at(result: &RewriteResult, rule: &str) -> bool {
     )
 }
 
+/// Whether `result` is the step withheld at the rigid heating rule `rule` as an undecided
+/// match: the rigid `heat(HOLE, K1)` against a cell's injected head (`inj{Int, KItem}(0)`,
+/// `inj{Stmt, KItem}(stmt())`) is unstated, since `heat` is an `anywhere{}()` head, outside
+/// kk:t401-inj-ctor-distinct's scope (ruling a8 (b), APARTSTEP), so the match neither holds nor
+/// is refuted.
+fn withheld_at(result: &RewriteResult, rule: &str) -> bool {
+    matches!(
+        result,
+        RewriteResult::Indeterminate {
+            reason: IndeterminateReason::Match { rule_id, .. },
+            ..
+        } if rule_id == rule
+    )
+}
+
+/// The reason of an indeterminate `result`, for an assertion's message.
+fn indeterminate_reason(result: &RewriteResult) -> String {
+    match result {
+        RewriteResult::Indeterminate { reason, .. } => format!("{reason:?}"),
+        _ => "not indeterminate".to_owned(),
+    }
+}
+
 fn cell_map_coverage_definition() -> BackendDefinition {
     let syntax = with_constructor_axioms(
         parse_definition(include_str!("../fixtures/cell-map-coverage.kore"))
@@ -1189,11 +1212,15 @@ fn cell_set_state(definition: &BackendDefinition, entries: &[Term]) -> Pattern {
 
 /// The heating rule's pattern `heat(HOLE, K1)` against a thread whose head is an injected
 /// integer or statement: with the rigid `heat` (`functional{}()` beside `anywhere{}()`) the
-/// match is impossible and the fallback applies. Re-expected for the fixture's plain `heat`
-/// under the never-rigid ruling (`anywhere{}()` adds no sentence, `kk:t490`): `heat(HOLE, K1)`
-/// is not refuted against `inj(0)`, so the heating rule stays open ahead of the fallback.
+/// match was refuted and the fallback applied; re-expected (cause: APARTSTEP, ruling a8 (b)):
+/// `heat` is an `anywhere{}()` head, outside kk:t401-inj-ctor-distinct's scope, so nothing
+/// states its application apart from the injected head, and the step is withheld at the
+/// heating rule ([`withheld_at`]) rather than passing to the fallback. Re-expected for the
+/// fixture's plain `heat` under the never-rigid ruling (`anywhere{}()` adds no sentence,
+/// `kk:t490`): `heat(HOLE, K1)` is not refuted against `inj(0)`, so the heating rule stays open
+/// ahead of the fallback.
 #[test]
-fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
+fn cell_map_heating_withholds_rigid_heads_against_injected_heads() {
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
     let states = |definition: &BackendDefinition| {
@@ -1210,15 +1237,11 @@ fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
     let definition = rigid_cell_map_coverage_definition();
     for subject in states(&definition) {
         let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
-        let RewriteResult::Finished(applied) = result else {
-            panic!("an impossible heating match must not block the fallback: {result:?}");
-        };
-        assert_eq!(applied.unique_id, "fallback");
-        assert_eq!(
-            applied.pattern.term,
-            internal_term(&definition, "fallback{}()")
+        assert!(
+            withheld_at(&result, "heat"),
+            "an unstated heating match withholds the step: {}",
+            indeterminate_reason(&result)
         );
-        assert!(applied.pattern.constraints.is_empty());
     }
 
     let definition = cell_map_coverage_definition();
@@ -1228,14 +1251,15 @@ fn cell_map_heating_rejects_rigid_heads_and_allows_a_lower_priority_rule() {
     }
 }
 
-/// With the rigid `heat`, the literal `heat(expA, expB)` selects its thread, and the other
-/// thread's injected integer is refuted. Re-expected for the fixture's plain `heat` under the
+/// With the rigid `heat`, the literal `heat(expA, expB)` selected its thread, the other
+/// thread's injected integer refuted; re-expected (cause: APARTSTEP, ruling a8 (b)): the
+/// injected integer is not refuted against the rigid `heat(HOLE, K1)` either, so the step is
+/// withheld at the heating rule. Re-expected for the fixture's plain `heat` under the
 /// never-rigid ruling (`kk:t490`): the injected integer is not refuted against
-/// `heat(HOLE, K1)`, so the step stays open at the heating rule. The rigid selection is
-/// re-recorded in a default-mode step taking `hook-carries` (a8 Q74 (2)): the fixture's map is
-/// of a sort of its own.
+/// `heat(HOLE, K1)`, so the step stays open at the heating rule. The rigid step is recorded in
+/// a default-mode step (a8 Q74 (2)): the fixture's map is of a sort of its own.
 #[test]
-fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
+fn cell_map_heating_withholds_the_literal_anywhere_head_beside_an_injected_head() {
     let state = |definition: &BackendDefinition| {
         let other = cell_map_thread(
             definition,
@@ -1254,7 +1278,7 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
     };
 
     let definition = rigid_cell_map_coverage_definition();
-    let (subject, other) = state(&definition);
+    let (subject, _) = state(&definition);
     // The fixture's thread map is a Map sort of the text's own (no `cell{}()` symbol makes it a
     // cell collection, kk:t405-hook-attribute [ruling.kore] (5)): the value of the selected
     // entry beside the other one rests on the reading `hook-carries` of hook-at-declared-sort
@@ -1267,26 +1291,29 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
         ),
         "the selection rests on hook-carries"
     );
-    let result =
-        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
-    let RewriteResult::Finished(applied) = result else {
-        panic!("the literal heating head should select exactly one cell: {result:?}");
+    // Re-expected (cause: APARTSTEP, ruling a8 (b)): the other thread's injected integer is no
+    // longer refuted against the rigid `heat(HOLE, K1)` (`heat` is an `anywhere{}()` head,
+    // outside kk:t401-inj-ctor-distinct's scope), so the literal head selects no entry alone and
+    // a default-mode step is withheld at the heating rule, which `heated(second, expA, expB,
+    // other)` it selected before.
+    let (result, readings) = {
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
+        let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+        (result, scope.readings())
     };
-    assert_eq!(applied.unique_id, "heat");
-    assert_eq!(
-        applied.pattern.term,
-        Term::application(
-            definition.symbols()["heated"].clone(),
-            Vec::new(),
-            vec![
-                internal_term(&definition, r#"\dv{SortKey{}}("second")"#),
-                internal_term(&definition, "expA{}()"),
-                internal_term(&definition, "expB{}()"),
-                other,
-            ],
-        )
+    assert!(
+        withheld_at(&result, "heat"),
+        "the literal heating head selects no entry beside the injected integer: {} {readings:?}",
+        indeterminate_reason(&result)
     );
-    assert!(applied.pattern.constraints.is_empty());
+    assert_eq!(
+        readings,
+        [HOOK_CARRIES],
+        "{}",
+        indeterminate_reason(&result)
+    );
 
     let definition = cell_map_coverage_definition();
     let (subject, _) = state(&definition);
@@ -1295,7 +1322,9 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 }
 
 /// The Set-cell form of the two cell-map tests above: with the rigid `heat`, injected integer and
-/// statement heads are refuted (the fallback applies). The literal head does not select its
+/// statement heads were refuted (the fallback applied); re-expected (cause: APARTSTEP, ruling a8
+/// (b), an `anywhere{}()` head against an injection is unstated): the step is withheld at the
+/// heating rule. The literal head does not select its
 /// element alone: the other element `expA()` is a constructor against the rigid
 /// `heat(HOLE, K1)`, an `anywhere{}()` symbol that heads no equation carrying the axiom
 /// attribute `anywhere{}()` (outside kk:t818-kore-anywhere-apart's scope, its (7)), at which no
@@ -1306,7 +1335,7 @@ fn cell_map_heating_selects_the_entry_with_the_literal_anywhere_head() {
 /// the integer head nor the constructor `expA` is refuted against `heat(HOLE, K1)`, so every
 /// state stays open at the heating rule.
 #[test]
-fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_literal_head() {
+fn cell_set_heating_withholds_rigid_heads_and_a_constructor_beside_the_literal_head() {
     let int_head = r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))"#;
     let stmt_head = "inj{SortStmt{}, SortKItem{}}(stmt{}())";
     let impossible = |definition: &BackendDefinition| {
@@ -1337,14 +1366,28 @@ fn cell_set_heating_rejects_rigid_heads_and_withholds_a_constructor_beside_the_l
         // beside the collection's frame, which may hold it again: under the reading `rest` of
         // hook-at-declared-sort that overlap's value is the interpretation's, so the refutation
         // reads the point (`matching::collections::element_held_by_no_subject_element`).
-        let result = taking_hook_carries(|| {
-            rewrite_step(&definition, &subject, &mut FreshCounter::default())
-        });
-        let RewriteResult::Finished(applied) = result else {
-            panic!("an impossible Set-cell heating match must allow the fallback: {result:?}");
+        // Re-expected (cause: APARTSTEP, ruling a8 (b)): the rigid `heat(HOLE, K1)` is not
+        // refuted against an injected head (`heat` is an `anywhere{}()` head, outside
+        // kk:t401-inj-ctor-distinct's scope), so the step is withheld at the heating rule
+        // instead of passing to the fallback.
+        let (result, readings) = {
+            let scope = k_rust_backend::open_point::ReadingScope::enter(
+                k_rust_backend::open_point::ReadingMode::Default,
+            );
+            let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+            (result, scope.readings())
         };
-        assert_eq!(applied.unique_id, "fallback");
-        assert!(applied.pattern.constraints.is_empty());
+        assert!(
+            withheld_at(&result, "heat"),
+            "an unstated Set-cell heating match withholds the step: {} {readings:?}",
+            indeterminate_reason(&result)
+        );
+        assert_eq!(
+            readings,
+            [HOOK_CARRIES],
+            "{}",
+            indeterminate_reason(&result)
+        );
     }
     // The Set match keeps the element pair `expA()` / `heat(HOLE, K1)` as its remainder, so the
     // step is withheld at `heat` as an undecided match: the collection solver drops the element

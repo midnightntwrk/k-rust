@@ -194,12 +194,17 @@ fn an_application_an_equation_matches_is_neither_data_nor_shown_defined() {
     }
 }
 
-/// `a[3][4]` nests a data application as the receiver of another, which no equation matches:
-/// data. `arr(1)[0][4]` holds the reducible `arr(1)[0]`: not data, and not defined.
+/// `a[3][4]` nests the data application `a[3]` as the receiver of another. `split`'s receiver
+/// pattern is `inj{Val, Exp}(V)`, and `a[3]` is an application of the `anywhere{}()` head `idx`,
+/// outside kk:t401-inj-ctor-distinct's scope: no sentence states it apart from every
+/// `inj{Val, Exp}(..)`, so `split` may apply and `a[3][4]` is neither data nor shown defined
+/// (moved from `(true, true)`, cause: APARTSTEP, ruling a8 (b), an anywhere head against an
+/// injection is unstated). `arr(1)[0][4]` holds the reducible `arr(1)[0]`: not data, and not
+/// defined.
 #[test]
 fn nested_applications_are_judged_at_every_node() {
     let definition = internalize(SOURCE);
-    assert_eq!(judged(&definition, &at(&at(A, &[3]), &[4])), (true, true));
+    assert_eq!(judged(&definition, &at(&at(A, &[3]), &[4])), (false, false));
     assert_eq!(
         judged(&definition, &at(&at(&array(1), &[0]), &[4])),
         (false, false)
