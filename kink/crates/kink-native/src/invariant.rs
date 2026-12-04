@@ -907,11 +907,10 @@ fn decide_on_the_proof_route(
     // The simplification asks the solver itself (its residual's decision, and the conditions of
     // the equations it applies) and reports an `Unknown` it keeps the subject of only as an
     // `UndecidedPredicate` or `UndecidedCondition` diagnostic, each counted here. The diagnostics
-    // still reach the caller's collector (`diagnostic::collect` forwards them). The route
-    // promises no implementation-chosen value, and a default reading is one, so it reads in a
-    // withholding scope: a point it meets is left undecided (a8's ruling (a), 2026-12-04).
+    // still reach the caller's collector (`diagnostic::collect` forwards them). The route reads
+    // in its caller's reading scope where one is open, and else withholds ([`withheld_outside`]).
     let (simplified, diagnostics) = diagnostic::collect(|| {
-        let _withholding = ReadingScope::withholding();
+        let _withholding = withheld_outside();
         simplify_and_decide_predicate_with_solver(
             definition,
             question,
@@ -1204,14 +1203,28 @@ fn internalized(definition: &BackendDefinition, pattern: &KorePattern) -> Result
         .map_err(|error| format!("the state is no term of the definition: {error}"))
 }
 
-/// `term` evaluated in `definition` on the proof route, with no condition left.
+/// The reading scope of the proof route's work: none of its own where its caller has opened one,
+/// and a withholding one where no scope is open.
 ///
-/// The route promises no implementation-chosen value, and a default reading is one, so the
-/// evaluation reads in a withholding scope: a point it meets is left undecided, and the term
-/// unevaluated there (a8's ruling (a), 2026-12-04).
+/// The route must take no reading that is not recorded (a8's ruling (a), 2026-12-04): a default
+/// reading taken in no scope is an implementation-chosen value no one sees. Where no scope is
+/// open, the route therefore withholds, and a point it meets is left undecided. Where its caller
+/// has opened a scope, that scope records every reading the work takes and answers for it.
+/// kink-flow's declared ends are an example: under `execution::under_decided_readings`, the
+/// class of a run's end reads as the run read and admits only a decided reading. So the route
+/// reads there, in the caller's scope; an inner withholding scope would answer a different
+/// question from the run's.
+fn withheld_outside() -> Option<ReadingScope> {
+    k_rust_backend::open_point::current()
+        .is_none()
+        .then(ReadingScope::withholding)
+}
+
+/// `term` evaluated in `definition` on the proof route, with no condition left, read in the
+/// caller's reading scope where one is open and else withheld ([`withheld_outside`]).
 fn simplified(definition: &BackendDefinition, term: &Term) -> Result<Term, String> {
     let (result, _) = diagnostic::collect(|| {
-        let _withholding = ReadingScope::withholding();
+        let _withholding = withheld_outside();
         simplify::simplify(definition, term, SimplificationOptions::default())
     });
     match result {
