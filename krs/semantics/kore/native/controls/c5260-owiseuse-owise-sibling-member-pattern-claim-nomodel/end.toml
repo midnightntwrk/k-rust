@@ -58,8 +58,10 @@ Why the family is not clean, by the refined use test (KCore's ruling of 2026-12-
 refined by OWISEUSE): an equation of f whose head passes the opaque test is a use, its sides not
 counted, only where every sibling clashes with it. e2 clashes with e1 only through its restriction,
 \not \exists X. X0 \in p(X), which holds an \in at a position a member reaches (p(X) at Exp), under \not:
-e1's argument is the member's pattern, no variable. So e2 is no use but a claim, and its sides count;
-so does q, whose side f(inj{Int,Exp}(one())) has a position at Exp. A reader that took e2 as a use
+e1's argument is the member's pattern, no variable. So e2 is no use but a claim, and its sides count.
+(q's side f(inj{Int,Exp}(one())) has a position at Exp, which kore.k's per-position reading,
+TOPSIDEFIX-3, counts as well; how the refined test reads q is not read here. c5261 writes the same
+kind of claim, and differs from this text in e2's restriction alone.) A reader that took e2 as a use
 because its head f is opaque and its sibling is restricted away would read the family clean, and rule
 [t407-overload-equal-injection] would read p apart from the injection: the start's finals
 done({top(inj{Int,Exp}(one()))}), a value no reading gives.

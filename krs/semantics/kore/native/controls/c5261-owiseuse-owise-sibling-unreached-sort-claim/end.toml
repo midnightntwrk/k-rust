@@ -8,8 +8,8 @@ argument = '''
 The text (a bare :N is a line of c5261-owiseuse-owise-sibling-unreached-sort-claim.kore):
 native/controls/c5260-owiseuse-owise-sibling-member-pattern-claim-nomodel's, with f binary. The
 family, as there: g at Exp, p at Int with the overload axiom g(inj{Int,Exp}(X)) = p(X) (:25), Int below
-Exp (:17), closed under meets; the constant one of Int; one-value sentences of one, g and p written,
-and inj{Int,Exp}'s at every argument (:17); the harness top and fin, apart and top one way, both
+Exp (:16), closed under meets; the constant one of Int; one-value sentences of one, g and p written,
+and inj{Int,Exp}'s at every argument (:16); the harness top and fin, apart and top one way, both
 written; the rewrite axiom r: top(p(X:Int)) => fin (:42). The start is top(inj{Int,Exp}(one())). A sort
 B, below and above no sort, with one constant a (constructor{}(), functional{}(), its one-value
 sentence :22); c3 and d3 of P with their one-value sentences (:23, :24) and apart sentence (:28)
@@ -40,11 +40,11 @@ The point, against c5260. e2 clashes with e1 through its restriction \not \exist
 variable is at B, which no member's result sort reaches: the restriction reaches no member's term.
 Under the refined use test (KCore's ruling of 2026-12-04 via a8, item (ii), refined by OWISEUSE: every
 smaller sibling's arguments linear, a variable at every position a member reaches, every premise
-passing the walk) e2 passes that test, unlike c5260's e2. The family is still not clean under that
-test: q is a written sentence that is no equation and no use, and its side f(inj{Int,Exp}(one()), a())
-has a position at Exp, which counts (TOPSIDEFIX-3's per-position reading). That is the strict side:
-counting q here only leaves a ticket where the value is the start, never a value. A ticket here is a
-precision limit, not a fault.
+passing the walk) e2 passes that test, unlike c5260's e2: the two controls differ in e2's restriction
+alone. q is a written sentence that is no equation axiom, and its side f(inj{Int,Exp}(one()), a()) has
+a position at Exp; kore.k's per-position reading (TOPSIDEFIX-3) counts it. How the refined test reads
+q (a bare \equals that e1 already states) is not read here. Counting q only leaves a ticket where the
+value is the start, never a value. A ticket here is a precision limit, not a fault.
 What kore.k reaches (krust 75ce2b3a34 on a kcompile of main's ovl code, OVLFIX8 and TOPSIDEFIX-3):
 unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver, a precision ticket). Why, inferred (the firing rule
 is not traced): kore.k reads no use, and e1, e2 and q each have a side position at Exp (rules [t407-overload-equal-clean-application-side],
