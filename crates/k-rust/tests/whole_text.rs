@@ -924,20 +924,63 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
     }
 }
 
-/// The contrast: c3573's text with only c's existence sentence left out. Nothing then states
-/// that c denotes an element, and where it denotes none the no-junk sentence and the apart
-/// sentences hold: the sentence is found and not decided, and the run refuses with the count's
-/// ticket in both modes.
+/// c3573's text with only c's existence sentence left out. c carries no attribute, so
+/// kk:t400-ctor-functional's reader's test selects it, and each of that entry's readings states
+/// that c has an element (the at-least part both share): that element is a generator's by the
+/// no-junk sentence and no generator's by the apart sentences, so the sentence is decided false
+/// and the answer names t400 beside t192 in both modes (KCore's ruling of 2026-12-04; WNM-7). Until
+/// WNM-7 the sentence was found and not decided and the run refused with the count's ticket, on
+/// the premise that nothing states c's element, which t400's shared part does.
+///
+/// The contrast: the same with c carrying `macro{}()`, which takes it out of t400's test. Nothing
+/// then states that c denotes an element, and where it denotes none the no-junk sentence and the
+/// apart sentences hold: the sentence is found and not decided, and the run refuses with the
+/// count's ticket in both modes.
 #[test]
-fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_is_refused() {
+fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_is_refused() {
     let name = "c3573-condnfnarrow2-nojunk-three-apart-nomodel";
-    let inputs = edited(name, |definition| {
+    let without_existence = |definition: &mut Definition| {
         remove_axioms(definition, 1, |pattern| {
             matches!(pattern, Pattern::Exists { body, .. }
                 if matches!(body.as_ref(), Pattern::Equals { right, .. }
                     if matches!(right.as_ref(), Pattern::Application { symbol, .. }
                         if symbol.name == "Lblc")))
         });
+    };
+    answers_no_model(
+        name,
+        &edited(name, without_existence),
+        UndecidedForm::NoJunkApart,
+        &BTreeSet::from([
+            "kk:t192-sort-no-constructor".to_owned(),
+            "kk:t400-ctor-functional".to_owned(),
+        ]),
+    );
+    let macro_attributes = match &parse_definition(
+        "[]\nmodule Z\n  sort SortD{} []\n  symbol Lblc{}() : SortD{} [macro{}()]\nendmodule []\n",
+    )
+    .unwrap()
+    .modules[0]
+        .sentences[1]
+    {
+        Sentence::SymbolDeclaration { attributes, .. } => attributes.clone(),
+        other => panic!("{other:?}"),
+    };
+    let inputs = edited(name, |definition| {
+        without_existence(definition);
+        for sentence in definition
+            .modules
+            .iter_mut()
+            .flat_map(|module| &mut module.sentences)
+        {
+            if let Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } = sentence
+                && symbol.name == "Lblc"
+            {
+                *attributes = macro_attributes.clone();
+            }
+        }
     });
     refuses_inputs(
         name,
@@ -1759,6 +1802,53 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
     }
 }
 
+/// The unit law's entries named by which elements the meeting uses (KCore's ruling of 2026-12-04):
+/// c106 as written meets `x` apart from `.E`, `x` one element by its written sentence and `.E`'s
+/// element the law's, so the no model is kk:t100-ctor-unit's alone ([`answers_unit_law_no_model`],
+/// the control of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
+/// its element by kk:t400-ctor-functional's reader's test alone, the at-least part both readings
+/// share: the meeting still rests on no reading and is decided false, and the answer names t400
+/// beside t100, in both modes, recording no reading. The cause: with the sentence written, t400 is
+/// not named.
+#[test]
+fn a_unit_law_meeting_names_t400_where_it_uses_an_element_only_t400_gives() {
+    let inputs = edited("c106-kerr-t100-b-swapped", |definition| {
+        remove_axioms(definition, 1, |pattern| one_value_of(pattern, "Lblx"));
+    });
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == UndecidedForm::UnitLaw
+                && found.entry == "kk:t100-ctor-unit"
+                && found.ingredient == Some("kk:t400-ctor-functional")),
+        "{sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert_eq!(
+            no_model_entries(&format!("{mode:?}"), &record.answer),
+            BTreeSet::from([
+                "kk:t100-ctor-unit".to_owned(),
+                "kk:t400-ctor-functional".to_owned()
+            ]),
+            "{mode:?}"
+        );
+        assert!(
+            record.readings.is_empty(),
+            "{mode:?}: {:?}",
+            record.readings
+        );
+    }
+    answers_unit_law_no_model(
+        "c106-kerr-t100-b-swapped",
+        &control("c106-kerr-t100-b-swapped"),
+    );
+}
+
 /// A sentence decided false in a text whose run is refused before the search (c99's: its unit
 /// law lies outside every fragment krust reads it in, kk:t100-ctor-unit): the text has no model
 /// under every reading, so the answer is that `nomodel`, not the refusal, in both modes; the
@@ -1803,8 +1893,9 @@ fn a_sentence_decided_false_answers_over_a_refusal_before_the_search() {
 }
 
 /// The measurement a8 decides the forms' application from: every case of the catalogue whose text
-/// holds a sentence the detector finds, with the forms found, the answers of both modes without
-/// the refusal, and the end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
+/// holds a sentence the detector finds, with the forms found, the entries the sentences decided
+/// false name (with their ingredients), the answers of both modes without the refusal, and the
+/// end its `end.toml` states. Written to the file `NMREFUSE_TABLE` names.
 #[test]
 #[ignore = "a measurement over the whole catalogue, run by hand"]
 fn measure_the_undecided_sentences_over_the_catalogue() {
@@ -1823,9 +1914,10 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
     }
     documents.sort();
     let mut rows = vec![
-        "| case | forms found | default (unrefused) | strict (unrefused) | end.toml end |"
+        "| case | forms found | decided no model | default (unrefused) | strict (unrefused) | \
+         end.toml end |"
             .to_owned(),
-        "|---|---|---|---|---|".to_owned(),
+        "|---|---|---|---|---|---|".to_owned(),
     ];
     let mut scanned = 0;
     for document in &documents {
@@ -1867,9 +1959,17 @@ fn measure_the_undecided_sentences_over_the_catalogue() {
             .unwrap()
             .display()
             .to_string();
+        // The entries the sentences decided false name, with their ingredients: the whole-text
+        // answer's set, which the unrefused columns leave out.
+        let decided = read_sentences(&parsed, &module, &loaded).no_model_entries();
         rows.push(format!(
-            "| {case} | {} | {} | {} | {end} |",
+            "| {case} | {} | {} | {} | {} | {end} |",
             forms.join(", "),
+            if decided.is_empty() {
+                "-".to_owned()
+            } else {
+                format!("{decided:?}")
+            },
             answer(ReadingModeArg::Default),
             answer(ReadingModeArg::Strict),
         ));
@@ -4968,29 +5068,152 @@ fn constants_written_at_bool_literals_are_coloured_by_them() {
 
 /// Where krust does not establish a colouring meets the written sentences, every answer that
 /// presumes a model refuses with the form's ticket, in both modes, never the run's finals
-/// (k-rust-a8's ruling, lane FINCARRIER): a and b written equal and written apart, which no
-/// entry of the carrier names; and a written apart from e, which no written sentence makes one
-/// element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run without
-/// the refusal gives its finals.
+/// (k-rust-a8's ruling, lane FINCARRIER): a written apart from e, which no written sentence makes
+/// one element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run
+/// without the refusal gives its finals. Two constants written equal and written apart are
+/// decided instead ([`a_class_written_equal_and_apart_has_no_model_at_any_sort`]).
 #[test]
 fn an_apart_graph_at_bool_not_decided_refuses_with_its_ticket() {
-    assert!(tickets::ALL.contains(&tickets::FINITE_CARRIER_APART));
+    assert_eq!(tickets::FINITE_APART, "KK-KRUST-L3-FINITE-APART");
+    assert!(tickets::ALL.contains(&tickets::FINITE_APART));
     assert!(UndecidedForm::FiniteCarrierApart.refuses());
-    for (context, extra) in [
+    refuses_inputs(
+        "a apart from e",
+        &even_cycle(&[r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))"]),
+        UndecidedForm::FiniteCarrierApart,
+        tickets::FINITE_APART,
+    );
+}
+
+/// The unconditional equation axiom `a() = b()` at the plain sort of [`apart_class_text`].
+const A_EQUATION_B: &str = r"\implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{SortS{}, R}(Lbla{}(), \and{SortS{}}(Lblb{}(), \top{SortS{}}())))";
+
+/// A text of two constants `a` and `b` of a plain sort `S` (no hook), each declared with
+/// `attributes`, made one set by the written axiom `merge`, `one` written apart from `other`,
+/// beside `b`'s one-value sentence where `one_value`; the start is `go`, of another sort, which
+/// no rewrite axiom moves.
+fn apart_class_text(
+    attributes: &str,
+    one_value: bool,
+    merge: &str,
+    (one, other): (&str, &str),
+) -> (String, String, String) {
+    let existence = if one_value {
+        r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []"
+    } else {
+        ""
+    };
+    (
+        format!(
+            r"[]
+module APART-CLASS
+  sort SortS{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortS{{}} [{attributes}]
+  symbol Lblb{{}}() : SortS{{}} [{attributes}]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}()]
+  {existence}
+  axiom{{R}} {merge} []
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} ({one}{{}}(), {other}{{}}())) []
+endmodule []
+"
+        ),
+        "Lblgo{}()".to_owned(),
+        "APART-CLASS".to_owned(),
+    )
+}
+
+/// A class of constants written equal and written apart, one of which has an element, has no
+/// model at any sort, by kk:t836-written-facts-no-denotation (f) (KCore, 2026-12-04, lane
+/// FINCARRIER-2): the merges make the class one set, the apartness makes that set share no element
+/// with itself, so it is empty, against the element. At a plain sort, with `b`'s one-value
+/// sentence written, `a = b` by an equation axiom and `a` apart from `b`: `nomodel{t836}` in both
+/// modes. (A constant written apart from itself, and `a = b` as a bare `\equals`, are sentences
+/// the load refuses as unread, `krust-theory-sentence-unread`, before the whole text is read; the
+/// form decides them where a load reads them.) At a sort hooked `BOOL.Bool`,
+/// on the cycle of four, `a = b` with the two written apart: `nomodel{t836}`, not the carrier's
+/// ticket (before, it refused; the carrier's size takes no part). Where no sentence of `a` or `b`
+/// is written and kk:t400-ctor-functional's reader's test selects them (no attribute), each of
+/// its readings states an element: t400 is named beside t836 (ruling a8 NOMODELSET (ii)). Before,
+/// the plain-sort texts answered go's finals. The cause ([`answers_no_model`]): without the
+/// whole-text step the runs give their finals.
+#[test]
+fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
+    let t836 = BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]);
+    let with_t400 = BTreeSet::from([
+        "kk:t400-ctor-functional".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ]);
+    for (context, inputs, entries) in [
         (
-            "a = b",
-            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+            "a = b, a apart from b",
+            apart_class_text("function{}()", true, A_EQUATION_B, ("Lbla", "Lblb")),
+            &t836,
         ),
         (
-            "a apart from e",
-            r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))",
+            "a = b at Bool on the cycle of four",
+            even_cycle(&[
+                r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+            ]),
+            &t836,
+        ),
+        (
+            "a = b, a apart from b, elements t400's",
+            apart_class_text("", false, A_EQUATION_B, ("Lbla", "Lblb")),
+            &with_t400,
         ),
     ] {
-        refuses_inputs(
+        answers_no_model(
             context,
-            &even_cycle(&[extra]),
-            UndecidedForm::FiniteCarrierApart,
-            tickets::FINITE_CARRIER_APART,
+            &inputs,
+            UndecidedForm::WrittenEqualityApart,
+            entries,
         );
     }
+}
+
+/// With no element stated for `a` or `b` (each declared `function{}()`, which t400's reader's
+/// test leaves out, and no one-value sentence written), `a` and `b` may both denote the empty
+/// set, which meets `a = b` and their apartness: not a no model, and the run's finals stand in
+/// both modes.
+#[test]
+fn a_class_written_equal_and_apart_with_no_element_keeps_its_run() {
+    carrier_finals_stand(
+        "a = b, a apart from b, no element",
+        &apart_class_text("function{}()", false, A_EQUATION_B, ("Lbla", "Lblb")),
+    );
+}
+
+/// At a sort hooked `BOOL.Bool`, `a = true` and `b = a` by equation axioms and `a` written apart
+/// from `b`, with no one-value sentence written and `a`, `b` declared `function{}()` (which
+/// t400's reader's test leaves out): the class's element is the literal's, one value by
+/// kk:t405-hook-attribute D, so t405 is named beside t836 (an ingredient t836 (f) does not
+/// admit), in both modes.
+#[test]
+fn a_class_written_equal_and_apart_with_a_bool_literal_names_t405() {
+    let text = r#"[]
+module APART-CLASS-BOOL
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  sort SortP{} []
+  symbol Lbla{}() : SortB{} [function{}()]
+  symbol Lblb{}() : SortB{} [function{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \top{R}()), \equals{SortB{}, R}(Lblb{}(), \and{SortB{}}(Lbla{}(), \top{SortB{}}()))) []
+  axiom{} \not{SortB{}} (\and{SortB{}} (Lbla{}(), Lblb{}())) []
+endmodule []
+"#;
+    answers_no_model(
+        "a = true, b = a, a apart from b",
+        &(
+            text.to_owned(),
+            "Lblgo{}()".to_owned(),
+            "APART-CLASS-BOOL".to_owned(),
+        ),
+        UndecidedForm::WrittenEqualityApart,
+        &BTreeSet::from([
+            "kk:t405-hook-attribute".to_owned(),
+            "kk:t836-written-facts-no-denotation".to_owned(),
+        ]),
+    );
 }

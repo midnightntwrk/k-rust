@@ -1619,7 +1619,9 @@ fn a_functions_value_the_rule_did_not_write_rests_on_no_count() {
 
 /// kk:t100-ctor-unit's meeting (c) with `e` one element by kk:t400-ctor-functional's `one-value`
 /// alone (`c` one way by a written sentence and unvalued, `x` and `r` apart): a default run
-/// answers nomodel recording `one-value`, and a strict run stops at its point.
+/// answers nomodel recording `one-value`, and a strict run stops at its point. `x`'s and `r`'s
+/// elements are t400's existence alone (no one-value sentence of either is written), so the set
+/// names t400 beside t100 (KCore's ruling of 2026-12-04, `UnitNoModel::ingredient`).
 #[test]
 fn a_no_model_that_rests_on_t400s_one_value_records_it() {
     let text = "[]\nmodule M\n  sort SortS{} []\n  symbol Lble{}() : SortS{} []\n  \
@@ -1632,7 +1634,10 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
     let default = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Default).unwrap();
     match &default.answer {
         DirectAnswer::NoModel { entries, .. } => {
-            assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]));
+            assert_eq!(
+                entries,
+                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t400-ctor-functional"])
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -3249,6 +3254,36 @@ fn control_open_entries(control: &str) -> Vec<String> {
 /// Empty since e5 opened c3489's end (8b97173dff).
 const FLOATNAN_ENDS_TO_OPEN: [&str; 0] = [];
 
+/// The FLOATNAN controls at a silence of a described hook that no row reads (KCore's (b2)):
+/// end.toml withholds, open on t03 and t400 alone (KRS kdt468float).
+const WITHHELD_AT_A_SILENCE: [&str; 3] = [
+    "c3682-floatnan2-exponent-nan-not-total",
+    "c3684-floatnan2-atan2-nan-rest",
+    "c3936-floatnan3-exp-nan-not-total",
+];
+
+/// The FLOATNAN controls whose end.toml reads a decided row krust does not read yet, beside the
+/// entry it opens the end on: `logFloat(NaN)` (t848 float-transcendental-nan-operand),
+/// `maxFloat(NaN, 1.0)` (t846 float-max-min-nan-operand) and `roundFloat(NaN, ..)` (t847
+/// float-round-nan-operand), each decided `nan-propagates`, final `d`. krust withholds there as
+/// at [`WITHHELD_AT_A_SILENCE`] (FLOATROWS-4 item 4 reads the rows): it gives no value the end
+/// does not, so no wrong value, but its end differs (a conditioned final, t03 recorded, a strict
+/// stop at t03 rather than at the row).
+const ROW_NOT_YET_READ: [(&str, &str); 3] = [
+    (
+        "c3683-floatnan2-log-nan-rest",
+        "kk:t848-float-log-tan-asin-acos-special-operands",
+    ),
+    (
+        "c3685-floatnan2-max-nan-rest",
+        "kk:t846-float-max-min-special-operands",
+    ),
+    (
+        "c3931-floatnan3-round-nan-rest",
+        "kk:t847-float-round-special-operands",
+    ),
+];
+
 /// The native FLOATNAN controls whose `FLOAT` hook meets an operand where no sentence and no
 /// decided row states a value (a NaN) reach end.toml's ends: only the declaration constrains the
 /// application
@@ -3287,13 +3322,13 @@ fn floatnan_controls_reach_their_declaration_readings() {
         "c3489-floatnan-exponent-nan",
         "c3686-floatnan2-min-nan-total",
         // Declared a function alone, at a silence of a described hook: withheld, a held final
-        // (KCore's (b2) ruling, below); c3932 still at t468's point.
+        // (KCore's (b2) ruling, below). c3932 reads t844's row now
+        // (`a_root_at_a_nan_reads_t844s_nan_operand_row`).
         "c3682-floatnan2-exponent-nan-not-total",
         "c3683-floatnan2-log-nan-rest",
         "c3684-floatnan2-atan2-nan-rest",
         "c3685-floatnan2-max-nan-rest",
         "c3931-floatnan3-round-nan-rest",
-        "c3932-floatnan3-root-nan-rest",
         "c3936-floatnan3-exp-nan-not-total",
     ] {
         let mut open = control_open_entries(control);
@@ -3310,32 +3345,41 @@ fn floatnan_controls_reach_their_declaration_readings() {
             ];
         }
         let open_on = |entry: &str| open.iter().any(|open| open == entry);
-        let (on_rest, on_count) = (
-            open_on("kk:t468-rand-uuid-results"),
-            open_on(VALUE_COUNT_ENTRY),
-        );
-        // kk:t03-applied-rule-blocks beside t468 and t400 (c3682, e5-t400end): which rules
-        // block once the step's hook application is read; no strict stop of these is at it.
+        // The ends KRS rewrote (kdt468float, c7239b274a): a described hook's silence withholds,
+        // its end open on t03 and t400 with the final conditioned on the application's
+        // definedness; or a row of t846/t847/t848 reads it (`ROW_NOT_YET_READ`).
+        let row = ROW_NOT_YET_READ
+            .iter()
+            .find(|(at, _)| *at == control)
+            .map(|(_, entry)| *entry);
+        let withheld = row.is_some() || WITHHELD_AT_A_SILENCE.contains(&control);
+        if let Some(entry) = row {
+            // krust reads no such row yet (FLOATROWS-4 item 4): it withholds there, the end
+            // records the row and decides `d`. The test fails once krust reads the row.
+            assert!(open_on(entry), "{control}: open {open:?}");
+        }
+        let (on_rest, on_count) = (withheld, open_on(VALUE_COUNT_ENTRY));
+        // kk:t03-applied-rule-blocks beside t400 (c3682, e5-t400end): which rules block once
+        // the step's hook application is read.
         assert!(
             open.iter().all(|entry| {
-                entry == "kk:t468-rand-uuid-results"
-                    || entry == "kk:t03-applied-rule-blocks"
+                entry == "kk:t03-applied-rule-blocks"
                     || entry == VALUE_COUNT_ENTRY
                     || entry == FUNCTIONAL_MEANING_ENTRY
+                    || Some(entry.as_str()) == row
             }),
             "{control}: open {open:?}"
         );
-        // KCore's ruling (FLOATROWS (b2), 2026-12-04): each hook of an end.toml opened on t468
-        // here is described at its signature (log, atan2, max, round and root at a NaN; exponent
-        // and exp redeclared without `total`, so no kk:t296-total-silent-hook), and its entry
-        // records the operand as a silence no reading reads. The application is withheld, a held
-        // final as kk:t841's withholding is (`builtin::withheld_at_a_silence`): t468 is not
-        // consumed, nothing of it is recorded, and no mode stops at it. These end.toml files
-        // still open the end on t468 (KRS is reopening them); the pins follow the ruling.
-        // Moved (cause: main's f9c85d2029 made such a withholding a final): c3682 and c3936 had
-        // answered KK-KRUST-L3-HOOK, the others t468's `rest` and its strict stop. c3932's
-        // `rootFloat(NaN, 2)` still reads t468 until t844's nan-operand row is read there.
-        if on_rest && control != "c3932-floatnan3-root-nan-rest" {
+        // KCore's ruling (FLOATROWS (b2), 2026-12-04): each hook here is described at its
+        // signature (atan2 at a NaN; exponent and exp redeclared without `total`, so no
+        // kk:t296-total-silent-hook), and the operand is a silence no reading reads. The
+        // application is withheld, a held final as kk:t841's withholding is
+        // (`builtin::withheld_at_a_silence`): nothing of the hook is recorded or stopped at, the
+        // run records t03's and t400's defaults, and a strict run stops at t03's point, as
+        // end.toml (rewritten by KRS kdt468float) states. Moved: these ends opened on t468 and
+        // krust's withholding was pinned against the ruling, not the end; c3682 and c3936 had
+        // answered KK-KRUST-L3-HOOK before main's f9c85d2029.
+        if on_rest {
             for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
                 let record = control_record(control, mode);
                 assert!(
@@ -3485,6 +3529,66 @@ fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
             assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
             assert!(
                 cause.contains("float-rem-nan-operand"),
+                "{control}: {cause}"
+            );
+        }
+        other => panic!("{control} strict: {other:?}"),
+    }
+}
+
+/// c3932: `rt(NaN, 2)`, `rootFloat` at a NaN and N >= 1, is kk:t844-float-root-special-operands'
+/// point nan-operand, row float-root-nan-operand, decided `nan-propagates`: a NaN of binary64,
+/// which datum not named, so the application has a value. A default-mode run records that
+/// reading (not kk:t468-rand-uuid-results's, the point of a hook described nowhere) and ends in
+/// one final, `d`, with no definedness condition (the reading gives the application a value); a
+/// strict run stops at the row: end.toml's end (KRS kdt468float, c7239b274a, opens it on t844).
+/// Moved: the default run recorded t468's `rest` and split on the application's definedness; the
+/// strict run stopped at t468.
+#[test]
+fn a_root_at_a_nan_reads_t844s_nan_operand_row() {
+    let control = "c3932-floatnan3-root-nan-rest";
+    assert!(
+        control_open_entries(control)
+            .iter()
+            .any(|entry| entry == "kk:t844-float-root-special-operands"),
+        "{control}"
+    );
+    assert_eq!(control_default_finals(control).len(), 1, "{control}");
+    let record = control_record(control, ReadingModeArg::Default);
+    assert!(
+        record
+            .readings
+            .iter()
+            .any(|taken| taken.starts_with("kk:t844") && taken.ends_with("#nan-propagates")),
+        "{:?}",
+        record.readings
+    );
+    assert!(
+        !record
+            .readings
+            .iter()
+            .any(|taken| taken.starts_with("kk:t468-rand-uuid-results")),
+        "{:?}",
+        record.readings
+    );
+    match &record.answer {
+        DirectAnswer::Finals(finals) => {
+            assert_eq!(finals.len(), 1, "{:?}", printed(finals));
+            for final_ in finals {
+                assert!(
+                    !matches!(final_, Pattern::And { .. }),
+                    "an unconditioned final: {:?}",
+                    printed(finals)
+                );
+            }
+        }
+        other => panic!("{control} default: {other:?}"),
+    }
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+            assert!(
+                cause.contains("float-root-nan-operand"),
                 "{control}: {cause}"
             );
         }
