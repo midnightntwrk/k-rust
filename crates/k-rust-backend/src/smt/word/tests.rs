@@ -30,8 +30,10 @@ fn definition_source() -> String {
     // domains are written as claims (`simplification`) at hooked heads, applied only where a
     // row of `HOST_HOOK_DOMAINS` decides the same condition (`definedness::ceil_claim_gate`,
     // a8 Q51); the shift and bit-range rows' `N >= 0` (kk:t200) is stated over the text's own
-    // `INT.ge` of smt-hook `>=` (`definedness::int_at_least`), hence `ge` below. Without it no
-    // row can be stated, the claims are withheld, and `X <<Int 1`'s domain is opaque.
+    // `INT.ge` of smt-hook `>=`, or its `INT.le` of `<=` where it declares no `INT.ge`
+    // (`definedness::int_at_least`). Without either no row can be stated, the claims are
+    // withheld, and `X <<Int 1`'s domain is opaque. `ge` below is kept; the fixture without it
+    // is `the_shift_rows_bound_is_stated_through_int_le_without_int_ge`.
     for (name, hook, smt, total) in [
         ("add", "INT.add", Some("+"), true),
         ("sub", "INT.sub", Some("-"), true),
@@ -622,6 +624,36 @@ fn a_ceil_condition_over_a_shared_argument_is_read_on_its_dag() {
     let built = query(&d, &known, std::slice::from_ref(&checked));
     let bytes = built.base().len() + built.checked().to_string().len();
     assert!(bytes < 100_000, "shared query bytes: {bytes}");
+    assert_eq!(
+        Z3Solver::new(&d)
+            .unwrap()
+            .check_predicates(&known, &Substitution::new(), &[checked]),
+        Ok(Ok(Validity::Valid))
+    );
+}
+
+/// The fixture without its `ge`: shl's row `N >=Int 0` (kk:t200) is stated through the text's
+/// `INT.le` as `0 <=Int N` (`definedness::int_at_least`; the same fact on the integers,
+/// kk:t405-hook-attribute [ruling.kore] (2)), so the shl claim is decided and applied, and
+/// `X <<Int 1 = 2 *Int X` is valid for every 8-bit `X`, as with `ge` declared (the rotate-8 case
+/// of `actual_native_eight_and_sixteen_bit_mixed_expression_gate`).
+#[cfg(feature = "z3")]
+#[test]
+fn the_shift_rows_bound_is_stated_through_int_le_without_int_ge() {
+    use crate::smt::{SmtSolver, Validity, Z3Solver};
+    let ge = r#"hooked-symbol ge{}(SortInt{},SortInt{}):SortBool{} [function{}(),total{}(),hook{}("INT.ge"),smt-hook{}(">=")]"#;
+    let source = definition_source();
+    assert!(source.contains(ge), "the fixture declares ge");
+    let d =
+        BackendDefinition::internalize(&parse_definition(&source.replace(ge, "")).unwrap(), "MAIN")
+            .unwrap();
+    assert!(d.symbols().get("ge").is_none());
+    let x = var("X");
+    let known = limits(&d, std::slice::from_ref(&x), 0, 256);
+    let checked = Predicate::Equals(
+        binary(&d, "shl", x.clone(), int(1)),
+        binary(&d, "mul", int(2), x),
+    );
     assert_eq!(
         Z3Solver::new(&d)
             .unwrap()

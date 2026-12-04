@@ -546,8 +546,14 @@ impl<'d> Catalog<'d> {
             }
         }
         // A separate offered ceil theory is authoritative source meaning. This extension
-        // derives a helper domain only from its complete finite value equations.
-        if !applicable_groups(self.definition.ceil_theory(), &index).is_empty() {
+        // derives a helper domain only from its complete finite value equations. A withheld ceil
+        // claim (`definedness::ceil_claim_gate`) is no sentence of the theory, so no source
+        // meaning: the head is read as without it (kk:t217-simp-ens).
+        if applicable_groups(self.definition.ceil_theory(), &index)
+            .values()
+            .flatten()
+            .any(|rule| !crate::definedness::ceil_claim_gate(self.definition, rule).withheld())
+        {
             return Ok(Err(Rejected::Unsupported));
         }
         let declared_total = matches!(formal.kind(), TermKind::Application { symbol, .. }
