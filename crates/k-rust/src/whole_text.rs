@@ -53,7 +53,11 @@
 //!   generator's element; written apart from every generator, it denotes none, and the text has
 //!   no model. The narrow form names a symbol written apart from each generator
 //!   ([`UndecidedForm::NoJunkApart`]); the broad one any such symbol
-//!   ([`UndecidedForm::NoJunkUnlisted`]).
+//!   ([`UndecidedForm::NoJunkUnlisted`]). A function symbol is read only where its written
+//!   one-value sentence and the apart sentences decide it false (NJWRONG). A written subsort pair
+//!   `F < S` whose injection the sentence at `S` does not list puts `F`'s elements in `S` beyond
+//!   the listed generators', a count krust does not make: refused
+//!   ([`UndecidedForm::NoJunkInjectionUnlisted`]).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -292,8 +296,8 @@ pub enum UndecidedForm {
     /// valuation at literals gives its two sides two values (`hooked_sentence_false`), and
     /// otherwise refused (kk:t398-hooked-algebraic-attribute (1)-(3)).
     HookAlgebraic,
-    /// A no-junk sentence at a sort with a symbol, no generator and no function, written apart
-    /// from every generator.
+    /// A no-junk sentence at a sort with a symbol, no generator, written apart from every
+    /// generator: no function, or a function decided false by its written one-value sentence.
     NoJunkApart,
     /// A no-junk sentence at a sort with a symbol that is no generator and no function.
     NoJunkUnlisted,
@@ -481,7 +485,9 @@ impl UndecidedForm {
     /// law's form, an algebraic sentence at a hooked symbol that is no concatenation and that
     /// krust neither shows true of the hook's values nor decides false
     /// (kk:t398-hooked-algebraic-attribute (1), (3); a8's principle of 2026-12-03, lane
-    /// HOOKTICKET-2), and a no-junk sentence beside a symbol written apart from its generators.
+    /// HOOKTICKET-2), a no-junk sentence beside a symbol written apart from its generators, and
+    /// one beside a written subsort pair whose injection it does not list
+    /// ([`Self::NoJunkInjectionUnlisted`], NJWRONG).
     /// So is a ceil axiom no check reads ([`Self::CeilAxiomUnread`], whatever the clause it
     /// fails): an answer beside it would claim it judged consistent, which nothing did (a8's
     /// rulings Q-M6 and CONDAXTICKET-2 of 2026-12-04). So is a law a convention adds where no
