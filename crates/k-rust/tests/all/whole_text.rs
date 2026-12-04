@@ -5671,6 +5671,63 @@ fn a_ceil_axiom_with_an_unbound_right_variable_answers_its_ticket() {
     assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
+/// A text whose `Lblf` carries `attributes` beside the domain sentence `\ceil(f(I)) = \exists K.
+/// I = c(K)`, over a sort with the other constructor `d()`, written apart from `c`.
+fn domain_sentence_inputs(attributes: &str) -> (String, String, String) {
+    let text = format!(
+        r#"[]
+module DOMAINHEAD
+  sort SortS{{}} []
+  symbol Lblc{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblf{{}}(SortS{{}}) : SortS{{}} [{attributes}]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblc{{}}(K:SortS{{}}))) [functional{{}}()]
+  axiom{{}} \not{{SortS{{}}}} (\and{{SortS{{}}}} (Lblc{{}}(K:SortS{{}}), Lbld{{}}())) []
+  axiom{{R}} \implies{{R}} (\top{{R}}(), \equals{{R, R}} (\ceil{{SortS{{}}, R}} (Lblf{{}}(I:SortS{{}})), \exists{{R}} (K:SortS{{}}, \equals{{SortS{{}}, R}} (I:SortS{{}}, Lblc{{}}(K:SortS{{}}))))) [UNIQUE'Unds'ID{{}}("domain-f")]
+  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lblc{{}}(Lbld{{}}())) []
+endmodule []
+"#
+    );
+    (text, "Lbld{}()\n".to_owned(), "DOMAINHEAD".to_owned())
+}
+
+/// A proper domain at a total head: `\ceil(f(I)) = \exists K. I = c(K)` beside `f`'s
+/// `function{}()` with `total{}()`, over a sort with the other constructor `d()`. At `I = d()`
+/// the sentence gives `f` no value, which `total{}()`'s at-least part
+/// (kk:t465-total-with-function) contradicts: no model (kk:t836). krust does not decide whether
+/// the domain fails somewhere, so the whole text refuses it in both modes with the ceil axiom's
+/// ticket, where before it was read only as where `f` is defined and the run gave its finals
+/// (a8's ruling (b) of 2026-12-05, OVLTOP-4d item 1). The contrast differs only in `total{}()`:
+/// beside `function{}()` alone the domain states only where `f` has a value, no form is found,
+/// and the default run gives finals.
+#[test]
+fn a_proper_domain_at_a_total_head_answers_its_ticket() {
+    const FORM: UndecidedForm = UndecidedForm::CeilDomainAtOneValueHead;
+    let inputs = domain_sentence_inputs("function{}(), total{}()");
+    refuses_inputs(
+        "proper domain at a total head",
+        &inputs,
+        FORM,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    let sentences = found_of_form(&inputs, FORM);
+    assert!(
+        matches!(sentences.as_slice(), [sentence] if sentence.contains("domain-f") && sentence.contains("Lblf")),
+        "{sentences:?}"
+    );
+    assert!(FORM.refuses());
+    assert_eq!(FORM.name(), "ceil-domain-at-one-value-head");
+    let partial = domain_sentence_inputs("function{}()");
+    let refused: Vec<UndecidedSentence> = found(&partial.0, &partial.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{refused:?}");
+    let answer = record(&partial, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
 /// The reason is the readers' clause negated on the loaded rule
 /// (`definedness::ceil_equation_unread`, the clauses of `may_state_defined`), each in turn: the
 /// loaded conditional `ceil-g` fails the first; with its `requires` emptied it is read; with its

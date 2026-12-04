@@ -670,6 +670,14 @@ pub enum UndecidedForm {
     /// decided here, so the sentence is refused in both modes rather than left loaded and unread
     /// (a8's ruling 3 of 2026-12-05, OVLTOP-4d).
     WrittenNoValueUnread,
+    /// A ceil axiom the checks read, `\ceil(f(Ī)) = D` with no `simplification`, whose `D` is not
+    /// `\top`, at a head `f` of exactly one value at every argument (a total function, a written
+    /// one-value sentence, a constructor): outside `D` it gives `f` no value, which the head's
+    /// fact contradicts, so the text has a model only where `D` holds everywhere, which is not
+    /// decided here ([`proper_domains_at_one_value_heads`]). Refused in both modes (a8's ruling
+    /// (b) of 2026-12-05, OVLTOP-4d item 1). Last in form order, so a text with another refusing
+    /// sentence names that one as before.
+    CeilDomainAtOneValueHead,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -798,7 +806,8 @@ impl UndecidedForm {
             | Self::WrittenLawMeetsSpelling(..)
             | Self::EquationArgumentEquated
             | Self::WrittenNoValueResidue
-            | Self::WrittenNoValueUnread => true,
+            | Self::WrittenNoValueUnread
+            | Self::CeilDomainAtOneValueHead => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -893,7 +902,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenNoValue`]): no refusal names it,
             // and it has no ticket of its own.
             Self::WrittenNoValue => crate::direct_answer::tickets::UNDECIDED,
-            Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
+            Self::CeilAxiomUnread(_) | Self::CeilDomainAtOneValueHead => {
+                crate::direct_answer::tickets::UNREAD_CEIL_AXIOM
+            }
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
             | Self::WrittenLawMeetsNoConfusion(_)
@@ -967,6 +978,7 @@ impl UndecidedForm {
             Self::WrittenNoValue => "written-no-value",
             Self::WrittenNoValueResidue => "written-no-value-residue",
             Self::WrittenNoValueUnread => "written-no-value-unread",
+            Self::CeilDomainAtOneValueHead => "ceil-domain-at-one-value-head",
         }
     }
 }
@@ -1319,6 +1331,7 @@ pub fn read_sentences_from(
         .chain(written_equality_sentences(&errata_declarations, &modules))
         .chain(equation_tie_sentences(&errata_declarations, &modules))
         .chain(unread_ceil_axioms(loaded))
+        .chain(proper_domains_at_one_value_heads(loaded))
         .chain(convention_laws(
             loaded,
             &errata_declarations,
@@ -1707,6 +1720,75 @@ fn unread_ceil_axioms(loaded: &BackendDefinition) -> Vec<Found> {
     read_rules
         .chain(unlicensed)
         .map(|found| (found, None))
+        .collect()
+}
+
+/// The ceil axioms that state a proper domain at a head of one value everywhere
+/// ([`UndecidedForm::CeilDomainAtOneValueHead`]): a ceil equation `\ceil(f(Ī)) = D` of the loaded
+/// theory with no `simplification` attribute, one the claim check and the definedness walk read
+/// (`definedness::ceil_equation_unread` gives no clause; the others are
+/// [`unread_ceil_axioms`]'), whose right side `D` is not `\top`, at a symbol `f` with exactly one
+/// value at every argument (`SymbolAttributes::exactly_one_value`): `function{}()` beside
+/// `total{}()` (kk:t465-total-with-function's at-least part), a written one-value sentence, or a
+/// constructor (kk:t400-ctor-functional's at-least part, which its readings share), and no hook
+/// (a ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s). Not seen: a head
+/// whose one value rests on `functional{}()` alone (kk:t397's reading).
+///
+/// The sentence holds exactly where `\ceil(f(Ī))` and `D` denote one set: at an argument where
+/// `D` fails, `f` has no value there. The head's fact gives `f` a value at every argument. So the
+/// text has a model only where `D` holds at every argument in it, and where some argument lies
+/// outside `D` (`\exists K. I = c(K)` beside another constructor of the sort), the written facts
+/// leave `f`'s application there no allowed denotation (kk:t836-written-facts-no-denotation,
+/// beside the entry of the head's fact). Whether `D` is `\top` in every model is not decided
+/// here, so the sentence is refused in both modes rather than read only as where `f` is defined
+/// (a8's ruling (b) of 2026-12-05, OVLTOP-4d item 1: the whole text must see a proper domain at
+/// a total or one-value head, not only leave its overload family unclean). Beside a head of at
+/// most one value (`function{}()` alone) a proper `D` states only where it has a value, and is
+/// read.
+fn proper_domains_at_one_value_heads(loaded: &BackendDefinition) -> Vec<Found> {
+    loaded
+        .ceil_theory()
+        .values()
+        .flat_map(BTreeMap::values)
+        .flatten()
+        .filter(|rule| !rule.attributes.simplification && ceil_equation_unread(rule).is_none())
+        .filter_map(|rule| {
+            let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
+                return None;
+            };
+            let declared = loaded.symbols().get(&symbol.name)?;
+            let proper = match &rule.rhs {
+                RuleRhs::Top => false,
+                RuleRhs::Predicates(predicates) => predicates
+                    .iter()
+                    .any(|predicate| *predicate != Predicate::True),
+                // `\ceil(c(..)) = \bottom` at a head no function is
+                // [`UndecidedForm::WrittenNoValueUnread`]'s, refused there.
+                RuleRhs::Bottom => declared.attributes.is_computed(),
+                _ => true,
+            };
+            // A ceil equation at a hooked symbol is [`UndecidedForm::HookNeverPaired`]'s, found
+            // and measured (a8's NMREFUSE (3)).
+            if !proper
+                || !declared.attributes.exactly_one_value()
+                || declared.attributes.hook.is_some()
+            {
+                return None;
+            }
+            Some((
+                UndecidedSentence {
+                    form: UndecidedForm::CeilDomainAtOneValueHead,
+                    sentence: format!(
+                        "the ceil axiom {}{} at {}, whose right side is no \\top beside {}'s one value at every argument, which no check meets",
+                        axiom_name(&rule.attributes),
+                        distinct_label(&rule.attributes),
+                        symbol.name,
+                        symbol.name,
+                    ),
+                },
+                None,
+            ))
+        })
         .collect()
 }
 

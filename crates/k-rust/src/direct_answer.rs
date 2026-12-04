@@ -244,9 +244,12 @@ pub mod tickets {
     /// `ceil-axiom-unread` form): one with a `requires`, a variable of its right side its left
     /// side does not bind, or a right side that is no predicate; or one whose left side holds an
     /// injection at a pair the text writes no subsort for, of which the load keeps no rule
-    /// (CONDAXTICKET-3). Whether it leaves the text no model krust does not decide, so no answer
-    /// that presumes a model is reported beside it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2
-    /// (1), (2), 2026-12-04, which keep this spelling).
+    /// (CONDAXTICKET-3). Also a ceil axiom they read whose right side is not `\top` at a head of
+    /// one value at every argument (the `ceil-domain-at-one-value-head` form; a8's ruling (b) of
+    /// 2026-12-05, OVLTOP-4d), which no check meets with that one value. Whether it leaves the
+    /// text no model krust does not decide, so no answer that presumes a model is reported beside
+    /// it (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
+    /// spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
     /// The text's theory holds a law a convention adds, keyed on `assoc{}()`, `comm{}()` or
     /// `idem{}()` at an unhooked symbol's declaration where no written axiom states it
