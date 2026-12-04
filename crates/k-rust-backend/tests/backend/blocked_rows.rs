@@ -1038,6 +1038,37 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
     ) [constructor{}()]
 ";
     let no_junk = |l_alternative: &str| NO_JUNK.replace("LALT", l_alternative);
+    // OVLTOP-4b (a8's ruling 2): a rewrite at `Exp` whose left side holds the equality
+    // `l(X, E) = c()` over a member's term, with the right side `right`.
+    let rewrite_equal = |right: &str| {
+        format!(
+            r"  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      {right}) []
+"
+        )
+    };
+    // The same left side under a next claim `\implies(φ, \next(right))`.
+    let next_equal = |right: &str| {
+        format!(
+            r"  axiom{{}} \implies{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(done{{}}(), \equals{{SortExp{{}}, SortExp{{}}}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}), c{{}}())),
+      \next{{SortExp{{}}}}({right})) []
+"
+        )
+    };
+    const DONE_TOP: &str = r"\and{SortExp{}}(done{}(), \top{SortExp{}}())";
+    const BOTTOM: &str = r"\bottom{SortExp{}}()";
+    // A rewrite at `Away` naming `fo` in its left side, with the right side `right`.
+    let fo_rewrite = |right: &str| {
+        format!(
+            r"  axiom{{}} \rewrites{{SortAway{{}}}}(
+      \and{{SortAway{{}}}}(fo{{}}(c{{}}()), \top{{SortAway{{}}}}()),
+      {right}) []
+"
+        )
+    };
+    const AWAY_TOP: &str = r"\and{SortAway{}}(away{}(), \top{SortAway{}}())";
     let clean = [
         ("family alone", String::new()),
         // OVLTOP-4 (KCore's ruling Q-O6 (4)): kompile's no-junk sentence, every generator over
@@ -1094,6 +1125,20 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         (
             "away unit contrast",
             away_free(&hu("[function{}()]"), HU_GC_Y),
+        ),
+        // OVLTOP-4b (a8's ruling 2): a rewrite or next claim whose next state, `done()`, is
+        // nonempty at every valuation is satisfied by a transition relation taking every element
+        // to every element, whatever its left side's equality: it asserts nothing.
+        ("rewrite equal to done", rewrite_equal(DONE_TOP)),
+        // A rewrite that asserts nothing gives `fo` no value and does not strike it.
+        (
+            "away opaque argument named in an inert rewrite",
+            away_free(&format!("{FO}{}", fo_rewrite(AWAY_TOP)), FO_Y),
+        ),
+        // A next axiom loads only beside a rewrite of its sides (`NextNotEntailed`).
+        (
+            "next equal to done",
+            rewrite_equal(DONE_TOP) + &next_equal(DONE_TOP),
         ),
         // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
         // form (`V` would count at `Exp` otherwise).
@@ -1268,6 +1313,23 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
 "
                 ),
                 HU_GC_Y,
+            ),
+        ),
+        // OVLTOP-4b (a8's ruling 2): `\rewrites(φ, \bottom)` and `\implies(φ, \next \bottom)`
+        // state `¬φ`, and `φ` holds `l(X, E) = c()`: counted, as every sentence. Was clean (every
+        // rewrite passed over): a wrong value by the ruling. Contrast: "rewrite equal to done".
+        // (`\implies(φ, \next \bottom)` itself never loads: `NextNotEntailed`, its next state
+        // not shown defined.)
+        ("rewrite equal to bottom", rewrite_equal(BOTTOM)),
+        // Ruling 2 on Q-O11: an occurrence of a stop candidate inside a rewrite that asserts
+        // something, at no pair's root, strikes it. `fo(c()) => \bottom` names `fo` at no pair's
+        // root, so `fo` does not stop, and `kb() = fo(Y)` counts `Y` at `Exp`. Contrast: "away
+        // opaque argument named in an inert rewrite" (clean).
+        (
+            "away opaque argument named in a rewrite",
+            away_free(
+                &format!("{FO}{}", fo_rewrite(r"\bottom{SortAway{}}()")),
+                FO_Y,
             ),
         ),
         // The depth-2 clean case's contrast: `hf` injective, the walk enters `cf(Y)` at `Far`,
