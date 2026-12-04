@@ -1733,7 +1733,7 @@ program = "native/controls/c4582-njcount-io-no-error-form/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t787-io-world-results"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: g, an IO hook at R, is no over-count only where R's generators build an IOError form (rule njcount-io-form); R's one constant is none, so R's no-junk sentence is not consistent by form; the default end {d} stands, reached once a model check decides it"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: g, an IO hook at R, is no over-count only where R's generators build an IOError form (rule njcount-io-form); R's one constant is none, so R's no-junk sentence is not consistent by form; the default end {d} stands, reached once a model check decides it. Right by design: TICKETS.toml, KK-WHOLETEXT-NOJUNK-COUNT's prose, \"Where the ticket is right\" (2) (NJCOUNT2)"
 
 [[waiver]]
 check = "expectation"
@@ -1760,7 +1760,7 @@ program = "native/controls/c4883-njinit-unknown-value-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t192-sort-no-constructor"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne apart from every c(X) while T is c's image), reached once a model check decides it"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT: initOne and initTwo, of result T, are initializer-shaped but each one's covering equation gives the other's value, a non-generator at T, so rule njinit-value-generated refuses both, and wtOnto refuses them too (the right side applies a non-generator at T); T's no-junk sentence is not shown consistent; the end nomodel stands (initOne apart from every c(X) while T is c's image), reached once a model check decides it. Right, the text having no model: TICKETS.toml, KK-WHOLETEXT-NOJUNK-COUNT's prose, \"Where the ticket is right\" (3) (NJCOUNT2)"
 
 # NJKILL (2026-12-04; HEAD-equivalent kore.k of main 430a26317a, desktop kcompile of e941e6f22f whose
 # kore.k and kore-syntax.k are main's, krust 75ce2b3a34 krun at nice 19, answer.ts --expect, <wholeOpen>
@@ -1775,7 +1775,7 @@ program = "native/controls/c4960-njkill-count-world-apart-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJKILL, measured; <wholeOpen> holds that name alone): w, a UNIFICATION world hook at T, is applied by the written apart axiom \\not(\\and(w(K0), a())) as well as by its one-value sentence, so rule njcount-kept-hook does not admit it (wtOneValOnly fails) and w is an over-count of T's no-junk sentence of one generator a. The end nomodel stands (T = {a's element} makes w(k1) and a() one set, which the apart axiom makes share none: t836 (f)), reached once a model check decides it"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJKILL, measured; <wholeOpen> holds that name alone): w, a UNIFICATION world hook at T, is applied by the written apart axiom \\not(\\and(w(K0), a())) as well as by its one-value sentence, so rule njcount-kept-hook does not admit it (wtOneValOnly fails) and w is an over-count of T's no-junk sentence of one generator a. The end nomodel stands (T = {a's element} makes w(k1) and a() one set, which the apart axiom makes share none: t836 (f)), reached once a model check decides it. Right, the text having no model: TICKETS.toml, KK-WHOLETEXT-NOJUNK-COUNT's prose, \"Where the ticket is right\" (3) (NJCOUNT2)"
 
 [[waiver]]
 check = "expectation"
@@ -1934,13 +1934,10 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guar
 # section 5b's read forms take ite's one-value sentence (rule iteread-nojunk-onevalue), so c620, c730
 # and c1283 reach their ends c(1, 2); their KK-WHOLETEXT-NOJUNK-READS waivers are removed.
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c793-resid-dropped-by-map-choice/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
+# c793-resid-dropped-by-map-choice had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (RESTACK7/9 above).
+# NJCOUNT2 (2026-12-04; desktop kcompile of kdnjcount 389e5bd5cf, krust 75ce2b3a34 krun at nice 19,
+# answer.ts --expect): ch, MAP.choice at KItem, is a kept hook (wtItemHook; every reading of t206 and
+# t451 allows the count's re-choice), so c793 reaches its end and the waiver is removed.
 
 # MULTISORT3 (2026-12-04, kdmultisort; measured at 8325915797, desktop kcompile, krust 48414cea98,
 # answer.ts --expect): c4570's end is nomodel (two read j2s equations relate string2json's unnamed value
@@ -2013,7 +2010,7 @@ program = "native/controls/c18-undefined-premise/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f and g, functions of result S, are no generators of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJCOUNT2's reason; FIXFWD2's generic one before): e's premise g(X0) = a applies g, a function of result S that is no generator of S's no-junk sentence, so the count's cut re-chooses g and the premise's truth is not kept by form (wtPrem refuses g); that it is false at a in every model is g's evaluation, a model check. Right: TICKETS.toml, KK-WHOLETEXT-NOJUNK-COUNT's prose, \"Where the ticket is right\" (1); the value end {c} stands, reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"
@@ -2023,13 +2020,10 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
 reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED since FNMEET2 (krust 75ce2b3a34 krun of kdfnmeet2 b8222e0dd5's kore.k, answer.ts --expect; KK-WHOLETEXT-NOJUNK-COUNT before, FIXFWD2): two open whole-text forms stand and the answer names the first in String order. FNMEET2 reads f's pair f(a) = \\and(\\bottom, \\top) beside f(a) = \\and(b, \\equals(a, b)) (right sides not ground constructor terms, one number): the left sides meet at a and the two right sides are not one pattern, so the pair is undecided by its syntactic read (both are empty by meaning, a and b written apart, which it does not evaluate). KK-WHOLETEXT-NOJUNK-COUNT still stands: f, a function of result S, is no generator of S's no-junk sentence. Value end held at the ticket; closed forward by a read that evaluates such a pair at its point (a) and by the no-junk count"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c19-two-open-points/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: user function not in onto form: f, a function of result S, is no generator of S's no-junk sentence; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+# c19-two-open-points had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (FIXFWD2). NJCOUNT2 (2026-12-04;
+# desktop kcompile of kdnjcount 389e5bd5cf, krust 75ce2b3a34 krun at nice 19, answer.ts --expect): e2's
+# right side \and(c, \equals(a, b)) is an unchanged term (wtAndIn reads the predicate conjunct by
+# wtPrem), so f is in onto form, c19 reaches its end {b} and the waiver is removed.
 
 [[waiver]]
 check = "expectation"
@@ -2037,7 +2031,7 @@ program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.t
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: constructor left out: d2 of D is no generator of the no-junk sentence at D; whole-text check undecided, value end held at the ticket (FIXFWD2)"
+reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJCOUNT2's reason; FIXFWD2's generic one before): d2 of D, no generator of D's no-junk sentence \\or(d1, \\bottom), is applied inside the read equality p(d2) = k(b), so the count's cut re-chooses d2 and moves p(d2) (wtOnto refuses d2: a sentence other than its own applies it); that the equality still holds needs d2 = d1, which only the no-junk sentence forces, a model check. Right: TICKETS.toml, KK-WHOLETEXT-NOJUNK-COUNT's prose, \"Where the ticket is right\" (1); the value end {c} stands, reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"

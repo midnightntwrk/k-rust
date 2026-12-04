@@ -9852,7 +9852,8 @@ module KORE-NATIVE
   //     where D is the left side's head only: the Ai and R are UNCHANGED terms (wtIn: element
   //     variables, \dv, \bottom, applications of a generator with no sort parameter or of a symbol
   //     whose result at its instance is a ground sort other than S, \or of such terms, \and of
-  //     such terms and \top, at least one not \top), or R is the left side
+  //     such terms, \top and predicates read as premises (wtPredP, NJCOUNT2), at least one such a
+  //     term), or R is the left side
   //     itself (alone, or under \and with \top: the sentence holds of every value); and the premise
   //     Pr is unchanged in truth (wtPrem: its applications as the Ai's; no \not{S} or \top{S}, whose
   //     denotations are S's carrier's; no quantifier over S but the owise form
@@ -9864,9 +9865,10 @@ module KORE-NATIVE
   // each argument x (S's arguments in C) the value D'(x): D(x) where D(x) lies within C; D(x) ∩ C
   // where that is not empty; one element of C where D(x) is not empty but meets C nowhere; the empty
   // set where D(x) is. Every unchanged term denotes in M' what it denotes in M (its symbols are kept
-  // at C, and \top occurs only beside a term that bounds the \and), and each lies within C where
-  // its sort is S; so a premise of the form above has the same truth in M' as in M at every
-  // valuation into C. Then D's equations hold in M': where the premise holds, D(A1, .., An) = R in
+  // at C, and \top and a predicate occur only beside a term that bounds the \and: the argument at
+  // wtPredP below), and each lies within C where its sort is S; so a premise of the form above has
+  // the same truth in M' as in M at every valuation into C. Then D's equations hold in M': where
+  // the premise holds, D(A1, .., An) = R in
   // M, R lies within C, so each D(x) at x among the Ai's elements lies within C and D'(x) = D(x),
   // and both sides denote what they did. D' keeps D's definedness at every x, and a one-element
   // D(x) stays one element (itself, or the chosen one), so D's one-value sentence, total{}() and
@@ -9912,6 +9914,7 @@ module KORE-NATIVE
                 | wtInAll(Map, KoreSort, Set, List)                          [function, total, symbol(wtInAll)]
                 | wtAndIn(Map, KoreSort, Set, List, Bool)                    [function, total, symbol(wtAndIn)]         // .., the conjuncts, one bounding term met
                 | wtTopP(KorePattern)                                        [function, total, symbol(wtTopP)]
+                | wtPredP(KorePattern)                                       [function, total, symbol(wtPredP)]
                 | wtPrem(Map, KoreSort, Set, KorePattern)                    [function, total, symbol(wtPrem)]
                 | wtPremAll(Map, KoreSort, Set, List)                        [function, total, symbol(wtPremAll)]
                 | wtPremOwise(Map, KoreSort, Set, KoreId, KorePattern)       [function, total, symbol(wtPremOwise)]
@@ -10030,12 +10033,36 @@ module KORE-NATIVE
   rule wtInAll(_, _, _, .List) => true
   rule wtInAll(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L) => wtIn(Sy, S, Gs, P) andBool wtInAll(Sy, S, Gs, L)
   rule wtInAll(_, _, _, ListItem(_) _) => false [owise]
+  // A conjunct of an unchanged \and that is a predicate pattern (NJCOUNT2, 2026-12-04): \equals,
+  // \in, \ceil or \floor, whose truth wtPrem shows unchanged; like \top it bounds nothing. By
+  // meaning: such a pattern denotes, at each valuation, either its sort's whole carrier or the
+  // empty set (kk:t746-definedness-equality-membership), so \and(T, Q), T a bounding term, denotes
+  // T's set where Q holds and the empty set where it does not: within C wherever T lies within C.
+  // The count needs one more thing, that the \and denote in M' what it denotes in M at every
+  // valuation into C: T does (an unchanged term), and Q's truth is the same in M' as in M because
+  // it is read as a premise (wtPrem: its applications kept symbols, no \not{S} or \top{S}, no
+  // quantifier over S but the owise form). Q's own set is not the same (its sort's carrier may be
+  // S's, cut to C), which is why it bounds nothing: an \and of predicates and \top alone denotes the
+  // whole carrier where all hold, S's in M and C in M', and stays refused (no bounding term met).
+  // Where it bears: native/controls/c19-two-open-points, e2's right side \and(c, \equals(a, b)), a
+  // and b generators (FIXFWD2's KK-WHOLETEXT-NOJUNK-COUNT before). c19's end {b} rests on the
+  // registry's readings equation-owise-beside-priority = priority-attribute (kk:t425, least-candidate
+  // at 40) and rule-blocks-with-undefined-result = applied-blocks (kk:t03); the count itself reads
+  // no reading of either. Alternative (MUTATIONS.toml njcount2-and-predicate-refused): a predicate
+  // conjunct is refused, as before NJCOUNT2.
   rule wtAndIn(_, _, _, .List, Seen:Bool) => Seen
   rule wtAndIn(Sy, S:KoreSort, Gs:Set, ListItem(P:KorePattern) L, Seen:Bool)
-    => #if wtTopP(P) #then wtAndIn(Sy, S, Gs, L, Seen) #else wtIn(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, true) #fi
+    => #if wtTopP(P) #then wtAndIn(Sy, S, Gs, L, Seen)
+       #else #if wtPredP(P) #then wtPrem(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, Seen)
+       #else wtIn(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, true) #fi #fi
   rule wtAndIn(_, _, _, ListItem(_) _, _) => false [owise]
   rule wtTopP(\top { _:KoreSort } ( )) => true
   rule wtTopP(_) => false [owise]
+  rule wtPredP(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule wtPredP(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule wtPredP(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule wtPredP(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule wtPredP(_) => false [owise]
   // a premise whose truth is unchanged
   rule wtPrem(Sy, S:KoreSort, Gs:Set, `kore'App`(E:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => wtGenSym(Sy, S, Gs, E, Ss) andBool wtPremAll(Sy, S, Gs, patList(Ps))
   rule wtPrem(Sy, S:KoreSort, Gs:Set, \exists { _:KoreSort } ( `kore'ElemVar`(Y:KoreId, T:KoreSort) , Q:KorePattern ))
@@ -10254,7 +10281,24 @@ module KORE-NATIVE
   //       list; domains.md's LIST, MAP and SET), so at restricted arguments it lies within the restricted
   //       carrier and D'(x) = D(x). Where it states none (off a list's range, kk:t356-list-off-range:
   //       no-value, from-back-update, rest), each reading gives no value, the library's, or one the
-  //       interpretation gives; D' is one of those. A declaration off the library signature is left out:
+  //       interpretation gives; D' is one of those. MAP.choice and SET.choice at (Map) : KItem and
+  //       (Set) : KItem (NJCOUNT2, 2026-12-04; cSigOf's places, section 12) are kept under every
+  //       reading of the two entries that speak of them. At a non-empty collection choice is a key
+  //       (member) of it (kk:t206-collection-order-choice (1), domains.md:388-390, 799-801), and
+  //       every reading of kk:t451-collection-member-order (value-order, least-first, greatest-first,
+  //       rest) picks one such member, so at restricted arguments (keys and members in C) D(x) is one
+  //       element of C and D'(x) = D(x). At the empty collection, each reading of t206 (4) allows D':
+  //       empty-no-value (the registry's default) gives no value, and D'(x) = D(x) is empty;
+  //       empty-some-value gives one KItem the text does not name, and rest leaves it the
+  //       interpretation's, so a value in C, the one D' chooses where D(x) meets C nowhere, is one
+  //       those readings allow. A choice applied only by a rewrite axiom (outside the List, (iii))
+  //       passes (ii) with no sentence to read. Where it bears:
+  //       native/controls/c793-resid-dropped-by-map-choice (ch, MAP.choice at KItem, in go's right
+  //       side only), FIXFWD2's KK-WHOLETEXT-NOJUNK-COUNT before; its end rests on
+  //       function-application-without-equation = rest (kk:t13) and rule-blocks-with-undefined-result
+  //       = applied-blocks (kk:t03), the count on no reading of t206 or t451. Alternative
+  //       (MUTATIONS.toml njcount2-choice-dropped): the two names left out, as before NJCOUNT2.
+  //       A declaration off the library signature is left out:
   //       hook-carries there (kk:t207-hook-result-sort (7)) may give an element C lacks, and a sort
   //       parameter (an MInt{W} place) has no instance test here.
   //     - a world hook whose every reading leaves the value unnamed (wtWorldFree, at worldSym's
@@ -10392,6 +10436,7 @@ module KORE-NATIVE
                         orBool H ==String "MAP.updateAll" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"
                         orBool H ==String "MAP.lookupOrDefault" orBool H ==String "MAP.remove" orBool H ==String "MAP.update"   // MAPSET7
                         orBool H ==String "SET.difference" orBool H ==String "SET.intersection" orBool H ==String "SET.list2set" orBool H ==String "SET.set2list"
+                        orBool H ==String "MAP.choice" orBool H ==String "SET.choice"
   rule wtWorldFree(H) => worldClass(H) ==K wUnif orBool wtIoHook(H)
   rule wtIoHook(H) => H ==String "IO.open" orBool H ==String "IO.tell" orBool H ==String "IO.getc" orBool H ==String "IO.accept" orBool H ==String "IO.mkstemp"
   rule [njcount-io-form]: wtIoForm(At, Sy, S:KoreSort, Gs:Set, D:KoreSymbolId) => wtIoDecl(At, S, Gs, D, Sy:Map [ D ] orDefault D)
