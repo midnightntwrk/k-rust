@@ -430,8 +430,11 @@ pub fn survivor_horizons(executed: &[Value]) -> Vec<Value> {
 /// `claim` is `total` or `preserves-definedness`; `observed_in` is `run` or `load` (a load record
 /// is a fact about the definition, on every run's list); `says`, for a ground record, states what
 /// it shows ("the `total` claim of `f` is false at `f(0)`"), and is null for a non-ground one,
-/// which shows nothing. Every record excludes its run (`contradicted-claim`); none is ever
-/// evidence for a kill.
+/// which shows nothing. Every record excludes its run (`contradicted-claim`) but a withheld
+/// claim's, which carries `withheld_claim: true` (absent otherwise): a `simplification` ceil
+/// equation no site applies, so no step rests on it and its falsity bears on no verdict (a8
+/// ruling A, kk:t217; `kink_native::execution::contradicts_a_claim`). None is ever evidence for a
+/// kill.
 pub fn specification_diagnostics_value(
     records: &[k_rust::backend::ContradictedClaimOutput<k_rust::kore::ast::Pattern>],
 ) -> Value {
@@ -455,7 +458,7 @@ pub fn specification_diagnostics_value(
                         claim.as_str().unwrap_or("?")
                     )
                 });
-                json!({
+                let mut value = json!({
                     "claim": claim,
                     "symbol": record.symbol,
                     "k_label": record.k_label,
@@ -468,7 +471,11 @@ pub fn specification_diagnostics_value(
                     "ground": record.ground,
                     "observed_in": observed_in,
                     "says": says,
-                })
+                });
+                if record.withheld_claim {
+                    value["withheld_claim"] = Value::Bool(true);
+                }
+                value
             })
             .collect(),
     )

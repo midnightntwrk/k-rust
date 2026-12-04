@@ -4824,7 +4824,7 @@ mod tests {
 
     /// GAP K29: a query over a partial symbol whose domain the definition states as a closed
     /// formula is exact, so its model is a K valuation. `half(X) = 3` is read as
-    /// `D(half(X)) ∧ div(X, 2) = 3` with `D(half(X))` the ceil equation's `even(X) = true`, so
+    /// `D(half(X)) ∧ div(X, 2) = 3` with `D(half(X))` the ceil axiom's `even(X) = true`, so
     /// every model has `X = 6`: `X = 7`, where `div` is 3 too, is refuted by the domain, and
     /// `get-model` gives `X = 6`. Without a ceil equation the domain is a domain function a model
     /// may set true where `half2(X)` is undefined, and the query stays approximate.
@@ -4841,7 +4841,7 @@ mod tests {
                 axiom{Q} \implies{Q}(\top{Q}(), \equals{Q, Q}(
                     \ceil{SortInt{}, Q}(half{}(X:SortInt{})),
                     \and{Q}(\equals{SortBool{}, Q}(even{}(X:SortInt{}), \dv{SortBool{}}("true")), \top{Q}())))
-                    [simplification{}()]
+                    []
             endmodule []"#,
         )
         .expect("definition should parse");
@@ -5617,7 +5617,8 @@ mod tests {
     /// `X sdiv 2`, whose written ceil claim `nz(J)` no row decides, so it is withheld (kk:t217,
     /// a8 Q51) and INT.tdiv's row states the domain, `2 =/= 0`; and the lemmas `g-zero` over
     /// `half(X)`, with no ceil equation, and `k-zero` over `X pdiv 2`, unhooked (no row exists),
-    /// whose ceil equation's condition `nz(2)` has no SMT reading.
+    /// whose ceil claim (a `simplification`, `nz(J)`) is withheld, since no validator proves it
+    /// (kk:t217, a8 Q-M3), so its domain is an opaque `\ceil` as `half`'s is.
     fn partial_operand_lemma_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -5774,16 +5775,17 @@ mod tests {
                 (
                     "k-zero".to_owned(),
                     "pdiv(X, 2)".to_owned(),
-                    LeftOutReason::AbstractedTerm
+                    LeftOutReason::OpaqueAtom
                 ),
             ]
         );
         assert_eq!(built.delta(&before).get(Counter::SmtLemmasLeftOut), 2);
         // Building the prelude counts what its one translation of each lemma counted before
-        // GAP K21: one operand domain read as an opaque `\ceil`, `g-zero`'s `half(X)`. Naming a
-        // left-out lemma's operand, and the report, translate again for a reader, not for the
-        // solver, and move no counter.
-        assert_eq!(built.delta(&before).get(Counter::SmtOpaqueAtomDomains), 1);
+        // GAP K21: two operand domains read as an opaque `\ceil`, `g-zero`'s `half(X)` and
+        // `k-zero`'s `pdiv(X, 2)`, whose ceil claim is withheld (a8 Q-M3). Naming a left-out
+        // lemma's operand, and the report, translate again for a reader, not for the solver, and
+        // move no counter.
+        assert_eq!(built.delta(&before).get(Counter::SmtOpaqueAtomDomains), 2);
         let moved = reported
             .delta(&built)
             .iter()
