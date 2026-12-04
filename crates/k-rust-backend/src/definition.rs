@@ -3740,11 +3740,14 @@ fn anywhere_steps(
     AnywhereSteps::new(equations.iter().map(read).collect())
 }
 
-/// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
-/// its one value at every argument from that attribute alone, so that its answers rest on
-/// `kk:t397-functional-attribute-alone`'s reading: the load marks such a symbol
-/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`), and each step that uses its
-/// one value asks the reading there. Not where something else gives the one value:
+/// Whether a symbol of `attributes`, declared `functional{}()` (and `total{}()` too where
+/// `declared_total`), has its one value at every argument from that attribute alone, so that its
+/// answers rest on `kk:t397-functional-attribute-alone`'s reading: the load marks such a symbol
+/// (`term::SymbolAttributes::one_value_rests_on_functional_axiom`) where its attributes are built
+/// from its declaration ([`symbol_attributes`]), so no reader ever sees it unmarked, and each
+/// step that uses its one value asks the reading there. Every input is the declaration's own:
+/// its attributes and the written sentences' stated facts. Not where something else gives the
+/// one value:
 ///
 /// - a written sentence of form F1 (`\exists V. V = f(X̄)`, `term::StatedSymbolFacts::one_value`),
 ///   which states it whatever the attribute is read to state (kk:t397 reason (2)); kompile
@@ -3758,8 +3761,7 @@ fn anywhere_steps(
 ///   declared `functional{}()` (`term::SymbolAttributes::value_count_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
-fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
-    let attributes = &symbol.attributes;
+fn functional_attribute_alone(attributes: &SymbolAttributes, declared_total: bool) -> bool {
     !attributes.stated_facts().one_value()
         && !attributes.is_constructed()
         && !(declared_total && attributes.declaration().declared_function)
@@ -6542,12 +6544,6 @@ impl BackendDefinition {
         };
         let value_productions = declared_with(KoreAttribute::ValueProduction);
         let totals = declared_with(KoreAttribute::Total);
-        // Before any term is built from these symbols, as above: a symbol whose one value rests
-        // on `functional{}()` alone states no one value in its attributes, and the step that
-        // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). Whether a constructor
-        // declared `functional{}()` too has its at most one value from that reading or from
-        // kk:t400's is `SymbolAttributes::value_count_reading`'s one choice.
         // Before any term is built from these symbols, as above: an injective symbol of
         // kk:t493's scope that heads the left side of no equation of the theory is one way by
         // the row's default `injectivity-unless-equated`
@@ -6831,22 +6827,18 @@ impl BackendDefinition {
         // reading only where no such sentence stands; this check does not look for one. Kept
         // rather than counted: counting constructors would make the fixture's `lift` rewrite and
         // every kompiled next state over `kseq`/`dotk` (no written one-value sentence) counted.
-        // It
-        // does not hold where the one value rests on `functional{}()` alone
+        //
+        // It does not hold where the one value rests on `functional{}()` alone
         // (kk:t397-functional-attribute-alone's reading `functional-axiom`) or on
         // `injective{}()` alone (kk:t493-injective-attribute-alone, a plain symbol here): a
-        // next state built of such a symbol is counted, its reading not taken. The mark
-        // `functional_axiom_alone` is set only after this check, so it is read here from the
-        // declaration ([`functional_attribute_alone`]); without that, a `functional{}()` symbol
-        // with no written one-value sentence took kk:t397's reading unrecorded.
-        let functionals = declared_with(KoreAttribute::Functional);
+        // next state built of such a symbol is counted, its reading not taken. Such a symbol's
+        // attributes state no one value from the moment they are built
+        // ([`functional_attribute_alone`], marked in [`symbol_attributes`]), so
+        // `exactly_one_value` does not hold of it here.
         let total = |name: &str| {
-            let key = Name::from(name);
-            symbols.get(&key).is_some_and(|symbol| {
-                symbol.attributes.exactly_one_value()
-                    && !(functionals.contains(&key)
-                        && functional_attribute_alone(symbol, totals.contains(&key)))
-            })
+            symbols
+                .get(&Name::from(name))
+                .is_some_and(|symbol| symbol.attributes.exactly_one_value())
         };
         let inert = Inertness {
             total: &total,
@@ -7223,29 +7215,6 @@ impl BackendDefinition {
                 } else {
                     attributes.equated_with_variable = true;
                 }
-            }
-        }
-        // Before the classes' sources, which ask whether a member's one value rests on
-        // `functional{}()` alone (`anywhere_class_sources`).
-        for name in declared_with(KoreAttribute::Functional) {
-            if let Some(symbol) = symbols.get_mut(&name) {
-                if functional_attribute_alone(symbol, totals.contains(&name)) {
-                    Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
-                }
-                if symbol.attributes.declares_constructor() {
-                    Arc::make_mut(symbol).attributes.functional_constructor = true;
-                }
-            }
-        }
-        // `function{}()` beside `total{}()` states exactly one value at every argument
-        // (kk:t465-total-with-function): the fact a contradicted one value's record names
-        // (`SymbolAttributes::total_declared_with_function`).
-        for name in &totals {
-            if let Some(symbol) = symbols.get_mut(name)
-                && !symbol.attributes.is_constructed()
-                && symbol.attributes.declaration().declared_function
-            {
-                Arc::make_mut(symbol).attributes.total_with_function = true;
             }
         }
         // Once each symbol's class is final, and before the sides' arguments are read: each
@@ -9787,6 +9756,28 @@ fn symbol_attributes(
     // axiom; docs/compatibility.md, "value-production"). The role reads the pair otherwise
     // (`declared_function` above).
     symbol.written_function = function;
+    // Each of the three is read from the declaration alone (its attributes and the stated facts
+    // of the written sentences, both in hand), so it is set here, where the attributes are
+    // built: no reader of the symbol's value count, at load or after, sees the attributes
+    // without it (FUNCALONE; OVLTOP-4c found the overload clean check reading a
+    // `functional{}()`-alone symbol's one value before a later mark, taking kk:t397's reading
+    // unrecorded).
+    //
+    // A symbol whose one value rests on `functional{}()` alone states no one value in its
+    // attributes, and the step that uses that one value asks kk:t397's reading where it does
+    // (`SymbolAttributes::one_value_rests_on_functional_axiom`). Whether a constructor declared
+    // `functional{}()` too has its at most one value from that reading or from kk:t400's is
+    // `SymbolAttributes::value_count_reading`'s one choice.
+    let declared_total = attributes.has(KoreAttribute::Total);
+    if attributes.has(KoreAttribute::Functional) {
+        symbol.functional_axiom_alone = functional_attribute_alone(&symbol, declared_total);
+        symbol.functional_constructor = symbol.declares_constructor();
+    }
+    // `function{}()` beside `total{}()` states exactly one value at every argument
+    // (kk:t465-total-with-function): the fact a contradicted one value's record names
+    // (`SymbolAttributes::total_declared_with_function`).
+    symbol.total_with_function =
+        declared_total && !symbol.is_constructed() && symbol.declaration().declared_function;
     Ok(symbol)
 }
 
@@ -13670,5 +13661,72 @@ mod tests {
         assert!(!definition.reads_as(&bool, DomainKind::Bool));
         assert!(definition.sort_graph().reads_as(&int, DomainKind::Int));
         assert!(!definition.sort_graph().reads_as(&bool, DomainKind::Bool));
+    }
+
+    /// FUNCALONE: the marks read from a declaration alone (`functional_axiom_alone`,
+    /// `functional_constructor`, `total_with_function`) are set where its attributes are built,
+    /// so no load-time reader of the symbol's value count sees them unset: a `functional{}()`
+    /// symbol no written one-value sentence speaks of states no one value from the start, and its
+    /// one value is kk:t397's reading, asked where a step uses it.
+    #[test]
+    fn declaration_marks_are_set_where_the_attributes_are_built() {
+        let definition = parse_definition(indoc! {r#"
+            []
+            module MAIN
+                sort SortS{} []
+                symbol alone{}(SortS{}) : SortS{} [functional{}()]
+                symbol ctor{}() : SortS{} [constructor{}(), functional{}()]
+                symbol tot{}(SortS{}) : SortS{} [function{}(), total{}()]
+                symbol both{}(SortS{}) : SortS{} [function{}(), total{}(), functional{}()]
+                symbol part{}(SortS{}) : SortS{} [function{}()]
+            endmodule []
+        "#})
+        .unwrap();
+        let built = |wanted: &str, one_value: bool| {
+            definition.modules[0]
+                .sentences
+                .iter()
+                .find_map(|sentence| match sentence {
+                    kore::Sentence::SymbolDeclaration {
+                        symbol, attributes, ..
+                    } if symbol.name == wanted => Some(
+                        symbol_attributes(
+                            wanted,
+                            attributes,
+                            AlgebraicAxioms::default(),
+                            StatedSymbolFacts::new(one_value, false, BTreeSet::new()),
+                        )
+                        .unwrap(),
+                    ),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        // `functional{}()` alone: marked, and its attributes state no one value.
+        let alone = built("alone", false);
+        assert!(alone.one_value_rests_on_functional_axiom());
+        assert!(!alone.exactly_one_value());
+        assert!(alone.owes_definedness());
+        assert!(!alone.functional_constructor && !alone.total_declared_with_function());
+        // A written one-value sentence (form F1) states the one value: no reading rests on it.
+        let stated = built("alone", true);
+        assert!(!stated.one_value_rests_on_functional_axiom());
+        assert!(stated.exactly_one_value());
+        // A constructor declared `functional{}()`: its role gives the one value, and the
+        // constructor mark is set.
+        let ctor = built("ctor", false);
+        assert!(!ctor.one_value_rests_on_functional_axiom());
+        assert!(ctor.functional_constructor);
+        assert!(ctor.exactly_one_value());
+        // `function{}()` beside `total{}()` (kk:t465), with or without `functional{}()`.
+        for name in ["tot", "both"] {
+            let total = built(name, false);
+            assert!(!total.one_value_rests_on_functional_axiom(), "{name}");
+            assert!(total.total_declared_with_function(), "{name}");
+            assert!(total.exactly_one_value(), "{name}");
+        }
+        let part = built("part", false);
+        assert!(!part.one_value_rests_on_functional_axiom());
+        assert!(!part.total_declared_with_function());
     }
 }
