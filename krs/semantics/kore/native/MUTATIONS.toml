@@ -2455,6 +2455,14 @@ misunderstanding = "A hook's no value that the text states (a settled entry's, t
   replace = '''rule [t465-hook-no-value-total-no-model]: hookNoValueBy(true, true) => evNoModelAt(SetItem(writtenFactsNoDen()))'''
 
 [[mutation]]
+id = "hooknv-written-sentence-unread"
+misunderstanding = "A hook's no value that the text states, at a total function symbol (function{}() beside total{}()) whose one-value sentence is written too, is named by kk:t465-total-with-function as where no sentence is written: the naming keyed on the declaration alone. Against kk:t836-written-facts-no-denotation's clause (c), whose shape is exactly a hook's stated absence beside a written one-value sentence, so the written sentence's no model is t836's whatever attributes stand beside it (t836 reason (6), \"Narrowed (the hook form)\": t465 takes the one value function{}() beside total{}() states, which is no written sentence; k-rust-a8 relaying KCore's ruling by role, 2026-12-05, (3)). The edit is at rule hooknv-total-unwritten (kore.k section 9), whose right side drops the written-sentence test. native/controls/c4110-chrrec-t174-chr-written-one-value kills it: chr declared function{}(), total{}(), functional{}() and hook{}(\"STRING.chr\") with its one-value sentence written, go => c(chr(-1)), nomodel(kk:t836-written-facts-no-denotation); taken, nomodel(kk:t465-total-with-function), a different decided id set"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => totalFunction(Sy, At, F) andBool notBool F in Fu'''
+  replace = '''    => totalFunction(Sy, At, F) andBool notBool F in (Fu -Set SetItem(F))'''
+
+[[mutation]]
 id = "t802-decided-no-value-unnamed-unread"
 misunderstanding = "A hook's no value that a registry row decides (a decided reading's, the text leaving the point open), at a symbol whose one value a written one-value sentence states, is kept: the application denotes nothing and the rule that holds it gives no successor. Against k-rust-a8's ruling for CHRTOTAL2 (2026-11-30), at the key of kk:t495-bytes-foreign-enum-value's existence ruling (a written one-value sentence): the sentence gives the application exactly one element in every interpretation of the text, so the decided reading's interpretations, where it has none, are no interpretations of it; the text names no element there (kk:t296-total-silent-hook (1), (3) and (4)), and the value is the unnamed application. The case in point is kk:t802-string-surrogate-characters's row string-surrogate-code-points, scalar-values-only, at chrChar(55296). The edit is at rule t802-decided-no-value-unnamed (kore.k section 9, hookNoValueDecBy), whose right side becomes the no value's. native/controls/c4111-chrrec-t802-chr-surrogate-written-one-value kills it: chr with its one-value sentence written, go => c(chr(55296)), under the decided default {c(chr(55296))}; taken, {} (measured by krust krun of the mutant's own kcompile and answer.ts --expect, CHRREC)"
   [[mutation.edit]]

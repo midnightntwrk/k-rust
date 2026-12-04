@@ -315,6 +315,9 @@ t836-hook-no-value-no-model-unread = ["hooks"]
 # no value's no model is t465's, which supplies the one value; the mutant names t836 there, the
 # end's id set broken, so `ends`.
 t465-hook-no-value-total-named-t836 = ["ends"]
+# HOOKNV: beside a written one-value sentence the stated no value's no model is t836 (c)'s; the
+# mutant names t465 there too, the end's id set broken, so `ends`.
+hooknv-written-sentence-unread = ["ends"]
 # CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
 # sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
 t802-decided-no-value-unnamed-unread = ["hooks"]
