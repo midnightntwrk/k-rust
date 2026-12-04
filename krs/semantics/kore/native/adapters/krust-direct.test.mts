@@ -224,8 +224,16 @@ describe("krust's could-not-apply record names its points under exactly one key"
 //               could leave it no model), whose finals are the document's end;
 //   noModel     a record `nomodel` whose reasons are the entries of the sentences decided false
 //               (divz and ens of the binding's text_answer test: kk:t190-eq-ens-total), answered
-//               nomodel(S) built by the binding over those ids, with no readings (the decided no
-//               model rests on none);
+//               nomodel(S) built by the binding over those ids, with the record's `readings` (and
+//               `picks`, where it lists any), as every answer of the run states them (the
+//               adapter's header, "Readings").
+//               A decided no model may rest on a default reading the run took: in default mode
+//               c5101's run takes kk:t400-ctor-functional#one-value and its record is nomodel of
+//               kk:t401-inj-ctor-distinct and kk:t836-written-facts-no-denotation, where strict
+//               mode stops open at that point. An answer that dropped the reading would read as
+//               decided under no hypothesis, an end strict mode does not reach; so the record with
+//               readings is answered with them, and one without (the decided no model rests on
+//               none) with `readings: []`;
 //   refused     a record `unsupported` with the ticket of the undecided sentence's form, answered
 //               answerUnsupported with that reason, the record's cause as `message`;
 //   refused, overridden by the run's decided no model (a ground total or equation-tie record
@@ -241,7 +249,7 @@ describe("the whole text's answer, carried by krust's record, is routed as the r
   const reason = (value: string) => ({ value, kast: `opaque-kast-${value}`, text: `opaque-text-${value}` });
   const nomodelCell = (entries: string[]) => binding.printKastNative(binding.krustNomodelTermNative(entries));
 
-  test("noModel: nomodel of the decided-false sentences' entry ids, no readings", () => {
+  test("noModel resting on no reading: nomodel of the decided-false sentences' entry ids, readings []", () => {
     const { status, answer, stderr } = runWith(JSON.stringify({
       answer: "nomodel", reasons: [reason(TOTAL)], cause: "no model (kk:t190-eq-ens-total)", readings: [], picks: [],
     }));
@@ -252,6 +260,24 @@ describe("the whole text's answer, carried by krust's record, is routed as the r
     expect(answer.readings).toEqual([]);
     expect(answer.picks).toBeUndefined();
     expect(same(answer.cells.answer, nomodelCell([TOTAL]))).toBe(true);
+  });
+
+  // c5101's default record (the shape of e1's krust-side pin; KRUST_DIRECT_TEST_RECORD stands in
+  // for it until the pin lands): the no model rests on the default reading the run took.
+  test("noModel resting on a default reading: nomodel of the record's entries, with its readings", () => {
+    const INJ = "kk:t401-inj-ctor-distinct";
+    const NO_DENOTATION = "kk:t836-written-facts-no-denotation";
+    const ONE_VALUE = "kk:t400-ctor-functional#one-value";
+    const { status, answer, stderr } = runWith(JSON.stringify({
+      answer: "nomodel", reasons: [reason(INJ), reason(NO_DENOTATION)], cause: "no model (t401, t836)", readings: [ONE_VALUE], picks: [],
+    }));
+    expect(stderr).toBe("");
+    expect(status).toBe(0);
+    expect(answer.end).toBe("final");
+    expect(answer.refused).toBeUndefined();
+    expect(answer.readings).toEqual([ONE_VALUE]);
+    expect(answer.picks).toBeUndefined();
+    expect(same(answer.cells.answer, nomodelCell([INJ, NO_DENOTATION]))).toBe(true);
   });
 
   test("refused: the undecided sentence's ticket, answerUnsupported, the cause as message", () => {
