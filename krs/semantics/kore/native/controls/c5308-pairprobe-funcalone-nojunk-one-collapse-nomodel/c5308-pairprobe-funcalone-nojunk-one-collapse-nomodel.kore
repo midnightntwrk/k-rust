@@ -1,0 +1,22 @@
+[]
+module C5308-PAIRPROBE-FUNCALONE-NOJUNK-ONE-COLLAPSE-NOMODEL
+  sort SortD{} []
+  sort SortE{} []
+  // c carries functional{}() and anywhere{}() (so kk:t400-ctor-functional's test does not select it), and no sentence states its one value
+  symbol c{}() : SortD{} [anywhere{}(), functional{}()]
+  symbol k{}(SortE{}) : SortD{} []
+  symbol f{}(SortD{}) : SortE{} []
+  symbol g{}() : SortE{} []
+  symbol h{}() : SortE{} []
+  // one value of k, f, g, h at every argument, written
+  axiom{R} \exists{R}(Val:SortD{}, \equals{SortD{}, R}(Val:SortD{}, k{}(K0:SortE{}))) []
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, f{}(K0:SortD{}))) []
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, g{}())) []
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, h{}())) []
+  // g and h apart, written
+  axiom{} \not{SortE{}}(\and{SortE{}}(g{}(), h{}())) []
+  // the no-junk of D: c alone
+  axiom{} \or{SortD{}}(c{}(), \bottom{SortD{}}()) []
+  // f(k(X)) = X at every element X of E, a bare \equals
+  axiom{R} \equals{SortE{}, R}(f{}(k{}(X:SortE{})), X:SortE{}) []
+endmodule []

@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5308-pairprobe-funcalone-nojunk-one-collapse-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (no sort below another, no injection, no rewrite axiom): at SortD{} a constant c carrying
+#   anywhere{}() and functional{}() and no sentence of its value, and k from E; at SortE{} f from D and the
+#   constants g and h. Written: the one value of k, f, g and h at every argument; g apart from h; D's
+#   no-junk \or{D}(c(), \bottom{D}()); and the bare \equals f(k(X)) = X at every X of E. The start is g().
+#   c's value count. anywhere{}() excludes c from kk:t400-ctor-functional's reader's test ([ruling.kore]
+#   (3)), so c's one value is kk:t397-functional-attribute-alone's point alone, as at
+#   native/controls/c4059-audit7-t397-functional-unit-apart's d.
+#   The default end. Under t397's decided default functional-axiom (parameter functional-attribute-meaning)
+#   c is exactly one element d. The no-junk sentence holds where its union is all of D, so D = {d}
+#   (kk:t192-sort-no-constructor's reading of a no-junk disjunction). At every element x of E, k(x) is one
+#   element of D (its written one-value sentence), so d, and f(k(x)) = f(d) denotes {x}: f(d) is {x} at every
+#   x, so E has at most one element. g and h each give an element (their one-value sentences) and share
+#   none (written): E has two at least. No model: kk:t836-written-facts-no-denotation (written facts demand
+#   of the one application f(d) the sets {x1} and {x2}; the class of c3982, rule t192-nojunk-one-collapse),
+#   the one value read from functional{}() alone under t397, the reading recorded in the end's defaults
+#   (k-rust-a8's ruling (4) of 2026-12-02, as at native/controls/c5113 and c4464): the [default_end] is the no
+#   model of the one id t836.
+#   The strict end. Under t397's other reading stated-laws-only functional{}() adds nothing and c's set is
+#   unstated. The text has a model there: E = {e1, e2}, D = {d1, d2}, c = {d1, d2} (the no-junk sentence
+#   holds), k(ei) = di, f(di) = ei, g = e1, h = e2: every written sentence holds (one values of k, f, g, h;
+#   g apart from h; f(k(x)) = x), and the start g() has no rule, so the end is the finals g(). The two
+#   readings give different ends, so the strict end is open on t397. No other point bears:
+#   kk:t400-ctor-functional selects k, f, g, h, whose one values are written, and its at-least-one reading
+#   changes neither model.
+#   What this control tells (PAIRPROBE item 2). krust's FUNCALONE asked "one value?" of the attribute before
+#   its functional-alone marks were set and so took t397's value as a written fact. kore.k reads every
+#   one-value fact through oneValueWhy, a total function of the facts with no load order; the no-model check
+#   here (njOneNoModel, rule t192-nojunk-one-collapse, its (1)) asks oneValueWhy of c, which answers noWhy
+#   only by rule [t397-functional-attribute-meaning], so the mutation t397-stated-laws-only-taken reaches
+#   it. The default end is expected; under that mutant c's one value is unstated and the check does not
+#   hold.
+
+[inputs]
+DEF = { "$file" = "c5308-pairprobe-funcalone-nojunk-one-collapse-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5308-PAIRPROBE-FUNCALONE-NOJUNK-ONE-COLLAPSE-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

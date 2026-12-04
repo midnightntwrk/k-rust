@@ -1,0 +1,24 @@
+[]
+module C5300-MEETTIE-IN-VIA-D-DEFAULT-APART-NOMODEL
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblg1{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblg2{}() : SortS{} [constructor{}(), functional{}()]
+  // d is a function symbol with no other attribute
+  symbol Lbld{}() : SortS{} [function{}()]
+  symbol Lblcheck{}(SortS{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblfound{}() : SortP{} [constructor{}(), functional{}()]
+  // each of g1, g2, check and found has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg1{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg2{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblcheck{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortP{}, \equals{SortP{}, R} (Val:SortP{}, Lblfound{}())) [functional{}()]
+  // found written apart from every check-term; g1 and g2 NOT written apart
+  axiom{} \not{SortP{}} (\and{SortP{}} (Lblcheck{}(X0:SortS{}), Lblfound{}())) []
+  // d and g2 written equal
+  axiom{R} \equals{SortS{}, R} (Lbld{}(), Lblg2{}()) []
+  // the meet: \in(g1(), d()) asserted, no \equals
+  axiom{R} \in{SortS{}, R} (Lblg1{}(), Lbld{}()) []
+  // r: check(g1()) => found
+  axiom{} \rewrites{SortP{}} (Lblcheck{}(Lblg1{}()), Lblfound{}()) []
+endmodule []

@@ -1,0 +1,35 @@
+[]
+module C5307-PAIRPROBE-MEMBER-SELF-REQUIRES-EQUALS
+  // a two-member family g(Exp, Tag), p(Int, Tag), Int below Exp, meet-closed; p carries constructor{}() and no injective{}(), and no sentence states p one way
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortTag{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol one{}() : SortInt{} []
+  symbol a{}() : SortTag{} []
+  symbol b{}() : SortTag{} []
+  symbol g{}(SortExp{}, SortTag{}) : SortExp{} [constructor{}()]
+  symbol p{}(SortInt{}, SortTag{}) : SortExp{} [constructor{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  // one value of each symbol at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortTag{}, \equals{SortTag{}, R}(Val:SortTag{}, a{}())) []
+  axiom{R} \exists{R}(Val:SortTag{}, \equals{SortTag{}, R}(Val:SortTag{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}, K1:SortTag{}))) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}, K1:SortTag{}))) []
+  // a and b apart, written
+  axiom{} \not{SortTag{}}(\and{SortTag{}}(a{}(), b{}())) []
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Z:SortTag{}), p{}(X:SortInt{}, Z:SortTag{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // the harness: check wraps the subject, fin is the rule's right side; one value, check one way and apart from fin, all written
+  sort SortTop{} []
+  symbol check{}(SortExp{}) : SortTop{} []
+  symbol fin{}() : SortTop{} []
+  axiom{R} \exists{R}(Val:SortTop{}, \equals{SortTop{}, R}(Val:SortTop{}, check{}(K0:SortExp{}))) []
+  axiom{R} \exists{R}(Val:SortTop{}, \equals{SortTop{}, R}(Val:SortTop{}, fin{}())) []
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(check{}(X0:SortExp{}), fin{}())) []
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(check{}(X0:SortExp{}), check{}(Y0:SortExp{})), check{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) []
+  // r: the left side check(X) with the requires X = p(one, a), against the start check(p(one, b)): the requires compares the member p against itself, its second arguments apart
+  axiom{} \rewrites{SortTop{}}(\and{SortTop{}}(check{}(X:SortExp{}), \equals{SortExp{}, SortTop{}}(X:SortExp{}, p{}(one{}(), a{}()))), fin{}()) []
+endmodule []

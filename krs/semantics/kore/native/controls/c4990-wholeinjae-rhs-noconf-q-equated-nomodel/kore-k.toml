@@ -22,7 +22,14 @@
 #   c4930 and c4955) L's terms share no element with d. With the paragraph above no interpretation
 #   satisfies the text, reached or not: nomodel, by t407's clause, as at
 #   c4955-ovlfix3-mirror-other-member-equated-nomodel, whose general member heads a written equation onto
-#   an outside constructor in the same way.
+#   an outside constructor in the same way. The same no model is kk:t836-written-facts-no-denotation's
+#   clause (f): written sentences (:26 and :28) make two applications one set, L(v, z) and d, t407's
+#   overload-equal makes them share no element (the apartness t836 (6f) admits, narrowed as (4a'), on an
+#   unsettled entry's point), and a written one-value sentence (d's, :18) gives one of them an element.
+#   Both routes need the one reading overload-equal and no other (t197's overload-equal is used by
+#   neither), so both are of the top rank, and the default end names both entries (KCore, 2026-12-05;
+#   t836's naming line: an entry whose reading supplies the apartness is named beside t836, in the
+#   default end where it is unsettled, its reading recorded among the defaults).
 #   The strict end. Under t407's overload-equal-covered-only nothing parts L's terms from d's, and with
 #   t197's overload-equal the text has a model (the term algebra over v, w, z, d, L and Q with Q re-valued
 #   at the covered tuples from L, then L(v, z) and d identified; L's injectivity, L apart from z, v apart
@@ -44,4 +51,4 @@ MODULE = "C4990-WHOLEINJAE-RHS-NOCONF-Q-EQUATED-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
