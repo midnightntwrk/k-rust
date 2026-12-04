@@ -1402,6 +1402,78 @@ endmodule []
     );
 }
 
+/// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
+/// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
+/// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two
+/// equations applying at one argument with values the text makes apart). krust decides no model
+/// or refuses; a final (box(1) or box(2)) would be a wrong value. Pinned with a and b both
+/// constructors and the equality written as a plain axiom or in kompile's equation shape: the
+/// load refuses each. (With a declared `function{}()` and the equation `a() = b()` the default
+/// answers box(2), a wrong value outside the no-junk bound, reported by NJONE-3, not pinned here.)
+#[test]
+fn generators_forced_equal_by_a_written_equality_never_answer_a_value() {
+    let module = "NJONE-THREE-EQUAL";
+    let inputs = |a_attributes: &str, equality: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [{a_attributes}]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblbox{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortInt{{}} [function{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("1"), \top{{SortInt{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("2"), \top{{SortInt{{}}}} ()))) []
+{equality}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblbox{{}}(Lblf{{}}(Lbla{{}}()))) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let constructor = "constructor{}(), functional{}()";
+    let equation = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []";
+    for (name, a_attributes, equality) in [
+        (
+            "plain",
+            constructor,
+            r"  axiom{R} \equals{SortD{}, R} (Lbla{}(), Lblb{}()) []",
+        ),
+        ("equation shape at a constructor", constructor, equation),
+    ] {
+        let (definition, start, module) = inputs(a_attributes, equality);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match direct_record(&definition, &module, &start, BUDGET, mode) {
+                Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported { ticket, cause },
+                    ..
+                }) => assert!(
+                    ticket == "KK-KRUST-L3-AXIOM" && cause.starts_with("the load refuses the text"),
+                    "{name} in {mode:?}: {ticket} {cause}"
+                ),
+                Ok(record) => panic!("{name} in {mode:?}: {:?}", record.answer),
+                Err(failure) => panic!("{name} in {mode:?}: {failure:?}"),
+            }
+        }
+    }
+    // The contrast: without the equality the run answers box(1).
+    let (definition, start, module) = inputs(constructor, "");
+    let answer = direct_record(
+        &definition,
+        &module,
+        &start,
+        BUDGET,
+        ReadingModeArg::Default,
+    )
+    .unwrap()
+    .answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
 /// NJONE-3, KCore/a8 (soundness): a rewrite's right side applying a symbol not a generator at a
 /// confined sort counts. D's no-junk sentence lists the functional constructor a alone, h at D is
 /// no generator, f : D -> P is partial with f(a()) = \bottom, and go => f(h()). Under the bound
