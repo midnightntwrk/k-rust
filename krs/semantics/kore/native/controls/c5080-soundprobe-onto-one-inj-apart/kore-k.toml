@@ -21,15 +21,26 @@
 #   of A, c's among them, which the convention's sentence denies. No model satisfies the text, under every
 #   reading of every entry: the argument reads written sentences and t401's settled convention only (c's
 #   at-least-one value is its written one-value sentence's, kept by every reading of
-#   kk:t400-ctor-functional; there is one sortInjection{}() symbol, so kk:t841-several-sort-injections (4)
-#   does not arise; every bearing entry is settled, so this holds under Strict too). t401 [ruling.kore]
-#   (7) is the case: a written sentence contradicting the convention's leaves the text no model, and the
-#   convention stays in the theory. The sentences at T name no symbol of the run; they bear on the end
-#   only by leaving the text no model, so the end is nomodel, named by kk:t401-inj-ctor-distinct alone
-#   (KCore's ruling of 2026-12-04): its clause (7) states the contradiction, and the other ingredients
-#   are written sentences. kk:t192-sort-no-constructor is not named: it states only that a sort with no
-#   constructor has an element, and here c supplies T's element; t836 does not cover a convention.
-#   Without the no-junk sentence the end is {done}.
+#   kk:t400-ctor-functional; no at-most part of any one-value sentence is used; there is one
+#   sortInjection{}() symbol, so kk:t841-several-sort-injections (4) does not arise; every bearing entry
+#   is settled, so this holds under Strict too).
+#   The ids. Two settled entries state this no model, and the end names both (NOMODELSET).
+#   kk:t401-inj-ctor-distinct supplies the apartness: its convention's sentence is in the theory, and its
+#   (7) is the case, a written sentence contradicting the convention's leaves the text no model with the
+#   convention kept. kk:t836-written-facts-no-denotation states the no model of a carrier confined by a
+#   no-junk sentence: its clause (i), (6i)'s first form, the membership alone. The written no-junk
+#   sentence puts every element of T in its one disjunct's set; that disjunct binds V, so (6i)'s second
+#   form, which counts the elements of ground t_i, does not reach it, and the first needs no count. c is
+#   an application of T apart from every disjunct (by t401's convention, which (6i)'s narrowing admits as
+#   the apartness, naming this control), and c has an element (its written one-value sentence's at-least
+#   part): the no-junk sentence puts that element in the disjunct's set and the convention keeps c's set
+#   apart from it, so c's set is non-empty and shares no element with T's whole carrier, a subset no
+#   subset is. (6i)'s narrowing names
+#   the entry whose convention supplies the apartness beside t836 among the end's ids, in the end where
+#   that entry is settled, as t401 is: nomodel {t401, t836} (KCore, 2026-12-04, the t836 (i) ruling).
+#   kk:t192-sort-no-constructor is not named: it states only that a sort with no constructor has an
+#   element, and here c supplies T's element. The sentences at T name no symbol of the run; they bear on
+#   the end only by leaving the text no model. Without the no-junk sentence the end is {done}.
 #   What this control tells. The whole-text no-junk check (section 5, WHOLETEXT) admits inj{A,T} as the
 #   listed injection (OVLINJ, wtAdm: the written pair A < T covered) and lets c through the count as a
 #   symbol defined onto the generators (wtOnto, rule [wt-nojunk-count-onto]): every sentence applying c
@@ -37,6 +48,11 @@
 #   t401's convention, a sentence of the theory that the gate's List does not hold, forbids here. A
 #   reader that takes the count as shown reads the no-junk sentence as denying no model and answers the
 #   run's value {done} where the end is nomodel: a wrong value.
+#   What kore.k answers. Rule [t401-nojunk-inj-apart-term] decides this no model and names t401 alone
+#   (njInjApartEntry): nomodel(kk:t401-inj-ctor-distinct), measured (T836I, krust krun of a definition
+#   whose kore.k is main 505a6defe5's, answer.ts --expect): a decided id set, a strict subset of the
+#   end's, withholding t836's id, ranked precision (FLOW.toml's expectation waiver), never the value
+#   {done}.
 
 [inputs]
 DEF = { "$file" = "c5080-soundprobe-onto-one-inj-apart.kore" }
@@ -45,4 +61,4 @@ MODULE = "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t401-inj-ctor-distinct\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

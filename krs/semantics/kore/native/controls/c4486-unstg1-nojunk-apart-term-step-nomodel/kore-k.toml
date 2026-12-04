@@ -9,21 +9,26 @@
 #   sentence axiom{} \or{D}(d1, d2, \bottom{D}()) [constructor{}()], whose generators are d1 and d2; the
 #   rewrite axiom a => b. The start is a.
 #   The theory has no model. A disjunction denotes the union of what its disjuncts denote
-#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+#   (introduction-to-matching-logic.tex:732-736), and an axiom
 #   holds in a model only where it denotes the whole carrier, so every element of D is d1's or d2's. e's
 #   term is non-empty: its one-value axiom states at least one element, a part every reading of
 #   kk:t400-ctor-functional keeps (one-value states exactly one; at-least-one sets aside the at-most part
 #   alone, (1), (4)). That element is d1's or d2's, which e's written apart axioms deny. So no model
 #   satisfies the text, whatever the other sentences, and under every reading of every entry (the argument
-#   reads written sentences and no attribute, and no count of d1's or d2's values): the end is nomodel, by
-#   t192 (3) with (1)'s non-empty carriers.
+#   reads written sentences and no attribute, and no count of d1's or d2's values): the end is nomodel.
+#   Written facts leave e's application no allowed denotation, the construct of
+#   kk:t836-written-facts-no-denotation (its reason (3); (4a')), which names the no-junk no model
+#   (KCore's ruling of 2026-12-04, NJIDS: the ids are {t836}; t192 rules only its own text and states no
+#   no model). e's one-value sentence is written, so t400's at-least-one fact supplies nothing, and the
+#   no-junk sentence and the apartness are written, so no convention's id is added: nomodel {t836}.
 #   Without the sentence at D the text has models, and in each a steps to b's element, where a's rule
 #   does not apply (a and b apart, written): the run would end in {b}, with no split asked. This is c3573's
 #   no model, with one term apart from every generator, at a run that reaches no split.
 #   What this control kills. kore.k decides it by rule [t192-nojunk-apart-term] (UNSTG1), with the other
 #   whole-text no-model checks before any step. The mutation t192-nojunk-apart-term-dropped
 #   (MUTATIONS.toml) removes the rule: the run steps a to b and answers {b}, a value where the end is no
-#   model.
+#   model. The mutation njids-apart-term-t192-taken (MUTATIONS.toml, NJIDS) names the rule's no model
+#   by t192, as before NJIDS: the run answers nomodel(kk:t192-sort-no-constructor), a different id Set.
 
 [inputs]
 DEF = { "$file" = "c4486-unstg1-nojunk-apart-term-step-nomodel.kore" }
@@ -32,4 +37,4 @@ MODULE = "C4486-UNSTG1-NOJUNK-APART-TERM-STEP-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t192-sort-no-constructor\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]

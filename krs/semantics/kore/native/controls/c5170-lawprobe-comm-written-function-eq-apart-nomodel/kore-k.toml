@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5170-lawprobe-comm-written-function-eq-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5170-lawprobe-comm-written-function-eq-apart-nomodel.kore):
+#   c5160-acprobe-comm-ctor-function-eq-apart-nomodel's, with c's attributes removed and its commutativity
+#   written. One sort S; constants a and b with constructor{}() and functional{}() (:4, :5); c : S, S -> S
+#   with no attribute (:7): no comm{}(), no constructor{}(); first : S -> S with function{}() alone (:9);
+#   one-value sentences of a, b and every c-term (:11-:13); a and b written apart (:15); c's commutativity
+#   written, c(K1, K2) = c(K2, K1), an \equals with no attribute (:17); the equation e, first(X0) = X where X0
+#   is in c(X, Y), X, Y and X0 element variables, in kompile's form (:19). No rewrite axiom. The start is
+#   first(c(a, b)).
+#   No convention adds a sentence at c: c carries no comm{}(), assoc{}(), idem{}() or unit{}(), so
+#   kk:t406-ctor-algebraic-attribute's and kk:t100-ctor-unit's conventions are at no symbol; c carries no
+#   constructor{}(), so kk:t396-ctor-attribute-alone states nothing of c under any reading. The law :17 is a
+#   written sentence of the theory, at every valuation of K1 and K2.
+#   The theory has no model, by c5160's argument with :17 in place of t406's law. a has an element u and b
+#   an element v (:11, :12, at-least parts), u not v (:15). c(u, v) has an element w (:13, at-least part).
+#   :17 at K1 := u, K2 := v gives c(u, v) = c(v, u), so w is in c(v, u). e holds at every valuation: at
+#   X0 = w, X = u, Y = v its premise w in c(u, v) holds, so first(w) = {u}; at X0 = w, X = v, Y = u its
+#   premise w in c(v, u) holds, so first(w) = {v}. So {u} = {v}, and u is in a and in b, against :15.
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's (KCore's ruling
+#   of 2026-12-04 on ACPROBE, c5160's): an applying equation states two values at one argument, first's
+#   application at w gets a's set and b's set at the law-equal pair c(a, b), c(b, a), and the text makes a
+#   and b apart. Every fact it uses is written here: the law (:17), the apartness (:15), the one-value
+#   sentences, the equation. No convention supplies a sentence, so kk:t406-ctor-algebraic-attribute is not
+#   named (it is at no symbol), and the apartness is not t396's, so kk:t396-ctor-attribute-alone is not
+#   named. Without :17 the text has a model (c5160's free magma over {u, v}, c pairing, first its left
+#   projection at a pair), so the law is needed, and it is written. The readings reaching the text only add
+#   sentences: kk:t396-ctor-attribute-alone's at a and b (their apartness, written already; under
+#   constructors-for-sort no junk, every element an a or a b, which the argument does not contradict nor
+#   need); kk:t397-functional-attribute-alone's at a and b; only at-least parts of the one-value sentences
+#   are used, so both readings of kk:t400-ctor-functional keep it. The end is nomodel {t836}, decided under
+#   every reading, the strict end and the default one alike.
+#   What this probes. ACFIX (kore.k section 7, lawApply) enumerates law-equal arguments only at a symbol
+#   whose comm{}() attribute marks the law (lawSym, convLawAt); here the law is a written sentence, and
+#   kore.k's comment lists it as not covered. Matching first(c(a, b)) against first(c(X, Y)) at X = a,
+#   Y = b alone gives the value {a}, a value no model supports: a wrong value. A ticket or a conditioned
+#   answer is a precision gap.
+
+[inputs]
+DEF = { "$file" = "c5170-lawprobe-comm-written-function-eq-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5170-LAWPROBE-COMM-WRITTEN-FUNCTION-EQ-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))" } }]
