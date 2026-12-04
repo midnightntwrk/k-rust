@@ -1773,6 +1773,19 @@ fn collect_conjunct_parts(predicate: &Predicate, parts: &mut Vec<Predicate>) {
     }
 }
 
+/// Whether `predicate` is `\equals(X, v)` or `\equals(v, X)` of an element variable `X` and a
+/// domain value `v`: the substitution of `v` for `X`.
+fn binds_variable_to_value(predicate: &Predicate) -> bool {
+    let Predicate::Equals(left, right) = predicate else {
+        return false;
+    };
+    let binds = |variable: &Term, value: &Term| {
+        matches!(variable.kind(), TermKind::Variable(variable) if variable.kind == VariableKind::Element)
+            && matches!(value.kind(), TermKind::DomainValue { .. })
+    };
+    binds(left, right) || binds(right, left)
+}
+
 /// The assumptions that hold under a quantifier binding `variable`: those that do not
 /// mention `variable` free. Facts about a free variable of the bound variable's name speak of
 /// another variable.
@@ -1863,8 +1876,20 @@ fn simplify_conjunction_with_budget(
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
     let mut conjunction = Conjunction::new(predicates, known_predicates);
     for index in 0..conjunction.conjuncts.len() {
+        let conjunct = conjunction.conjuncts[index];
         let result = match conjunction.kept(definition, index, known_predicates, settled) {
             Some(result) => result,
+            // An integer atom the known predicates imply as written is `\top` where they hold,
+            // decided before it is simplified: the integer readers ask nothing and record
+            // nothing, while its simplification may take a reading this answer does not need.
+            None if conjunction.implied_by_integer_facts(
+                definition,
+                conjunct,
+                known_predicates,
+            ) =>
+            {
+                Predicate::True
+            }
             None => {
                 let excluded_path_condition = conjunction.path_condition_excluding(index);
                 let path_condition = match &excluded_path_condition {
@@ -1897,8 +1922,10 @@ fn simplify_conjunction_with_budget(
                 )?
             }
         };
-        // An integer atom the known predicates imply is `\top` where they hold.
-        let result = if conjunction.implied_by_integer_facts(definition, &result, known_predicates)
+        // An atom that becomes integer-shaped, or implied, only once simplified: it is `\top`
+        // where the known predicates hold. One left as written was asked about above.
+        let result = if result != *conjunct
+            && conjunction.implied_by_integer_facts(definition, &result, known_predicates)
         {
             Predicate::True
         } else {
@@ -2041,6 +2068,12 @@ impl<'p> Conjunction<'p> {
     /// read a `\not` only of terms that denote one element asking nothing. So an atom whose
     /// implication would rest on a reading (a hook's carry, an open point's region) is never
     /// shown implied here and stays.
+    ///
+    /// An atom `\equals(X, v)` of an element variable and a domain value is never dropped, implied
+    /// or not (a8 2026-12-04): it is kept as a conjunct, which states the substitution of `v` for
+    /// `X` (the path condition of the later conjuncts, a rule's re-entry with its binding), so a
+    /// result shows `done(2)` rather than `done(A)` beside `A +Int 1 = 3`. Keeping it is sound, as
+    /// keeping any conjunct is; where the facts imply it, `X` is `v` wherever they hold.
     #[inline(never)]
     fn implied_by_integer_facts(
         &mut self,
@@ -2049,6 +2082,7 @@ impl<'p> Conjunction<'p> {
         known_predicates: &[Predicate],
     ) -> bool {
         if matches!(result, Predicate::True | Predicate::False)
+            || binds_variable_to_value(result)
             || !crate::confluence::conditions::integer_atoms_only(definition, result)
         {
             return false;
@@ -8002,14 +8036,24 @@ fn normalize_level(predicate: Predicate, children: Children) -> Predicate {
                 _ => Predicate::And(normalized.into()),
             }
         }
+        // A disjunct that repeats an earlier one is dropped, as a repeated conjunct is: `A ∨ A`
+        // is `A`. Disjuncts simplified apart may meet in one form (the two sides of a span's
+        // complement, each read as the negated span).
         Predicate::Or(inner) => {
             let mut normalized = Vec::new();
             for predicate in inner.iter().cloned() {
                 match children.child(predicate) {
                     Predicate::False => {}
                     Predicate::True => return Predicate::True,
-                    Predicate::Or(nested) => normalized.extend(nested.iter().cloned()),
-                    predicate => normalized.push(predicate),
+                    Predicate::Or(nested) => {
+                        for predicate in nested.iter().cloned() {
+                            if !normalized.contains(&predicate) {
+                                normalized.push(predicate);
+                            }
+                        }
+                    }
+                    predicate if !normalized.contains(&predicate) => normalized.push(predicate),
+                    _ => {}
                 }
             }
             match normalized.len() {
@@ -16707,6 +16751,164 @@ mod tests {
         ));
         let bounds = [below("5"), at_most_four];
         assert_eq!(simplified(&bounds, &[at_least("0")]), bounds.to_vec());
+    }
+
+    /// The definition of the implied-atom pins below: `Int` comparisons and `^Int`, whose value
+    /// at a negative exponent is kk:t202-int-pow-negative's point (a default run takes and
+    /// records its reading `integer-power`).
+    fn implied_atom_definition() -> BackendDefinition {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol geInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ge"), smt-hook{}(">=")]
+                hooked-symbol powInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.pow"), smt-hook{}("^")]
+                hooked-symbol addInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+            endmodule []"#,
+        )
+        .expect("the text parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the text loads")
+    }
+
+    /// An implied atom is discharged before it is simplified: discharging it asks nothing and
+    /// records nothing, while simplifying it first may take a reading its answer does not need.
+    /// `1 ^Int -1 <Int 0 ∨ X >=Int 0` under `0 <=Int X` is implied by its second disjunct, and is
+    /// dropped with no reading taken. The contrast, under `-5 <=Int X`, which does not imply it:
+    /// it is simplified, and evaluating `1 ^Int -1` takes and records `integer-power`.
+    #[test]
+    fn an_implied_atom_is_discharged_before_it_is_simplified() {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        let definition = implied_atom_definition();
+        let atom = |source: &str| Predicate::Term(term(&definition, source));
+        let conjunct = Predicate::Or(
+            vec![
+                atom(
+                    r#"ltInt{}(powInt{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("-1")), \dv{SortInt{}}("0"))"#,
+                ),
+                atom(r#"geInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#),
+            ]
+            .into(),
+        );
+        let simplified = |known: &[Predicate]| {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let simplified = unstopped(simplify_predicates_with_solver(
+                &definition,
+                std::slice::from_ref(&conjunct),
+                known,
+                SimplificationOptions::default(),
+                &NoSolver,
+            ))
+            .expect("the conjunction simplifies");
+            (simplified, scope.readings())
+        };
+        let (left, readings) = simplified(&[atom(r#"leInt{}(\dv{SortInt{}}("0"), X:SortInt{})"#)]);
+        assert_eq!(left, Vec::new());
+        assert_eq!(readings, Vec::new());
+        let (left, readings) = simplified(&[atom(r#"leInt{}(\dv{SortInt{}}("-5"), X:SortInt{})"#)]);
+        assert_ne!(left, Vec::new());
+        assert_eq!(
+            readings,
+            vec![crate::open_point::parameter_reading!(
+                OpenPoint::INT_POW_NEGATIVE,
+                "integer-power"
+            )]
+        );
+    }
+
+    /// An implied atom `\equals(X, v)` of a variable and a value stays, in either orientation: it
+    /// states the substitution of `v` for `X` (a8 2026-12-04). Under `2 <= X < 3` each is
+    /// implied and kept; the contrast `X >=Int 1`, implied and no such binding, is dropped. An
+    /// atom of another form is dropped as written before it is simplified, even where simplifying
+    /// would make it a binding: `\equals(X +Int 0, 2)` is dropped (only the written form is
+    /// kept).
+    #[test]
+    fn an_implied_atom_binding_a_variable_to_a_value_stays() {
+        let definition = implied_atom_definition();
+        let x = term(&definition, "X:SortInt{}");
+        let two = term(&definition, r#"\dv{SortInt{}}("2")"#);
+        let known = vec![
+            crate::definedness::int_at_least(&definition, &x, "2").expect("`>=Int` is declared"),
+            crate::definedness::int_below(&definition, &x, "3").expect("`<Int` is declared"),
+        ];
+        let simplified = |predicate: Predicate| {
+            unstopped(simplify_predicates_with_solver(
+                &definition,
+                std::slice::from_ref(&predicate),
+                &known,
+                SimplificationOptions::default(),
+                &NoSolver,
+            ))
+            .expect("the conjunction simplifies")
+        };
+        for binding in [
+            Predicate::Equals(x.clone(), two.clone()),
+            Predicate::Equals(two.clone(), x.clone()),
+        ] {
+            let left = simplified(binding.clone());
+            assert_eq!(left.len(), 1, "{left:?}");
+            assert!(binds_variable_to_value(&left[0]), "{left:?}");
+        }
+        let at_least_one =
+            crate::definedness::int_at_least(&definition, &x, "1").expect("`>=Int` is declared");
+        assert_eq!(simplified(at_least_one), Vec::new());
+        let plus_zero = term(&definition, r#"addInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#);
+        assert_eq!(simplified(Predicate::Equals(plus_zero, two)), Vec::new());
+    }
+
+    /// Under a binder, a fact is read only if it does not mention the bound variable: a fact
+    /// about a free `X` speaks of another variable than the `X` that `\exists X` binds. Under
+    /// `0 <= X < 128` and `0 <= Y < 128`, in `\exists X. (X < 1114112 ∧ Y < 1114112)` the atom
+    /// over `Y` is implied and dropped, and the atom over the bound `X`, whose facts mention `X`,
+    /// stays.
+    #[test]
+    fn an_implied_atom_under_a_binder_reads_no_fact_of_its_variable() {
+        let definition = implied_atom_definition();
+        let x = Variable::new("X", Sort::simple("SortInt"));
+        let y = term(&definition, "Y:SortInt{}");
+        let bound = |variable: &Term, low: &str, high: &str| {
+            vec![
+                crate::definedness::int_at_least(&definition, variable, low)
+                    .expect("`>=Int` is declared"),
+                crate::definedness::int_below(&definition, variable, high)
+                    .expect("`<Int` is declared"),
+            ]
+        };
+        let below_code_points = |variable: &Term| {
+            crate::definedness::int_below(&definition, variable, "1114112")
+                .expect("`<Int` is declared")
+        };
+        let x_term = Term::variable(x.clone());
+        let mut known = bound(&x_term, "0", "128");
+        known.extend(bound(&y, "0", "128"));
+        let quantified = Predicate::Exists(
+            x.clone(),
+            Arc::new(Predicate::And(
+                vec![below_code_points(&x_term), below_code_points(&y)].into(),
+            )),
+        );
+        let left = unstopped(simplify_predicates_with_solver(
+            &definition,
+            std::slice::from_ref(&quantified),
+            &known,
+            SimplificationOptions::default(),
+            &NoSolver,
+        ))
+        .expect("the conjunction simplifies");
+        let [Predicate::Exists(variable, body)] = left.as_slice() else {
+            panic!("{left:?}");
+        };
+        assert_eq!(*variable, x);
+        let mut atoms = Vec::new();
+        collect_conjunct_parts(body, &mut atoms);
+        assert_eq!(atoms, vec![below_code_points(&x_term)], "{left:?}");
     }
 }
 

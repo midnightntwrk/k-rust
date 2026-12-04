@@ -1715,8 +1715,9 @@ fn a_records_own_budget_bounds_it_and_not_the_run() {
 /// `re(3)` leaves `A` to the condition `\equals(A, 2)`), the attempt re-enters with the binding
 /// it found: its first record, without `A`, is marked re-entered, and the re-entered attempt's
 /// record has `A` and the attempt's own verdict. The match condition `plus(A, B) = 3` does not
-/// imply the condition; `plus(A, 1) = 3` would, and an implied condition is dropped as `\top`
-/// (`Conjunction::implied_by_integer_facts`), leaving nothing to re-enter with.
+/// imply the condition; `plus(A, 1) = 3` would, and an implied condition that binds a variable to
+/// a value is kept as a substitution
+/// (`an_implied_condition_binding_a_value_is_applied_as_a_substitution`).
 #[test]
 fn an_entry_completed_by_its_condition_is_marked_reentered() {
     let source = format!(
@@ -1750,6 +1751,68 @@ fn an_entry_completed_by_its_condition_is_marked_reentered() {
         recording(&["reent"]),
         &SatisfiableSolver,
     );
+    let [rule] = conditions(&result) else {
+        panic!("{:?}", conditions(&result))
+    };
+    let verdicts = rule
+        .records
+        .iter()
+        .map(|record| (record.bindings.len(), record.verdict))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        verdicts,
+        [(0, Some(Verdict::Reentered)), (1, Some(Verdict::Held))]
+    );
+}
+
+/// Where the match condition implies the condition and the condition binds a variable to a value
+/// (`re(plus(A, 1))` against `re(3)`: `plus(A, 1) = 3` implies `\equals(A, 2)`), the condition is
+/// kept and applied as a substitution, not dropped as implied: the attempt re-enters with
+/// `A = 2` and the step ends at `done(2)`. Contrast
+/// `an_entry_completed_by_its_condition_is_marked_reentered` (`plus(A, B)`, where the condition is
+/// not implied and the attempt re-enters the same way).
+#[test]
+fn an_implied_condition_binding_a_value_is_applied_as_a_substitution() {
+    let source = format!(
+        r#"[]
+        module MAIN
+            hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+            hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+            hooked-symbol plus{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                [function{{}}(), total{{}}(), hook{{}}("INT.add"), smt-hook{{}}("+")]
+            sort SortS{{}} []
+            symbol re{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            symbol done{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+            {rule}
+        endmodule []"#,
+        rule = rule(
+            "reent",
+            &format!("re{{}}(plus{{}}({A}, {}))", int(1)),
+            &format!("done{{}}({A})"),
+            &format!(r"\equals{{SortInt{{}}, SortS{{}}}}({A}, {})", int(2)),
+            "",
+            "",
+        ),
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("internalizes");
+    let initial = ground(&definition, &format!("re{{}}({})", int(3)));
+    let result = execute_with_solver(
+        &definition,
+        initial,
+        recording(&["reent"]),
+        &SatisfiableSolver,
+    );
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{:?}", result.leaves)
+    };
+    assert_eq!(
+        leaf.pattern.term,
+        term(&definition, &format!("done{{}}({})", int(2))),
+        "{:?}",
+        leaf.pattern
+    );
+    assert_eq!(leaf.pattern.constraints, Vec::new(), "{:?}", leaf.pattern);
     let [rule] = conditions(&result) else {
         panic!("{:?}", conditions(&result))
     };
