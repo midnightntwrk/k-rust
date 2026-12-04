@@ -1203,7 +1203,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "17cc655be8910825442d325be4a54b75bdd06a06f93edbfe311212290df6c5fd"
+                "5e2a82aa7a2e9410f351b13b8deee5bc574aa189b08627ea9fb280e879328999"
             ),
             (
                 "only_top",
