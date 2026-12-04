@@ -22,14 +22,24 @@ use crate::{
 /// The declarations every definition here shares. The constructors `mk`, `wr` and `rd` carry
 /// kompile's written no-confusion sentences (F2 pairwise apart, F3 each injective), so telling
 /// their applications apart reads no `constructor{}()` meaning (kk:t396).
+///
+/// The map is the library's Map, its element at `(KItem, KItem)` (kk:t405-hook-attribute
+/// [ruling.kore] (2)), whose binding and concatenation K's text states (kk:t36-map-concat): its
+/// keys and values are integers injected into `KItem`, as K's text writes them. These tests are
+/// about the matchings of a map pattern, not about a map of a sort of the text's own, whose
+/// value rests on the reading `hook-carries` (kk:t207-hook-result-sort (7)).
 const PRELUDE: &str = r#"
+    sort SortKItem{} []
     hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+    symbol inj{From, To}(From) : To [sortInjection{}()]
+    axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+        [subsort{SortInt{}, SortKItem{}}()]
     hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
     hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
         [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
     hooked-sort SortC{} [hook{}("MAP.Map"), unit{}(cUnit{}()), element{}(cItem{}()), concat{}(cConcat{}())]
     hooked-symbol cUnit{}() : SortC{} [function{}(), total{}(), hook{}("MAP.unit")]
-    hooked-symbol cItem{}(SortInt{}, SortInt{}) : SortC{} [function{}(), total{}(), hook{}("MAP.element")]
+    hooked-symbol cItem{}(SortKItem{}, SortKItem{}) : SortC{} [function{}(), total{}(), hook{}("MAP.element")]
     hooked-symbol cConcat{}(SortC{}, SortC{}) : SortC{}
         [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(cUnit{}())]
     sort SortS{} []
@@ -52,10 +62,17 @@ const PRELUDE: &str = r#"
     axiom{R} \implies{SortS{}}(\and{SortS{}}(rd{}(X0:SortInt{}, X1:SortInt{}), rd{}(Y0:SortInt{}, Y1:SortInt{})), rd{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}))) [constructor{}()]
 "#;
 
-const ENTRY: &str = r"cConcat{}(cItem{}(VarK:SortInt{}, VarV:SortInt{}), VarM:SortC{})";
+const ENTRY: &str = r"cConcat{}(cItem{}(inj{SortInt{}, SortKItem{}}(VarK:SortInt{}), inj{SortInt{}, SortKItem{}}(VarV:SortInt{})), VarM:SortC{})";
 
 fn int(value: i64) -> String {
     format!(r#"\dv{{SortInt{{}}}}("{value}")"#)
+}
+
+/// The binding `key |-> value` of two integer patterns, each injected into `KItem`.
+fn item(key: &str, value: &str) -> String {
+    format!(
+        r"cItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({key}), inj{{SortInt{{}}, SortKItem{{}}}}({value}))"
+    )
 }
 
 /// P6 of the value-contract review 3, `f(K |-> V M) = mk(1) requires K ==Int key` beside
@@ -96,7 +113,7 @@ fn term(definition: &BackendDefinition, source: &str) -> Term {
 /// The map `{k |-> 0, ...}` over the given keys, each written as a pattern.
 fn map(keys: &[&str]) -> String {
     keys.iter()
-        .map(|key| format!(r"cItem{{}}({key}, {})", int(0)))
+        .map(|key| item(key, &int(0)))
         .reduce(|left, right| format!(r"cConcat{{}}({left}, {right})"))
         .expect("at least one entry")
 }
@@ -200,7 +217,7 @@ fn a_target_that_matches_a_subject_in_several_ways_matches_it_once_per_way() {
         term: term(&definition, source),
         constraints: Vec::new(),
     };
-    let entry = |key: i64, value: i64| format!(r"cItem{{}}({}, {})", int(key), int(value));
+    let entry = |key: i64, value: i64| item(&int(key), &int(value));
     let three = format!(
         r"cConcat{{}}({}, cConcat{{}}({}, {}))",
         entry(1, 10),
@@ -233,8 +250,8 @@ fn a_target_that_matches_a_subject_in_several_ways_matches_it_once_per_way() {
     assert_eq!(ways, expected);
 
     let valued = format!(
-        r"cConcat{{}}(cItem{{}}(VarK:SortInt{{}}, {}), VarM:SortC{{}})",
-        int(20)
+        r"cConcat{{}}({}, VarM:SortC{{}})",
+        item("VarK:SortInt{}", &int(20))
     );
     let found = matches(&valued, &subject(&three)).expect("every way is decided");
     assert_eq!(found.len(), 1, "{found:?}");
@@ -243,8 +260,8 @@ fn a_target_that_matches_a_subject_in_several_ways_matches_it_once_per_way() {
         term(&definition, &int(2))
     );
 
-    let closed = r"cItem{}(VarK:SortInt{}, VarV:SortInt{})";
-    assert_eq!(matches(closed, &subject(&three)), Ok(Vec::new()));
+    let closed = item("VarK:SortInt{}", "VarV:SortInt{}");
+    assert_eq!(matches(&closed, &subject(&three)), Ok(Vec::new()));
 
     let framed = subject(&format!(r"cConcat{{}}({}, VarN:SortC{{}})", entry(1, 10)));
     assert!(
@@ -445,11 +462,7 @@ fn a_requires_only_variable_stays_undecided() {
 #[test]
 fn an_undecided_way_beside_a_matched_way_is_a_hit() {
     let definition = load(1);
-    let framed = format!(
-        r"cConcat{{}}(cItem{{}}({}, {}), VarN:SortC{{}})",
-        int(1),
-        int(10)
-    );
+    let framed = format!(r"cConcat{{}}({}, VarN:SortC{{}})", item(&int(1), &int(10)));
     let found = existential(&definition, ENTRY, Vec::new(), &framed);
     assert!(hit(&found), "{found:?}");
     assert!(

@@ -1618,8 +1618,9 @@ fn ceil_equation(
             // A withheld ceil claim (`definedness::ceil_claim_gate`: a claim at an unhooked head,
             // or at a hooked head no row decides) is no sentence of the theory: it decides
             // nothing. It is set aside before anything of it is read, so a literal it holds takes
-            // no reading (kk:t217-simp-ens).
-            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+            // no reading (kk:t217-simp-ens). A validated claim decides as an axiom does, where
+            // the scope takes what its induction rests on (`CeilClaimGate::withheld_in_scope`).
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld_in_scope() {
                 continue;
             }
             // A ceil equation holding an out-of-range machine-integer literal is used with the
@@ -2560,6 +2561,8 @@ mod tests {
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
                 hooked-symbol choice{}(SortMap{}) : SortKItem{} [function{}(), hook{}("MAP.choice")]
+                hooked-symbol sizeMap{}(SortMap{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("MAP.size")]
             endmodule []"#,
         )
         .expect("the definition parses");
@@ -2672,11 +2675,16 @@ mod tests {
         );
     }
 
-    /// `choice(1 |-> 10 2 |-> 20)` in `definition`.
+    /// `choice(1 |-> 10 2 |-> 20)` in [`library_choice_definition`]: the library's Map, whose
+    /// concatenation K's text states (kk:t36-map-concat), so the two-binding map is defined
+    /// reading nothing and the evaluator's result is kept. These tests are about the scope that
+    /// keeps hook results; at [`definition`]'s `SortMap`, keys at `SortInt`, the map's value
+    /// rests on `hook-carries` (kk:t207-hook-result-sort (7)), which work outside a run takes
+    /// no reading of.
     fn choice(definition: &BackendDefinition) -> Term {
         term(
             definition,
-            r#"choice{}(mapConcat{}(mapItem{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("10")), mapItem{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("20"))))"#,
+            r#"choice{}(mapConcat{}(mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("10"))), mapItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("20")))))"#,
         )
     }
 
@@ -2703,8 +2711,8 @@ mod tests {
         // scope's results are its definition's only: the same nodes under another definition
         // are neither read nor kept, a nested scope of another definition reads none of the
         // enclosing results and keeps none for them, and they come back when it closes.
-        let first = definition();
-        let second = definition();
+        let first = library_choice_definition();
+        let second = library_choice_definition();
         let application = choice(&first);
         let _outer = HookValueScope::enter(&first);
         let (count, value) = evaluations(&first, &application);
@@ -2842,7 +2850,7 @@ mod tests {
     #[test]
     fn a_stopped_evaluation_is_not_kept() {
         // A read that stops records nothing: the next reads are a first and a second read.
-        let definition = definition();
+        let definition = library_choice_definition();
         let application = choice(&definition);
         let _scope = HookValueScope::enter(&definition);
         let token = CancellationToken::new();
@@ -2860,7 +2868,7 @@ mod tests {
     fn a_scope_keeps_its_last_applications_only() {
         // Past the capacity the oldest application is forgotten, which bounds the results a
         // scope holds alive.
-        let definition = definition();
+        let definition = library_choice_definition();
         let _scope = HookValueScope::enter(&definition);
         let applications: Vec<Term> = (0..=HOOK_VALUES_CAPACITY)
             .map(|_| choice(&definition).unshared_copy())
@@ -2900,7 +2908,7 @@ mod tests {
     fn another_hook_on_the_same_argument_nodes_takes_its_own_value() {
         // `choice(M)` is kept; `size(M)` on the very same map node is another application and
         // is evaluated: its value is the map's size, not the kept choice.
-        let definition = definition();
+        let definition = library_choice_definition();
         let chosen = choice(&definition);
         let (_, _, map) = parts(&chosen);
         let (size, _, _) = parts(&term(&definition, r#"sizeMap{}(mapUnit{}())"#));
