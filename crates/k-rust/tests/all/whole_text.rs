@@ -24,8 +24,8 @@ use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collec
 use k_rust::kore::unit_law;
 use k_rust::whole_text::{
     ConventionLaw, ExistenceDecision, LawSpelling, UndecidedForm, UndecidedSentence,
-    existence_census, existence_decision, hook_silence, read_sentences, reading_id,
-    undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
+    ValueCountReadings, existence_census, existence_decision, hook_silence, read_sentences,
+    reading_id, undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
 };
 
 const BUDGET: Budget = Budget {
@@ -1008,12 +1008,46 @@ fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_i
 }
 
 /// The contrast: c3570, the text c3573 is built from (c3573 drops its two no-junk sentences and
-/// adds the sort D), whose no-junk sentences leave no symbol written apart from their generators;
-/// its finals stand. It differs from c3573 in more than the cause, so it shows only that the
-/// detector is silent on a no-junk text of that family.
+/// adds the sort D), whose no-junk sentences leave no symbol written apart from their generators:
+/// the `nojunk-apart` detector is silent on it. It differs from c3573 in more than the cause, so
+/// it shows only that the detector is silent on a no-junk text of that family.
+///
+/// Moved: finals to a `nojunk-bound` refusal (cause: NJONE-3, KCore/a8: a rewrite axiom counts;
+/// precision). YCell's no-junk sentence confines YCell (y over Cmd = {go, done}) and so YL, the
+/// List over YCell, beside w at YL, which the rewrite ys(w) => q applies. The bound rests on
+/// t400's one-value, so the default refuses and the strict run stops open.
 #[test]
-fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
-    finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
+fn a_no_junk_sentence_listing_every_symbol_is_not_apart_and_its_bound_withholds() {
+    let name = "c3570-condnfnarrow-cell-nojunk-apart-splits";
+    let inputs = control(name);
+    let found = found(&inputs.0, &inputs.2);
+    assert!(
+        found
+            .iter()
+            .all(|found| found.form != UndecidedForm::NoJunkApart),
+        "{name}: {found:?}"
+    );
+    let bounds = no_junk_bounds(&inputs);
+    assert!(
+        !bounds.is_empty()
+            && bounds
+                .iter()
+                .all(|(readings, sentence)| readings.one_value && sentence.contains("beside Lblw ")),
+        "{name}: {bounds:?}"
+    );
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name}: {cause}");
+            assert!(cause.contains("nojunk-bound"), "{name}: {cause}");
+        }
+        other => panic!("{name} in Default: {other:?}"),
+    }
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+        }
+        other => panic!("{name} in Strict: {other:?}"),
+    }
 }
 
 /// c4883 (NJWRONG): initOne, declared `function{}()` in kompile's initializer shape, is written
@@ -1241,15 +1275,22 @@ fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
 /// sibling of their number, so the text refuses there (`equation-argument-equated`, OVLAP-2:
 /// function roots and law-named symbols in an argument refuse for now; before it, d stood);
 /// c4580's world hook at List is applied by no sentence, so nothing is found and d stands.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): with the no-junk sentence the equated
+/// argument is found too. Resting on no reading, it is the refusal both modes report; the bound
+/// is still found, resting on t400's one-value alone. Before, the default refused with the
+/// no-junk count's ticket and the strict run stopped open at t400's point
+/// (`a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on` pins that at a shape
+/// with no equated argument).
 #[test]
 fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes() {
-    let recorded: BTreeSet<String> = [
-        ("constructor-term-value-count", "one-value"),
-        ("functional-attribute-meaning", "functional-axiom"),
-    ]
-    .into_iter()
-    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
-    .collect();
+    // a declares no functional{}(), so t400's one-value alone states its at-most part (KCore
+    // Q-N2): t397's functional-axiom is not rested on.
+    let one_value = ValueCountReadings {
+        one_value: true,
+        ..ValueCountReadings::default()
+    };
     for name in [
         "c4503-listhole-nojunk-list-commute-nomodel",
         "c4581-njcount-world-list-commute-nomodel",
@@ -1264,36 +1305,37 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
             .iter()
             .find(|found| found.form.refuses());
         assert!(
-            first.is_some_and(|found| found.form == UndecidedForm::NoJunkCollectionCount
+            first.is_some_and(|found| matches!(found.form, UndecidedForm::NoJunkBound(_))
                 && found.sentence.contains("hooked LIST.List")),
             "{name}: {sentences:?}"
         );
-        let default = record(&inputs, ReadingModeArg::Default);
-        match &default.answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{name} in Default: {cause}");
-                assert!(
-                    cause.contains("nojunk-collection-count"),
-                    "{name} in Default: {cause}"
-                );
-            }
-            other => panic!("{name} in Default: {other:?}"),
-        }
-        assert_eq!(
-            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
-            recorded,
-            "{name} in Default"
+        let bounds = no_junk_bounds(&inputs);
+        assert!(
+            !bounds.is_empty() && bounds.iter().all(|(readings, _)| *readings == one_value),
+            "{name}: {bounds:?}"
         );
-        match record(&inputs, ReadingModeArg::Strict).answer {
-            DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
-                assert!(
-                    cause.contains("functional-attribute-meaning")
-                        && cause.contains("constructor-term-value-count"),
-                    "{name} in Strict: {cause}"
-                );
+        assert!(
+            sentences
+                .undecided
+                .iter()
+                .any(|found| found.form == UndecidedForm::EquationArgumentEquated),
+            "{name}: {sentences:?}"
+        );
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(
+                        ticket,
+                        tickets::EQ_ARG_EQUATED,
+                        "{name} in {mode:?}: {cause}"
+                    );
+                    assert!(
+                        cause.contains("(equation-argument-equated)"),
+                        "{name} in {mode:?}: {cause}"
+                    );
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
             }
-            other => panic!("{name} in Strict: {other:?}"),
         }
         let without_no_junk = edited(name, |definition| {
             remove_axioms(definition, 1, |pattern| {
@@ -1319,15 +1361,1060 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
     }
     let name = "c4580-njcount-world-list-unapplied-consistent";
     let inputs = control(name);
-    assert!(
-        found_of_form(&inputs, UndecidedForm::NoJunkCollectionCount).is_empty(),
-        "{name}"
-    );
+    assert!(no_junk_bounds(&inputs).is_empty(), "{name}");
     let answer = record(&inputs, ReadingModeArg::Default).answer;
     assert!(
         matches!(answer, DirectAnswer::Finals(_)),
         "{name}: {answer:?}"
     );
+}
+
+/// NJONE-3 (A), (B): a sort whose element count a hook decides (hooked `BOOL.Bool`, two elements
+/// by kk:t405-hook-attribute (D)) is never the sort a `nojunk-bound` sentence fires at, even with
+/// a no-junk sentence of its own written and a symbol not a generator applied there: nothing about
+/// its count rests on a reading. The same text with the sort declared plain is found.
+#[test]
+fn a_no_junk_sentence_at_a_sort_hooked_bool_is_not_a_bound() {
+    let text = |declaration: &str| {
+        format!(
+            r#"[]
+module NJONE-THREE-BOOL
+  {declaration}
+  sort SortS{{}} []
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbltt{{}}() : SortBool{{}} [functional{{}}()]
+  symbol Lblff{{}}() : SortBool{{}} [functional{{}}()]
+  symbol Lblh{{}}() : SortBool{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortBool{{}}, \equals{{SortBool{{}}, R}} (Val:SortBool{{}}, Lblh{{}}())) []
+  axiom{{}} \or{{SortBool{{}}}} (Lbltt{{}}(), Lblff{{}}(), \bottom{{SortBool{{}}}}()) [constructor{{}}()]
+  symbol Lblf{{}}() : SortBool{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortBool{{}}, R}} (Lblf{{}}(), \and{{SortBool{{}}}} (Lblh{{}}(), \top{{SortBool{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+        )
+    };
+    let module = "NJONE-THREE-BOOL";
+    let hooked = (
+        text(r#"hooked-sort SortBool{} [hook{}("BOOL.Bool")]"#),
+        "Lblgo{}()".to_owned(),
+        module.to_owned(),
+    );
+    assert!(
+        no_junk_bounds(&hooked).is_empty(),
+        "{:?}",
+        no_junk_bounds(&hooked)
+    );
+    let plain = (
+        text("sort SortBool{} []"),
+        "Lblgo{}()".to_owned(),
+        module.to_owned(),
+    );
+    let bounds = no_junk_bounds(&plain);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+}
+
+/// NJONE-3 (3): two generators a and b of D's no-junk sentence forced equal by a written
+/// equality, beside f(a()) = 1 and f(b()) = 2 and the run go => box(f(a())). f at the one element
+/// a() and b() denote is 1 and 2, which the domain tells apart: no model (kk:t836's clause (a), two
+/// equations applying at one argument with values the text makes apart). krust decides no model
+/// or refuses; a final (box(1) or box(2)) would be a wrong value. Pinned with a and b both
+/// constructors and the equality written as a plain axiom or in kompile's equation shape: the
+/// load refuses each. (With a declared `function{}()` and the equation `a() = b()` the default
+/// answers box(2), a wrong value outside the no-junk bound, reported by NJONE-3, not pinned here.)
+#[test]
+fn generators_forced_equal_by_a_written_equality_never_answer_a_value() {
+    let module = "NJONE-THREE-EQUAL";
+    let inputs = |a_attributes: &str, equality: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [{a_attributes}]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblbox{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblf{{}}(SortD{{}}) : SortInt{{}} [function{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("1"), \top{{SortInt{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("2"), \top{{SortInt{{}}}} ()))) []
+{equality}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblbox{{}}(Lblf{{}}(Lbla{{}}()))) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let constructor = "constructor{}(), functional{}()";
+    let equation = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []";
+    for (name, a_attributes, equality) in [
+        (
+            "plain",
+            constructor,
+            r"  axiom{R} \equals{SortD{}, R} (Lbla{}(), Lblb{}()) []",
+        ),
+        ("equation shape at a constructor", constructor, equation),
+    ] {
+        let (definition, start, module) = inputs(a_attributes, equality);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match direct_record(&definition, &module, &start, BUDGET, mode) {
+                Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported { ticket, cause },
+                    ..
+                }) => assert!(
+                    ticket == "KK-KRUST-L3-AXIOM" && cause.starts_with("the load refuses the text"),
+                    "{name} in {mode:?}: {ticket} {cause}"
+                ),
+                Ok(record) => panic!("{name} in {mode:?}: {:?}", record.answer),
+                Err(failure) => panic!("{name} in {mode:?}: {failure:?}"),
+            }
+        }
+    }
+    // The contrast: without the equality the run answers box(1).
+    let (definition, start, module) = inputs(constructor, "");
+    let answer = direct_record(
+        &definition,
+        &module,
+        &start,
+        BUDGET,
+        ReadingModeArg::Default,
+    )
+    .unwrap()
+    .answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
+/// NJONE-4 (C), probe P2 of NJONE-3: D's no-junk sentence lists a, b and c, a a function
+/// generator (`function{}()`, its equation a() = b()), beside q : D -> D with q(a()) = b() and
+/// q(b()) = c(). A function generator is never free, so q's equation at a() applies q: the bound
+/// refuses in both modes, wherever the run goes (go => d). q's values at a() and b() are b's and
+/// c's elements, which the written no-confusion holds apart, and a() is b()'s element: under the
+/// bound the count bears on them.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): q's argument pattern at a(), a function,
+/// beside q's equation of the same number at b() is an equated argument no check decides. Both
+/// sentences are found; the equated argument rests on no reading, so both modes report it.
+#[test]
+fn a_no_junk_bound_counts_an_equation_at_a_function_generator() {
+    let definition = r#"[]
+module P2
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lbld{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblr{}(SortD{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblq{}(SortD{}) : SortD{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortD{}, R} (Lblq{}(X0:SortD{}), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortD{}, R} (Lblq{}(X0:SortD{}), \and{SortD{}} (Lblc{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lbld{}()) []
+endmodule []
+"#;
+    let bounds = no_junk_bounds(&(definition.to_owned(), String::new(), "P2".to_owned()));
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblq ")),
+        "{bounds:?}"
+    );
+    let found = found(definition, "P2");
+    assert!(
+        found
+            .iter()
+            .any(|found| found.form == UndecidedForm::EquationArgumentEquated
+                && found.sentence.contains("applies Lbla")),
+        "{found:?}"
+    );
+    for start in ["Lblgo{}()", "Lblr{}(Lblq{}(Lbla{}()))"] {
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match direct_record(definition, "P2", start, BUDGET, mode) {
+                Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported { ticket, cause },
+                    ..
+                }) => assert!(
+                    ticket == tickets::EQ_ARG_EQUATED
+                        && cause.contains("(equation-argument-equated)"),
+                    "{start} in {mode:?}: {ticket} {cause}"
+                ),
+                Ok(record) => panic!("{start} in {mode:?}: {:?}", record.answer),
+                Err(failure) => panic!("{start} in {mode:?}: {failure:?}"),
+            }
+        }
+    }
+}
+
+/// NJONE-4 (C), NJONE-6 (B): a text in kompile's shape of an enum sort Color, its no-junk sentence
+/// listing the constructors red and green, with a projection-like function get : Box -> Color
+/// defined by get(box(C)) = C (box a constructor, Box's no-junk sentence listing it), and
+/// f : Color -> Int with f(red()) = 1 and f(green()) = 2. get's one equation is at a free
+/// generator's term, covers Box (every element is a box(c)) and gives a bound variable: get's
+/// value is determined at every argument, so no application of it counts, the rewrite's
+/// included (B), and go => out(f(red())) answers out(1), as does go => out(f(get(box(red())))).
+/// A function wrap with wrap(C) = box(C) leaves box free (NJONE-5 (2): a function's term equated
+/// with box's gives wrap's value): the same answer.
+///
+/// Contrast, found and refused: an argument a requires constrains (pick is not determined).
+#[test]
+fn an_enum_with_a_function_defined_at_free_generators_answers_its_value() {
+    let module = "NJONE-FOUR-ENUM";
+    let inputs = |extra: &str, rewrite: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortColor{{}} []
+  sort SortBox{{}} []
+  sort SortP{{}} []
+  symbol Lblred{{}}() : SortColor{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblgreen{{}}() : SortColor{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblbox{{}}(SortColor{{}}) : SortBox{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblget{{}}(SortBox{{}}) : SortColor{{}} [function{{}}()]
+  symbol Lblf{{}}(SortColor{{}}) : SortInt{{}} [function{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblout{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblwrap{{}}(SortColor{{}}) : SortBox{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblred{{}}())) [functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblgreen{{}}())) [functional{{}}()]
+  axiom{{}} \or{{SortColor{{}}}} (Lblred{{}}(), Lblgreen{{}}(), \bottom{{SortColor{{}}}}()) [constructor{{}}()]
+  axiom{{}} \or{{SortBox{{}}}} (\exists{{SortBox{{}}}} (C:SortColor{{}}, Lblbox{{}}(C:SortColor{{}})), \bottom{{SortBox{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortBox{{}}, R}} (X0:SortBox{{}}, Lblbox{{}}(C:SortColor{{}})), \top{{R}} ())), \equals{{SortColor{{}}, R}} (Lblget{{}}(X0:SortBox{{}}), \and{{SortColor{{}}}} (C:SortColor{{}}, \top{{SortColor{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortColor{{}}, R}} (X0:SortColor{{}}, Lblred{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortColor{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("1"), \top{{SortInt{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortColor{{}}, R}} (X0:SortColor{{}}, Lblgreen{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblf{{}}(X0:SortColor{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("2"), \top{{SortInt{{}}}} ()))) []
+{extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), {rewrite}) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let plain = "Lblout{}(Lblf{}(Lblred{}()))";
+    let wrap = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortColor{}, R} (X0:SortColor{}, C:SortColor{}), \top{R} ())), \equals{SortBox{}, R} (Lblwrap{}(X0:SortColor{}), \and{SortBox{}} (Lblbox{}(C:SortColor{}), \top{SortBox{}} ()))) []";
+    for (name, defined) in [
+        ("defined", inputs("", plain)),
+        ("box beside wrap", inputs(wrap, plain)),
+        (
+            "get applied by the rewrite",
+            inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
+        ),
+    ] {
+        assert!(
+            no_junk_bounds(&defined).is_empty(),
+            "{name}: {:?}",
+            no_junk_bounds(&defined)
+        );
+        match record(&defined, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                let printed = format!("{finals:?}");
+                assert!(
+                    printed.contains("Lblout") && printed.contains("\"1\""),
+                    "{name}: {printed}"
+                );
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+    // A requires conjunct constraining the argument variable (X0 = box(red())), not a membership:
+    // the argument is not read as a bare variable, and the equation counts.
+    let constrained = r"  symbol Lblpick{}(SortBox{}) : SortColor{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\equals{SortBox{}, R} (X0:SortBox{}, Lblbox{}(Lblred{}())), \top{R} ())), \equals{SortColor{}, R} (Lblpick{}(X0:SortBox{}), \and{SortColor{}} (Lblgreen{}(), \top{SortColor{}} ()))) []";
+    let contrast = inputs(constrained, plain);
+    let bounds = no_junk_bounds(&contrast);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblpick ")),
+        "{bounds:?}"
+    );
+    match record(&contrast, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// NJONE-6 (B, KCore 2026-12-05): an enum End = le | be in kompile's shape, with kompile's
+/// projection project : K -> End (its left inverse project(kseq(inj(V), dotk())) = V and its
+/// exact-domain \ceil sentence), a covered function flip (flip(le()) = be(), flip(be()) = le()),
+/// and go => out(code(flip(project(kseq(inj(le()), dotk()))))), code : End -> Int. Every
+/// application of a symbol that is no generator at End is determined by exempt sentences: nothing
+/// is found, and the run answers out(2).
+///
+/// Contrasts, each found and refused (the no-junk count's ticket):
+/// - q with q(le()) = be() only, applied by the rewrite: not covered;
+/// - project given a third sentence, project(dotk()) = le(): no longer the projection's two;
+/// - three constants c1, c2, c3 at End, no generators, pairwise apart by written sentences: the
+///   pigeonhole, which no equation determines.
+#[test]
+fn a_no_junk_bound_sets_apart_the_symbols_exempt_sentences_determine() {
+    let module = "NJONE-SIX-DETERMINED";
+    let inputs = |extra: &str, rewrite: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortEnd{{}} []
+  sort SortK{{}} []
+  sort SortKItem{{}} []
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol kseq{{}}(SortKItem{{}}, SortK{{}}) : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol dotk{{}}() : SortK{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblle{{}}() : SortEnd{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblbe{{}}() : SortEnd{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblproject{{}}(SortK{{}}) : SortEnd{{}} [function{{}}()]
+  symbol Lblflip{{}}(SortEnd{{}}) : SortEnd{{}} [function{{}}(), functional{{}}()]
+  symbol Lblcode{{}}(SortEnd{{}}) : SortInt{{}} [function{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblout{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortKItem{{}}, \equals{{SortKItem{{}}, R}} (Val:SortKItem{{}}, inj{{SortEnd{{}}, SortKItem{{}}}} (From:SortEnd{{}}))) [subsort{{SortEnd{{}}, SortKItem{{}}}}()]
+  axiom{{}} \or{{SortEnd{{}}}} (Lblle{{}}(), Lblbe{{}}(), \bottom{{SortEnd{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortK{{}}, R}} (X0:SortK{{}}, kseq{{}}(inj{{SortEnd{{}}, SortKItem{{}}}}(VarK:SortEnd{{}}), dotk{{}}())), \top{{R}} ())), \equals{{SortEnd{{}}, R}} (Lblproject{{}}(X0:SortK{{}}), \and{{SortEnd{{}}}} (VarK:SortEnd{{}}, \top{{SortEnd{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\top{{R}} (), \equals{{R, R}} (\ceil{{SortEnd{{}}, R}} (Lblproject{{}}(SelectorInput:SortK{{}})), \exists{{R}} (VarK:SortEnd{{}}, \equals{{SortK{{}}, R}} (SelectorInput:SortK{{}}, kseq{{}}(inj{{SortEnd{{}}, SortKItem{{}}}}(VarK:SortEnd{{}}), dotk{{}}()))))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblle{{}}()), \top{{R}} ())), \equals{{SortEnd{{}}, R}} (Lblflip{{}}(X0:SortEnd{{}}), \and{{SortEnd{{}}}} (Lblbe{{}}(), \top{{SortEnd{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblbe{{}}()), \top{{R}} ())), \equals{{SortEnd{{}}, R}} (Lblflip{{}}(X0:SortEnd{{}}), \and{{SortEnd{{}}}} (Lblle{{}}(), \top{{SortEnd{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblle{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblcode{{}}(X0:SortEnd{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("1"), \top{{SortInt{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortEnd{{}}, R}} (X0:SortEnd{{}}, Lblbe{{}}()), \top{{R}} ())), \equals{{SortInt{{}}, R}} (Lblcode{{}}(X0:SortEnd{{}}), \and{{SortInt{{}}}} (\dv{{SortInt{{}}}}("2"), \top{{SortInt{{}}}} ()))) []
+{extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), {rewrite}) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let plain = "Lblout{}(Lblcode{}(Lblflip{}(Lblproject{}(kseq{}(inj{SortEnd{}, SortKItem{}}(Lblle{}()), dotk{}())))))";
+    let determined = inputs("", plain);
+    assert!(
+        no_junk_bounds(&determined).is_empty(),
+        "{:?}",
+        no_junk_bounds(&determined)
+    );
+    match record(&determined, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => {
+            let printed = format!("{finals:?}");
+            assert!(
+                printed.contains("Lblout") && printed.contains("\"2\""),
+                "{printed}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    let uncovered = r"  symbol Lblq{}(SortEnd{}) : SortEnd{} [function{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortEnd{}, R} (X0:SortEnd{}, Lblle{}()), \top{R} ())), \equals{SortEnd{}, R} (Lblq{}(X0:SortEnd{}), \and{SortEnd{}} (Lblbe{}(), \top{SortEnd{}} ()))) []";
+    let third = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortK{}, R} (X0:SortK{}, dotk{}()), \top{R} ())), \equals{SortEnd{}, R} (Lblproject{}(X0:SortK{}), \and{SortEnd{}} (Lblle{}(), \top{SortEnd{}} ()))) []";
+    let pigeonhole = r"  symbol Lblc1{}() : SortEnd{} [function{}(), functional{}()]
+  symbol Lblc2{}() : SortEnd{} [function{}(), functional{}()]
+  symbol Lblc3{}() : SortEnd{} [function{}(), functional{}()]
+  axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc1{}(), Lblc2{}())) []
+  axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc1{}(), Lblc3{}())) []
+  axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc2{}(), Lblc3{}())) []";
+    for (name, symbol, contrast) in [
+        (
+            "q not covered",
+            "Lblq",
+            inputs(uncovered, "Lblout{}(Lblcode{}(Lblq{}(Lblle{}())))"),
+        ),
+        (
+            "a third sentence of project",
+            "Lblproject",
+            inputs(third, plain),
+        ),
+        ("the pigeonhole", "Lblc1", inputs(pigeonhole, plain)),
+    ] {
+        let bounds = no_junk_bounds(&contrast);
+        assert!(
+            bounds
+                .iter()
+                .any(|(_, sentence)| sentence.contains(&format!("beside {symbol} "))),
+            "{name}: {bounds:?}"
+        );
+        match record(&contrast, ReadingModeArg::Default).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name}: {cause}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// NJONE-4 (C), narrowed by NJONE-5 (2): a generator is tied only where a sentence equates a term
+/// it heads with another generator's term or a variable. D's no-junk sentence lists the
+/// constructors a, b and c, beside q : D -> D with q(a()) = V, q(b()) = V and q(c()) = c().
+/// - V = c(): every generator is free, q's equations are at free generators' terms, and nothing
+///   is found.
+/// - V = b(): b heads the right side of q's equations, a term of q, no generator, equated with
+///   b's: that gives q's value and makes no two generator terms one, so b stays free (it tied b
+///   under NJONE-4) and nothing is found.
+/// - V = c() beside a function generator e (a second no-junk sentence of D lists a, b, c, e) with
+///   e() = b(): another generator's term equated with b's ties b, so q's equation at b() applies
+///   q, and q is found.
+#[test]
+fn a_no_junk_bound_counts_an_equation_at_a_tied_constructor() {
+    let module = "NJONE-FOUR-TIED";
+    let inputs = |value_at_b: &str, extra: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblb{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblc{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblq{{}}(SortD{{}}) : SortD{{}} [function{{}}(), functional{{}}()]
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), Lblb{{}}(), Lblc{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortD{{}}}} ({value_at_b}, \top{{SortD{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblb{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortD{{}}}} ({value_at_b}, \top{{SortD{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblc{{}}()), \top{{R}} ())), \equals{{SortD{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortD{{}}}} (Lblc{{}}(), \top{{SortD{{}}}} ()))) []
+{extra}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    for (name, untied) in [
+        ("free", inputs("Lblc{}()", "")),
+        ("a function's value", inputs("Lblb{}()", "")),
+    ] {
+        assert!(
+            no_junk_bounds(&untied).is_empty(),
+            "{name}: {:?}",
+            no_junk_bounds(&untied)
+        );
+    }
+    let tied = inputs(
+        "Lblc{}()",
+        r"  symbol Lble{}() : SortD{} [function{}(), functional{}()]
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), Lble{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lble{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []",
+    );
+    let bounds = no_junk_bounds(&tied);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblq ")),
+        "{bounds:?}"
+    );
+}
+
+/// NJONE-3, KCore/a8 (soundness): a rewrite's right side applying a symbol not a generator at a
+/// confined sort counts. D's no-junk sentence lists the functional constructor a alone, h at D is
+/// no generator, f : D -> P is partial with f(a()) = \bottom, and go => f(h()). Under the bound
+/// h() is a's element, f(h()) is empty and the step's target is nothing; without it h() may be
+/// another element and the run ends at f(h()). The bound rests on t400's one-value (a is selected)
+/// and t397's functional-axiom (a declares functional{}()): the default refuses, recording both,
+/// and the strict run stops open at both points. Without D's no-junk sentence the finals stand.
+#[test]
+fn a_rewrite_applying_a_symbol_at_a_confined_sort_withholds() {
+    let module = "NJONE-THREE-REWRITE";
+    let definition = |no_junk: &str| {
+        format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+{no_junk}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblh{{}}())) []
+endmodule []
+"#
+        )
+    };
+    let inputs = |no_junk: &str| {
+        (
+            definition(no_junk),
+            "Lblgo{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let bounded =
+        inputs(r"  axiom{} \or{SortD{}} (Lbla{}(), \bottom{SortD{}}()) [constructor{}()]");
+    let both = ValueCountReadings::BOTH;
+    let bounds = no_junk_bounds(&bounded);
+    assert!(
+        bounds
+            .iter()
+            .any(|(readings, sentence)| *readings == both && sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+    let default = record(&bounded, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{cause}");
+            assert!(cause.contains("nojunk-bound"), "{cause}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    assert_eq!(
+        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+        recorded
+    );
+    match record(&bounded, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-term-value-count and \
+                     functional-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+    let free = inputs("");
+    assert!(no_junk_bounds(&free).is_empty());
+    let answer = record(&free, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+}
+
+/// The per-mode refusal of a no-junk bound by what it rests on, at a text with no equation (so
+/// no equated argument outranks it; lane NJONE-6-LAND): D's no-junk sentence lists a, beside h
+/// at D, no generator, which the rewrite go => r(h()) applies.
+/// - a a constructor declaring no `functional{}()`: its at-most part is t400's `one-value` alone
+///   (KCore Q-N2). The default refuses with the no-junk count's ticket recording one-value; the
+///   strict run stops open at t400's point alone.
+/// - a declared `function{}()` with its one-value sentence written: no reader selects it, the
+///   bound holds under every reading, and both modes refuse alike, recording nothing.
+#[test]
+fn a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on() {
+    let module = "NJONE-SIX-LAND";
+    let inputs = |a_attributes: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [{a_attributes}]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let one_value = ValueCountReadings {
+        one_value: true,
+        ..ValueCountReadings::default()
+    };
+    for (a_attributes, readings) in [
+        ("constructor{}()", one_value),
+        ("function{}()", ValueCountReadings::default()),
+    ] {
+        let inputs = inputs(a_attributes);
+        let bounds = no_junk_bounds(&inputs);
+        assert!(
+            !bounds.is_empty()
+                && bounds.iter().all(|(found, sentence)| {
+                    *found == readings && sentence.contains("beside Lblh ")
+                }),
+            "{a_attributes}: {bounds:?}"
+        );
+        assert!(
+            found(&inputs.0, &inputs.2)
+                .iter()
+                .all(|found| !found.form.refuses()
+                    || matches!(found.form, UndecidedForm::NoJunkBound(_))),
+            "{a_attributes}"
+        );
+        let default = record(&inputs, ReadingModeArg::Default);
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{a_attributes}: {cause}");
+                assert!(cause.contains("nojunk-bound"), "{a_attributes}: {cause}");
+            }
+            other => panic!("{a_attributes} in Default: {other:?}"),
+        }
+        let recorded: BTreeSet<String> = readings
+            .one_value
+            .then(|| {
+                k_rust::direct_answer::reading_id("constructor-term-value-count", "one-value")
+                    .unwrap()
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(
+            default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+            recorded,
+            "{a_attributes} in Default"
+        );
+        let strict = record(&inputs, ReadingModeArg::Strict);
+        match &strict.answer {
+            DirectAnswer::Unsupported { ticket, cause } if readings.is_empty() => {
+                assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{a_attributes}: {cause}");
+                assert!(strict.readings.is_empty(), "{a_attributes}: {strict:?}");
+            }
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{a_attributes}: {cause}");
+                assert!(
+                    cause.starts_with(
+                        "a strict run stops at the open point(s) constructor-term-value-count: "
+                    ),
+                    "{a_attributes} in Strict: {cause}"
+                );
+            }
+            other => panic!("{a_attributes} in Strict: {other:?}"),
+        }
+    }
+}
+
+/// NJONE-5 probe 7 (KCore, 2026-12-05): an infinite no-junk sort D = z() | s(D), z and s free
+/// constructors, beside f : D -> P empty at both (f(z()) = \bottom, f(s(X)) = \bottom), h at D a
+/// one-value symbol that is no generator, go one value, and go => f(h()). Every element of D is
+/// z's or some s(d)'s, so f(h()) is empty, the step's target is nothing, and go, which has one
+/// element, steps to none: no model, and only through the no-junk sentence. A final is a wrong
+/// value. Pinned as KCore's ruling states the end; the fix belongs to another lane.
+fn infinite_no_junk_probe() -> (String, String, String) {
+    let module = "NJONE-FIVE-INFINITE";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lblz{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lbls{{}}(SortD{{}}) : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lblz{{}}(), \exists{{SortD{{}}}} (X:SortD{{}}, Lbls{{}}(X:SortD{{}})), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblz{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbls{{}}(X:SortD{{}})), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// NJONE-5 probe 7: at d5da461e65 merged with main 6f02ce6066 the default run answers the final
+/// f(h()) /\ not(go) recording t03's applied-blocks and t400's one-value, a wrong value; the strict
+/// run stops open at t03's rule-blocks-with-undefined-result. The default must not answer a final.
+#[test]
+#[ignore = "wrong value: the default answers the final f(h()) where the no-junk sentence of an \
+            infinite sort leaves no model (NJONE-5 probe 7, KCore 2026-12-05; fix in another lane)"]
+fn an_infinite_no_junk_sort_beside_a_rewrite_to_an_empty_application_answers_no_final() {
+    let inputs = infinite_no_junk_probe();
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let answer = record(&inputs, mode).answer;
+        assert!(
+            !matches!(answer, DirectAnswer::Finals(_)),
+            "{mode:?}: {answer:?}"
+        );
+    }
+}
+
+/// NJONE-5 (1): a simplification is a claim, no sentence of the theory (kk:t217-simp-ens), so it
+/// equates nothing and applies nothing toward a no-junk bound. D's no-junk sentence lists the
+/// constructor a; h at D is no generator, applied only by q(h()) = go() (q a function). Marked
+/// `simplification{}()` nothing is found and go => d answers; unmarked, the equation applies h at
+/// an argument that is no free generators' term, and h is found.
+#[test]
+fn a_simplification_applies_nothing_toward_a_no_junk_bound() {
+    let module = "NJONE-FIVE-SIMPLIFICATION";
+    let inputs = |attributes: &str| {
+        let definition = format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortP{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblq{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lblh{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblq{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (Lblgo{{}}(), \top{{SortP{{}}}} ()))) [{attributes}]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+        );
+        (definition, "Lblgo{}()".to_owned(), module.to_owned())
+    };
+    let claim = inputs("simplification{}()");
+    assert!(
+        no_junk_bounds(&claim).is_empty(),
+        "{:?}",
+        no_junk_bounds(&claim)
+    );
+    let answer = record(&claim, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    let sentence = inputs("");
+    let bounds = no_junk_bounds(&sentence);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+}
+
+/// NJONE-4 (KCore, t493): where the bounding generator declares `injective{}()` within
+/// kk:t493-injective-attribute-alone's scope ((9): no `function{}()`), that entry's
+/// `unique-output` states its one value too, so a strict run's open set names
+/// `injective-attribute-meaning` after t400's and t397's points. The default reading
+/// (`injectivity-unless-equated`) states no value count: the default record is unchanged, t400's
+/// one-value and t397's functional-axiom alone. D's no-junk sentence lists the constructor a,
+/// beside h at D, no generator, which the rewrite go => r(h()) applies.
+#[test]
+fn a_no_junk_bound_at_an_injective_generator_opens_t493_in_strict_only() {
+    let module = "NJONE-FOUR-INJECTIVE";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    let inputs = (definition, "Lblgo{}()".to_owned(), module.to_owned());
+    let all = ValueCountReadings {
+        unique_output: true,
+        ..ValueCountReadings::BOTH
+    };
+    let bounds = no_junk_bounds(&inputs);
+    assert!(
+        bounds
+            .iter()
+            .any(|(readings, sentence)| *readings == all && sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+    let default = record(&inputs, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{cause}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    assert_eq!(
+        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+        recorded
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-term-value-count and \
+                     functional-attribute-meaning and injective-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+}
+
+/// NJONE-6 (item 4, KCore Q2): where t493's `unique-output` is a generator's only at-most ground,
+/// the sort is confined under that reading alone. D's no-junk sentence lists a, declared
+/// `injective{}()` and `anywhere{}()` (t493's scope; t400's reader's test leaves it out, and it
+/// declares no `functional{}()`), beside h at D, no generator, which go => r(h()) applies. The
+/// default (`injectivity-unless-equated`, no value count) has no bound and answers the final
+/// r(h()), recording that reading; the strict run stops open at injective-attribute-meaning alone.
+#[test]
+fn a_no_junk_bound_resting_on_t493_alone_answers_by_default_and_opens_t493_in_strict() {
+    let module = "NJONE-SIX-T493";
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [injective{{}}(), anywhere{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblr{{}}(SortD{{}}) : SortP{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{}} \or{{SortD{{}}}} (Lbla{{}}(), \bottom{{SortD{{}}}}()) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblr{{}}(Lblh{{}}())) []
+endmodule []
+"#
+    );
+    let inputs = (definition, "Lblgo{}()".to_owned(), module.to_owned());
+    let only = ValueCountReadings {
+        unique_output: true,
+        unique_output_only: true,
+        ..ValueCountReadings::default()
+    };
+    let bounds = no_junk_bounds(&inputs);
+    assert!(
+        bounds
+            .iter()
+            .any(|(readings, sentence)| *readings == only && sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::Finals(_)),
+        "Default: {:?}",
+        default.answer
+    );
+    let unless_equated = k_rust::direct_answer::reading_id(
+        "injective-attribute-meaning",
+        "injectivity-unless-equated",
+    )
+    .unwrap();
+    assert!(
+        default.readings.contains(&unless_equated),
+        "{:?}",
+        default.readings
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) injective-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+}
+
+/// KCore's Q-N3 (lane NJONE-2): a no-junk sentence that confines its sort finitely refuses
+/// wherever the count is not decided, in two shapes NJONE did not find, each beside c4503's
+/// hooked List over KItem, and in c4570's, a hooked function at the confined sort itself.
+/// - (a) KItem's one generator f takes an argument at U, which U's no-junk sentence confines to
+///   the constant u: KItem's bound goes through f's at-most part, which t400's `one-value`
+///   states (f is selected), so the bound is reading-dependent. The default withholds recording
+///   the readings it rests on, and the strict run stops open at their points.
+/// - (b) KItem's one generator a is declared `function{}()` with its one-value sentence written:
+///   no reader selects it, the sentence stands whole and the bound holds under every reading, so
+///   the final d is wrong in both modes. Both refuse alike, recording nothing, with no open set.
+/// - c4570 (MULTISORT2): JSON's no-junk sentence lists null alone, beside s2j hooked
+///   JSON.string2json at JSON, whose values at "1" and "2" j2s's equations tell apart: the
+///   default refuses (KRS: nomodel under one-value), the strict run opens on t400.
+/// - KItem's one generator declared `functional{}()`: its at-most part holds under t397's
+///   `functional-axiom` too, so t397 is recorded and opened beside t400 (KCore Q-N2, a8).
+///   Elsewhere t400 alone.
+///
+/// Without the KItem (or JSON) no-junk sentence each text has a model and no bound is found.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): p's (and j2s's) equations apply a
+/// function in their argument patterns beside a sibling of their number, an equated argument no
+/// check decides, found with or without the no-junk sentence. Resting on no reading, it is the
+/// refusal both modes report (at (b), whose bound rests on no reading either, the bound is
+/// reported, first in form order), so these texts no longer show the bound's per-mode refusal; each
+/// bound is still found with the readings above. The per-mode refusal by what the bound rests on
+/// is pinned at a rewrite shape with no equated argument
+/// (`a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`,
+/// `a_rewrite_applying_a_symbol_at_a_confined_sort_withholds`). Before, the default refused with
+/// the no-junk count's ticket recording the readings, the strict run stopped open at their points
+/// (refused alike at (b)), and without the no-junk sentence the run's final stood.
+#[test]
+fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_rests_on() {
+    // No generator below declares functional{}() but the functional one's, so t400's one-value
+    // alone is rested on, and t397's functional-axiom joins only there (KCore Q-N2; a8).
+    let one_value = ValueCountReadings {
+        one_value: true,
+        ..ValueCountReadings::default()
+    };
+    let both = ValueCountReadings::BOTH;
+    let functional = (
+        "a functional{}() generator",
+        list_commute_text(
+            "NJONE-TWO-FUNCTIONAL",
+            r"  symbol Lbla{}() : SortKItem{} [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]",
+        ),
+        both,
+    );
+    let through_arguments = (
+        "(a) through an argument sort",
+        list_commute_text(
+            "NJONE-TWO-THROUGH-ARGUMENTS",
+            r"  sort SortU{} []
+  symbol Lblu{}() : SortU{} []
+  symbol Lblf{}(SortU{}) : SortKItem{} []
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, Lblu{}())) []
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblf{}(X:SortU{}))) []
+  axiom{} \or{SortU{}} (Lblu{}(), \bottom{SortU{}}()) [constructor{}()]
+  axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (X:SortU{}, Lblf{}(X:SortU{})), \bottom{SortKItem{}}()) [constructor{}()]",
+        ),
+        one_value,
+    );
+    let unselected = (
+        "(b) no reader selecting the generator",
+        list_commute_text(
+            "NJONE-TWO-UNSELECTED",
+            r"  symbol Lbla{}() : SortKItem{} [function{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]",
+        ),
+        ValueCountReadings::default(),
+    );
+    let json = (
+        "c4570",
+        control("c4570-multisort-h2-related-nomodel"),
+        one_value,
+    );
+    for (name, inputs, readings) in [functional, through_arguments, unselected, json] {
+        let bounds = no_junk_bounds(&inputs);
+        assert!(
+            !bounds.is_empty() && bounds.iter().all(|(found, _)| *found == readings),
+            "{name}: {bounds:?}"
+        );
+        // Moved (cause: OVLAP-2 meets NJONE-6): a refusal resting on no reading is the one both
+        // modes report (see the test's documentation): the equated argument, or at (b), whose
+        // bound rests on no reading either, the bound, first in form order.
+        let (expected, form) = if readings.is_empty() {
+            (tickets::NOJUNK_COUNT, "(nojunk-bound)")
+        } else {
+            (tickets::EQ_ARG_EQUATED, "(equation-argument-equated)")
+        };
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            match record(&inputs, mode).answer {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, expected, "{name} in {mode:?}: {cause}");
+                    assert!(cause.contains(form), "{name} in {mode:?}: {cause}");
+                }
+                other => panic!("{name} in {mode:?}: {other:?}"),
+            }
+        }
+        let without_no_junk = {
+            let mut parsed = parse_definition(&inputs.0).unwrap();
+            let sort = if name == "c4570" {
+                "SortJSON"
+            } else {
+                "SortKItem"
+            };
+            remove_axioms(
+                &mut parsed,
+                1,
+                |pattern| matches!(pattern, Pattern::Or { sort: Sort::Application { name, .. }, .. } if name == sort),
+            );
+            (
+                Printer::compact().print_definition(&parsed),
+                inputs.1.clone(),
+                inputs.2.clone(),
+            )
+        };
+        let refused: Vec<UndecidedSentence> = found(&without_no_junk.0, &without_no_junk.2)
+            .into_iter()
+            .filter(|found| found.form.refuses())
+            .collect();
+        assert!(
+            !refused.is_empty()
+                && refused
+                    .iter()
+                    .all(|found| found.form == UndecidedForm::EquationArgumentEquated),
+            "{name} without no-junk: {refused:?}"
+        );
+    }
+}
+
+/// The `nojunk-bound` sentences `inputs` holds, each with the readings its bound rests on.
+fn no_junk_bounds(inputs: &(String, String, String)) -> Vec<(ValueCountReadings, String)> {
+    found(&inputs.0, &inputs.2)
+        .into_iter()
+        .filter_map(|found| match found.form {
+            UndecidedForm::NoJunkBound(readings) => Some((readings, found.sentence)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A text of c4503's shape (LISTHOLE) whose KItem, the element sort of the List hooked
+/// LIST.List, is declared by `items` (its symbols, their sentences and its no-junk sentence):
+/// constants k1 and k2 of List and b and c of T, each written one value, b and c written apart,
+/// p : List -> T with the equations p(cat(k1, k2)) = b and p(cat(k2, k1)) = c, and a run go => d.
+/// Where `items` confines KItem to one element, the concatenations in both orders are one list
+/// and p's equations tie apart values: no model.
+fn list_commute_text(module: &str, items: &str) -> (String, String, String) {
+    let definition = format!(
+        r#"[]
+module {module}
+  sort SortS{{}} []
+  sort SortKItem{{}} []
+  sort SortT{{}} []
+  hooked-sort SortList{{}} [concat{{}}(Lblcat{{}}()), element{{}}(Lblel{{}}()), hook{{}}("LIST.List"), unit{{}}(Lblunit{{}}())]
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblk1{{}}() : SortList{{}} []
+  symbol Lblk2{{}}() : SortList{{}} []
+  symbol Lblb{{}}() : SortT{{}} []
+  symbol Lblc{{}}() : SortT{{}} []
+  symbol Lblp{{}}(SortList{{}}) : SortT{{}} [function{{}}()]
+  hooked-symbol Lblunit{{}}() : SortList{{}} [function{{}}(), functional{{}}(), hook{{}}("LIST.unit"), total{{}}()]
+  hooked-symbol Lblel{{}}(SortKItem{{}}) : SortList{{}} [function{{}}(), functional{{}}(), hook{{}}("LIST.element"), total{{}}()]
+  hooked-symbol Lblcat{{}}(SortList{{}}, SortList{{}}) : SortList{{}} [function{{}}(), functional{{}}(), hook{{}}("LIST.concat"), total{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbld{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortList{{}}, \equals{{SortList{{}}, R}} (Val:SortList{{}}, Lblk1{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortList{{}}, \equals{{SortList{{}}, R}} (Val:SortList{{}}, Lblk2{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblb{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
+  axiom{{}} \not{{SortT{{}}}} (\and{{SortT{{}}}} (Lblb{{}}(), Lblc{{}}())) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortList{{}}, R}} (X0:SortList{{}}, Lblcat{{}}(Lblk1{{}}(), Lblk2{{}}())), \top{{R}} ())), \equals{{SortT{{}}, R}} (Lblp{{}}(X0:SortList{{}}), \and{{SortT{{}}}} (Lblb{{}}(), \top{{SortT{{}}}} ()))) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortList{{}}, R}} (X0:SortList{{}}, Lblcat{{}}(Lblk2{{}}(), Lblk1{{}}())), \top{{R}} ())), \equals{{SortT{{}}, R}} (Lblp{{}}(X0:SortList{{}}), \and{{SortT{{}}}} (Lblc{{}}(), \top{{SortT{{}}}} ()))) []
+{items}
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+    );
+    (definition, r"Lblgo{}()".to_owned(), module.to_owned())
 }
 
 /// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
@@ -7279,11 +8366,26 @@ endmodule []
 /// and both texts refuse in both modes at the argument (k-rust-a8's OVLAP-2 ruling of
 /// 2026-12-04: refusing at function roots is right for now); the first text's `box(1)` is lost
 /// until the overlap is decided.
+///
+/// Moved (cause: OVLAP-2 meets NJONE-6: a reading-free refusal outranks the count refusal,
+/// NJONE-2's refusing_sentence order; no value moved): the no-junk text also states a no-junk
+/// bound, `\or(b(), \bottom)` confining `D` to one element beside `a`, a function no sentence
+/// determines, resting on t400's one-value and t397's functional-axiom. It is found beside the
+/// equated argument, which, resting on no reading, is the refusal both modes report.
 #[test]
 fn an_equation_overlap_through_a_function_root_argument() {
-    for (name, text) in [
-        ("function root", OVERLAP_FUNCTION_ROOT),
-        ("function root, no-junk", OVERLAP_FUNCTION_ROOT_NO_JUNK),
+    let bound = UndecidedForm::NoJunkBound(ValueCountReadings::BOTH);
+    for (name, text, forms) in [
+        (
+            "function root",
+            OVERLAP_FUNCTION_ROOT,
+            &[UndecidedForm::EquationArgumentEquated][..],
+        ),
+        (
+            "function root, no-junk",
+            OVERLAP_FUNCTION_ROOT_NO_JUNK,
+            &[bound, UndecidedForm::EquationArgumentEquated][..],
+        ),
     ] {
         let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "P1".to_owned());
         refuses_inputs(
@@ -7295,11 +8397,14 @@ fn an_equation_overlap_through_a_function_root_argument() {
         let found = found(&inputs.0, &inputs.2);
         assert_eq!(
             found.iter().map(|found| found.form).collect::<Vec<_>>(),
-            [UndecidedForm::EquationArgumentEquated],
+            forms,
             "{name}: {found:?}"
         );
         assert!(
-            found[0].sentence.contains("applies Lbla"),
+            found
+                .iter()
+                .all(|found| found.form != UndecidedForm::EquationArgumentEquated
+                    || found.sentence.contains("applies Lbla")),
             "{name}: {found:?}"
         );
     }

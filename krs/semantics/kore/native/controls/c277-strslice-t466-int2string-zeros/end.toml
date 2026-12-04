@@ -35,16 +35,22 @@ together, c's one-value axiom keeps its at-least part alone and no other sentenc
 added axiom states i2s's value, not c's; the shaped text's one-to-one and no-junk axioms state no number
 of it): it may denote two elements v1 and v2, and go's step, which the rule writes into c(i2s(7)),
 reaches v1 alone in one model and both in another (as at native/controls/c57-h3-keq-literals-apart;
-a8's t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. The two
-points part the end only together, so the strict end is open on both (a8's ruling, 2026-12-01: where a
-t400-selected symbol carries functional{}(), the open set is {t397, t400}). The count is asked at the
+a8's t400 parting test 3(a), 2026-11-30), so no pattern list gives the finals in every model. c also
+carries injective{}() without function{}(), so it is in kk:t493-injective-attribute-alone's scope (its
+(9)): t493's unique-output states the functional pattern for c (its (6);
+introduction-to-matching-logic.tex:960-964), whose at-most half is that at-most part, and t493's other
+readings state an injectivity or nothing, and no value count, so the two-element model stands under
+them. The three points part the end only together, so the strict end is open on {t397, t400, t493}:
+the at-most part of c stands under t397's functional-axiom, t400's one-value, or t493's unique-output
+(the functional pattern) (a8 with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded
+here). The count is asked at the
 end, where c("7") is final (C1); i2s's value is t466's and needs none.
 What this control tells. A numeral with a leading 0 (the probe) gives {c("07")}, a string apart
 from "7" (t405 [ruling.kore] (3)); a kore.k that left the point open answers a ticket.
 '''
 
 [[end]]
-open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional"]
+open = ["kk:t397-functional-attribute-alone", "kk:t400-ctor-functional", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
