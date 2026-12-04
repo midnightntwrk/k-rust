@@ -829,9 +829,10 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-EQ-OFF-FORM"
 reason = "measured (WHOLEINJ-AE, 5afd5ee667 desk-kc, answer.ts --expect): CTORPREM3's gate answers KK-EQ-OFF-FORM first, :22 being a sentence no reader takes; behind it the overload axiom Q(inj(K0), K1) = L(K0, K1) beside L's written no-confusion (:17, :18) and a sentence reaching Q's covered terms through a binder (:22, exists Y. z in Q(inj(v), Y)): form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the run's value becomes the ticket, never a value; the end nomodel (t836 (f): :22, :20 and :18 with z's one-value sentence) is reached once a check reads :22's membership under its binder; closed forward"
 
-# WHOLEINJ-AE2 form E's attribute guard (measured at 6a283c99d2's desk-kc, answer.ts --expect): Q carries
-# unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not take the overload axiom (wieRhsBare), and the
-# run stops at a fact no sentence or reading states, before any end.
+# WHOLEINJ-AE2 form E's attribute guard: Q carries unit{}(e()), so rule [wholeinj-ovl-rhs-noconf] does not
+# take the overload axiom (wieRhsBare). Measured at 6a283c99d2's desk-kc the run stopped at a fact no
+# sentence or reading states (KK-WAVE0-L3-UNSTATED); re-measured by LAWONESET (1735bc7efa's kore.k) it
+# answers KK-OVL-UNCOVERED at the overload family's uncovered arguments, before any end.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4932-wholeinjae2-rhs-noconf-unit-nomodel/kore-k.toml"
@@ -2354,7 +2355,7 @@ program = "native/controls/c5047-convprobe-assoc-attr-written-oneway-nomodel/kor
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t406-ctor-algebraic-attribute"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "precision; the text has no model, end nomodel{t406}. c5002's text with assoc{}() in place of the written law, no constant written apart from c: c's written one way makes the convention's law a sentence of (iv)'s form the check does not decide, so it leaves it open: a ticket, no value"
+reason = "precision; the text has no model, end nomodel{t406, t836} (c5002's t836 construct with t406's law in place of the written one, KCore's ruling of 2026-12-05). c5002's text with assoc{}() in place of the written law, no constant written apart from c: c's written one way makes the convention's law a sentence of (iv)'s form the check does not decide, so it leaves it open: a ticket, no value"
 
 [[waiver]]
 check = "expectation"

@@ -21,12 +21,13 @@
 #   model is ruled by kk:t100-ctor-unit ((3), (4)), a settled entry (README.md, "Controls": an end is
 #   argued from the entries; a8's ruling of 2026-11-27 on KERR-3's question). Its construct is also
 #   kk:t836-written-facts-no-denotation's clause (g): a written injectivity sentence of plus (the exchanged
-#   sentence, which states what (b) states), plus at (x, .E) and at (.E, x) stated one set, x, x and .E
-#   written apart (:20), and x given an element by its written one-value sentence (:30). (g)'s "written
-#   sentences" that state the two applications, as (f)'s, cover a sentence added by a convention the naming
-#   line names (a law), KCore's ruling of 2026-12-05: here t100's unit law. Without the law the written
-#   sentences have a model (the ground terms), so t100 is needed beside t836, and the end is nomodel
-#   {t100, t836}.
+#   sentence (c106.kore:17), which states what (b) states); plus(x, .E) and plus(.E, x) both stated to be
+#   x's set; their arguments apart at the first position, x and .E being written apart (c106.kore:14); and
+#   x given an element by its written one-value sentence (c106.kore:20). (g)'s "written sentences" that
+#   state the two applications, as (f)'s, cover a sentence added by a convention the naming line names (a
+#   law), KCore's ruling of 2026-12-05: here t100's unit law, no unit axiom being written. Without the law
+#   the written sentences have a model (the ground terms over .E, x and plus, the two errata left out), so
+#   t100 is needed beside t836, and the end is nomodel {t100, t836}.
 #   What kore.k reaches. It reads the sentence as a one-way fact of plus (section 3), and since NOMODEL
 #   (2026-11-28) its check "no model under the unit law", case (b), meets that fact with the law at plus,
 #   x being apart from .E (written) and one element (written): nomodel("kk:t100-ctor-unit") before any
