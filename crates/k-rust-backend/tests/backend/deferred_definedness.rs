@@ -1195,43 +1195,38 @@ fn up_of(value: &str) -> String {
 /// nothing of its no confusion. The contrast is `flat : V, V -> S` with unit `a`, `V` unrelated
 /// to `S`, c5152's shape: no argument sort is or is above `S`, no form of the law is well sorted,
 /// so (2)(i), the attribute states nothing and the default decides `flat(vBox(1), vBox(0))`
-/// against `flat(vBox(2), vBox(0))`, recording `constructors-unless-equated`.
-///
-/// Pinned as main answered at 6473de425b: `up` too is decided in a default-mode scope recording
-/// the reading, as if no law could head it (WRONG VALUE: (2)(ii) read as (i)).
+/// against `flat(vBox(2), vBox(0))`, recording `constructors-unless-equated`. `up`'s set stays
+/// open in a default-mode scope, recording the reading, as at the other (ii) shapes; a strict
+/// one stops at kk:t396's point at both. (Main at 6473de425b decided `up`'s set as `flat`'s, a
+/// wrong value: its unit mark asked for an argument sort at or below the result's only.)
 #[test]
 fn a_unit_constructor_whose_operand_reaches_an_argument_by_injection() {
     let definition = unit_through_injection_definition();
+    assert_open_reading_constructors_unless_equated(
+        &definition,
+        &set_of(&[&up_of("1"), &up_of("2")]),
+    );
     let flat = |value: &str| {
         format!(
             r#"flat{{}}(vBox{{}}(\dv{{SortInt{{}}}}("{value}")), vBox{{}}(\dv{{SortInt{{}}}}("0")))"#
         )
     };
-    for subject in [
-        set_of(&[&up_of("1"), &up_of("2")]),
-        set_of(&[&flat("1"), &flat("2")]),
-    ] {
-        assert_eq!(
-            decide_in(&definition, &subject, ReadingMode::Default),
-            (
-                Some(Predicate::True),
-                vec![CONSTRUCTORS_UNLESS_EQUATED],
-                None
-            ),
-            "default: {subject}"
-        );
-        let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
-        assert!(
-            decided.is_none_or(|decided| decided == defined(&definition, &subject)),
-            "strict: {subject}"
-        );
-        assert_eq!(readings, [], "strict: {subject}");
-        assert_eq!(
-            opened,
-            Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
-            "strict: {subject}"
-        );
-    }
+    let subject = set_of(&[&flat("1"), &flat("2")]);
+    assert_eq!(
+        decide_in(&definition, &subject, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![CONSTRUCTORS_UNLESS_EQUATED],
+            None
+        )
+    );
+    let (decided, readings, opened) = decide_in(&definition, &subject, ReadingMode::Strict);
+    assert!(decided.is_none_or(|decided| decided == defined(&definition, &subject)));
+    assert_eq!(readings, []);
+    assert_eq!(
+        opened,
+        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into())
+    );
 }
 
 /// A free constructor's application against an injection, `box(1)` against `inj{Key, S}(k)`
