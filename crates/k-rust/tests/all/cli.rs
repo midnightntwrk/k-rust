@@ -5913,8 +5913,9 @@ fn krun_io_on_prebuffers_input_and_withholds_rejected_candidate_output() {
     assert_eq!(input.stdout, b"accepted");
     assert!(input.stderr.is_empty());
 
-    // The first `rollback` rule's result is bottom, so its write is withheld; the step offers
-    // the configuration to the next rule of the same priority, whose write is delivered.
+    // The first `rollback` rule's result is bottom (`ensures false` conjoins its right side with
+    // false), so its write is withheld; the step offers the configuration to the next rule of the
+    // same priority, whose write is delivered.
     let rollback = output_with_stdin(&mut live_io_command(&compiled, "rollback"), b"");
     assert!(
         rollback.status.success(),
