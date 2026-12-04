@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c4951-ovlfix2-unstated-noway-general-outside-apart
+# (README.md, "Controls"; OVLFIX2): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4951-OVLFIX2-UNSTATED-NOWAY-GENERAL-OUTSIDE-APART"
+argument = '''
+The text: native/controls/c4950-ovlfix2-unstated-noway-least-injection-apart's (e1's unstated
+fixture without its three member one-way sentences: the family g at Exp, p at Int, s at Key with
+the overload axioms g(inj{Int,Exp}(X)) = p(X) and g(inj{Key,Exp}(X)) = s(X); constants c and done of
+Exp, constructors outside every family, written apart; the harness top and fin), with the rewrite
+axiom top(g(X:Exp)) => fin. The start is top(c()).
+The family is closed under meets (c4950's argument: g and p meet at Int, g and s at Key, and p and s
+not at all, Int and Key sharing no lower sort, kk:t401-inj-ctor-distinct (2)); the policy
+meet-closed-family (registry row overload-uncovered-arguments) picks overload-equal.
+The point. r applies where c's element is some g(x). c carries constructor{}(), heads no equation
+and is named by no overload attribute, so it is a constructor of Exp outside every family that
+kk:t228-ctor-distinct's scope holds. g carries constructor{}() too, but is a member, which t228 (4)
+leaves out, so no t396 fact separates g from c. Under t407's reading overload-equal: at the arguments
+x of g that no more specific overload covers, g(x) shares no element with c (its statement); at a
+covered argument, inj{Int,Exp}(i) or inj{Key,Exp}(k), the restriction makes g's term p(i) or s(k),
+and p and s are least members, every argument of theirs uncovered, so each shares no element with c.
+So no g-term is c's element, r does not apply to the start, and the start is final
+(kk:t06-final-configuration): the end is the finals top(c()).
+g heads the two overload axioms and no other equation or claim. Those axioms equate g's term at a
+covered argument with p's or s's term, both of which overload-equal keeps apart from c, so they
+make no g-term c's element: the argument above reads them, and nothing else written equates g.
+Under overload-equal-covered-only nothing is stated of the members against c: a model with g = c's
+element everywhere and p and s equal to it (the written sentences hold: the overload axioms equate
+g's and p's, s's terms, c and done stay apart, the injections injective) has r applying to the
+start (the end holds fin); one with g's terms apart from c has the end {start}. So the strict end is
+open on kk:t407-overload-uncovered; in default mode it is the finals top(c()).
+What kore.k reached before OVLFIX2: the conditioned finals list. Two gaps led there: ovlMeet read
+the pair p, s as not decided (Int and Key, neither below the other), so the family was not read
+meet-closed; and ovlOutside excluded g, which heads the family's overload axioms (equatedSym), though
+those are its only equations.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = ['''top{}(c{}())''']
+defaults = { overload-uncovered-arguments = "overload-equal" }

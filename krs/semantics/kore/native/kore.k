@@ -2992,9 +2992,9 @@ module KORE-NATIVE
   rule factsOf(.List, Fa) => Fa
   rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlRecord(Fa, P))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool ovlAxiom(Fa, P, As)   // ovlAxiom reads no simplification either: a claim, no fact
-  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlFnRecord(factOf(Fa, P), P, As))
+  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlEqRecord(ovlFnRecord(factOf(Fa, P), P, As), P))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool notBool ovlAxiom(Fa, P, As)
-  rule factsOf(ListItem(stated(_, _, As)) L, Fa) => factsOf(L, Fa)
+  rule factsOf(ListItem(stated(_, P:KorePattern, As)) L, Fa) => factsOf(L, ovlEqRecord(Fa, P))
     requires hasNamed(As, #token("simplification", "KoreId"))
   rule factsOf(ListItem(_) L, Fa) => factsOf(L, Fa) [owise]
 
@@ -3390,7 +3390,8 @@ module KORE-NATIVE
   // whose family has a function production), and heads no no-claim equation (equatedSym): a member
   // heading such an equation, the general one on its overload axiom's left side, may be equated by
   // a written sentence with d's term, which the reading would contradict, and is left as before T396MEM
-  // (the unstated fact). D carries constructor{}(), heads no such equation and is no member, so it
+  // (the unstated fact). The apart verdict also asks M's whole family clean (ovlOutsideFam, OVLFIX3,
+  // below); a closed family that is not answers KK-OVL-UNCOVERED. D carries constructor{}(), heads no such equation and is no member, so it
   // is in t228's scope as kore.k reads it (the t396 side of ctorApart), and is of M's result sort.
   // Only a member section 3b reads (ovlMember) has a family to test. A written apart sentence still
   // decides the pair first (apartStated).
@@ -3402,14 +3403,112 @@ module KORE-NATIVE
   syntax List ::= ovlFamOf(Facts, KoreSymbolId)                        [function, total, symbol(ovlFamOf)]
   syntax String ::= apartTicket(Facts, KoreSymbolId, KoreSymbolId)     [function, total, symbol(apartTicket)]
   rule [t407-overload-equal-outside]: ovlOutsideApart(Fa, F:KoreSymbolId, G:KoreSymbolId)
-    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F)) orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G))
+    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F) andBool ovlOutsideFam(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G) andBool ovlOutsideFam(Fa, G))
   rule ovlOutsideUndecided(Fa, F:KoreSymbolId, G:KoreSymbolId)
     => (ovlOutside(Fa, F, G) andBool notBool ovlFamClosed(Fa, F) andBool notBool ovlFamOpen(Fa, F))
        orBool (ovlOutside(Fa, G, F) andBool notBool ovlFamClosed(Fa, G) andBool notBool ovlFamOpen(Fa, G))
-  rule ovlOutside(facts(Fu, Di, _, At, Sy), M:KoreSymbolId, D:KoreSymbolId)
-    => overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di andBool notBool equatedSym(M) in Fu
+       orBool (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F) andBool notBool ovlOutsideFam(Fa, F))
+       orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G) andBool notBool ovlOutsideFam(Fa, G))
+  rule ovlOutside(facts(Fu, Di, In, At, Sy), M:KoreSymbolId, D:KoreSymbolId)
+    => overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
+       andBool (notBool equatedSym(M) in Fu orBool ovlOutsideClean(facts(Fu, Di, In, At, Sy), M))
        andBool symHas(At, D, #token("constructor", "KoreId")) andBool notBool equatedSym(D) in Fu andBool notBool overloadNamed(D) in Fu
        andBool sameResult(Sy, M, D)
+  // OVLFIX2 (Finding B; k-rust-a8's ruling of 2026-12-04). A member that heads an equation is still
+  // read above where every member of its family heads no equation and no claim but the family's
+  // overload axioms, and no unit law (ovlFamClean). The overload axioms are what the argument above
+  // reads: at a covered argument they make M's term a more specific member's, which overload-equal
+  // keeps apart from D in a meet-closed family. Any other sentence equating some member's term (an
+  // equation or a claim with a member at the head of its left side, or a unit law's convention) may
+  // equate a member's term with D's, and through the overload axioms M's with it (g(inj(i)) = p(i)
+  // and a written p(X) = d make g(inj(i)) d's element), so it leaves M as before. A claim counts
+  // though it is no sentence of the theory (kk:t217-simp-ens): the test is the narrow one.
+  // Alternative (MUTATIONS.toml ovlfix2-outside-clean-unread): rule [t407-overload-equal-outside-clean]
+  // false, the equatedSym guard alone, as before OVLFIX2.
+  // OVLFIX3 (the mirror of the above): a member M that heads no equation is read only where its
+  // family is clean as well (ovlOutsideFam, the same ovlFamClean). Another member's written equation
+  // reaches M's terms through the overload axioms: with g(inj(i)) = p(i) and a written g(Y) = c,
+  // every p(i) is c's element in every model of the written text, while overload-equal states p(i)
+  // apart from c, so under the default pick the text has no model and no reading gives the finals the
+  // apart verdict leads to (native/controls/c4955-ovlfix3-mirror-other-member-equated-nomodel; main
+  // at 67edc486f8 answered top(c()) there). Such a pair is not the unstated fact: the family is closed
+  // under meets, so the pick is overload-equal (kk:t407-overload-uncovered#overload-equal, registry
+  // row overload-uncovered-arguments), which states it apart, and a conditioned finals list would
+  // claim a model where the pick may leave none. Whether the written sentences leave the pick a model
+  // kore.k does not decide, so the verdict is KK-OVL-UNCOVERED (ovlOutsideUndecided's last two
+  // disjuncts, apartTicket). A family decided not meet-closed keeps the unstated fact: there the pick,
+  // overload-equal-covered-only, states nothing of the pair. The twin case, M itself heading a further
+  // equation, is still read as before T396MEM (ovlOutside false: the unstated fact; OVLFIX2's ruling).
+  // Why clean is stricter here than t396's unless-equated (left heads only, KCore's condition 3):
+  // t396's default is about the symbol's own law, which only an equation giving the symbol's values
+  // overrides; t407's statement is about member TERMS, and a sentence reaches those terms wherever a
+  // member occurs in it, on either side, and so do the laws unit, idem, assoc and comm add by
+  // convention (idem makes P(c, c) c's element). k-rust-a8's ruling of 2026-12-04 on OVLFIX3: no
+  // member may occur in a no-claim sentence other than the family's overload axioms, and none may
+  // carry those attributes. ovlFamClean reads the left heads (ovlOtherEq) and the four attributes
+  // today; occurrences elsewhere in a sentence (d = P(a, v), WHOLEINJ-A's gap) are not read yet
+  // (open, the next lane).
+  // The two guards are kept apart, each one rule, so each has its own alternative.
+  // Alternative (MUTATIONS.toml ovlfix3-mirror-member-only): rule [t407-overload-equal-outside-family]
+  // true, M's own equations alone read, as before OVLFIX3.
+  syntax EqItem ::= ovlOtherEq(KoreSymbolId) [symbol(ovlOtherEq)]   // F heads an equation or a claim that is no overload axiom ovlRecord reads
+  syntax Facts ::= ovlEqRecord(Facts, KorePattern) [function, total, symbol(ovlEqRecord)]
+  syntax Set ::= ovlEqTag(Set)                     [function, total, symbol(ovlEqTag)]
+  syntax Bool ::= ovlFamClean(Facts, KoreSymbolId)    [function, total, symbol(ovlFamClean)]
+                | ovlOutsideClean(Facts, KoreSymbolId) [function, total, symbol(ovlOutsideClean)]
+                | ovlOutsideFam(Facts, KoreSymbolId)   [function, total, symbol(ovlOutsideFam)]
+                | ovlAllClean(Facts, List)            [function, total, symbol(ovlAllClean)]
+  rule [t407-overload-equal-outside-clean]: ovlOutsideClean(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)
+  rule [t407-overload-equal-outside-family]: ovlOutsideFam(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)
+  // The head of the sentence's equation as equatedBy reads it (section 3c: \equals bare, under
+  // \implies, \forall or \and), whatever its attributes: factsOf records it for every sentence that
+  // is no overload axiom of section 3b's form, claims included.
+  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern) => facts(Fu |Set ovlEqTag(equatedBy(P)), Di, In, At, Sy)
+  rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
+  rule ovlEqTag(_) => .Set [owise]
+  rule ovlFamClean(Fa, M:KoreSymbolId) => ovlAllClean(Fa, ovlFamOf(Fa, M))
+  rule ovlAllClean(_, .List) => true
+  rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
+    => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
+       andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
+                        orBool symHasNamed(At, X, #token("comm", "KoreId")))
+       andBool ovlAllClean(facts(Fu, Di, In, At, Sy), L)
+  rule ovlAllClean(_, _) => false [owise]
+  // A member against an injection into its sort (OVLFIX2, Finding B; a8's ruling 2026-12-04, fix
+  // (2)). t407's reading overload-equal states it: P(x), x covered by no overload more specific than
+  // P, shares no element "with inj{S',S}(v) for S' below S and S not below or equal to S'"
+  // (kk:t407-overload-uncovered#overload-equal; its reason (5): at uncovered arguments nothing gives
+  // P's term another sort than S, so kk:t401-inj-ctor-distinct's projection reaches it as it reaches
+  // a constructor without overloads). In a family closed under meets every member's term at every
+  // argument is so apart, by the induction ovlOutside's comment gives: at a covered argument it is a
+  // more specific member's term at arguments no overload more specific than that member covers. So
+  // under the pick there (registry row overload-uncovered-arguments, policy meet-closed-family) the
+  // pair is apart. The guards: I an injection symbol (injSym) at A, S with A strictly below S in the
+  // closed relation, as t401's own reader injCtorApart takes it (section 18); M a member as
+  // ovlOutside reads one (named by an overload attribute, ctorSym, no constructor overloading a
+  // function) at no sort argument, of result sort S (t401Decl), whose family heads no other equation
+  // (ovlFamClean: a written g(X) = inj{A,S}(a) would make a member's term that injection's), and
+  // whose family section 3b reads closed under meets (ovlFamClosed). apartAt reads it beside
+  // injCtorApart, so it is read only where the text declares exactly one sortInjection{}() symbol
+  // (apartInjSym; kk:t841-several-sort-injections). A family decided not meet-closed, or whose
+  // closure is not decided, answers as before (apartWhy: the unstated fact).
+  // OVLFIX3 (a8's item A): t407's statement holds at uncovered arguments only, and the rule takes no
+  // argument test. It reaches covered ones by the induction above, which needs every overload axiom
+  // of the family to equate two terms of ONE result sort S: an axiom whose more specific member has a
+  // lower result sort makes Q(inj(k)) inj(P(k)), an injection into S, and the induction would fail
+  // there. Such an axiom is not of ovlAxiom's form (sameResult), so its member is no ovlMember, and
+  // ovlFamClosed holds only where every symbol an overload attribute names is one (ovlAllRead): that
+  // family is never read here. S' below S and S not below or equal to S' are the subBelow tests.
+  // Alternative (MUTATIONS.toml ovlfix2-injection-unread): rule [t407-overload-equal-injection]
+  // false, the pair the unstated fact as before OVLFIX2.
+  syntax Bool ::= injOvlApart(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(injOvlApart)]   // facts, I, its sorts, M, its sorts
+  rule [t407-overload-equal-injection]: injOvlApart(facts(Fu, Di, In, At, Sy), I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), M:KoreSymbolId, .KoreSorts)
+    => injSym(Sy, At, I) andBool subBelow(A, S) in Fu andBool notBool (S ==K A orBool subBelow(S, A) in Fu)
+       andBool overloadNamed(M) in Fu andBool ctorSym(Sy, At, M) andBool notBool ovlFnHead(M) in Di
+       andBool M in_keys(Sy) andBool t401Decl(Sy:Map [ M ] orDefault M, S)
+       andBool ovlFamClean(facts(Fu, Di, In, At, Sy), M) andBool ovlFamClosed(facts(Fu, Di, In, At, Sy), M)
+  rule injOvlApart(_, _, _, _, _) => false [owise]
   rule ovlFamOf(Fa, M:KoreSymbolId) => ovlFamily(Fa, ListItem(M), SetItem(M), ListItem(M))
   rule ovlFamClosed(facts(Fu, Di, In, At, Sy), M:KoreSymbolId)
     => ovlMember(M) in Di andBool ovlAllRead(facts(Fu, Di, In, At, Sy), symIds(At))
@@ -3812,7 +3911,9 @@ module KORE-NATIVE
   // other in the closed subsort relation (subBelow, section 18): the meet is then the lower sort at
   // each position, and the family must have a member declared at exactly those sorts. Two members
   // with a position whose sorts are neither may or may not have a lower bound: not decided, so the
-  // family is not read as meet-closed (the ticket). The test is on sorts alone, as the policy's is.
+  // family is not read as meet-closed (the ticket), except where the two sorts have no sort at or
+  // below both, which decides that the pair has no meet and needs no member (noMeet, rule
+  // [t407-meet-none], below; OVLFIX2). The test is on sorts alone, as the policy's is.
   syntax Bool ::= ovlMeetClosed(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlMeetClosed)]
                 | ovlAllMeet(Facts, List, List)                     [function, total, symbol(ovlAllMeet)]
                 | ovlMeetsWith(Facts, List, KoreSymbolId, List)     [function, total, symbol(ovlMeetsWith)]
@@ -3880,6 +3981,7 @@ module KORE-NATIVE
   rule ovlMeetsWith(_, _, _, _) => false [owise]
   rule ovlPairMeets(Fa, Fam, someSorts(Ss:KoreSorts)) => ovlHasAt(Fa, Fam, Ss)
   rule ovlPairMeets(_, _, noSorts) => false
+  rule ovlPairMeets(_, _, noMeet) => true
   rule ovlHasAt(_, .List, _) => false
   rule ovlHasAt(Fa, ListItem(M:KoreSymbolId) L, Ss:KoreSorts) => ovlSorts(cxSyOf(Fa), M) ==K Ss orBool ovlHasAt(Fa, L, Ss)
   rule ovlHasAt(Fa, ListItem(_) L, Ss:KoreSorts) => ovlHasAt(Fa, L, Ss) [owise]
@@ -3888,9 +3990,35 @@ module KORE-NATIVE
     requires A ==K B orBool subBelow(A, B) in Fu
   rule ovlMeet(Fu, `kore'Sorts`(A:KoreSort, As:KoreSorts), `kore'Sorts`(B:KoreSort, Bs:KoreSorts)) => ovlMeetCons(B, ovlMeet(Fu, As, Bs))
     requires notBool (A ==K B orBool subBelow(A, B) in Fu) andBool subBelow(B, A) in Fu
+  // Two sorts at a position, neither the other nor below it, with no sort at or below both
+  // (OVLFIX2; a8's ruling of 2026-12-04): no argument tuple is covered by both members, so the pair
+  // has no meet and needs no member there (noMeet: decided, and met). OVLFIX3 (k-rust-a8, 2026-12-04):
+  // this rests on the policy's own sort test and nowhere on injection distinctness. Meet closure is
+  // defined on the sort lattice: a family is closed under meets where every two members' argument
+  // sorts that have a greatest lower bound have a member there; two sorts with no lower bound at all
+  // have no meet to ask for, so the pair asks nothing of the family. The policy "reads sorts alone,
+  // so at worst it takes the weaker pick" (t407's [default] reason): nothing here claims that
+  // inj{A,T}(a) and inj{B,T}(b) are apart. The test: A and B different, neither below the other, no
+  // commonBelow(A, B) in the closed written relation; and each with a sort above it (sortHasAbove),
+  // which keeps the test to sorts the written relation places (both injected somewhere), so that
+  // "no common lower sort" is read off written subsort items and not off a sort the relation never
+  // names. A sort with nothing above it has no injection out of it, so no member's argument at it is
+  // covered by another member's at a different sort; dropping the condition would still be sound by
+  // the definition (no lower bound, no meet), and it only narrows the rule. Two sorts with a common
+  // lower sort, neither below the other, stay noSorts (the greatest one is not read).
+  // Alternative (MUTATIONS.toml ovlfix2-no-meet-unread): rule [t407-meet-none] requires false, the
+  // pair noSorts as before OVLFIX2.
+  syntax MaybeSorts ::= "noMeet" [symbol(noMeet)]
+  syntax Bool ::= ovlNoLower(Set, KoreSort, KoreSort) [function, total, symbol(ovlNoLower)]
+  rule [t407-meet-none]: ovlMeet(Fu, `kore'Sorts`(A:KoreSort, _:KoreSorts), `kore'Sorts`(B:KoreSort, _:KoreSorts)) => noMeet
+    requires ovlNoLower(Fu, A, B)
+  rule ovlNoLower(Fu, A:KoreSort, B:KoreSort)
+    => A =/=K B andBool notBool subBelow(A, B) in Fu andBool notBool subBelow(B, A) in Fu andBool notBool commonBelow(A, B) in Fu
+       andBool sortHasAbove(A) in Fu andBool sortHasAbove(B) in Fu
   rule ovlMeet(_, _, _) => noSorts [owise]
   rule ovlMeetCons(S:KoreSort, someSorts(Ss:KoreSorts)) => someSorts(`kore'Sorts`(S, Ss))
   rule ovlMeetCons(_, noSorts) => noSorts
+  rule ovlMeetCons(_, noMeet) => noMeet
   syntax Set ::= cxFuOf(Facts) [function, total, symbol(cxFuOf)]
   rule cxFuOf(facts(Fu, _, _, _, _)) => Fu
 
@@ -32642,7 +32770,9 @@ module KORE-NATIVE
 
   // Two heads at one place of a match, each at its sort arguments: an injection at S', S against a
   // symbol t401's scope test selects at S' < S, either way round (injCtorApart), is apart by t401
-  // (1) where the text declares exactly one sortInjection{}() symbol; any other pair asks apartWhy.
+  // (1) where the text declares exactly one sortInjection{}() symbol; so is one against an overload
+  // family's member that the scope test leaves out, where t407's overload-equal is the pick
+  // (injOvlApart, section 3b, OVLFIX2); any other pair asks apartWhy.
   // Which symbol t401's convention is about where the text declares two or more is unstated
   // (kk:t841-several-sort-injections [ruling] (4): K's account speaks of one injection, and no
   // sentence says which of several symbols that carry the attribute it is, whether the first
@@ -32663,7 +32793,8 @@ module KORE-NATIVE
                 | t401Decl(KItem, KoreSort)                         [function, total, symbol(t401Decl)]
                 | t401Excluded(Map, Set, KoreSymbolId)                [function, total, symbol(t401Excluded)]
   rule apartAt(Fa, F:KoreSymbolId, Fs:KoreSorts, G:KoreSymbolId, Gs:KoreSorts)
-    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs))
+    => apartInjBy(Fa, F, G, injCtorApart(Fa, F, Fs, G, Gs) orBool injCtorApart(Fa, G, Gs, F, Fs)
+                            orBool injOvlApart(Fa, F, Fs, G, Gs) orBool injOvlApart(Fa, G, Gs, F, Fs))
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, false) => apartWhy(Fa, F, G)
   rule apartInjBy(Fa, F:KoreSymbolId, G:KoreSymbolId, true)
     => apartInjSym(Fa, F, G, injSymIn(cxAtOf(Fa), symIds(cxAtOf(Fa))))

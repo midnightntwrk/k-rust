@@ -1326,6 +1326,12 @@ c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 c10reads3-premowise-twooperand = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
 t407-family-apart-uncovered-taken-apart = ["ml-meaning"]
+# OVLFIX2 (kore.k section 3b): t407's overload-equal, the decided pick at a meet-closed family, not read of a member heading only its family's overload axioms, of a member against an injection, and of a family whose pair has no meet.
+ovlfix2-outside-clean-unread = ["defaults"]
+ovlfix2-injection-unread = ["defaults"]
+ovlfix2-no-meet-unread = ["defaults"]
+# OVLFIX3 (kore.k section 3b, rule [t407-overload-equal-outside-family]): a member read apart from an outside constructor though another member of its family heads a written equation that the overload axioms carry to it.
+ovlfix3-mirror-member-only = ["ml-meaning"]
 # WHOLEINJ-AE (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever other sentences apply Q.
 wholeinj-ae-alone-dropped = ["ml-meaning"]
 # WHOLEINJ-AE2 (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever attributes Q carries (the unit law and its kin apply Q unseen by <stated>).
