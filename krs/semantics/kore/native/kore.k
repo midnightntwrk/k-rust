@@ -7247,7 +7247,14 @@ module KORE-NATIVE
   //           one faces a function symbol's application at a ground point, the point check below,
   //           WHOLEINJ-PREC, decides it instead). One more such sentence is decided: t332's
   //           overload axiom of the class below (T332OVL2, rule [wholeinj-ovl-consistent]), which
-  //           is consistent and is read by no pair.
+  //           is consistent and is read by no pair; and a constructor overload axiom whose written
+  //           no-confusion is on its right side's head only (WHOLEINJ-AE form E, rule
+  //           [wholeinj-ovl-rhs-noconf], below), likewise.
+  // Written facts and decided readings (WHOLEINJ-AE, k-rust-a8's ruling of 2026-12-04). "What is
+  // read" above was a scope choice, not a soundness bound: a "consistent" may rest on a registry
+  // default kore.k computes in every run (README.md (a), KDEFAULTS), where its argument names the
+  // reading and each control it decides records it in its [default_end] defaults, its strict end
+  // open on that reading's entry. Form E rests so on t197's overload-equal at covered arguments.
   // A nomodel is answered wherever one pair gives it (wholeNoModel's union); else the ticket where
   // some pair or sentence is left open; else ("consistent") the check adds nothing and the run
   // proceeds as before. The site guard of section 7 still answers its ticket at a reached equation:
@@ -7504,6 +7511,101 @@ module KORE-NATIVE
   rule wovEqIn(Q:KoreSymbolId, \and { _:KoreSort } ( `kore'Patterns`(\equals { _:KoreSort , _:KoreSort } ( X:KorePattern , Y:KorePattern ), _:KorePatterns) ))
     => symIn(Q, X) orBool symIn(Q, Y)
   rule wovEqIn(_, _) => false [owise]
+  // WHOLEINJ-AE, form E (k-rust-a8's ruling of 2026-12-04): a constructor overload axiom whose
+  // written no-confusion is on its right side's head only, decided consistent. The sentence is
+  // E = \equals(Q(A1, .., An), L(K1, .., Kn)) of section 3b's constructor form (ovlAxiom: the
+  // attribute symbol-overload{}(Q(), L()), Q and L non-function heads of one result sort, each Ai
+  // Ki or inj{S_li, S_qi}(Ki) at a covered position, the Ki distinct element variables, no
+  // simplification attribute). Before it, E was (iv)'s: L carries a written no-confusion
+  // (injectivity, or an apart sentence: ctorConfWritten), so wieTrig fires at E's right side, and
+  // nothing compared it. The class, every condition read from the text:
+  //   - Q has no written no-confusion sentence (notBool ctorConfWritten(Fa, Q)): no written
+  //     injectivity of Q, and no apart sentence naming Q in either place;
+  //   - L's one-value sentence is written (L in the one-value Set);
+  //   - at each covered position the injection's one-value sentence is written as the subsort
+  //     axiom writes it, \exists{R}(V:S2, \equals{S2, R}(V:S2, inj{S1, S2}(X:S1))) (wieRhsInjs);
+  //   - E is Q's only sentence (wieRhsAlone, the shared condition): every other stated sentence
+  //     that is no claim (no simplification attribute) applies no Q (symIn, through every
+  //     connective and binder; the sentences are read through their aliases, judge's aliasRead),
+  //     except one-value sentences of Q, \exists V. V = Q(T1, .., Tn) with no Q and no V in the Ti.
+  // Why E then leaves the sentences a model wherever the text without E has one. Take a model M of
+  // every sentence but E (the conventions the run reads included), and let M' be M with Q
+  // re-valued at the covered tuples only: for each tuple (.., a_i, ..) with a_i in inj(k_i) at
+  // every covered position i and a_j = k_j elsewhere, Q there := L(k1, .., kn). It is well defined:
+  // inj{S1, S2}(k) is one element by its written one-value sentence, and two different k give two
+  // different elements, inj being one-to-one along a written subsort
+  // (kk:t399-inj-coherence-convention, settled), so each covered tuple has one k. The carriers
+  // and every symbol but Q are M's, so a pattern that applies no Q denotes in M' what it denotes in
+  // M at every valuation (by induction on the pattern: each connective and binder is computed from
+  // the same carriers and the same sets), and every sentence that applies no Q still holds; this
+  // is why binders over Q's sort need no test here, unlike section 5b's cut (wtCl), which changes
+  // a carrier. The sentences that apply Q: E holds in M' by construction (at each valuation Q's
+  // application is the covered tuple's value, L(k)); a one-value sentence of Q holds at an
+  // uncovered tuple as in M (Q unchanged there, the Ti applying no Q) and at a covered one because
+  // L(k) is one element (L's written one-value sentence); there is no other (wieRhsAlone). L is
+  // unchanged, so its written no-confusion holds. What the run reads of Q by a reading is unchanged
+  // or met: Q heads E's left side, so t493, t396 and t407's outside pick give it no fact (equatedSym,
+  // [t396-members-left-out]); at uncovered tuples Q is M's; at covered ones Q's term is L's term,
+  // which is t197's overload-equal at covered arguments, the registry's decided default (row
+  // overload-covered-arguments). That last is a reading, not a written fact: under t197's distinct,
+  // which makes the members share no element at covered arguments, E and L's one-value sentence
+  // leave no model, so the "consistent" here rests on the decided default, and a control's
+  // [default_end] records it (defaults overload-covered-arguments = "overload-equal"); its strict
+  // end stays open on t197. kore.k has no run that withholds a decided default (README.md (a),
+  // KDEFAULTS), so a Strict end is that text column, not a run.
+  // As every WHOLEINJ "consistent", this decides the sentence's verdict only: wovMark puts wovOk in
+  // its place (rule [wholeinj-ovl-rhs-noconf]), and every other sentence is read as before.
+  // Controls: native/controls/c4930-wholeinjae-rhs-noconf-covered-value (cx9w's sentences, a
+  // ground start: the value end, nothing open); c4931-wholeinjae-rhs-noconf-binder-nomodel (the same
+  // with a sentence reaching Q's covered terms through a binder, \exists Y. z \in Q(inj(v), Y), so
+  // no model by E and L apart from z: wieRhsAlone fails and the ticket stays). The alternative, the
+  // shared condition dropped (mutation wholeinj-ae-alone-dropped), answers a value there.
+  // Form A (Q written apart from an outside constructor, right side a member P) is NOT decided
+  // here: its construction re-values Q at uncovered tuples, and the value there must be apart from
+  // every written partner of Q and, by [t407-overload-equal-uncovered], from every P-term, so it
+  // needs an element a model of the rest may not have; adding one enlarges Q's sort, and copying an
+  // existing element into it breaks a one-way fact of a symbol with an argument of that sort
+  // (c4531's sumEI, one-way by t493's default). That step is not argued, so form A stays (iv)'s.
+  syntax Bool ::= wieRhsOk(Facts, List, KorePattern, List)                    [function, total, symbol(wieRhsOk)]     // the facts, the stated List, the sentence, its attributes
+                | wieRhsBy(Facts, List, KorePattern, KorePattern, KorePattern) [function, total, symbol(wieRhsBy)]     // .., the sentence, its left side, its right side
+                | wieRhsInjs(List, KorePatterns)                               [function, total, symbol(wieRhsInjs)]   // the stated List, Q's argument patterns
+                | wieRhsSub(List, KoreSymbolId, KoreSort, KoreSort)            [function, total, symbol(wieRhsSub)]    // the stated List, the injection, S1, S2
+                | wieRhsSubIs(KorePattern, KoreSymbolId, KoreSort, KoreSort)   [function, total, symbol(wieRhsSubIs)]
+                | wieRhsAlone(KoreSymbolId, KorePattern, List)                 [function, total, symbol(wieRhsAlone)]  // Q, the sentence, the stated List
+                | wieRhsOne(KoreSymbolId, KorePattern)                         [function, total, symbol(wieRhsOne)]
+  rule wovMark(Fa, St, ListItem(stated(_, P:KorePattern, As:List)) L) => ListItem(wovOk) wovMark(Fa, St, L)
+    requires wieRhsOk(Fa, St, P, As)
+  rule wieRhsOk(Fa, St, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)
+    => wieRhsBy(Fa, St, \equals { S , R } ( A , B ), A, B)
+    requires ovlAxiom(Fa, \equals { S , R } ( A , B ), As)
+  rule wieRhsOk(_, _, _, _) => false [owise]
+  rule [wholeinj-ovl-rhs-noconf]: wieRhsBy(facts(Fu, Di, In, At, Sy), St, P:KorePattern,
+                `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns), `kore'App`(L:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool L in Fu andBool wieRhsInjs(St, As)
+       andBool wieRhsAlone(Q, P, St)
+  rule wieRhsBy(_, _, _, _, _) => false [owise]
+  rule wieRhsInjs(_, .KorePatterns) => true
+  rule wieRhsInjs(St, `kore'Patterns`(`kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns), As:KorePatterns))
+    => wieRhsSub(St, I, S1, S2) andBool wieRhsInjs(St, As)
+  rule wieRhsInjs(St, `kore'Patterns`(`kore'ElemVar`(_:KoreId, _:KoreSort), As:KorePatterns)) => wieRhsInjs(St, As)
+  rule wieRhsInjs(_, _) => false [owise]
+  rule wieRhsSub(.List, _, _, _) => false
+  rule wieRhsSub(ListItem(stated(_, P:KorePattern, _)) L, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => wieRhsSubIs(P, I, S1, S2) orBool wieRhsSub(L, I, S1, S2)
+  rule wieRhsSub(ListItem(_) L, I:KoreSymbolId, S1:KoreSort, S2:KoreSort) => wieRhsSub(L, I, S1, S2) [owise]
+  rule wieRhsSubIs(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, T2:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, T2) ,
+                   `kore'App`(J:KoreSymbolId, `kore'Sorts`(T1:KoreSort, `kore'Sorts`(T2, .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(X:KoreId, T1), .KorePatterns)) ) ),
+                   I:KoreSymbolId, S1:KoreSort, S2:KoreSort)
+    => J ==K I andBool T1 ==K S1 andBool T2 ==K S2 andBool V =/=K X
+  rule wieRhsSubIs(_, _, _, _) => false [owise]
+  rule wieRhsAlone(_, _, .List) => true
+  rule wieRhsAlone(Q:KoreSymbolId, P:KorePattern, ListItem(stated(_, P2:KorePattern, As:List)) L)
+    => (P2 ==K P orBool hasNamed(As, #token("simplification", "KoreId")) orBool wieRhsOne(Q, P2) orBool notBool symIn(Q, P2))
+       andBool wieRhsAlone(Q, P, L)
+  rule wieRhsAlone(Q:KoreSymbolId, P:KorePattern, ListItem(_) L) => wieRhsAlone(Q, P, L) [owise]
+  rule wieRhsOne(Q:KoreSymbolId, \exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) ,
+                 `kore'App`(Q2:KoreSymbolId, .KoreSorts, Ts:KorePatterns) ) ))
+    => Q2 ==K Q andBool notBool symInList(Q, patList(Ts)) andBool notBool `kore'ElemVar`(V, S) in freeVars(`kore'App`(Q2, .KoreSorts, Ts), .Set)
+  rule wieRhsOne(_, _) => false [owise]
   // The points (WHOLEINJ-PREC; k-rust-a8's ruling of 2026-12-04 on NONHOLD6: decide "consistent"
   // where the written equalities and the no-confusion sentences provably agree at the points the text
   // names; otherwise the ticket stays; INJPRECFIX, a8 Q63b of 2026-12-04: the agreement is read

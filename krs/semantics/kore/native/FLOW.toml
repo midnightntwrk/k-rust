@@ -767,6 +767,17 @@ cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
 reason = "c4136's twin: sumEE and c written apart (:26) beside the overload axiom (:29), an equality with variables a side of which applies sumEE: the whole-text check leaves it open ((iv)) and the value end (t423's conditioned list) becomes the ticket; closed forward"
 
+# WHOLEINJ-AE form E's negative (predicted from kore.k's rules, unmeasured at the waiver's writing):
+# the overload axiom's no-confusion is on L only, but a sentence reaches Q's covered terms through a
+# binder, so rule [wholeinj-ovl-rhs-noconf]'s shared condition fails and the axiom stays (iv)'s.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4931-wholeinjae-rhs-noconf-binder-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "the overload axiom Q(inj(K0), K1) = L(K0, K1) beside L's written no-confusion (:17, :18) and a sentence reaching Q's covered terms through a binder (:22, exists Y. z in Q(inj(v), Y)): form E's shared condition (wieRhsAlone) fails, the axiom stays open ((iv)) and the run's value becomes the ticket, never a value; the end nomodel (t836 (f): :22, :20 and :18 with z's one-value sentence) is reached once a check reads :22's membership under its binder; closed forward"
+
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken
 # (c4536). With the twin's expectation waived, the whole-text ticket replaces the mutant's value there

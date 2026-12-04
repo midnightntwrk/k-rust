@@ -8552,3 +8552,13 @@ misunderstanding = "Two members of overload families that no overload axiom link
   file = "kore.k"
   find = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketOvlUncovered()))"
   replace = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy"
+
+[[mutation]]
+id = "wholeinj-ae-alone-dropped"
+misunderstanding = "A constructor overload axiom Q(.., inj(K), ..) = L(K..) whose written no-confusion is on L only is decided consistent whatever other sentences apply Q, as if the overload axiom were Q's only sentence because it is Q's only equality. Against matching logic's meaning (a text's models satisfy every written axiom at every valuation): WHOLEINJ-AE form E's construction (kore.k, rule [wholeinj-ovl-rhs-noconf]) re-values Q at the covered tuples from L, which keeps every sentence that applies no Q, but a sentence that reaches Q's covered terms, through a binder among others, may be broken by it, and with the overload axiom and L's written no-confusion it may leave no model (k-rust-a8's shared condition of 2026-12-04). The edit drops the conjunct wieRhsAlone from the rule. Expected killer: native/controls/c4931-wholeinjae-rhs-noconf-binder-nomodel (exists Y. z in Q(inj(v), Y) beside Q(inj(K0), K1) = L(K0, K1) and L apart from z; end nomodel(kk:t836-written-facts-no-denotation)): kore.k keeps the overload axiom open (KK-WHOLETEXT-INJ-EQ-UNDECIDED, under FLOW.toml's expectation waiver), the mutant marks it consistent and the run answers the value {z}, a value against the nomodel end. Unmeasured at record time (WHOLEINJ-AE): kink-flow d3137a3b2b run --only wholeinj-ae-alone-dropped --full --program c4931."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool L in Fu andBool wieRhsInjs(St, As)
+       andBool wieRhsAlone(Q, P, St)'''
+  replace = '''    => notBool ctorConfWritten(facts(Fu, Di, In, At, Sy), Q) andBool L in Fu andBool wieRhsInjs(St, As)
+       andBool notBool P ==K St'''

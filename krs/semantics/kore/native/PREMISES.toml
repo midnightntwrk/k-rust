@@ -1318,3 +1318,5 @@ bytesowise-get-owise-dropped = ["ends"]
 c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
 # COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
 t407-family-apart-uncovered-taken-apart = ["ml-meaning"]
+# WHOLEINJ-AE (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever other sentences apply Q.
+wholeinj-ae-alone-dropped = ["ml-meaning"]
