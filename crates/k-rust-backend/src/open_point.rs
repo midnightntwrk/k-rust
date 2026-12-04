@@ -415,6 +415,10 @@ open_points! {
     /// ask is made ([`constructors_unless_equated_states_nothing`]) and the pair is never
     /// separated. A clash or decomposition a written sentence states (ruling a8, 2026-11-30),
     /// or one every reading states (`term::head::ConstructorGround::ReadingFree`), asks nothing.
+    /// The reading's no junk (t396 (11), (13), at every symbol that carries the attribute) is
+    /// asked where `definedness` shows an equation's value by a split with one case per
+    /// constructor of a variable's sort that no written no-junk sentence of the sort covers
+    /// (ruling a8 2026-12-04, Q64).
     pub const CONSTRUCTOR_ATTRIBUTE_MEANING: Self = Self::at("constructor-attribute-meaning");
 
     /// kk:t493-injective-attribute-alone: what `injective{}()` states of a symbol's applications
@@ -820,6 +824,38 @@ impl std::fmt::Display for OpenPoint {
     }
 }
 
+/// Triples `(dependent, under, reading)` of points and a reading of `under` where, at a stop open
+/// at both points, `dependent` bears only where `under` takes another reading than `reading`: the
+/// stop lists `under` first ([`OpenPoints::iter`]), a caller that names one point of the stop
+/// names `under` ([`OpenPoints::first`]), and a joint stop at both is conditional
+/// ([`OpenPointsKind::Conditional`]).
+///
+/// - rule-blocks-with-undefined-result under hook-at-declared-sort: a step stops at both where
+///   the right-hand side's definedness is the opaque `\ceil` of a set whose value rests on the
+///   reading `hook-carries` (kk:t207-hook-result-sort). Under `hook-carries` the right-hand side
+///   is defined and the rule applies; only under the other reading may it have no value, and only
+///   there does kk:t03-applied-rule-blocks decide whether the application blocks the larger
+///   priority numbers (a8 Q61, 2026-12-04; `rewrite::step`'s `blocking_answer`).
+const BEARS_UNDER: &[(OpenPoint, OpenPoint, &str)] = &[(
+    OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+    OpenPoint::HOOK_AT_DECLARED_SORT,
+    HOOK_CARRIES,
+)];
+
+/// How a stop open at several points rests on them ([`OpenPoints::kind`]); a stop at one point
+/// has none.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum OpenPointsKind {
+    /// A reading of any one of the points suffices ([`OpenPoints::of`], [`answer_either`]).
+    Alternatives,
+    /// The step needs a reading of every one of the points ([`OpenPoints::joint`]).
+    Joint,
+    /// The step needs a reading of some of the points outright and of each other one only where
+    /// a point it bears under takes another reading than a named one ([`OpenPoints::conditions`]):
+    /// a joint stop at a point and at one that bears under it ([`BEARS_UNDER`]).
+    Conditional,
+}
+
 /// The rows a set of points ranges over: those of [`PARAMETERS`], then those of
 /// [`FRONTEND_PARAMETERS`] ([`OpenPoint::listed`]).
 const POINT_ROWS: usize = PARAMETERS.len() + FRONTEND_PARAMETERS.len();
@@ -827,18 +863,31 @@ const POINT_ROWS: usize = PARAMETERS.len() + FRONTEND_PARAMETERS.len();
 /// The words of [`OpenPoints`]' bits, one bit per row of [`POINT_ROWS`].
 const POINT_WORDS: usize = POINT_ROWS.div_ceil(64);
 
-/// The points at which work stopped, taking no reading of any: a nonempty set. An end's open
-/// set is a set of points (an end's `open` list), and the answer at a stop may rest on several
-/// at once: where it parts only if every one of them takes another reading than the one that
-/// restores it ([`answer_either`]), no single point is what the answer is open at. A stop at
-/// one point is a set of one ([`From<OpenPoint>`]), whose writing is the point's.
+/// The points at which work stopped, taking no reading of any: a nonempty set. A stop names
+/// points, never readings. An end's open set is a set of points (an end's `open` list), and the
+/// answer at a stop may rest on several at once, in one of two ways that a set of several keeps
+/// apart ([`Self::is_joint`]):
 ///
-/// A set of rows of the registry's tables, one bit each, in row order, so that it is `Copy`
-/// and holds every point exactly, whatever its size. Its order ([`Ord`]) is a total order on
-/// the sets, which no meaning rests on.
+/// - alternatives ([`Self::of`]): the answer parts only where every one of them takes another
+///   reading than the one that restores it ([`answer_either`]), so a reading of any one suffices
+///   and no single point is what the answer is open at;
+/// - a joint stop ([`Self::joint`]): the step needs a reading of every one of them, and a
+///   reading of some alone leaves it open; it is conditional where one of them bears only under
+///   some readings of another ([`Self::kind`], [`Self::conditions`]).
+///
+/// A stop at one point is a set of one ([`From<OpenPoint>`]), whose writing is the point's, and
+/// which is neither.
+///
+/// A set of rows of the registry's tables, one bit each, in row order, and whether it is joint,
+/// so that it is `Copy` and holds every point exactly, whatever its size. Two sets are equal
+/// where they hold the same points in the same way. Its order ([`Ord`]) is a total order on the
+/// sets, which no meaning rests on.
 #[derive(Clone, Copy, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct OpenPoints {
     rows: [u64; POINT_WORDS],
+    /// Whether the step needs a reading of every point ([`Self::joint`]); `false` for
+    /// alternatives and for a set of one.
+    joint: bool,
 }
 
 impl OpenPoints {
@@ -865,14 +914,71 @@ impl OpenPoints {
         }
     }
 
-    /// The set of `points`; `None` where there are none, since a stop is at some point.
+    /// The set of `points` as alternatives (a reading of any one suffices, [`answer_either`]);
+    /// `None` where there are none, since a stop is at some point.
     pub fn of(points: impl IntoIterator<Item = OpenPoint>) -> Option<Self> {
         let mut rows = [0; POINT_WORDS];
         for point in points {
             let row = Self::row(point);
             rows[row / 64] |= 1 << (row % 64);
         }
-        (rows != [0; POINT_WORDS]).then_some(Self { rows })
+        (rows != [0; POINT_WORDS]).then_some(Self { rows, joint: false })
+    }
+
+    /// The joint stop at `points`: the step needs a reading of every one. `None` where there
+    /// are none; a set of one where they are one point, which no combination qualifies. The
+    /// points are listed as every set's are ([`Self::iter`]).
+    pub fn joint(points: impl IntoIterator<Item = OpenPoint>) -> Option<Self> {
+        Self::of(points).map(|set| Self {
+            joint: set.single().is_none(),
+            ..set
+        })
+    }
+
+    /// Whether the set is a joint stop of several points ([`Self::joint`]): the step needs a
+    /// reading of every one. `false` for alternatives and for a set of one.
+    #[must_use]
+    pub fn is_joint(self) -> bool {
+        self.joint
+    }
+
+    /// How the stop rests on its points: `None` for a set of one; alternatives where a reading of
+    /// any one suffices; at a joint stop, conditional where a point of it bears under another of
+    /// it ([`Self::conditions`]), so that the step needs it only under some readings of that
+    /// other, and joint otherwise.
+    #[must_use]
+    pub fn kind(self) -> Option<OpenPointsKind> {
+        if self.single().is_some() {
+            None
+        } else if !self.joint {
+            Some(OpenPointsKind::Alternatives)
+        } else if self.conditions().next().is_some() {
+            Some(OpenPointsKind::Conditional)
+        } else {
+            Some(OpenPointsKind::Joint)
+        }
+    }
+
+    /// The conditions of a joint stop, each `(dependent, under, reading)`: the step needs a
+    /// reading of `dependent` only where `under` takes another reading than `reading`
+    /// ([`BEARS_UNDER`]), both points of the set. None at alternatives, where no point is needed.
+    pub fn conditions(self) -> impl Iterator<Item = (OpenPoint, OpenPoint, &'static str)> {
+        BEARS_UNDER
+            .iter()
+            .copied()
+            .filter(move |&(dependent, under, _)| {
+                self.joint && dependent != under && self.contains(dependent) && self.contains(under)
+            })
+    }
+
+    /// The points of a joint stop the step needs a reading of outright, in the set's order
+    /// ([`Self::iter`]): those no condition qualifies ([`Self::conditions`]).
+    pub fn needed_outright(self) -> impl Iterator<Item = OpenPoint> {
+        self.iter().filter(move |&point| {
+            !self
+                .conditions()
+                .any(|(dependent, _, _)| dependent == point)
+        })
     }
 
     /// Whether `point` is one of the set.
@@ -882,11 +988,29 @@ impl OpenPoints {
         self.rows[row / 64] & (1 << (row % 64)) != 0
     }
 
-    /// The points of the set, in the registry's row order.
+    /// The points of the set in dependency order: a point listed after each point of the set it
+    /// bears under ([`BEARS_UNDER`]), the registry's row order the stable tie-break among the
+    /// rest. The order is a listing of the set, which its identity ([`Eq`]) does not read.
     pub fn iter(self) -> impl Iterator<Item = OpenPoint> {
-        (0..POINT_ROWS)
-            .filter(move |row| self.rows[row / 64] & (1 << (row % 64)) != 0)
+        let mut left: Vec<OpenPoint> = (0..POINT_ROWS)
+            .filter(|row| self.rows[row / 64] & (1 << (row % 64)) != 0)
             .map(Self::point)
+            .collect();
+        let mut listed = Vec::with_capacity(left.len());
+        while !left.is_empty() {
+            // The first point in row order none of whose points it bears under is left; the
+            // relation has no cycle (`bears_under_has_no_cycle`), so one always is.
+            let next = left
+                .iter()
+                .position(|&point| {
+                    !BEARS_UNDER.iter().any(|&(dependent, under, _)| {
+                        dependent == point && under != point && left.contains(&under)
+                    })
+                })
+                .expect("bears-under is acyclic");
+            listed.push(left.remove(next));
+        }
+        listed.into_iter()
     }
 
     /// The point, where the set is of one point; `None` where it holds several.
@@ -899,8 +1023,10 @@ impl OpenPoints {
         }
     }
 
-    /// The first point of the set in the registry's row order: one point a message that names
-    /// one may name, the others beside it ([`Self::iter`]).
+    /// The dependency-first point of the set ([`Self::iter`]): the one a caller that names a
+    /// single point of a stop names, the others beside it. It is not "the" point of a stop open
+    /// at several ([`Self::single`] is `None` there): a decision that reads which points a stop
+    /// is open at reads [`Self::contains`] or [`Self::single`].
     #[must_use]
     pub fn first(self) -> OpenPoint {
         self.iter()
@@ -925,12 +1051,16 @@ impl PartialEq<OpenPoint> for OpenPoints {
 
 impl std::fmt::Debug for OpenPoints {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.is_joint() {
+            formatter.write_str("joint ")?;
+        }
         formatter.debug_set().entries(self.iter()).finish()
     }
 }
 
-/// The points' names in the registry's row order, separated by `", "`: a set of one is written
-/// as its point is.
+/// The points' names in dependency order ([`OpenPoints::iter`]), separated by `", "`: a set of
+/// one is written as its point is. Whether a set of several is joint, the text around it says
+/// ([`OpenPoints::is_joint`]).
 impl std::fmt::Display for OpenPoints {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for (index, point) in self.iter().enumerate() {
@@ -1736,8 +1866,11 @@ pub(crate) const INJECTIVITY_UNLESS_EQUATED: ParameterReading = ParameterReading
 /// decided default of `constructor-attribute-meaning` (ruling a8, 2026-11-29): `constructor{}()`
 /// states the no confusion of its symbol (injectivity, and distinctness from the other
 /// constructors of its sort), except at a symbol that heads the left side of an equation of the
-/// theory. Asked where the deferred definedness of a set literal rests on it
-/// ([`rests_on_constructors_unless_equated`]).
+/// theory; and its no junk, every element of the sort the value of one of its constructors, at
+/// every symbol that carries the attribute (t396 (11), (13)). Asked where the deferred
+/// definedness of a set literal rests on it ([`rests_on_constructors_unless_equated`]), and
+/// where `definedness`'s split covers a variable's sort by one case per constructor that no
+/// written no-junk sentence states (ruling a8 2026-12-04, Q64).
 pub(crate) const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
     OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
     "constructors-unless-equated",
@@ -1758,6 +1891,8 @@ pub(crate) const ONE_VALUE: ParameterReading =
 /// [ruling.kore] (4)). Taken only where a scope's named readings name it
 /// ([`reads_constructor_at_least_one`]). No run can name it yet: krust's other sites at the
 /// point compute by [`ONE_VALUE`], so [`NamedReadings::from_ids`] refuses it (`NoCodePath`).
+/// Only the solver's query reads it, so it exists with the solver.
+#[cfg(feature = "z3")]
 pub(crate) const AT_LEAST_ONE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "at-least-one");
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
@@ -2246,8 +2381,8 @@ impl NamedReadings {
 
     /// The named readings `readings`, one per parameter, without asking whether krust's code
     /// takes each ([`Self::from_ids`] refuses one it has no path for): for a unit test of a
-    /// site prepared for a reading no run can name yet.
-    #[cfg(test)]
+    /// site prepared for a reading no run can name yet (only the solver's tests do).
+    #[cfg(all(test, feature = "z3"))]
     pub(crate) fn unchecked(readings: &[ParameterReading]) -> Self {
         let mut readings = readings.to_vec();
         readings.sort();
@@ -2731,6 +2866,21 @@ pub(crate) fn read_apart<T>(
 pub(crate) struct PendingReads(Vec<Ask>);
 
 impl PendingReads {
+    /// No point met: what nothing provisional gave.
+    pub(crate) fn none() -> Self {
+        Self(Vec::new())
+    }
+
+    /// Add the points `other`'s work met to these, each once, in the order met: the caller's
+    /// answer rests on both pieces of work, and [`Self::record`] then asks them all or none.
+    pub(crate) fn absorb(&mut self, other: Self) {
+        for ask in other.0 {
+            if !self.0.contains(&ask) {
+                self.0.push(ask);
+            }
+        }
+    }
+
     /// Whether the work met no point: what it gave rests on no reading, in any scope.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -2787,6 +2937,62 @@ impl PendingReads {
             debug_assert!(taken, "{ask:?} was found taken");
         }
         true
+    }
+
+    /// The asks of `self`, then those of `later` not among them: what one step asked, in the
+    /// order met, where its work was done provisionally in two parts, `self`'s first.
+    pub(crate) fn join(mut self, later: Self) -> Self {
+        for ask in later.0 {
+            if !self.0.contains(&ask) {
+                self.0.push(ask);
+            }
+        }
+        self
+    }
+
+    /// Where the innermost scope is a strict run's and every ask is a point's: stop the run
+    /// once, at the joint set ([`OpenPoints::joint`]) of the points it does not take, and give
+    /// `true`. The step needs a
+    /// reading of every point it asked, so it is open at all of them together, not at whichever
+    /// it met first; a later step's points are no ask of this one and are not named. The stop
+    /// names points, never readings, and takes none: a point the run's named readings take is
+    /// left out of the set and not recorded, since the step does not go on. Elsewhere (a
+    /// default-mode scope, a withholding one, no scope, or an ask that is not a point's) nothing
+    /// is asked and `false` is given: the caller computes its work again in the scope, as after
+    /// [`Self::record`], to which these asks are then put. Where the run's named readings take
+    /// every point, nothing stops, `false` is given, and [`Self::record`] takes them.
+    pub(crate) fn stop_jointly(&self) -> bool {
+        let stopped = SCOPE.with_borrow_mut(|scope| {
+            let Some(record) = scope else {
+                return false;
+            };
+            if record.mode != ReadingMode::Strict || !record.answers_open {
+                return false;
+            }
+            let mut points = Vec::with_capacity(self.0.len());
+            for ask in &self.0 {
+                let Ask::Point {
+                    point,
+                    decided,
+                    readings,
+                } = ask
+                else {
+                    return false;
+                };
+                if !takes_in(record.mode, *decided, readings, &record.named) {
+                    points.push(halt_point(record.mode, *point, readings, &record.named));
+                }
+            }
+            let Some(points) = OpenPoints::joint(points) else {
+                return false;
+            };
+            stop(record, points);
+            true
+        });
+        if stopped {
+            ANSWERED.set(ANSWERED.get().wrapping_add(1));
+        }
+        stopped
     }
 }
 
@@ -3455,6 +3661,7 @@ pub(crate) fn value_count_decides_symbolically(reading: ValueCountReading) -> bo
 /// nothing: there a constructor term's count is that reading's, and a query that names each
 /// occurrence of such a term apart is the reading's own query (`smt::Occurrences::Fresh`).
 /// Work no run answers with (a withholding scope, whose named readings are none) names none.
+#[cfg(feature = "z3")]
 #[must_use]
 pub(crate) fn names_constructor_at_least_one() -> bool {
     named_reading(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT) == Some(AT_LEAST_ONE.reading)
@@ -3465,6 +3672,7 @@ pub(crate) fn names_constructor_at_least_one() -> bool {
 /// scope records it ([`answer`]). Elsewhere false, asking nothing: the registry's choice is
 /// [`ONE_VALUE`], and a scope that does not name the reading neither takes it nor stops at it
 /// here, the caller keeping an answer that holds in every reading.
+#[cfg(feature = "z3")]
 #[must_use]
 pub(crate) fn reads_constructor_at_least_one() -> bool {
     names_constructor_at_least_one()
@@ -3619,20 +3827,42 @@ pub(crate) fn anywhere_apart_readings(
 /// [`rests_on_functional_axiom`]: that function answers by the reading at the load inside
 /// [`marking_functional_axiom`], where `congruence-apart` withholds, and the decision needs
 /// both. Through this one answer, work no run answers (the load) withholds the decision whole.
+///
+/// Where the apartness compared overloaded applications apart below the roots
+/// (`ValueReadings::overload_equal`), it rests on kk:t407-overload-uncovered's `overload-equal`
+/// too, under which the overload equations are bounded steps (k-rust-a8's ruling Q29 of
+/// 2026-12-04): that row is asked first ([`separates_overload_family`], for the families closed
+/// under meets that alone are compared so), so a strict run stops at it.
 pub(crate) fn rests_on_anywhere_apart(values: crate::term::ValueReadings) -> bool {
-    answer(
-        OpenPoint::KORE_ANYWHERE_APART,
-        anywhere_apart_readings(values),
-    ) == Answer::Read
+    (!values.overload_equal || separates_overload_family(OverloadSteps::UNWRITTEN_MEET_CLOSED))
+        && answer(
+            OpenPoint::KORE_ANYWHERE_APART,
+            anywhere_apart_readings(values),
+        ) == Answer::Read
 }
 
-/// The point a stop at [`rests_on_anywhere_apart`] names in the innermost scope ([`halt_point`]).
+/// The point a stop at [`rests_on_anywhere_apart`] names in the innermost scope ([`halt_point`]):
+/// overload-uncovered-arguments first where the apartness rests on `overload-equal`, as it is
+/// asked first.
 pub(crate) fn anywhere_apart_halt_point(values: crate::term::ValueReadings) -> OpenPoint {
-    let readings = anywhere_apart_readings(values)
-        .iter()
-        .map(|reading| (OpenPoint::listed(reading), Some(reading.reading)))
+    let overload = values.overload_equal.then_some((
+        OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+        Some(OVERLOAD_EQUAL),
+    ));
+    let readings = overload
+        .into_iter()
+        .chain(
+            anywhere_apart_readings(values)
+                .iter()
+                .map(|reading| (OpenPoint::listed(reading), Some(reading.reading))),
+        )
         .collect::<Vec<_>>();
-    halt_point_of(OpenPoint::KORE_ANYWHERE_APART, &readings)
+    let first = if values.overload_equal {
+        OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+    } else {
+        OpenPoint::KORE_ANYWHERE_APART
+    };
+    halt_point_of(first, &readings)
 }
 
 /// [`value_count_answer`] where a decision outside a rewrite step's successor count asks it (a
@@ -3863,9 +4093,31 @@ impl RestedMark {
     /// definition's load ([`answered`]): the load withholds a rule's discharge during which
     /// one was, and not one that only rested on its own reading, which it marks instead.
     pub(crate) fn answered_otherwise(&self) -> bool {
-        let answered = ANSWERED.get().wrapping_sub(self.answered);
+        self.answered_otherwise_besides(0)
+    }
+
+    /// [`Self::answered_otherwise`], not counting `apart` answers since the mark: those of work
+    /// done provisionally ([`provisionally`]) whose points the caller asks itself afterwards
+    /// ([`PendingReads::record`]), so that they are answered in the caller's scope, not here.
+    pub(crate) fn answered_otherwise_besides(&self, apart: u64) -> bool {
+        let answered = ANSWERED
+            .get()
+            .wrapping_sub(self.answered)
+            .wrapping_sub(apart);
         let rested = RESTED.get().1.wrapping_sub(self.rested.1);
         answered != rested
+    }
+
+    /// Move the mark past the answers `counts` counted ([`AnswerMark::counts`]), answers of work
+    /// whose outcome the caller discarded: the methods above no longer see them. The thread's
+    /// counters stay as they are, so a cache that compares them still keeps none of that work.
+    pub(crate) fn pass_over(&mut self, counts: AnswerCounts) {
+        self.answered = self.answered.wrapping_add(counts.answered);
+        self.rested = (
+            self.rested.0.wrapping_add(counts.rested.0),
+            self.rested.1.wrapping_add(counts.rested.1),
+        );
+        self.functional = self.functional.wrapping_add(counts.functional);
     }
 }
 
@@ -4983,9 +5235,25 @@ fn stop(record: &mut Record, points: OpenPoints) -> Answer {
 /// `overload-equal-covered-only`, which states nothing of the terms there, nothing is
 /// separated and the work names the point: a run stops there (`open(<parameter>)`), as a strict
 /// run does under either pick, and work that takes no reading withholds.
-pub(crate) fn separates_overload_family(meet_closed: bool) -> bool {
+///
+/// Written overload steps never make a separation reading-free: a written overload sentence is
+/// an equation, and equations state no apartness (a one-element model satisfies every equation
+/// and separates nothing). They change only which terms are compared (a lift is an instance of
+/// the sentence, k-rust-a8's ruling Q48 (b)); whether the compared terms are apart is still
+/// `overload-equal`'s distinctness, asked here whatever the steps, unless a written sentence
+/// states them apart, which work decides before it reaches this row (k-rust-a8's ruling Q57 of
+/// 2026-12-04, amending Q48 (a)). Nor does kk:t396-ctor-attribute-alone separate them in every
+/// reading: it is itself a reading, and it speaks of `constructor{}()` heads, not of a family's
+/// non-constructor members. The one comparison that asks nothing is a decomposition of two
+/// applications of one production every step it is the greater of writes
+/// ([`OverloadSteps::written_decomposition`]): those sentences alone restrict its terms, and
+/// they leave its arguments the production's own (the half of Q48 (a) that stands).
+pub(crate) fn separates_overload_family(steps: OverloadSteps) -> bool {
+    if steps.written_decomposition {
+        return true;
+    }
     let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
-    let reading = chosen_reading(point, meet_closed);
+    let reading = chosen_reading(point, steps.meet_closed);
     if reading == Some(OVERLOAD_EQUAL) {
         return answer_readings(point, &[reading]) == Answer::Read;
     }
@@ -4999,25 +5267,100 @@ pub(crate) fn separates_overload_family(meet_closed: bool) -> bool {
 /// `SymbolAttributes::overload_family`), whether every such family is closed under meets;
 /// `None` where none is. Structural: it reads the two roots alone, so every site that separates
 /// or decomposes two terms by their roots asks the one question.
-pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<bool> {
+///
+/// With the closure, whether the work is a decomposition through written steps alone
+/// ([`OverloadSteps::written_decomposition`], [`crate::term::OverloadStepsWritten`]). Where two
+/// or more ruled roots are all one production, the work decomposes two of its applications:
+/// only a step it is the greater of restricts its terms, so those steps alone are crossed, and
+/// where each is written the decomposition asks nothing. Elsewhere (one term, or roots of
+/// different productions) the work separates a production's terms from another root's, which is
+/// apartness: no written step gives it, so it is never a written decomposition (k-rust-a8's
+/// rulings Q48 (a), Q57 of 2026-12-04).
+pub(crate) fn ruled_overload_family(terms: &[&crate::term::Term]) -> Option<OverloadSteps> {
     use crate::definition::FamilyClosure;
-    use crate::term::TermKind;
-    let mut ruled = None;
+    use crate::term::{OverloadStepsWritten, TermKind};
+    let mut ruled: Option<(OverloadSteps, &crate::term::Symbol)> = None;
+    let mut one_production = true;
+    let mut grades = Vec::new();
     for term in terms {
         let application = match term.kind() {
             TermKind::Injection { term, .. } => term,
             _ => *term,
         };
         let TermKind::Application { symbol, .. } = application.kind() else {
+            one_production = false;
             continue;
         };
-        match symbol.attributes.overload_family {
-            Some(FamilyClosure::MeetClosed) => ruled = Some(ruled.unwrap_or(true)),
-            Some(FamilyClosure::NotMeetClosed) => ruled = Some(false),
-            Some(FamilyClosure::Unruled) | None => {}
+        let meet_closed = match symbol.attributes.overload_family {
+            Some(FamilyClosure::MeetClosed) => true,
+            Some(FamilyClosure::NotMeetClosed) => false,
+            Some(FamilyClosure::Unruled) | None => {
+                one_production = false;
+                continue;
+            }
+        };
+        let steps = OverloadSteps {
+            meet_closed,
+            written_decomposition: true,
+        };
+        ruled = Some(match ruled {
+            Some((earlier, first)) => {
+                one_production &= first.name == symbol.name;
+                (earlier & steps, first)
+            }
+            None => (steps, symbol),
+        });
+        grades.push(symbol.attributes.overload_steps);
+    }
+    let (mut steps, _) = ruled?;
+    steps.written_decomposition = one_production
+        && terms.len() > 1
+        && grades.iter().all(|grade| match grade {
+            OverloadStepsWritten::All | OverloadStepsWritten::AsGreater => true,
+            OverloadStepsWritten::NotAsGreater => false,
+        });
+    Some(steps)
+}
+
+/// What work through the productions of ruled overload families crosses
+/// ([`ruled_overload_family`]), which [`separates_overload_family`] asks about.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct OverloadSteps {
+    /// Whether every family crossed is closed under meets
+    /// ([`crate::definition::FamilyClosure::MeetClosed`]).
+    pub(crate) meet_closed: bool,
+    /// Whether the work is a decomposition of applications of one production whose every step
+    /// as the greater is written ([`crate::term::OverloadStepsWritten`]), or a comparison the
+    /// written equations alone reduce to one that asked its own readings: then it asks nothing
+    /// of the row. Never for a separation (k-rust-a8's ruling Q57 of 2026-12-04).
+    pub(crate) written_decomposition: bool,
+}
+
+impl OverloadSteps {
+    /// A comparison through steps some of which only the attribute names, in a family closed
+    /// under meets: what [`crate::term::ValueReadings::overload_equal`] marks.
+    pub(crate) const UNWRITTEN_MEET_CLOSED: Self = Self {
+        meet_closed: true,
+        written_decomposition: false,
+    };
+}
+
+impl std::ops::BitAnd for OverloadSteps {
+    type Output = Self;
+
+    /// Work that crosses the steps of both.
+    fn bitand(self, other: Self) -> Self {
+        Self {
+            meet_closed: self.meet_closed && other.meet_closed,
+            written_decomposition: self.written_decomposition && other.written_decomposition,
         }
     }
-    ruled
+}
+
+impl std::ops::BitAndAssign for OverloadSteps {
+    fn bitand_assign(&mut self, other: Self) {
+        *self = *self & other;
+    }
 }
 
 /// Whether work may take `left` and `right` apart by their roots, or decompose two applications
@@ -6489,6 +6832,160 @@ mod tests {
             let set = OpenPoints::of([point, signedness]).unwrap();
             assert!(set.contains(point) && set.contains(signedness));
             assert_eq!(OpenPoints::from(point), point);
+        }
+    }
+
+    /// A joint stop and alternatives at the same points are different stops: the one needs a
+    /// reading of each point, the other of any one. Both list the same points alike, whatever
+    /// the order given; a joint stop of one point is the set of that point.
+    #[test]
+    fn a_joint_stop_is_not_a_stop_at_alternatives() {
+        let alternatives = OpenPoints::of([
+            OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS,
+            OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+        ])
+        .unwrap();
+        let registry: Vec<OpenPoint> = alternatives.iter().collect();
+        let joint = OpenPoints::joint(registry.iter().rev().copied()).unwrap();
+        assert!(joint.is_joint() && !alternatives.is_joint());
+        assert_ne!(joint, alternatives);
+        assert_eq!(joint.iter().collect::<Vec<_>>(), registry);
+        assert_eq!(joint.single(), None);
+        assert_eq!(joint.to_string(), alternatives.to_string());
+        let one = OpenPoints::joint([registry[0], registry[0]]).unwrap();
+        assert!(!one.is_joint());
+        assert_eq!(one, OpenPoints::from(registry[0]));
+        assert_eq!(OpenPoints::joint([]), None);
+    }
+
+    /// [`OpenPoints::kind`]: a joint stop at a point and at one that bears under it
+    /// ([`BEARS_UNDER`]) is conditional, needing the first outright and the second only where the
+    /// first takes another reading than `hook-carries`; the same points as alternatives stay
+    /// alternatives, with no condition. A joint stop at points neither bears under is joint
+    /// (contrast), and a set of one has no kind.
+    #[test]
+    fn a_joint_stop_at_a_point_and_one_bearing_under_it_is_conditional() {
+        let hook = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let conditional = OpenPoints::joint([blocks, hook]).unwrap();
+        assert_eq!(conditional.kind(), Some(OpenPointsKind::Conditional));
+        assert_eq!(
+            conditional.conditions().collect::<Vec<_>>(),
+            [(blocks, hook, HOOK_CARRIES)]
+        );
+        assert_eq!(conditional.needed_outright().collect::<Vec<_>>(), [hook]);
+        let alternatives = OpenPoints::of([blocks, hook]).unwrap();
+        assert_eq!(alternatives.kind(), Some(OpenPointsKind::Alternatives));
+        assert_eq!(alternatives.conditions().count(), 0);
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let joint = OpenPoints::joint([signedness, blocks]).unwrap();
+        assert_eq!(joint.kind(), Some(OpenPointsKind::Joint));
+        assert_eq!(joint.needed_outright().count(), 2);
+        assert_eq!(OpenPoints::from(hook).kind(), None);
+    }
+
+    /// [`PendingReads::stop_jointly`]: work done provisionally that asked two points stops a
+    /// strict run once, at the joint set of both, recording nothing. A default run does not stop there and takes both by
+    /// [`PendingReads::record`]; work that takes no reading neither stops nor records.
+    #[test]
+    fn a_step_asking_two_points_stops_a_strict_run_once_at_both_jointly() {
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let unsigned = parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, UNSIGNED);
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let registry: Vec<OpenPoint> = OpenPoints::of([signedness, blocks])
+            .unwrap()
+            .iter()
+            .collect();
+        let asked: Vec<(OpenPoint, ParameterReading)> = registry
+            .iter()
+            .rev()
+            .map(|point| {
+                (
+                    *point,
+                    if *point == signedness {
+                        unsigned
+                    } else {
+                        applied
+                    },
+                )
+            })
+            .collect();
+        let step = || {
+            provisionally(|| {
+                asked
+                    .iter()
+                    .all(|(point, reading)| answer(*point, &[*reading]) == Answer::Read)
+            })
+        };
+        let joint = OpenPoints::joint(asked.iter().map(|(point, _)| *point)).unwrap();
+        {
+            let before = stops();
+            let run = ReadingScope::enter(ReadingMode::Strict);
+            let (taken, pending) = step();
+            assert!(taken);
+            assert!(pending.stop_jointly());
+            assert_eq!(run.opened(), Some(joint));
+            assert_eq!(stopped_since(&before), Some(joint));
+            assert_eq!(run.readings(), Vec::new());
+        }
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            let (_, pending) = step();
+            assert!(!pending.stop_jointly());
+            assert!(pending.record());
+            assert_eq!(run.opened(), None);
+            let mut both = vec![unsigned, applied];
+            both.sort();
+            assert_eq!(run.readings(), both);
+        }
+        {
+            let work = ReadingScope::withholding();
+            let (_, pending) = step();
+            assert!(!pending.stop_jointly());
+            assert!(!pending.record());
+            assert_eq!(work.opened(), None);
+            assert_eq!(work.readings(), Vec::new());
+        }
+    }
+
+    /// A stop open at a point and at one that bears only under a reading of it ([`BEARS_UNDER`])
+    /// lists the first before the second, against the registry's row order
+    /// (rule-blocks-with-undefined-result's row precedes hook-at-declared-sort's), and names it
+    /// where one point is named ([`OpenPoints::first`]); the set is the same however it is
+    /// built. Two points neither bears under keep the row order (contrast).
+    #[test]
+    fn a_stop_lists_the_point_another_bears_under_first() {
+        let hook = OpenPoint::HOOK_AT_DECLARED_SORT;
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        assert!(OpenPoints::row(blocks) < OpenPoints::row(hook));
+        let both = OpenPoints::of([blocks, hook]).unwrap();
+        assert_eq!(both, OpenPoints::of([hook, blocks]).unwrap());
+        assert_eq!(both.iter().collect::<Vec<_>>(), [hook, blocks]);
+        assert_eq!(both.first(), hook);
+        assert_eq!(both.to_string(), format!("{hook}, {blocks}"));
+        let signedness = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let independent = OpenPoints::of([signedness, blocks]).unwrap();
+        let mut rows = [signedness, blocks];
+        rows.sort_by_key(|point| OpenPoints::row(*point));
+        assert_eq!(independent.iter().collect::<Vec<_>>(), rows);
+    }
+
+    /// [`BEARS_UNDER`] has no cycle, so [`OpenPoints::iter`] lists every set: the set of all its
+    /// points is listed whole, each pair in its order.
+    #[test]
+    fn bears_under_has_no_cycle() {
+        let all = OpenPoints::of(BEARS_UNDER.iter().flat_map(|&(a, b, _)| [a, b])).unwrap();
+        let listed: Vec<OpenPoint> = all.iter().collect();
+        assert_eq!(listed.len(), all.iter().count());
+        for &(dependent, under, reading) in BEARS_UNDER {
+            assert!(
+                under.parameter().readings.contains(&reading),
+                "{reading} is a reading of {under}"
+            );
+            let at = |point| listed.iter().position(|&p| p == point).unwrap();
+            assert!(at(under) < at(dependent), "{under} before {dependent}");
         }
     }
 

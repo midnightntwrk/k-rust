@@ -1201,3 +1201,821 @@ fn a_matcher_refutation_by_an_unwritten_no_confusion_reads_constructors_unless_e
         );
     }
 }
+
+/// [`set_definition`] with `#if` at the library `SortSet` and at `SortSSet`, a `SET.Set` sort of
+/// `SortS` elements (no library Set: its element is not at `KItem`, `SetSortKind::Other`), and
+/// these function equations, each named by its label:
+/// - `pick(B, X) = #if B #then SetItem(X) #else .Set #fi`, and `pickFn` with `SetItem(fn(X))`
+///   (`fn` partial, no equation);
+/// - `pickTwo(B, X, Y)` with `SetItem(X) SetItem(Y)` at `SortSet`, and `pickTwoOther` and
+///   `pickOneOther` with `sItem(X) sItem(Y)` and `sItem(X)` at `SortSSet`;
+/// - `both() = SetItem(k1()) SetItem(k2())` and `same() = SetItem(k1()) SetItem(k3())`, where the
+///   total constants `k1`, `k2`, `k3` have the one equations `k1() = 1`, `k2() = 2`, `k3() = 1`.
+fn existence_definition() -> BackendDefinition {
+    existence_definition_with("")
+}
+
+/// [`existence_definition`] with the sentences `extra` written too.
+fn existence_definition_with(extra: &str) -> BackendDefinition {
+    let equation = |label: &str, head: &str, sort: &str, arguments: &[(&str, &str)], rhs: &str| {
+        let mut antecedent = r"\top{R}()".to_owned();
+        for (index, (argument_sort, variable)) in arguments.iter().enumerate().rev() {
+            antecedent = format!(
+                r"\and{{R}}(\in{{{argument_sort}, R}}(X{index}:{argument_sort}, {variable}:{argument_sort}), {antecedent})"
+            );
+        }
+        let parameters = arguments
+            .iter()
+            .enumerate()
+            .map(|(index, (argument_sort, _))| format!("X{index}:{argument_sort}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            r#"axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), {antecedent}), \equals{{{sort}, R}}({head}{{}}({parameters}), \and{{{sort}}}({rhs}, \top{{{sort}}}()))) [label{{}}("{label}")]"#
+        )
+    };
+    let item = |term: &str| format!("LblSetItem{{}}(inj{{SortS{{}}, SortKItem{{}}}}({term}))");
+    let int_item =
+        |term: &str| format!("LblSetItem{{}}(inj{{SortInt{{}}, SortKItem{{}}}}({term}))");
+    let concat = |left: &str, right: &str| format!("Lbl'Unds'Set'Unds'{{}}({left}, {right})");
+    let if_set = |then: &str| format!("iteSet{{}}(B:SortBool{{}}, {then}, Lbl'Stop'Set{{}}())");
+    let if_other = |then: &str| format!("iteSSet{{}}(B:SortBool{{}}, {then}, sUnit{{}}())");
+    let picked = [("SortBool{}", "B"), ("SortS{}", "X")];
+    let two = [("SortBool{}", "B"), ("SortS{}", "X"), ("SortS{}", "Y")];
+    let constant = |head: &str, value: &str| {
+        equation(
+            head,
+            head,
+            "SortInt{}",
+            &[],
+            &format!(r#"\dv{{SortInt{{}}}}("{value}")"#),
+        )
+    };
+    let sentences = [
+        r#"hooked-symbol iteSet{}(SortBool{}, SortSet{}, SortSet{}) : SortSet{}
+            [function{}(), total{}(), hook{}("KEQUAL.ite")]
+        hooked-sort SortSSet{}
+            [hook{}("SET.Set"), unit{}(sUnit{}()), element{}(sItem{}()), concat{}(sConcat{}())]
+        hooked-symbol sUnit{}() : SortSSet{} [function{}(), total{}(), hook{}("SET.unit")]
+        hooked-symbol sItem{}(SortS{}) : SortSSet{} [function{}(), total{}(), hook{}("SET.element")]
+        hooked-symbol sConcat{}(SortSSet{}, SortSSet{}) : SortSSet{}
+            [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+        hooked-symbol iteSSet{}(SortBool{}, SortSSet{}, SortSSet{}) : SortSSet{}
+            [function{}(), total{}(), hook{}("KEQUAL.ite")]
+        symbol pick{}(SortBool{}, SortS{}) : SortSet{} [function{}()]
+        symbol pickFn{}(SortBool{}, SortS{}) : SortSet{} [function{}()]
+        symbol pickTwo{}(SortBool{}, SortS{}, SortS{}) : SortSet{} [function{}()]
+        symbol pickTwoOther{}(SortBool{}, SortS{}, SortS{}) : SortSSet{} [function{}()]
+        symbol pickOneOther{}(SortBool{}, SortS{}) : SortSSet{} [function{}()]
+        symbol k1{}() : SortInt{} [function{}(), total{}()]
+        symbol k2{}() : SortInt{} [function{}(), total{}()]
+        symbol k3{}() : SortInt{} [function{}(), total{}()]
+        symbol both{}() : SortSet{} [function{}()]
+        symbol same{}() : SortSet{} [function{}()]"#
+            .to_owned(),
+        equation(
+            "pick",
+            "pick",
+            "SortSet{}",
+            &picked,
+            &if_set(&item("X:SortS{}")),
+        ),
+        equation(
+            "pickFn",
+            "pickFn",
+            "SortSet{}",
+            &picked,
+            &if_set(&item("fn{}(X:SortS{})")),
+        ),
+        equation(
+            "pickTwo",
+            "pickTwo",
+            "SortSet{}",
+            &two,
+            &if_set(&concat(&item("X:SortS{}"), &item("Y:SortS{}"))),
+        ),
+        equation(
+            "pickTwoOther",
+            "pickTwoOther",
+            "SortSSet{}",
+            &two,
+            &if_other("sConcat{}(sItem{}(X:SortS{}), sItem{}(Y:SortS{}))"),
+        ),
+        equation(
+            "pickOneOther",
+            "pickOneOther",
+            "SortSSet{}",
+            &picked,
+            &if_other("sItem{}(X:SortS{})"),
+        ),
+        constant("k1", "1"),
+        constant("k2", "2"),
+        constant("k3", "1"),
+        equation(
+            "both",
+            "both",
+            "SortSet{}",
+            &[],
+            &concat(&int_item("k1{}()"), &int_item("k2{}()")),
+        ),
+        equation(
+            "same",
+            "same",
+            "SortSet{}",
+            &[],
+            &concat(&int_item("k1{}()"), &int_item("k3{}()")),
+        ),
+        extra.to_owned(),
+    ]
+    .join("\n");
+    set_definition_with(&sentences)
+}
+
+/// Why the existence check does not show the equation labelled `label` gives a value.
+fn value_not_shown(
+    definition: &BackendDefinition,
+    label: &str,
+) -> Option<k_rust_backend::definedness::ValueNotShown> {
+    let rule = definition
+        .function_theory()
+        .values()
+        .flat_map(|groups| groups.values().flatten())
+        .find(|rule| rule.attributes.label.as_deref() == Some(label))
+        .unwrap_or_else(|| panic!("the definition has the equation {label}"));
+    definition.equation_value_not_shown(rule)
+}
+
+/// The obligations left owed, each with the name of the application that owes it.
+fn owed(definition: &BackendDefinition, label: &str) -> Vec<(Predicate, Option<String>)> {
+    match value_not_shown(definition, label) {
+        Some(k_rust_backend::definedness::ValueNotShown::Owed(owed)) => owed
+            .into_iter()
+            .map(|owed| (owed.obligation, owed.owed_by.map(|(name, _)| name)))
+            .collect(),
+        other => panic!("{label}: only obligations are left, not {other:?}"),
+    }
+}
+
+/// The existence check is a reading of the text, which executes nothing: the deferred atom of
+/// the operand `#if` does not evaluate means `\ceil` of it, and is decided as `\ceil` is. A set of
+/// one element and no rest owes only its element's definedness (one element has no other to share
+/// a value with), so `pick`, whose element is a variable, gives every instance a value, with no
+/// reading. Its contrast `pickFn` differs only in the element, the partial `fn(X)`: the one
+/// obligation left is `\ceil(fn(X))`, owed by `fn`, not the set's.
+#[test]
+fn the_existence_check_decides_a_deferred_singleton_set_by_its_element() {
+    let definition = existence_definition();
+    assert_eq!(value_not_shown(&definition, "pick"), None);
+    let left = owed(&definition, "pickFn");
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!(
+        matches!(&left[0], (Predicate::Ceil(_), Some(name)) if name == "fn"),
+        "{left:?}"
+    );
+}
+
+/// Two variable elements may denote one element. At the library Set the walk owes their
+/// disequality (kk:t35-set-concat-overlap); at `SortSSet`, another `SET.Set` sort, what such a set
+/// denotes is hook-at-declared-sort's open point: the walk, which takes no reading, meets it, so
+/// the equation is not shown, and the cause names the point (the reading a default-mode walk
+/// takes, `hook-carries`). A single element at that sort reaches no repeat, but whether its
+/// element symbol `sItem` has a value at all is the same point: where the hook does not carry to
+/// `SortSSet` it is a declared symbol. So `pickOneOther` is not shown either, for the same cause,
+/// while the library's singleton `pick` is shown (the contrast differs only in the sort).
+#[test]
+fn a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point() {
+    use k_rust_backend::definedness::ValueNotShown;
+    let definition = existence_definition();
+    let library = owed(&definition, "pickTwo");
+    assert!(
+        matches!(library.as_slice(), [(Predicate::Not(_), None)]),
+        "{library:?}"
+    );
+    for label in ["pickTwoOther", "pickOneOther"] {
+        let other = value_not_shown(&definition, label);
+        assert!(
+            matches!(&other, Some(ValueNotShown::AnsweredOpenPoint(readings))
+            if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
+                [("hook-at-declared-sort", "hook-carries")]
+            )),
+            "{label}: {other:?}"
+        );
+    }
+    assert_eq!(value_not_shown(&definition, "pick"), None);
+}
+
+/// Where the text writes the F1 sentence `∃V. V = sItem(K)` for `SortSSet`'s element symbol
+/// (introduction-to-matching-logic.tex:960-964, kk:t397 reason (2); the sentence a kompiled
+/// text writes for a `functional` or `total` declaration), `sItem` has a value at every element
+/// whether or not the hook carries, so `pickOneOther`'s one element owes only its own
+/// definedness and the equation is shown, with no reading. The contrast without the sentence
+/// ([`a_deferred_set_of_two_elements_keeps_its_condition_and_its_sort_open_point`]) is
+/// AnsweredOpenPoint. Two elements still reach the repeat, the same point, with the sentence.
+#[test]
+fn a_singleton_at_another_set_sort_is_shown_on_its_element_symbols_written_value() {
+    use k_rust_backend::definedness::ValueNotShown;
+    let definition = existence_definition_with(
+        r"axiom{R} \exists{R}(Val:SortSSet{}, \equals{SortSSet{}, R}(Val:SortSSet{}, sItem{}(K:SortS{}))) []",
+    );
+    assert_eq!(value_not_shown(&definition, "pickOneOther"), None);
+    let two = value_not_shown(&definition, "pickTwoOther");
+    assert!(
+        matches!(&two, Some(ValueNotShown::AnsweredOpenPoint(readings))
+        if readings.iter().map(|reading| (reading.parameter, reading.reading)).eq(
+            [("hook-at-declared-sort", "hook-carries")]
+        )),
+        "{two:?}"
+    );
+}
+
+/// Two set elements that are applications of equation heads are not apart by their shape, so the
+/// walk owes their disequality. The text's own equations give `k1()` the value 1 and `k2()` the
+/// value 2 in every model, so the disequality holds and `both` gives a value. Its contrast `same`
+/// differs only in `k3()`, whose value is 1 too: the disequality stays owed.
+#[test]
+fn set_elements_whose_values_are_different_literals_owe_no_disequality() {
+    let definition = existence_definition();
+    assert_eq!(value_not_shown(&definition, "both"), None);
+    let left = owed(&definition, "same");
+    assert!(
+        matches!(left.as_slice(), [(Predicate::Not(_), None)]),
+        "{left:?}"
+    );
+}
+
+/// [`set_definition`] with the cell collection of a `multiplicity="*" type="Set"` cell `<x>`
+/// (holding an `Int`) under the cell `<xs>`, declared as kcompile writes it: the element symbol
+/// `XCellSetItem` is `function` with the `SET.element` hook, and no sentence states its value
+/// (no F1). `<x>` carries its written F1, as a `functional` constructor's does, and is a
+/// subsort of `KItem`, so that the library's `SetItem` can hold it too. Beside it, `SortYSet`,
+/// hooked `SET.Set` with the same element shape (`ySetItem`, `function` with the `SET.element`
+/// hook at `SortXCell`, no F1) but no collection cell: it passes neither
+/// kk:t405-hook-attribute [ruling.kore] (2)'s test nor (5)'s.
+fn cell_set_definition() -> BackendDefinition {
+    set_definition_with(
+        r#"sort SortXCell{} []
+        sort SortXsCell{} []
+        hooked-sort SortXCellSet{}
+            [concat{}(Lbl'Unds'XCellSet'Unds'{}()), element{}(LblXCellSetItem{}()),
+             hook{}("SET.Set"), unit{}(Lbl'Stop'XCellSet{}())]
+        symbol Lbl'-LT-'x'-GT-'{}(SortInt{}) : SortXCell{}
+            [cell{}(), constructor{}(), functional{}(), injective{}()]
+        hooked-symbol LblXCellSetItem{}(SortXCell{}) : SortXCellSet{}
+            [function{}(), hook{}("SET.element")]
+        hooked-symbol Lbl'Stop'XCellSet{}() : SortXCellSet{} [function{}(), hook{}("SET.unit")]
+        hooked-symbol Lbl'Unds'XCellSet'Unds'{}(SortXCellSet{}, SortXCellSet{}) : SortXCellSet{}
+            [element{}(LblXCellSetItem{}()), function{}(), hook{}("SET.concat"), idem{}(),
+             unit{}(Lbl'Stop'XCellSet{}())]
+        symbol Lbl'-LT-'xs'-GT-'{}(SortXCellSet{}) : SortXsCell{}
+            [cell{}(), constructor{}(), functional{}(), injective{}()]
+        axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, Lbl'-LT-'x'-GT-'{}(K0:SortInt{}))) [functional{}()]
+        axiom{R} \exists{R}(Value:SortKItem{}, \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortXCell{}, SortKItem{}}(From:SortXCell{}))) [subsort{SortXCell{}, SortKItem{}}()]
+        hooked-sort SortYSet{}
+            [concat{}(ySetConcat{}()), element{}(ySetItem{}()), hook{}("SET.Set"),
+             unit{}(ySetUnit{}())]
+        hooked-symbol ySetItem{}(SortXCell{}) : SortYSet{} [function{}(), hook{}("SET.element")]
+        hooked-symbol ySetUnit{}() : SortYSet{} [function{}(), hook{}("SET.unit")]
+        hooked-symbol ySetConcat{}(SortYSet{}, SortYSet{}) : SortYSet{}
+            [element{}(ySetItem{}()), function{}(), hook{}("SET.concat"), unit{}(ySetUnit{}())]"#,
+    )
+}
+
+/// The predicate simplifier's decision of `\ceil(subject)` in a scope of `mode`, with the
+/// readings it recorded and the point it stopped at, as [`decide_in`] gives them for the
+/// deferred atom.
+fn ceil_in(
+    definition: &BackendDefinition,
+    subject: &str,
+    mode: ReadingMode,
+) -> (
+    Option<Predicate>,
+    Vec<(&'static str, &'static str)>,
+    Option<OpenPoints>,
+) {
+    let ceil = Predicate::Ceil(internal_term(definition, subject));
+    let scope = ReadingScope::enter(mode);
+    let decided = simplify_predicate_with_solver(
+        definition,
+        &ceil,
+        &[],
+        SimplificationOptions::default(),
+        &NoSolver,
+    )
+    .ok();
+    let readings = scope
+        .readings()
+        .iter()
+        .map(|reading| (reading.parameter, reading.reading))
+        .collect();
+    (decided, readings, scope.opened())
+}
+
+/// A non-empty cell set at the collection sort of a `multiplicity="*" type="Set"` cell, as
+/// kcompile writes it: the generated element symbol `XCellSetItem` is `function` and not
+/// `total`, and no sentence of the text states its value (F1). The sort passes
+/// kk:t405-hook-attribute [ruling.kore] (5)'s reader's test of a cell collection's sort, where
+/// K's text states the `SET.element` hook at the collection's own sort: the element is the
+/// collection of one instance, one element (t405 [ruling] A; [ruling.kore] (2) "passes by (5)",
+/// and (5)'s convention). So the set of one defined element `<x>(1)` is defined in either mode,
+/// on no reading and with no stop (a8 Q74). The library's `SetItem` of the same element decides
+/// the same. The contrast `ySetItem`, the same declaration at a sort with no collection cell,
+/// keeps DEFERDEF-6's answer (a8 Q50): Default True recording `hook-carries`, Strict one opaque
+/// `\ceil`.
+#[test]
+fn a_cell_set_has_its_element_value_stated_by_its_hook() {
+    use k_rust_backend::term::{CollectionMetadata, SetSortKind};
+    let definition = cell_set_definition();
+    let kind =
+        definition
+            .symbols()
+            .values()
+            .find_map(|symbol| match &symbol.attributes.collection {
+                Some(CollectionMetadata::Set(set))
+                    if set.list_sort.to_string() == "SortXCellSet" =>
+                {
+                    Some(set.set_kind)
+                }
+                _ => None,
+            });
+    assert_eq!(kind, Some(SetSortKind::CellCollection));
+    let cell = r#"Lbl'-LT-'x'-GT-'{}(\dv{SortInt{}}("1"))"#;
+    let cell_set = format!("LblXCellSetItem{{}}({cell})");
+    let library = format!("LblSetItem{{}}(inj{{SortXCell{{}}, SortKItem{{}}}}({cell}))");
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for set in [&cell_set, &library] {
+            assert_eq!(
+                ceil_in(&definition, set, mode),
+                (Some(Predicate::True), vec![], None),
+                "{mode:?}: {set}"
+            );
+        }
+    }
+    // The contrast, differing only in the cause: `ySetItem` has `XCellSetItem`'s declaration
+    // at a sort with no collection cell, so the sort passes neither test and its element's
+    // value is the reading `hook-carries` (kk:t207-hook-result-sort (7)): a default-mode scope
+    // takes and records it; a strict scope withholds it and leaves one opaque `\ceil`, with no
+    // stop (no step depends on it here).
+    let other = format!("ySetItem{{}}({cell})");
+    assert_eq!(
+        ceil_in(&definition, &other, ReadingMode::Default),
+        (
+            Some(Predicate::True),
+            vec![("hook-at-declared-sort", "hook-carries")],
+            None
+        ),
+        "default: {other}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &other, ReadingMode::Strict),
+        (
+            Some(Predicate::Ceil(internal_term(&definition, &other))),
+            vec![],
+            None
+        ),
+        "strict: {other}"
+    );
+}
+
+/// Map and List collections at the library's sorts, at a cell collection's sort and at a sort of
+/// the text's own, in the shapes kcompile writes (t39-cell-collection-map/kore.txt,
+/// t813-list-cell-collection/kore.txt): a Map cell collection `<accts>` of `<acct>` instances
+/// keyed on `<id>`, whose generated binding symbol is `function` and not `total` with no F1
+/// sentence; a List cell collection `<ys>` of `<y>` instances, likewise; `SortZMap` with the
+/// cell map's declarations at a sort with no collection cell and its binding's F1 sentence
+/// written; `SortWList` likewise beside the List cell collection.
+fn cell_map_and_list_definition() -> BackendDefinition {
+    let cell = |name: &str, arguments: &str, sort: &str, variables: &str| {
+        format!(
+            r"symbol Lbl'-LT-'{name}'-GT-'{{}}({arguments}) : {sort}{{}}
+                [cell{{}}(), constructor{{}}(), functional{{}}(), injective{{}}()]
+            axiom{{R}} \exists{{R}}(Val:{sort}{{}}, \equals{{{sort}{{}}, R}}(Val:{sort}{{}}, Lbl'-LT-'{name}'-GT-'{{}}({variables}))) [functional{{}}()]"
+        )
+    };
+    let collection = |sort: &str, hook: &str, unit: &str, element: &str, concat: &str| {
+        format!(
+            r#"hooked-sort {sort}{{}} [concat{{}}({concat}{{}}()), element{{}}({element}{{}}()),
+                hook{{}}("{hook}.{kind}"), unit{{}}({unit}{{}}())]
+            hooked-symbol {unit}{{}}() : {sort}{{}} [function{{}}(), hook{{}}("{hook}.unit")]
+            hooked-symbol {concat}{{}}({sort}{{}}, {sort}{{}}) : {sort}{{}}
+                [element{{}}({element}{{}}()), function{{}}(), hook{{}}("{hook}.concat"),
+                 unit{{}}({unit}{{}}())]"#,
+            kind = if hook == "MAP" { "Map" } else { "List" },
+        )
+    };
+    let one_value = |symbol: &str, sort: &str, arguments: &str| {
+        format!(
+            r"axiom{{R}} \exists{{R}}(Val:{sort}{{}}, \equals{{{sort}{{}}, R}}(Val:{sort}{{}}, {symbol}{{}}({arguments}))) [functional{{}}()]"
+        )
+    };
+    let sentences = [
+        "sort SortIdCell{} [] sort SortBalCell{} [] sort SortAcctCell{} [] sort SortAcctsCell{} []"
+            .to_owned(),
+        "sort SortYCell{} [] sort SortYsCell{} []".to_owned(),
+        cell("id", "SortInt{}", "SortIdCell", "K0:SortInt{}"),
+        cell("bal", "SortInt{}", "SortBalCell", "K0:SortInt{}"),
+        cell(
+            "acct",
+            "SortIdCell{}, SortBalCell{}",
+            "SortAcctCell",
+            "K0:SortIdCell{}, K1:SortBalCell{}",
+        ),
+        cell(
+            "accts",
+            "SortAcctCellMap{}",
+            "SortAcctsCell",
+            "K0:SortAcctCellMap{}",
+        ),
+        cell("y", "SortInt{}", "SortYCell", "K0:SortInt{}"),
+        cell("ys", "SortYCellList{}", "SortYsCell", "K0:SortYCellList{}"),
+        collection(
+            "SortAcctCellMap",
+            "MAP",
+            "Lbl'Stop'AcctCellMap",
+            "LblAcctCellMapItem",
+            "Lbl'Unds'AcctCellMap'Unds'",
+        ),
+        r#"hooked-symbol LblAcctCellMapItem{}(SortIdCell{}, SortAcctCell{}) : SortAcctCellMap{}
+            [function{}(), hook{}("MAP.element")]"#
+            .to_owned(),
+        collection("SortZMap", "MAP", "zMapUnit", "zMapItem", "zMapConcat"),
+        r#"hooked-symbol zMapItem{}(SortIdCell{}, SortAcctCell{}) : SortZMap{}
+            [function{}(), hook{}("MAP.element")]"#
+            .to_owned(),
+        one_value("zMapItem", "SortZMap", "K0:SortIdCell{}, V0:SortAcctCell{}"),
+        collection(
+            "SortYCellList",
+            "LIST",
+            "Lbl'Stop'YCellList",
+            "LblYCellListItem",
+            "Lbl'Unds'YCellList'Unds'",
+        ),
+        r#"hooked-symbol LblYCellListItem{}(SortYCell{}) : SortYCellList{}
+            [function{}(), hook{}("LIST.element")]"#
+            .to_owned(),
+        collection("SortWList", "LIST", "wListUnit", "wListItem", "wListConcat"),
+        r#"hooked-symbol wListItem{}(SortYCell{}) : SortWList{}
+            [function{}(), hook{}("LIST.element")]"#
+            .to_owned(),
+        one_value("wListItem", "SortWList", "K0:SortYCell{}"),
+        collection(
+            "SortMap",
+            "MAP",
+            "Lbl'Stop'Map",
+            "LblMapItem",
+            "Lbl'Unds'Map'Unds'",
+        ),
+        r#"hooked-symbol LblMapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
+            [function{}(), total{}(), hook{}("MAP.element")]"#
+            .to_owned(),
+        collection(
+            "SortList",
+            "LIST",
+            "Lbl'Stop'List",
+            "LblListItem",
+            "Lbl'Unds'List'Unds'",
+        ),
+        r#"hooked-symbol LblListItem{}(SortKItem{}) : SortList{}
+            [function{}(), total{}(), hook{}("LIST.element")]"#
+            .to_owned(),
+    ];
+    set_definition_with(&sentences.join("\n"))
+}
+
+/// What K's text states of a Map or List collection's value, by its sort (a8 Q74, answers of
+/// 2026-12-04):
+/// - the library's Map and List: `MAP.element`, `LIST.element` and `LIST.concat` have a value
+///   at every argument, `MAP.concat` exactly at two maps with no key in common
+///   (kk:t36-map-concat): no reading in either mode;
+/// - a Map cell collection's sort, by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test:
+///   the binding of the key cell's content to the instance is one element, the concatenation of
+///   two collections with no key in common their union, and a shared key no value (t405
+///   [ruling] A): no reading in either mode;
+/// - a List cell collection's sort (kk:t207-hook-result-sort (6)) and a Map or List sort of
+///   the text's own (t207 (7)): K's text states neither the element (where no F1 sentence is
+///   written) nor the concatenation, of distinct elements as of a repeated one. The value
+///   rests on the reading `hook-carries` of hook-at-declared-sort: a default-mode scope takes
+///   and records it, a strict one withholds it and leaves one opaque `\ceil` (no step depends on
+///   it here, so no stop).
+#[test]
+fn map_and_list_values_are_stated_at_library_and_cell_map_sorts_and_read_elsewhere() {
+    use k_rust_backend::term::{CollectionMetadata, CollectionSortKind};
+    let definition = cell_map_and_list_definition();
+    let kind_of = |sort: &str| {
+        definition
+            .symbols()
+            .values()
+            .find_map(|symbol| match &symbol.attributes.collection {
+                Some(CollectionMetadata::Map(map)) if map.map_sort.to_string() == sort => {
+                    Some(map.map_kind)
+                }
+                Some(CollectionMetadata::List(list)) if list.list_sort.to_string() == sort => {
+                    Some(list.set_kind)
+                }
+                _ => None,
+            })
+    };
+    assert_eq!(kind_of("SortMap"), Some(CollectionSortKind::Library));
+    assert_eq!(kind_of("SortList"), Some(CollectionSortKind::Library));
+    assert_eq!(
+        kind_of("SortAcctCellMap"),
+        Some(CollectionSortKind::CellCollection)
+    );
+    assert_eq!(
+        kind_of("SortZMap"),
+        Some(CollectionSortKind::Other {
+            element_value_written: true
+        })
+    );
+    assert_eq!(
+        kind_of("SortYCellList"),
+        Some(CollectionSortKind::Other {
+            element_value_written: false
+        })
+    );
+    assert_eq!(
+        kind_of("SortWList"),
+        Some(CollectionSortKind::Other {
+            element_value_written: true
+        })
+    );
+    let int = |n: u32| format!(r#"\dv{{SortInt{{}}}}("{n}")"#);
+    let id = |n: u32| format!("Lbl'-LT-'id'-GT-'{{}}({})", int(n));
+    let acct = |n: u32| {
+        format!(
+            "Lbl'-LT-'acct'-GT-'{{}}({}, Lbl'-LT-'bal'-GT-'{{}}({}))",
+            id(n),
+            int(0)
+        )
+    };
+    let binding = |symbol: &str, n: u32| format!("{symbol}{{}}({}, {})", id(n), acct(n));
+    let concat = |symbol: &str, left: &str, right: &str| format!("{symbol}{{}}({left}, {right})");
+    let kitem = |n: u32| format!("inj{{SortInt{{}}, SortKItem{{}}}}({})", int(n));
+    let library_binding = |n: u32| format!("LblMapItem{{}}({}, {})", kitem(n), kitem(n + 10));
+    let y = |n: u32| format!("Lbl'-LT-'y'-GT-'{{}}({})", int(n));
+    let item = |symbol: &str, n: u32| format!("{symbol}{{}}({})", y(n));
+    let cell_concat = "Lbl'Unds'AcctCellMap'Unds'";
+    let library_list_item = |n: u32| format!("LblListItem{{}}({})", kitem(n));
+    let stated = [
+        library_binding(1),
+        concat(
+            "Lbl'Unds'Map'Unds'",
+            &library_binding(1),
+            &library_binding(2),
+        ),
+        library_list_item(1),
+        concat(
+            "Lbl'Unds'List'Unds'",
+            &library_list_item(1),
+            &library_list_item(1),
+        ),
+        binding("LblAcctCellMapItem", 1),
+        concat(
+            cell_concat,
+            &binding("LblAcctCellMapItem", 1),
+            &binding("LblAcctCellMapItem", 2),
+        ),
+        // The F1 sentence of `zMapItem` is written, and one binding is no concatenation.
+        binding("zMapItem", 1),
+        item("wListItem", 1),
+    ];
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for subject in &stated {
+            assert_eq!(
+                ceil_in(&definition, subject, mode),
+                (Some(Predicate::True), vec![], None),
+                "{mode:?}: {subject}"
+            );
+        }
+        // A shared key at the library's Map: no value (kk:t36-map-concat), with no reading.
+        let shared = concat(
+            "Lbl'Unds'Map'Unds'",
+            &library_binding(1),
+            &library_binding(1),
+        );
+        assert_eq!(
+            ceil_in(&definition, &shared, mode),
+            (Some(Predicate::False), vec![], None),
+            "{mode:?}: {shared}"
+        );
+    }
+    // A shared key at the cell Map collection: two Map collections with a key in common have no
+    // concatenation (kk:t405-hook-attribute [ruling] A), so hook-at-declared-sort is not read.
+    // That the two bindings share a key is what rests on readings: the key is the content of
+    // the `<id>` cell, `Lbl'-LT-'id'-GT-'(1)`, which denotes one element only by its
+    // constructor's one value (kk:t400-ctor-functional, constructor-term-value-count) or by the
+    // meaning of its `functional` attribute with its written functional axiom
+    // (kk:t397-functional-attribute-alone, functional-attribute-meaning). A default-mode scope
+    // takes and records both; a strict one stops on both, as at any equality of two cell
+    // instances' keys.
+    let shared = concat(
+        cell_concat,
+        &binding("LblAcctCellMapItem", 1),
+        &binding("LblAcctCellMapItem", 1),
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Default),
+        (
+            Some(Predicate::False),
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("functional-attribute-meaning", "functional-axiom"),
+            ],
+            None
+        ),
+        "default: {shared}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Strict),
+        (
+            None,
+            vec![],
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
+        ),
+        "strict: {shared}"
+    );
+    // The contrasts, each differing from a stated case only in its sort.
+    let read = [
+        // The List cell collection's element: no F1 sentence, and t405 (5) states no LIST hook.
+        item("LblYCellListItem", 1),
+        concat(
+            "Lbl'Unds'YCellList'Unds'",
+            &item("LblYCellListItem", 1),
+            &item("LblYCellListItem", 2),
+        ),
+        // Distinct keys at a Map sort of the text's own: the concatenation is not stated.
+        concat(
+            "zMapConcat",
+            &binding("zMapItem", 1),
+            &binding("zMapItem", 2),
+        ),
+        // Two items of a List sort of the text's own, its element's F1 sentence written.
+        concat("wListConcat", &item("wListItem", 1), &item("wListItem", 2)),
+    ];
+    for subject in &read {
+        assert_eq!(
+            ceil_in(&definition, subject, ReadingMode::Default),
+            (
+                Some(Predicate::True),
+                vec![("hook-at-declared-sort", "hook-carries")],
+                None
+            ),
+            "default: {subject}"
+        );
+        assert_eq!(
+            ceil_in(&definition, subject, ReadingMode::Strict),
+            (
+                Some(Predicate::Ceil(internal_term(&definition, subject))),
+                vec![],
+                None
+            ),
+            "strict: {subject}"
+        );
+    }
+    // A shared key at the Map sort of the text's own: no value under `hook-carries`, which a
+    // default-mode scope takes and records, with the two readings on which the keys' equality
+    // rests, as at the cell Map above; a strict scope stops at the keys' equality, on the two
+    // points it rests on, as at the cell Map (re-recorded: an opaque `\ceil` was expected
+    // before the keys were asked).
+    let shared = concat(
+        "zMapConcat",
+        &binding("zMapItem", 1),
+        &binding("zMapItem", 1),
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Default),
+        (
+            Some(Predicate::False),
+            vec![
+                ("constructor-term-value-count", "one-value"),
+                ("functional-attribute-meaning", "functional-axiom"),
+                ("hook-at-declared-sort", "hook-carries"),
+            ],
+            None
+        ),
+        "default: {shared}"
+    );
+    assert_eq!(
+        ceil_in(&definition, &shared, ReadingMode::Strict),
+        (
+            None,
+            vec![],
+            OpenPoints::of([
+                OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ])
+        ),
+        "strict: {shared}"
+    );
+}
+
+/// A record, not an acceptance test: for each text in `KRUST_SET_SORT_KINDS` (separated by `:`),
+/// loads it and prints every `SET.Set` sort with its kind (the library's, a cell collection's or
+/// another), its element symbol and, at another sort, whether the text writes that symbol's
+/// one-value sentence (F1).
+/// Where it is not written, a set holding an element at that sort is defined only under the
+/// reading hook-carries (`SetSortKind::element_open_point`). The summary line counts the cell
+/// collection sorts and the sorts where that reading is asked.
+///
+/// A text is a kompiled directory, loaded at the main module its `runtime.json` names, or a
+/// `.kore` file, loaded at its last module (where a kompiled text writes its main one). With
+/// `KRUST_SET_SORT_KINDS_FILE` set, the texts are that file's lines instead. A text that does not
+/// read, parse or load is printed as `skipped` with its cause and the record goes on; each loaded
+/// text prints one line `summary TEXT CELL-SET-SORTS CELL-SET-SORTS-WITHOUT-F1`.
+#[test]
+#[ignore = "a record over kompiled texts named by KRUST_SET_SORT_KINDS"]
+fn kompiled_set_sorts_and_their_element_symbols_written_value() {
+    use k_rust_backend::term::{CollectionMetadata, SetSortKind};
+    let texts = match std::env::var("KRUST_SET_SORT_KINDS_FILE") {
+        Ok(file) => std::fs::read_to_string(file).expect("KRUST_SET_SORT_KINDS_FILE reads"),
+        Err(_) => std::env::var("KRUST_SET_SORT_KINDS")
+            .expect("KRUST_SET_SORT_KINDS names kompiled texts separated by `:`")
+            .replace(':', "\n"),
+    };
+    let load = |text: &std::path::Path| -> Result<BackendDefinition, String> {
+        let (file, main_module) = if text.is_dir() {
+            let runtime: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(text.join("runtime.json"))
+                    .map_err(|error| format!("runtime.json: {error}"))?,
+            )
+            .map_err(|error| format!("runtime.json: {error}"))?;
+            let main_module = runtime["main_module"]
+                .as_str()
+                .ok_or("runtime.json names no main module")?
+                .to_owned();
+            (text.join("definition.kore"), Some(main_module))
+        } else {
+            (text.to_path_buf(), None)
+        };
+        let source = std::fs::read_to_string(&file).map_err(|error| format!("read: {error}"))?;
+        let syntax = parse_definition(&source).map_err(|error| format!("parse: {error}"))?;
+        let main_module = match main_module {
+            Some(name) => name,
+            None => syntax
+                .modules
+                .last()
+                .map(|module| module.name.clone())
+                .ok_or("no module")?,
+        };
+        BackendDefinition::internalize(&syntax, &main_module)
+            .map_err(|error| format!("load {main_module}: {error}"))
+    };
+    let mut unpaired = Vec::new();
+    for text in texts.lines().map(str::trim).filter(|path| !path.is_empty()) {
+        let directory = std::path::Path::new(text);
+        let definition = match load(directory) {
+            Ok(definition) => definition,
+            Err(cause) => {
+                println!("skipped {text}: {}", cause.lines().next().unwrap_or(""));
+                continue;
+            }
+        };
+        let main_module = definition.main_module().to_string();
+        let mut sorts = std::collections::BTreeMap::new();
+        for symbol in definition.symbols().values() {
+            if let Some(CollectionMetadata::Set(set)) = &symbol.attributes.collection {
+                sorts.insert(set.list_sort.to_string(), set.clone());
+            }
+        }
+        let hooked = definition
+            .sorts()
+            .iter()
+            .filter(|(_, info)| info.hook.as_deref() == Some("SET.Set"))
+            .map(|(name, _)| name.to_string())
+            .collect::<Vec<_>>();
+        if hooked != sorts.keys().cloned().collect::<Vec<_>>() {
+            unpaired.push(text.to_owned());
+        }
+        println!("{} ({main_module}):", directory.display());
+        let cell_sets = sorts
+            .values()
+            .filter(|set| set.set_kind == SetSortKind::CellCollection)
+            .count();
+        let unwritten = sorts
+            .values()
+            .filter(|set| set.set_kind.element_open_point().is_some())
+            .count();
+        println!("summary {text} {cell_sets} {unwritten}");
+        for (sort, set) in &sorts {
+            let written = match set.set_kind {
+                SetSortKind::Library => "unread at the library's sort".to_owned(),
+                SetSortKind::CellCollection => "unread at a cell collection's sort".to_owned(),
+                SetSortKind::Other {
+                    element_value_written,
+                } => element_value_written.to_string(),
+            };
+            println!(
+                "  {sort}: {:?}, element {}, element_value_written {written}, element_open_point {:?}",
+                set.set_kind,
+                set.symbols.element,
+                set.set_kind.element_open_point(),
+            );
+        }
+    }
+    assert!(
+        unpaired.is_empty(),
+        "every sort hooked SET.Set is some symbol's set collection: {unpaired:?}"
+    );
+}

@@ -397,6 +397,7 @@ impl ConstructorCountAsks {
     /// Whether what is owed is kk:t400's `one-value` alone: no application owes kk:t397's
     /// `functional-axiom`, a reading of another parameter, alone or as one of a pair (a pair's
     /// count may rest on `functional-axiom`, which is not `one-value`'s).
+    #[cfg(feature = "z3")]
     #[must_use]
     pub(crate) fn owes_one_value_alone(self) -> bool {
         let WrittenSelectedCount {
@@ -774,6 +775,17 @@ pub struct SymbolAttributes {
     /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
     /// definition's overload axioms once every symbol and sort is known.
     pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
+    /// The overload family the symbol is a production of, by an index unique among the
+    /// definition's families (`definition::OverloadGraph::family_index`), `None` where
+    /// [`Self::overload_family`] is. Two productions of different families are related by no
+    /// chain of overload equations (`term::head::ArgumentRoots::Overloaded`).
+    pub(crate) overload_family_id: Option<OverloadFamilyKey>,
+    /// Which overload steps the symbol is a member of the text writes ([`OverloadStepsWritten`]),
+    /// read from the definition's overload axioms; `All` outside the overload relation. Work
+    /// that separates or decomposes an application of a production of a ruled family asks
+    /// kk:t407-overload-uncovered's reading only where a step it crosses is not written
+    /// (`open_point::separates_overload_family`).
+    pub(crate) overload_steps: OverloadStepsWritten,
     /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
     /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
     /// `\not(\and(c(X̄), inj{S', S}(Y)))` ([ruling.kore] (6)), so no element is both among
@@ -894,6 +906,47 @@ pub struct SymbolAttributes {
     pub(crate) class_apart_from_injections: Arc<ClassApartness>,
 }
 
+/// An overload family of the definition ([`SymbolAttributes::overload_family_id`]).
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) struct OverloadFamilyKey {
+    /// The family's index, unique among the definition's families
+    /// (`definition::OverloadGraph::family_index`).
+    pub(crate) index: u32,
+}
+
+/// Which of the overload steps a production of an overload family is a member of the text
+/// writes ([`SymbolAttributes::overload_steps`]). A step is one overload pair, a greater
+/// production over a lesser, and it is written where the pair's axiom writes the overload
+/// equation (`definition::written_overload_equation`): then it is a sentence of the text,
+/// whatever the family's shape, and a lift through it reads nothing of K's text. Where only the
+/// `symbol-overload` attribute names the pair, the step is kk:t197-overload-ctor's reading of
+/// K's text, and so is the restriction under which kk:t407-overload-uncovered's readings speak
+/// of the greater production's terms (k-rust-a8's rulings Q35, Q43c of 2026-12-04).
+///
+/// A decomposition of two applications of the production crosses the steps it is the greater
+/// of alone: only those restrict its own terms. A separation of its terms from another root's
+/// crosses every step of its family: its class is every term an overload equation equates with
+/// one of its terms, which reaches, through each greater production's other lessers and each
+/// lesser's own steps, every production connected to it, so every step of the connected
+/// relation, chains included (k-rust-a8's ruling Q48 (a) of 2026-12-04). Only a decomposition
+/// through written steps asks nothing: a written step is an equation, which states no
+/// apartness, so a separation asks `overload-equal`'s distinctness however many of the steps it
+/// crosses are written (k-rust-a8's ruling Q57 of 2026-12-04).
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub(crate) enum OverloadStepsWritten {
+    /// Every step of the production's family is written; so for every symbol outside the
+    /// overload relation.
+    #[default]
+    All,
+    /// Every step the production is the greater of is written, and some step of its family is
+    /// not: its own terms are restricted by written sentences alone, but its class reaches terms
+    /// some step relates through K's text only.
+    AsGreater,
+    /// Some step the production is the greater of is not written: its terms at the arguments
+    /// that step covers are the lesser's by K's text alone.
+    NotAsGreater,
+}
+
 /// The source sorts at which an injection is apart from every term of a bounded class of
 /// anywhere side roots under kk:t818-kore-anywhere-apart's `congruence-apart` (its (7),
 /// k-rust-a8's ruling Q3 of 2026-12-03; [`SymbolAttributes::class_apart_from_injections`]),
@@ -920,13 +973,18 @@ pub(crate) struct ValueReadings {
     /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]):
     /// kk:t397-functional-attribute-alone's `functional-axiom` gives the value.
     pub(crate) functional_axiom: bool,
+    /// Two overloaded applications compared apart one level or more below the roots
+    /// (`head::ArgumentRoots::Overloaded`): kk:t407-overload-uncovered's `overload-equal`, under
+    /// which the overload equations are bounded steps (k-rust-a8's ruling Q29 of 2026-12-04).
+    /// Never set on a class ([`ClassApartness`]), only by a comparison of forms.
+    pub(crate) overload_equal: bool,
 }
 
 impl ValueReadings {
     /// No reading: every member's value is stated by a written sentence.
     #[must_use]
     pub(crate) fn is_empty(self) -> bool {
-        !self.production_value && !self.functional_axiom
+        !self.production_value && !self.functional_axiom && !self.overload_equal
     }
 
     /// The readings either rests on.
@@ -935,6 +993,7 @@ impl ValueReadings {
         Self {
             production_value: self.production_value || other.production_value,
             functional_axiom: self.functional_axiom || other.functional_axiom,
+            overload_equal: self.overload_equal || other.overload_equal,
         }
     }
 }
@@ -1043,6 +1102,8 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             parted_constant_keywords,
             cell_collection_instance: false,
             overload_family: None,
+            overload_family_id: None,
+            overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
@@ -1087,6 +1148,8 @@ impl SymbolAttributes {
             parted_constant_keywords: None,
             cell_collection_instance: false,
             overload_family: None,
+            overload_family_id: None,
+            overload_steps: OverloadStepsWritten::All,
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
@@ -1483,6 +1546,33 @@ impl SymbolAttributes {
         self.stated.one_value_at(sort_arguments) || self.has_one_value(count)
     }
 
+    /// [`Self::has_one_value_at`] with [`OneValue::AtMost`] at a site whose answer no stays
+    /// sound in every reading: where the at most one value rests on a reading (kk:t400's
+    /// `one-value` at a constructor, kk:t397's `functional-axiom` at a symbol whose one value
+    /// rests on `functional{}()` alone), a default-mode scope takes it and records it, and
+    /// anywhere else (strict, work no run answers with) the answer is no without stopping
+    /// (`open_point::value_count_decides_symbolically`). Where the attributes or a written
+    /// sentence state it (a `function{}()` symbol by that attribute's convention,
+    /// kk:t244-eq-many-valued-no-functional), it holds and nothing is asked.
+    #[must_use]
+    pub(crate) fn has_at_most_one_value_at_symbolically(&self, sort_arguments: &[Sort]) -> bool {
+        let constructor = || ConstructorCountAsks::of_symbol(self).read_symbolically();
+        if self.t400_selected && self.one_value_rests_on_constructor_reading() {
+            return constructor();
+        }
+        if self.stated.one_value_at(sort_arguments) {
+            return true;
+        }
+        if self.one_value_rests_on_constructor_reading() {
+            return constructor();
+        }
+        self.at_most_one_value()
+            || (self.at_most_one_value_rests_on_functional_axiom()
+                && crate::open_point::value_count_decides_symbolically(
+                    crate::open_point::ValueCountReading::FunctionalAxiom,
+                ))
+    }
+
     /// An equation may replace an application by another term: a function, a macro or alias,
     /// or an `anywhere{}()` symbol, whose anywhere rules are equations of it. This is a shape of
     /// the definition, no fact of the symbol: a plain `anywhere{}()` symbol is computed though
@@ -1868,6 +1958,10 @@ impl SymbolAttributes {
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_family_id: _,
+            // Read from the definition's overload axioms, not declared by this symbol.
+            overload_steps: _,
             // Read from the definition's subsort and overload axioms by kk:t401's scope test,
             // not declared by this symbol.
             apart_from_injections: _,
@@ -1966,12 +2060,33 @@ pub struct CollectionSymbols {
     pub concat: Name,
 }
 
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct MapDefinition {
     pub symbols: CollectionSymbols,
     pub key_sort: Sort,
     pub value_sort: Sort,
     pub map_sort: Name,
+    /// What K's text states about the `MAP.Map` sort ([`CollectionSortKind`]), told by the same
+    /// test as a set's (`ListDefinition::set_kind`).
+    pub map_kind: CollectionSortKind,
+}
+
+/// The fields as written, `map_kind` only where it is `Other`: the library's Map and a cell
+/// collection's print as they did before the field, so a name that digests a printed definition
+/// (`data_term::names`) is the same for them (the kind is the sort's, which `map_sort` names).
+impl std::fmt::Debug for MapDefinition {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut debug = formatter.debug_struct("MapDefinition");
+        debug
+            .field("symbols", &self.symbols)
+            .field("key_sort", &self.key_sort)
+            .field("value_sort", &self.value_sort)
+            .field("map_sort", &self.map_sort);
+        if matches!(self.map_kind, CollectionSortKind::Other { .. }) {
+            debug.field("map_kind", &self.map_kind);
+        }
+        debug.finish()
+    }
 }
 
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -1979,66 +2094,226 @@ pub struct ListDefinition {
     pub symbols: CollectionSymbols,
     pub element_sort: Sort,
     pub list_sort: Name,
-    /// For a `SET.Set` sort, what K's text states about it ([`SetSortKind`]); a `LIST.List`
-    /// sort is `Library` and never reads it.
+    /// For a `SET.Set` or a `LIST.List` sort, what K's text states about it
+    /// ([`CollectionSortKind`]), told by the test a map's is (`MapDefinition::map_kind`).
     pub set_kind: SetSortKind,
 }
 
-/// Which `SET.Set` sort a set's is, by the written text, and so what K's text states of the
-/// concatenation of two of its sets with an element in common.
+/// Which sort of its collection hook (`SET.Set`, `MAP.Map`) a collection's sort is, by the
+/// written text, and so what K's text states of its unit, element and concatenation symbols.
+/// A set's (`ListDefinition::set_kind`) and a map's (`MapDefinition::map_kind`) are told by one
+/// test ([`Self::of`]) and asked one question ([`Self::element_open_point`]).
 ///
-/// - `Library`: the library's Set sort (kk:t405-hook-attribute [ruling.kore] (2): hooked
-///   `SET.Set`, its element declared at `KItem`). The concatenation has no value
-///   (`domains.md` 705-709, kk:t35-set-concat-overlap), so a set holding an element twice is
-///   `\bottom`.
-/// - `CellCollection`: a cell collection's sort (t405 (5)'s reader test). Whether the
-///   concatenation has no value or de-duplicates is open (kk:t207-hook-result-sort (5)).
-/// - `Other`: any other `SET.Set` sort. K's text does not state `SET.concat` there
-///   (kk:t207-hook-result-sort (7)), and its readings disagree.
+/// - `Library`: the library's sort (kk:t405-hook-attribute [ruling.kore] (2): hooked `SET.Set`,
+///   its element declared at `KItem`; hooked `MAP.Map`, its element at `KItem, KItem`). K's own
+///   `SET.element` and `MAP.element` have a value at every argument; the concatenation of two
+///   sets with an element in common has no value (`domains.md` 705-709,
+///   kk:t35-set-concat-overlap), so a set holding an element twice is `\bottom`.
+/// - `CellCollection`: a Set or a Map cell collection's sort, by the reader's test of
+///   kk:t405-hook-attribute [ruling.kore] (5) over the written cell declarations. There K's text
+///   states the hooks of the sort's own domain (t405 [ruling] A; [ruling.kore] (2) "passes by
+///   (5)", and (5)'s convention): the unit is the collection of no instance, the element the
+///   collection of one instance (Set) or the binding of the key cell's content to the instance
+///   (Map), one element, and the concatenation of two collections with no instance (Set) or no
+///   key (Map) in common the collection of the instances of both. So the element symbol has a
+///   value at every instance, written F1 sentence or not, and nothing here is a reading. Only
+///   the concatenation of two Set collections with an instance in common is not stated (t405
+///   (5)'s last item): whether it has no value or de-duplicates is open
+///   (kk:t207-hook-result-sort (5)).
+/// - `Other`: any other sort hooked `SET.Set`, `MAP.Map` or `LIST.List`, a text's own sort that
+///   passes neither t405 (2)'s test nor (5)'s (kk:t207-hook-result-sort (7)), and a List cell
+///   collection's sort (t207 (6); t405 [ruling.kore] (5): "what the LIST hooks state at a List
+///   collection's sort is not ruled here"). K's text does not state the collection hooks
+///   there, and its readings disagree: not the element's value (below), and not the
+///   concatenation's, of distinct elements as of a repeated one ([`Self::concat_open_point`]).
 ///
-/// At the last two a repeated element is the open point
-/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
-/// answered as every point is: a default-mode run takes the parameter's reading
-/// `hook-carries`, under which the set is `\bottom` as at the library's sort, and records it; a
-/// strict run stops there, naming the point; work that takes no reading leaves it undecided.
-#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub enum SetSortKind {
+/// At `CellCollection` (Set) and `Other` a repeated element is the open point
+/// [`OpenPoint::HOOK_AT_DECLARED_SORT`](crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
+/// ([`Self::repeat_open_point`]), answered as every point is: a default-mode run takes the
+/// parameter's reading `hook-carries`, under which the set is `\bottom` as at the library's
+/// sort, and records it; a strict run stops there, naming the point; work that takes no reading
+/// leaves it undecided.
+///
+/// At `Other` the element symbol (the sort's `SET.element` or `MAP.element` counterpart) has a
+/// value at an argument only where the hook carries to that sort, or where the text writes a
+/// sentence that says so: without either it is a declared symbol, and an application of it may
+/// have no value. `element_value_written` records whether the text writes form F1,
+/// `∃V. V = elem(K)`, for that symbol (the sentence a kompiled text writes for a `functional` or
+/// `total` declaration; introduction-to-matching-logic.tex:960-964, kk:t397 reason (2)); where it
+/// does not, a collection with an element is defined only under the reading `hook-carries`
+/// ([`Self::element_open_point`]). The attribute alone is no such sentence (kk:t397's own
+/// reading), nor is `total{}()` beside `function{}()` (kk:t465).
+#[derive(Clone, Copy, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum CollectionSortKind {
     #[default]
     Library,
     CellCollection,
-    Other,
+    Other {
+        element_value_written: bool,
+    },
 }
 
-impl SetSortKind {
-    /// The kind of the `SET.Set` sort `name`, read from the written `definition`.
+/// The name the set and list definitions' `set_kind` field and its readers use for
+/// [`CollectionSortKind`].
+pub type SetSortKind = CollectionSortKind;
+
+/// The variant's name, and the field only where no F1 sentence is written for the element
+/// symbol, so a name that digests a printed definition (`data_term::names`) of a text that
+/// writes it is the same as before the field.
+impl std::fmt::Debug for CollectionSortKind {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Library => formatter.write_str("Library"),
+            Self::CellCollection => formatter.write_str("CellCollection"),
+            Self::Other {
+                element_value_written: true,
+            } => formatter.write_str("Other"),
+            Self::Other {
+                element_value_written: false,
+            } => formatter
+                .debug_struct("Other")
+                .field("element_value_written", &false)
+                .finish(),
+        }
+    }
+}
+
+impl CollectionSortKind {
+    /// The kind of the sort `name` declared with `hook{}("<hook>")` (`SET.Set`, `MAP.Map` or
+    /// `LIST.List`), read from the written `definition`; `element_value_written` is whether the
+    /// text writes an F1 sentence for the sort's element symbol (read only at `Other`). A List
+    /// cell collection's sort fails `cell_collection_sort` (t405 [ruling.kore] (5) states the
+    /// SET and MAP hooks only) and is no library sort, so it is `Other`.
     #[must_use]
-    pub fn of(definition: &k_rust_kore::kore::ast::Definition, name: &str) -> Self {
-        use k_rust_kore::kore::query::{cell_collection_sort, library_set_sort};
+    pub fn of(
+        definition: &k_rust_kore::kore::ast::Definition,
+        name: &str,
+        hook: &str,
+        element_value_written: bool,
+    ) -> Self {
+        use k_rust_kore::kore::query::{cell_collection_sort, library_collection_sort};
         if cell_collection_sort(definition, name) {
             Self::CellCollection
-        } else if library_set_sort(definition, name) {
+        } else if library_collection_sort(definition, name).is_some_and(|sort| sort.hook == hook) {
             Self::Library
         } else {
-            Self::Other
+            Self::Other {
+                element_value_written,
+            }
         }
     }
 
     /// The open point a set of this sort holding an element twice reaches, or `None` where
-    /// such a set is `\bottom`.
+    /// such a set is `\bottom`. Read only at a set's sort.
     #[must_use]
     pub fn repeat_open_point(self) -> Option<crate::open_point::OpenPoint> {
         match self {
             Self::Library => None,
-            Self::CellCollection | Self::Other => {
+            Self::CellCollection | Self::Other { .. } => {
                 Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT)
             }
         }
     }
+
+    /// The open point the value of a collection of this sort holding an element reaches,
+    /// whatever its other elements: `None` at the library's sort (K's own `SET.element` and
+    /// `MAP.element`, a value at every argument, kk:t35-set-concat-overlap,
+    /// kk:t36-map-concat), at a cell collection's sort (the element stated one element,
+    /// kk:t405-hook-attribute [ruling] A and [ruling.kore] (2), (5)), and where the text writes
+    /// the element symbol's F1 sentence; otherwise the element's value is the reading
+    /// `hook-carries` of hook-at-declared-sort (kk:t207-hook-result-sort (7)).
+    #[must_use]
+    pub fn element_open_point(self) -> Option<crate::open_point::OpenPoint> {
+        match self {
+            Self::Library
+            | Self::CellCollection
+            | Self::Other {
+                element_value_written: true,
+            } => None,
+            Self::Other {
+                element_value_written: false,
+            } => Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
+        }
+    }
+
+    /// The open point the value of a concatenation of collections of this sort reaches, its
+    /// operands' values aside: `None` at the library's sort (kk:t35-set-concat-overlap,
+    /// kk:t36-map-concat; `LIST.concat` has a value at every two lists) and at a Set or Map cell
+    /// collection's sort, where K's text states the concatenation of two collections with no
+    /// instance or key in common (kk:t405-hook-attribute [ruling] A, [ruling.kore] (5); a
+    /// repeated Set instance is [`Self::repeat_open_point`], a shared Map key no value). At
+    /// `Other` K's text states no concatenation, of distinct elements as of a repeated one
+    /// (kk:t207-hook-result-sort (6), (7)): the value is the reading `hook-carries` of
+    /// hook-at-declared-sort, under which it is the library operation's.
+    #[must_use]
+    pub fn concat_open_point(self) -> Option<crate::open_point::OpenPoint> {
+        match self {
+            Self::Library | Self::CellCollection => None,
+            Self::Other { .. } => Some(crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT),
+        }
+    }
 }
 
-/// The fields as written, `set_kind` only where it is not [`SetSortKind::Library`]: every
-/// `LIST.List` sort and the library's Set print as they did before the field, so a name that
-/// digests a printed definition (`data_term::names`) is the same for them.
+/// The open point the value of a collection term of this `kind` reaches, its items' values
+/// aside, or `None` where K's text states it: the point of its element symbol where it holds
+/// an item ([`CollectionSortKind::element_open_point`]), else of its concatenation where it is
+/// one of two parts or more, items and rest together
+/// ([`CollectionSortKind::concat_open_point`]). Every other term, and a collection with no
+/// item and no concatenation, reaches none. A repeated element at a cell Set collection's sort
+/// is not read here: it is a point only where the items are not shown apart
+/// ([`CollectionSortKind::repeat_open_point`]).
+pub(crate) fn element_open_point(kind: &TermKind) -> Option<crate::open_point::OpenPoint> {
+    let (collection_kind, items, parts) = match kind {
+        TermKind::Set {
+            definition,
+            elements,
+            rest,
+        } => (
+            definition.set_kind,
+            elements.len(),
+            elements.len() + usize::from(rest.is_some()),
+        ),
+        TermKind::Map {
+            definition,
+            entries,
+            rest,
+        } => (
+            definition.map_kind,
+            entries.len(),
+            entries.len() + usize::from(rest.is_some()),
+        ),
+        TermKind::List {
+            definition,
+            heads,
+            rest,
+        } => {
+            let tails = rest.as_ref().map_or(0, |(_, tails)| tails.len());
+            let items = heads.len() + tails;
+            (
+                definition.set_kind,
+                items,
+                items + usize::from(rest.is_some()),
+            )
+        }
+        _ => return None,
+    };
+    let element = if items > 0 {
+        collection_kind.element_open_point()
+    } else {
+        None
+    };
+    element.or_else(|| {
+        if parts > 1 {
+            collection_kind.concat_open_point()
+        } else {
+            None
+        }
+    })
+}
+
+/// The fields as written, `set_kind` only where it is not [`SetSortKind::Library`]: the library's
+/// Set and List print as they did before the field, so a name that digests a printed definition
+/// (`data_term::names`) is the same for them.
 impl std::fmt::Debug for ListDefinition {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut debug = formatter.debug_struct("ListDefinition");
@@ -2143,6 +2418,9 @@ pub struct TermAttributes {
     /// The term is a normal form built of normal forms, so two different constructor-like
     /// terms denote different values. Hereditary; an injection of a cell collection's instance
     /// (`SymbolAttributes::cell_collection_instance`) is never one, nor any term above it.
+    /// Readers choose [`TermAttributes::constructor_shape`] or
+    /// [`TermAttributes::constructor_claimed`]; the remaining direct reads of this field are
+    /// being moved onto one of them (claimreaders audit, a8 Q54).
     pub constructor_like: bool,
     pub concrete_after_normalization: bool,
     pub can_be_evaluated: bool,
@@ -2161,6 +2439,12 @@ pub struct TermAttributes {
     /// that a value claim the term carries rests on it too ([`TermAttributes::value_claimed`]).
     /// Set only by `Term::allocate`, from the kind (`rigidity_reading`).
     rigidity_reading: bool,
+    /// Some set in this term holds an element at a `SET.Set` sort whose element symbol has a
+    /// value at an element only under the reading `hook-carries` of hook-at-declared-sort
+    /// ([`SetSortKind::element_open_point`]), so that a value claim the term carries rests on
+    /// that reading too ([`TermAttributes::value_claimed`]). Set only by `Term::allocate`, from
+    /// the kind (`element_value_reading`).
+    element_value_reading: bool,
     /// See [`TermAttributes::k_cells`]; set only by `Term::allocate`, from the kind.
     k_cells: u8,
     /// See [`TermAttributes::may_be_rigid`]; set only by `Term::allocate`, from the kind.
@@ -2192,6 +2476,7 @@ impl Default for TermAttributes {
             hookless_literal: false,
             reading_float: false,
             rigidity_reading: false,
+            element_value_reading: false,
             k_cells: 0,
             may_be_rigid: false,
             shape: head::Shape::Variable,
@@ -2204,11 +2489,12 @@ impl Default for TermAttributes {
 
 /// Every field but `first_conjunct`, which is a subterm the kind printed beside the attributes
 /// already holds (a chain of conjunctions would print it again at every level), and
-/// `text_separation`, bits of sort hashes that the kind gives.
+/// `text_separation`, bits of sort hashes that the kind gives. `element_value_reading` is
+/// printed only where it holds, so a term holding no such set prints as before the field.
 impl fmt::Debug for TermAttributes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("TermAttributes")
+        let mut debug = formatter.debug_struct("TermAttributes");
+        debug
             .field("variables", &self.variables)
             .field("evaluated", &self.evaluated)
             .field("value_claimed", &self.value_claimed)
@@ -2222,7 +2508,11 @@ impl fmt::Debug for TermAttributes {
             .field("has_macro_or_alias", &self.has_macro_or_alias)
             .field("hookless_literal", &self.hookless_literal)
             .field("reading_float", &self.reading_float)
-            .field("rigidity_reading", &self.rigidity_reading)
+            .field("rigidity_reading", &self.rigidity_reading);
+        if self.element_value_reading {
+            debug.field("element_value_reading", &self.element_value_reading);
+        }
+        debug
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
             .field("shape", &self.shape)
@@ -2268,9 +2558,52 @@ impl TermAttributes {
     /// claim rests on the reading, and this asks it in the reader's scope
     /// (`SymbolAttributes::has_rigid_normal_forms`): a default run takes and records it, a
     /// strict run halts, and work that must hold in every reading withholds the claim.
+    ///
+    /// Likewise a collection whose element symbol has no written one-value sentence (F1), or
+    /// that is a concatenation, at a sort where K's text does not state the hook has a value
+    /// only under the reading `hook-carries` of hook-at-declared-sort ([`element_open_point`]):
+    /// where the term holds one,
+    /// the claim rests on that reading, asked as the definedness walk asks it at the same set
+    /// (`definedness::element_value_stated`): a default run takes and records it, and strict
+    /// work and work that takes no reading withhold the claim, leaving the set's definedness to
+    /// the walk's one opaque `\ceil`.
     pub fn value_claimed(&self) -> bool {
         self.value_claimed
             && (!self.rigidity_reading || crate::open_point::rests_on_functional_axiom())
+            && (!self.element_value_reading || crate::definedness::element_value_stated())
+    }
+
+    /// Whether the term holds a set whose value rests on the reading `hook-carries` of
+    /// hook-at-declared-sort (`element_value_reading`), so that [`Self::value_claimed`] and
+    /// [`Self::constructor_claimed`] ask that reading.
+    pub(crate) fn rests_on_element_value_reading(&self) -> bool {
+        self.element_value_reading
+    }
+
+    /// Whether the term is built as a constructor-like term is (the stored `constructor_like`
+    /// mark), read as a fact about its writing only: a normal form built of normal forms, with
+    /// no claim that it denotes one value. A reader takes this only where its answer is the same
+    /// whether or not each element application in the term is defined and has one value (a
+    /// guard that a claim read after it decides, a syntactic side condition, a root's being a
+    /// constructor of its own sort). A reader that concludes a definedness, a disequality, or
+    /// a decomposition by a constructor's injectivity or distinctness from the mark concludes
+    /// something of the value, and reads [`Self::constructor_claimed`].
+    pub fn constructor_shape(&self) -> bool {
+        self.constructor_like
+    }
+
+    /// Whether `constructor_like` holds as a claim about the value the term denotes: that it is
+    /// defined and apart from every other constructor-like term's. The stored mark is that
+    /// claim under the reading `hook-carries` of hook-at-declared-sort where the term holds a
+    /// set whose value rests on it (`element_value_reading`); there the reading is asked in the
+    /// reader's scope as [`Self::value_claimed`] asks it: a default run takes and records it,
+    /// strict work and work that takes no reading withhold the claim. A reader that concludes
+    /// a definedness or a disequality from the mark reads this; one whose answer the withheld
+    /// claim leaves undecided carries that undecided answer, or a step that depends on it asks
+    /// the point (`definedness::element_value_at_step`), never a bare "no".
+    pub fn constructor_claimed(&self) -> bool {
+        self.constructor_like
+            && (!self.element_value_reading || crate::definedness::element_value_stated())
     }
 
     /// Whether `definedness::ceil_term` of this term is empty for every definition, by
@@ -3658,12 +3991,10 @@ impl Term {
         // The overload family's route, where the reading of kk:t396 it may rest on was taken
         // (`attribute_read`) or it rests on none.
         let overload = |attribute_read: bool| {
-            difference
-                .overload
-                .is_some_and(|(meet_closed, on_attribute)| {
-                    (attribute_read || !on_attribute)
-                        && crate::open_point::separates_overload_family(meet_closed)
-                })
+            difference.overload.is_some_and(|(steps, on_attribute)| {
+                (attribute_read || !on_attribute)
+                    && crate::open_point::separates_overload_family(steps)
+            })
         };
         if difference.on_attribute {
             // One ask of kk:t396: read, every route that rests on it is taken.
@@ -3992,7 +4323,8 @@ impl Term {
                 }
                 TermKind::Injection { term, .. } => defined(term),
                 TermKind::List { heads, rest, .. } => {
-                    heads.lacking(Flag::CeilFree).all(defined)
+                    element_open_point(self.kind()).is_none()
+                        && heads.lacking(Flag::CeilFree).all(defined)
                         && rest.as_ref().is_none_or(|(middle, tails)| {
                             defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
                         })
@@ -4000,6 +4332,7 @@ impl Term {
                 TermKind::Map { entries, rest, .. } => {
                     let summary = entries.summary();
                     rest.is_none()
+                        && element_open_point(self.kind()).is_none()
                         && (entries.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
@@ -4011,6 +4344,7 @@ impl Term {
                 TermKind::Set { elements, rest, .. } => {
                     let summary = elements.summary();
                     rest.is_none()
+                        && element_open_point(self.kind()).is_none()
                         && (elements.len() < 2
                             || (summary.extra.keys_share_one_header()
                                 && !summary.collision
@@ -4024,6 +4358,72 @@ impl Term {
                 }
                 TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
             }
+    }
+
+    /// [`TermAttributes::ceil_free`] under kk:t207-hook-result-sort's reading `hook-carries` of
+    /// hook-at-declared-sort, asking nothing: the term is ceil-free, or every obligation in it
+    /// is the value of a collection at a sort where K's text does not state the hook
+    /// ([`element_open_point`]: its element symbol's, or its concatenation's), and every node
+    /// above such a collection is defined once its parts are. Under the reading the hook is the
+    /// library operation at that sort, so such a collection is defined exactly where it would be
+    /// at the library's sort: a list where its items and its rest are; a map (a set) without a
+    /// rest where its keys and values (its elements) are and no two keys (elements) denote one
+    /// element, claimed by the test `ceil_free` takes (fewer than two keys, or keys sharing one
+    /// header and repeating none, with no key whose separation rests on a reading). Any other
+    /// map or set, one with a rest included, is not claimed.
+    ///
+    /// What is not claimed holds in every reading. Only terms that hold such a collection
+    /// (`element_value_reading`) are walked. Its `true` claims nothing by itself: the reader
+    /// asks the reading where it uses it (`definedness::element_value_stated`).
+    #[must_use]
+    pub(crate) fn ceil_free_under_hook_carries(&self) -> bool {
+        let defined = Self::ceil_free_under_hook_carries;
+        let attributes = self.attributes();
+        attributes.ceil_free()
+            || attributes.element_value_reading
+                && match self.kind() {
+                    TermKind::Application {
+                        symbol,
+                        sort_arguments,
+                        arguments,
+                    } => {
+                        !symbol.attributes.owes_definedness_at(sort_arguments)
+                            && arguments.iter().all(defined)
+                    }
+                    TermKind::Injection { term, .. } => defined(term),
+                    TermKind::List { heads, rest, .. } => {
+                        heads.lacking(Flag::CeilFree).all(defined)
+                            && rest.as_ref().is_none_or(|(middle, tails)| {
+                                defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
+                            })
+                    }
+                    TermKind::Map { entries, rest, .. } => {
+                        let summary = entries.summary();
+                        rest.is_none()
+                            && (entries.len() < 2
+                                || (summary.extra.keys_share_one_header()
+                                    && !summary.collision
+                                    && !summary.extra.holds_reading_pair_key()))
+                            && entries
+                                .lacking(Flag::CeilFree)
+                                .all(|(key, value)| defined(key) && defined(value))
+                    }
+                    TermKind::Set { elements, rest, .. } => {
+                        let summary = elements.summary();
+                        rest.is_none()
+                            && (elements.len() < 2
+                                || (summary.extra.keys_share_one_header()
+                                    && !summary.collision
+                                    && !summary.extra.holds_reading_pair_key()))
+                            && elements.lacking(Flag::CeilFree).all(defined)
+                    }
+                    TermKind::And(left, right) => {
+                        defined(left)
+                            && defined(right)
+                            && left.first_conjunct() == right.first_conjunct()
+                    }
+                    TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
+                }
     }
 
     /// A: no value of one term is a value of the other on any valuation.
@@ -4246,6 +4646,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.hookless_literal = holds_hookless_literal(kind);
     attributes.reading_float = holds_reading_float(kind);
     attributes.rigidity_reading = rigidity_reading(kind);
+    attributes.element_value_reading = element_value_reading(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
@@ -4456,23 +4857,31 @@ fn ceil_free(kind: &TermKind) -> bool {
         // only under it, so a map with two keys or more one of which holds one owes its
         // definedness, which the definedness walk decides pair by pair, reading the point
         // there (`definedness::keys_apart`).
+        //
+        // A collection whose value rests on a reading (`element_open_point`: an element symbol
+        // with no written F1 sentence, or a concatenation, at a sort where K's text does not
+        // state the hook, kk:t207-hook-result-sort (6), (7)) owes its definedness, which the
+        // walk asks there (`definedness::ceil_term_node`).
         TermKind::Map { entries, rest, .. } => {
             let summary = entries.summary();
             rest.is_none()
+                && element_open_point(kind).is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
                 && (entries.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
-        // The items' summaries; a list has no obligation of its own.
+        // The items' summaries; a list has no obligation of its own but the reading above.
         TermKind::List { heads, rest, .. } => {
-            list_items_hold(heads, rest, Flag::CeilFree)
+            element_open_point(kind).is_none()
+                && list_items_hold(heads, rest, Flag::CeilFree)
                 && rest.as_ref().is_none_or(|(middle, _)| free(middle))
         }
         // The elements' summary, as for a map's keys.
         TermKind::Set { elements, rest, .. } => {
             let summary = elements.summary();
             rest.is_none()
+                && element_open_point(kind).is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
@@ -4582,6 +4991,20 @@ fn rigidity_reading(kind: &TermKind) -> bool {
     fold_children(kind, own, |found, child| {
         found || child.attributes().rigidity_reading
     })
+}
+
+/// The `element_value_reading` attribute of a node with this kind: whether the node is a
+/// collection whose value rests on the reading `hook-carries` ([`element_open_point`]: its
+/// element symbol's value, or its concatenation's, at a sort where K's text does not state the
+/// hook; the condition under which the definedness walk declines such a collection,
+/// `definedness::ceil_term_node`), or some child's, or some item's of a collection, holds.
+fn element_value_reading(kind: &TermKind) -> bool {
+    let own = element_open_point(kind).is_some();
+    own || held_below(
+        kind,
+        |attributes| attributes.element_value_reading,
+        items::ItemSummary::has_element_value_reading,
+    )
 }
 
 /// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
@@ -4719,9 +5142,11 @@ struct ConstructorLikeDifference {
     /// nothing under the default, while `no-confusion` would separate there.
     default_silent: bool,
     /// Where they differ through the row kk:t407-overload-uncovered: whether every family their
-    /// difference passes through is closed under meets, and whether some route to such a
-    /// position rests on a no confusion that only `constructor{}()` states.
-    overload: Option<(bool, bool)>,
+    /// difference passes through is closed under meets ([`crate::open_point::OverloadSteps`];
+    /// a position is a separation, never a decomposition through written steps, which the walk
+    /// passes through to the pairs below), and whether some route to such a position rests on a
+    /// no confusion that only `constructor{}()` states.
+    overload: Option<(crate::open_point::OverloadSteps, bool)>,
 }
 
 /// How two different constructor-like terms differ ([`Term::constructor_like_terms_separate`]):
@@ -4729,7 +5154,9 @@ struct ConstructorLikeDifference {
 /// of kk:t396-ctor-attribute-alone, so that nothing is read. Walks the differing argument and
 /// operand pairs from the roots: two applications of one symbol outside every ruled family, or
 /// two injections of one source and target, differ where some pair below does; a root of a ruled
-/// family on either side (directly or under one injection) is the row's position; two domain
+/// family on either side (directly or under one injection) is the row's position, save a
+/// decomposition through written steps ([`crate::open_point::OverloadSteps::written_decomposition`]),
+/// which takes no reading and is walked into like any other one-symbol pair; two domain
 /// values apart only by a reading ([`head::ReadingPair`]) separate nothing and are passed over,
 /// so that they mask no other position; any other differing pair (two symbols outside every
 /// family, two literals, two injections of different sorts, a collection) is separated in every
@@ -4751,7 +5178,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
     use head::ConstructorGround;
     let mut on_attribute = false;
     let mut default_silent = false;
-    let mut overload: Option<(bool, bool)> = None;
+    let mut overload: Option<(crate::open_point::OverloadSteps, bool)> = None;
     let mut pending: Vec<(&Term, &Term, Option<ConstructorGround>)> = vec![(left, right, None)];
     while let Some((left, right, path)) = pending.pop() {
         if left == right {
@@ -4777,13 +5204,54 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
             default_silent = true;
             continue;
         }
-        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[left, right]) {
-            let (closed, through_attribute) = overload.unwrap_or((true, false));
-            overload = Some((
-                closed && meet_closed,
-                through_attribute || route_on_attribute(None),
-            ));
-            continue;
+        if let Some(mut steps) = crate::open_point::ruled_overload_family(&[left, right]) {
+            // A decomposition through written steps takes no reading and separates nothing by
+            // itself: the two terms differ where some pair below does, which the walk goes on
+            // to compare, and a separation there asks the row (k-rust-a8's ruling Q57 of
+            // 2026-12-04). Two applications of the production directly, or two injections of
+            // it from one source, are walked into below; any other pair is a position.
+            let decomposes = match (left.kind(), right.kind()) {
+                (
+                    TermKind::Application {
+                        symbol: left_symbol,
+                        sort_arguments: left_sorts,
+                        arguments: left_arguments,
+                    },
+                    TermKind::Application {
+                        symbol: right_symbol,
+                        sort_arguments: right_sorts,
+                        arguments: right_arguments,
+                    },
+                ) => {
+                    left_symbol.name == right_symbol.name
+                        && left_sorts == right_sorts
+                        && left_arguments.len() == right_arguments.len()
+                }
+                (
+                    TermKind::Injection {
+                        source: left_source,
+                        target: left_target,
+                        ..
+                    },
+                    TermKind::Injection {
+                        source: right_source,
+                        target: right_target,
+                        ..
+                    },
+                ) => left_source == right_source && left_target == right_target,
+                _ => false,
+            };
+            if !(steps.written_decomposition && decomposes) {
+                steps.written_decomposition = false;
+                overload = Some(match overload {
+                    Some((earlier, through_attribute)) => (
+                        earlier & steps,
+                        through_attribute || route_on_attribute(None),
+                    ),
+                    None => (steps, route_on_attribute(None)),
+                });
+                continue;
+            }
         }
         match (left.kind(), right.kind()) {
             (
@@ -4867,11 +5335,15 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<ConstructorL
                 match [left, right]
                     .into_iter()
                     .filter_map(holds_ruled_overload)
-                    .reduce(|left, right| left && right)
+                    .reduce(|left, right| left & right)
                 {
-                    Some(meet_closed) => {
-                        let (closed, through) = overload.unwrap_or((true, false));
-                        overload = Some((closed && meet_closed, through || through_attribute));
+                    Some(steps) => {
+                        overload = Some(match overload {
+                            Some((earlier, through)) => {
+                                (earlier & steps, through || through_attribute)
+                            }
+                            None => (steps, through_attribute),
+                        });
                     }
                     None if through_attribute => on_attribute = true,
                     None => return None,
@@ -5115,13 +5587,14 @@ fn established_map_values<'t>(
 
 /// Whether `term` holds an application of a production of a ruled overload family
 /// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
-/// closed under meets.
-pub(crate) fn holds_ruled_overload(term: &Term) -> Option<bool> {
-    let mut held: Option<bool> = None;
+/// closed under meets ([`crate::open_point::OverloadSteps`]; a single term is never a
+/// decomposition, so its steps are never [`crate::open_point::OverloadSteps::written_decomposition`]).
+pub(crate) fn holds_ruled_overload(term: &Term) -> Option<crate::open_point::OverloadSteps> {
+    let mut held: Option<crate::open_point::OverloadSteps> = None;
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
-        if let Some(meet_closed) = crate::open_point::ruled_overload_family(&[term]) {
-            held = Some(held.unwrap_or(true) && meet_closed);
+        if let Some(steps) = crate::open_point::ruled_overload_family(&[term]) {
+            held = Some(held.map_or(steps, |held| held & steps));
         }
         pending.extend(immediate_children(term.kind()));
     }
@@ -7554,6 +8027,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let symbolic = Term::variable(Variable::new("K", sort()));
         for collision in [
@@ -7593,6 +8067,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -7668,6 +8143,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -7766,6 +8242,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set_definition = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -7894,6 +8371,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let set = Arc::new(SetDefinition {
             symbols: collection_symbols(),
@@ -8354,6 +8832,7 @@ mod tests {
             key_sort: Sort::simple("Key"),
             value_sort: Sort::simple("Value"),
             map_sort: "Map".into(),
+            map_kind: CollectionSortKind::Library,
         });
         let nested_map = Term::map(
             map_definition.clone(),

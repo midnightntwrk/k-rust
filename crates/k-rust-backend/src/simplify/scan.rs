@@ -255,16 +255,27 @@ fn note_tie(
         let buffering = diagnostic::Buffering::start();
         let (outcome, record) =
             crate::stop::with_operation_record(|| crate::coverage::suspend(|| attempt(other)));
-        let trace = trace.and_then(|trace| trace.finish(&record)).filter(|_| {
-            matches!(
-                outcome,
-                Ok(EquationAttempt::ContextDependent | EquationAttempt::Unused)
-            )
-        });
+        // How the attempt ended, where otherwise than without applying, which no kept attempt did.
+        let end = match &outcome {
+            Ok(EquationAttempt::ContextDependent | EquationAttempt::Unused) => None,
+            Ok(EquationAttempt::Applied(_)) => Some("applied"),
+            Ok(EquationAttempt::NotApplicable(_)) => Some("was not applicable"),
+            Ok(EquationAttempt::Indeterminate(_)) => Some("was indeterminate"),
+            Ok(EquationAttempt::Recurred) => Some("recurred"),
+            Err(_) => Some("stopped"),
+        };
+        let trace = trace.map(|trace| trace.finish(&record));
         if let Some(kept) = checked {
-            verify_replay(&kept, trace.as_ref());
+            let made = trace.expect("a kept attempt has a key, and so a trace");
+            verify_replay(
+                &other.attributes.unique_id,
+                &kept,
+                made.as_ref().map_err(|reason| *reason),
+                end,
+            );
         } else if let Some(key) = key
-            && let Some(trace) = trace
+            && let Some(Ok(trace)) = trace
+            && end.is_none()
         {
             SiblingMemo::keep(key, trace);
         }
@@ -376,16 +387,23 @@ fn note_tie(
 /// notes those again ([`SiblingTrace`]) and drops what the check drops, and changes no value, no
 /// record and no reading.
 ///
-/// By default ([`SiblingReplay::Counters`]) an attempt whose answers at open points wrote a
-/// scope's record (took a reading, stopped, or noted an ask of provisional work;
-/// `open_point::AnswerMark`) is not kept. Under [`SiblingReplay::Exact`] one that recorded no
-/// stop is kept with the readings it inserted into the record of the scope it ran in and the
-/// asks it pushed there (`open_point::RecordCapture`), which serving it writes again: no answer
-/// reads that record's readings or asks, so at an equal key the attempt inserts and pushes the
-/// same ones whatever the record already holds, and writing them again leaves the record it
-/// would leave. Writes into scopes the attempt opened itself reach that record only through it
-/// (a scope's readings handed to its parent, the asks of provisional work put to the enclosing
-/// scope), and are captured there. One whose
+/// By default ([`SiblingReplay::Exact`]) an attempt whose answers at open points wrote into the
+/// record of the scope it ran in, and recorded no stop, is kept with the readings it inserted
+/// there and the asks of provisional work it pushed there (`open_point::RecordCapture`), which
+/// serving it writes again. That is sound because no answer reads that record's readings or
+/// asks: the record's readings are read only by the scope's owner, which is outside the attempt,
+/// and by scopes that read apart or for a prelude for themselves, and every writer of them only
+/// inserts; its asks are read only by the "push if absent" dedupe of each push. So at an equal
+/// key the attempt inserts and pushes the same ones whatever the record already holds, the
+/// capture (set the record's content aside, collect what is written, put it back with the
+/// union) collects exactly that set, and writing it again leaves the record the attempt would
+/// leave (POLLPERF-4/5's key argument, reviewed 2026-12-03). Writes into scopes the attempt
+/// opened itself reach that record only through it (a scope's readings handed to its parent,
+/// the asks of provisional work put to the enclosing scope), and are captured there. An attempt
+/// that recorded any stop, even one withdrawn after, or that left the record's stop other than
+/// it found it, is not kept (`RecordCapture::finish`). Under [`SiblingReplay::Counters`], an
+/// explicit opt-out, an attempt whose answers wrote a scope's record at all (took a reading,
+/// stopped, or noted an ask; `open_point::AnswerMark`) is not kept. One whose
 /// answers moved only counters of the thread (the count of answered points, the counts of
 /// answers resting on a reading of the definition's load, the unread value-count answers) is
 /// kept with what they added, which serving it adds again (`open_point::AnswerCounts`): at an
@@ -426,11 +444,12 @@ const SIBLING_MEMO_CAPACITY: usize = 1 << 14;
 /// process from the environment variable [`SIBLING_REPLAY_VARIABLE`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum SiblingReplay {
-    /// Unset, empty or `counters` (the default): those whose answers wrote no scope's record.
+    /// `counters`, an explicit opt-out: those whose answers wrote no scope's record.
     Counters,
-    /// `exact`: also those whose answers took readings into the record of the scope the attempt
-    /// ran in, or noted asks there, and recorded no stop; serving one writes them again
-    /// (`open_point::RecordCapture`).
+    /// Unset, empty or `exact` (the default): also those whose answers took readings into the
+    /// record of the scope the attempt ran in, or noted asks there, and recorded no stop;
+    /// serving one writes them again (`open_point::RecordCapture`; why that is sound:
+    /// [`SiblingMemo`]).
     Exact,
     /// `verify`: keeps as `exact` does, but serves nothing: each attempt the memo would serve is
     /// made again, its effects stand, and its trace is compared to the kept one
@@ -456,53 +475,170 @@ fn sibling_replay() -> SiblingReplay {
     }
     static REPLAY: std::sync::OnceLock<SiblingReplay> = std::sync::OnceLock::new();
     *REPLAY.get_or_init(|| match std::env::var(SIBLING_REPLAY_VARIABLE) {
-        Err(std::env::VarError::NotPresent) => SiblingReplay::Counters,
-        Ok(value) => match value.as_str() {
-            "" | "counters" => SiblingReplay::Counters,
-            "exact" => SiblingReplay::Exact,
-            "verify" => SiblingReplay::Verify,
-            other => {
-                panic!("{SIBLING_REPLAY_VARIABLE}={other:?}: expected counters, exact or verify")
-            }
-        },
+        Err(std::env::VarError::NotPresent) => sibling_replay_named(None),
+        Ok(value) => sibling_replay_named(Some(&value)),
         Err(error) => panic!("{SIBLING_REPLAY_VARIABLE}: {error}"),
     })
 }
 
-thread_local! {
-    /// The attempts [`verify_replay`] checked on this thread, and those whose trace differed.
-    static REPLAYS_VERIFIED: Cell<(u64, u64)> = const { Cell::new((0, 0)) };
+/// The [`SiblingReplay`] that `value` of [`SIBLING_REPLAY_VARIABLE`] names (`None` where it is
+/// unset). A value it does not name stops the process.
+fn sibling_replay_named(value: Option<&str>) -> SiblingReplay {
+    match value.unwrap_or("") {
+        "counters" => SiblingReplay::Counters,
+        "" | "exact" => SiblingReplay::Exact,
+        "verify" => SiblingReplay::Verify,
+        other => panic!("{SIBLING_REPLAY_VARIABLE}={other:?}: expected counters, exact or verify"),
+    }
 }
 
-/// Compare `kept`, the trace the memo would have served, to `made`, the trace the attempt made
-/// again left (`None` where it applied or is not one the memo keeps), under
-/// [`SiblingReplay::Verify`]. Each difference is written to the standard error with the parts of
-/// the trace it is in, and so is the count of checks at each power of two, so that a run reports
-/// how many replays it verified.
-fn verify_replay(kept: &SiblingTraceKept, made: Option<&SiblingTraceKept>) {
-    let differs = sibling_trace_differences(kept, made);
-    let (checked, differed) = REPLAYS_VERIFIED.get();
-    let (checked, differed) = (checked + 1, differed + u64::from(!differs.is_empty()));
-    REPLAYS_VERIFIED.set((checked, differed));
-    if !differs.is_empty() {
+/// The counts of the attempts [`verify_replay`] checked on one thread.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct ReplaysVerified {
+    checked: u64,
+    /// Those that ended otherwise than without applying: a real difference, the memo would have
+    /// skipped an attempt that applies, fails or stops.
+    ended: u64,
+    /// Those kept again whose trace differs from the kept one: a real difference.
+    traced: u64,
+    /// Those not keepable, by [`SiblingNotKeepable`] in the order of `SiblingNotKeepable::ALL`:
+    /// not a difference, the attempt's end rests on something the key does not hold.
+    not_keepable: [u64; 5],
+}
+
+impl ReplaysVerified {
+    /// The attempts that differ: those that ended otherwise, and those whose trace differs.
+    fn differed(&self) -> u64 {
+        self.ended + self.traced
+    }
+}
+
+thread_local! {
+    static REPLAYS_VERIFIED: Cell<ReplaysVerified> = const {
+        Cell::new(ReplaysVerified {
+            checked: 0,
+            ended: 0,
+            traced: 0,
+            not_keepable: [0; 5],
+        })
+    };
+}
+
+/// What an attempt made again under [`SiblingReplay::Verify`] shows against the trace the memo
+/// would have served ([`verify_replay`]).
+#[derive(Debug, Eq, PartialEq)]
+enum ReplayCheck {
+    /// It ended without applying and left the kept trace.
+    Equal,
+    /// It ended as named (applied, not applicable, indeterminate, recurred, stopped) where the
+    /// memo would have skipped it: the key does not determine the end.
+    Ended(&'static str),
+    /// It ended without applying and left a trace that differs in the parts named.
+    Traced(Vec<&'static str>),
+    /// It is not one the memo keeps, for the reason named; its end, where it applied, failed or
+    /// stopped, is named too. Not a difference: the reason is something outside the key the
+    /// end rested on, so making it again under the same key need not end the same way.
+    NotKeepable(SiblingNotKeepable, Option<&'static str>),
+}
+
+/// What `made`, the trace the attempt made again left or why it is not kept, and `end`, how it
+/// ended where that is otherwise than without applying, show against `kept`, the trace the memo
+/// would have served. A reason the attempt is not keepable comes first: an end it rested on is
+/// no function of the key.
+fn check_replay(
+    kept: &SiblingTraceKept,
+    made: Result<&SiblingTraceKept, SiblingNotKeepable>,
+    end: Option<&'static str>,
+) -> ReplayCheck {
+    match (made, end) {
+        (Err(reason), end) => ReplayCheck::NotKeepable(reason, end),
+        (Ok(_), Some(end)) => ReplayCheck::Ended(end),
+        (Ok(made), None) => {
+            let differs = sibling_trace_differences(kept, made);
+            if differs.is_empty() {
+                ReplayCheck::Equal
+            } else {
+                ReplayCheck::Traced(differs)
+            }
+        }
+    }
+}
+
+/// Check the attempt of the equation `rule` made again under [`SiblingReplay::Verify`]
+/// ([`check_replay`]). Each difference, and each attempt not keepable, is written to the standard
+/// error with the equation's id, and so are the counts at each power of two of checks, so that a
+/// run reports how many replays it verified and why those it could not are not keepable.
+fn verify_replay(
+    rule: &str,
+    kept: &SiblingTraceKept,
+    made: Result<&SiblingTraceKept, SiblingNotKeepable>,
+    end: Option<&'static str>,
+) {
+    let check = check_replay(kept, made, end);
+    let mut counts = REPLAYS_VERIFIED.get();
+    counts.checked += 1;
+    let checked = counts.checked;
+    let line = match &check {
+        ReplayCheck::Equal => None,
+        ReplayCheck::Ended(end) => {
+            counts.ended += 1;
+            Some(format!(
+                "differs in outcome: it {end} where the memo skips it"
+            ))
+        }
+        ReplayCheck::Traced(differs) => {
+            counts.traced += 1;
+            Some(format!("differs in {}", differs.join(", ")))
+        }
+        ReplayCheck::NotKeepable(reason, end) => {
+            let index = SiblingNotKeepable::ALL
+                .iter()
+                .position(|each| each == reason)
+                .expect("each reason is listed");
+            counts.not_keepable[index] += 1;
+            let ended = end.map_or(String::new(), |end| format!(", and it {end}"));
+            Some(format!(
+                "is not keepable ({}{ended}), not a difference",
+                reason.describe()
+            ))
+        }
+    };
+    REPLAYS_VERIFIED.set(counts);
+    if let Some(line) = line {
         eprintln!(
-            "{SIBLING_REPLAY_VARIABLE}=verify: replay {checked} differs in {}; {differed} of \
-             {checked} differ",
-            differs.join(", ")
+            "{SIBLING_REPLAY_VARIABLE}=verify: replay {checked} of rule {rule} {line}; {}",
+            replay_summary(&counts)
         );
     } else if checked.is_power_of_two() {
-        eprintln!("{SIBLING_REPLAY_VARIABLE}=verify: {checked} replays checked, {differed} differ");
+        eprintln!(
+            "{SIBLING_REPLAY_VARIABLE}=verify: {}",
+            replay_summary(&counts)
+        );
     }
+}
+
+/// The counts of [`ReplaysVerified`], in words.
+fn replay_summary(counts: &ReplaysVerified) -> String {
+    let not_keepable = SiblingNotKeepable::ALL
+        .iter()
+        .zip(counts.not_keepable)
+        .map(|(reason, count)| format!("{count} where {}", reason.describe()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "{} replays checked, {} differ ({} in outcome, {} in trace); not keepable: {not_keepable}",
+        counts.checked,
+        counts.differed(),
+        counts.ended,
+        counts.traced
+    )
 }
 
 /// The parts of the trace `made` in which it differs from `kept` ([`verify_replay`]).
 fn sibling_trace_differences(
     kept: &SiblingTraceKept,
-    made: Option<&SiblingTraceKept>,
+    made: &SiblingTraceKept,
 ) -> Vec<&'static str> {
-    let Some(made) = made else {
-        return vec!["outcome (applied, or not kept)"];
-    };
     let mut differs = Vec::new();
     if kept.answers != made.answers {
         differs.push("answer counters");
@@ -672,24 +808,39 @@ impl SiblingTrace {
         }
     }
 
-    /// The trace the attempt, which met what `record` says, left, or `None` where it is not kept
-    /// ([`SiblingMemo`]); the budget readings before it are restored, with its own added, and so
-    /// is the scope's record, with its own writes added.
-    fn finish(self, record: &crate::stop::OperationRecord) -> Option<SiblingTraceKept> {
+    /// The trace the attempt, which met what `record` says, left, or why the memo does not keep
+    /// it ([`SiblingMemo`]); the budget readings before it are restored, with its own added, and
+    /// so is the scope's record, with its own writes added. Whether the attempt applied is not
+    /// read here: the caller reads its end.
+    fn finish(
+        self,
+        record: &crate::stop::OperationRecord,
+    ) -> Result<SiblingTraceKept, SiblingNotKeepable> {
         let budget = super::budget_readings_finish(self.budget);
         // Under `Counters` an attempt is kept only where its answers wrote no record; otherwise
         // where they recorded no stop, with the readings and asks they wrote.
         let (answers, writes) = match self.record {
-            None => (self.answers.counts_since(), Some(Default::default())),
-            Some(capture) => (Some(self.answers.counts()), capture.finish()),
+            None => (
+                self.answers
+                    .counts_since()
+                    .ok_or(SiblingNotKeepable::RecordWritten),
+                Ok(Default::default()),
+            ),
+            Some(capture) => (
+                Ok(self.answers.counts()),
+                capture.finish().ok_or(SiblingNotKeepable::RecordStop),
+            ),
         };
-        if record.unknown_answers != 0
-            || record.stack_stops != 0
-            || crate::stop::stops_minted() != self.stops
-        {
-            return None;
+        if crate::stop::stops_minted() != self.stops {
+            return Err(SiblingNotKeepable::StopMinted);
         }
-        Some(SiblingTraceKept {
+        if record.unknown_answers != 0 {
+            return Err(SiblingNotKeepable::UnknownAnswer);
+        }
+        if record.stack_stops != 0 {
+            return Err(SiblingNotKeepable::StackStop);
+        }
+        Ok(SiblingTraceKept {
             answers: answers?,
             writes: writes?,
             unread: (
@@ -704,6 +855,45 @@ impl SiblingTrace {
             undecided: super::undecided_so_far().wrapping_sub(self.undecided),
             budget,
         })
+    }
+}
+
+/// Why the memo does not keep a sibling's attempt that ended without applying, read from what
+/// the attempt left on the run ([`SiblingMemo`] gives the reason for each). Checked in this
+/// order, so one attempt names one reason.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SiblingNotKeepable {
+    /// A stop was minted during it (`stop::stops_minted`), even one a site dismissed: a poll
+    /// budget, a run's bound of polls, a deadline or a cancellation spent outside it.
+    StopMinted,
+    /// It met an `Unknown` answer of the solver.
+    UnknownAnswer,
+    /// It met a stop for lack of native stack.
+    StackStop,
+    /// Under `exact`, its answers recorded a stop in a scope's record, or left the record's stop
+    /// other than they found it (`open_point::RecordCapture::finish`).
+    RecordStop,
+    /// Under `counters`, its answers wrote a scope's record (`open_point::AnswerMark`).
+    RecordWritten,
+}
+
+impl SiblingNotKeepable {
+    const ALL: [Self; 5] = [
+        Self::StopMinted,
+        Self::UnknownAnswer,
+        Self::StackStop,
+        Self::RecordStop,
+        Self::RecordWritten,
+    ];
+
+    fn describe(self) -> &'static str {
+        match self {
+            Self::StopMinted => "a stop was minted during it",
+            Self::UnknownAnswer => "it met an Unknown answer",
+            Self::StackStop => "it met a stop for lack of native stack",
+            Self::RecordStop => "its answers recorded a stop",
+            Self::RecordWritten => "its answers wrote a record",
+        }
     }
 }
 
@@ -1989,6 +2179,145 @@ endmodule []
         assert!(reading.contradicted_claims.is_empty());
     }
 
+    /// The run `d => e1(g(0)) => e2(g(0)) => e3(g(0))` with its coverage collected, where g has
+    /// the equation `gFirst`, g(X) = 0 requires X ==Int h(X), and the sibling `gSibling`, g(X) =
+    /// 1 requires X =/=Int k(X), of one priority group, and h and k, total, have the equations
+    /// `hEq`, h(X) = X, and `kEq`, k(X) = X. Each step evaluates g(0) anew: `gFirst` applies,
+    /// its `requires` applying `hEq`, and the tie check attempts `gSibling`, refuted, whose
+    /// `requires` would apply `kEq`. The run under the sibling memo's replay `replay`, or with
+    /// the memo off (`None`), with the siblings' attempts it made, and the checks of served
+    /// attempts made again and the differences they found.
+    fn covered_meetings(
+        replay: Option<super::SiblingReplay>,
+    ) -> (crate::rewrite::ExecutionResult, usize, (u64, u64)) {
+        use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
+
+        use crate::definition::BackendDefinition;
+
+        let equation = |label: &str, head: &str, requires: &str, rhs: &str| {
+            format!(
+                "  axiom{{R}} \\implies{{R}} (\\and{{R}} ({requires}, \\and{{R}} \
+                 (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, X:SortInt{{}}), \\top{{R}} ())), \
+                 \\equals{{SortInt{{}}, R}} ({head}{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} \
+                 ({rhs}, \\top{{SortInt{{}}}} ()))) [label{{}}(\"{label}\")]\n"
+            )
+        };
+        let holds = |condition: &str| {
+            format!("\\equals{{SortBool{{}}, R}} ({condition}, \\dv{{SortBool{{}}}}(\"true\"))")
+        };
+        let g0 = r#"Lblg{}(\dv{SortInt{}}("0"))"#;
+        let axioms = [
+            equation(
+                "gFirst",
+                "Lblg",
+                &holds("eqInt{}(X:SortInt{}, Lblh{}(X:SortInt{}))"),
+                r#"\dv{SortInt{}}("0")"#,
+            ),
+            equation(
+                "gSibling",
+                "Lblg",
+                &holds("neInt{}(X:SortInt{}, Lblk{}(X:SortInt{}))"),
+                r#"\dv{SortInt{}}("1")"#,
+            ),
+            equation("hEq", "Lblh", "\\top{R} ()", "X:SortInt{}"),
+            equation("kEq", "Lblk", "\\top{R} ()", "X:SortInt{}"),
+        ];
+        let source = format!(
+            r#"[]
+module MAIN
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortS{{}} []
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble1{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble2{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lble3{{}}(SortInt{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblg{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+  symbol Lblh{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+  symbol Lblk{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}()]
+  hooked-symbol eqInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq"), smt-hook{{}}("=")]
+  hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+{axioms}  axiom{{}} \rewrites{{SortS{{}}}} (Lbld{{}}(), Lble1{{}}({g0})) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lble1{{}}(Y:SortInt{{}}), Lble2{{}}({g0})) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lble2{{}}(Y:SortInt{{}}), Lble3{{}}({g0})) []
+endmodule []
+"#,
+            axioms = axioms.concat(),
+        );
+        let definition =
+            BackendDefinition::internalize(&parse_definition(&source).unwrap(), "MAIN").unwrap();
+        let start = definition
+            .internalize_term(&parse_pattern("Lbld{}()").unwrap(), &[])
+            .unwrap();
+        let off = super::SIBLING_MEMO_OFF.replace(replay.is_none());
+        let previous = super::SIBLING_REPLAY_TEST.replace(replay);
+        let attempts_before = super::SIBLING_ATTEMPTS.get();
+        let checks_before = super::REPLAYS_VERIFIED.get();
+        let result = crate::rewrite::execute_with_solver(
+            &definition,
+            crate::rewrite::Pattern {
+                term: start,
+                constraints: Vec::new(),
+            },
+            crate::rewrite::ExecutionOptions {
+                reading_mode: crate::open_point::ReadingMode::Default,
+                collect_coverage: true,
+                ..crate::rewrite::ExecutionOptions::default()
+            },
+            &crate::smt::NoSolver,
+        );
+        let attempts = super::SIBLING_ATTEMPTS.get() - attempts_before;
+        let checks = super::REPLAYS_VERIFIED.get();
+        super::SIBLING_REPLAY_TEST.set(previous);
+        super::SIBLING_MEMO_OFF.set(off);
+        (
+            result,
+            attempts,
+            (
+                checks.checked - checks_before.checked,
+                checks.differed() - checks_before.differed(),
+            ),
+        )
+    }
+
+    /// The equation edges of a run are the same whether the sibling memo is off, serves the
+    /// attempts it kept (`exact`), or makes each again and checks it (`verify`): each meeting's
+    /// `gFirst` applies `hEq` in its `requires`, and a sibling's attempt, made or served,
+    /// reports nothing, so `gSibling`'s `kEq` is in no edge and not applied. The memo does what
+    /// it does in each mode: off, it serves nothing; `exact` serves the meetings after the
+    /// first; `verify` makes them again and finds each equal to the kept trace.
+    #[test]
+    fn the_sibling_replay_modes_give_the_same_equation_edges() {
+        use super::SiblingReplay::{Exact, Verify};
+
+        let edges = |result: &crate::rewrite::ExecutionResult| {
+            let coverage = result
+                .coverage
+                .as_ref()
+                .expect("the run collected coverage");
+            (coverage.applied.clone(), coverage.equation_edges.clone())
+        };
+        let (off, made, _) = covered_meetings(None);
+        let (exact, served, unchecked) = covered_meetings(Some(Exact));
+        let (verified, remade, checks) = covered_meetings(Some(Verify));
+        assert!(made > 1, "each meeting tries the sibling: {made}");
+        assert_eq!(served, 1);
+        assert_eq!(unchecked, (0, 0));
+        assert_eq!(remade, made);
+        assert_eq!(checks, ((made - 1) as u64, 0));
+        let expected = [("gFirst".to_owned(), "hEq".to_owned())]
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>();
+        let (applied, off_edges) = edges(&off);
+        assert_eq!(off_edges, expected);
+        assert!(applied.contains("gFirst") && applied.contains("hEq"));
+        assert!(!applied.contains("gSibling") && !applied.contains("kEq"));
+        assert_eq!(edges(&exact), edges(&off));
+        assert_eq!(edges(&verified), edges(&off));
+    }
+
     /// A sibling's attempt whose answers at open points changed only counters is kept, and
     /// serving it leaves what making it again leaves. In a default-mode run's scope, work that
     /// rests on kk:t491-anywhere-production-value's `is-value`, a reading of the definition's
@@ -2041,7 +2370,10 @@ endmodule []
             counting();
             assert!(crate::open_point::rests_on_congruence_apart());
         };
-        assert!(made(&reading).is_none());
+        assert_eq!(
+            made(&reading),
+            Err(super::SiblingNotKeepable::RecordWritten)
+        );
         assert_eq!(scope.readings(), [CONGRUENCE_APART]);
     }
 
@@ -2049,7 +2381,7 @@ endmodule []
     fn made_under(
         replay: super::SiblingReplay,
         work: &dyn Fn(),
-    ) -> Option<super::SiblingTraceKept> {
+    ) -> Result<super::SiblingTraceKept, super::SiblingNotKeepable> {
         let trace = super::SiblingTrace::start(replay);
         let ((), record) = crate::stop::with_operation_record(work);
         trace.finish(&record)
@@ -2098,15 +2430,18 @@ endmodule []
         let remade = ReadingScope::enter(ReadingMode::Default);
         let made = made_under(Exact, &reading);
         assert_eq!(
-            super::sibling_trace_differences(&kept, made.as_ref()),
-            Vec::<&str>::new()
+            super::check_replay(&kept, made.as_ref().map_err(|reason| *reason), None),
+            super::ReplayCheck::Equal
         );
         drop(remade);
 
         let strict = ReadingScope::enter(ReadingMode::Strict);
         assert_ne!(answer_scope(), key);
         let stopping = || assert!(!crate::open_point::rests_on_congruence_apart());
-        assert!(made_under(Exact, &stopping).is_none());
+        assert_eq!(
+            made_under(Exact, &stopping),
+            Err(super::SiblingNotKeepable::RecordStop)
+        );
         assert!(strict.opened().is_some());
         drop(strict);
 
@@ -2115,9 +2450,7 @@ endmodule []
             crate::open_point::holds_in_every_reading();
         })
         .expect("an attempt that only counted is kept");
-        assert!(
-            super::sibling_trace_differences(&kept, Some(&counting)).contains(&"record writes")
-        );
+        assert!(super::sibling_trace_differences(&kept, &counting).contains(&"record writes"));
         assert_eq!(other.readings(), vec![]);
     }
 
@@ -2148,7 +2481,7 @@ endmodule []
         assert_eq!(scope.readings(), [CONGRUENCE_APART]);
 
         let (unkept, _) = provisionally(|| made_under(Counters, &reading));
-        assert!(unkept.is_none());
+        assert_eq!(unkept, Err(super::SiblingNotKeepable::RecordWritten));
     }
 
     /// Under `verify` the memo serves nothing: each meeting of the tie check makes the sibling's
@@ -2164,7 +2497,14 @@ endmodule []
             let (result, attempts) = three_meetings(refuted, true);
             let after = super::REPLAYS_VERIFIED.get();
             super::SIBLING_REPLAY_TEST.set(previous);
-            (result, attempts, (after.0 - before.0, after.1 - before.1))
+            (
+                result,
+                attempts,
+                (
+                    after.checked - before.checked,
+                    after.differed() - before.differed(),
+                ),
+            )
         };
         let (_, unserved) = three_meetings(refuted, false);
         let (verified, made, checks) = under(super::SiblingReplay::Verify);
@@ -2181,6 +2521,27 @@ endmodule []
                 .collect::<Vec<_>>()
         };
         assert_eq!(leaves(&verified), leaves(&exact));
+    }
+
+    /// The memo's replay is `exact` where `KRUST_SIBLING_REPLAY` is unset or empty, and each of
+    /// `counters`, `exact` and `verify` names its own. Contrast, differing in the cause: a value
+    /// none of them names stops the process rather than run under some replay.
+    #[test]
+    fn the_sibling_replay_is_exact_unless_another_is_named() {
+        use super::SiblingReplay::{Counters, Exact, Verify};
+        use super::sibling_replay_named as named;
+
+        assert_eq!(named(None), Exact);
+        assert_eq!(named(Some("")), Exact);
+        assert_eq!(named(Some("exact")), Exact);
+        assert_eq!(named(Some("counters")), Counters);
+        assert_eq!(named(Some("verify")), Verify);
+        let unknown = std::panic::catch_unwind(|| named(Some("Exact")));
+        let message = unknown.expect_err("an unknown value stops the process");
+        let message = message
+            .downcast_ref::<String>()
+            .expect("the panic names the value");
+        assert!(message.contains("\"Exact\""), "{message}");
     }
 
     /// A sibling's attempt during which a stop was minted, even one a site dismissed, is not
@@ -2202,12 +2563,73 @@ endmodule []
             let (spent, budget) =
                 crate::stop::with_poll_budget(0, manual, || made_under(replay, &polling));
             assert!(budget.budget_exhausted, "{replay:?}");
-            assert!(spent.is_none(), "{replay:?}");
+            assert_eq!(
+                spent,
+                Err(super::SiblingNotKeepable::StopMinted),
+                "{replay:?}"
+            );
             let (spared, budget) =
                 crate::stop::with_poll_budget(u64::MAX, manual, || made_under(replay, &polling));
             assert!(!budget.budget_exhausted, "{replay:?}");
-            assert!(spared.is_some(), "{replay:?}");
+            assert!(spared.is_ok(), "{replay:?}");
         }
+    }
+
+    /// Under `verify`, an attempt made again during which a stop was minted is counted not
+    /// keepable, with that reason, and not as a difference: the kept trace is the attempt's made
+    /// inside a poll budget with polls to spare, the attempt made again polls inside a budget
+    /// spent outside it, and its end rests on the budget, which the key does not hold. Contrasts,
+    /// differing in the cause: the same kept trace against an attempt that applied is a
+    /// difference in outcome (the end is handed to the check directly, since an attempt the key
+    /// names equally does not apply where it did not: this pins the count, not the key), and
+    /// against an attempt that left it again, equal.
+    #[test]
+    fn verify_counts_an_attempt_that_met_a_stop_not_keepable_and_one_that_applied_as_differing() {
+        use super::SiblingNotKeepable::StopMinted;
+        use super::SiblingReplay::Exact;
+
+        let polling = || {
+            if let Err(stop) = crate::stop::check() {
+                stop.forgo_refinement();
+            }
+        };
+        let manual = crate::timeout::StepTimeoutMode::Manual(std::time::Duration::ZERO);
+        let (kept, _) =
+            crate::stop::with_poll_budget(u64::MAX, manual, || made_under(Exact, &polling));
+        let kept = kept.expect("an attempt with polls to spare is kept");
+        let (spent, _) = crate::stop::with_poll_budget(0, manual, || made_under(Exact, &polling));
+        let verified = |made: Result<&super::SiblingTraceKept, _>, end| {
+            let before = super::REPLAYS_VERIFIED.get();
+            super::verify_replay("rule", &kept, made, end);
+            let after = super::REPLAYS_VERIFIED.get();
+            (
+                after.checked - before.checked,
+                after.ended - before.ended,
+                after.traced - before.traced,
+                std::array::from_fn::<u64, 5, _>(|at| {
+                    after.not_keepable[at] - before.not_keepable[at]
+                }),
+            )
+        };
+
+        assert_eq!(
+            super::check_replay(&kept, spent.as_ref().map_err(|reason| *reason), None),
+            super::ReplayCheck::NotKeepable(StopMinted, None)
+        );
+        assert_eq!(
+            verified(spent.as_ref().map_err(|reason| *reason), None),
+            (1, 0, 0, [1, 0, 0, 0, 0])
+        );
+        assert_eq!(
+            super::check_replay(&kept, Ok(&kept), Some("applied")),
+            super::ReplayCheck::Ended("applied")
+        );
+        assert_eq!(verified(Ok(&kept), Some("applied")), (1, 1, 0, [0; 5]));
+        assert_eq!(
+            super::check_replay(&kept, Ok(&kept), None),
+            super::ReplayCheck::Equal
+        );
+        assert_eq!(verified(Ok(&kept), None), (1, 0, 0, [0; 5]));
     }
 
     /// A tie check's key of a sibling's attempt holds the evaluation mode and whether the run

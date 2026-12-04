@@ -798,6 +798,16 @@ impl RunFacts {
     }
 }
 
+/// Whether any of `records` bears on a verdict: a record whose claim is withheld
+/// (`withheld_claim`, a `simplification` ceil equation at a hooked head no row decides) is a
+/// claim no step applied, so no step of the run rests on it, and by kk:t217 it is no sentence of
+/// the theory, so its falsity says nothing of whether the text has a model (a8 ruling A,
+/// 2026-12-04). Such a record is a specification diagnostic, reported with the rest, and never a
+/// `contradicted-claim` exclusion; every other record is one.
+pub fn contradicts_a_claim(records: &[ContradictedClaimOutput<Pattern>]) -> bool {
+    records.iter().any(|record| !record.withheld_claim)
+}
+
 /// One execution leaf with its typed halt class, diagnostics, adapted branch, and state
 /// feasibility.
 ///
@@ -943,9 +953,11 @@ pub fn undecided_reading(readings: &[ReadingOutput]) -> Option<&ReadingOutput> {
 /// The points of every reading of `readings` that is not decided ([`reading_decided`]), each
 /// once and in the registry's row order, as a set (`open_point::OpenPoints`), or `None` where
 /// every reading is decided. A reading of a parameter no registry row holds names no point and
-/// is left out: [`reading_id`] refuses the result that carries it before.
+/// is left out: [`reading_id`] refuses the result that carries it before. The set is joint
+/// (`OpenPoints::joint`): the path took every one of the readings, so its end is reached under
+/// all of them together, and a reading of one alone does not give it.
 fn undecided_points(readings: &[ReadingOutput]) -> Option<k_rust_backend::open_point::OpenPoints> {
-    k_rust_backend::open_point::OpenPoints::of(
+    k_rust_backend::open_point::OpenPoints::joint(
         readings
             .iter()
             .filter(|reading| !reading_decided(reading))
@@ -1038,8 +1050,9 @@ impl AdaptedLeaf {
             HaltClass::ProbeMark | HaltClass::ProbeDifference | HaltClass::ProbeDone
         );
         // Where the path took several readings that are not decided, of different parameters,
-        // its end is reached under each of them, so the cause names every one of their points,
-        // in the registry's row order; a leaf of one such parameter is written as before.
+        // it took every one of them along the same path to reach its end, so the end needs a
+        // reading of each (a joint stop): the cause names every one of their points, in the
+        // set's listing order; a leaf of one such parameter is written as before.
         let (halt, cause) = match undecided_points(&leaf.readings).filter(|_| !probe) {
             Some(points) => {
                 let (parameter, parameters) = OpenPointNames::of(points).fields();
@@ -1048,6 +1061,7 @@ impl AdaptedLeaf {
                     Some(SearchFailureOutput::OpenPoint {
                         parameter,
                         parameters,
+                        points_kind: k_rust::backend::OpenPointsKindOutput::of(points),
                         rule: None,
                         term: None,
                         at: None,
@@ -4803,6 +4817,7 @@ mod tests {
             Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("int-pow-negative".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
@@ -4880,6 +4895,7 @@ mod tests {
                     "int-pow-negative".to_owned(),
                     "hookless-token-literal".to_owned()
                 ]),
+                points_kind: Some(k_rust::backend::OpenPointsKindOutput::Joint),
                 rule: None,
                 term: None,
                 at: None,
@@ -4896,6 +4912,7 @@ mod tests {
             Some(SearchFailureOutput::OpenPoint {
                 parameter: Some("int-pow-negative".to_owned()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,

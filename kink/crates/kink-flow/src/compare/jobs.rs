@@ -10,6 +10,10 @@
 //! row in manifest order and writes what it writes (the answer cache, the committed records, the
 //! lock) in that order, as one run after another does, taking a queued run's answer where its
 //! request is the one it builds ([`Runs::run`]). Nothing but the processes runs concurrently.
+//! A leg whose backend calls are memoized has no run to queue: its row's adapter converses with
+//! the command; the first pass queues its *walk* instead ([`Runs::queue_walk`]: its conversation
+//! under misses `stop`, which makes no backend call and writes nothing; `super::staged`, "The
+//! schedule"), and the judging pass takes it in the row's turn ([`Runs::walked`]).
 //!
 //! A queued run's clock starts when the run starts, inside [`run_process`], not when it was
 //! queued: no answer is charged for the wait. A request a record or the cache answers is never
@@ -29,6 +33,7 @@
 //! the ceiling alone admits. Waiting for memory changes when a run starts, never what it
 //! answers, so the rows, the records and the lock are those of any N.
 
+use super::staged::{Walk, Walked};
 use super::*;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Condvar, Mutex};
@@ -125,15 +130,34 @@ pub(crate) const fn reserve_of(reserve_kib: Option<u64>, memory: Memory) -> u64 
     }
 }
 
-/// One run of an implementation: what [`run_process`] takes, its declared peak, and where its
-/// answer goes.
+/// One job of a slot: a run of an implementation ([`run_process`]), or a memoized leg's walk
+/// ([`super::staged::Walked`]), each sending what it gives where its row reads it; and its
+/// declared peak.
 struct Job {
-    command: Vec<String>,
-    directory: PathBuf,
-    request: Vec<u8>,
-    limit: Duration,
     peak_kib: u64,
-    answer: mpsc::Sender<RunAnswer>,
+    work: Box<dyn FnOnce() + Send>,
+}
+
+impl Job {
+    /// The run of `command` in `directory` on `request` under `limit`, its answer sent to
+    /// `answer`; a receiver gone (the command ended before it read the answer) needs nothing of
+    /// it.
+    fn run(
+        command: &[String],
+        directory: &Path,
+        request: Vec<u8>,
+        limit: Duration,
+        peak_kib: u64,
+        answer: mpsc::Sender<RunAnswer>,
+    ) -> Self {
+        let (command, directory) = (command.to_vec(), directory.to_path_buf());
+        Self {
+            peak_kib,
+            work: Box::new(move || {
+                let _ = answer.send(run_process(&command, &directory, request, limit));
+            }),
+        }
+    }
 }
 
 /// The runs waiting for a slot, whether more may come, and the runs in flight.
@@ -200,14 +224,7 @@ impl Pool {
                             waiting: &waiting,
                             peak_kib: job.peak_kib,
                         };
-                        // A receiver gone (the command ended before it read the answer) needs
-                        // nothing of the run.
-                        let _ = job.answer.send(run_process(
-                            &job.command,
-                            &job.directory,
-                            job.request,
-                            job.limit,
-                        ));
+                        (job.work)();
                     }
                 })
             })
@@ -331,6 +348,8 @@ pub(super) struct Runs {
     queued: HashMap<Slot, (String, mpsc::Receiver<RunAnswer>)>,
     /// The answer keys of the requests queued ([`AnswerKey::name`]).
     keys: HashSet<String>,
+    /// Per row of a memoized leg queued: the digest of its request, and where its walk comes.
+    walks: HashMap<Slot, (String, mpsc::Receiver<Walked>)>,
 }
 
 impl Runs {
@@ -348,6 +367,7 @@ impl Runs {
             }),
             queued: HashMap::new(),
             keys: HashSet::new(),
+            walks: HashMap::new(),
         }
     }
 
@@ -407,18 +427,50 @@ impl Runs {
         }
         let (answer, receiver) = mpsc::channel();
         pool.push(
-            Job {
-                command: command.to_vec(),
-                directory: directory.to_path_buf(),
+            Job::run(
+                command,
+                directory,
                 request,
                 limit,
-                peak_kib: peak_kib(memory_mb),
+                peak_kib(memory_mb),
                 answer,
-            },
+            ),
             false,
         );
         self.queued
             .insert(slot, (request_sha256.to_owned(), receiver));
+    }
+
+    /// Queue the walk of the memoized leg's row at `slot` ([`super::staged::Walked`]), admitted
+    /// at its leg's declared peak `memory_mb`, which bounds its adapter's. With N one nothing is
+    /// queued.
+    pub(super) fn queue_walk(&mut self, slot: Slot, memory_mb: Option<u64>, walk: Walk) {
+        let Some(pool) = &self.pool else {
+            return;
+        };
+        let (send, receiver) = mpsc::channel();
+        let request_sha256 = walk.request_sha256().to_owned();
+        pool.push(
+            Job {
+                peak_kib: peak_kib(memory_mb),
+                work: Box::new(move || {
+                    let _ = send.send(walk.walk());
+                }),
+            },
+            false,
+        );
+        self.walks.insert(slot, (request_sha256, receiver));
+    }
+
+    /// The walk queued for the row at `slot`, once made, where its request is `request_sha256`;
+    /// `None` where none was queued, the row's request is another, or the walk gave nothing (its
+    /// slot panicked): the row then makes its conversation itself.
+    pub(super) fn walked(&mut self, slot: Slot, request_sha256: &str) -> Option<Walked> {
+        let (queued, receiver) = self.walks.remove(&slot)?;
+        if queued != request_sha256 {
+            return None;
+        }
+        receiver.recv().ok()
     }
 
     /// The run of the row at `slot`, whose request is `request` (its digest `request_sha256`):
@@ -446,14 +498,14 @@ impl Runs {
         };
         let (answer, receiver) = mpsc::channel();
         pool.push(
-            Job {
-                command: command.to_vec(),
-                directory: directory.to_path_buf(),
-                request: request.clone(),
+            Job::run(
+                command,
+                directory,
+                request.clone(),
                 limit,
-                peak_kib: peak_kib(memory_mb),
+                peak_kib(memory_mb),
                 answer,
-            },
+            ),
             true,
         );
         receiver

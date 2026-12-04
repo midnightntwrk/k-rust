@@ -156,4 +156,5 @@ pub const MODULES: &[(&str, Class)] = &[
     ("src/search/waived.rs", Class::Outcome),
     ("src/snapshot.rs", Class::Outcome),
     ("src/verdicts.rs", Class::Outcome),
+    ("src/whole_text.rs", Class::Outcome),
 ];

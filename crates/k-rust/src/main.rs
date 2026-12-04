@@ -3400,16 +3400,17 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     {
         // Assembly has erased individual binding origins; this boundary identifies the
         // initial configuration as a whole. Keep the debug checker outside phase timings.
+        let kore_main_module = definition.kore_main_module();
         k_rust::kompile::assert_frontend_pattern(
             &syntax,
-            &compiled.main_module,
+            &kore_main_module,
             &initial.pattern,
             "krun initial configuration ($PGM and configuration bindings)",
         );
         if let Some(MatchTargetSource::Surface(surface)) = &match_target_source {
             k_rust::kompile::assert_frontend_pattern(
                 &syntax,
-                &compiled.main_module,
+                &kore_main_module,
                 &surface.pattern,
                 "krun surface pattern",
             );
@@ -3440,7 +3441,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
         &main_module,
         &backend,
     ));
-    granted_readings_apply(&granted_readings, backend.load_readings(), &text)?;
+    granted_readings_apply(&granted_readings, backend.load_readings(), || text.clone())?;
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
@@ -3645,21 +3646,21 @@ fn krun_configuration_error(error: ConfigurationError) -> Box<dyn Error> {
     }
 }
 
-/// Whether a run of `krun` or `kore-exec` takes its granted readings `granted` over a load that
-/// read `load_readings`, over a text that answers as `text` says. A granted reading the load
-/// contradicts is refused before the run, the load's verdicts resting on its own reading, unless
-/// the text answers first: the text's sentences are read from the text by the load's own
-/// readings, and a sentence decided false of every model leaves the text no model under every
-/// reading, the conflicting one included, while one not decided whose form refuses refuses
-/// whatever the request asks (`execution::TextAnswer::over_refusal`, which keeps the conflict as
-/// secondary information).
+/// Whether a run of `krun`, `kore-exec` or `kprove` takes its granted readings `granted` over a
+/// load that read `load_readings`, over a text that answers as `text` says (read only where a
+/// granted reading conflicts). A granted reading the load contradicts is refused before the run,
+/// the load's verdicts resting on its own reading, unless the text answers first: the text's
+/// sentences are read from the text by the load's own readings, and a sentence decided false of
+/// every model leaves the text no model under every reading, the conflicting one included, while
+/// one not decided whose form refuses refuses whatever the request asks
+/// (`execution::TextAnswer::over_refusal`, which keeps the conflict as secondary information).
 fn granted_readings_apply(
     granted: &k_rust_backend::open_point::NamedReadings,
     load_readings: &[k_rust_backend::open_point::ParameterReading],
-    text: &k_rust::backend::execution::TextAnswer,
+    text: impl FnOnce() -> k_rust::backend::execution::TextAnswer,
 ) -> Result<(), Box<dyn Error>> {
     k_rust::backend::named_readings_apply(granted, load_readings)
-        .map_err(|error| text.over_refusal(format!("--reading: {error}")) as Box<dyn Error>)
+        .map_err(|error| text().over_refusal(format!("--reading: {error}")) as Box<dyn Error>)
 }
 
 fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
@@ -3724,7 +3725,9 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
     // model (`execution::withheld`).
     let text =
         k_rust::backend::execution::TextAnswer::of(backend.text_sentences(Some(&options.module))?);
-    granted_readings_apply(&granted_readings, definition.load_readings(), &text)?;
+    granted_readings_apply(&granted_readings, definition.load_readings(), || {
+        text.clone()
+    })?;
     let function_symbols = definition.function_symbol_names();
     let search = options.search.into_options();
     // The input patterns are as deep as their files, which nothing bounds: verifying,
@@ -3829,6 +3832,9 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
             Some(point) => format!(
                 "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
                 parameter = point.parameter_name()
+            ),
+            None if points.is_joint() => format!(
+                "the simplification stopped at a step needing a reading of every one of {points}, taking no reading of any (open-point halt open({points}))"
             ),
             None => format!(
                 "the simplification stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
@@ -3974,6 +3980,9 @@ fn kore_implies_inner(options: KoreImpliesArgs) -> Result<(), Box<dyn Error>> {
                 Some(point) => format!(
                     "the implication check stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
                     parameter = point.parameter_name()
+                ),
+                None if points.is_joint() => format!(
+                    "the implication check stopped at a step needing a reading of every one of {points}, taking no reading of any (open-point halt open({points}))"
                 ),
                 None => format!(
                     "the implication check stopped at a step depending on {points} together, taking no reading of any (open-point halt open({points}))"
@@ -4569,10 +4578,19 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
     for warning in k_rust::backend::execution::value_claim_warnings(&definition) {
         eprintln!("{warning}");
     }
-    // A granted reading the definition's load contradicts is refused before any proof: the
-    // load's verdicts rest on its own reading.
-    k_rust::backend::named_readings_apply(&granted_readings, definition.load_readings())
-        .map_err(|error| format!("--reading: {error}"))?;
+    // A granted reading the definition's load contradicts is refused before any proof, the
+    // load's verdicts resting on its own reading, unless the text answers first, as a run's does
+    // (`granted_readings_apply`): every run ends at "no model" where the text has none, and that
+    // answer says more than the conflict. It is not a matter of soundness: in matching logic a
+    // text with no model entails every claim, so a claim proved there is true, and a proved
+    // answer on such a text is a missing "no model", not a wrong verdict.
+    granted_readings_apply(&granted_readings, definition.load_readings(), || {
+        k_rust::backend::execution::TextAnswer::of(k_rust::whole_text::read_sentences(
+            &syntax,
+            &options.module,
+            &definition,
+        ))
+    })?;
     if options.load_only {
         return timings.write(options.timings.as_deref());
     }
@@ -4915,6 +4933,18 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             result.explored_states,
             result.unexplored_states,
         )?;
+        // A proof holds where the claim's start is defined; a condition its constraints leave
+        // open is reported with the status, never hidden behind it (a8 Q69).
+        if result.status == ProofStatus::Proven && !result.start_defined_where.is_empty() {
+            writeln!(
+                output,
+                "  {}",
+                k_rust::backend::execution::proven_where_start_defined_message(
+                    &result.start_defined_where,
+                    &claim.lhs.term.sort(),
+                )
+            )?;
+        }
         // The status holds under the readings the proof's steps took (default reading mode).
         // Every claim of the run is a circularity of every proof of it, so a proven claim rests
         // on the readings of every proof of the run that proves its claim (`run_readings`).

@@ -1,0 +1,63 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4921-t396mem-unit-least-member-apart-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts S, E and V, V below E (inj{SortV{}, SortE{}}, the subsort axiom), each of E and V
+#   with one constant (w and v), each one element. At S: e of no argument and c of (S, S), each
+#   carrying constructor{}(), c also unit{}(e()), each one value at every argument; c's injectivity
+#   written (\implies(\and(c(X0, X1), c(Y0, Y1)), c(\and(Y0, X0), \and(Y1, X1))), the one-way form with
+#   both inner pairs exchanged, as at native/controls/c106-kerr-t100-b-swapped: not of the form of
+#   kk:t100-ctor-unit [ruling.kore] (4)(b)'s erratum, so it stays in the theory and states c's
+#   injectivity).
+#   An overload family of result sort S (kk:t407-overload-uncovered [ruling.kore] (2): the arguments
+#   of its symbol-overload{}() attributes): Q at (E, E), declared with anywhere{}() and no
+#   constructor{}(), L at (V, E) and R at (E, V), each with constructor{}(); the overload axioms
+#   Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1); one value of Q, L and R at every
+#   argument. No member stands at (V, V), so the family is not closed under meets. No sentence states
+#   any symbol of S apart from another. No rewrite axiom. The start is e.
+#   The unit law. kk:t100-ctor-unit [ruling.kore] (2)'s convention adds c(K, e()) = K and
+#   c(e(), K) = K. With c's written one-way sentence it makes every element of S an element of e()
+#   (kore.k section 3's case (b), t396 [ruling.kore] (4), "Where e does not carry constructor{}()"):
+#   an element x of S is in c(x, e()) and in c(e(), x), so by the one way fact x is in e().
+#   The point. Whether the theory has a model turns on whether a term of a symbol of S other than e,
+#   which has an element (each has one value), may share an element with e(). c heads the unit law's
+#   equation, so under kk:t396-ctor-attribute-alone's default constructors-unless-equated no t396
+#   fact separates c from e. Q heads its overload axioms' left sides, and is no constructor. L and R
+#   are members of an overload family: settled kk:t228-ctor-distinct (4) reads K's constructor
+#   sentence beyond no production that carries an overload attribute, and kk:t407-overload-uncovered
+#   (3) repeats it, so t396's no confusion reaches no member (k-rust-a8, 2026-12-04, confirmed from
+#   KCore; e5's T396FAM narrows t396's KORE scope to non-members, the test of
+#   kk:t401-inj-ctor-distinct [ruling.kore] (4)). L against e, a constructor outside every family, is
+#   then t407's point: under its reading overload-equal L(x) shares no element with e() (L is the
+#   least member, so no overload covers any of its arguments); under overload-equal-covered-only
+#   nothing is stated. The policy meet-closed-family (registry row overload-uncovered-arguments)
+#   picks overload-equal-covered-only here, the family not being closed under meets.
+#   Under overload-equal-covered-only the theory has a model: S one element u, e = c(u, u) = Q = L = R
+#   = u (the unit law, c's one-way sentence and every one-value axiom hold), V = {v}, E = {w, i} with
+#   inj(v) = i (w apart from inj(v), kk:t401-inj-ctor-distinct (1)), the overload axioms holding as
+#   both sides are u. No rewrite axiom applies to e, so e is final (kk:t06-final-configuration): the
+#   end is the finals e. Under overload-equal, L's term, which has an element, shares none with e(),
+#   while every element of S is e()'s: no model, nomodel("kk:t100-ctor-unit") by case (b).
+#   The strict end. t407's readings give different ends, so its point bears: open on
+#   kk:t407-overload-uncovered. t396's point bears too, as at native/controls/c170-nomodel-t396-unit-ctor:
+#   under constructors-for-sort c and e are apart whatever sentences stand, and the unit law leaves no
+#   model (case (a)); the end above is taken under t396's default constructors-unless-equated as well.
+#   In default mode the end is the finals e.
+#   What kore.k reaches. Since T396MEM (rule [t396-members-left-out]) apartWhy(L, e) is the unstated
+#   fact of a family decided not meet-closed (ovlFamOpen), and no other pair of valued symbols of S is
+#   apart, so kore.k's unit-law check finds no meeting and the run answers {e}. Before T396MEM, kore.k
+#   read L and e apart by t396 (both carry constructor{}() and head no equation), met case (b) and
+#   answered nomodel("kk:t100-ctor-unit"), a decided no model by a fact no entry states. The mutant
+#   t396-members-left-out-dropped (MUTATIONS.toml) restores that and gives the same nomodel: a no model
+#   against the finals, a kill by value.
+
+[inputs]
+DEF = { "$file" = "c4921-t396mem-unit-least-member-apart-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4921-T396MEM-UNIT-LEAST-MEMBER-APART-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

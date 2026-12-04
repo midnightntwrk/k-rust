@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4832-whole836-owise-no-point-ticket (README.md,
+# "Controls"; WHOLE836, k-rust-a8's ruling 1 of 2026-12-04: where kore.k cannot decide whether the
+# equations apply at a common argument, a whole-text ticket): the module whose theory is read, the end,
+# and the argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it. kore.k answers KK-WHOLETEXT-EQ-FORM-UNDECIDED
+# here (FLOW.toml's expectation waiver records it).
+module = "C4832-WHOLE836-OWISE-NO-POINT-TICKET"
+argument = '''
+The text (a bare :N is a line of c4832-whole836-owise-no-point-ticket.kore): native/controls/c4831-
+whole836-owise-unapplied-nomodel's text with g's two equation axioms at every argument: g(X0) = a
+(:16) and g(X0) = e (:17), each with the premise \top and marked owise{}() alone. One sort S;
+constants a, e, d and s and g (:5-9); one-value sentences of a, e, d and s (:10-13); a and e written
+apart (:14), s and d written apart (:15); one rewrite axiom r, s => d (:19). The start is s. No run
+applies g.
+The theory has no model. The carrier of S is not empty (introduction-to-matching-logic.tex:704-707;
+it holds a's element). Both equations have the number 200 and g has no other equation, so neither is
+restricted (kk:t12-eq-priority-owise [ruling.kore]); at any element u both premises hold, and they
+state g(u) to be a's set and e's set, two different sets (:10, :11, :14). As at c4831, that is
+kk:t210-eq-several-owise's disagreement where both apply and kk:t836-written-facts-no-denotation's
+clause (a), and every written axiom holds reached or not (k-rust-a8's ruling 1 of 2026-12-04):
+nomodel(kk:t210-eq-several-owise, kk:t836-written-facts-no-denotation).
+What kore.k answers. The whole-text check (kore.k section 5, w836Ids) evaluates an owise pair at a
+point, an argument tuple of ground terms with written one-value sentences that the equations' own
+patterns or \in conjuncts name; here neither equation names one (its argument is the bare variable X0),
+and the two right sides are two terms, so kore.k cannot tell at which argument both apply and what
+they state there: the pair is undecided, and the run's value end, d, becomes the ticket
+KK-WHOLETEXT-EQ-FORM-UNDECIDED (rule a8-wholetext-ticket), never the value. Closed forward by a check
+that takes a point from the sort's carrier where both equations apply everywhere.
+What this control kills. Dropped, the open reader (mutation whole836-open-dropped) lets the value d
+stand, against this no model.
+'''
+
+[[end]]
+nomodel = ["kk:t210-eq-several-owise", "kk:t836-written-facts-no-denotation"]

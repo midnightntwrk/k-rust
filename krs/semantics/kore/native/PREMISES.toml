@@ -35,6 +35,7 @@ t751-literal-axiom-invalid-taken = ["validity"]
 t751-literal-refused-any-module-taken = ["request"]
 t481-named-before-t751-taken = ["request"]
 t751-alias-literal-left-out-taken = ["request"]
+t751-alias-literals-keys-list-walk = ["commute"]
 t832-fixpoint-body-ill-taken = ["validity"]
 t690-fixpoint-sort-unread = ["validity"]
 t91-set-variable-empty-unchecked = ["ml-meaning"]
@@ -182,7 +183,13 @@ c11-any-member-taken = ["defaults"]
 match-keeps-first-ticket = ["commute"]
 # WORSEEV: kk:t12-eq-priority-owise's no model, judged over facts a decided default may state, taken
 # as resting on the text alone, so it dominates a ticket beside it (rule worseev-other-id-not-text).
+# Since WORSEUNION2 every settled no model dominates a ticket and no rule reads textAloneIds, so the
+# edit changes no result (equivalent by construction, MUTATIONS.toml).
 worseev-t12-text-alone-taken = ["commute", "defaults"]
+# WORSEUNION2: a settled no model ranked below a ticket unless on the text alone, so a ticket met in
+# the run takes the no models' ids and the order of the walk decides which reach the end (main's rule
+# before k-rust-a8's ruling of 2026-12-04; killed at c4820 and c4821, WORSEUNION3).
+worseunion2-text-rank-first = ["commute", "ends"]
 int-value-signed-spelling = ["hooks"]
 int-literal-plus-unread = ["hooks"]
 int-literal-minus-unread = ["hooks"]
@@ -273,6 +280,8 @@ t493-criterion-forall-unread = ["defaults"]
 t396-constructors-for-sort-taken = ["defaults"]
 t396-no-confusion-taken = ["defaults"]
 t396-stated-laws-only-taken = ["defaults"]
+t396-members-left-out-dropped = ["defaults"]
+t407-outside-meet-test-dropped = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -413,6 +422,14 @@ c1-set-difference-operands-swapped = ["collections"]
 c1-set-intersection-as-difference = ["collections"]
 c1-set-inclusion-strict-at-equal = ["collections"]
 c1-list2set-keeps-repeats = ["collections"]
+# MAPSET7: the Map and Set hooks of kk:c22-map-hooks and kk:c29-set-hooks (kore.k section 12 (c)).
+c22-map-in-keys-values = ["collections"]
+c22-map-lookup-or-default-missing-no-value = ["collections"]
+c22-map-remove-keeps-key = ["collections"]
+c22-map-size-counts-items = ["collections"]
+c22-map-update-first-wins = ["collections"]
+c29-set-in-nonempty = ["collections"]
+c29-set-size-from-zero = ["collections"]
 # MINTSLICE: the decided MINT points (registry rows mint-literal-out-of-range and
 # mint-division-by-zero), each -taken mutant against its default.
 t427-no-value-taken = ["defaults"]
@@ -624,6 +641,22 @@ t451-values-refuses-when-one-value = ["defaults"]
 "injguard-written-no-confusion-ignored" = ["ml-meaning"]
 # WHOLEINJ: a written no-confusion beside written equalities read only where the run applies them.
 "wholeinj-check-dropped" = ["ml-meaning"]
+# T332OVL2: t332's overload axiom taken consistent beside Q's injectivity whatever g's literal factor, 0 included.
+"wholeinj-ovl-zero-taken" = ["hooks", "ml-meaning"]
+# WHOLEINJ-PREC: a point's equality taken as agreeing with the function's sentences there whatever they state.
+"wholeinj-point-agrees-always" = ["ml-meaning", "equations"]
+"whole836-check-dropped" = ["ml-meaning"]
+"whole836-open-dropped" = ["ml-meaning"]
+"whole836-empty-unread" = ["ml-meaning"]
+"whole836-owise-point-unread" = ["equations"]
+"whole836-nomodel-ids-dropped" = ["ml-meaning"]
+"whole836-owise-no-point-agrees" = ["equations"]
+# FNMEET: a function symbol's own sentences whose values meet read only where the run applies f.
+"fnmeet-check-dropped" = ["ml-meaning"]
+# FNMEET2: an undecided pair of the other right sides gives nothing; each apartness reader removed.
+"fnmeet2-gap-undecided-silent" = ["ml-meaning"]
+"fnmeet2-int-requires-unread" = ["hooks"]
+"fnmeet2-map-unit-unread" = ["collections"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -1178,6 +1211,7 @@ wtfam-nojunk-apart-any = ["ends"]
 wtfam-nojunk-touch-top-only = ["ends"]
 wtfam-nojunk-read-witnessed-dropped = ["ends"]
 wtfam-nojunk-alone-family-dropped = ["ends"]
+njnest-family-joint-base-dropped = ["ends"]
 singlewit-nojunk-read-witnessed-dropped = ["ends"]
 wtbase2-nojunk-at-sort-var-dropped = ["ends"]
 wtbase3-nojunk-base-stated-dropped = ["ends"]
@@ -1191,6 +1225,7 @@ count2-alias-dropped = ["ends"]
 njcount-kept-dropped = ["ends"]
 njcount-kept-sentences-unasked = ["ml-meaning"]
 njcount-io-form-unasked = ["ml-meaning"]
+iojunk2-hook-value-dropped = ["ends"]
 iteread-nojunk-onevalue-dropped = ["ends"]
 forcedeq-meet-dropped = ["ml-meaning"]
 forcedeq-written-dropped = ["ml-meaning"]
@@ -1258,6 +1293,12 @@ gateread2-next-q-unvalued = ["conventions"]
 # term written empty undecided (support removal; c4564's ticket; killed by value at c4690 and c4691,
 # NEXTKILL).
 gateread2-next-into-empty-unread = ["conventions"]
+# FLOATSUP7 (2026-12-04): the declaration readings at an infinite operand and outside log's, asin's and
+# acos's domain, as at a NaN: K's declaration read as the text's (hooks, as t725-nan-builtin-total-taken),
+# t468's any-member against its decided rest (defaults, as t468-any-member-taken-fpart).
+t725-infinity-builtin-total-taken = ["hooks"]
+t531-infinity-any-member-taken = ["defaults"]
+t824-off-domain-any-member-taken = ["defaults"]
 # MULTISORT (kore.k, the wtMulti block): the multi-sort whole-text no-junk check.
 multisort-inhabited-other-sort = ["collections"]
 multisort-h1-update-any-hook = ["collections"]
@@ -1266,3 +1307,16 @@ multisort-h2-related = ["hooks"]
 # TOTALFIX4K (kore.k, njDisj): a doubled no-junk binder's variable added twice by SET.concat, which has
 # no value over an item in common (kk:t35-set-concat-overlap); killed by value at c4735.
 t35-njdisj-rebound-concat = ["collections"]
+# C10READS (kore.k, wtOnePoint): the one-point exists's guard dropped, the bound variable read as the free one beside it.
+c10reads-nojunk-onepoint-self = ["ml-meaning"]
+# NJINIT (kore.k, wtInitApp): any symbol at S taken as generated inside an initializer's value, so a no-junk sentence denies a model wrongly.
+njinit-value-any-at-s = ["ml-meaning"]
+# COVCTRL (kore.k, the BYTES domains): BYTESOWISE's [owise] of bGetDom removed (precision-only survivor;
+# c4900 reaches it).
+bytesowise-get-owise-dropped = ["ends"]
+# C10READS2 (kore.k, wtOnePointAt): the one-point exists's search stopped at the body's own operands, a nested \and not descended.
+c10reads2-nojunk-onepoint-depth1 = ["ml-meaning"]
+# C10READS3 (kore.k, wtPremOwise): the count's owise premise read in its two-operand shape only, a nested \and not descended.
+c10reads3-premowise-twooperand = ["ml-meaning"]
+# COVFIX (kore.k section 3b, rule [t407-family-apart-uncovered]): two members no overload axiom links read apart, though written overload axioms through a third member can equate their terms.
+t407-family-apart-uncovered-taken-apart = ["ml-meaning"]

@@ -128,13 +128,13 @@ impl CollectionSolution {
     pub(crate) fn read_overloaded_family(
         solutions: &[Self],
         unread: &BTreeSet<Variable>,
-    ) -> Option<bool> {
+    ) -> Option<crate::open_point::OverloadSteps> {
         solutions
             .iter()
             .filter_map(|solution| solution.overloaded.as_ref())
             .filter(|overloaded| overloaded.read(unread))
-            .map(|overloaded| overloaded.meet_closed)
-            .reduce(|left, right| left && right)
+            .map(|overloaded| overloaded.steps)
+            .reduce(|left, right| left & right)
     }
 
     /// The head of the first of `solutions` matched by an instance whose open variables the
@@ -4194,6 +4194,7 @@ mod tests {
             key_sort: Sort::simple("MapKey"),
             value_sort: Sort::simple("MapValue"),
             map_sort: "MapSort".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let key = |name: &str| Term::raw_domain_value(Sort::simple("MapKey"), name);
         let key_variable = |name: &str| Term::variable(Variable::new(name, Sort::simple("MapKey")));

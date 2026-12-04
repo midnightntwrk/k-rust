@@ -1,0 +1,40 @@
+[]
+module C4883-NJINIT-UNKNOWN-VALUE-NOMODEL
+  sort SortS{} []
+  sort SortT{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  // c is T's one constructor; it takes an Int
+  symbol Lblc{}(SortInt{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  // initOne and initTwo: kompile's nullary initializer shape (as initGeneratedCounterCell is
+  // declared), each one's equation giving the other's value, neither generator-built
+  symbol LblinitOne{}() : SortT{} [function{}(), functional{}(), total{}()]
+  symbol LblinitTwo{}() : SortT{} [function{}(), functional{}(), total{}()]
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblc{}(K0:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortT{}}(\and{SortT{}}(Lblc{}(X0:SortInt{}), Lblc{}(Y0:SortInt{})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}))) [constructor{}()]
+  axiom{R}
+    \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortT{}, R}(LblinitOne{}(), \and{SortT{}}(LblinitTwo{}(), \top{SortT{}}()))
+    )
+    []
+  axiom{R}
+    \implies{R}(
+      \and{R}(\top{R}(), \top{R}()),
+      \equals{SortT{}, R}(LblinitTwo{}(), \and{SortT{}}(LblinitOne{}(), \top{SortT{}}()))
+    )
+    []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, LblinitOne{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, LblinitTwo{}())) [functional{}()]
+  // initOne's value is no c's, at any Int
+  axiom{} \not{SortT{}}(\and{SortT{}}(LblinitOne{}(), Lblc{}(X:SortInt{}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortT{}}(\exists{SortT{}}(X0:SortInt{}, Lblc{}(X0:SortInt{})), \bottom{SortT{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

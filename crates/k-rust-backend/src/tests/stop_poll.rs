@@ -16,6 +16,13 @@
 //! as loaded, `k` and `j` are free constructors no sentence equates, apart in every reading
 //! (t396 (4)): nothing stops and nothing is read
 //! ([`a_clash_of_free_constructors_stops_nothing_and_reads_nothing`]).
+//!
+//! The map is the library's Map, its element at `(KItem, KItem)` (kk:t405-hook-attribute
+//! [ruling.kore] (2)), whose concatenation K's text states (kk:t36-map-concat): its definedness
+//! is its keys' apartness and nothing else, which these tests are about. At a `MAP.Map` sort of
+//! the text's own the concatenation is the reading `hook-carries` of hook-at-declared-sort
+//! (kk:t207-hook-result-sort (7)) before any key is compared
+//! ([`a_strict_execution_carries_the_start_of_a_map_of_the_texts_own_sort`]).
 
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -34,15 +41,18 @@ use crate::{
 const DEFINITION: &str = r#"
 [] module MAIN
     sort SortS{} []
-    sort SortKey{} []
+    sort SortKItem{} []
     hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+    symbol inj{From, To}(From) : To [sortInjection{}()]
+    axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortInt{}, SortKItem{}}(X:SortInt{})))
+        [subsort{SortInt{}, SortKItem{}}()]
     hooked-sort SortC{} [hook{}("MAP.Map"), unit{}(cUnit{}()), element{}(cItem{}()), concat{}(cConcat{}())]
     hooked-symbol cUnit{}() : SortC{} [function{}(), total{}(), hook{}("MAP.unit")]
-    hooked-symbol cItem{}(SortKey{}, SortInt{}) : SortC{} [function{}(), total{}(), hook{}("MAP.element")]
+    hooked-symbol cItem{}(SortKItem{}, SortKItem{}) : SortC{} [function{}(), total{}(), hook{}("MAP.element")]
     hooked-symbol cConcat{}(SortC{}, SortC{}) : SortC{}
         [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(cUnit{}())]
-    symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]
-    symbol j{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]
+    symbol k{}(SortInt{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+    symbol j{}(SortInt{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
     symbol wrap{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     symbol box{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     symbol done{}() : SortS{} [constructor{}(), functional{}()]
@@ -50,15 +60,15 @@ const DEFINITION: &str = r#"
         [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
     sort SortP{} []
     symbol f{}() : SortP{} [function{}(), functional{}()]
-    symbol p{}(SortP{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]
-    symbol hold{}(SortKey{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
-    symbol drop{}(SortKey{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    symbol p{}(SortP{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+    symbol hold{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+    symbol drop{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
     axiom{} \rewrites{SortS{}}(
         \and{SortS{}}(\top{SortS{}}(), box{}(M:SortC{})),
         done{}()
     ) []
     axiom{} \rewrites{SortS{}}(
-        \and{SortS{}}(\top{SortS{}}(), drop{}(K:SortKey{})),
+        \and{SortS{}}(\top{SortS{}}(), drop{}(K:SortKItem{})),
         done{}()
     ) []
 endmodule []
@@ -67,7 +77,7 @@ endmodule []
 /// `wrap({k(X) |-> 1, j(Y) |-> 2})`: the map is defined exactly where its keys differ, which
 /// the clash of `k` and `j`, equated with a variable ([`load`]), decides only under
 /// `constructors-unless-equated`.
-const START: &str = r#"wrap{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#;
+const START: &str = r#"wrap{}(cConcat{}(cItem{}(k{}(X:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), cItem{}(j{}(Y:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))))"#;
 
 /// [`DEFINITION`] as the backend loads it: `k` and `j` free constructors (t396 (4)).
 fn load_free() -> BackendDefinition {
@@ -166,6 +176,113 @@ fn a_strict_execution_stops_where_its_starts_definedness_stopped() {
     );
 }
 
+/// The start of [`a_strict_execution_stops_where_its_starts_definedness_stopped`] with its map at
+/// a `MAP.Map` sort of the text's own (its element at `(KItem, Int)`, no F1 written): the map's
+/// value is its element symbol's and its concatenation's, which K's text does not state there
+/// (kk:t207-hook-result-sort (7)), so its definedness is the reading `hook-carries` of
+/// hook-at-declared-sort before any key is compared. Strict takes no reading: the start's
+/// definedness stays one opaque `\ceil` of the map, and no rule applies to `wrap(..)`, so the
+/// run ends stuck where the start is defined (a8 Q62/Q69, e1 2026-12-04): the leaf keeps the
+/// start's term, whose pattern denotes its defined instances only, so the condition is the
+/// term's own; nothing the run answers needs the decision, so nothing stops. Default takes
+/// `hook-carries`, under which the keys' apartness is then read as over the library's map, and
+/// records both readings.
+#[test]
+fn a_strict_execution_carries_the_start_of_a_map_of_the_texts_own_sort() {
+    let definition = {
+        let text = DEFINITION.replace(
+            "hooked-symbol cItem{}(SortKItem{}, SortKItem{})",
+            "hooked-symbol cItem{}(SortKItem{}, SortInt{})",
+        );
+        let syntax = parse_definition(&text).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("the definition internalizes")
+            .with_constructors_equated_with_variable(&["k", "j"])
+    };
+    let map = term(
+        &definition,
+        r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+    );
+    let crate::term::TermKind::Map {
+        definition: collection,
+        ..
+    } = map.kind()
+    else {
+        panic!("a map: {map:?}");
+    };
+    assert!(
+        matches!(
+            collection.map_kind,
+            crate::term::CollectionSortKind::Other { .. }
+        ),
+        "{:?}",
+        collection.map_kind
+    );
+    let run = |reading_mode| {
+        execute(
+            &definition,
+            Pattern {
+                term: term(
+                    &definition,
+                    r#"wrap{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#,
+                ),
+                constraints: Vec::new(),
+            },
+            ExecutionOptions {
+                reading_mode,
+                assume_initial_defined: false,
+                ..ExecutionOptions::default()
+            },
+        )
+    };
+
+    let strict = run(ReadingMode::Strict);
+    let [leaf] = strict.leaves.as_slice() else {
+        panic!("one leaf: {:#?}", strict.leaves);
+    };
+    assert!(
+        matches!(leaf.halt_reason, HaltReason::Stuck),
+        "strict: {:#?}",
+        leaf.halt_reason
+    );
+    // The leaf keeps the start's term, the map in it: a configuration pattern denotes its
+    // defined instances only (`⌈t⌉ ∧ t ∧ φ`, `rewrite::initial_definedness`), so the leaf is
+    // stuck exactly where the start is defined, in every reading. The undecided `\ceil` is the
+    // term's own and is not repeated as a constraint.
+    assert_eq!(
+        leaf.pattern.term,
+        term(
+            &definition,
+            r#"wrap{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#,
+        ),
+        "strict: {leaf:#?}"
+    );
+    assert!(
+        leaf.pattern.constraints.is_empty(),
+        "strict: {:#?}",
+        leaf.pattern.constraints
+    );
+    assert_eq!(leaf.readings(), Vec::new(), "strict");
+
+    let default = run(ReadingMode::Default);
+    let [leaf] = default.leaves.as_slice() else {
+        panic!("one leaf: {:#?}", default.leaves);
+    };
+    assert!(
+        matches!(leaf.halt_reason, HaltReason::Stuck),
+        "default: {:#?}",
+        leaf.halt_reason
+    );
+    let readings = leaf.readings();
+    assert!(
+        readings.contains(&crate::open_point::parameter_reading!(
+            OpenPoint::HOOK_AT_DECLARED_SORT,
+            crate::open_point::HOOK_CARRIES
+        )) && readings.contains(&CONSTRUCTORS_UNLESS_EQUATED),
+        "{readings:?}"
+    );
+}
+
 /// The same start, searched. No rule applies to `wrap(..)`, so its one final is the start
 /// itself: where the keys coincide the start denotes nothing, and so does the final, its term
 /// being the start's, in every reading of the point. A strict search's start stop is therefore
@@ -230,7 +347,7 @@ fn a_strict_search_keeps_its_start_stop_where_a_result_is_not_known() {
         Pattern {
             term: term(
                 &definition,
-                r#"box{}(cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2"))))"#,
+                r#"box{}(cConcat{}(cItem{}(k{}(X:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), cItem{}(j{}(Y:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))))"#,
             ),
             constraints: Vec::new(),
         },
@@ -275,7 +392,7 @@ fn a_strict_execution_stops_where_its_loop_heads_constraint_simplification_stopp
                 term: term(&definition, r#"box{}(cUnit{}())"#),
                 constraints: vec![Predicate::Ceil(term(
                     &definition,
-                    r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+                    r#"cConcat{}(cItem{}(k{}(X:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), cItem{}(j{}(Y:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))"#,
                 ))],
             },
             ExecutionOptions {
@@ -385,7 +502,7 @@ fn a_clash_of_free_constructors_stops_nothing_and_reads_nothing() {
                 term: term(&definition, r#"box{}(cUnit{}())"#),
                 constraints: vec![Predicate::Ceil(term(
                     &definition,
-                    r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+                    r#"cConcat{}(cItem{}(k{}(X:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), cItem{}(j{}(Y:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))"#,
                 ))],
             },
             ExecutionOptions {
@@ -439,7 +556,7 @@ fn a_clash_of_free_constructors_stops_nothing_and_reads_nothing() {
 fn keys_apart_constraint(definition: &BackendDefinition) -> Predicate {
     Predicate::Ceil(term(
         definition,
-        r#"cConcat{}(cItem{}(k{}(X:SortInt{}), \dv{SortInt{}}("1")), cItem{}(j{}(Y:SortInt{}), \dv{SortInt{}}("2")))"#,
+        r#"cConcat{}(cItem{}(k{}(X:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))), cItem{}(j{}(Y:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))"#,
     ))
 }
 
@@ -476,7 +593,7 @@ fn a_strict_search_keeps_its_normalizations_stop_where_the_constraints_phase_dro
     let start = Pattern {
         term: term(
             &definition,
-            r#"wrap{}(cItem{}(k{}(Z:SortInt{}), \dv{SortInt{}}("3")))"#,
+            r#"wrap{}(cItem{}(k{}(Z:SortInt{}), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))))"#,
         ),
         constraints: vec![keys_apart_constraint(&definition)],
     };
@@ -518,7 +635,7 @@ fn a_strict_search_keeps_its_normalizations_stop_where_the_normalization_rewrote
     let start = Pattern {
         term: term(
             &definition,
-            r#"wrap{}(cItem{}(k{}(Z:SortInt{}), plus{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))))"#,
+            r#"wrap{}(cItem{}(k{}(Z:SortInt{}), inj{SortInt{}, SortKItem{}}(plus{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")))))"#,
         ),
         constraints: vec![keys_apart_constraint(&definition)],
     };
@@ -631,16 +748,16 @@ fn a_strict_pattern_search_keeps_the_way_decided_apart_from_a_stop() {
             r#"
     hooked-sort SortD{} [hook{}("MAP.Map"), unit{}(dUnit{}()), element{}(dItem{}()), concat{}(dConcat{}())]
     hooked-symbol dUnit{}() : SortD{} [function{}(), total{}(), hook{}("MAP.unit")]
-    hooked-symbol dItem{}(SortInt{}, SortKey{}) : SortD{} [function{}(), total{}(), hook{}("MAP.element")]
+    hooked-symbol dItem{}(SortInt{}, SortKItem{}) : SortD{} [function{}(), total{}(), hook{}("MAP.element")]
     hooked-symbol dConcat{}(SortD{}, SortD{}) : SortD{}
         [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(dUnit{}())]
     symbol held{}(SortD{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
-    axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, \dv{SortInt{}}("0")), \top{R}())), \equals{SortKey{}, R}(k{}(X0:SortInt{}), \and{SortKey{}}(j{}(\dv{SortInt{}}("0")), \top{SortKey{}}()))) [anywhere{}()]
+    axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, \dv{SortInt{}}("0")), \top{R}())), \equals{SortKItem{}, R}(k{}(X0:SortInt{}), \and{SortKItem{}}(j{}(\dv{SortInt{}}("0")), \top{SortKItem{}}()))) [anywhere{}()]
 endmodule []"#,
         )
         .replace(
-            "symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}()]",
-            "symbol k{}(SortInt{}) : SortKey{} [constructor{}(), functional{}(), injective{}(), anywhere{}()]",
+            "symbol k{}(SortInt{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]",
+            "symbol k{}(SortInt{}) : SortKItem{} [constructor{}(), functional{}(), injective{}(), anywhere{}()]",
         );
         let syntax = parse_definition(&text).expect("the definition parses");
         BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
@@ -655,10 +772,10 @@ endmodule []"#,
     let target = Pattern {
         term: term(
             &definition,
-            r#"held{}(dConcat{}(dItem{}(I:SortInt{}, V:SortKey{}), R:SortD{}))"#,
+            r#"held{}(dConcat{}(dItem{}(I:SortInt{}, V:SortKItem{}), R:SortD{}))"#,
         ),
         constraints: vec![Predicate::Equals(
-            term(&definition, "V:SortKey{}"),
+            term(&definition, "V:SortKItem{}"),
             term(&definition, "k{}(X:SortInt{})"),
         )],
     };

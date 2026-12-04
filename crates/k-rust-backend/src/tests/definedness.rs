@@ -455,6 +455,7 @@ fn forced_collection_collisions_have_negative_shape_flags() {
         key_sort: Sort::simple("SortInt"),
         value_sort: Sort::simple("SortInt"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let set_definition = Arc::new(ListDefinition {
         symbols: symbols("Set"),
@@ -657,6 +658,7 @@ fn collection_definitions() -> (Arc<MapDefinition>, Arc<ListDefinition>, Arc<Lis
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         }),
         Arc::new(ListDefinition {
             symbols: symbols("Set"),
@@ -939,6 +941,7 @@ fn keys_of_one_skeleton_need_no_apartness_check() {
         key_sort: Sort::simple("SortKItem"),
         value_sort: Sort::simple("SortKItem"),
         map_sort: "SortMap".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     });
     let (int, kitem, s) = (
         Sort::simple("SortInt"),
@@ -1353,4 +1356,226 @@ fn a_power_over_an_unhooked_sort_int_is_at_no_open_point() {
             "hooked: {hooked}"
         );
     }
+}
+
+/// `definedness::element_value_implied` walks from a carried `\ceil` to the set along
+/// symbol-application arguments only, never through a term `\and` (a8 Q69, 2026-12-04). At
+/// `SortISet`, whose element symbol `isetItem` has no written one-value sentence (F1), the value
+/// of `isetConcat(isetItem(1), isetItem(2))` rests on `hook-carries`. A carried
+/// `\ceil(builtI(S))` implies `S`'s: `builtI` is an application, defined only where its argument
+/// is. The same `builtI(S)` as a side of a term `\and` beside a variable inside the carried
+/// `\ceil` does not imply it here (contrast: it differs from the first only in the `\and`), nor
+/// does nothing carried. A run given that `\ceil` as a constraint normalized it to `Z = t` before
+/// the step (hook_open_points `a_withheld_set_ceil_is_implied_only_by_a_carried_conjunct`), so the
+/// guard is pinned here, on the shape itself.
+#[test]
+fn a_set_ceil_is_implied_along_application_arguments_and_not_through_a_term_and() {
+    let source = r#"[]
+        module MAIN
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            hooked-sort SortISet{}
+              [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()),
+               concat{}(isetConcat{}())]
+            hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+            hooked-symbol isetItem{}(SortInt{}) : SortISet{}
+              [function{}(), total{}(), hook{}("SET.element")]
+            hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+              [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+            sort SortC{} []
+            symbol builtI{}(SortISet{}) : SortC{} [constructor{}()]
+            symbol mkI{}(SortInt{}, SortInt{}) : SortC{} [constructor{}()]
+        endmodule []"#;
+    let definition = BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN")
+        .expect("the definition loads");
+    let term = |source: &str| {
+        definition
+            .admit_unverified(
+                &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                &[],
+            )
+            .internalize_term()
+            .expect("the term internalizes")
+    };
+    let set =
+        term(r#"isetConcat{}(isetItem{}(\dv{SortInt{}}("1")), isetItem{}(\dv{SortInt{}}("2")))"#);
+    assert!(set.attributes().rests_on_element_value_reading());
+    let built = term(
+        r#"builtI{}(isetConcat{}(isetItem{}(\dv{SortInt{}}("1")), isetItem{}(\dv{SortInt{}}("2"))))"#,
+    );
+    let subject = term(r#"mkI{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2"))"#);
+    let implied =
+        |carried: &[Predicate]| crate::definedness::element_value_implied(&set, &subject, carried);
+    assert!(!implied(&[]));
+    assert!(implied(&[Predicate::Ceil(built.clone())]));
+    let variable = term("Z:SortC{}");
+    assert!(matches!(variable.kind(), TermKind::Variable(..)));
+    let conjoined = Term::and(built, variable);
+    assert!(matches!(conjoined.kind(), TermKind::And(..)));
+    assert!(conjoined.attributes().rests_on_element_value_reading());
+    assert!(!implied(&[Predicate::Ceil(conjoined)]));
+}
+
+/// A reader of a term's constructor-like mark whose answer is the same whether or not the
+/// term's element applications are defined reads its shape and asks no reading: two injections
+/// into `SortKItem` from the incomparable sources `SortISet` and `SortInt` share no value where
+/// one operand is written at its own sort's constructor (`matching`'s `has_constructor_like_top`),
+/// whether or not the set `{1}` of `isetItem`, whose element symbol has no written one-value
+/// sentence (F1), has a value. So the pair is apart in every mode, recording nothing and
+/// stopping nowhere. The contrast is the cause: the same set's value claim
+/// (`TermAttributes::constructor_claimed`) rests on `hook-carries` of hook-at-declared-sort, so
+/// a default-mode reader records it and strict work withholds it (a8 Q50, Q54).
+#[test]
+fn a_shape_reader_of_a_cell_set_asks_no_reading_where_its_claim_does() {
+    use crate::matching::{InjectionEquality, match_injection_equality};
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let source = r#"[]
+        module MAIN
+            sort SortKItem{} []
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            hooked-sort SortISet{}
+              [hook{}("SET.Set"), unit{}(isetUnit{}()), element{}(isetItem{}()),
+               concat{}(isetConcat{}())]
+            hooked-symbol isetUnit{}() : SortISet{} [function{}(), total{}(), hook{}("SET.unit")]
+            hooked-symbol isetItem{}(SortInt{}) : SortISet{}
+              [function{}(), total{}(), hook{}("SET.element")]
+            hooked-symbol isetConcat{}(SortISet{}, SortISet{}) : SortISet{}
+              [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+            symbol inj{From, To}(From) : To [sortInjection{}()]
+            axiom{R} \exists{R}(Value:SortKItem{},
+              \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+              [subsort{SortInt{}, SortKItem{}}()]
+            axiom{R} \exists{R}(Value:SortKItem{},
+              \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortISet{}, SortKItem{}}(From:SortISet{})))
+              [subsort{SortISet{}, SortKItem{}}()]
+        endmodule []"#;
+    let definition = BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN")
+        .expect("the definition loads");
+    let term = |source: &str| {
+        definition
+            .admit_unverified(
+                &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                &[],
+            )
+            .internalize_term()
+            .expect("the term internalizes")
+    };
+    let set = term(r#"isetItem{}(\dv{SortInt{}}("1"))"#);
+    assert!(set.attributes().rests_on_element_value_reading());
+    let left = term(r#"inj{SortISet{}, SortKItem{}}(isetItem{}(\dv{SortInt{}}("1")))"#);
+    let right = term("inj{SortInt{}, SortKItem{}}(X:SortInt{})");
+    let carries = ("hook-at-declared-sort", "hook-carries");
+    let readings = |scope: &ReadingScope| {
+        scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>()
+    };
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let scope = ReadingScope::enter(mode);
+        assert!(
+            matches!(
+                match_injection_equality(Some(definition.sort_graph()), &left, &right),
+                Some(InjectionEquality::Distinct)
+            ),
+            "{mode:?}"
+        );
+        assert_eq!(readings(&scope), [], "{mode:?}");
+        assert_eq!(scope.opened(), None, "{mode:?}");
+    }
+    {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(set.attributes().constructor_claimed());
+        assert_eq!(readings(&scope), [carries]);
+    }
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    assert!(set.attributes().constructor_shape());
+    assert!(!set.attributes().constructor_claimed());
+    assert_eq!(scope.opened(), None);
+}
+
+/// `definedness::ceil_implied` holds of every undecided `\ceil`, not only of a set resting on
+/// `hook-carries` (a8 Q69, 2026-12-04, part 2): `pf` is a partial function with no equation, so
+/// `\ceil(pf(X))` is opaque. A subject `wrap(pf(X))` carries it (a symbol applied to `\bottom` is
+/// `\bottom`), and so does a carried `\ceil(wrap(pf(X)))`, through a conjunct `\and` too. Contrasts,
+/// each differing from an implying case only in the cause: the same `\ceil` under a predicate
+/// `\or` beside another (it holds where the other branch does), and under an `\exists` binding the
+/// `X` it holds (it is about some `X`, not the free one); nothing carried and an unrelated subject
+/// imply nothing.
+#[test]
+fn every_undecided_ceil_is_implied_only_along_application_arguments() {
+    let source = r#"[]
+        module MAIN
+            hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+            sort SortC{} []
+            symbol pf{}(SortInt{}) : SortInt{} [function{}()]
+            symbol wrap{}(SortInt{}) : SortC{} [constructor{}()]
+            symbol other{}(SortInt{}) : SortC{} [constructor{}()]
+        endmodule []"#;
+    let definition = BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN")
+        .expect("the definition loads");
+    let term = |source: &str| {
+        definition
+            .admit_unverified(
+                &k_rust_kore::kore::parser::parse_pattern(source).expect("the term parses"),
+                &[],
+            )
+            .internalize_term()
+            .expect("the term internalizes")
+    };
+    let partial = term("pf{}(X:SortInt{})");
+    assert!(!partial.attributes().ceil_free());
+    let wrapped = term("wrap{}(pf{}(X:SortInt{}))");
+    let unrelated = term("other{}(Y:SortInt{})");
+    let implied = |subject: &Term, carried: &[Predicate]| {
+        crate::definedness::ceil_implied(&partial, subject, carried)
+    };
+    assert!(implied(&wrapped, &[]));
+    assert!(!implied(&unrelated, &[]));
+    assert!(implied(&unrelated, &[Predicate::Ceil(wrapped.clone())]));
+    assert!(implied(
+        &unrelated,
+        &[Predicate::And(
+            vec![Predicate::True, Predicate::Ceil(wrapped.clone())].into()
+        )]
+    ));
+    let elsewhere = term("pf{}(\\dv{SortInt{}}(\"7\"))");
+    assert!(!implied(
+        &unrelated,
+        &[Predicate::Or(
+            vec![
+                Predicate::Ceil(wrapped.clone()),
+                Predicate::Ceil(elsewhere.clone())
+            ]
+            .into()
+        )]
+    ));
+    let TermKind::Variable(bound) = term("X:SortInt{}").kind().clone() else {
+        panic!("a variable")
+    };
+    assert!(!implied(
+        &unrelated,
+        &[Predicate::Exists(
+            bound,
+            std::sync::Arc::new(Predicate::Ceil(wrapped.clone()))
+        )]
+    ));
+    // A step drops the atom a carried `\ceil` implies and keeps the unrelated one. The subject
+    // alone does not drop it: a step with nothing decided of its subject carries no open `\ceil`
+    // of it but a withheld set's (a8 Q62), so `wrap(pf(X))` as subject keeps `\ceil(pf(X))`.
+    let kept = |subjects: &[&Term], carried: &[Predicate]| {
+        crate::definedness::without_implied_ceils(
+            vec![
+                Predicate::Ceil(partial.clone()),
+                Predicate::Ceil(elsewhere.clone()),
+            ],
+            subjects,
+            carried,
+        )
+    };
+    assert_eq!(
+        kept(&[&unrelated], &[Predicate::Ceil(wrapped.clone())]),
+        vec![Predicate::Ceil(elsewhere.clone())]
+    );
+    assert_eq!(kept(&[&wrapped], &[]).len(), 2);
 }

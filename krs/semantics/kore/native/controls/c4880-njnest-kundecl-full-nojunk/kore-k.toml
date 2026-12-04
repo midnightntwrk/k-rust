@@ -1,0 +1,104 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4880-njnest-kundecl-full-nojunk.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   NJNEST: the configuration sorts K generates and the definition attribute topCellInitializer, in
+#   kompile's full shape, on a native control written by hand after the kompiled text of
+#   cases/c34-cells-several and cases/c1342-macro-kinds (their definition.kompile-7.1.337-haskell.kore),
+#   the sentences needed copied in kompile's form. Its marks and the constructor axioms (one value,
+#   injectivity, no confusion) are kompile's, and so are its nine no-junk sentences (one \or per sort: K,
+#   KItem, S and the six configuration sorts), which c4840's otherwise identical text leaves out.
+#   The text: the configuration <k> go </k> with no configuration variable. Sorts K and KItem with kseq
+#   and dotk, a sort S of the constants go and done with S < KItem, Int by hook{}("INT.Int"), Map by
+#   hook{}("MAP.Map"); the six configuration sorts SortKCell, SortKCellOpt, SortGeneratedCounterCell,
+#   SortGeneratedCounterCellOpt, SortGeneratedTopCell and SortGeneratedTopCellFragment, with their
+#   constructors as kompile declares them: <k>(K) : KCell, <generatedCounter>(Int) :
+#   GeneratedCounterCell and <generatedTop>(KCell, GeneratedCounterCell) : GeneratedTopCell, each with
+#   cell{}(); <generatedTop>-fragment(KCellOpt, GeneratedCounterCellOpt) : GeneratedTopCellFragment;
+#   noKCell : KCellOpt and noGeneratedCounterCell : GeneratedCounterCellOpt; the subsort pairs
+#   KCell < KCellOpt and GeneratedCounterCell < GeneratedCounterCellOpt. The initializers kompile writes:
+#   initGeneratedTopCell(Map), initKCell(Map) and initGeneratedCounterCell(), with their equations
+#   initGeneratedTopCell(Init) = <generatedTop>(initKCell(Init), initGeneratedCounterCell()),
+#   initKCell(Init) = <k>(go ~> .K) (the cell's static value; no $PGM, so no lookup) and
+#   initGeneratedCounterCell() = <generatedCounter>(0). The definition's attribute list is
+#   topCellInitializer{}(LblinitGeneratedTopCell{}()), as kompile writes it. Kompile's nine no-junk
+#   sentences, each [constructor{}()]: \or{K}(dotk, kseq(X0:KItem, X1:K)), \or{KItem}(inj{S, KItem}(Val:S)),
+#   \or{S}(go, done), \or{KCell}(<k>(X0:K)), \or{GeneratedCounterCell}(<generatedCounter>(X0:Int)),
+#   \or{GeneratedTopCell}(<generatedTop>(X0:KCell, X1:GeneratedCounterCell)),
+#   \or{GeneratedTopCellFragment}(<generatedTop>-fragment(X0:KCellOpt, X1:GeneratedCounterCellOpt)),
+#   \or{KCellOpt}(noKCell, inj{KCell, KCellOpt}(Val:KCell)) and
+#   \or{GeneratedCounterCellOpt}(noGeneratedCounterCell, inj{GeneratedCounterCell,
+#   GeneratedCounterCellOpt}(Val:GeneratedCounterCell)). One rewrite axiom in kompile's form,
+#   <k> go => done ...</k>: <generatedTop>(<k>(go ~> K1), C0) => <generatedTop>(<k>(done ~> K1), C0), C0 a
+#   variable of the cell sort GeneratedCounterCell. The start is written:
+#   <generatedTop>(<k>(go ~> .K), <generatedCounter>(0)).
+#   The sorts. By kk:t760-configuration-cell-sorts (1)-(3) KCell is the sort of <k>, its one constructor,
+#   GeneratedTopCell the sort of the whole configuration, and GeneratedCounterCell the sort of
+#   <generatedCounter>, holding an Int; a variable of a cell sort stands for a whole cell of that name, so
+#   C0 holds the counter cell whatever it holds. cell{}() states no sentence (t760 (4), kk:t759-cell-attribute).
+#   KCellOpt, GeneratedCounterCellOpt and GeneratedTopCellFragment are what the text's sentences state of
+#   them and no more (t760 (5)): here their constructors' declarations and axioms, the two subsort
+#   axioms and their no-junk sentences. No state of the run is of those three sorts, and no axiom the run
+#   reads names them.
+#   The no-junk sentences. Each states that every element of its sort is one its disjuncts build (a
+#   disjunction denotes the union of its disjuncts, kk:t745-propositional-connectives-quantifiers
+#   (3)(a)); none equates two terms. That a cell sort has no element its constructor does not build is
+#   kk:t261-cell-nojunk-finite's and kk:t446-cell-collection-nojunk-erratum's concern, not t760's
+#   (kk:t760-configuration-cell-sorts (6)); here they are read as the written sentences they are. The
+#   theory has a model: Int's integers and Map's maps (their hooks, kk:t405-hook-attribute), and at each
+#   other sort the ground terms its constructors and listed injections build (at S go and done; at KItem
+#   inj{S, KItem} of those; at K the finite sequences of those; at KCell <k> of a sequence; and so on),
+#   each constructor building its own term, each injection its subsort pair's
+#   (kk:t399-inj-coherence-convention); each initializer takes every map to the ground term its equation
+#   states (<k>(go ~> .K), <generatedCounter>(0), and <generatedTop> of those two), and
+#   initGeneratedCounterCell's one-value axiom holds of that one term. Every carrier is non-empty
+#   (kk:t192-sort-no-constructor (1)); the one-value axioms, injectivity and no confusion hold of
+#   distinct ground terms; the subsort axioms hold; the initializers' equations hold (each premise,
+#   \in(X0, VarInit), holds only where VarInit is X0, and there both sides are the stated term); and every
+#   no-junk sentence holds, since every ground term at a sort is built by one of that sort's disjuncts.
+#   No step of the run below reads a no-junk sentence: each only bounds a carrier, and the run's states
+#   are ground constructor terms, which lie in every carrier so bounded.
+#   The start. The control's start is the written pattern above, not the start of a kompiled run from a
+#   pgm.kore. kk:t439-kompiled-start's open point, whether the counter of the start built from the
+#   initializer is the one initGeneratedCounterCell's equation states (readings initializer-value and
+#   counter-unstated, [ruling] (4)), is about which pattern such a run starts from; neither reading adds a
+#   sentence to the theory. With the start written, both readings give this run one start, so the point
+#   does not bear here, and topCellInitializer, which names the symbol whose equation would write a
+#   kompiled start, is read by nothing the run needs (kore-syntax.md:223-228: an attribute is a hint).
+#   The run. The start is one element: each constructor term is one value (their functional axioms), \dv
+#   of Int one integer (kk:t405-hook-attribute). The rule's left side matches it syntactically at
+#   K1 = .K and C0 = <generatedCounter>(0), with no repeated variable, and no other rewrite axiom exists,
+#   so no priority bears (kk:t04-rule-priority-owise: the one rule's number, 50, is the only one). The
+#   start steps to <generatedTop>(<k>(done ~> .K), <generatedCounter>(0)) alone, one element
+#   (kk:t02-step-successors). That state is not held by the rule's left side: go and done share no
+#   element (no confusion), and kseq, <k> and <generatedTop> are one way (injectivity), as inj{S, KItem} is
+#   (kk:t399-inj-coherence-convention). So it is final (kk:t06-final-configuration), and the end is that
+#   one final, in every model of the text. The counter cell is carried unchanged by the rule's variable.
+#   What kore.k answers. The no-junk sentences nest: S's under KItem's (inj takes S), KItem's under K's
+#   (kseq takes KItem), K's under KCell's (<k> takes K), KCell's under GeneratedTopCell's and KCellOpt's.
+#   NJNEST's joint base (rule njnest-family-joint-base) lets the family take such a chain
+#   (native/controls/c4881-njnest-kundecl-nojunk-no-initializers, this text without the initializers,
+#   answers its end). The initializers are symbols of the cell sorts that are no generators, and NJINIT
+#   admits them at both counts as kept (rule njinit-initializer-kept): each is declared function{}(),
+#   not constructor{}(), with no hook and no sort parameter, and has a covering equation (its premise
+#   \in(X0, VarInit) holds at X0 = VarInit for every map, or \top's at no argument) whose right side is
+#   closed: <k>(go ~> .K) of KCell's generator over constructors and the written injection inj{S, KItem};
+#   <generatedCounter>(0) over a \dv of the hooked Int; <generatedTop>(initKCell(Init),
+#   initGeneratedCounterCell()) over GeneratedTopCell's generator and the two initializers below it on an
+#   acyclic call chain. So each initializer's value at every map lies in its sort's generators' image,
+#   the cut keeps it as it is, and KCell's, GeneratedCounterCell's and GeneratedTopCell's sentences are
+#   members of the family with the sentences under them. Before NJINIT the single-sort count refused
+#   initKCell and initGeneratedCounterCell (applied inside initGeneratedTopCell's equation, none of their
+#   own onto forms: KK-WHOLETEXT-NOJUNK-COUNT at those two sentences) and the family's strict count
+#   refused all three, and kore.k answered unsupported("KK-WHOLETEXT-NOJUNK-ALONE"). kore.k answers this
+#   end (measured at NJINIT 0f247e3fcf, krust 75ce2b3a34, answer.ts --expect: equal).
+
+[inputs]
+DEF = { "$file" = "c4880-njnest-kundecl-full-nojunk.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4880-NJNEST-KUNDECL-FULL-NOJUNK"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbl'-LT-'generatedTop'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'k'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'generatedCounter'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

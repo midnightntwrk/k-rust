@@ -1101,6 +1101,127 @@ endmodule
     );
 }
 
+/// `runtime.json` names the main module as `definition.kore` declares it, so a backend loads
+/// `definition.kore` at the manifest's main module, and the artifact still runs a program, whose
+/// configuration is assembled at the frontend's (unencoded) module name. A module name with `_`
+/// is where the two spellings differ; a name without one is written as before.
+#[test]
+fn runnable_artifact_names_the_main_module_as_its_kore_declares_it() {
+    for (module, kore_module) in [("RUN_MAIN", "RUN'Unds'MAIN"), ("RUN-MAIN", "RUN-MAIN")] {
+        let (root, definition) = fixture();
+        fs::write(
+            &definition,
+            format!(
+                "module {module}\n  syntax Input ::= \"zero\" | \"one\"\n  rule zero => one\n  configuration <k> $PGM:Input </k>\nendmodule\n"
+            ),
+        )
+        .unwrap();
+        let compiled = root.join("compiled");
+        let compile = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args(["kcompile", definition.to_str().unwrap(), "-m", module, "-o"])
+            .arg(&compiled)
+            .output()
+            .unwrap();
+        assert!(
+            compile.status.success(),
+            "{module}: {}",
+            String::from_utf8_lossy(&compile.stderr)
+        );
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(compiled.join("runtime.json")).unwrap()).unwrap();
+        let main_module = manifest["main_module"].as_str().unwrap();
+        assert_eq!(main_module, kore_module, "{module}");
+        let kore = parse_definition(&fs::read_to_string(compiled.join("definition.kore")).unwrap())
+            .unwrap();
+        k_rust::k_rust_backend::definition::BackendDefinition::internalize(&kore, main_module)
+            .unwrap_or_else(|error| panic!("{module}: {error}"));
+        // The loaded artifact keeps the K name as the module's identity and gives the KORE name
+        // separately, as the manifest's.
+        let artifact = k_rust::native::load_runnable_artifact(&compiled).unwrap();
+        assert_eq!(artifact.main_module, module);
+        assert_eq!(artifact.kore_main_module(), kore_module);
+
+        let run = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                "--definition",
+                compiled.to_str().unwrap(),
+                "-s",
+                "Input",
+                "-e",
+                "zero",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            run.status.success(),
+            "{module}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let source = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                definition.to_str().unwrap(),
+                "-m",
+                module,
+                "-s",
+                "Input",
+                "-e",
+                "zero",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            source.status.success(),
+            "{module}: {}",
+            String::from_utf8_lossy(&source.stderr)
+        );
+        assert_eq!(run.stdout, source.stdout, "{module}");
+
+        // The earlier writer's manifest named the main module by its K name. Where the encoding
+        // changes the name (`RUN_MAIN`) that manifest is refused with the recompile remedy, and
+        // where it does not (`RUN-MAIN`) it is the manifest the current writer wrote, which runs:
+        // the two cases differ only in whether the encoding changes the name.
+        let mut earlier = manifest.clone();
+        earlier["main_module"] = module.into();
+        fs::write(
+            compiled.join("runtime.json"),
+            serde_json::to_vec(&earlier).unwrap(),
+        )
+        .unwrap();
+        let earlier_run = Command::new(env!("CARGO_BIN_EXE_krust"))
+            .args([
+                "krun",
+                "--definition",
+                compiled.to_str().unwrap(),
+                "-s",
+                "Input",
+                "-e",
+                "zero",
+            ])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&earlier_run.stderr);
+        if module == kore_module {
+            assert!(earlier_run.status.success(), "{module}: {stderr}");
+            assert_eq!(earlier_run.stdout, run.stdout, "{module}");
+        } else {
+            assert!(!earlier_run.status.success(), "{module}");
+            assert!(
+                stderr.contains(&format!(
+                    "main module `{module}` is not `{kore_module}`, the KORE name of the frontend's main module `{module}`"
+                )),
+                "{module}: {stderr}"
+            );
+            assert!(
+                stderr.contains("fresh runnable artifact"),
+                "{module}: {stderr}"
+            );
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
+}
+
 fn output_with_stdin(command: &mut Command, input: &[u8]) -> Output {
     let mut child = command
         .stdin(Stdio::piped())
@@ -33657,6 +33778,53 @@ fn kore_exec_refuses_at_a_whole_text_sentence_krust_does_not_decide() {
 /// hook, differs from c1840 only in the sentence, and is refused at the conflict (exit 1).
 #[test]
 fn kore_exec_answers_the_text_over_a_load_conflict() {
+    answers_the_text_over_a_load_conflict(false);
+}
+
+/// `kprove` reads the text before refusing a load conflict, as `kore-exec` does
+/// ([`kore_exec_answers_the_text_over_a_load_conflict`], same texts, same answers): every run's
+/// answer ends at "no model" where the text has none, and it says more than the conflict. The
+/// order is not one of soundness: in matching logic a text with no model entails every claim, so
+/// a claim proved on c1840's text is true, and a proved answer there would be a missing "no
+/// model", not a wrong verdict. The texts state no claim; the text's answer and the conflict
+/// both come at the load, before the claims are read.
+#[test]
+fn kprove_answers_the_text_over_a_load_conflict() {
+    answers_the_text_over_a_load_conflict(true);
+}
+
+/// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts in a way that
+/// leaves the theory no model ((3)), resting on no reading, is a sentence of the text's own
+/// decided false (`whole_text::read_sentences`, the `unit-law` form): c106's law at `plus`, one
+/// way by a written sentence, beside `x`, which has a value, written apart from `.E`. So
+/// `kore-exec`, run or search, answers no model naming the law and the entry, as every route
+/// that reads the text's sentences does. The cause: c99's text, c106's without that one-way
+/// sentence, meets nothing, and `kore-exec` prints its finals (exit 0).
+#[test]
+fn kore_exec_answers_no_model_at_a_unit_law_that_rests_on_no_reading() {
+    for search in [false, true] {
+        let output = whole_text_kore_exec("c106-kerr-t100-b-swapped", search);
+        assert_no_model(
+            &output,
+            &[
+                "the text states a sentence of its own that is false of every model",
+                "(unit-law), false where it meets ",
+                "no model (kk:t100-ctor-unit)",
+            ],
+            &format!("c106, search {search}"),
+        );
+        let (status, stdout, stderr) = whole_text_kore_exec("c99-kerr-t100-unit-unruled", search);
+        assert_eq!(status, Some(0), "c99, search {search}: {stdout}{stderr}");
+        assert!(
+            !stdout.is_empty() && !stderr.contains("no model") && !stderr.contains("(unit-law)"),
+            "c99, search {search}: {stdout}{stderr}"
+        );
+    }
+}
+
+/// The answers of [`kore_exec_answers_the_text_over_a_load_conflict`], by `kprove` (the text as
+/// its compiled definition, no start) where `kprove` holds and by `kore-exec` otherwise.
+fn answers_the_text_over_a_load_conflict(kprove: bool) {
     let (root, _) = fixture();
     // The text with a sort and a symbol of their own declared `total{}()` alone in its module,
     // which makes the load record `states-nothing`.
@@ -33701,16 +33869,28 @@ fn kore_exec_answers_the_text_over_a_load_conflict() {
     );
     let conflict = "kk:t464-total-attribute-alone#at-least-one";
     let run = |(text, module, start): &(PathBuf, String, PathBuf)| {
-        krust_command(&[
-            "kore-exec".as_ref(),
-            text.as_os_str(),
-            "--module".as_ref(),
-            module.as_ref(),
-            "--pattern".as_ref(),
-            start.as_os_str(),
-            "--reading".as_ref(),
-            conflict.as_ref(),
-        ])
+        if kprove {
+            krust_command(&[
+                "kprove".as_ref(),
+                "--compiled-definition".as_ref(),
+                text.as_os_str(),
+                "--main-module".as_ref(),
+                module.as_ref(),
+                "--reading".as_ref(),
+                conflict.as_ref(),
+            ])
+        } else {
+            krust_command(&[
+                "kore-exec".as_ref(),
+                text.as_os_str(),
+                "--module".as_ref(),
+                module.as_ref(),
+                "--pattern".as_ref(),
+                start.as_os_str(),
+                "--reading".as_ref(),
+                conflict.as_ref(),
+            ])
+        }
     };
     let secondary = "the request's own refusal, which the text's answer stands over: --reading: \
                      krust cannot apply the hypothesis kk:t464-total-attribute-alone#at-least-one";

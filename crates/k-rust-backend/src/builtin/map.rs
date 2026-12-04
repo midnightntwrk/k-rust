@@ -1223,6 +1223,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortValue"),
             map_sort: name.into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         })
     }
 
@@ -2245,6 +2246,77 @@ mod tests {
                 .unwrap_or_else(|| panic!("proof: {bound:?}"));
             assert_eq!((at, left_defined), (None, defined), "proof: {bound:?}");
             assert!(detail.contains("gives one of them"), "proof: {detail}");
+        }
+    }
+
+    /// `choice` of a map of two bindings over values defined by their own construction, at a
+    /// `MAP.Map` sort of the text's own (`Other`, its element symbol's F1 written): the map's
+    /// value is its concatenation's, which K's text does not state there
+    /// (kk:t207-hook-result-sort (7)), so the application's argument is defined only under the
+    /// reading `hook-carries` of hook-at-declared-sort, under which it is the library's map of
+    /// two distinct keys. Asked in the run's mode (`builtin::arguments_defined`): a default-mode
+    /// run takes the reading, records it, and leaves the application defined; strict work and
+    /// work that withholds take none and leave its definedness unknown (`defined: false`
+    /// asserts nothing), with no stop, since only the definedness of a value left unevaluated
+    /// is read. The contrast at the library's sort, the one difference, is defined in every mode
+    /// with nothing recorded.
+    #[test]
+    fn choice_over_a_map_of_the_texts_own_sort_is_defined_under_hook_carries() {
+        use crate::evaluation::EvaluationMode;
+        use crate::open_point::{
+            HOOK_CARRIES, OpenPoint, ReadingMode, ReadingScope, parameter_reading,
+        };
+        let carries = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, HOOK_CARRIES);
+        let map_at = |map_kind| {
+            let mut definition = (*definition("SortMap")).clone();
+            definition.map_kind = map_kind;
+            Term::map(
+                Arc::new(definition),
+                vec![(key("1"), value("10")), (key("2"), value("20"))],
+                None,
+            )
+        };
+        let defined = |map: &Term| match super::super::evaluate_composed(
+            "MAP.choice",
+            std::slice::from_ref(map),
+            &Sort::simple("SortKey"),
+            super::super::Totality::Stated(false),
+            None,
+            super::super::Loaded::default(),
+            Some(EvaluationMode::Execution),
+            &mut None,
+        ) {
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined,
+                defined_at_defined_arguments: true,
+                ..
+            })) => defined,
+            other => panic!("{map:?}: {other:?}"),
+        };
+        let other = map_at(crate::term::CollectionSortKind::Other {
+            element_value_written: true,
+        });
+        assert!(!other.attributes().ceil_free());
+        assert!(other.ceil_free_under_hook_carries());
+        let library = map_at(crate::term::CollectionSortKind::Library);
+        assert!(library.attributes().ceil_free());
+        for (map, carried) in [(&other, true), (&library, false)] {
+            {
+                let scope = ReadingScope::enter(ReadingMode::Default);
+                assert!(defined(map), "default: {map:?}");
+                let expected = if carried { vec![carries] } else { vec![] };
+                assert_eq!(scope.readings(), expected, "default: {map:?}");
+            }
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                assert_eq!(defined(map), !carried, "strict: {map:?}");
+                assert_eq!(scope.readings(), vec![], "strict: {map:?}");
+                assert_eq!(scope.opened(), None, "strict: {map:?}");
+            }
+            {
+                let _withholding = ReadingScope::withholding();
+                assert_eq!(defined(map), !carried, "withheld: {map:?}");
+            }
         }
     }
 

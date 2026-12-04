@@ -43,6 +43,54 @@ impl Field {
     }
 }
 
+/// The function, simplification and ceil rows at one field symbol's index whose left-hand sides
+/// instantiate the symbol at one list of sort arguments.
+#[derive(Debug, Default)]
+struct Instance {
+    rows: Vec<Arc<RewriteRule>>,
+    /// Some ceil row offers a domain at this instantiation.
+    domain: bool,
+}
+
+impl Instance {
+    /// The rows at `name`'s index grouped by instantiation, read once per catalog build.
+    /// `None` when some row's left-hand side is not an application or instantiates a sort
+    /// variable: such a row could apply at any instantiation, so the symbol supplies no field.
+    fn of(definition: &BackendDefinition, name: &Name) -> Option<BTreeMap<Sorts, Self>> {
+        let index = TermIndex::Symbol(name.clone());
+        let mut instances = BTreeMap::<Sorts, Self>::new();
+        for (domain, theory) in [
+            (false, definition.function_theory()),
+            (false, definition.simplification_theory()),
+            (true, definition.ceil_theory()),
+        ] {
+            for row in theory
+                .get(&index)
+                .into_iter()
+                .flat_map(|g| g.values().flatten())
+            {
+                let TermKind::Application {
+                    sort_arguments: actual,
+                    ..
+                } = row.lhs.kind()
+                else {
+                    return None;
+                };
+                if actual.iter().any(Sort::has_variable) {
+                    return None;
+                }
+                let instance = instances.entry(*actual).or_default();
+                if domain {
+                    instance.domain = true;
+                } else {
+                    instance.rows.push(row.clone());
+                }
+            }
+        }
+        Some(instances)
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Product {
     head: Arc<Symbol>,
@@ -106,7 +154,6 @@ impl Products {
                 || effects.contains(name.as_ref())
                 || sort_arguments.len() != symbol.sort_variables.len()
                 || sort_arguments.iter().any(Sort::has_variable)
-                || symbol.argument_sorts.len() > 128
             {
                 continue;
             }
@@ -152,6 +199,7 @@ impl Products {
                 },
             );
         }
+        let mut instances = BTreeMap::new();
         let mut remaining = 16_384usize;
         for theory in [
             definition.function_theory(),
@@ -164,7 +212,8 @@ impl Products {
                     }
                     remaining -= rows.len();
                     for row in rows {
-                        let Some((key, column, field)) = products.field(definition, row, &effects)
+                        let Some((key, column, field)) =
+                            products.field(definition, row, &effects, &mut instances)
                         else {
                             continue;
                         };
@@ -189,6 +238,7 @@ impl Products {
         definition: &BackendDefinition,
         row: &Arc<RewriteRule>,
         effects: &std::collections::BTreeSet<String>,
+        instances: &mut BTreeMap<Name, Option<BTreeMap<Sorts, Instance>>>,
     ) -> Option<(Key, usize, Arc<Field>)> {
         if !super::plain(row) || !row.requires.is_empty() || row.attributes.priority != 50 {
             return None;
@@ -249,39 +299,17 @@ impl Products {
             return None;
         };
         let column = fields.iter().position(|field| field == result)?;
-        let index = TermIndex::Symbol(symbol.name.clone());
-        let mut offered = 0usize;
-        for (domain, theory) in [
-            (false, definition.function_theory()),
-            (false, definition.simplification_theory()),
-            (true, definition.ceil_theory()),
-        ] {
-            if let Some(groups) = theory.get(&index) {
-                for rows in groups.values() {
-                    if rows.len() > 128usize.saturating_sub(offered) {
-                        return None;
-                    }
-                    offered += rows.len();
-                    for other in rows {
-                        let TermKind::Application {
-                            sort_arguments: actual,
-                            ..
-                        } = other.lhs.kind()
-                        else {
-                            return None;
-                        };
-                        if actual.iter().any(Sort::has_variable) {
-                            return None;
-                        }
-                        if actual != sort_arguments {
-                            continue;
-                        }
-                        if domain || !Arc::ptr_eq(other, row) {
-                            return None;
-                        }
-                    }
-                }
-            }
+        // The field's contract is this row alone at the field's own instantiation: another
+        // equation there, or an offered domain (a ceil row), could make the field's value or its
+        // definedness differ from the column. Rows at other instantiations are other functions
+        // and do not bear on it.
+        let own = instances
+            .entry(symbol.name.clone())
+            .or_insert_with(|| Instance::of(definition, &symbol.name))
+            .as_ref()?
+            .get(sort_arguments);
+        if own.is_some_and(|own| own.domain || !own.rows.iter().all(|o| Arc::ptr_eq(o, row))) {
+            return None;
         }
         Some((
             key,
@@ -562,6 +590,146 @@ mod tests {
                     Validity::Valid
                 );
             }
+        }
+    }
+
+    /// The product and map-view catalogs of a compiled definition, with the largest row counts
+    /// the removed per-index caps read (128 rows at a field's index, 128 ceil rows at the map
+    /// indexes): when both maxima stay within those caps, the counts did not change a decision.
+    #[test]
+    #[ignore = "set PRODUCT_AUDIT_KORE to a compiled definition.kore; the last module is main"]
+    fn audit_product_and_map_view_catalogs() {
+        let source = std::fs::read_to_string(std::env::var("PRODUCT_AUDIT_KORE").unwrap()).unwrap();
+        let syntax = parse_definition(&source).unwrap();
+        let main = syntax.modules.last().expect("a module").name.clone();
+        let definition = BackendDefinition::internalize(&syntax, &main).unwrap();
+        eprintln!(
+            "axioms {} symbols {}",
+            definition.classified_axioms().len(),
+            definition.symbols().len()
+        );
+        let theories = [
+            definition.function_theory(),
+            definition.simplification_theory(),
+            definition.ceil_theory(),
+        ];
+        let mut per_symbol = BTreeMap::<&Name, usize>::new();
+        for theory in theories {
+            for (index, groups) in theory {
+                if let TermIndex::Symbol(name) = index {
+                    *per_symbol.entry(name).or_default() +=
+                        groups.values().map(Vec::len).sum::<usize>();
+                }
+            }
+        }
+        match definition.products() {
+            None => eprintln!("products: none"),
+            Some(products) => {
+                let complete = products
+                    .constructors
+                    .values()
+                    .filter(|p| !p.fields.is_empty() && p.fields.iter().all(|f| !f.is_empty()))
+                    .count();
+                // Admitted now, declined by the removed caps.
+                let crowded = products
+                    .fields
+                    .keys()
+                    .filter(|Key(name, _)| per_symbol.get(name).is_some_and(|n| *n > 128))
+                    .count();
+                let wide = products
+                    .constructors
+                    .values()
+                    .filter(|p| p.arguments.len() > 128)
+                    .count();
+                eprintln!(
+                    "products: constructors {} fields {} complete {complete}; \
+                     fields at an index of more than 128 rows {crowded}; \
+                     constructors of arity above 128 {wide}",
+                    products.constructors.len(),
+                    products.fields.len(),
+                );
+            }
+        }
+        let map_ceil = |index: &TermIndex| {
+            definition
+                .ceil_theory()
+                .get(index)
+                .map_or(0, |g| g.values().map(Vec::len).sum::<usize>())
+        };
+        let maps = definition
+            .symbols()
+            .values()
+            .filter_map(|s| match s.attributes.collection.as_ref()? {
+                crate::term::CollectionMetadata::Map(map) => Some(map.clone()),
+                _ => None,
+            })
+            .map(|map| (map.map_sort.clone(), map))
+            .collect::<BTreeMap<_, _>>();
+        for (name, map) in maps {
+            let sort = Sort::simple(name.clone());
+            // The removed count's rows: every map sort's at the shared index, plus this sort's
+            // role symbols' own.
+            let counted = map_ceil(&TermIndex::Map)
+                + [&map.symbols.unit, &map.symbols.element, &map.symbols.concat]
+                    .into_iter()
+                    .map(|role| map_ceil(&TermIndex::Symbol(role.clone())))
+                    .sum::<usize>();
+            eprintln!(
+                "map view {name}: admitted {}; ceil rows the removed count read {counted}",
+                definition.map_operations(&sort).is_some()
+            );
+        }
+    }
+
+    /// `first` takes a sort parameter that only its instantiation distinguishes: `first{T}` for
+    /// distinct `T` are distinct functions, so rows at another `T` do not bear on the field
+    /// `first{SortOwn{}}`, however many there are. A second row at `SortOwn{}` itself does.
+    #[test]
+    fn rows_at_other_instantiations_do_not_bear_on_a_field() {
+        const OTHER: &str = r#"sort SortTagN{} [] axiom{R} \implies{R}(\top{R}(),\equals{SortInt{},R}(first{SortTagN{}}(pair{}(A:SortInt{},B:SortInt{})),\and{SortInt{}}(B:SortInt{},\top{SortInt{}}()))) [simplification{}()] "#;
+        const SECOND: &str = r#"axiom{R} \implies{R}(\top{R}(),\equals{SortInt{},R}(first{SortOwn{}}(pair{}(A:SortInt{},B:SortInt{})),\and{SortInt{}}(B:SortInt{},\top{SortInt{}}()))) [simplification{}()] "#;
+        let others = (0..=128)
+            .map(|n| OTHER.replace("SortTagN", &format!("SortTag{n}")))
+            .collect::<String>();
+        let text = source()
+            .replace(
+                "symbol first{}(SortPair{}) : SortInt{} [function{}()]",
+                "sort SortOwn{} [] symbol first{S}(SortPair{}) : SortInt{} [function{}()]",
+            )
+            .replace(
+                "first{}(pair{}(A:SortInt{},B:SortInt{}))",
+                "first{SortOwn{}}(pair{}(A:SortInt{},B:SortInt{}))",
+            )
+            .replace("endmodule", &format!("{others} endmodule"));
+        for (text, admitted) in [
+            (text.clone(), true),
+            (
+                text.replace("endmodule", &format!("{SECOND} endmodule")),
+                false,
+            ),
+        ] {
+            let definition = load(&text);
+            // More rows than the removed per-index count of 128 admitted.
+            let at_first = definition
+                .simplification_theory()
+                .get(&TermIndex::Symbol("first".into()))
+                .map_or(0, |g| g.values().map(Vec::len).sum::<usize>());
+            assert!(at_first > 128, "{at_first} rows at first's index");
+            let rebuilt = term(
+                &definition,
+                "pair{}(first{SortOwn{}}(P:SortPair{}),second{}(P:SortPair{}))",
+            );
+            assert_eq!(
+                definition.products().unwrap().reconstruction(&rebuilt),
+                admitted.then(|| term(&definition, "P:SortPair{}"))
+            );
+            assert_eq!(
+                field_domain(
+                    &definition,
+                    &term(&definition, "first{SortOwn{}}(P:SortPair{})")
+                ),
+                admitted.then(Vec::new)
+            );
         }
     }
 

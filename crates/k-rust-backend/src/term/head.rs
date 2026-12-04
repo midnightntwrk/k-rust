@@ -1042,6 +1042,23 @@ impl HeadClash {
         Self { left, right }
     }
 
+    /// A clash between two applications whose symbols a written sentence states apart
+    /// ([`Apart::of_stated_symbols`], form F2): the text's theory, no reading of an attribute,
+    /// so the clash holds in every reading.
+    #[must_use]
+    pub(crate) fn stated_symbols(_witness: Apart, left: Term, right: Term) -> Self {
+        Self { left, right }
+    }
+
+    /// A clash between applications of two different least productions of one overload family,
+    /// which kk:t407-overload-uncovered's reading `overload-equal` separates where the family is
+    /// closed under meets; built only after the caller asked that reading
+    /// (`open_point::separates_overload_family`).
+    #[must_use]
+    pub(crate) fn least_members(left: Term, right: Term) -> Self {
+        Self { left, right }
+    }
+
     /// A clash between a residual macro or alias root and another root, in either order. A
     /// residual application's value is its unknown expansion, so the clash holds only because
     /// the executable boundary rejects such terms first (open question Q3 of the classifier's
@@ -1749,16 +1766,43 @@ pub(crate) enum ArgumentRoots {
     /// member of one class.
     Class(u32, Arc<super::ClassApartness>),
     /// An application of a free constructor named by no overload attribute and at the root of
-    /// no anywhere side ([`super::AnywhereRoots::Unrelated`]): no equation of the theory heads it
-    /// and no anywhere equation relates its root to another, so its `R` is its own root alone.
-    Own(super::Name),
+    /// no anywhere side ([`super::AnywhereRoots::Unrelated`]), with the roots of its arguments:
+    /// no equation of the theory heads it and no anywhere equation relates its root to another,
+    /// so its `R` is its own root alone, and two of its terms relate only where each pair of
+    /// their arguments relates (k-rust-a8's ruling Q29 of 2026-12-04, (1), on
+    /// kk:t818-kore-anywhere-apart (7)). The arguments are compared only where the steps are
+    /// known ([`AnywhereSteps`]), which is where no anywhere side is unbounded (the ruling's
+    /// correction (b)).
+    Own(super::Name, Vec<ArgumentRoots>),
+    /// An application of a production of the overload family `family`, closed under meets
+    /// (`definition::FamilyClosure::MeetClosed`), at the root of no anywhere side, with the
+    /// roots of its arguments. Under kk:t407-overload-uncovered's `overload-equal` the overload
+    /// equations relate it only to applications of the family's productions of the same arity,
+    /// argument for argument, each argument under an injection (k-rust-a8's ruling Q29 of
+    /// 2026-12-04, on (b)): bounded steps, which keep a cons a cons and a nil a nil. So two such
+    /// terms are apart, under that reading, where their families differ or some pair of their
+    /// arguments is apart by this same comparison ([`Self::overloaded_apart`]), each compared
+    /// modulo injections; nothing else is drawn from them. Every such apartness is a separation
+    /// and rests on `overload-equal`, however many of the overload equations the comparison
+    /// crosses the text writes: a written overload sentence is an equation, and equations state
+    /// no apartness (a one-element model satisfies every one), so only a reading, or a written
+    /// sentence stating the two terms apart, separates (k-rust-a8's ruling Q57 of 2026-12-04).
+    Overloaded(super::OverloadFamilyKey, Vec<ArgumentRoots>),
     /// An injection from the sort `source` of a term whose roots are the inner key's.
     Injection(super::Sort, Box<ArgumentRoots>),
 }
 
+/// How deep [`ArgumentRoots::of_term`] reads the arguments of the applications it keys; below,
+/// a term's roots are [`ArgumentRoots::Any`], which meets every roots.
+pub(crate) const MOST_ARGUMENT_DEPTH: usize = 8;
+
 impl ArgumentRoots {
-    /// The key of an application of `symbol`.
-    pub(crate) fn of_symbol(symbol: &super::Symbol) -> Self {
+    /// The key of an application of `symbol` whose arguments' roots `arguments` gives, `None`
+    /// where they are not read (below [`MOST_ARGUMENT_DEPTH`]).
+    pub(crate) fn of_symbol(
+        symbol: &super::Symbol,
+        arguments: impl FnOnce() -> Option<Vec<Self>>,
+    ) -> Self {
         let attributes = &symbol.attributes;
         match attributes.anywhere_roots {
             super::AnywhereRoots::Class { class, .. } => {
@@ -1769,7 +1813,19 @@ impl ArgumentRoots {
                     && attributes.overload_family.is_none()
                     && !attributes.cell_collection_instance =>
             {
-                Self::Own(symbol.name.clone())
+                arguments().map_or(Self::Any, |arguments| {
+                    Self::Own(symbol.name.clone(), arguments)
+                })
+            }
+            super::AnywhereRoots::Unrelated
+                if attributes.overload_family
+                    == Some(crate::definition::FamilyClosure::MeetClosed)
+                    && !attributes.cell_collection_instance =>
+            {
+                match (attributes.overload_family_id, arguments()) {
+                    (Some(family), Some(arguments)) => Self::Overloaded(family, arguments),
+                    _ => Self::Any,
+                }
             }
             super::AnywhereRoots::Unrelated | super::AnywhereRoots::Unbounded => Self::Any,
         }
@@ -1777,16 +1833,64 @@ impl ArgumentRoots {
 
     /// The key of `term` ([`Self`]'s variants say which terms have which).
     pub(crate) fn of_term(term: &Term) -> Self {
+        Self::of_term_within(term, MOST_ARGUMENT_DEPTH)
+    }
+
+    fn of_term_within(term: &Term, depth: usize) -> Self {
+        let application = |symbol: &super::Symbol, arguments: &[Term]| {
+            Self::of_symbol(symbol, || {
+                depth.checked_sub(1).map(|depth| {
+                    arguments
+                        .iter()
+                        .map(|argument| Self::of_term_within(argument, depth))
+                        .collect()
+                })
+            })
+        };
         match term.kind() {
-            TermKind::Application { symbol, .. } => Self::of_symbol(symbol),
+            TermKind::Application {
+                symbol, arguments, ..
+            } => application(symbol, arguments),
             TermKind::Injection { source, term, .. } => match term.kind() {
-                TermKind::Application { symbol, .. } => {
-                    Self::Injection(*source, Box::new(Self::of_symbol(symbol)))
-                }
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => Self::Injection(*source, Box::new(application(symbol, arguments))),
                 _ => Self::Injection(*source, Box::new(Self::Any)),
             },
             _ => Self::Any,
         }
+    }
+
+    /// The family and arguments of an overloaded application, under any injections.
+    fn overloaded(&self) -> Option<(super::OverloadFamilyKey, &[Self])> {
+        match self {
+            Self::Overloaded(family, arguments) => Some((*family, arguments)),
+            Self::Injection(_, inner) => inner.overloaded(),
+            _ => None,
+        }
+    }
+
+    /// Whether two overloaded applications (under any injections) are apart through the
+    /// overload steps ([`Self::Overloaded`]): different families, or one family, the same arity,
+    /// and some pair of arguments both overloaded applications apart by this test. Any other
+    /// pair of arguments may meet: arguments of two productions sit at different sorts, and
+    /// nothing but the overload steps is read across them. Apart only under `overload-equal`,
+    /// whether or not the text writes the overload equations crossed: they are equations, which
+    /// separate nothing (k-rust-a8's ruling Q57 of 2026-12-04).
+    fn overloaded_apart(
+        left: (super::OverloadFamilyKey, &[Self]),
+        right: (super::OverloadFamilyKey, &[Self]),
+    ) -> bool {
+        if left.0 != right.0 {
+            return true;
+        }
+        left.1.len() == right.1.len()
+            && left.1.iter().zip(right.1).any(|(left, right)| {
+                match (left.overloaded(), right.overloaded()) {
+                    (Some(left), Some(right)) => Self::overloaded_apart(left, right),
+                    _ => false,
+                }
+            })
     }
 
     /// Whether a term of these roots and one of `other`'s may be one element. Two classes, two
@@ -1818,8 +1922,30 @@ impl ArgumentRoots {
         sorts: &crate::matching::SortGraph,
         readings: Option<&std::cell::Cell<super::ValueReadings>>,
     ) -> bool {
+        // Apart under `overload-equal` alone, a reading, written overload equations or not
+        // (k-rust-a8's ruling Q57 of 2026-12-04): asked only where readings may be taken, and
+        // flagged for the caller, which asks the row where its decision rests on it. Elsewhere
+        // the pair is compared as any other (two injections' sources among them).
+        if let (Some(left), Some(right)) = (self.overloaded(), other.overloaded())
+            && Self::overloaded_apart(left, right)
+            && let Some(taken) = readings
+        {
+            let mut flagged = taken.get();
+            flagged.overload_equal = true;
+            taken.set(flagged);
+            return false;
+        }
         match (self, other) {
             (Self::Any, _) | (_, Self::Any) => true,
+            (Self::Own(left, left_arguments), Self::Own(right, right_arguments)) => {
+                left == right
+                    && (left_arguments.len() != right_arguments.len()
+                        || left_arguments
+                            .iter()
+                            .zip(right_arguments)
+                            .all(|(left, right)| left.may_meet(right, sorts, readings)))
+            }
+            (Self::Overloaded(..), _) | (_, Self::Overloaded(..)) => true,
             (Self::Injection(left, inner), Self::Injection(right, other_inner)) => {
                 if left == right {
                     inner.may_meet(other_inner, sorts, readings)
@@ -1842,7 +1968,7 @@ impl ArgumentRoots {
                 taken.set(taken.get().union(apart.readings));
                 false
             }
-            (Self::Injection(..), Self::Own(_)) | (Self::Own(_), Self::Injection(..)) => true,
+            (Self::Injection(..), Self::Own(..)) | (Self::Own(..), Self::Injection(..)) => true,
             (left, right) => left == right,
         }
     }
@@ -2057,13 +2183,16 @@ pub(crate) fn anywhere_forms_apart(
 /// `is-value`, kk:t397-functional-attribute-alone's `functional-axiom`) is taken apart from an
 /// injection here ([`ArgumentRoots::may_meet`]'s `readings`): the forms are a superset of those
 /// the readings would leave, so a `requires` that excludes them all excludes those too, and the
-/// exclusion rests on neither reading. Where only the readings' narrower forms would be
-/// excluded, the rule is left undecided (a precision gap, not a silent pick).
+/// exclusion rests on neither reading. With `readings`, the forms are those the readings leave
+/// (a value reading's class apart from an injection, `overload-equal`'s overloaded
+/// applications apart, [`ArgumentRoots::may_meet`]), and the cell gains those the narrowing
+/// used, which the caller asks where its exclusion rests on them.
 pub(crate) fn anywhere_related_forms(
     pattern: &Term,
     subject: &Term,
     steps: &AnywhereSteps,
     sorts: &crate::matching::SortGraph,
+    readings: Option<&std::cell::Cell<super::ValueReadings>>,
 ) -> Option<Vec<Vec<ArgumentRoots>>> {
     let ((pattern, written), (subject, arguments)) = anywhere_pair_in_one_class(pattern, subject)?;
     let own: Vec<ArgumentRoots> = written.iter().map(ArgumentRoots::of_term).collect();
@@ -2071,7 +2200,7 @@ pub(crate) fn anywhere_related_forms(
         &subject.name,
         arguments.iter().map(ArgumentRoots::of_term).collect(),
         sorts,
-        None,
+        readings,
     )?;
     Some(
         forms
@@ -2082,7 +2211,7 @@ pub(crate) fn anywhere_related_forms(
                     && roots
                         .iter()
                         .zip(&own)
-                        .all(|(roots, own)| roots.may_meet(own, sorts, None))
+                        .all(|(roots, own)| roots.may_meet(own, sorts, readings))
             })
             .map(|(_, roots)| roots)
             .collect(),

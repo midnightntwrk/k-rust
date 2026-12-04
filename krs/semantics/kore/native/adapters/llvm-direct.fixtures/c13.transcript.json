@@ -1,0 +1,26 @@
+[
+ {
+  "call": "build",
+  "reply": {
+   "built": true,
+   "codegen": {
+    "exit": 0,
+    "log": ""
+   },
+   "matching": {
+    "exit": 0,
+    "log": ""
+   }
+  }
+ },
+ {
+  "call": "run",
+  "reply": {
+   "exit": 134,
+   "guard": "systemd-scope",
+   "log": "terminate called after throwing an instance of 'std::runtime_error'\n  what():  Called finish_rewriting with no output file specified\ntimeout: the monitored command dumped core\n",
+   "output": null,
+   "stack": "1048576"
+  }
+ }
+]

@@ -26,8 +26,11 @@
 //!   (`constructors-unless-equated` states nothing at a symbol its unit law heads), so only a
 //!   request that names it answers so, and a default run goes on as where nothing is found; where
 //!   it reads `e` one element by kk:t400's `one-value` alone, it rests on that default. Each is
-//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). Where it finds nothing, the theory is run only
-//!   inside a fragment where it has a model and the run meets no application of the law's symbol
+//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). A
+//!   meeting that rests on no reading is the whole text's, under every reading, and is answered
+//!   with its other sentences decided false (`crate::whole_text`, [`whole_text_record`]), so at
+//!   every route that reads them. Where it finds nothing, the theory is run only inside a
+//!   fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
 //! - `nomodel({kk:t190-eq-ens-total})`, found in the search: a `total` declaration that an
@@ -380,8 +383,13 @@ pub const OWISE_TIE: &str = "kk:t210-eq-several-owise";
 /// so it answers [`tickets::CONTRADICTED_CEIL_LEMMA`], as `krun` does
 /// (`backend::execution::NoModelAnswer`). A `preserves-definedness` record answers nothing: the
 /// attribute is no axiom, its refutation leaves every axiom satisfiable, and the step that
-/// applied the rule gave the instance no successor, so the finals stand.
+/// applied the rule gave the instance no successor, so the finals stand. Nor does a
+/// ceil-equation record of a withheld claim (`withheldClaim`): no step applied it and it is no
+/// sentence, so the run rests on nothing it says (a8 ruling A, 2026-12-04).
 pub fn claim_reason<K>(claim: &ContradictedClaimOutput<K>) -> Option<Reason> {
+    if claim.withheld_claim {
+        return None;
+    }
     match (&claim.claim, claim.ground) {
         (ContradictedClaimKind::Total, true) => Some(Reason::NoModel(TOTAL_CONTRADICTED)),
         (ContradictedClaimKind::Total, false) => {
@@ -1383,6 +1391,7 @@ fn diagnostic_name<K>(diagnostic: &BackendDiagnosticOutput<K>) -> String {
         BackendDiagnosticOutput::WithdrawnStartStop {
             parameter,
             parameters,
+            ..
         } => {
             let names = parameter
                 .iter()
@@ -2191,8 +2200,12 @@ fn run_record(
     // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
     // the theory's, not the start's, so it is answered before the search, whatever the start
     // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
-    // the request names not, a default run goes on as where none is found.
+    // the request names not, a default run goes on as where none is found. A meeting that rests
+    // on no reading is a fact of the whole text, under every reading: the text's sentences answer
+    // it (`crate::whole_text::read_sentences`, [`whole_text_record`]), so the run goes on as where
+    // none is found, and the no model is not joined twice.
     if let Some(found) = unit_law_no_model(definition, module_name)
+        && !found.rests_on_no_reading()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(record);

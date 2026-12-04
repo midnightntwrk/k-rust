@@ -849,6 +849,47 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// pinned as a change trigger: `exactly_one_value_stated` (the class table), and
 /// `StatedSymbolFacts::one_value_at` and term.rs `instance_of` (the instance match), where a wrong
 /// `true` would be a wrong `\top`. Every other entry is unchanged.
+/// Re-recorded 2026-12-04 at main e5dca19dca, judged by meaning: `ground_defined`'s window grew
+/// by the reporting functions EXISTHIST added inside the same `impl` (`equation_gives_a_value`,
+/// `equation_value_not_shown`, `ground_evaluation`), and by DEFERDEF's existence check
+/// (`deferred_atoms_walked`, `literals_apart`: a deferred atom read as the `\ceil` it means, and a
+/// disequality of two different ground literals discharged); `apply_ceil_equation` gives, at a hook whose
+/// host domain row states its domain exactly (HOOKDOMAIN, `builtin::host_hook_domain`), that
+/// condition in place of an opaque `\ceil`, the same definedness made exact; `ceil_theory_instance`
+/// matches through `equation_instances_counting` (EXISTLEAST's spine counts); `selector_checked`
+/// counts only the rows conditioned on the selector's own definedness (EXISTLEAST-2). The probes of
+/// these answers in this file (the class probe, the instance probes) answer as before.
+/// Re-recorded again 2026-12-04 at main 0aace56c07: `ground_defined`'s window by FNEQ (a function
+/// equation of the text is an axiom to the existence walk, not withheld); `apply_ceil_equation` by
+/// HOOKDOMAIN-2 item 4, which moves its exact-row branch into `exact_hook_domain` unchanged (the
+/// simplifier reads a known `\ceil` at that row as the same condition); `selector_checked` by
+/// CAPB1B (a row at the inverse's index conditioned on the selector's definedness that is not an
+/// instance of the inverse declines the selector). The probes answer as before.
+/// Then, over main 0403632c97: `ground_defined` again by TRACE8 (`equation_walk`, the same walk
+/// reporting what it applied) and DEFERDEF-2 step 2 (the existence check no longer skips a non-library
+/// set, since `ceil_term_node` now states its definedness: its element symbol's written one-value,
+/// else hook-carries or one opaque `\ceil`), `ceil_term_node` by that same step, `products_of` and
+/// `products_field` by CAPB23 (each field reads only the rows at its own instantiation; only
+/// declines were removed). The probes answer as before.
+/// Then `ground_defined` by FNEQ-2 (a8c970f25a): an owed obligation over a function application
+/// splits over that function's equations where the split is exhaustive, each case owing what its
+/// equation's right side owes. The probes answer as before.
+/// Then by FNEQ-2B and 2D (dc4396ec6e, fc162e3128): a split with no `owise` is covered by hooked
+/// guards or by one-deep constructor cases, resting on a written no-junk axiom where there is one
+/// and on kk:t396 otherwise. The probes answer as before.
+/// Then, over main a893bed552: `ceil_theory_instance` by CEILCLAIM-2/3/4 (a hooked ceil claim's
+/// instance is admitted only where the hook's `HOST_HOOK_DOMAINS` row states its domain exactly),
+/// `ground_defined` by HOOKLAW66, DEFERDEF-6..10 and SHORTCIRC (a discarded operand's ground map or
+/// set decided by its row). The probes answer as before.
+/// Then, over main 17961c358b: `ceil_theory_instance`, `apply_ceil_equation` and
+/// `value_production_ceil_equations` by CEILCLAIM-5/6 (a claim instance's admission and the walk's
+/// own kk:t397 ask are asked in the run's mode) and EXECGATE/EXECGATE-2 (hooked ceil claims applied
+/// only where a host-domain row decides them; the pad rows of kk:t181); `ground_defined` and
+/// `ceil_term_node` by DEFERDEF-11 (a cell Set or Map collection's element stated by its hook),
+/// CLAIMREADERS and CEILIMPLIED (a carried `\ceil` implies its application subterms'); and
+/// `repeat_reading_stated`, now `pub(crate)` (its anchor follows), read by DEFERDEF-11's deferred
+/// path. Every one asks a reading only where a ruling (kk:t181, t397, t405) says the definition does
+/// not decide; none answers `true` where it asked. The probes answer as before.
 #[test]
 fn the_data_judgement_kink_reads_is_pinned() {
     const DATA_TERM: &str = include_str!("../../../../crates/k-rust-backend/src/data_term.rs");
@@ -1045,7 +1086,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             "length_bound",
         ),
         (
-            between(DEFINEDNESS, "\nfn repeat_reading_stated(", "\n}\n"),
+            between(
+                DEFINEDNESS,
+                "\npub(crate) fn repeat_reading_stated(",
+                "\n}\n",
+            ),
             "repeat_reading_stated",
         ),
         (
@@ -1123,7 +1168,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ground_defined",
-                "1a3068a03d7b6dc297b1f0b9534a08bf512c810de12dae558ba1718cb6ea20c9"
+                "ee0b6fc64599960a87b5d0d15aba2ab82a8ce101f13f60caf4a51e59b56b01db"
             ),
             (
                 "only_top",
@@ -1143,15 +1188,15 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_term_node",
-                "2de73d3f7c229808178c40a1afbef35745f64c4746df13608a558cbcbf85cea5"
+                "4d0009d43f07ddce73296c2d3866ab70adfc19e822106f6ef36c380f039d0d13"
             ),
             (
                 "apply_ceil_equation",
-                "e7a27ecb91157f16c831f71230978be739a7000b6223ebd54bd14d995095117c"
+                "ce4e0f00edf4d2dae6566ee214ed19b6591b5da3e80658ad2f55a9c8e9483906"
             ),
             (
                 "value_production_ceil_equations",
-                "1af8f8398494ad582fc6fb24c2d899713595928239146acf55a17fad8776b10d"
+                "f1e932de5e1c9ae8f27c6e0b26a2784ca8322dbbdafea42a44da990bd951f804"
             ),
             (
                 "ceil_theory_condition",
@@ -1159,7 +1204,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "ceil_theory_instance",
-                "3a55a8a7a0158a7492a68a02eb3de61b561ddefce44b7f97d2958d1549662da6"
+                "71a028d0dd1b43d6d0dc2bd2815347d1e5997cc8c8eccbb673639fc97ce8e8f1"
             ),
             (
                 "irreducible_application_is_defined",
@@ -1175,7 +1220,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "selector_checked",
-                "30e1a086c958382b5f78be1bf3b2bed0f5ae1ef83e211720195efeb585be2f11"
+                "5cf99f0a91a827460865eeb4a4ed5ee2cf1529b4d066e70372651e7721f2f9fb"
             ),
             (
                 "map_lookup_domain",
@@ -1191,11 +1236,11 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "products_of",
-                "1ee21a33e8074b00bb2d99c320889ec2c54461afbe9e7818270162fafe9628a4"
+                "75ca5bfbd5e0f14667acc68c0e78c0dcd7342b9c6dacb7967230c801ea06ba5a"
             ),
             (
                 "products_field",
-                "200d31a89c6ee043848720636467c1874fed777389545a4bb3d6526126b6abc2"
+                "93ec70bd11d831a2d8f772fa38cf8fb31d958d16c4ce6462988767ce6dd19bca"
             ),
             (
                 "list_domain",
@@ -1247,7 +1292,7 @@ fn the_data_judgement_kink_reads_is_pinned() {
             ),
             (
                 "repeat_reading_stated",
-                "439fdfc2061f4634c62dd088120cce89ea4d12468b8de8de8eb95cbb170bde08"
+                "d29d8853e4b5637956efa5548e8d263c0388bd8e8ba080031e06a975fb68c203"
             ),
             (
                 "exactly_one_value_stated",

@@ -82,6 +82,13 @@
 //!   instance of its left side, gives an application of such a symbol no value (entry
 //!   kk:t190-eq-ens-total): the two sentences cannot both hold there, and every model has the
 //!   instance ([`existence_sentences`], [`UndecidedForm::ExistenceNoValue`]).
+//! - A unit law, `c(K, e()) = K = c(e(), K)` at a symbol declared with `unit{}(e())`, that meets
+//!   the written facts of the theory's symbols and their existence in one of the ways that leave
+//!   the theory no model (entry kk:t100-ctor-unit [ruling.kore] (2), (3);
+//!   `k_rust_kore::kore::unit_law::unit_law_no_model`), where the meeting rests on no reading
+//!   ([`unit_law_sentences`], [`UndecidedForm::UnitLaw`]). A meeting that reads a fact of
+//!   `constructor{}()` or kk:t400's `one-value` holds under some readings only, so it is no
+//!   whole-text fact; a run reads it by its mode and named readings (`direct_answer`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -89,7 +96,12 @@ use std::fmt;
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
 use k_rust_backend::definedness::ValueNotShown;
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::rule::{ClassifiedAxiom, Concreteness, Predicate, RuleAttributes, RuleRhs};
+use k_rust_backend::open_point::{
+    OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
+};
+use k_rust_backend::rule::{
+    ClassifiedAxiom, Concreteness, Predicate, RewriteRule, RuleAttributes, RuleRhs,
+};
 use k_rust_backend::substitution::{Substitution, substitute};
 use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
@@ -101,6 +113,7 @@ use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::errata;
 use k_rust_kore::kore::printer::Printer;
 use k_rust_kore::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
+use k_rust_kore::kore::unit_law;
 
 mod never_paired;
 
@@ -201,6 +214,12 @@ pub enum UndecidedForm {
     /// definedness of a right side, or the truth of an `ensures`, at every instance of a
     /// `requires` (the missing decision of lane NMWHOLE, 2026-12-03). So no refusal names it.
     ExistenceNoValue,
+    /// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) that meets the written facts and the
+    /// symbols' existence in a way that leaves the theory no model ((3)), resting on no reading
+    /// ([`unit_law_sentences`]). Found only where decided false: a meeting found nowhere says
+    /// nothing of whether the theory has a model, and one that rests on a reading is a run's
+    /// (`direct_answer`). So no refusal names it.
+    UnitLaw,
 }
 
 impl UndecidedForm {
@@ -241,7 +260,8 @@ impl UndecidedForm {
             | Self::CollectionIdempotence
             | Self::CellSetIdempotence
             | Self::NoJunkUnlisted
-            | Self::ExistenceNoValue => false,
+            | Self::ExistenceNoValue
+            | Self::UnitLaw => false,
         }
     }
 
@@ -273,6 +293,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::ExistenceNoValue`]): no refusal names it,
             // and it has no ticket of its own yet.
             Self::ExistenceNoValue => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::UnitLaw`]): no refusal names it; the
+            // ticket of the unit law's sites is the one a run refusing an unread law names.
+            Self::UnitLaw => crate::direct_answer::tickets::DECLARATION,
         }
     }
 
@@ -293,6 +316,7 @@ impl UndecidedForm {
             Self::NoJunkApart => "nojunk-apart",
             Self::NoJunkUnlisted => "nojunk-unlisted",
             Self::ExistenceNoValue => "existence-no-value",
+            Self::UnitLaw => "unit-law",
         }
     }
 }
@@ -410,6 +434,7 @@ pub fn read_sentences(
             &declarations,
         ))
         .chain(existence_sentences(loaded, &errata_declarations, &modules))
+        .chain(unit_law_sentences(definition, module))
     {
         match verdict {
             Some((entry, witness)) => sentences.decided_false.push(FalseSentence {
@@ -637,8 +662,21 @@ fn hook_sentences(
             // A simplification equation decided by the hooks' values (`never_paired`): true, it
             // adds nothing; false, the text has no model. A ceil equation is not decided.
             let verdict = match axiom {
-                ClassifiedAxiom::Simplification { requires, rhs, .. } => {
-                    match never_paired::decide(loaded, &claims, requires, lhs, rhs, attributes) {
+                ClassifiedAxiom::Simplification {
+                    sort_parameters,
+                    requires,
+                    rhs,
+                    ..
+                } => {
+                    match never_paired::decide(
+                        loaded,
+                        &claims,
+                        sort_parameters,
+                        requires,
+                        lhs,
+                        rhs,
+                        attributes,
+                    ) {
                         never_paired::NeverPaired::Holds => continue,
                         never_paired::NeverPaired::False(witness) => {
                             Some((HOOK_SENTENCE_ENTRY, witness))
@@ -749,6 +787,36 @@ fn hook_pair_false(loaded: &BackendDefinition, pair: &UnjoinedPair) -> Option<St
 /// The most variables [`hook_pair_false`] values, trying every valuation at two literals each.
 const HOOK_VARIABLES: usize = 6;
 
+/// The unit law form decided false ([`UndecidedForm::UnitLaw`]): a unit law of the theory of
+/// `module` that meets its facts in a way that leaves it no model, where the meeting rests on no
+/// reading (`k_rust_kore::kore::unit_law::UnitNoModel::rests_on_no_reading`).
+///
+/// At a symbol `c` declared with `unit{}(e())` the theory holds `c(K, e()) = K` and
+/// `c(e(), K) = K` (kk:t100-ctor-unit [ruling.kore] (2)), a sentence of the text's own like any
+/// written axiom. `unit_law_no_model` derives, from that law, matching logic's semantics, and the
+/// written sentences' facts and the existence kk:t400's reader's test gives under both its
+/// readings, that the theory has no model ((3)). Where it reads nothing else, every fact it
+/// reads holds under every reading, so the text has no model under every reading, whichever
+/// program a run is given: a whole-text fact, as the other forms decided false are. The law is
+/// the sentence, the meeting its witness, and kk:t100-ctor-unit the entry.
+fn unit_law_sentences(definition: &Definition, module: &str) -> Option<Found> {
+    let found = unit_law::unit_law_no_model(definition, module)?;
+    if !found.rests_on_no_reading() {
+        return None;
+    }
+    let unit_law::UnitLaw { symbol, unit, .. } = found.law;
+    Some((
+        UndecidedSentence {
+            form: UndecidedForm::UnitLaw,
+            sentence: format!("the unit law of {symbol} with {unit}"),
+        },
+        Some((
+            unit_law::UNIT_LAW_ENTRY,
+            format!("where it meets {}", found.meeting()),
+        )),
+    ))
+}
+
 /// The existence form decided false ([`UndecidedForm::ExistenceNoValue`]): an equation whose
 /// head's existence sentence is written and whose evaluation, at a ground instance of its left
 /// side, gives an application of a symbol whose existence sentence is written no value.
@@ -805,18 +873,12 @@ pub fn undecided_existence_causes(
         .collect()
 }
 
-/// [`existence_sentences`], each sentence not decided false with why its equation is not shown
-/// to give every instance a value where `causes` holds (a report's further walks,
-/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
-/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
-fn existence_sentences_with_causes(
-    loaded: &BackendDefinition,
+/// The axioms of the theory of `modules`: those no erratum's ruling leaves out of it.
+fn theory_axioms<'d>(
     errata_declarations: &errata::Declarations<'_>,
-    modules: &[&Module],
-    causes: bool,
-) -> Vec<(Found, Option<ValueNotShown>)> {
-    // The axioms of the theory: those no erratum's ruling leaves out of it.
-    let theory: Vec<&Pattern> = modules
+    modules: &[&'d Module],
+) -> Vec<&'d Pattern> {
+    modules
         .iter()
         .flat_map(|module| &module.sentences)
         .filter_map(|sentence| match sentence {
@@ -827,10 +889,18 @@ fn existence_sentences_with_causes(
             }
             _ => None,
         })
-        .collect();
-    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
-    let mut evaluated = BTreeSet::<Term>::new();
-    let mut found = Vec::new();
+        .collect()
+}
+
+/// The function equations of `loaded` whose existence [`existence_sentences`] decides, each with
+/// its left side's head: those at a symbol whose existence sentence is written (`exists`), unless
+/// the equation's right side is a term defined wherever its left side is (no partial symbol, no
+/// `ensures`).
+fn existence_equations<'l>(
+    loaded: &'l BackendDefinition,
+    exists: &dyn Fn(&str) -> bool,
+) -> Vec<(&'l RewriteRule, String)> {
+    let mut equations = Vec::new();
     for rule in loaded
         .function_theory()
         .values()
@@ -850,15 +920,167 @@ fn existence_sentences_with_causes(
         let TermKind::Application { symbol, .. } = rule.lhs.kind() else {
             continue;
         };
-        if !exists(&symbol.name) {
-            continue;
+        if exists(&symbol.name) {
+            equations.push((rule.as_ref(), symbol.name.to_string()));
         }
+    }
+    equations
+}
+
+/// The function equations whose existence the existence sentences of the theory of `module` in
+/// `definition` decide, as `loaded` reads them ([`existence_equations`]). For a diagnostic of
+/// what those decisions rest on; it decides nothing.
+#[doc(hidden)]
+#[must_use]
+pub fn existence_equation_rules<'l>(
+    definition: &Definition,
+    module: &str,
+    loaded: &'l BackendDefinition,
+) -> Vec<&'l RewriteRule> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    existence_equations(loaded, &exists)
+        .into_iter()
+        .map(|(rule, _)| rule)
+        .collect()
+}
+
+/// What the existence decision of one equation ([`BackendDefinition::equation_gives_a_value`])
+/// rests on, in one reading mode ([`existence_decision`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ExistenceDecision {
+    /// Shown to give every instance where it applies a value, resting on no reading of KCore's
+    /// parameters: so in every reading.
+    Decided,
+    /// Shown, resting on these readings, which the mode took (a default-mode scope takes a
+    /// decided parameter's default and records it), sorted, each once: so under these readings.
+    DecidedOn(Vec<ParameterReading>),
+    /// Not shown: the first cause ([`BackendDefinition::equation_value_not_shown`]), and the
+    /// points the decision stopped at taking no reading of them (a strict-mode scope), where it
+    /// stopped at one.
+    Undecided(ValueNotShown, Option<OpenPoints>),
+}
+
+/// The existence decision of `rule` in a reading scope of `mode` opened for it alone, with the
+/// ids of the equations its walk applied. The decision asks the readings it rests on in its
+/// caller's scope, at the one step that depends on each (kk:t397's `functional-axiom` at an
+/// application whose one value rests on `functional{}()` alone, a ceil claim's instance, a
+/// split's no junk): a default-mode scope takes and records each, a strict one stops at its point,
+/// and with no scope open each is withheld, which leaves the decision not shown. The scope is
+/// this decision's own, so the readings it records are this equation's and nothing reaches an
+/// enclosing scope's record but through it.
+///
+/// For a census of what the decisions rest on ([`existence_census`]); it is no answer of a run.
+/// The whole-text reading of the existence form ([`existence_sentences`]) opens no scope: an
+/// existence equation not decided there is measured and refuses nothing
+/// ([`UndecidedForm::refuses`]), and decided false only by a witness that rests on no reading.
+#[doc(hidden)]
+#[must_use]
+pub fn existence_decision(
+    loaded: &BackendDefinition,
+    rule: &RewriteRule,
+    mode: ReadingMode,
+) -> (ExistenceDecision, BTreeSet<String>) {
+    let scope = ReadingScope::enter(mode);
+    let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+    let readings = scope.readings();
+    let opened = scope.opened();
+    drop(scope);
+    let decision = match cause {
+        Some(cause) => ExistenceDecision::Undecided(cause, opened),
+        None if readings.is_empty() => ExistenceDecision::Decided,
+        None => ExistenceDecision::DecidedOn(readings),
+    };
+    (decision, applied)
+}
+
+/// The existence decisions of the equations the existence sentences of a theory decide
+/// ([`existence_equation_rules`]), each in a scope of its own in one reading mode
+/// ([`existence_decision`]), counted three ways. Each equation is named as the whole-text
+/// sentences name it, and each reading by its id ([`Parameter::reading_id`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ExistenceCensus {
+    /// The equations decided resting on no reading.
+    pub decided: Vec<String>,
+    /// The equations decided resting on readings, each with the ids of the readings it rests on.
+    pub decided_on: Vec<(String, Vec<String>)>,
+    /// The equations not decided, each with its cause.
+    pub undecided: Vec<(String, ValueNotShown)>,
+}
+
+impl ExistenceCensus {
+    /// Each reading [`Self::decided_on`] names, by id, with the equations resting on it.
+    #[must_use]
+    pub fn by_reading(&self) -> BTreeMap<&str, Vec<&str>> {
+        let mut readings = BTreeMap::<&str, Vec<&str>>::new();
+        for (equation, ids) in &self.decided_on {
+            for id in ids {
+                readings.entry(id).or_default().push(equation);
+            }
+        }
+        readings
+    }
+}
+
+/// The census of the existence decisions of the theory of `module` in `definition`, as `loaded`
+/// reads it, in reading mode `mode` ([`ExistenceCensus`]). A diagnostic count in default mode
+/// (a8's ruling (2) on CEILCLAIM-5); it decides nothing.
+#[doc(hidden)]
+#[must_use]
+pub fn existence_census(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    mode: ReadingMode,
+) -> ExistenceCensus {
+    let mut census = ExistenceCensus::default();
+    for rule in existence_equation_rules(definition, module, loaded) {
+        let name = axiom_name(&rule.attributes);
+        match existence_decision(loaded, rule, mode).0 {
+            ExistenceDecision::Decided => census.decided.push(name),
+            ExistenceDecision::DecidedOn(readings) => census
+                .decided_on
+                .push((name, readings.iter().map(reading_id).collect())),
+            ExistenceDecision::Undecided(cause, _) => census.undecided.push((name, cause)),
+        }
+    }
+    census
+}
+
+/// The id of `reading` (`kk:<dir>[/<point>]#<reading>`, [`Parameter::reading_id`]), or
+/// `parameter#reading` for a parameter the registry does not list.
+#[doc(hidden)]
+#[must_use]
+pub fn reading_id(reading: &ParameterReading) -> String {
+    Parameter::listed(reading.parameter).map_or_else(
+        || format!("{}#{}", reading.parameter, reading.reading),
+        |parameter| parameter.reading_id(reading.reading),
+    )
+}
+
+/// [`existence_sentences`], each sentence not decided false with why its equation is not shown
+/// to give every instance a value where `causes` holds (a report's further walks,
+/// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
+/// ([`BackendDefinition::equation_gives_a_value`]) and no cause.
+fn existence_sentences_with_causes(
+    loaded: &BackendDefinition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    causes: bool,
+) -> Vec<(Found, Option<ValueNotShown>)> {
+    let theory = theory_axioms(errata_declarations, modules);
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let mut evaluated = BTreeSet::<Term>::new();
+    let mut found = Vec::new();
+    for (rule, symbol) in existence_equations(loaded, &exists) {
         let sentence = UndecidedSentence {
             form: UndecidedForm::ExistenceNoValue,
             sentence: format!(
                 "the equation {} at {}",
                 axiom_name(&rule.attributes),
-                symbol.name
+                symbol
             ),
         };
         let mut variables: Vec<(BackendVariable, [Term; 2])> = Vec::new();
@@ -877,7 +1099,11 @@ fn existence_sentences_with_causes(
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
-            // not decided.
+            // not decided. It opens no scope, and its callers read the whole text outside every
+            // run's scope: a decision resting on a reading is withheld, so not decided. That
+            // feeds no answer (an
+            // undecided existence equation refuses nothing, [`UndecidedForm::refuses`]); the
+            // census in a reading mode is [`existence_census`].
             None if causes => {
                 if let Some(cause) = loaded.equation_value_not_shown(rule) {
                     found.push(((sentence, None), Some(cause)));
@@ -1318,6 +1544,375 @@ fn hooked_law_holds(
             ground_value(loaded, claims, &unit).is_some_and(|value| value == expected)
         }
     }
+}
+
+/// The value laws of integer hooks that hold where a premise over their arguments does, each a
+/// fact of the operation the hook names (kk:t405-hook-attribute A) stated by the settled entry it
+/// cites; a sibling of [`HOOK_LAWS`], whose laws hold at every argument. The domain table
+/// (`builtin::HOST_HOOK_DOMAINS`) states where an application has a value; this one states which
+/// value it has there, two kinds of fact in two tables.
+///
+/// - `A modInt B = A` and `A %Int B = A` where `0 <= A` and `A < B`: then `B > 0`, so `B` is not
+///   0 and `|B| = B`. The Euclidean remainder is the one `r` in `0 .. |B| - 1` with `A = q B + r`
+///   (kk:t31-int-division), and `q = 0`, `r = A` is such a pair; the truncated quotient `A /Int B`
+///   is 0, as `0 <= A / B < 1`, so `A %Int B = A -Int B *Int 0 = A` (t31).
+/// - `X <<Int 0 = X` and `X >>Int 0 = X`, with no premise: at the count 0, which is `>= 0`, the
+///   shifts are `X` times `2^0` and the floor of `X / 2^0` (kk:t200-int-shift-log2).
+/// - `0 <<Int N = 0` and `0 >>Int N = 0` where `N >= 0`: `0` times `2^N` and the floor of
+///   `0 / 2^N` (t200).
+const CONDITIONAL_VALUE_LAWS: [ConditionalValueLaw; 6] = [
+    ConditionalValueLaw::new(
+        "INT.emod",
+        ValueLawForm::BelowDivisor,
+        "kk:t31-int-division",
+    ),
+    ConditionalValueLaw::new(
+        "INT.tmod",
+        ValueLawForm::BelowDivisor,
+        "kk:t31-int-division",
+    ),
+    ConditionalValueLaw::new("INT.shl", ValueLawForm::CountZero, "kk:t200-int-shift-log2"),
+    ConditionalValueLaw::new("INT.shr", ValueLawForm::CountZero, "kk:t200-int-shift-log2"),
+    ConditionalValueLaw::new(
+        "INT.shl",
+        ValueLawForm::ZeroShifted,
+        "kk:t200-int-shift-log2",
+    ),
+    ConditionalValueLaw::new(
+        "INT.shr",
+        ValueLawForm::ZeroShifted,
+        "kk:t200-int-shift-log2",
+    ),
+];
+
+/// A row of [`CONDITIONAL_VALUE_LAWS`]: a hook of the integers, its law, and the entry that
+/// states it.
+struct ConditionalValueLaw {
+    hook: &'static str,
+    form: ValueLawForm,
+    entry: &'static str,
+}
+
+impl ConditionalValueLaw {
+    const fn new(hook: &'static str, form: ValueLawForm, entry: &'static str) -> Self {
+        Self { hook, form, entry }
+    }
+}
+
+/// The form of a value law of [`CONDITIONAL_VALUE_LAWS`] at a symbol `f`, its variables distinct
+/// element variables and `0` the integer zero, with its premise.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ValueLawForm {
+    /// `f(A, B) = A` where `0 <= A` and `A < B`.
+    BelowDivisor,
+    /// `f(A, 0) = A`, no premise.
+    CountZero,
+    /// `f(0, B) = 0` where `0 <= B`.
+    ZeroShifted,
+}
+
+/// The entry stating the law, where the simplification equation `left = right requires requires`,
+/// at a symbol hooked with an integer hook of [`CONDITIONAL_VALUE_LAWS`], is one of that hook's
+/// value laws whose premise `requires` implies: `left` the application of a symbol without sort parameters at
+/// `(S, S) : S`, `S` declared with the sort hook `INT.Int` (the signature at which the hook gives
+/// the symbol its values, as [`hooked_law_holds`] checks it), of the law's form, and each
+/// conjunct of the premise shown by the integer readers from `requires`
+/// (`confluence::conditions::implied_by_integers`, which take no reading). At every valuation at
+/// which `requires` holds, the premise holds, and the law gives both sides one value: the
+/// equation is true of the hook's values there and adds nothing. A premise not shown leaves the
+/// equation to the other deciders. `requires` is read under the axiom's `sort_parameters`, which
+/// it may name.
+fn conditional_value_law_holds(
+    loaded: &BackendDefinition,
+    sort_parameters: &[k_rust_backend::term::Name],
+    requires: &Pattern,
+    left: &Term,
+    right: &Term,
+) -> Option<&'static str> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = left.kind()
+    else {
+        return None;
+    };
+    let hook = symbol.attributes.hook.as_deref()?;
+    let sort = symbol.result_sort;
+    let SortNode::Application { name, .. } = sort.node() else {
+        return None;
+    };
+    if !symbol.sort_variables.is_empty()
+        || symbol.argument_sorts.as_slice() != [sort, sort]
+        || loaded
+            .sorts()
+            .get(name)
+            .and_then(|info| info.hook.as_deref())
+            != Some("INT.Int")
+    {
+        return None;
+    }
+    let [first, second] = arguments.as_slice() else {
+        return None;
+    };
+    let variable = |term: &Term| match term.kind() {
+        TermKind::Variable(variable)
+            if variable.kind == k_rust_backend::term::VariableKind::Element =>
+        {
+            Some(variable.clone())
+        }
+        _ => None,
+    };
+    let zero = |term: &Term| {
+        matches!(term.kind(), TermKind::DomainValue { sort: at, value }
+            if *at == sort
+                && value
+                    .as_utf8()
+                    .ok()
+                    .and_then(never_paired::integer)
+                    .is_some_and(|value| value == num_bigint::BigInt::default()))
+    };
+    let compare = |hook: &str, left: &Term, right: &Term| {
+        k_rust_backend::definedness::int_comparison(loaded, hook, left, right)
+    };
+    CONDITIONAL_VALUE_LAWS
+        .iter()
+        .filter(|law| law.hook == hook)
+        .find_map(|law| {
+            let premise = match law.form {
+                ValueLawForm::BelowDivisor => {
+                    let (a, b) = (variable(first)?, variable(second)?);
+                    if a == b || variable(right) != Some(a) {
+                        return None;
+                    }
+                    let zero = loaded.domain_value(sort, "0").ok()?;
+                    vec![
+                        compare("INT.le", &zero, first)?,
+                        compare("INT.lt", first, second)?,
+                    ]
+                }
+                ValueLawForm::CountZero => {
+                    let a = variable(first)?;
+                    if !zero(second) || variable(right) != Some(a) {
+                        return None;
+                    }
+                    Vec::new()
+                }
+                ValueLawForm::ZeroShifted => {
+                    variable(second)?;
+                    if !zero(first) || !zero(right) {
+                        return None;
+                    }
+                    let zero = loaded.domain_value(sort, "0").ok()?;
+                    vec![compare("INT.le", &zero, second)?]
+                }
+            };
+            if premise.is_empty() {
+                return Some(law.entry);
+            }
+            let (known, _) = loaded
+                .admit_unverified(requires, sort_parameters)
+                .internalize_predicate()
+                .ok()?;
+            premise
+                .iter()
+                .all(|conjunct| {
+                    k_rust_backend::confluence::conditions::implied_by_integers(
+                        loaded,
+                        std::slice::from_ref(&known),
+                        conjunct,
+                    )
+                })
+                .then_some(law.entry)
+        })
+}
+
+/// The value laws of hooks that hold at every argument and are of no algebraic law's form, each a
+/// fact of the operation the hook names (kk:t405-hook-attribute A) stated by the settled entry it
+/// cites; a sibling of [`HOOK_LAWS`] and [`CONDITIONAL_VALUE_LAWS`]. The table implements those
+/// entries and is no authority of its own: a hook value is read here only where an entry states it.
+///
+/// - `IO.log` and `IO.traceTerm` have the value `.K` at every argument
+///   (kk:t740-io-logtofile-trace-unit, settled, form hook-value): "#logToFile(N, V) is .K at every
+///   two strings N and V, the empty string included. #trace(I) is .K at every KItem I. #traceK(K)
+///   is .K at every K: at one item, at .K and at a sequence of several items." The writing to a
+///   file and the printing are effects, not values (t740 (2)), so the value is `.K` whatever they
+///   are. The law is read at distinct variables only: at each valuation a variable denotes an
+///   element of its sort, an argument t740 gives the value `.K`; an argument that may have no
+///   value is kk:t30-hooks-strict's point (t740 (6)), not this law's.
+/// - `c *Int K ==Int c *Int K' = K ==Int K'` for an integer literal `c` other than 0, `*Int` hooked
+///   `INT.mul` and `==Int` hooked `INT.eq`: `*Int` is the product of two integers
+///   (kk:t237-hook-eq-owed (3), domains.md:1232, settled), on the unbounded integers (t405 D), and
+///   `==Int` is their equality. The integers form an integral domain: `c k = c k'` gives
+///   `c (k - k') = 0`, and with `c != 0` that gives `k - k' = 0`, so `k = k'`; conversely `k = k'`
+///   gives `c k = c k'`. So the two `==Int` have one truth value at every valuation. The product
+///   commutes (`HOOK_LAWS`), so `c` is read on either side of each product. A `c` that may be 0
+///   is no case of the law: at `c = 0` the left side is true at every `K` and `K'`.
+const HOOK_VALUE_LAWS: [HookValueLaw; 3] = [
+    HookValueLaw::new(
+        "IO.log",
+        HookValueForm::UnitValue,
+        "kk:t740-io-logtofile-trace-unit",
+    ),
+    HookValueLaw::new(
+        "IO.traceTerm",
+        HookValueForm::UnitValue,
+        "kk:t740-io-logtofile-trace-unit",
+    ),
+    HookValueLaw::new(
+        "INT.eq",
+        HookValueForm::ProductCancellation,
+        "kk:t237-hook-eq-owed",
+    ),
+];
+
+/// A row of [`HOOK_VALUE_LAWS`]: the hook of the equation's head, its law, and the entry that
+/// states it.
+struct HookValueLaw {
+    hook: &'static str,
+    form: HookValueForm,
+    entry: &'static str,
+}
+
+impl HookValueLaw {
+    const fn new(hook: &'static str, form: HookValueForm, entry: &'static str) -> Self {
+        Self { hook, form, entry }
+    }
+}
+
+/// The form of a value law of [`HOOK_VALUE_LAWS`] at a head `f`, its variables distinct element
+/// variables.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum HookValueForm {
+    /// `f(X1, ..., Xn) = .K`, `f` at the library's sorts: `(S, S) : K` with `S` hooked
+    /// `STRING.String` for `IO.log`, `(KItem) : K` or `(K) : K` for `IO.traceTerm`.
+    UnitValue,
+    /// `f(c * K, c * K') = f(K, K')`, `f` at `(S, S) : B`, `*` hooked `INT.mul` at `(S, S) : S`,
+    /// `S` hooked `INT.Int`, `c` one integer literal other than 0 in both products, on either side.
+    ProductCancellation,
+}
+
+/// The entry stating the law, where the simplification equation `left = right` is one of the
+/// value laws of [`HOOK_VALUE_LAWS`] at its head's hook. Each holds at every valuation of its
+/// variables, so the equation is true of the hooks' values whatever its `requires` narrows, and
+/// adds nothing.
+fn hook_value_law_holds(
+    loaded: &BackendDefinition,
+    left: &Term,
+    right: &Term,
+) -> Option<&'static str> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = left.kind()
+    else {
+        return None;
+    };
+    if !symbol.sort_variables.is_empty() {
+        return None;
+    }
+    let hook = symbol.attributes.hook.as_deref()?;
+    let sort_hook = |sort: &k_rust_backend::term::Sort| match sort.node() {
+        SortNode::Application { name, .. } => loaded
+            .sorts()
+            .get(name)
+            .and_then(|info| info.hook.as_deref()),
+        SortNode::Variable(_) => None,
+    };
+    let sort_named = |sort: &k_rust_backend::term::Sort, wanted: &str| matches!(sort.node(), SortNode::Application { name, .. } if &**name == wanted);
+    let variable = |term: &Term| match term.kind() {
+        TermKind::Variable(variable)
+            if variable.kind == k_rust_backend::term::VariableKind::Element =>
+        {
+            Some(variable.clone())
+        }
+        _ => None,
+    };
+    let distinct_variables = |terms: &[Term]| {
+        let variables: Option<Vec<_>> = terms.iter().map(variable).collect();
+        variables.is_some_and(|variables| {
+            variables
+                .iter()
+                .enumerate()
+                .all(|(at, one)| variables[..at].iter().all(|other| other != one))
+        })
+    };
+    let law = HOOK_VALUE_LAWS.iter().find(|law| law.hook == hook)?;
+    let holds = match law.form {
+        HookValueForm::UnitValue => {
+            let result = symbol.result_sort;
+            let at_library_sorts = sort_named(&result, "SortK")
+                && match hook {
+                    "IO.log" => {
+                        symbol.argument_sorts.len() == 2
+                            && symbol
+                                .argument_sorts
+                                .iter()
+                                .all(|sort| sort_hook(sort) == Some("STRING.String"))
+                    }
+                    _ => {
+                        matches!(symbol.argument_sorts.as_slice(), [only]
+                            if *only == result || sort_named(only, "SortKItem"))
+                    }
+                };
+            let unit = matches!(right.kind(), TermKind::Application {
+                    symbol: unit, arguments: none, ..
+                } if &*unit.name == "dotk" && none.is_empty() && unit.result_sort == result);
+            at_library_sorts && unit && distinct_variables(arguments)
+        }
+        HookValueForm::ProductCancellation => {
+            let [first, second] = arguments.as_slice() else {
+                return None;
+            };
+            let [domain, domain_again] = symbol.argument_sorts.as_slice() else {
+                return None;
+            };
+            if domain != domain_again || sort_hook(domain) != Some("INT.Int") {
+                return None;
+            }
+            let domain = *domain;
+            // The literal and the variable of a product `c * K` or `K * c`.
+            let product = |term: &Term| {
+                let TermKind::Application {
+                    symbol: times,
+                    arguments,
+                    ..
+                } = term.kind()
+                else {
+                    return None;
+                };
+                if times.attributes.hook.as_deref() != Some("INT.mul")
+                    || !times.sort_variables.is_empty()
+                    || times.argument_sorts.as_slice() != [domain, domain]
+                    || times.result_sort != domain
+                {
+                    return None;
+                }
+                let literal = |term: &Term| match term.kind() {
+                    TermKind::DomainValue { sort, value } if *sort == domain => {
+                        value.as_utf8().ok().and_then(never_paired::integer)
+                    }
+                    _ => None,
+                };
+                match arguments.as_slice() {
+                    [factor, operand] | [operand, factor] if literal(factor).is_some() => {
+                        Some((literal(factor)?, operand.clone()))
+                    }
+                    _ => None,
+                }
+            };
+            let (Some((c, k)), Some((c_again, k_again))) = (product(first), product(second)) else {
+                return None;
+            };
+            let cancelled = matches!(right.kind(), TermKind::Application {
+                    symbol: equal, arguments, ..
+                } if equal.name == symbol.name
+                    && (arguments.as_slice() == [k.clone(), k_again.clone()]
+                        || arguments.as_slice() == [k_again.clone(), k.clone()]));
+            c == c_again
+                && c != num_bigint::BigInt::default()
+                && distinct_variables(&[k.clone(), k_again.clone()])
+                && cancelled
+        }
+    };
+    holds.then_some(law.entry)
 }
 
 /// The value every model gives the ground `term`: the evaluation's result where it reaches a

@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4861-kundech-map-difference-removeall-keys.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as kompileShape writes it (the marks of r and k, their one-value, injectivity
+#   and no-junk axioms, and the one-value axiom of each total function); the derivation below uses only
+#   the hand-written declarations, which the shaped text keeps.
+#   Lane KUNDEC-H: MAP.difference, MAP.removeAll and MAP.keys applied once each on one-pair maps, c291's
+#   text cut so that the run is small.
+#   The text: N declared with INT.Int's sort hook; M with MAP.Map's, its element bind at (SortKItem{},
+#   SortKItem{}); T with SET.Set's, its element el at (SortKItem{}). merge, bind, empty, cat, el and nil
+#   are the units, elements and concatenations of M and T by their hooks; diff at (M, M) : M
+#   (MAP.difference), rmAll at (M, T) : M (MAP.removeAll) and keys at (M) : T (MAP.keys), so each passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(1), k(2) and k(5) are
+#   three elements, pairwise apart. Write a|->b for bind(k(a), k(b)), a map of one pair
+#   (kk:t34-collection-values (1)). No concatenation is written.
+#   The start is r(diff(1|->2, 1|->5), rmAll(1|->2, el(k(1))), keys(1|->2)).
+#   The values (kk:t501-map-difference-removeall). M1 -Map M2 removes the pairs of M1 that are present in
+#   M2, only keys whose value is the same in both maps being removed (its point 1, domains.md:302-308):
+#   the key 1 is bound to 2 in M1 and to 5 in M2, so nothing is removed and the value is 1|->2.
+#   removeAll(M, S) is the map of the pairs of M whose key is no member of S (its point 3): the one pair's
+#   key 1 is a member of the set of k(1), so the value is .Map. keys(M) is the set of the keys M binds,
+#   each once (its point 2): the set of k(1). Each hook gives the operation's value, one element
+#   (kk:t405-hook-attribute (A)), and r of values is one element.
+#   The end. One final: r(1|->2, .Map, the set of k(1)), the map of one binding written as that binding,
+#   the empty map as the unit empty and the set of one item as its element (SCHEMA 2.3's normal form), and
+#   no rewrite axiom, so the run ends there. The end is settled (the entry is). A difference by keys alone
+#   would give .Map in the first argument.
+#   As at c291 (k-rust-a8, 2026-12-02; E5-SCHEMA-EXACT-STRICT-DEFAULT): the values equal the start's
+#   denotation where k's and r's terms denote one element each, as under the registry's decided defaults
+#   of kk:t400-ctor-functional and kk:t397-functional-attribute-alone; this file states the values, the
+#   end the expectation judges.
+
+[inputs]
+DEF = { "$file" = "c4861-kundech-map-difference-removeall-keys.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4861-KUNDECH-MAP-DIFFERENCE-REMOVEALL-KEYS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblbind\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblempty\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

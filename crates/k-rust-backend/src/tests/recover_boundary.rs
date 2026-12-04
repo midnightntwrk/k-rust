@@ -29,7 +29,12 @@ use crate::{
     term::{HeadRole, Sort, Term, TermKind, Variable, VariableKind},
 };
 
-/// Maps from `SortKey` to `SortValue`, a function `opaqueMap` into them and `opaqueKey` into the
+/// The library's Map (its element at `(KItem, KItem)`, kk:t405-hook-attribute [ruling.kore]
+/// (2)), holding keys of `SortKey` and values of `SortValue` injected into `KItem`: a map whose
+/// concatenation K's text states (kk:t36-map-concat), so that a step's split states the
+/// definedness of its map pattern; a `MAP.Map` sort of the text's own would leave it to the
+/// reading `hook-carries` (kk:t207-hook-result-sort (7)), which these tests are not about. A
+/// function `opaqueMap` into the maps and `opaqueKey` into the
 /// keys (no equations), constructors `box(SortMap)`, `st(SortMap, SortMap)`,
 /// `st3(SortBox, SortBox, SortKey)`, `done` and `res(SortKey, SortKey, SortValue, SortMap)`, and
 /// the rule `rule_lhs => done`.
@@ -46,10 +51,14 @@ fn definition_with_rhs(rule_lhs: &str, rule_rhs: &str) -> BackendDefinition {
                 sort SortValue{{}} [hasDomainValues{{}}()]
                 sort SortS{{}} []
                 sort SortBox{{}} []
+                sort SortKItem{{}} []
+                symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+                axiom{{R}} \exists{{R}}(Value:SortKItem{{}}, \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortKey{{}}, SortKItem{{}}}}(From:SortKey{{}}))) [subsort{{SortKey{{}}, SortKItem{{}}}}()]
+                axiom{{R}} \exists{{R}}(Value:SortKItem{{}}, \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortValue{{}}, SortKItem{{}}}}(From:SortValue{{}}))) [subsort{{SortValue{{}}, SortKItem{{}}}}()]
                 hooked-sort SortMap{{}}
                     [hook{{}}("MAP.Map"), unit{{}}(mapUnit{{}}()), element{{}}(mapItem{{}}()), concat{{}}(mapConcat{{}}())]
                 hooked-symbol mapUnit{{}}() : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.unit")]
-                hooked-symbol mapItem{{}}(SortKey{{}}, SortValue{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
+                hooked-symbol mapItem{{}}(SortKItem{{}}, SortKItem{{}}) : SortMap{{}} [function{{}}(), total{{}}(), hook{{}}("MAP.element")]
                 hooked-symbol mapConcat{{}}(SortMap{{}}, SortMap{{}}) : SortMap{{}} [function{{}}(), hook{{}}("MAP.concat"), assoc{{}}(), comm{{}}()]
                 symbol opaqueMap{{}}(SortKey{{}}) : SortMap{{}} [function{{}}(), total{{}}()]
                 symbol opaqueKey{{}}(SortValue{{}}) : SortKey{{}} [function{{}}(), total{{}}()]
@@ -503,10 +512,10 @@ fn assert_complement(branch: &Pattern, remainder: &Pattern, configuration: &Vari
 }
 
 /// The left-hand side of the functional-symbolic case, matched against `st(M, M)`.
-const FUNCTIONAL_SYMBOLIC_LHS: &str = r#"st{}(opaqueMap{}(K:SortKey{}), mapConcat{}(mapItem{}(K2:SortKey{}, V2:SortValue{}), R:SortMap{}))"#;
+const FUNCTIONAL_SYMBOLIC_LHS: &str = r#"st{}(opaqueMap{}(K:SortKey{}), mapConcat{}(mapItem{}(inj{SortKey{}, SortKItem{}}(K2:SortKey{}), inj{SortValue{}, SortKItem{}}(V2:SortValue{})), R:SortMap{}))"#;
 
 /// The left-hand side of the function-equality case, matched against `st3(B, B, "k")`.
-const FUNCTION_EQUALITY_LHS: &str = r#"st3{}(box{}(opaqueMap{}(K:SortKey{})), box{}(mapConcat{}(mapItem{}(K2:SortKey{}, V2:SortValue{}), R:SortMap{})), opaqueKey{}(V:SortValue{}))"#;
+const FUNCTION_EQUALITY_LHS: &str = r#"st3{}(box{}(opaqueMap{}(K:SortKey{})), box{}(mapConcat{}(mapItem{}(inj{SortKey{}, SortKItem{}}(K2:SortKey{}), inj{SortValue{}, SortKItem{}}(V2:SortValue{})), R:SortMap{})), opaqueKey{}(V:SortValue{}))"#;
 
 /// What a step of the functional-symbolic case must split on: the configuration variable `M`,
 /// the rule's variables the match leaves unbound, and the rule's pair equalities over them.
@@ -530,7 +539,7 @@ fn functional_symbolic_pairs(
             configuration,
             term(
                 definition,
-                "mapConcat{}(mapItem{}(K2:SortKey{}, V2:SortValue{}), R:SortMap{})",
+                "mapConcat{}(mapItem{}(inj{SortKey{}, SortKItem{}}(K2:SortKey{}), inj{SortValue{}, SortKItem{}}(V2:SortValue{})), R:SortMap{})",
             ),
         ),
     ];
@@ -559,7 +568,7 @@ fn function_equality_pairs(
             configuration,
             term(
                 definition,
-                "box{}(mapConcat{}(mapItem{}(K2:SortKey{}, V2:SortValue{}), R:SortMap{}))",
+                "box{}(mapConcat{}(mapItem{}(inj{SortKey{}, SortKItem{}}(K2:SortKey{}), inj{SortValue{}, SortKItem{}}(V2:SortValue{})), R:SortMap{}))",
             ),
         ),
         (

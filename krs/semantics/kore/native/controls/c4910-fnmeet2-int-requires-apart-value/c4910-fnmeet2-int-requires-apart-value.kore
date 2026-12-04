@@ -1,0 +1,21 @@
+[]
+module C4910-FNMEET2-INT-REQUIRES-APART-VALUE
+  sort SortS{} []
+  // FNMEET2 (a8 2026-12-04): f(X0) = I where I ==Int 0, and f(X0) = 1 where I >Int 0, X0 in I, one number; no run applies f
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lbls{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblf{}(SortN{}) : SortN{} [function{}()]
+  hooked-symbol Lbleq{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.eq"), functional{}()]
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt"), functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lbleq{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblgt{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \implies{R} (\and{R} (\equals{SortB{}, R} (Lbleq{}(VarI:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true")), \and{R} (\in{SortN{}, R} (X0:SortN{}, VarI:SortN{}), \top{R} ())), \equals{SortN{}, R} (Lblf{}(X0:SortN{}), \and{SortN{}} (VarI:SortN{}, \top{SortN{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\equals{SortB{}, R} (Lblgt{}(VarI:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true")), \and{R} (\in{SortN{}, R} (X0:SortN{}, VarI:SortN{}), \top{R} ())), \equals{SortN{}, R} (Lblf{}(X0:SortN{}), \and{SortN{}} (\dv{SortN{}}("1"), \top{SortN{}} ()))) []
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []

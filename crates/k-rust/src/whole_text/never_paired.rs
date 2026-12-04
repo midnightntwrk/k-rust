@@ -6,12 +6,22 @@
 //! of its variables at which `R` holds, `l` and `r` denote one element
 //! (introduction-to-matching-logic.tex:767-768). Where every symbol it applies is hooked, the
 //! hook attributes give each application its value (kk:t405-hook-attribute A), so the sentence
-//! is decided by those values alone, under every reading. Three deciders show it true:
+//! is decided by those values alone, under every reading. These deciders show it true:
 //!
 //! - **A law of the hook.** An equation of the form of an associativity, commutativity,
 //!   idempotency or unit law at its hooked head, where the hook's operation satisfies that law at
 //!   every argument ([`super::hooked_law_holds`], its table `HOOK_LAWS`), holds at every
 //!   valuation, whatever `R` and the axiom's marks narrow.
+//! - **A value law under its premise.** An equation of the form of a value law of an integer
+//!   hook that holds where a premise over its arguments does (`X modInt N = X` where
+//!   `0 <= X < N`, `0 <<Int Y = 0` where `Y >= 0`, ...: [`super::conditional_value_law_holds`],
+//!   its table `CONDITIONAL_VALUE_LAWS`), whose premise the integer readers show from `R`, holds
+//!   at every valuation at which `R` does.
+//! - **A value law at every argument.** An equation of the form of a hook's value law that is
+//!   no algebraic law (`#logToFile(N, V) = .K`, kk:t740-io-logtofile-trace-unit;
+//!   `c *Int K ==Int c *Int K' = K ==Int K'` for a literal `c` other than 0,
+//!   kk:t237-hook-eq-owed: [`super::hook_value_law_holds`], its table `HOOK_VALUE_LAWS`) holds at
+//!   every valuation, whatever `R` narrows.
 //! - **The Bool carrier.** A sort hooked `BOOL.Bool` has exactly two elements, `true` and `false`
 //!   (kk:t405-hook-attribute D). An unconditional equation whose variables are all of such sorts
 //!   holds exactly where it holds at each of the finitely many valuations at those two literals;
@@ -27,6 +37,12 @@
 //!   `symbolic` marks narrow. Only variables are atoms: a subterm that is no sum, difference,
 //!   variable or literal may have no value, and cancelling it would be unsound, so its side has
 //!   no form.
+//! - **K equality of wrapped values.** `W[X] ==K W'[Y] = X ==S Y`, the two wrappings differing
+//!   only at `X` and `Y`, through constructors and injections, holds where `==K` is the equality
+//!   of K's elements and each step of the wrappings is one-to-one, on one basis for every domain,
+//!   the Bool carrier's included ([`k_equality_of_wrapped_values`]: kk:t32-keq-ite,
+//!   kk:t399-inj-coherence-convention, kk:t104-kseq-attributes with
+//!   kk:t396-ctor-attribute-alone's side condition).
 //!
 //! It is shown false where, at a valuation of its variables at two literals of their sorts' hooks
 //! each, both sides have values every model gives them and the backend proves them different
@@ -39,11 +55,14 @@ use std::collections::{BTreeSet, HashMap};
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::rule::{Concreteness, RuleAttributes};
-use k_rust_backend::term::{Sort as BackendSort, SortNode, Term, TermKind, Variable};
+use k_rust_backend::term::{Name, Sort as BackendSort, SortNode, Term, TermKind, Variable};
 use k_rust_kore::kore::ast::Pattern;
 use num_bigint::BigInt;
 
-use super::{HOOK_VARIABLES, ground_value, hook_literals, hooked_law_holds, hooked_sentence_false};
+use super::{
+    HOOK_VARIABLES, conditional_value_law_holds, ground_value, hook_literals, hook_value_law_holds,
+    hooked_law_holds, hooked_sentence_false,
+};
 
 /// What krust reads of a simplification equation at a hooked symbol.
 pub(super) enum NeverPaired {
@@ -57,10 +76,12 @@ pub(super) enum NeverPaired {
 
 /// The decision of the simplification equation `lhs = rhs requires requires` (module
 /// documentation). `claims` are the ids of the text's claims, which an evaluation read as every
-/// model's value must not apply.
+/// model's value must not apply. `sort_parameters` are the axiom's sort variables, which
+/// `requires` may name (the sort of its `\equals`).
 pub(super) fn decide(
     loaded: &BackendDefinition,
     claims: &BTreeSet<&str>,
+    sort_parameters: &[Name],
     requires: &Pattern,
     lhs: &Pattern,
     rhs: &Pattern,
@@ -88,10 +109,26 @@ pub(super) fn decide(
     {
         return NeverPaired::Holds;
     }
+    // A `==K` of two wrappings of one domain's values said equal to that domain's equality is
+    // decided by its one basis at every sort, the Bool carrier's included, and by nothing else.
+    let k_equality = k_equality_of_wrapped_values(loaded, claims, &left, &right);
+    if k_equality == Some(true) {
+        return NeverPaired::Holds;
+    }
+    // A value law of the hook's operation holds wherever its premise does, so the equation holds
+    // at every valuation at which `requires` implies that premise.
+    if conditional_value_law_holds(loaded, sort_parameters, requires, &left, &right).is_some() {
+        return NeverPaired::Holds;
+    }
+    // A value law of the head's hook that holds at every argument (`IO.log`'s `.K`, `INT.mul`'s
+    // cancellation by a non-zero literal), whatever `requires` narrows.
+    if hook_value_law_holds(loaded, &left, &right).is_some() {
+        return NeverPaired::Holds;
+    }
     if !matches!(requires, Pattern::Top { .. }) {
         return NeverPaired::Open;
     }
-    if holds_over_bool_carrier(loaded, claims, &left, &right) {
+    if k_equality.is_none() && holds_over_bool_carrier(loaded, claims, &left, &right) {
         return NeverPaired::Holds;
     }
     if attributes.concreteness == Concreteness::Unconstrained
@@ -171,6 +208,188 @@ fn holds_over_bool_carrier(
     })
 }
 
+/// The equality hooks of the builtin domains whose values a K equality of wrapped values is
+/// compared with, each with the sort hook of its domain.
+const DOMAIN_EQUALITIES: [(&str, &str); 3] = [
+    ("INT.eq", "INT.Int"),
+    ("STRING.eq", "STRING.String"),
+    ("BOOL.eq", "BOOL.Bool"),
+];
+
+/// Whether `left = right` is `W[X] ==K W'[Y] = X ==S Y`, `==K` hooked `KEQUAL.eq`, `==S` hooked
+/// the equality of the domain of `S` ([`DOMAIN_EQUALITIES`]) at `(S, S)`, and `X`, `Y` two
+/// variables of `S`, the one variable of each wrapping, at the one position where the two
+/// wrappings differ, reached through applications of one symbol and through injections of one
+/// source and target: `Some(true)` where that holds at every valuation, `Some(false)` where the
+/// sentence has the form and its basis is not shown, `None` where it is of another form.
+///
+/// The basis, one for every domain, the Bool carrier's included (a8 Q33, 2026-12-04):
+/// - `==K` is the equality of K's elements (kk:t32-keq-ite): `true` where its operands are one
+///   element and `false` where they are two.
+/// - An injection is one-to-one along the subsort relation the text writes (its subsort pairs
+///   closed under transitivity): kk:t399-inj-coherence-convention [ruling] (3), settled, a
+///   convention of the theory that takes no reading, with its scope [ruling.kore] (3), (4). So an
+///   injection whose pair the text writes no subsort axiom for is not read here.
+/// - A free constructor is one-to-one where kk:t396-ctor-attribute-alone's readings agree, no
+///   sentence of the theory that is no claim equating two of its terms (its reason (4)): `kseq`
+///   under every reading of t396 in a text that writes no such sentence
+///   (kk:t104-kseq-attributes [ruling.kore], second bullet; simplifications are claims and equate
+///   nothing). Where one is written, the readings part, and no decision rests on either.
+///   That side condition holds by construction of `loaded`, not by a check here: the load
+///   refuses a sentence that equates two terms headed by a constructor, as a function equation
+///   at the constructor (the verifier's "Expected function symbol, but found constructor
+///   symbol") or as `X = c(..)` under `\forall` (`AxiomError::Unexpected`); an equation the load
+///   keeps at a constructor is read by the evaluation as the equation it is (an `assoc`, `comm`,
+///   `idem` or `unit` tag denies the symbol's structural freeness; an `overload` makes the
+///   difference a ruled overload family's row; an `anywhere` equation headed by the symbol puts
+///   its terms in kk:t818-kore-anywhere-apart's congruence classes, which the separation reads as
+///   that row's ground, `ConstructorGround::AnywhereCongruence`), so no decision below rests on
+///   a free constructor's injectivity there (the refusals are pinned by whole_text's
+///   `a_text_equating_kseq_terms_by_a_sentence_is_refused_at_the_load`). No cheap check exists
+///   here: the refused sentences never reach `loaded`.
+///
+/// So the wrappings are one element exactly where `X` and `Y` are, and the left side is true
+/// exactly where the right is (kk:t405-hook-attribute A gives the domain's equality its value).
+/// Which of those grounds the wrapping's symbols have is the evaluation's to say: it separates
+/// two constructor-like terms only on the ground its route has, asking t396 where its readings
+/// part (`Term::constructor_like_terms_separate`, withheld here, outside a run), and identifies
+/// two equal ones only where their one element is read. So the sentence is decided where, at two
+/// literals `a` and `b` of the domain ([`hook_literals`]), the evaluation, applying no claim,
+/// gives `W[a] ==K W'[b]` false and `W[a] ==K W'[a]` true, and the right side the same two values
+/// ([`ground_value`]). Two literals suffice: both answers rest on the route through the
+/// wrappings' symbols, which is the same at every pair of values, and on the leaves, two
+/// domain values that are one element or two in every reading.
+fn k_equality_of_wrapped_values(
+    loaded: &BackendDefinition,
+    claims: &BTreeSet<&str>,
+    left: &Term,
+    right: &Term,
+) -> Option<bool> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = left.kind()
+    else {
+        return None;
+    };
+    let [first, second] = arguments.as_slice() else {
+        return None;
+    };
+    if symbol.attributes.hook.as_deref() != Some("KEQUAL.eq") {
+        return None;
+    }
+    let TermKind::Application {
+        symbol: equality,
+        arguments: compared,
+        ..
+    } = right.kind()
+    else {
+        return None;
+    };
+    let [one, other] = compared.as_slice() else {
+        return None;
+    };
+    let domain = DOMAIN_EQUALITIES
+        .iter()
+        .find(|(hook, _)| equality.attributes.hook.as_deref() == Some(*hook))?
+        .1;
+    let (TermKind::Variable(x), TermKind::Variable(y)) = (one.kind(), other.kind()) else {
+        return None;
+    };
+    if x == y
+        || x.sort != y.sort
+        || sort_hook(loaded, &x.sort) != Some(domain)
+        || !equality.sort_variables.is_empty()
+        || equality.argument_sorts.as_slice() != [x.sort, x.sort]
+    {
+        return None;
+    }
+    // The one position where the wrappings differ, through decompositions only.
+    let mut leaves = Vec::new();
+    let mut pending = vec![(first, second)];
+    while let Some((one, other)) = pending.pop() {
+        if one == other {
+            continue;
+        }
+        match (one.kind(), other.kind()) {
+            (
+                TermKind::Application {
+                    symbol: one_symbol,
+                    sort_arguments: one_sorts,
+                    arguments: one_arguments,
+                },
+                TermKind::Application {
+                    symbol: other_symbol,
+                    sort_arguments: other_sorts,
+                    arguments: other_arguments,
+                },
+            ) if one_symbol.name == other_symbol.name
+                && one_sorts == other_sorts
+                && one_arguments.len() == other_arguments.len() =>
+            {
+                pending.extend(one_arguments.iter().zip(other_arguments.iter()));
+            }
+            (
+                TermKind::Injection {
+                    source: one_source,
+                    target: one_target,
+                    term: one_operand,
+                },
+                TermKind::Injection {
+                    source: other_source,
+                    target: other_target,
+                    term: other_operand,
+                },
+            ) if one_source == other_source && one_target == other_target => {
+                if one_source == one_target
+                    || !matches!(
+                        loaded.sort_graph().check_subsort(one_source, one_target),
+                        Ok(true)
+                    )
+                {
+                    return Some(false);
+                }
+                pending.push((one_operand, other_operand));
+            }
+            _ => leaves.push((one, other)),
+        }
+    }
+    let [(leaf, other_leaf)] = leaves.as_slice() else {
+        return None;
+    };
+    let only = |term: &Term, variable: &Variable| matches!(term.kind(), TermKind::Variable(found) if found == variable);
+    let in_order = only(leaf, x) && only(other_leaf, y);
+    if !(in_order || only(leaf, y) && only(other_leaf, x))
+        || first.attributes().variables.len() != 1
+        || second.attributes().variables.len() != 1
+    {
+        return None;
+    }
+    let Some([a, b]) = hook_literals(loaded, &x.sort) else {
+        return Some(false);
+    };
+    let values = |at_y: &Term| {
+        let valuation: k_rust_backend::substitution::Substitution =
+            [(x.clone(), a.clone()), (y.clone(), at_y.clone())]
+                .into_iter()
+                .collect();
+        let value = |term: &Term| {
+            ground_value(
+                loaded,
+                claims,
+                &k_rust_backend::substitution::substitute(term, &valuation),
+            )
+        };
+        (value(left), value(right))
+    };
+    let (Some(apart), Some(apart_right)) = values(&b) else {
+        return Some(false);
+    };
+    let (Some(same), Some(same_right)) = values(&a) else {
+        return Some(false);
+    };
+    Some(apart == apart_right && same == same_right && apart != same)
+}
+
 /// A polynomial of degree at most one in Int variables, with integer coefficients: the constant
 /// and each variable's nonzero coefficient.
 #[derive(Debug, Default, Eq, PartialEq)]
@@ -235,7 +454,7 @@ impl LinearForm {
 
 /// The integer an Int literal writes: an optional sign `+` or `-` and one or more decimal digits
 /// (kk:t405-hook-attribute D).
-fn integer(text: &str) -> Option<BigInt> {
+pub(super) fn integer(text: &str) -> Option<BigInt> {
     let (negative, digits) = match text.as_bytes().first() {
         Some(b'-') => (true, &text[1..]),
         Some(b'+') => (false, &text[1..]),

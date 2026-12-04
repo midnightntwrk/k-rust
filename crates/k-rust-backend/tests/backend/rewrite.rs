@@ -98,7 +98,15 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
         "},",
         "},",
     ];
-    let lines = rendered.lines().collect::<Vec<_>>();
+    // `ValueReadings::overload_equal`, added later (kk:t407-overload-uncovered's
+    // `overload-equal`, a8 Q29 of 2026-12-04): its unset line is left out before the block above
+    // is looked for. It is never set on a class, only by a comparison of forms, and these pins'
+    // definitions have no overload relation, so it is false wherever it is rendered; a set line
+    // still moves the pin.
+    let lines = rendered
+        .lines()
+        .filter(|line| line.trim() != "overload_equal: false,")
+        .collect::<Vec<_>>();
     let mut kept = Vec::with_capacity(lines.len());
     let mut index = 0;
     while index < lines.len() {
@@ -153,6 +161,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::overload_family`, added later: these pins'
                         // definitions have no overload relation, so it is None at every symbol.
                         | "overload_family: None,"
+                        // `SymbolAttributes::overload_family_id`, added later: None wherever
+                        // `overload_family` is.
+                        | "overload_family_id: None,"
+                        // `SymbolAttributes::overload_steps`, added later: `All` outside the
+                        // overload relation, as at every symbol of these pins.
+                        | "overload_steps: All,"
                         // `SymbolAttributes::apart_from_injections`, added later
                         // (kk:t401-inj-ctor-distinct's convention): its empty line is left out;
                         // a symbol of these pins in the convention's scope would show its source
@@ -10983,10 +10997,29 @@ fn retained_remainder_evaluation_is_anchored_after_the_remainder_transition() {
     }
 }
 
-/// Decides an implication only under knowledge that negates a condition, which only a
+/// Decides an implication only under knowledge that negates a condition on `cond`, which only a
 /// remainder supplies, and calls every constraint set satisfiable: a rule's condition stays
 /// undecided when it is attempted, and a remainder's simplification uses what its negation says.
+/// It looks for the negated `cond` condition itself, not for any negation: a definedness the
+/// knowledge assumes may be a negation too (`Y =/=Int 0` for a division, kk:t31-int-division).
 struct RemainderKnowledgeSolver;
+
+fn negates_a_cond_condition(predicate: &Predicate) -> bool {
+    let applies_cond = |term: &Term| {
+        matches!(
+            term.kind(),
+            TermKind::Application { symbol, .. } if symbol.name.as_ref() == "cond"
+        )
+    };
+    let Predicate::Not(inner) = predicate else {
+        return false;
+    };
+    match inner.as_ref() {
+        Predicate::Equals(left, right) => applies_cond(left) || applies_cond(right),
+        Predicate::Term(term) => applies_cond(term),
+        _ => false,
+    }
+}
 
 impl SmtSolver for RemainderKnowledgeSolver {
     fn is_sat(
@@ -11003,16 +11036,11 @@ impl SmtSolver for RemainderKnowledgeSolver {
         _substitution: &Substitution,
         _checked: &[Predicate],
     ) -> Stoppable<Result<Validity, SmtError>> {
-        Ok(Ok(
-            if known
-                .iter()
-                .any(|predicate| matches!(predicate, Predicate::Not(_)))
-            {
-                Validity::Valid
-            } else {
-                Validity::Contingent
-            },
-        ))
+        Ok(Ok(if known.iter().any(negates_a_cond_condition) {
+            Validity::Valid
+        } else {
+            Validity::Contingent
+        }))
     }
 }
 
@@ -14381,16 +14409,20 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
 /// `overloadState(inj(lower(token("value"))))`: the match lifts `inj(lower(..))` to
 /// `upper(inj(..))` and decomposes the two applications of `upper`, binding `X`, which the right
 /// side reads. The rule applies by that binding in every reading; that `X = inj(token("value"))`
-/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity,
-/// kk:t407-overload-uncovered's row overload-uncovered-arguments (`X` may be an application
-/// no production more specific than `upper` covers). So a default-mode step reads the row and
-/// records overload-equal, and a step outside every reading scope, which takes no reading, ends
-/// undecided at the point. (Before, the match's binding was read as forced outside every scope.)
+/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity. A
+/// decomposition of two applications of `upper` crosses only the steps `upper` is the greater
+/// of, here the one written step `upper(inj(Y)) = inj(lower(Y))`, a sentence of the text, so it
+/// asks no reading of overload-uncovered-arguments (k-rust-a8's ruling Q48 (a) of 2026-12-04):
+/// the step is decided outside every reading scope, and a default-mode step records no
+/// overload row. (Re-expected from overload-equal recorded and the unscoped step undecided at
+/// the point. The purpose, a decomposition through the greater of a step the text does not
+/// write asks the row, is pinned by blocked_rows'
+/// `an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_on_it`.)
 /// `upper` is declared [`KOMPILED_UPPER`]; declared a constructor it is equated and takes no step
 /// ([`an_equated_constructor_greater_takes_no_overload_step`]).
 #[test]
 fn rewrites_through_a_direct_symbol_overload() {
-    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let definition = overload_rewrite_definition(KOMPILED_UPPER);
     let value = r#"token{}(\dv{SortToken{}}("value"))"#;
     let subject = Pattern {
@@ -14400,41 +14432,33 @@ fn rewrites_through_a_direct_symbol_overload() {
         ),
         constraints: Vec::new(),
     };
+    let successor = internal_term(
+        &definition,
+        &format!("overloadResult{{}}(inj{{SortSub{{}}, SortTop{{}}}}({value}))"),
+    );
     let mut fresh = FreshCounter::default();
 
-    let withheld = rewrite_step(&definition, &subject, &mut fresh);
-    assert!(
-        matches!(
-            &withheld,
-            RewriteResult::Indeterminate {
-                reason: IndeterminateReason::OpenPoint { points, .. },
-                ..
-            } if *points == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-        ),
-        "{withheld:?}"
-    );
+    let unscoped = rewrite_step(&definition, &subject, &mut fresh);
+    let RewriteResult::Finished(applied) = unscoped else {
+        panic!("the written step decides the binding outside every scope: {unscoped:?}");
+    };
+    assert_eq!(applied.pattern.term, successor);
+    assert!(applied.pattern.constraints.is_empty());
 
     let scope = ReadingScope::enter(ReadingMode::Default);
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("directly overloaded constructors should match during rewriting");
     };
     assert!(
-        scope.readings().iter().any(
-            |reading| reading.parameter == "overload-uncovered-arguments"
-                && reading.reading == "overload-equal"
-        ),
+        !scope
+            .readings()
+            .iter()
+            .any(|reading| reading.parameter == "overload-uncovered-arguments"),
         "{:?}",
         scope.readings()
     );
     drop(scope);
-
-    assert_eq!(
-        applied.pattern.term,
-        internal_term(
-            &definition,
-            &format!("overloadResult{{}}(inj{{SortSub{{}}, SortTop{{}}}}({value}))"),
-        )
-    );
+    assert_eq!(applied.pattern.term, successor);
     assert!(applied.pattern.constraints.is_empty());
 }
 

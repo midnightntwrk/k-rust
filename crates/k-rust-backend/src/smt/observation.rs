@@ -831,6 +831,80 @@ mod tests {
         assert!(self::definition(&extra).map_operations(&sort).is_none());
     }
 
+    /// A ceil row at the map's concatenation that carries `simplification` is a claim (kk:t217)
+    /// at a hooked head, and no row of `builtin::HOST_HOOK_DOMAINS` decides it: the `MAP.concat`
+    /// row (kk:t36-map-concat) is shown only of two operands that list their keys, never of an
+    /// opaque rest. So it is withheld at every site alike (`definedness::ceil_claim_gate`), the
+    /// view included: the view neither reads it as its source nor declines for it, canonical or
+    /// altered. The same altered row without `simplification`, a sentence of the text, declines
+    /// the view; the claim is withheld whatever it states.
+    #[test]
+    fn a_map_view_does_not_read_a_withheld_concatenation_claim() {
+        let row = r#"axiom{R} \implies{R}(\top{R}(),\equals{R,R}(
+          \ceil{SortMap{},R}(concat{}(item{}(@K:SortInt{},@V:SortInt{}),@M:SortMap{})),
+          \and{R}(\equals{SortBool{},R}(member{}(@K:SortInt{},@M:SortMap{}),\dv{SortBool{}}("false")),\ceil{SortInt{},R}(@V:SortInt{})))) [ATTRIBUTES]
+          endmodule"#;
+        let sort = crate::term::Sort::simple("SortMap");
+        let altered = |attributes: &str| {
+            source()
+                .replace("endmodule", &row.replace("ATTRIBUTES", attributes))
+                .replace(r#"\dv{SortBool{}}("false")"#, r#"\dv{SortBool{}}("true")"#)
+        };
+        let claim = definition(&altered("simplification{}()"));
+        let concatenation_claims = claim
+            .ceil_theory()
+            .get(&crate::rule::TermIndex::Map)
+            .into_iter()
+            .flat_map(|groups| groups.values().flatten())
+            .collect::<Vec<_>>();
+        assert_eq!(concatenation_claims.len(), 1);
+        assert!(claim.ceil_claim_withheld(concatenation_claims[0]));
+        assert!(claim.map_operations(&sort).is_some());
+        let sentence = definition(&altered(""));
+        assert!(sentence.map_operations(&sort).is_none());
+        let canonical = source().replace(
+            "endmodule",
+            &row.replace("ATTRIBUTES", "simplification{}()"),
+        );
+        assert!(definition(&canonical).map_operations(&sort).is_some());
+    }
+
+    /// Every map sort's ceil rows sit at one shared index; another map sort's rows, however
+    /// many and whatever they offer, do not bear on this sort's view. A non-canonical ceil row
+    /// of this sort declines it.
+    #[test]
+    fn another_map_sorts_domain_rows_do_not_bear_on_a_map_view() {
+        const OTHER: &str = r#"axiom{R} \implies{R}(\top{R}(),\equals{R,R}(\ceil{SortMap2{},R}(concat2{}(item2{}(\dv{SortInt{}}("KN"),V:SortInt{}),M:SortMap2{})),\top{R}())) [] "#;
+        let row = r#"axiom{R} \implies{R}(\top{R}(),\equals{R,R}(
+          \ceil{SortMap{},R}(concat{}(item{}(@K:SortInt{},@V:SortInt{}),@M:SortMap{})),
+          \and{R}(\equals{SortBool{},R}(member{}(@K:SortInt{},@M:SortMap{}),\dv{SortBool{}}("false")),\ceil{SortInt{},R}(@V:SortInt{})))) []
+          hooked-sort SortMap2{} [hook{}("MAP.Map"),unit{}(unit2{}()),element{}(item2{}()),concat{}(concat2{}())]
+          hooked-symbol unit2{}() : SortMap2{} [function{}(),total{}(),hook{}("MAP.unit")]
+          hooked-symbol item2{}(SortInt{},SortInt{}) : SortMap2{} [function{}(),total{}(),hook{}("MAP.element")]
+          hooked-symbol concat2{}(SortMap2{},SortMap2{}) : SortMap2{} [function{}(),hook{}("MAP.concat"),assoc{}(),comm{}()]
+          endmodule"#;
+        let others = (0..=128)
+            .map(|n| OTHER.replace("\"KN\"", &format!("\"{n}\"")))
+            .collect::<String>();
+        let text = source()
+            .replace("endmodule", row)
+            .replace("endmodule", &format!("{others} endmodule"));
+        let sort = crate::term::Sort::simple("SortMap");
+        let admitted = definition(&text);
+        // More rows at the shared index than the removed count of 128 admitted.
+        let shared = admitted
+            .ceil_theory()
+            .get(&crate::rule::TermIndex::Map)
+            .map_or(0, |g| g.values().map(Vec::len).sum::<usize>());
+        assert!(shared > 128, "{shared} ceil rows at the shared map index");
+        assert!(admitted.map_operations(&sort).is_some());
+        let here = text.replace(
+            "endmodule",
+            r#"axiom{R} \implies{R}(\top{R}(),\equals{R,R}(\ceil{SortMap{},R}(concat{}(A:SortMap{},B:SortMap{})),\top{R}())) [] endmodule"#,
+        );
+        assert!(definition(&here).map_operations(&sort).is_none());
+    }
+
     fn definition(source: &str) -> BackendDefinition {
         BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN").unwrap()
     }

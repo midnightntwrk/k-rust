@@ -325,8 +325,10 @@ pub fn claim_answer(
         } else {
             NoModelAnswer::PossiblyNoModel
         })
-    } else if claim.ceil_equation().is_some() {
-        Some(NoModelAnswer::ContradictedCeilLemma)
+    } else if let Some(ceil) = claim.ceil_equation() {
+        // A withheld claim (`withheld_claim`) is no sentence and no step applied it: its record
+        // is a diagnostic of the text and answers nothing (a8 ruling A, 2026-12-04).
+        (!ceil.withheld_claim).then_some(NoModelAnswer::ContradictedCeilLemma)
     } else {
         None
     }
@@ -1599,6 +1601,17 @@ fn undefined_initial_instances_message(definedness: &[Predicate], result_sort: &
     format!(
         "the initial configuration is undefined unless [{}] holds; its instances where this fails denote no configuration and have no result",
         printed_predicates(definedness, result_sort),
+    )
+}
+
+/// The line a proven claim adds when its start's definedness is left open by its constraints
+/// (`k_rust_backend::proof::ProofResult::start_defined_where`, a8 Q69): the proof holds where
+/// the start is defined, and where that condition fails at every valuation it is vacuous, so the
+/// condition is reported with the status. `sort` is the start's sort, the predicates' context.
+pub fn proven_where_start_defined_message(definedness: &[Predicate], sort: &Sort) -> String {
+    format!(
+        "proven where the start is defined, [{}]: its instances where this fails denote no configuration, and the proof says nothing of them; where it fails at every valuation the proof is vacuous",
+        printed_predicates(definedness, sort),
     )
 }
 
@@ -3082,6 +3095,7 @@ mod captured_stdout_tests {
             key_sort: Sort::simple("SortKItem"),
             value_sort: Sort::simple("SortKItem"),
             map_sort: "SortMap".into(),
+            map_kind: k_rust_backend::term::CollectionSortKind::Library,
         })
     }
 

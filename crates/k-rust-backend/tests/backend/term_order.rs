@@ -119,6 +119,7 @@ fn map_definition(index: u8) -> Arc<MapDefinition> {
         }),
         value_sort: Sort::simple("SortA"),
         map_sort: Arc::from("SortMap"),
+        map_kind: k_rust_backend::term::CollectionSortKind::Library,
     })
 }
 

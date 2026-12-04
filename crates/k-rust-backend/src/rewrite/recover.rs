@@ -411,7 +411,7 @@ pub(super) enum GeneralUnificationRecovery {
     Unified {
         solutions: Vec<(Substitution, Vec<Predicate>)>,
         instance_head: Option<crate::term::Name>,
-        overloaded: Option<bool>,
+        overloaded: Option<crate::open_point::OverloadSteps>,
     },
     /// A solution's definedness depends on an impure application in an operand a conditional
     /// never evaluates (`crate::deferred`): the attempt's unsupported-hook outcome.

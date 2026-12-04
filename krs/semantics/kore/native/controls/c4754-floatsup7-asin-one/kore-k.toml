@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4754-floatsup7-asin-one.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4265-floatround-log-two's shape, as declared with hook{}("FLOAT.asin") at (F) : F, a
+#   function and not total, as K's text declares asinFloat (domains.md:1618), with no one-value axiom; the
+#   one rewrite axiom go => c(as(1.0)), 1.0 a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The operand. 1.0 is a binary64 literal, the datum of value 1 exactly: the upper end of the arcsine's
+#   domain [-1, 1], so in it (this control pins that bound: an operand above 1 has no real value, t824 (5)).
+#   The value of as(1.0). arcsin 1 = pi/2, irrational (kk:t824-float-log-tan-asin-acos-operands (2), at a
+#   rational x with 0 < |x| <= 1; (4) names asinFloat(1.0) among its second kind), the value of no datum
+#   of binary64; asinFloat's sentence names the arcsine and no rounding (1594): t824's point, decided
+#   nearest-even by the registry's row float-transcendental-rounding (k-rust-a8's FLOATROUND, 2026-12-02).
+#   The end under nearest-even: pi/2 lies in [2^0, 2^1), whose data are the multiples of 2^-52 by
+#   significands in [2^52, 2^53), and halving is exact between that binade and pi's, so the nearest datum
+#   is half pi's. pi by Machin's formula, 16 atan(1/5) - 4 atan(1/239), each series in exact integer
+#   arithmetic at 400 fractional bits (error below 2^-390): pi * 2^51 = 7074237752028440.2757...; its
+#   distance from the midpoint 7074237752028440.5 is above 2^-3, far beyond the error, so pi's nearest
+#   datum is 7074237752028440 * 2^-51 and pi/2's 7074237752028440 * 2^-52 = 884279719003555 * 2^-49, an
+#   odd significand.
+#   Its spelling: kore.k's number writer (rules floatDv, fDatText, fOdd, fDecText, fFrac, fPad, fSuf):
+#   I = 884279719003555, J = -49; I * 5^49 = 15707963267948965579989817342720925807952880859375, 50 digits,
+#   so the integer part 1 and the fraction the other 49, and the suffix p53x11: the end is
+#   {c(1.5707963267948965579989817342720925807952880859375p53x11)}, the pinned [default_end].
+#   The end under unnamed-or-none: the residual c(as(1.0)) of unknown definedness; not the datum.
+#   The strict end: open on kk:t824-float-log-tan-asin-acos-operands (../SCHEMA.md 2.3).
+#   What kore.k answers. Since FLOATSUP7 the datum, from the host's asinFloat (rule
+#   t824-irrational-nearest-even, lxIn's bound |x| <= 1): on a krust with FLOATEVAL (820506ca93) the
+#   default end; an older krust evaluates no FLOAT.asin and kore.k gives no value there.
+
+[inputs]
+DEF = { "$file" = "c4754-floatsup7-asin-one.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4754-FLOATSUP7-ASIN-ONE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.5707963267948965579989817342720925807952880859375p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

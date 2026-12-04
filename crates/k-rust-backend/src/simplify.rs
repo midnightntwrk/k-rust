@@ -2428,6 +2428,9 @@ fn evaluate_equation_condition(
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
     crate::coverage::note_matched(rule_id);
+    // The equations the decision applies are the children of this one, a memo's verdict
+    // included (`coverage::RunCoverage::equation_edges`).
+    let _parent = crate::coverage::EquationScope::open(rule_id);
     let (requires, matched) = instance.into_requires();
     let guard = if crate::coverage::records_guards() {
         crate::coverage::enter_equation_condition(
@@ -4749,7 +4752,15 @@ fn defined_arm(
             Ok(Predicate::False)
         }
         Ok(DeferredDecision::Open) => {
-            crate::path_facts::note_short_circuit_reading(None, ReadingOutcome::Undecided, term);
+            crate::path_facts::note_short_circuit_reading_at(
+                None,
+                ReadingOutcome::Undecided,
+                term,
+                crate::path_facts::ReadingSite {
+                    written: None,
+                    open_atom: Some(term.clone()),
+                },
+            );
             Ok(predicate.clone())
         }
         Ok(DeferredDecision::Replaced(atoms)) => {
@@ -5607,6 +5618,12 @@ fn apply_ceil_theory(
                     ConditionIndeterminacy::ImplicationIndeterminate,
                 ));
             }
+            // A ceil claim at a hooked head that no row decides is no sentence of the theory
+            // (`definedness::ceil_claim_gate`): it does not apply, and the rows below are read
+            // as without it.
+            if crate::definedness::ceil_claim_gate(definition, rule).withheld() {
+                return Ok(EquationAttempt::NotApplicable(()));
+            }
             apply_ceil_equation(
                 definition,
                 rule,
@@ -5621,6 +5638,32 @@ fn apply_ceil_theory(
             GroupScan::Blocked { .. } => return Ok(None),
             GroupScan::NotCacheable | GroupScan::Unused | GroupScan::NotApplicable => {}
         }
+    }
+    // No ceil equation states it: a backend hook's row does (`builtin::HOST_HOOK_DOMAINS`), each
+    // application at defined arguments, which `ceil_term` states beside it. A row that states the
+    // whole domain is an equivalence, so the `\ceil` is its condition
+    // (`definedness::exact_hook_domain`, the walk's form). A row that states part of it is read one
+    // way only: where the known predicates imply its condition the application has a value, and
+    // elsewhere the `\ceil` stays as it is, never replaced by a condition that is only sufficient.
+    if let Some(condition) = crate::definedness::exact_hook_domain(definition, term) {
+        return Ok(Some(match condition.len() {
+            0 => Predicate::True,
+            1 => condition.into_iter().next().expect("one condition"),
+            _ => Predicate::And(condition.into()),
+        }));
+    }
+    if let Some(crate::builtin::TableDomain::Includes(condition)) =
+        crate::builtin::host_hook_domain(definition, term)
+        && condition.iter().all(|atom| {
+            known_predicates.contains(atom)
+                || crate::confluence::conditions::implied_by_integers(
+                    definition,
+                    known_predicates,
+                    atom,
+                )
+        })
+    {
+        return Ok(Some(Predicate::True));
     }
     Ok(None)
 }
@@ -5678,6 +5721,15 @@ fn apply_ceil_equation_instance(
     active_conditions: &ActiveConditions,
     solver: &dyn SmtSolver,
 ) -> SimplifyResult<EquationAttempt<Predicate, ()>> {
+    // A ceil claim at a hooked symbol is used only at an instance binding each set variable to
+    // at most one element (`definedness::check_ceil_claim_instance`), and the instance is
+    // recorded where it applies. An instance not admitted is not applied, as a withheld claim is
+    // not: the `\ceil` is then the row's (`builtin::HOST_HOOK_DOMAINS`, read after the scan) or
+    // stays as it is. Blocking the group instead would skip a decision the row makes.
+    let claim = crate::definedness::check_ceil_claim_instance(rule, &substitution);
+    if matches!(claim, crate::definedness::ClaimInstanceCheck::NotAdmitted) {
+        return Ok(EquationAttempt::NotApplicable(()));
+    }
     let consumed = ConsumedDefinedness::of_arguments(definition, &rule.lhs, term)
         .map_err(SimplificationError::from)?;
     let instance = EquationInstance::new(definition, &rule.requires, substitution, consumed)
@@ -5722,10 +5774,12 @@ fn apply_ceil_equation_instance(
     )? {
         DecidedEquation::Defined(defined) => defined,
         DecidedEquation::Refuted(_) => {
+            claim.note();
             crate::coverage::note_applied(&rule.attributes.unique_id);
             return Ok(EquationAttempt::Applied(Predicate::False));
         }
     };
+    claim.note();
     crate::coverage::note_applied(&rule.attributes.unique_id);
     Ok(EquationAttempt::Applied(normalize_predicate(
         Predicate::And(defined.into_result(rhs).into()),
@@ -7394,6 +7448,15 @@ pub(crate) fn comparison_operands(
 /// the injections are equal exactly when those are, as the predicate simplifier states the same
 /// comparison, so that the lookups find what it produces.
 ///
+/// A known `\ceil(t)` conjunct, `t` an application of a backend hook whose row states its whole
+/// domain (`builtin::HOST_HOOK_DOMAINS`, `TableDomain::Exactly`), states that row's condition too,
+/// in the form the definedness walk states it as `t`'s obligation
+/// (`definedness::exact_hook_domain`): `t` has a value exactly where the condition holds, so the
+/// known `\ceil(t)` implies it, and the obligation the walk states of `t` is then known
+/// (`\ceil(X /Int Y)` known states `Y =/=Int 0`, kk:t31-int-division). A row that states only
+/// part of the domain (`TableDomain::Includes`) states nothing here: a known `\ceil` does not
+/// imply a condition that is only sufficient.
+///
 /// One walk of the known predicates' conjunctions reads each conjunct's top node and, where it
 /// is a Boolean fact, its comparison's root; nothing is allocated where no conjunct states a
 /// (dis)equality, which is the common case.
@@ -7429,6 +7492,12 @@ fn collect_stated_comparisons(
         Predicate::And(conjuncts) => {
             for conjunct in conjuncts.iter() {
                 collect_stated_comparisons(definition, conjunct, stated);
+            }
+            return;
+        }
+        Predicate::Ceil(term) => {
+            if let Some(condition) = crate::definedness::exact_hook_domain(definition, term) {
+                stated.extend(condition);
             }
             return;
         }
@@ -8076,6 +8145,7 @@ fn simplify_lineage(
 ) -> SimplifyResult<Simplification> {
     let mut term = term.clone();
     let mut lineage = Lineage {
+        parent: None,
         values: None,
         retry: None,
         frames: Vec::new(),
@@ -8168,6 +8238,9 @@ fn simplify_lineage(
 /// `values` and each frame's `evaluation` leaves thread-local stacks (`UnspecifiedValues`,
 /// `UnspecifiedEvaluation`).
 struct Lineage {
+    /// From the first round whose root step applied an equation on, the scope of the last such
+    /// equation, whose result the rounds after it simplify (`coverage::EquationScope::follow`).
+    parent: Option<crate::coverage::EquationScope>,
     /// The values this lineage's nested lineages computed for `Unspecified` applications, open
     /// from the first such step on (`UnspecifiedValues`).
     values: Option<UnspecifiedValues>,
@@ -8351,6 +8424,10 @@ impl Lineage {
         execution: Option<&mut ExecutionEvaluationContext>,
     ) -> SimplifyResult<ControlFlow<Term, Term>> {
         let (root, root_step, root_equation, unspecified) = root?;
+        // The rounds after this one simplify the result of the equation it applied.
+        if let Some(rule) = &root_equation {
+            crate::coverage::EquationScope::follow(&mut self.parent, &rule.attributes.unique_id);
+        }
         // Nothing in the lineage was `\bottom` before this round: the ceil equations of the
         // applications it rewrote are refuted if this round finds it (`CeilStep`).
         let defined_before =
@@ -8594,6 +8671,7 @@ impl Lineage {
             {
                 crate::path_facts::note_contradicted_ceil_equation(
                     crate::path_facts::ContradictedCeilEquation::new(
+                        definition,
                         &ceil,
                         step.application.clone(),
                         found.clone(),
@@ -9250,11 +9328,15 @@ fn simplify_child(
     accumulated: &mut Accumulated,
     unchanged: &Cell<bool>,
     moved_console: &Cell<bool>,
-    definedness: Option<&Cell<ChildDefinedness>>,
+    definedness: Option<(&Cell<ChildDefinedness>, &Cell<Option<Term>>)>,
 ) -> SimplifyResult<Term> {
     moved_console.set(false);
+    let open_atom = definedness.map(|(_, open)| open);
+    if let Some(open) = open_atom {
+        open.set(None);
+    }
     let definedness = |found: ChildDefinedness| {
-        if let Some(cell) = definedness {
+        if let Some((cell, _)) = definedness {
             cell.set(found);
         }
     };
@@ -9297,6 +9379,14 @@ fn simplify_child(
             ChildDefinedness::Conditioned
         },
     );
+    // The first definedness atom the result leaves open, which a short-circuit reading of this
+    // child names (`crate::path_facts::ShortCircuitReading::open_atom`).
+    if let Some(open) = open_atom {
+        open.set(result.conjoined().find_map(|conjunct| match conjunct {
+            Predicate::Ceil(subject) | Predicate::Defined(subject) => Some(subject.clone()),
+            _ => None,
+        }));
+    }
     let result = accumulated.absorb(result);
     if accumulated.undefined_term.is_none() {
         accumulated.undefined_term = result.undefined_term;
@@ -9396,6 +9486,8 @@ fn simplify_other_children(
     // What the latest `child` call's result shows of that child's definedness (for the
     // short-circuit readings, `crate::path_facts::ShortCircuitReading`).
     let child_definedness = Cell::new(ChildDefinedness::Plain);
+    // The first definedness atom the latest `child` call's result leaves open.
+    let child_open_atom: Cell<Option<Term>> = Cell::new(None);
     let mut child = |term: &Term| {
         simplify_child(
             definition,
@@ -9409,7 +9501,7 @@ fn simplify_other_children(
             &mut accumulated,
             &children_unchanged,
             &child_moved_console,
-            Some(&child_definedness),
+            Some((&child_definedness, &child_open_atom)),
         )
     };
     let rebuilt = match term.kind() {
@@ -9533,12 +9625,17 @@ fn simplify_other_children(
                             .map_err(SimplificationError::from)?;
                         if !deciding_bottom
                             && !chained
-                            && !atoms_known(&atoms, assumptions.predicates)
+                            && let Some(open_atom) =
+                                first_unknown_atom(&atoms, assumptions.predicates)
                         {
-                            crate::path_facts::note_short_circuit_reading(
+                            crate::path_facts::note_short_circuit_reading_at(
                                 operator,
                                 ReadingOutcome::Undecided,
                                 operand,
+                                crate::path_facts::ReadingSite {
+                                    written: None,
+                                    open_atom: Some(open_atom),
+                                },
                             );
                         }
                         operands.push(operand.clone());
@@ -9567,6 +9664,7 @@ fn simplify_other_children(
             let left_definedness = child_definedness.get();
             let right = operand_of(&arguments[1], link, || child(&arguments[1]));
             let right_definedness = child_definedness.get();
+            let right_open_atom = child_open_atom.take();
             // A right operand whose simplification failed, as a console hook does where this
             // simplification has no console, performed nothing; the solver may still decide the
             // connective from the left operand alone.
@@ -9587,6 +9685,7 @@ fn simplify_other_children(
                     hook,
                     (&left, left_definedness),
                     (&right, right_definedness),
+                    (&arguments[1], right_open_atom),
                     assumptions.predicates,
                 );
             }
@@ -9878,6 +9977,7 @@ fn note_strict_connective_reading(
     hook: &str,
     (left, left_definedness): (&Term, ChildDefinedness),
     (right, right_definedness): (&Term, ChildDefinedness),
+    (written, open_atom): (&Term, Option<Term>),
     known: &[Predicate],
 ) {
     if !crate::path_facts::is_open() {
@@ -9889,20 +9989,43 @@ fn note_strict_connective_reading(
     {
         return;
     }
-    let outcome = match right_definedness {
-        ChildDefinedness::Bottom => ReadingOutcome::Undefined,
-        ChildDefinedness::Conditioned => ReadingOutcome::Undecided,
+    let (outcome, open_atom) = match right_definedness {
+        ChildDefinedness::Bottom => (ReadingOutcome::Undefined, None),
+        ChildDefinedness::Conditioned => (ReadingOutcome::Undecided, open_atom),
         ChildDefinedness::Plain => {
-            if right.attributes().ceil_free()
-                || deferred_obligations(definition, right)
-                    .is_ok_and(|atoms| atoms_known(&atoms, known))
-            {
+            if right.attributes().ceil_free() {
                 return;
             }
-            ReadingOutcome::Undecided
+            let open = match deferred_obligations(definition, right) {
+                Ok(atoms) => match first_unknown_atom(&atoms, known) {
+                    None => return,
+                    open => open,
+                },
+                Err(_) => None,
+            };
+            (ReadingOutcome::Undecided, open)
         }
     };
-    crate::path_facts::note_short_circuit_reading(Some(hook), outcome, right);
+    crate::path_facts::note_short_circuit_reading_at(
+        Some(hook),
+        outcome,
+        right,
+        crate::path_facts::ReadingSite {
+            written: Some(written.clone()),
+            open_atom,
+        },
+    );
+}
+
+/// The subject of the first of `atoms` that `known` does not state ([`atoms_known`]); `None`
+/// where it states them all.
+fn first_unknown_atom(atoms: &[Predicate], known: &[Predicate]) -> Option<Term> {
+    atoms.iter().find_map(|atom| match atom {
+        Predicate::Defined(subject) if !atoms_known(std::slice::from_ref(atom), known) => {
+            Some(subject.clone())
+        }
+        _ => None,
+    })
 }
 
 /// Whether `known` states every one of `atoms`, the [`deferred_obligations`] of an operand: each
@@ -10306,6 +10429,9 @@ fn unspecified_function_scan(
         (None, Some((RecordedOutcome::Value(result, rule, facts), reads))) => {
             UnspecifiedEvaluation::reach(&reads);
             crate::path_facts::replay(&facts);
+            // The served application is the work of the scope open here, which the record's key
+            // does not hold (`coverage::RunCoverage::equation_edges`).
+            crate::coverage::note_served(&rule.attributes.unique_id);
             let step = if term.attributes().variables.is_empty() && result.is_unconditional() {
                 RootStep::DeterminedFunctionStep
             } else {
@@ -11828,6 +11954,12 @@ pub(crate) fn hook_argument_definedness(
                     .discarded_obligations(definition, argument)?,
                 None => deferred_obligations(definition, argument)?,
             };
+            // A ground map or set the walk left an atom of its own (its keys are not apart by
+            // shape alone, `ceil_free`) is decided by its row now: the operand's definedness is
+            // then known where it is, and no open condition stands for it
+            // (`crate::deferred::ground_collection_defined`). A refuted one makes the operand,
+            // and so the strict application, `\bottom`.
+            let stated = decide_ground_collections(definition, stated);
             // A fold by hooks showed the discarded operand undefined without stating an atom: the
             // strict application is `\bottom` by an operand a short-circuiting reading skips.
             if stated.contains(&Predicate::False) {
@@ -11848,6 +11980,35 @@ pub(crate) fn hook_argument_definedness(
         }
     }
     Ok(obligations)
+}
+
+/// `atoms`, the deferred atoms of an operand that is not evaluated, with each atom over a ground
+/// map or set its row decides replaced by the decision: dropped where the collection is defined,
+/// `\bottom` where it is not ([`crate::deferred::ground_collection_defined`]). Every other atom
+/// stays.
+fn decide_ground_collections(
+    definition: &BackendDefinition,
+    atoms: Vec<Predicate>,
+) -> Vec<Predicate> {
+    let mut decided = Vec::with_capacity(atoms.len());
+    for atom in atoms {
+        let verdict = match &atom {
+            Predicate::Defined(subject) => {
+                crate::deferred::ground_collection_defined(definition, subject)
+            }
+            _ => None,
+        };
+        match verdict {
+            Some(true) => {}
+            Some(false) => {
+                if !decided.contains(&Predicate::False) {
+                    decided.push(Predicate::False);
+                }
+            }
+            None => decided.push(atom),
+        }
+    }
+    decided
 }
 
 fn builtin_effect_result(
@@ -12709,16 +12870,18 @@ pub(crate) fn equation_instances<'r>(
 
 /// Where an instance's constructor counts (`matching::instance_one_value_owing`) are asked.
 #[derive(Clone, Copy, Eq, PartialEq)]
-enum CountsAsked {
+pub(crate) enum CountsAsked {
     /// Where the instance is classified, before anything is decided of it.
     Matched,
     /// Where its outcome rests on them, once its `requires` is decided
-    /// ([`apply_equation_instance`]): the function scan's.
+    /// ([`apply_equation_instance`]): the function scan's. Also where the instance rests on
+    /// none of them: a selector's domain row at an input on its K-sequence spine
+    /// (`definedness::spine_counts`).
     Used,
 }
 
 /// [`equation_instances`], asking the instances' constructor counts as `counts` says.
-fn equation_instances_counting<'r>(
+pub(crate) fn equation_instances_counting<'r>(
     definition: &BackendDefinition,
     rule: &'r RewriteRule,
     term: &Term,
@@ -13418,6 +13581,7 @@ mod tests {
             key_sort: Sort::simple("SortKey"),
             value_sort: Sort::simple("SortInt"),
             map_sort: "SortMap".into(),
+            map_kind: crate::term::CollectionSortKind::Library,
         });
         let list_definition = Arc::new(ListDefinition {
             symbols: collection_symbols("list"),
@@ -13530,6 +13694,270 @@ mod tests {
         .expect("the first ceil equation should apply");
 
         assert_eq!(result, Predicate::True);
+    }
+
+    /// The simplifier applies a ceil equation carrying `simplification` at a hooked head, a claim
+    /// (kk:t217), only where a row of `builtin::HOST_HOOK_DOMAINS` decides it
+    /// (`definedness::ceil_claim_gate`), as every other site. kore.k's `\ceil(I1 /Int I2) = I2
+    /// =/=Int 0` states INT.tdiv's row (kk:t31-int-division) and applies. `padLeftBytes` has the
+    /// row kk:t181-pad-at-least backs, unsettled but with the domain identical under every
+    /// reading (a value exactly at `LEN >= 0` and `0 <= VAL < 256`): the claim
+    /// `\ceil(padLeftBytes(B, LEN, VAL)) = 0 <=Int LEN ∧ 0 <=Int VAL ∧ VAL <Int 256`, its
+    /// conjuncts written as ML conjunctions, states that same condition, so the row decides it
+    /// and it applies. At a symbolic `N` with `0 <=Int N` on the path the `\ceil` is then
+    /// decided `\top`, resting on no reading of the pad's open point; with nothing known of `N`
+    /// it stays the condition `0 <=Int N`, undecided. The same sentence without
+    /// `simplification`, an axiom of the text, applies alike. A claim stronger than the row
+    /// (`VAL <Int 255`) is withheld.
+    #[test]
+    fn a_hooked_ceil_claim_applies_at_execution_only_where_a_row_decides_it() {
+        let text = |pad_attributes: &str, value_bound: &str| {
+            format!(
+                r#"[]
+            module MAIN
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+                hooked-sort SortBytes{{}} [hook{{}}("BYTES.Bytes"), hasDomainValues{{}}()]
+                hooked-symbol divInt{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}}
+                    [function{{}}(), hook{{}}("INT.tdiv"), smt-hook{{}}("div")]
+                hooked-symbol neInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.ne"), smt-hook{{}}("distinct")]
+                hooked-symbol leInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.le"), smt-hook{{}}("<=")]
+                hooked-symbol ltInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.lt"), smt-hook{{}}("<")]
+                hooked-symbol geInt{{}}(SortInt{{}}, SortInt{{}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("INT.ge"), smt-hook{{}}(">=")]
+                hooked-symbol padLeftBytes{{}}(SortBytes{{}}, SortInt{{}}, SortInt{{}}) : SortBytes{{}}
+                    [function{{}}(), hook{{}}("BYTES.padLeft")]
+                axiom{{R, Q}} \implies{{R}}(\top{{R}}(), \equals{{Q, R}}(
+                    \ceil{{SortInt{{}}, Q}}(divInt{{}}(I1:SortInt{{}}, I2:SortInt{{}})),
+                    \and{{Q}}(\equals{{SortBool{{}}, Q}}(neInt{{}}(I2:SortInt{{}}, \dv{{SortInt{{}}}}("0")),
+                        \dv{{SortBool{{}}}}("true")), \top{{Q}}())))
+                    [UNIQUE'Unds'ID{{}}("tdiv-claim"), simplification{{}}()]
+                axiom{{R, Q}} \implies{{R}}(\top{{R}}(), \equals{{Q, R}}(
+                    \ceil{{SortBytes{{}}, Q}}(padLeftBytes{{}}(B:SortBytes{{}}, LEN:SortInt{{}}, VAL:SortInt{{}})),
+                    \and{{Q}}(\and{{Q}}(\and{{Q}}(
+                        \equals{{SortBool{{}}, Q}}(leInt{{}}(\dv{{SortInt{{}}}}("0"), LEN:SortInt{{}}), \dv{{SortBool{{}}}}("true")),
+                        \equals{{SortBool{{}}, Q}}(leInt{{}}(\dv{{SortInt{{}}}}("0"), VAL:SortInt{{}}), \dv{{SortBool{{}}}}("true"))),
+                        \equals{{SortBool{{}}, Q}}(ltInt{{}}(VAL:SortInt{{}}, \dv{{SortInt{{}}}}("{value_bound}")), \dv{{SortBool{{}}}}("true"))),
+                        \top{{Q}}())))
+                    [UNIQUE'Unds'ID{{}}("pad-ceil"){pad_attributes}]
+            endmodule []"#
+            )
+        };
+        let load_bounded = |pad_attributes: &str, value_bound: &str| {
+            let syntax = parse_definition(&text(pad_attributes, value_bound))
+                .expect("the claims' text parses");
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claims' text loads")
+        };
+        let load = |pad_attributes: &str| load_bounded(pad_attributes, "256");
+        let ceil_equation = |definition: &BackendDefinition, id: &str| {
+            definition
+                .ceil_theory()
+                .values()
+                .flat_map(|groups| groups.values())
+                .flatten()
+                .find(|rule| rule.attributes.unique_id == id)
+                .unwrap_or_else(|| panic!("{id} is loaded"))
+                .clone()
+        };
+        let apply = |definition: &BackendDefinition, subject: &str, known: &[Predicate]| {
+            apply_ceil_theory(
+                definition,
+                &Predicate::Ceil(term(definition, subject)),
+                known,
+                SimplificationOptions::default(),
+                &ActiveConditions::new(),
+                &NoSolver,
+                &mut IndeterminateAttempts::default(),
+            )
+            .expect("the ceil theory is read without a stop")
+        };
+        let quotient = "divInt{}(X:SortInt{}, Y:SortInt{})";
+        let padded = r#"padLeftBytes{}(B:SortBytes{}, N:SortInt{}, \dv{SortInt{}}("0"))"#;
+
+        let claims = load(", simplification{}()");
+        let crate::definedness::CeilClaimGate::DecidedBy(row) =
+            crate::definedness::ceil_claim_gate(&claims, &ceil_equation(&claims, "tdiv-claim"))
+        else {
+            panic!("INT.tdiv's row decides the claim");
+        };
+        assert_eq!(row.hook, "INT.tdiv");
+        assert!(
+            row.entry.starts_with("kk:t31-int-division"),
+            "{}",
+            row.entry
+        );
+        let divisor_nonzero = apply(&claims, quotient, &[]).expect("the claim applies");
+        assert_ne!(divisor_nonzero, Predicate::True);
+
+        let pad = ceil_equation(&claims, "pad-ceil");
+        let crate::definedness::CeilClaimGate::DecidedBy(row) =
+            crate::definedness::ceil_claim_gate(&claims, &pad)
+        else {
+            panic!("BYTES.padLeft's row decides the claim");
+        };
+        assert_eq!(row.hook, "BYTES.padLeft");
+        assert!(
+            row.entry
+                .starts_with("kk:t181-pad-at-least, domain identical under every reading"),
+            "{}",
+            row.entry
+        );
+        let length_nonnegative = Predicate::Term(term(
+            &claims,
+            r#"leInt{}(\dv{SortInt{}}("0"), N:SortInt{})"#,
+        ));
+        // The claim applies, giving the row's condition, which the path's `0 <=Int N` implies
+        // (the integer readers, asking nothing) and nothing known of `N` does not.
+        let condition = apply(&claims, padded, std::slice::from_ref(&length_nonnegative))
+            .expect("the claim applies at 0 <= N");
+        assert!(
+            crate::confluence::conditions::implied_by_integers(
+                &claims,
+                std::slice::from_ref(&length_nonnegative),
+                &condition,
+            ),
+            "the row decides the \\ceil at 0 <= N: {condition:?}"
+        );
+        let unknown_length = apply(&claims, padded, &[]).expect("the claim applies");
+        assert!(
+            !crate::confluence::conditions::implied_by_integers(&claims, &[], &unknown_length),
+            "with nothing known of N the condition stays undecided: {unknown_length:?}"
+        );
+
+        // A claim stronger than the row's domain (`VAL <Int 255`, false at 255) is decided by no
+        // row and is withheld: the gate compares the conditions, not the head alone.
+        let stronger = load_bounded(", simplification{}()", "255");
+        assert!(
+            crate::definedness::ceil_claim_gate(&stronger, &ceil_equation(&stronger, "pad-ceil"))
+                .withheld()
+        );
+
+        let axioms = load("");
+        let pad = ceil_equation(&axioms, "pad-ceil");
+        assert!(matches!(
+            crate::definedness::ceil_claim_gate(&axioms, &pad),
+            crate::definedness::CeilClaimGate::NotAHookedClaim
+        ));
+        assert!(
+            apply(&axioms, padded, std::slice::from_ref(&length_nonnegative)).is_some(),
+            "the axiom applies"
+        );
+    }
+
+    /// At execution a ceil claim the gate admits is applied only at an instance binding each set
+    /// variable to at most one element (`definedness::check_ceil_claim_instance`), asked in the
+    /// run's mode in the withholding form (a8 ruling C, 2026-12-04). kore.k's shape
+    /// `\ceil(@I1 /Int @I2) = {0 =/=Int @I2 #Equals true} ∧ \ceil(@I1) ∧ \ceil(@I2)` is decided by
+    /// INT.tdiv's row. At `fa(X) /Int Y`, `@I1` is bound to an application of a symbol written
+    /// `functional{}()` alone, one element only by kk:t397's `functional-axiom` (a constructor
+    /// cannot be declared at the hooked `SortInt`; kk:t400's `one-value` is asked through the
+    /// same accessor): a strict run does not apply the claim and does not stop, and the row
+    /// decides (`\not(Y = 0)`, no `=/=Int`); a default-mode run applies it and records
+    /// `functional-axiom` among the run's readings. At `5 /Int Y` the domain
+    /// value is one element outright: the claim applies in a strict run, asking nothing. A set
+    /// variable bound to `@X`, admitted in no mode, leaves the `\ceil` to the row too (ruling D:
+    /// not admitted falls back to the row, never blocks the group).
+    #[test]
+    fn a_hooked_ceil_claim_instance_at_execution_is_asked_in_the_run_mode() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                hooked-symbol divInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tdiv"), smt-hook{}("div")]
+                hooked-symbol neInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.ne"), smt-hook{}("distinct")]
+                symbol fa{}(SortInt{}) : SortInt{} [functional{}()]
+                axiom{R, Q0} \implies{R}(\top{R}(), \equals{Q0, R}(
+                    \ceil{SortInt{}, Q0}(divInt{}(@VarI1:SortInt{}, @VarI2:SortInt{})),
+                    \and{Q0}(\and{Q0}(\and{Q0}(
+                        \equals{SortBool{}, Q0}(neInt{}(\dv{SortInt{}}("0"), @VarI2:SortInt{}),
+                            \dv{SortBool{}}("true")),
+                        \ceil{SortInt{}, Q0}(@VarI1:SortInt{})),
+                        \ceil{SortInt{}, Q0}(@VarI2:SortInt{})), \top{Q0}())))
+                    [UNIQUE'Unds'ID{}("tdiv-claim"), simplification{}()]
+            endmodule []"#,
+        )
+        .expect("the claim's text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the claim's text loads");
+        let claim = definition
+            .ceil_theory()
+            .values()
+            .flat_map(|groups| groups.values())
+            .flatten()
+            .find(|rule| rule.attributes.unique_id == "tdiv-claim")
+            .expect("the claim is loaded")
+            .clone();
+        assert!(matches!(
+            crate::definedness::ceil_claim_gate(&definition, &claim),
+            crate::definedness::CeilClaimGate::DecidedBy(_)
+        ));
+        let apply = |subject: &str| {
+            apply_ceil_theory(
+                &definition,
+                &Predicate::Ceil(term(&definition, subject)),
+                &[],
+                SimplificationOptions::default(),
+                &ActiveConditions::new(),
+                &NoSolver,
+                &mut IndeterminateAttempts::default(),
+            )
+            .expect("the ceil theory is read without a stop")
+            .expect("the claim or the row states the \\ceil")
+        };
+        // Whether the claim's own condition (an `=/=Int` atom) is in the result: the row's
+        // condition is `\not(Y = 0)` and holds none.
+        let from_claim = |result: &Predicate| {
+            let mut found = false;
+            let mut pending = vec![result];
+            while let Some(predicate) = pending.pop() {
+                match predicate {
+                    Predicate::And(parts) => pending.extend(parts.iter()),
+                    other => other.visit_terms(&mut |term: &Term| {
+                        found |= matches!(term.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == "neInt");
+                    }),
+                }
+            }
+            found
+        };
+        let constructor = "divInt{}(fa{}(X:SortInt{}), Y:SortInt{})";
+        {
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            let result = apply(constructor);
+            assert!(!from_claim(&result), "the row decides: {result:?}");
+            assert!(run.readings().is_empty(), "{:?}", run.readings());
+            assert_eq!(run.opened(), None);
+            let result = apply(r#"divInt{}(\dv{SortInt{}}("5"), Y:SortInt{})"#);
+            assert!(
+                from_claim(&result),
+                "a domain value is one element: {result:?}"
+            );
+            assert!(run.readings().is_empty(), "{:?}", run.readings());
+            let result = apply("divInt{}(@X:SortInt{}, Y:SortInt{})");
+            assert!(
+                !from_claim(&result),
+                "a set variable is not admitted: {result:?}"
+            );
+            assert_eq!(run.opened(), None);
+        }
+        {
+            let run =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let result = apply(constructor);
+            assert!(from_claim(&result), "the claim applies: {result:?}");
+            assert!(
+                run.readings()
+                    .contains(&crate::open_point::FUNCTIONAL_AXIOM),
+                "{:?}",
+                run.readings()
+            );
+        }
     }
 
     /// `wrap` is a constructor, `partial` and `opaque` are partial functions without equations,
@@ -17033,6 +17461,132 @@ mod short_circuit_reading_tests {
 
     fn boolean(value: bool) -> String {
         format!(r#"\dv{{SortBool{{}}}}("{value}")"#)
+    }
+
+    /// `f` is a total function without equations over the library's Map sort, whose keys are
+    /// literals of `SortId`, a sort with domain values and no hook (hookless literals).
+    fn ground_map_definition() -> BackendDefinition {
+        let source = r#"[]
+            module MAIN
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                sort SortId{} [hasDomainValues{}()]
+                hooked-sort SortMap{}
+                    [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()),
+                     concat{}(mapConcat{}())]
+                hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+                hooked-symbol mapItem{}(SortId{}, SortBool{}) : SortMap{}
+                    [function{}(), total{}(), hook{}("MAP.element")]
+                hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
+                    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+                symbol f{}(SortMap{}) : SortBool{} [function{}(), total{}()]
+                hooked-symbol andThenBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.andThen")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+            endmodule []"#;
+        let syntax = parse_definition(source).expect("the definition parses");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("the definition internalizes")
+    }
+
+    /// A decided `andThenBool` discards `f(M)`, `f` total: the operand is defined where `M` is.
+    /// `M`, a ground map of two hookless keys, is not apart by shape alone (`ceil_free`), and its
+    /// definedness is decided by the map row: keys pairwise distinct, which for two hookless
+    /// literals rests on sentence (a) of kk:t440-hookless-token-dv. So a default-mode run
+    /// records that reading and the enclosing `false andBool _` notes no short-circuit reading;
+    /// a strict run stops at the point, leaving the atom open, which the enclosing `andBool`
+    /// lists. Contrast, differing only in a key: with a variable key the map keeps its atom, and
+    /// the `andBool` lists its reading in a default run too, with no open point read.
+    #[test]
+    fn a_discarded_ground_map_is_decided_by_its_row() {
+        use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+        let definition = ground_map_definition();
+        let id = |text: &str| format!(r#"\dv{{SortId{{}}}}("{text}")"#);
+        let source = |first_key: &str| {
+            format!(
+                "andBool{{}}({no}, andThenBool{{}}({no}, f{{}}(mapConcat{{}}(mapItem{{}}({first_key}, {yes}), mapItem{{}}({b}, {yes})))))",
+                no = boolean(false),
+                yes = boolean(true),
+                b = id("b"),
+            )
+        };
+        // The short-circuit readings of one run whose one phase simplifies `source`: a reading
+        // of an open point is a fact of a phase, as in an execution. A strict stop is the
+        // simplification's result, not a failure of the test.
+        let phase = |source: &str| {
+            let input = term(&definition, source);
+            let (_, facts) = crate::path_facts::run(|| {
+                crate::path_facts::collect(|| {
+                    let _ = simplify_with_solver(
+                        &definition,
+                        &input,
+                        &[],
+                        SimplificationOptions::default(),
+                        &NoSolver,
+                    )
+                    .map_err(stop::Stop::into_cause);
+                })
+            });
+            RunRecord::of(&facts).short_circuit_readings
+        };
+        let brief = |readings: Vec<crate::path_facts::ShortCircuitReading>| {
+            readings
+                .into_iter()
+                .map(|reading| {
+                    (
+                        reading.operator.as_deref().map(str::to_owned),
+                        reading.outcome,
+                        reading.head.as_deref().map(str::to_owned),
+                    )
+                })
+                .collect::<Vec<Reading>>()
+        };
+        let undecided = [(Some("BOOL.and".to_owned()), ReadingOutcome::Undecided, None)];
+        let ground = source(&id("a"));
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(brief(phase(&ground)), []);
+            assert!(
+                scope
+                    .readings()
+                    .iter()
+                    .any(|reading| reading.parameter == "hookless-token-literal"),
+                "{:?}",
+                scope.readings()
+            );
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(brief(phase(&ground)), undecided);
+            assert_eq!(
+                scope.opened(),
+                Some(OpenPoint::HOOKLESS_TOKEN_LITERAL.into())
+            );
+        }
+        let symbolic = source("K:SortId{}");
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let record = phase(&symbolic);
+        assert_eq!(brief(record.clone()), undecided);
+        assert!(scope.readings().is_empty(), "{:?}", scope.readings());
+        // The record names the open atom, the map with the variable key, and the right operand
+        // as written, the `andThenBool` application its simplification made `false` of.
+        let input = term(&definition, &symbolic);
+        let TermKind::Application { arguments, .. } = input.kind() else {
+            unreachable!("the input is an `andBool` application")
+        };
+        let written = arguments[1].clone();
+        let TermKind::Application { arguments, .. } = written.kind() else {
+            unreachable!("the right operand is an `andThenBool` application")
+        };
+        let TermKind::Application { arguments, .. } = arguments[1].kind() else {
+            unreachable!("the discarded operand is an `f` application")
+        };
+        let map = arguments[0].clone();
+        let [reading] = record.as_slice() else {
+            panic!("one reading: {record:?}")
+        };
+        assert_eq!(reading.open_atom.as_ref(), Some(&map), "{reading:?}");
+        assert_eq!(reading.written.as_ref(), Some(&written), "{reading:?}");
+        drop(scope);
     }
 
     /// Site A: the discarded operand of a decided `andThenBool` folds to `\bottom` by builtin

@@ -236,6 +236,7 @@ impl Shapes {
                 key_sort: element_sort(),
                 value_sort: element_sort(),
                 map_sort: map[0].into(),
+                map_kind: crate::term::CollectionSortKind::Library,
             }),
         }
     }

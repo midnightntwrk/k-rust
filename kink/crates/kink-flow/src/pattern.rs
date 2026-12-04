@@ -4069,6 +4069,7 @@ mod tests {
             error: SearchFailureOutput::OpenPoint {
                 parameter: Some("start-counter".into()),
                 parameters: None,
+                points_kind: None,
                 rule: None,
                 term: None,
                 at: None,
@@ -4640,6 +4641,7 @@ mod tests {
         let open = || SearchFailureOutput::OpenPoint {
             parameter: Some("mint-literal-out-of-range".into()),
             parameters: None,
+            points_kind: None,
             rule: None,
             term: None,
             at: None,
@@ -4669,6 +4671,7 @@ mod tests {
         let open = || SearchFailureOutput::OpenPoint {
             parameter: Some("constructor-term-value-count".into()),
             parameters: None,
+            points_kind: None,
             rule: Some("rule-id".into()),
             term: None,
             at: Some(k_rust::backend::OpenPointAtOutput::End),
@@ -4777,6 +4780,8 @@ mod tests {
             outcome: ReadingOutcomeOutput::Undefined,
             head: Some("Lbl'Unds-GT-'Int'Unds'".into()),
             operand: kore("VarX:SortBool{}"),
+            written: None,
+            open_atom: None,
             rewrite_rule_id: rule.map(str::to_owned),
             rewrite_rule_label: rule.map(|rule| format!("M.{rule}")),
             rewrite_rule_origin: None,

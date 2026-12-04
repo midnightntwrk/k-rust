@@ -77,6 +77,7 @@ use crate::{
         rewrite_step_sequential_with_options, rewrite_step_with_options, sibling_undefined_parts,
         simplify_leaf_pattern, solver_refutation, substitute_predicates, successor_undefinedness,
     },
+    rule::Predicate,
     simplify::{
         ContradictedTotal, DEFAULT_MAX_SIMPLIFICATION_ITERATIONS, SimplificationError,
         SimplificationOptions, simplify_predicates_with_solver, simplify_with_solver,
@@ -340,6 +341,14 @@ pub struct ProofResult {
     /// ([`ProofOptions::reading_mode`]) except for the named readings the proof runs under
     /// ([`prove_claim_under`]), which it lists whole in either mode.
     pub readings: Vec<crate::open_point::ParameterReading>,
+    /// The definedness of the claim's start that its constraints leave open: the `\ceil` atoms
+    /// the start's obligations simplify to and no decision settles (a8 Q69, part 1). The claim's
+    /// left-hand side denotes its defined instances only, so every step is restricted to them
+    /// and a `Proven` status holds where these hold: "proved where the start is defined", never
+    /// an unconditional proof. Where they may fail at every valuation the proof is vacuous; they
+    /// are listed so that this is visible. Empty where the constraints settle the start's
+    /// definedness ([`answer_start_definedness`]).
+    pub start_defined_where: Vec<Predicate>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -460,34 +469,31 @@ pub fn prove_claim_under(
     // proof takes each and records it; a strict one takes those its named readings name and
     // stops at the claim's left-hand side naming the parameter of the first one they do not,
     // without a step (`open_point::unread_start_reading`).
-    let open_start =
-        if let Some(point) =
-            crate::open_point::unread_load_verdict_reading(definition.load_readings())
-        {
-            Some(crate::simplify::SimplificationError::OpenPoint {
+    let open_start = if let Some(point) =
+        crate::open_point::unread_load_verdict_reading(definition.load_readings())
+    {
+        Some(crate::simplify::SimplificationError::OpenPoint {
+            points: point.into(),
+            term: claim.lhs.term.clone(),
+        })
+    } else if let Some(point) = crate::open_point::unread_start_reading(&claim.frontend_readings) {
+        Some(crate::simplify::SimplificationError::OpenPoint {
+            points: point.into(),
+            term: claim.lhs.term.clone(),
+        })
+    } else if crate::literal::answer(&claim.open_literals)
+        .is_some_and(|answer| answer != crate::open_point::Answer::Read)
+    {
+        Some(crate::literal::open_point_failure(&claim.lhs.term))
+    } else {
+        match claim.requires_reads.answer(true) {
+            None | Some((_, crate::open_point::Answer::Read)) => None,
+            Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
                 points: point.into(),
                 term: claim.lhs.term.clone(),
-            })
-        } else if let Some(point) =
-            crate::open_point::unread_start_reading(&claim.frontend_readings)
-        {
-            Some(crate::simplify::SimplificationError::OpenPoint {
-                points: point.into(),
-                term: claim.lhs.term.clone(),
-            })
-        } else if crate::literal::answer(&claim.open_literals)
-            .is_some_and(|answer| answer != crate::open_point::Answer::Read)
-        {
-            Some(crate::literal::open_point_failure(&claim.lhs.term))
-        } else {
-            match claim.requires_reads.answer(true) {
-                None | Some((_, crate::open_point::Answer::Read)) => None,
-                Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
-                    points: point.into(),
-                    term: claim.lhs.term.clone(),
-                }),
-            }
-        };
+            }),
+        }
+    };
     if let Some(failure) = open_start {
         return Ok(ProofResult {
             status: ProofStatus::Indeterminate,
@@ -509,6 +515,7 @@ pub fn prove_claim_under(
             // What the scope took before the claim's start: the named readings, whole, and in
             // default mode the load's, as every other result of the proof lists them.
             readings: readings.readings(),
+            start_defined_where: Vec::new(),
         });
     }
     // A claim whose meaning cannot be stated is no assumption either, trusted or not; one
@@ -550,6 +557,7 @@ pub fn prove_claim_under(
             settled: true,
             provided_hooks: read_provided_hooks(definition, &provided_hooks),
             readings: Vec::new(),
+            start_defined_where: Vec::new(),
         };
         answer_destination_reads(claim.ensures_reads, &mut result);
         result.readings = readings.readings();
@@ -577,9 +585,138 @@ pub fn prove_claim_under(
     )?;
     report_leaves(&mut result, &unexplored, options, &names);
     answer_destination_reads(claim.ensures_reads, &mut result);
+    answer_start_definedness(definition, claim, options, solver, &mut result);
     result.provided_hooks = read_provided_hooks(definition, &provided_hooks);
     result.readings = readings.readings();
     Ok(result)
+}
+
+/// The start's definedness the claim's constraints leave open, recorded on `result`
+/// ([`ProofResult::start_defined_where`]), and the refutations that rest on it answered (a8 Q69,
+/// part 1).
+///
+/// The claim's left-hand side denotes its defined instances only (`search_claim` states its
+/// `\ceil` among the start's constraints), so restricting every step to them loses nothing: a
+/// proof holds where the start is defined, and the condition is reported with it. A refutation (a
+/// stuck leaf: a configuration of the start that reaches no destination) exists only where the
+/// start is defined. Where that definedness is the opaque `\ceil` of a set whose value rests on
+/// the reading `hook-carries` of hook-at-declared-sort, withheld (`TermAttributes::value_claimed`),
+/// the start has instances under that reading and may have none under the other: the refutation
+/// rests on the point. It is asked there, where the answer needs it, as a step asks it
+/// (`definedness::ask_element_value_at_step`): a default-mode proof took the reading in the walk
+/// already and records it; otherwise each stuck leaf is left `open(hook-at-declared-sort)`, taking
+/// no reading, and the status is that of the leaves so left. A proven leaf needs no answer: it
+/// holds where the start is defined, which is the reported condition.
+///
+/// The obligations are simplified under the claim's constraints apart from the proof's scope
+/// ([`crate::open_point::read_apart`], in the proof's reading mode), so the report adds no stop
+/// and no reading to the proof's; a failed simplification reports nothing, as the start's own
+/// simplification met the same failure.
+fn answer_start_definedness(
+    definition: &BackendDefinition,
+    claim: &ReachabilityClaim,
+    options: ProofOptions,
+    solver: &dyn SmtSolver,
+    result: &mut ProofResult,
+) {
+    fn opaque(predicate: &Predicate, output: &mut Vec<Predicate>) {
+        match predicate {
+            Predicate::Ceil(_) | Predicate::Defined(_) => {
+                if !output.contains(predicate) {
+                    output.push(predicate.clone());
+                }
+            }
+            Predicate::And(conjuncts) => conjuncts
+                .iter()
+                .for_each(|conjunct| opaque(conjunct, output)),
+            // A decided atom, or one a decision reads (an equality, a disequality, a key's
+            // absence), is no opaque definedness; one under a connective is no conjunct.
+            Predicate::True
+            | Predicate::False
+            | Predicate::Term(_)
+            | Predicate::Equals(..)
+            | Predicate::Floor(_)
+            | Predicate::In(..)
+            | Predicate::Not(_)
+            | Predicate::Or(_)
+            | Predicate::Implies(..)
+            | Predicate::Iff(..)
+            | Predicate::Exists(..)
+            | Predicate::Forall(..)
+            | Predicate::Absent(_) => {}
+        }
+    }
+    // A proof that ended at a stop reports what it found; the report's own work is not begun.
+    if result.stopped.is_some() {
+        return;
+    }
+    let Ok(obligations) = ceil_term(definition, &claim.lhs.term) else {
+        return;
+    };
+    if obligations.is_empty() {
+        return;
+    }
+    let (simplified, _) = crate::open_point::read_apart(options.reading_mode, || {
+        simplify_predicates_with_solver(
+            definition,
+            &obligations,
+            &claim.lhs.constraints,
+            SimplificationOptions::keep_partial(options.max_simplification_iterations),
+            solver,
+        )
+    });
+    let simplified = match simplified {
+        Ok(Ok(simplified)) => simplified,
+        Ok(Err(_)) => return,
+        // A stop during the report's simplification leaves the decided status as it is and
+        // reports no condition. A cancelled request or a failed solver prelude is named by the
+        // result, as a stop during a decided leaf's refinement is ([`forgone_refinement_stop`]);
+        // a step's own stop is dismissed.
+        Err(stop) => {
+            stop.forgo_refinement();
+            result.stopped = forgone_refinement_stop();
+            return;
+        }
+    };
+    let mut open = Vec::new();
+    for predicate in &simplified {
+        opaque(predicate, &mut open);
+    }
+    let open = crate::definedness::without_implied_ceils(open, &[], &claim.lhs.constraints);
+    // `open` holds `\ceil` and definedness atoms only (`opaque`).
+    let withheld = open.iter().any(|predicate| {
+        matches!(predicate, Predicate::Ceil(term) | Predicate::Defined(term)
+            if term.attributes().rests_on_element_value_reading())
+    });
+    result.start_defined_where = open;
+    let refuted = |leaf: &ProofLeaf| matches!(leaf.outcome, ProofLeafOutcome::Stuck);
+    if !withheld || !result.leaves.iter().any(refuted) {
+        return;
+    }
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    let reading = crate::open_point::chosen_reading(point, false);
+    if reading != Some(crate::open_point::HOOK_CARRIES)
+        || crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read
+    {
+        return;
+    }
+    for leaf in result.leaves.iter_mut().filter(|leaf| refuted(leaf)) {
+        leaf.outcome = ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
+            crate::simplify::SimplificationError::OpenPoint {
+                points: point.into(),
+                term: leaf.pattern.term.clone(),
+            },
+        ));
+        leaf.certified = false;
+    }
+    if let Some(status) = result
+        .leaves
+        .iter()
+        .filter_map(leaf_status)
+        .min_by_key(|status| precedence(*status))
+    {
+        result.status = status;
+    }
 }
 
 /// The leaves of `result` whose outcome rests on the claim's destination where its `ensures`
@@ -994,9 +1131,7 @@ fn search_claim(
             // the readings where it is empty.
             Refutation::Undecided(UndecidedCause::Point(point)) => {
                 record_leaf!(state.leaf(ProofLeafOutcome::Indeterminate(
-                    ProofIndeterminateReason::EmptinessOpenPoint {
-                        points: point,
-                    },
+                    ProofIndeterminateReason::EmptinessOpenPoint { points: point },
                 )));
                 continue;
             }
@@ -2593,8 +2728,8 @@ fn apply_claim(
         // keeps the verdict; otherwise the verdict is withheld at the point, which a strict
         // proof reports as `open(overload-uncovered-arguments)`. An applied claim rests on its
         // bindings' sufficiency alone and asks nothing.
-        (ClaimApplication::NotApplicable, None, Some(meet_closed))
-            if !crate::open_point::separates_overload_family(meet_closed) =>
+        (ClaimApplication::NotApplicable, None, Some(steps))
+            if !crate::open_point::separates_overload_family(steps) =>
         {
             ClaimApplication::Indeterminate(ClaimIndeterminateReason::Simplification(
                 crate::simplify::SimplificationError::OpenPoint {
@@ -2620,7 +2755,7 @@ fn apply_claim_noting_instance(
     solver: &dyn SmtSolver,
     fresh_counter: &mut FreshCounter,
     instance: &mut Option<crate::term::Name>,
-    overloaded: &mut Option<bool>,
+    overloaded: &mut Option<crate::open_point::OverloadSteps>,
 ) -> Stoppable<ClaimApplication> {
     use crate::matching::OverloadedDecomposition;
     let claim = freshen_claim(claim, subject, fresh_counter);
@@ -3294,6 +3429,7 @@ fn finish(leaves: Vec<ProofLeaf>, explored_states: u64, unexplored_states: u64) 
         settled: true,
         provided_hooks: crate::provided_hooks::ProvidedHooks::new(),
         readings: Vec::new(),
+        start_defined_where: Vec::new(),
     }
 }
 

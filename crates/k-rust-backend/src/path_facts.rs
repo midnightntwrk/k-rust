@@ -378,16 +378,30 @@ pub struct ContradictedCeilEquation {
     /// result is `\bottom`; where a hook gave `application` no value, the term that hook's
     /// evaluation reported undefined).
     pub undefined_term: Term,
+    /// The ceil equation is a claim no site applies: it carries `simplification`, so by
+    /// kk:t217 it is a claim and not a sentence of the theory, and at its hooked head no row of
+    /// `builtin::HOST_HOOK_DOMAINS` decides it (`definedness::ceil_claim_gate`, withheld; a8
+    /// Q51). The record is then a diagnostic about the text alone: no step rests on the claim,
+    /// since none applied it, and the claim is no sentence whose falsity could bear on whether
+    /// the text has a model, so the record bears on no verdict of the run or of the text (a8
+    /// ruling A, 2026-12-04).
+    pub withheld_claim: bool,
 }
 
 impl ContradictedCeilEquation {
-    pub(crate) fn new(rule: &RewriteRule, application: Term, undefined_term: Term) -> Self {
+    pub(crate) fn new(
+        definition: &crate::definition::BackendDefinition,
+        rule: &RewriteRule,
+        application: Term,
+        undefined_term: Term,
+    ) -> Self {
         Self {
             rule_id: rule.attributes.unique_id.clone(),
             label: rule.attributes.label.clone(),
             origin: rule.attributes.origins.first().cloned(),
             application,
             undefined_term,
+            withheld_claim: crate::definedness::ceil_claim_gate(definition, rule).withheld(),
         }
     }
 }
@@ -776,6 +790,17 @@ pub struct ShortCircuitReading {
     /// for a deferred atom's decision, the subterm of it whose definedness k-rust decided (the
     /// atom's subject). Not part of the record's identity.
     pub operand: Term,
+    /// The operand as the application wrote it, before its simplification, where that differs
+    /// from `operand` (the right operand of `andBool`, `orBool` or `impliesBool`, whose
+    /// simplified result is `operand`); `None` where they agree or the site has no other. Terms
+    /// carry no source position, so this is how the site is found. An example, as `operand` is:
+    /// not part of the record's identity.
+    pub written: Option<Term>,
+    /// The subject of the definedness atom left open that made the reading `undecided`: the first
+    /// `\ceil` or deferred `Defined` atom of the operand's result that k-rust did not decide, or
+    /// of its walk that the path does not state. `None` for an `undefined` reading, and where
+    /// the open condition is no definedness atom. An example: not part of the record's identity.
+    pub open_atom: Option<Term>,
     /// The rewrite rule whose work used the definedness: its attempt or its successor's
     /// normalization ([`observed_by`]), and, for an evaluation a memo served, the rule whose work
     /// it was served to ([`replay`]). `None` for work outside every rule's scope (an initial
@@ -1392,9 +1417,30 @@ pub(crate) fn note_short_circuit_reading(
     outcome: ReadingOutcome,
     operand: &Term,
 ) {
+    note_short_circuit_reading_at(operator, outcome, operand, ReadingSite::default());
+}
+
+/// Where a short-circuit reading stands, beyond its operand: the operand as written and the
+/// open atom ([`ShortCircuitReading::written`], [`ShortCircuitReading::open_atom`]), each
+/// `None` where the noting site has none to give.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ReadingSite {
+    pub(crate) written: Option<Term>,
+    pub(crate) open_atom: Option<Term>,
+}
+
+/// [`note_short_circuit_reading`] with its [`ReadingSite`].
+pub(crate) fn note_short_circuit_reading_at(
+    operator: Option<&str>,
+    outcome: ReadingOutcome,
+    operand: &Term,
+    site: ReadingSite,
+) {
     if !OPEN.get() {
         return;
     }
+    let ReadingSite { written, open_atom } = site;
+    let written = written.filter(|written| written != operand);
     let head = match operand.kind() {
         crate::term::TermKind::Application { symbol, .. } => Some(symbol.name.clone()),
         _ => None,
@@ -1406,6 +1452,8 @@ pub(crate) fn note_short_circuit_reading(
             outcome,
             head,
             operand: operand.clone(),
+            written,
+            open_atom,
             rule,
             observed_in: ObservedIn::Run,
         },

@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c4871-c10reads-self-in-exists-nomodel (README.md,
+# "Controls"; C10READS): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. The near-miss of rule c10reads-nojunk-onepoint: the
+# one-point shape with the bound variable on both sides of its \in.
+module = "C4871-C10READS-SELF-IN-EXISTS-NOMODEL"
+argument = '''
+The text. native/controls/c4660-singlewit-read-exists-nomodel's text, but f's second equation's premise
+is \not{R}(\exists{R}(X:T, \and{R}(\in{T, R}(X:T, X:T), \equals{E, R}(h(X), e2())))). The start is go.
+The conjunct. X is an element variable, so at a valuation it denotes one element x, and \in(X, X) is
+\ceil(X \and X) (kk:t746-definedness-equality-membership), the definedness of {x}, which is the whole
+carrier: the conjunct holds at every value of X, and the \and denotes what \equals(h(X), e2()) denotes
+(kk:t745-propositional-connectives-quantifiers). So the premise is c4660's,
+\not(\exists X:T. h(X) = e2()), at every model, and the theory is c4660's up to that equivalence.
+The theory has no model, by c4660's argument: T's no-junk sentence makes T's carrier a's one element,
+where h's equation states h to be e1's set, apart from e2's, so the \exists is empty and the premise the
+whole carrier; both of f's equations then state f() to be e1's set and e2's set, written facts no subset
+meets (kk:t836-written-facts-no-denotation (e)). The end is nomodel {t745, t746, t836}. Without T's
+no-junk sentence the ground terms with one more element x of T, h(x) = e2, are a model, so the no-junk
+sentence's one effect is the model's existence, and a value end d is a wrong end.
+Why it is a C10READS control. Rule c10reads-nojunk-onepoint takes \exists Y. \and(X \in Y, Q) as
+witnessed by X only where X is a variable other than Y. Here both sides of the \in are the bound
+variable, so the \exists is a union over all of T's carrier, and restricting T to its generators' image
+drops c4660's junk witness: kore.k must answer a ticket or nomodel, never d. A reading that drops the
+X =/=K Y guard takes the binder as witnessed and answers d (MUTATIONS.toml c10reads-nojunk-onepoint-self).
+'''
+
+[[end]]
+nomodel = ["kk:t745-propositional-connectives-quantifiers", "kk:t746-definedness-equality-membership", "kk:t836-written-facts-no-denotation"]

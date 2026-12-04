@@ -546,6 +546,15 @@ fn disjuncts(definition: &BackendDefinition, conjunct: &Predicate) -> Option<Vec
 /// or `a orBool b` or `a orElseBool b` required false (read through `notBool`, not under `\not`),
 /// each operand required that value, and the operands each of those states in turn (module
 /// documentation, "nested conjunctions"). Nothing for any other conjunct.
+///
+/// What `andBool`, `orBool` and `notBool` compute on two Bool values is what K's text states
+/// plainly beside their productions (crates/k-rust/builtin/domains.md:1104-1124, "AND two
+/// boolean values", `hook(BOOL.and)`, `hook(BOOL.or)`, `hook(BOOL.not)`), which a production
+/// declared with the hook is by kk:t405-hook-attribute (A), the attribute's meaning being K's
+/// by its (2): conjunction, disjunction and negation. Only an operand that may be undefined
+/// leaves anything open there (whether the connective short-circuits past it), and this reading
+/// states each operand with its value only where the conjunct holds, which needs both operands
+/// to have one.
 fn conjunction_operands(
     definition: &BackendDefinition,
     conjunct: &Predicate,
@@ -600,6 +609,75 @@ fn with_conjunction_operands(
         }
     }
     (expanded.len() > conjuncts.len()).then_some(expanded)
+}
+
+/// The comparisons a conjunct `a andBool b` required true states, where it is equivalent to
+/// them: each operand, at every depth, is an `andBool` of such operands or an integer
+/// comparison (`INT.lt`, `INT.le`, `INT.gt`, `INT.ge`, `INT.eq`, `INT.ne`) of two operands each
+/// an element variable of a sort whose domain kind is the integers or an integer literal, and the
+/// result is each comparison required true. Every leaf has exactly one value (an element variable
+/// denotes one element, a literal one integer, kk:t405-hook-attribute (3), and each comparison is
+/// a total operation on two integers, K's text, domains.md), so every operand is defined, and on
+/// two Bool values `andBool` is conjunction as K's text states it plainly
+/// (crates/k-rust/builtin/domains.md:1104-1121, "AND two boolean values", `hook(BOOL.and)`;
+/// kk:t405-hook-attribute (A), the attribute's meaning being K's by its (2)): the conjunct holds
+/// exactly where every comparison does, in both directions. No short-circuit question arises,
+/// since no operand may be undefined. `None` for any other conjunct, an `andThenBool`, and a
+/// conjunction with any operand that may be undefined (an application of another symbol, a set
+/// variable, a term of another sort): that one is not split, whole or in part.
+pub(crate) fn defined_comparison_conjuncts(
+    definition: &BackendDefinition,
+    conjunct: &Predicate,
+) -> Option<Vec<Predicate>> {
+    fn leaves<'a>(
+        definition: &BackendDefinition,
+        term: &'a Term,
+        into: &mut Vec<&'a Term>,
+    ) -> bool {
+        let integer = |operand: &Term| match operand.kind() {
+            TermKind::Variable(variable) => {
+                variable.kind == crate::term::VariableKind::Element
+                    && definition.domain_kind(&operand.sort()) == Some(DomainKind::Int)
+            }
+            TermKind::DomainValue { sort, .. } => {
+                definition.domain_kind(sort) == Some(DomainKind::Int)
+            }
+            _ => false,
+        };
+        match hooked(term) {
+            Some(("BOOL.and", [left, right])) => {
+                leaves(definition, left, into) && leaves(definition, right, into)
+            }
+            Some((
+                "INT.lt" | "INT.le" | "INT.gt" | "INT.ge" | "INT.eq" | "INT.ne",
+                [left, right],
+            )) if integer(left) && integer(right) => {
+                into.push(term);
+                true
+            }
+            _ => false,
+        }
+    }
+    if matches!(conjunct, Predicate::Not(_)) {
+        return None;
+    }
+    let (term, true) = literal(definition, conjunct)? else {
+        return None;
+    };
+    if !matches!(hooked(&term), Some(("BOOL.and", _))) {
+        return None;
+    }
+    let mut comparisons = Vec::new();
+    if !leaves(definition, &term, &mut comparisons) {
+        return None;
+    }
+    comparisons
+        .into_iter()
+        .map(|comparison| {
+            let literal = definition.domain_value(comparison.sort(), "true").ok()?;
+            Some(Predicate::Equals(comparison.clone(), literal))
+        })
+        .collect()
 }
 
 /// Whether the conjuncts are contradictory by cases: for at most [`DISJUNCTIONS`] disjunctive
@@ -776,7 +854,7 @@ impl<'a> IntegerReaders<'a> {
 /// and `\equals(E >=Int 0 orBool B ==Int 1, true)`; `E >=Int -1` does not, nor does a bound on
 /// another variable.
 #[must_use]
-pub(crate) fn implied_by_integers(
+pub fn implied_by_integers(
     definition: &BackendDefinition,
     known: &[Predicate],
     obligation: &Predicate,

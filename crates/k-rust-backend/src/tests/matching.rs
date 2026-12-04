@@ -39,6 +39,7 @@ fn map_definition() -> Arc<MapDefinition> {
         key_sort: Sort::simple("MapKey"),
         value_sort: Sort::simple("MapValue"),
         map_sort: "MapSort".into(),
+        map_kind: crate::term::CollectionSortKind::Library,
     })
 }
 
@@ -4085,4 +4086,103 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
             }
         }
     }
+}
+
+/// Diagnosis of a kompiled text's anywhere pair (lane MATRIXHALT): loads the definition at
+/// `DIAG_DEFINITION` (main module `DIAG_MODULE`), reports the anywhere attributes of the symbols
+/// named in `DIAG_SYMBOLS` (comma-separated) and the definition's anywhere steps, and, given
+/// `DIAG_PATTERN` and `DIAG_SUBJECT` (KORE patterns), the root forms and the match.
+#[test]
+#[ignore = "diagnosis over a kompiled text named by DIAG_DEFINITION"]
+fn diagnose_anywhere_pair_of_a_kompiled_text() {
+    let Ok(path) = std::env::var("DIAG_DEFINITION") else {
+        return;
+    };
+    let module = std::env::var("DIAG_MODULE").expect("DIAG_MODULE");
+    let text = std::fs::read_to_string(path).expect("the definition reads");
+    let syntax = parse_definition(&text).expect("the definition parses");
+    let definition = BackendDefinition::internalize(&syntax, &module).expect("it loads");
+    for name in std::env::var("DIAG_SYMBOLS").unwrap_or_default().split(',') {
+        let Some(symbol) = definition.symbols().get(name) else {
+            eprintln!("no symbol {name}");
+            continue;
+        };
+        let attributes = &symbol.attributes;
+        eprintln!(
+            "{name}: roots {:?}, production {}, role {:?}, overload {:?}, apart {:?}",
+            attributes.anywhere_roots,
+            attributes.anywhere_production(),
+            attributes.head_role(),
+            attributes.overload_family,
+            attributes.class_apart_from_injections,
+        );
+    }
+    eprintln!("steps: {:#?}", definition.anywhere_steps());
+    if let (Ok(rule_id), Ok(state)) = (std::env::var("DIAG_RULE"), std::env::var("DIAG_STATE_FILE"))
+    {
+        let state = std::fs::read_to_string(state).expect("the state reads");
+        let state = definition
+            .admit_unverified(&parse_pattern(&state).expect("it parses"), &[])
+            .internalize_term()
+            .expect("it internalizes");
+        let rule = definition
+            .rewrite_theory()
+            .values()
+            .flat_map(|groups| groups.values().flatten())
+            .find(|rule| rule.rule.attributes.unique_id == rule_id)
+            .expect("the rule is in the theory");
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        let (result, head, overloaded, related) = match_rule_reporting_instance(
+            &definition,
+            &rule.rule.lhs,
+            &state,
+            &rule.rule.computed_attributes.unread_variables,
+        );
+        eprintln!("rule match: {result:?}\nhead {head:?} overloaded {overloaded:?}");
+        eprintln!("related: {related:#?}");
+    }
+    let (Ok(pattern), Ok(subject)) = (std::env::var("DIAG_PATTERN"), std::env::var("DIAG_SUBJECT"))
+    else {
+        return;
+    };
+    let term = |source: &str| {
+        definition
+            .admit_unverified(&parse_pattern(source).expect("it parses"), &[])
+            .internalize_term()
+            .expect("it internalizes")
+    };
+    let (pattern, subject) = (term(&pattern), term(&subject));
+    if let TermKind::Application { arguments, .. } = subject.kind() {
+        for argument in arguments.iter() {
+            eprintln!(
+                "argument roots: {:?}",
+                crate::term::head::ArgumentRoots::of_term(argument)
+            );
+        }
+    }
+    eprintln!(
+        "forms apart: {:?}",
+        crate::term::head::anywhere_forms_apart(
+            &pattern,
+            &subject,
+            definition.anywhere_steps(),
+            definition.sort_graph(),
+        )
+    );
+    eprintln!(
+        "related forms: {:?}",
+        crate::term::head::anywhere_related_forms(
+            &pattern,
+            &subject,
+            definition.anywhere_steps(),
+            definition.sort_graph(),
+            None,
+        )
+    );
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    eprintln!(
+        "match: {:?}",
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject)
+    );
 }

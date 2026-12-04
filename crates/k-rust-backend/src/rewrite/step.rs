@@ -1212,6 +1212,21 @@ fn clashes_at_every_instance(
 /// reading scope). Where deciding the entry's emptiness stopped at a point
 /// (`BlockingEntry::opened`, set only outside default mode) the step stops there first: whether
 /// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
+///
+/// Where the entry's failing condition (`TrivialApplication::obligation`, its right-hand side's
+/// definedness) is the opaque `\ceil` of a set whose value rests on the reading `hook-carries`
+/// of hook-at-declared-sort, left so where the work withheld that reading, and the step's
+/// subject and constraints do not already imply it, the right-hand side is defined under
+/// `hook-carries` (the rule applies) and may have no value under the other reading, where
+/// `rule-blocks-with-undefined-result` then decides the step: outside default mode the point is
+/// asked as a rule attempt asks it ([`crate::definedness::ask_element_value_at_step`]), and a
+/// stop there names both points (a8 Q61, 2026-12-04), hook-at-declared-sort first: the other
+/// bears only under its reading other than `hook-carries` (`open_point::BEARS_UNDER`). The stop
+/// is joint, and so conditional (`OpenPointsKind::Conditional`): the answer needs
+/// hook-at-declared-sort, and rule-blocks-with-undefined-result only where hook-at-declared-sort
+/// is not `hook-carries`; a reading of rule-blocks-with-undefined-result alone does not answer
+/// it, so it is not alternatives. A default-mode step took `hook-carries` in the walk already and asks nothing
+/// more here.
 fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
     let rule_id = blocked.entry.rule_id.clone();
     if let Some(points) = blocked.opened {
@@ -1222,6 +1237,15 @@ fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
         });
     }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+    if let Some(element) = withheld_right_side(blocked.entry) {
+        let points = crate::open_point::OpenPoints::joint(element.iter().chain([point]))
+            .expect("a stop names a point");
+        return Some(IndeterminateReason::OpenPoint {
+            rule_id,
+            points,
+            at: super::OpenPointAt::Step,
+        });
+    }
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
@@ -1230,6 +1254,52 @@ fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
         points: point.into(),
         at: super::OpenPointAt::Step,
     })
+}
+
+/// Where `entry`'s failing condition (`TrivialApplication::obligation`, the carried definedness
+/// of its rule's right-hand side) is the opaque `\ceil` of a set whose value rests on the reading
+/// `hook-carries` of hook-at-declared-sort, which the work withheld, and the entry's subject and
+/// constraints do not imply it: the point that the step, outside default mode, stops at there
+/// (asked as a rule attempt asks it, [`crate::definedness::ask_element_value_at_step`]). `None`
+/// in default mode, which took `hook-carries` in the walk already, and where the condition is
+/// another or implied.
+fn withheld_right_side(entry: &TrivialApplication) -> Option<crate::open_point::OpenPoints> {
+    if crate::open_point::current() == Some(crate::open_point::ReadingMode::Default) {
+        return None;
+    }
+    let mark = crate::open_point::stops();
+    crate::definedness::ask_element_value_at_step(
+        std::slice::from_ref(&entry.obligation),
+        &entry.before.term,
+        &entry.before.constraints,
+    );
+    crate::open_point::stopped_since(&mark)
+}
+
+/// How a productive step answers the readings its successors' existence rests on, past
+/// `rule-blocks-with-undefined-result` ([`blocking_answer`]): the open point naming the rule of
+/// the first entry of `trivial` whose right-hand side's definedness is the withheld `\ceil` of a
+/// set whose value rests on `hook-carries` ([`withheld_right_side`]), `None` where there is none.
+///
+/// Such a rule applies and gives its successor under `hook-carries`, under which the set has its
+/// value; under the other reading of hook-at-declared-sort the set may have none
+/// (kk:t207-hook-result-sort), and the rule then gives no successor there. The step's successor
+/// set differs between the readings even where another rule of the priority takes the entry's
+/// instances (its `undefined` part empty, so no later rule waits on it and
+/// `rule-blocks-with-undefined-result` does not bear): the step depends on the point alone, and
+/// a strict step stops there rather than carrying the opaque condition on the successor
+/// silently (a8, 2026-12-04, on Q50). A default-mode step took `hook-carries` and asks nothing.
+fn withheld_successor_answer(trivial: &[TrivialApplication]) -> Option<IndeterminateReason> {
+    trivial
+        .iter()
+        .filter(|entry| entry.right_side_may_be_undefined)
+        .find_map(|entry| {
+            withheld_right_side(entry).map(|points| IndeterminateReason::OpenPoint {
+                rule_id: entry.rule_id.clone(),
+                points,
+                at: super::OpenPointAt::Step,
+            })
+        })
 }
 
 /// `result`, a step whose tests of `rule-blocks-with-undefined-result` left `blocking`, with
@@ -1965,6 +2035,12 @@ fn rewrite_step_all_ranked(
                     None => blocking.took = true,
                 }
             }
+            if let Some(reason) = withheld_successor_answer(&trivial) {
+                return Ok(RewriteResult::Indeterminate {
+                    pattern: pattern.clone(),
+                    reason,
+                });
+            }
             let mut groups = priority_groups;
             groups.retain(|priority, _| *priority > visited);
             fold_lower_priority_groups(
@@ -2244,7 +2320,7 @@ fn fold_lower_priority_groups(
                 // whether their instances are final, is `rule-blocks-with-undefined-result`;
                 // where the step takes no reading of it the remainder's successors are left
                 // open, as an undecided group leaves them.
-                if let Some(entry) = blocking_entry(
+                let answer = match blocking_entry(
                     definition,
                     &lower_trivial,
                     &below.values().map(Vec::as_slice).collect::<Vec<_>>(),
@@ -2252,22 +2328,26 @@ fn fold_lower_priority_groups(
                     solver,
                     blocking,
                 )? {
-                    match blocking_answer(&entry) {
-                        Some(reason) => {
-                            let current = remainder
-                                .as_mut()
-                                .expect("the current remainder is present");
-                            offer_all(
-                                by_priority(below),
-                                every,
-                                rule_probe(definition, &current.pattern),
-                            );
-                            extend_distinct(&mut current.diagnostics, &diagnostics);
-                            current.indeterminate = Some(UndecidedStep::Indeterminate(reason));
-                            return Ok(());
-                        }
-                        None => blocking.took = true,
+                    Some(entry) => {
+                        let answer = blocking_answer(&entry);
+                        blocking.took |= answer.is_none();
+                        answer
                     }
+                    None => None,
+                }
+                .or_else(|| withheld_successor_answer(&lower_trivial));
+                if let Some(reason) = answer {
+                    let current = remainder
+                        .as_mut()
+                        .expect("the current remainder is present");
+                    offer_all(
+                        by_priority(below),
+                        every,
+                        rule_probe(definition, &current.pattern),
+                    );
+                    extend_distinct(&mut current.diagnostics, &diagnostics);
+                    current.indeterminate = Some(UndecidedStep::Indeterminate(reason));
+                    return Ok(());
                 }
                 let previous = remainder.take().expect("the current remainder is present");
                 for application in &mut lower {
@@ -2640,7 +2720,8 @@ pub(super) fn rewrite_step_any(
 /// `ended` ([`blocking_entry`] over `ended_trivial`, the priority's undefined sub-cases, final once
 /// its last rule was tried): the open point where it takes no reading, after which the step
 /// stops; `None` where it does not depend on the parameter or took `applied-blocks`
-/// (`Blocking::took`).
+/// (`Blocking::took`). Past that parameter, the point a successor's existence rests on
+/// ([`withheld_successor_answer`]), at which the step stops too.
 fn sequential_blocking(
     definition: &BackendDefinition,
     priority_groups: &BTreeMap<u64, Vec<Arc<RewriteRule>>>,
@@ -2656,20 +2737,22 @@ fn sequential_blocking(
     if ended_trivial.is_empty() {
         return Ok(None);
     }
-    let Some(entry) = blocking_entry(
+    let answer = match blocking_entry(
         definition,
         ended_trivial,
         &groups_below(priority_groups, ended),
         max_iterations,
         solver,
         blocking,
-    )?
-    else {
-        return Ok(None);
+    )? {
+        Some(entry) => {
+            let answer = blocking_answer(&entry);
+            blocking.took |= answer.is_none();
+            answer
+        }
+        None => None,
     };
-    let answer = blocking_answer(&entry);
-    blocking.took |= answer.is_none();
-    Ok(answer)
+    Ok(answer.or_else(|| withheld_successor_answer(ended_trivial)))
 }
 
 #[allow(clippy::too_many_arguments)]

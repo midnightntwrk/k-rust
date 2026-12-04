@@ -688,10 +688,18 @@ fn missing_overlapping_restricted_unbound_and_partial_rows_do_not_become_summari
             .join("\n"),
             Rejected::Restricted,
         ),
+        // `^Int` has no row of the host hook-domain table (int-pow-negative is read where it is)
+        // and the text states no ceil equation for it: the row's domain is not established.
         (
             [
+                POW.to_owned(),
                 equation(&true_lhs, &one, None, ""),
-                equation(&false_lhs, &format!("ediv{{}}({one},{zero})"), None, ""),
+                equation(
+                    &false_lhs,
+                    &format!("pow{{}}({},{})", int(2), int(-1)),
+                    None,
+                    "",
+                ),
             ]
             .join("\n"),
             Rejected::Partial,
@@ -704,7 +712,37 @@ fn missing_overlapping_restricted_unbound_and_partial_rows_do_not_become_summari
             .unwrap();
         assert_eq!(result, Err(expected), "{rules}");
     }
+    // The contrast, differing in the hook only: `ediv`'s domain is stated by its row
+    // (kk:t31-int-division: no value at divisor 0), so the row's domain is established, the
+    // false leaf's being `False`, and the declared-total `bit` is admitted with a domain that is
+    // not total, as under a written ceil equation
+    // (`canonical_primitive_domains_discharge_safe_bodies_without_using_branch_guards`).
+    // (Moved by HOOKDOMAIN: this row was the `Partial` case before `ediv` had a row.)
+    let d = definition(
+        &[
+            equation(&true_lhs, &one, None, ""),
+            equation(&false_lhs, &format!("ediv{{}}({one},{zero})"), None, ""),
+        ]
+        .join("\n"),
+    );
+    let summary = Catalog::new(&d)
+        .admit(&term(&d, "bit{}(P:SortBool{})"))
+        .unwrap()
+        .unwrap();
+    assert!(summary.declared_total);
+    assert!(!summary.domain_total);
+    assert!(
+        summary
+            .domains
+            .values()
+            .any(|domain| domain.as_ref() == [Predicate::False]),
+        "{:?}",
+        summary.domains
+    );
 }
+
+/// `^Int`, a partial hook with no row of the host hook-domain table.
+const POW: &str = r#"hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow"), smt-hook{}("^")]"#;
 
 /// A table as `krs` emits one: integer literal rows, an `owise` row, and a row of a higher
 /// priority, which each lower row excludes where it applies.
@@ -788,35 +826,100 @@ fn a_total_table_is_opaque_outside_its_rows_and_a_partial_one_is_incomplete() {
 }
 
 /// A body's ceil obligations are facts about the body, so a binding among them keeps the
-/// obligations of its term: `ediv(X, Y)`'s ceil equation states `X = half(Y)`, and `half` is a
-/// partial hook with no ceil equation, so the summary would state `half`'s domain without
-/// evidence. Admission refuses it as it refuses a direct `\ceil(half(Y))`.
+/// obligations of its term: a ceil axiom of the text (no `simplification`, so a sentence of the
+/// theory, `definedness::ceil_claim_gate`) states `\ceil(ediv(X, Y))` as `X = half(Y, Y)`, and
+/// `half` (`^Int`) is a partial hook with no ceil equation and no row of the host hook-domain
+/// table, so the summary would state `half`'s domain without evidence. Admission refuses it as
+/// it refuses a direct `\ceil(half(Y, Y))`. The contrast differs in the hook only: a `half`
+/// hooked `INT.log2`, whose domain its row states (kk:t200-int-shift-log2: `Y >=Int 1`), is
+/// admitted, the binding and `Y >=Int 1` kept in a domain that is not total. (Moved by
+/// HOOKDOMAIN: the pin used `INT.log2`, which now has a row.)
+///
+/// The same sentence written as a `simplification` is a claim (kk:t217), not a sentence: no row
+/// decides it (INT.ediv's row, kk:t31, states `Y =/=Int 0`, not the binding), so it is withheld
+/// at every site (a8 Q51, EXECGATE) and the summary states the row's domain, with no `half`.
+/// (Moved by EXECGATE: the pin wrote the binding as such a claim, which then decided nothing.)
 #[test]
 fn a_binding_among_body_obligations_keeps_its_terms_partial_calls() {
-    let d = definition(
-        &[
-            r#"
-      symbol pair{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]
-      hooked-symbol half{}(SortInt{}) : SortInt{} [function{}(), hook{}("INT.log2")]
-      axiom{R} \implies{R}(\top{R}(),\equals{R,R}(
-        \ceil{SortInt{},R}(ediv{}(I:SortInt{},D:SortInt{})),
-        \and{R}(\equals{SortInt{},R}(I:SortInt{},half{}(D:SortInt{})),\top{R}()))) [simplification{}()]
+    let pair_as = |half_declaration: &str, half_call: &str, attributes: &str| {
+        definition(
+            &[
+                format!(
+                    r#"
+      symbol pair{{}}(SortInt{{}}, SortInt{{}}) : SortInt{{}} [function{{}}()]
+      {half_declaration}
+      axiom{{R}} \implies{{R}}(\top{{R}}(),\equals{{R,R}}(
+        \ceil{{SortInt{{}},R}}(ediv{{}}(I:SortInt{{}},D:SortInt{{}})),
+        \and{{R}}(\equals{{SortInt{{}},R}}(I:SortInt{{}},{half_call}),\top{{R}}()))) [{attributes}]
     "#
-            .to_owned(),
-            equation(
-                "pair{}(X:SortInt{},Y:SortInt{})",
-                "ediv{}(X:SortInt{},Y:SortInt{})",
-                None,
-                "",
-            ),
-        ]
-        .join("\n"),
-    );
+                ),
+                equation(
+                    "pair{}(X:SortInt{},Y:SortInt{})",
+                    "ediv{}(X:SortInt{},Y:SortInt{})",
+                    None,
+                    "",
+                ),
+            ]
+            .join("\n"),
+        )
+    };
+    let pair = |half_declaration: &str, half_call: &str| pair_as(half_declaration, half_call, "");
+    let pow = r#"hooked-symbol half{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow")]"#;
+    let pow_call = "half{}(D:SortInt{},D:SortInt{})";
+    let d = pair(pow, pow_call);
     assert_eq!(
         Catalog::new(&d)
             .admit(&term(&d, "pair{}(X:SortInt{},Y:SortInt{})"))
             .unwrap(),
         Err(Rejected::Partial)
+    );
+    let applies = |term: &Term, name: &str| matches!(term.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == name);
+    // The sentence as a claim no row decides: withheld, the row's domain stated, no `half`.
+    let d = pair_as(pow, pow_call, "simplification{}()");
+    let summary = Catalog::new(&d)
+        .admit(&term(&d, "pair{}(X:SortInt{},Y:SortInt{})"))
+        .unwrap()
+        .unwrap();
+    assert!(!summary.domain_total);
+    let [domain] = summary.domains.values().collect::<Vec<_>>()[..] else {
+        panic!("one leaf: {:?}", summary.domains);
+    };
+    assert!(!domain.is_empty(), "the row's condition");
+    fn holds(term: &Term, name: &str) -> bool {
+        matches!(term.kind(), TermKind::Application { symbol, .. } if symbol.name.as_ref() == name)
+            || crate::deferred::children(term)
+                .into_iter()
+                .any(|child| holds(child, name))
+    }
+    let mut mentions_half = false;
+    for predicate in domain.iter() {
+        predicate.visit_terms(&mut |term: &Term| {
+            mentions_half |= holds(term, "half");
+        });
+    }
+    assert!(!mentions_half, "{domain:?}");
+    let d = pair(
+        r#"hooked-symbol half{}(SortInt{}) : SortInt{} [function{}(), hook{}("INT.log2")]"#,
+        "half{}(D:SortInt{})",
+    );
+    let summary = Catalog::new(&d)
+        .admit(&term(&d, "pair{}(X:SortInt{},Y:SortInt{})"))
+        .unwrap()
+        .unwrap();
+    assert!(!summary.domain_total);
+    let [domain] = summary.domains.values().collect::<Vec<_>>()[..] else {
+        panic!("one leaf: {:?}", summary.domains);
+    };
+    // The binding and its term's domain, `Y >=Int 1` by the row.
+    assert!(
+        domain.iter().any(|predicate| matches!(predicate,
+            Predicate::Equals(a, b) if applies(a, "half") || applies(b, "half"))),
+        "{domain:?}"
+    );
+    assert!(
+        domain.iter().any(|predicate| matches!(predicate,
+            Predicate::Term(t) if applies(t, "ge"))),
+        "{domain:?}"
     );
 }
 

@@ -729,12 +729,23 @@ fn refuse_carried_uncomputed_applications(
 /// The solver's outcome is true as well, so it is kept beside the refusal, as the
 /// `UndecidedPredicate` diagnostic of the conditions, where it is one a
 /// [`ConditionIndeterminacy`] names ([`solver_outcome`]).
+///
+/// A condition that is the opaque `\ceil` of a set whose value rests on the reading
+/// `hook-carries` of hook-at-declared-sort, left so where that reading was withheld, makes the
+/// step depend on the point: it is asked there
+/// ([`crate::definedness::ask_element_value_at_step`]), so that a strict run stops at the step
+/// naming the point and the rule instead of ending undecided.
 #[cold]
 fn undecided_conditions(
     context: RuleContext<'_>,
     conditions: &[Predicate],
     undecided: IndeterminateReason,
 ) -> PhaseExit {
+    crate::definedness::ask_element_value_at_step(
+        conditions,
+        &context.pattern.term,
+        &context.pattern.constraints,
+    );
     match refuse_uncomputed_applications(context.definition, None, conditions) {
         Err(stop) => PhaseExit::Stop(stop),
         Ok(Err(error)) => {
@@ -804,7 +815,7 @@ struct RuleContext<'a> {
     /// reads, whether every family so decomposed is closed under meets
     /// (`matching::OverloadedDecomposition::read_family`); `None` where none did. The attempt
     /// asks the row once it is decided ([`by_overloaded`]).
-    overloaded: &'a Cell<Option<bool>>,
+    overloaded: &'a Cell<Option<crate::open_point::OverloadSteps>>,
 }
 
 impl RuleContext<'_> {
@@ -848,7 +859,7 @@ impl RuleContext<'_> {
     /// Record that this level's match decomposed through an overloaded production whose open
     /// variables the rule reads (`read`, the families' meet-closure; [`RuleContext::overloaded`]),
     /// merged as the decompositions are: closed under meets only where every family is.
-    fn note_overloaded(&self, read: Option<bool>) {
+    fn note_overloaded(&self, read: Option<crate::open_point::OverloadSteps>) {
         let mut taken = self.overloaded.get();
         crate::matching::OverloadedDecomposition::merge_read(&mut taken, read);
         self.overloaded.set(taken);
@@ -1133,9 +1144,14 @@ fn apply_rule_phases(
     let (path_knowledge, mut inherited_knowledge) = knowledge(context, &inherited_conditions);
     if let (MatchResult::Undecided(UndecidedReason::UnstatedFact(_)), Some(related)) =
         (&matching, &anywhere_related)
-        && requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
+        && let Some(readings) =
+            requires_excludes_related(context, fresh_counter, related, &inherited_knowledge)?
     {
-        return Err(PhaseExit::Attempt(excluded_by_requires(context)));
+        return Err(PhaseExit::Attempt(excluded_by_requires(
+            context,
+            readings,
+            &related.shared,
+        )));
     }
     let (substitution, match_conditions) = dispatch_match(
         context,
@@ -1374,48 +1390,113 @@ fn initial_match(
 /// by the other pairs' bindings and these, is simplified as [`requires_refuted_in_every_reading`]
 /// simplifies it (taking no reading); false at every form, no related instance satisfies it.
 /// Nothing is excluded where the `requires` is left undecided, true, or stops at some form.
+///
+/// The variable is bound under any constructor root its roots give, not only an injection's
+/// (k-rust-a8's ruling Q29 of 2026-12-04, (2)): Q1's argument does not depend on the root
+/// above the variable. So roots `inj{S, T}` of a free constructor `c` at no anywhere side's
+/// root bind `inj{S, T}(c(Y1, .., Yn))`, and so on down ([`related_binding`]).
+///
+/// The forms are first those no reading narrows; where the `requires` does not exclude them
+/// all, the forms the readings leave (`AnywhereRelated::narrowed`), whose exclusion rests on
+/// the readings their narrowing used. `Some(readings)` where the `requires` excludes them, the
+/// readings beside `congruence-apart` the exclusion rests on.
 fn requires_excludes_related(
     context: RuleContext<'_>,
     fresh_counter: &mut FreshCounter,
     related: &crate::matching::AnywhereRelated,
     known: &[Predicate],
-) -> Stoppable<bool> {
-    use crate::term::head::ArgumentRoots;
+) -> Stoppable<Option<crate::term::ValueReadings>> {
     let TermKind::Application { arguments, .. } = related.pattern.kind() else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut names_to_avoid = related.substitution.values().fold(
         StateNames::of(context.pattern),
         StateNames::with_variables_of,
     );
-    for roots in &related.forms {
-        let mut substitution = related.substitution.clone();
-        for (argument, roots) in arguments.iter().zip(roots) {
-            let (TermKind::Variable(variable), ArgumentRoots::Injection(source, _)) =
-                (argument.kind(), roots)
-            else {
-                continue;
-            };
-            let held_once = arguments
-                .iter()
-                .filter(|other| other.attributes().variables.contains(variable))
-                .count()
-                == 1;
-            if !held_once || substitution.contains_key(variable) {
-                continue;
+    let mut excludes = |forms: &[Vec<crate::term::head::ArgumentRoots>]| -> Stoppable<bool> {
+        for roots in forms {
+            let mut substitution = related.substitution.clone();
+            for (argument, roots) in arguments.iter().zip(roots) {
+                let TermKind::Variable(variable) = argument.kind() else {
+                    continue;
+                };
+                let held_once = arguments
+                    .iter()
+                    .filter(|other| other.attributes().variables.contains(variable))
+                    .count()
+                    == 1;
+                if !held_once || substitution.contains_key(variable) {
+                    continue;
+                }
+                let mut fresh = |sort: crate::term::Sort| {
+                    let seed = Variable::new(variable.name.clone(), sort);
+                    fresh_variable(&seed, &mut names_to_avoid, fresh_counter)
+                };
+                if let Some(binding) =
+                    related_binding(context.definition, roots, variable.sort, &mut fresh)
+                {
+                    substitution.insert(variable.clone(), binding);
+                }
             }
-            let seed = Variable::new(variable.name.clone(), *source);
-            let inner = fresh_variable(&seed, &mut names_to_avoid, fresh_counter);
-            substitution.insert(
-                variable.clone(),
-                Term::injection(*source, variable.sort, inner),
-            );
+            if !requires_refuted_in_every_reading(context, &substitution, known)? {
+                return Ok(false);
+            }
         }
-        if !requires_refuted_in_every_reading(context, &substitution, known)? {
-            return Ok(false);
-        }
+        Ok(true)
+    };
+    if excludes(&related.forms)? {
+        return Ok(Some(crate::term::ValueReadings::default()));
     }
-    Ok(true)
+    if let Some((forms, readings)) = &related.narrowed
+        && excludes(forms)?
+    {
+        return Ok(Some(*readings));
+    }
+    Ok(None)
+}
+
+/// The term of sort `sort` every term of `roots` is an instance of, built from the constructor
+/// roots `roots` names ([`requires_excludes_related`]): an injection's of its inner term, a free
+/// constructor's at no anywhere side's root (`ArgumentRoots::Own`, a symbol with no sort
+/// variable) of its arguments', a fresh variable of `fresh` for any other argument. `None`
+/// where the roots name no such root.
+fn related_binding(
+    definition: &crate::definition::BackendDefinition,
+    roots: &crate::term::head::ArgumentRoots,
+    sort: crate::term::Sort,
+    fresh: &mut dyn FnMut(crate::term::Sort) -> Term,
+) -> Option<Term> {
+    use crate::term::head::ArgumentRoots;
+    match roots {
+        ArgumentRoots::Injection(source, inner) => {
+            let inner = related_binding(definition, inner, *source, fresh)
+                .unwrap_or_else(|| fresh(*source));
+            Some(Term::injection(*source, sort, inner))
+        }
+        ArgumentRoots::Own(name, arguments) => {
+            let symbol = definition.symbols().get(name)?;
+            if !symbol.sort_variables.is_empty()
+                || symbol.result_sort != sort
+                || symbol.argument_sorts.len() != arguments.len()
+            {
+                return None;
+            }
+            let arguments = symbol
+                .argument_sorts
+                .iter()
+                .zip(arguments)
+                .map(|(sort, roots)| {
+                    related_binding(definition, roots, *sort, fresh).unwrap_or_else(|| fresh(*sort))
+                })
+                .collect();
+            Some(Term::application(
+                Arc::clone(symbol),
+                Vec::<crate::term::Sort>::new(),
+                arguments,
+            ))
+        }
+        ArgumentRoots::Any | ArgumentRoots::Class(..) | ArgumentRoots::Overloaded(..) => None,
+    }
 }
 
 /// The attempt whose `requires` excludes every related instance ([`requires_excludes_related`]):
@@ -1424,17 +1505,52 @@ fn requires_excludes_related(
 /// row's reading is taken (default mode records it), and strict mode stops at the row's point,
 /// as a free constructor's clash with an anywhere production whose forms are apart is held
 /// (`matching::Matcher::conclude`). The refutation's site is reset either way, so the refutation
-/// memo, whose replay would take the reading without recording it, records nothing.
-fn excluded_by_requires(context: RuleContext<'_>) -> RuleAttempt {
+/// memo, whose replay would take the reading without recording it, records nothing. Where the
+/// related forms were narrowed by readings (`readings`), the exclusion rests on them too, asked
+/// with the row's (`open_point::rests_on_anywhere_apart`).
+///
+/// The related instances are built from the other pairs' bindings, and the `requires` is
+/// instantiated by them. Where a variable the left side writes twice was bound twice to one
+/// term (`shared`, `AnywhereRelated::shared`) and the `requires` reads that variable, it speaks
+/// of the element both occurrences name, which the instantiated `requires` does only where that
+/// term denotes at most one: so the exclusion rests on its constructors' one value too, asked
+/// after the row's as a success asks it once the match is otherwise settled (ruling a8, which
+/// sites ask t400 (3)); where it is not read the attempt is undecided on that fact, as such a
+/// match is. Where the `requires` does not read the variable (k-rust-a8's Q44, 2026-12-04), its
+/// falsity at every related instance holds whatever element each occurrence names, and two
+/// occurrences naming two elements only fail the left side more: the exclusion rests on the
+/// row's reading alone. The `requires` is all the decision reads of the instances
+/// ([`requires_refuted_in_every_reading`]), so its free variables are what it reads.
+fn excluded_by_requires(
+    context: RuleContext<'_>,
+    readings: crate::term::ValueReadings,
+    shared: &[crate::matching::SharedVariable],
+) -> RuleAttempt {
     context.reached(RefutationSite::Other);
-    if crate::open_point::rests_on_congruence_apart() {
-        RuleAttempt::NotApplicable
-    } else {
+    let read = context
+        .rule
+        .requires
+        .iter()
+        .flat_map(Predicate::free_variables)
+        .collect::<std::collections::BTreeSet<_>>();
+    let resting = shared
+        .iter()
+        .filter(|shared| read.contains(&shared.variable))
+        .flat_map(|shared| shared.constructors.iter().cloned())
+        .collect::<Vec<_>>();
+    if !crate::open_point::rests_on_anywhere_apart(readings) {
         RuleAttempt::Indeterminate(IndeterminateReason::Match {
             rule_id: context.rule.attributes.unique_id.clone(),
             substitution: Substitution::new(),
             remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],
         })
+    } else if let Some(fact) = crate::matching::missing_constructor_one_value(&resting) {
+        RuleAttempt::Indeterminate(IndeterminateReason::UnstatedFact {
+            rule_id: context.rule.attributes.unique_id.clone(),
+            fact,
+        })
+    } else {
+        RuleAttempt::NotApplicable
     }
 }
 
@@ -1449,7 +1565,7 @@ fn excluded_by_requires(context: RuleContext<'_>) -> RuleAttempt {
 /// (`rewrite::refutation_memo`), whose replay would take the reading without recording it,
 /// records nothing. An attempt that is already undecided claims neither, and asks nothing.
 fn by_overloaded(context: RuleContext<'_>, attempt: RuleAttempt) -> RuleAttempt {
-    let Some(meet_closed) = context.overloaded.get() else {
+    let Some(steps) = context.overloaded.get() else {
         return attempt;
     };
     match attempt {
@@ -1457,7 +1573,7 @@ fn by_overloaded(context: RuleContext<'_>, attempt: RuleAttempt) -> RuleAttempt 
             if matches!(attempt, RuleAttempt::NotApplicable) {
                 context.reached(RefutationSite::Other);
             }
-            overloaded_answer(context, Some(meet_closed)).unwrap_or(attempt)
+            overloaded_answer(context, Some(steps)).unwrap_or(attempt)
         }
         attempt @ (RuleAttempt::Indeterminate(_) | RuleAttempt::Simplification(_)) => attempt,
     }
@@ -1519,9 +1635,12 @@ fn by_instance(
 /// records the reading; elsewhere (a family not closed under meets, a strict run, work that
 /// takes no reading) the attempt ends undecided at the point, claiming no refutation and no
 /// completeness, and a run stops there (`open(overload-uncovered-arguments)`).
-fn overloaded_answer(context: RuleContext<'_>, overloaded: Option<bool>) -> Option<RuleAttempt> {
-    let meet_closed = overloaded?;
-    if context.instance_taken() || crate::open_point::separates_overload_family(meet_closed) {
+fn overloaded_answer(
+    context: RuleContext<'_>,
+    overloaded: Option<crate::open_point::OverloadSteps>,
+) -> Option<RuleAttempt> {
+    let steps = overloaded?;
+    if context.instance_taken() || crate::open_point::separates_overload_family(steps) {
         return None;
     }
     Some(RuleAttempt::Indeterminate(IndeterminateReason::OpenPoint {
@@ -2193,6 +2312,16 @@ fn definedness(
             }],
         }));
     }
+    // An undecided `\ceil` of a term the subject or a carried `\ceil` reaches along application
+    // arguments (one whose set's value rests on a withheld `hook-carries` among them) is a
+    // condition the step carries already: the subject's definedness implies it
+    // (`definedness::ceil_implied`, a8 Q69). Stated again, it would leave the attempt to the
+    // solver, which cannot read it, though it holds on every instance the step rewrites.
+    let definedness_conditions = crate::definedness::without_implied_ceils(
+        definedness_conditions,
+        &[&context.pattern.term, &subject],
+        path_knowledge,
+    );
     extend_unique(
         match_conditions,
         definedness_conditions.into_iter().filter(|condition| {
@@ -3258,14 +3387,27 @@ fn apply_rhs_alternative(
         let reported_obligation = undefined_term
             .map(Predicate::Ceil)
             .unwrap_or_else(|| conjunction(obligations.as_slice()));
+        // An undecided `\ceil` of a term the subject, its constraints or the match's conditions
+        // reach along application arguments is carried already (`definedness::ceil_implied`, a8
+        // Q69): the right-hand side owes it on no instance the step rewrites. The right-hand
+        // side's own simplification conditions are not read so, since one may be an assumption.
+        let carried = pattern
+            .constraints
+            .iter()
+            .chain(match_conditions)
+            .cloned()
+            .collect::<Vec<_>>();
         let obligations = match obligations.simplify(|obligations| {
-            simplify_predicates_with_solver(
+            Ok(simplify_predicates_with_solver(
                 definition,
                 obligations,
                 &condition_knowledge,
                 simplification_options,
                 solver,
-            )
+            )?
+            .map(|simplified| {
+                crate::definedness::without_implied_ceils(simplified, &[&pattern.term], &carried)
+            }))
         })? {
             Ok(obligations) => obligations,
             Err(error) => {

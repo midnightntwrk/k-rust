@@ -880,7 +880,11 @@ export type ObservedIn = 'load' | 'run'
  * run (so the strict application is), 'undecided' when k-rust kept its definedness as an open
  * condition. `head`: the KORE symbol at the root of `operand`, absent for a variable, a domain
  * value, a collection, an injection or a conjunction. `operand`: one instance, an example that is
- * no part of the entry's identity. `rewriteRule*`: the rewrite rule whose work used the
+ * no part of the entry's identity. `written`: the operand as the application wrote it, where it
+ * differs from `operand` (the right operand of `andBool`, `orBool` or `impliesBool` before its
+ * simplification). `openAtom`: the subject of the first definedness atom left open that made the
+ * reading 'undecided'. Both are examples as `operand` is, absent where the site has none.
+ * `rewriteRule*`: the rewrite rule whose work used the
  * definedness (a memo's reuse included), absent for work outside every rule's scope. `observedIn`: whether the
  * definition's load or this run noted it.
  */
@@ -889,6 +893,8 @@ export interface ShortCircuitReading {
   outcome: 'undefined' | 'undecided'
   head?: string
   operand: Kore
+  written?: Kore
+  openAtom?: Kore
   rewriteRuleId?: string
   rewriteRuleLabel?: string
   rewriteRuleOrigin?: RuleOrigin
@@ -953,6 +959,8 @@ export interface ContradictedClaimFields {
   rewriteRuleOrigin?: RuleOrigin
   ground: boolean
   observedIn: ObservedIn
+  /** `ceil-equation` only: the equation is a `simplification` claim no site applies (no row decides it at its hooked head), a diagnostic of the text on which no step rests and which bears on no verdict. Absent otherwise. */
+  withheldClaim?: boolean
 }
 
 /**
@@ -1034,6 +1042,13 @@ export interface RunCoverage {
    * length 1 are `committed`, and no equation or cut-point rule's proposed step is in one.
    */
   windows?: string[][]
+  /**
+   * Present exactly when not empty: each pair of equations, by id, where the run applied `child`
+   * while it evaluated the `requires` or the right-hand side of an instance of `parent`, sorted,
+   * each once. An application with no parent equation is no edge; like `applied`, the list can
+   * miss an edge but never invents one (docs/compatibility.md, "Equation edges").
+   */
+  equationEdges?: { parent: string; child: string }[]
 }
 
 /** What an execute request records of its run's fired instances (`collectBindings`). */
@@ -1511,6 +1526,15 @@ export type SearchSatisfiability =
   | { kind: 'unknown'; reason: string }
   | { kind: 'error'; error: SmtFailure }
 
+/**
+ * How a stop open at several parameters rests on them: 'alternatives', a reading of any one
+ * suffices; 'joint', the step needs a reading of every one; 'conditional', the step needs some
+ * outright and each other one only where a parameter it bears under takes another reading than a
+ * named one (a fixed relation of the registry, which the stop's message states). A stop at one
+ * parameter has none.
+ */
+export type OpenPointsKind = 'alternatives' | 'joint' | 'conditional'
+
 export type SearchFailure =
   | { kind: 'stack-exhausted' }
   /** A macro or alias survived preprocessing; no solver query is reported. */
@@ -1545,14 +1569,15 @@ export type SearchFailure =
    * The run stopped at a step depending on `parameter`, a parameter of KCore's registry, taking
    * no reading of it (`readingMode` 'strict', or an undecided parameter), and the step gives no
    * successors: `rule` is the rule whose attempt stopped there, `term` the term the step depends
-   * on, where known. A stop open at several parameters together (the step parts only where every
-   * one takes another reading than the one that restores it) names them in `parameters`, in the
-   * registry's row order, and has no `parameter`. `at` is 'end' where the stop stands at an end,
-   * not a step: the state is reached and reported (a final or bound leaf, a terminal, cut-point
-   * or branch leaf, a search's result, bound entry or witness), and only its claim to be reached
-   * rests on the parameters (the count its path owes); absent at a step.
+   * on, where known. A stop open at several parameters names them in `parameters`, a parameter
+   * after one it bears under, and has no `parameter`; `pointsKind` says how it rests on them
+   * (`OpenPointsKind`), so a joint or conditional stop is never read as alternatives. `at` is
+   * 'end' where the stop stands at an end, not a step: the state is reached and reported (a final
+   * or bound leaf, a terminal, cut-point or branch leaf, a search's result, bound entry or
+   * witness), and only its claim to be reached rests on the parameters (the count its path owes);
+   * absent at a step.
    */
-  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[] }))
+  | ({ kind: 'open-point'; rule?: string; term?: Kore; at?: 'end' } & ({ parameter: string } | { parameters: string[]; pointsKind: OpenPointsKind }))
 
 export type SearchIncomplete =
   | { kind: 'result-bound' }
@@ -1798,6 +1823,8 @@ export interface ProofLeaf {
   openPoint?: string
   /** The parameters of an 'indeterminate' leaf that stopped at a step open at all of them together (it parts only where every one takes another reading than the one that restores it), taking no reading of any, in the registry's row order. Absent otherwise. */
   openPoints?: string[]
+  /** How a leaf at `openPoints` rests on them (`OpenPointsKind`). Present exactly where `openPoints` is. */
+  openPointsKind?: OpenPointsKind
 }
 
 export interface ProofResult {

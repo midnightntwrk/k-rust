@@ -8730,6 +8730,7 @@ mod tests {
                     ground: true,
                     observed_in: k_rust::backend::ObservedInOutput::Load,
                     tie: None,
+                    withheld_claim: false,
                 };
                 let hook = |hook: &str| k_rust::backend::UnevaluatedHookOutput {
                     hook: hook.into(),
@@ -8988,6 +8989,8 @@ mod tests {
                     outcome: ReadingOutcomeOutput::Undefined,
                     head: Some("Lbl'Unds'divInt'Unds'".into()),
                     operand: k_rust::kore::parser::parse_pattern(r"\top{SortBool{}}()").unwrap(),
+                    written: None,
+                    open_atom: None,
                     rewrite_rule_id: rule.map(str::to_owned),
                     rewrite_rule_label: rule.map(|rule| format!("COUNTER.{rule}")),
                     rewrite_rule_origin: None,
@@ -9549,9 +9552,13 @@ mod tests {
     /// side `done(X) /\ mydiv(X, 0) = 1`. Admitted under the partial (baseline) definition, it
     /// gains `\ceil(mydiv(X, 0))`, which Z3 refutes: the leaf would be discarded and the `went`
     /// pattern side would be Unknown. Admitted under its own definition it is feasible, the step
-    /// is witnessed, and the mutant's side is `Match`. Without a solver neither is decided. The
-    /// baseline's own side is Unknown (its remainder's feasibility is not exactly decided), so
-    /// the slot is Unknown either way: the wiring shows in the mutant's evidence.
+    /// is witnessed, and the mutant's side is `Match`. Without a solver the mutant's side is not
+    /// decided. The baseline's own side is `NoMatch` in both profiles: since HOOKDOMAIN (k-rust
+    /// 1a8f6ce43c) the host hook-domain row of `INT.tdiv` (kk:t31-int-division: a value at every
+    /// divisor but 0) states `mydiv(X, 0)` undefined under the partial definition, so `go` never
+    /// steps and no `went` event occurs, as the fixture says (before it, the remainder's
+    /// feasibility was left undecided and the side was Unknown). So under Z3 the slot is
+    /// `Distinguish` (the mutant steps where the baseline cannot), and without a solver Unknown.
     #[test]
     fn run_tests_decides_mutant_leaves_on_the_mutant_definition() {
         std::thread::Builder::new()
@@ -9652,7 +9659,14 @@ mod tests {
                 let unknown = SideRun::Sides {
                     sides: vec![OracleSide::Unknown],
                 };
-                assert_eq!(baseline.run, unknown);
+                assert_eq!(
+                    baseline.run,
+                    SideRun::Sides {
+                        sides: vec![OracleSide::Normal(OracleValue::Pattern(
+                            PatternValue::NoMatch
+                        ))],
+                    }
+                );
                 let coverage = TestCoverage::failed("t");
                 let paired = BTreeMap::from([(
                     "t",
@@ -9686,7 +9700,11 @@ mod tests {
                 );
                 assert_eq!(
                     plans[0].run,
-                    TestRun::Compared(vec![OracleOutcome::Unknown])
+                    TestRun::Compared(vec![if SolverProfile::BUILD == SolverProfile::Z3 {
+                        OracleOutcome::Distinguish
+                    } else {
+                        OracleOutcome::Unknown
+                    }])
                 );
                 let decided = SideRun::Sides {
                     sides: vec![OracleSide::Normal(OracleValue::Pattern(

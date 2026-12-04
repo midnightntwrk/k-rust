@@ -1,0 +1,20 @@
+[]
+module C4911-FNMEET2-MAP-UNIT-APART-VALUE
+  sort SortS{} []
+  sort SortKItem{} []
+  // FNMEET2 (a8 2026-12-04): f(X0) = empty() where X0 is in empty(), and f(X0) = X0 where X0 is in merge(bind(K, V), M), one number; no run applies f
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  symbol Lbls{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblf{}(SortM{}) : SortM{} [function{}()]
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortM{}, R} (X0:SortM{}, Lblempty{}()), \top{R} ())), \equals{SortM{}, R} (Lblf{}(X0:SortM{}), \and{SortM{}} (Lblempty{}(), \top{SortM{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortM{}, R} (X0:SortM{}, Lblmerge{}(Lblbind{}(VarK:SortKItem{}, VarV:SortKItem{}), VarM:SortM{})), \top{R} ())), \equals{SortM{}, R} (Lblf{}(X0:SortM{}), \and{SortM{}} (X0:SortM{}, \top{SortM{}} ()))) []
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []
