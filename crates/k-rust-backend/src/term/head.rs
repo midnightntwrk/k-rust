@@ -1596,13 +1596,13 @@ impl ConstructorGround {
             member
         } else if Self::default_states_nothing(left) || Self::default_states_nothing(right) {
             Self::DefaultStatesNothing
-        } else if k_sequence_constructor(left) && k_sequence_constructor(right) {
-            Self::ReadingFree
-        } else if free_constructor(left) && free_constructor(right) && !EnsuresEquality::within() {
+        } else if (k_sequence_constructor(left) && k_sequence_constructor(right))
+            // Inside an `ensures`' equality two other free constructors are a pair a sentence
+            // speaks of ([`EnsuresEquality`]).
+            || (free_constructor(left) && free_constructor(right) && !EnsuresEquality::within())
+        {
             Self::ReadingFree
         } else {
-            // Inside an `ensures`' equality the two free constructors are a pair a sentence
-            // speaks of ([`EnsuresEquality`]).
             Self::AttributeOnly
         }
     }
