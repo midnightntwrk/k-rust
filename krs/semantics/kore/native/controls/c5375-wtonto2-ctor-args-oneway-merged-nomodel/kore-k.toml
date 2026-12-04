@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5375-wtonto2-ctor-args-oneway-merged-nomodel.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5375-wtonto2-ctor-args-oneway-merged-nomodel.kore): two sorts S and
+#   T with no hook and no domain values; a nullary a of result S with no attribute (:6); d of one argument
+#   of sort T and result S, carrying constructor{}() (:7); nullary t1 and t2 of result T with no attribute
+#   (:9, :10); a written one-value sentence of a, t1 and t2 (:12-:14) and one of d at every argument (:15,
+#   X free); t1 and t2 written apart (:17); and n, \or{S}(a, \bottom{S}()) (:19), the no-junk form, which
+#   lists a and not d. No sentence is an equation and no rewrite axiom is written. The start is a.
+#   The theory has no model. t1 and t2 denote one element each, x1 and x2, and :17 makes them two
+#   elements. d's one-value sentence at X = x1 and at X = x2 gives d(x1) and d(x2) an element each. n
+#   denotes the union of its disjuncts, a's set (introduction-to-matching-logic.tex:732-736), one element
+#   u by a's one-value sentence, and holds only where that is the whole carrier: so d(x1) = d(x2) = {u}.
+#   kk:t396-ctor-attribute-alone states d's no confusion with itself (injectivity) under every reading:
+#   no sentence equates two d-terms or a d-term with a variable (n and :17 equate nothing, the one-value
+#   sentences give each application its own value), so stated-laws-only, no-confusion,
+#   constructors-for-sort and constructors-unless-equated (the default) each state d(x1) and d(x2) meet
+#   only in d(x1 and x2) (introduction-to-matching-logic.tex:1021-1027), the empty set since x1 and x2 are
+#   different elements. u is then in both and in neither: written facts leave d's applications no allowed
+#   denotation beside the injectivity t396 supplies. a carries no constructor{}(), so t396 states nothing
+#   of a, and no apart fact enters.
+#   The ids, by KCore's RANK rule (the union over the inclusion-minimal reading sets of the routes to the
+#   end) and the naming line by role (T400UNNAME, k-rust-a8 with KCore, 2026-12-05: an entry whose
+#   convention supplies an injectivity is named beside t836). No route reaches the no model with written
+#   sentences alone: they leave the model S = {u}, T = {v1, v2}, a = {u}, t1 = {v1}, t2 = {v2},
+#   d(v1) = d(v2) = {u}, in which :12-:19 hold. Every route needs t396, the supplier of d's injectivity, and
+#   every reading of it states it; every element the route uses is a written one-value sentence's. The
+#   construct is kk:t836-written-facts-no-denotation's (written facts leave an application no allowed
+#   denotation; its clause (i), a no-junk sentence confining S to the one element of a ground generator
+#   by the at-most part of a written one-value sentence, so that d's applications at different arguments
+#   meet). So the end is nomodel{t396, t836}, strict and default alike.
+#   What this tells (WTONTO2). No apart fact parts d from the listed generator, so no whole-text no-junk
+#   check holds; the whole-text count's wtOnto (rule [wt-nojunk-count-onto]) lets d through as defined
+#   onto a (its one sentence is its one-value sentence at an element variable) and rebuilds d at each
+#   argument within a's carrier, giving the one element of C to two arguments, which t396's one-way fact
+#   denies. Measured done({a}) on 4e499769c5's def, a value at a text with no model; rule
+#   [wtonto2-ctor-oneway-refused] (WTONTO2) refuses that pass, and kore.k answers
+#   KK-WTONTO-CTOR-APART-UNREAD (waived).
+
+[inputs]
+DEF = { "$file" = "c5375-wtonto2-ctor-args-oneway-merged-nomodel.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5375-WTONTO2-CTOR-ARGS-ONEWAY-MERGED-NOMODEL"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t396-ctor-attribute-alone\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]

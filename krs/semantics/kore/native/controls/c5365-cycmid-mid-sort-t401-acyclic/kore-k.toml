@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5365-cycmid-mid-sort-t401-acyclic.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5365-cycmid-mid-sort-t401-acyclic.kore):
+#   native/controls/c5364-cycmid-mid-sort-anywhere-ctor-conditioned's with d (:11) carrying constructor{}()
+#   alone. z and c(B) of A, d of M, and check(A, A), found and other of P carry constructor{}() and have one
+#   value at every argument by written sentences (:20-:25); A < M, M < B and A < B by the written subsort
+#   axioms (:16-:18), the text's one sortInjection{}() symbol inj (:7); r1 check(X, X) => found of
+#   priority 40, r2 check(X, Z) => other of priority 50. No sentence is an equation. The start is
+#   check(Y, c(inj{A,B}(Y))), Y an element variable of A.
+#   The strict end is c2091's (native/controls/c2091-nonground-t711-occurs-inj): r1 holds the start's
+#   element exactly where y = c(inj(y)), which the readings of kk:t396-ctor-attribute-alone,
+#   kk:t710-ctor-terms-finite and kk:t711-ctor-cycle-through-inj other than their defaults leave possible
+#   (t711 (3)'s model); so it is open on the three.
+#   The default end. Under t396's constructors-unless-equated the no junk at A has the generators z and c,
+#   at M (kk:t396-ctor-attribute-alone (14)) d and inj{A, M}, and at B inj{A, B} and inj{M, B}; no sort has
+#   domain values (no hook, no hasDomainValues{}()). t396 states z apart from c and c one way.
+#   kk:t401-inj-ctor-distinct (1), settled, states d's terms apart from inj{A, M}(v): the text declares
+#   exactly one sortInjection{}() symbol (kk:t841-several-sort-injections [ruling] (4) leaves the convention
+#   in place there), A is strictly below M and M not below A, and d is in (1)'s scope (it carries
+#   constructor{}(), of result M, with no anywhere{}(), function, macro, alias, idem or unit attribute, and
+#   is no overload member). A has no sort below it, so no injection is a generator of A. Under t710's
+#   generated every element is the value of a finite term of the generators, and under t711's
+#   injection-inclusion inj(v) is v taken as an element of the supersort, so inj{A, B}(x) is
+#   inj{M, B}(inj{A, M}(x)) (the triangle, kk:t399-inj-coherence-convention) and inj{M, B}(m) is that
+#   element only at m = inj{A, M}(x). Were some y c(inj{A, B}(y)), take a least term t whose value is such
+#   a y: t is not z (z apart from c), so t = c(t_B) with t_B a term of inj{A, B}(y) by c's one way. t_B is
+#   inj{A, B}(t') with t' a smaller term of y, or inj{M, B}(t_M) with t_M a term of inj{A, M}(y): not d()
+#   (apart by t401), so inj{A, M}(t') with t' a smaller term of y. Either way the least t is not least, so
+#   no y is c(inj(y)) (t711's consequence). r1 applies at no valuation, r2 does, and every element of the
+#   start steps to other alone; other is apart from check's terms and final (kk:t06-final-configuration).
+#   The end holds no variable: the [default_end] is {other}.
+#   What this control tells. CYCMID keeps the cycle reader at an injection inj{A,B} with a sort M strictly
+#   between A and B only where M's generators are parted from inj{A, M}(w) (rule
+#   [t711-mid-sorts-parted]: every constructor{}() symbol of M selected by t401's scope test at M, M clean,
+#   with no domain values, not below itself). This is that case: a guard that refused every sort between A
+#   and B would give c2094's conditioned list here, true but weaker than the default end; one that asked
+#   nothing at M gives {other} at c5364 too.
+
+[inputs]
+DEF = { "$file" = "c5365-cycmid-mid-sort-t401-acyclic.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5365-CYCMID-MID-SORT-T401-ACYCLIC"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -3096,6 +3096,13 @@ mod kink_tier {
     /// variable through the shared constructors' one-value (kk:t818, then kk:t400), so a path
     /// of `array` reaches the read, and `array`, first in corpus order, discharges `lookup-read`'s
     /// obligation: the query stops there and asks `p1` nothing (no `--full`).
+    ///
+    /// Moved (KMAINRED, `flow_support::OVERLOAD_UNCOVERED_STOP` names the cause): both baselines
+    /// now stop (`array` at depth 0, `p1` at depth 1) at a step that separates SIMPLE's
+    /// overloaded lists, taking no reading of `overload-uncovered-arguments`, so no path reaches
+    /// an array access or its read: every row of both patterns is `unknown` for that stop. The
+    /// title still holds (no `no`), but neither the undecided match nor the `lookup-read` hit is
+    /// reached; both return, with the assertions they had, when k-rust wins the precision back.
     #[test]
     #[ignore = "kink"]
     fn a_pattern_holding_a_reducible_array_access_is_never_no() {
@@ -3138,31 +3145,19 @@ pattern = "<k> lookup(_) ~> _ </k>"
         );
         let (document, status) = plain(&dir.join("FLOW.toml"), &dir.join("PATTERNS.toml"));
         assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
-        for program in ["array", "p1"] {
-            let reducible = row(&document, "reducible-read", program);
-            assert_eq!(reducible["answer"], "unknown", "{document:#}");
-            assert!(
-                reducible["cause"]
-                    .as_str()
-                    .unwrap()
-                    .contains("match against the pattern was left undecided"),
-                "{document:#}"
-            );
+        for pattern in ["reducible-read", "lookup-read"] {
+            for program in ["array", "p1"] {
+                let stopped = row(&document, pattern, program);
+                assert_eq!(stopped["answer"], "unknown", "{document:#}");
+                assert!(
+                    stopped["cause"]
+                        .as_str()
+                        .unwrap()
+                        .contains(crate::flow_support::OVERLOAD_UNCOVERED_STOP),
+                    "{document:#}"
+                );
+            }
         }
-        let reached = row(&document, "lookup-read", "array");
-        assert_eq!(reached["answer"], "hit", "{document:#}");
-        assert!(
-            reached["witness"]["depth"].as_u64().is_some(),
-            "{document:#}"
-        );
-        assert!(
-            document["rows"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .all(|row| !(row["pattern"] == "lookup-read" && row["program"] == "p1")),
-            "{document:#}"
-        );
     }
 
     /// Flow F-18: answers feed no verdict store. A query writes result records and pattern records

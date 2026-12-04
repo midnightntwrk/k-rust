@@ -3286,6 +3286,78 @@ fn rhs_ensures_verdict(condition: Result<RuleCondition, SmtError>) -> EnsuresSte
     }
 }
 
+/// Where a strict run would stop at kk:t397-functional-attribute-alone's point
+/// (`open_point::functional_axiom_would_stop`) at a step whose rule's definedness was discharged
+/// by `functional-axiom` (`ComputedRuleAttributes::discharge_rests_on_functional_axiom`): stop
+/// the run once, at every point the step's answer rests on together, and give `true`; elsewhere
+/// ask nothing and give `false`, the caller asking t397's point as before.
+///
+/// `rhs` is the step's instantiated right-hand side. What the step gives rests on
+///
+/// - t397's point: under `functional-axiom` each application whose one value rests on the
+///   attribute alone has exactly one value, so the right-hand side is defined;
+/// - the points the right-hand side's evaluation meets (a hook's open point, such as
+///   kk:t447-replaceat-memset-negative-start's at a negative start): which value it has, or
+///   whether it has none, which under `functional-axiom` is a text with no model
+///   (kk:t836-written-facts-no-denotation (c));
+/// - where that evaluation finds the right-hand side with no value, kk:t03-applied-rule-blocks'
+///   point: under another reading of t397 the attribute states no value, the application whose
+///   evaluation is empty has none, and the rule applies with a result that has no value, so
+///   whether it blocks, giving the instance no successor, or not, leaving it final, is t03's.
+///
+/// The evaluation is done provisionally (`open_point::provisionally`), under the readings a
+/// default-mode run takes, to gather the points it meets, and isolated
+/// (`coverage::isolated_on_the_clock`): nothing it notes, emits or memoizes reaches the run,
+/// which stops here. The stop names points and takes no reading, so it is the same whichever
+/// reading the evaluation took. A point the run's named readings take is left out of the stop
+/// (`PendingReads::stop_jointly`); where some point met is no point's ask (a reading of the
+/// load), nothing stops here and the caller stops at t397's point alone, as before.
+fn functional_axiom_joint_stop(
+    definition: &BackendDefinition,
+    rhs: &Term,
+    condition_knowledge: &[Predicate],
+    simplification_options: SimplificationOptions,
+    solver: &dyn SmtSolver,
+) -> bool {
+    use crate::open_point::{
+        APPLIED_BLOCKS, FUNCTIONAL_AXIOM, OpenPoint, PendingReads, functional_axiom_would_stop,
+        parameter_reading, provisionally,
+    };
+    if !functional_axiom_would_stop() {
+        return false;
+    }
+    let mut asks =
+        PendingReads::of_point(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING, &[FUNCTIONAL_AXIOM]);
+    let (evaluated, met) = provisionally(|| {
+        crate::coverage::isolated_on_the_clock(|| {
+            simplify_with_solver(
+                definition,
+                rhs,
+                condition_knowledge,
+                simplification_options,
+                solver,
+            )
+        })
+        .0
+    });
+    asks.absorb(met);
+    let no_value = matches!(
+        &evaluated,
+        Ok(Ok(simplified)) if simplified.undefined_term.is_some() || simplified.bottom.is_some()
+    );
+    if no_value {
+        let blocks = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        asks.absorb(PendingReads::of_point(
+            blocks,
+            &[parameter_reading!(
+                OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+                APPLIED_BLOCKS
+            )],
+        ));
+    }
+    asks.stop_jointly()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn apply_rhs_alternative(
     definition: &BackendDefinition,
@@ -3332,16 +3404,24 @@ fn apply_rhs_alternative(
             crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
         );
     }
-    // Where it rested on kk:t397-functional-attribute-alone#functional-axiom, so does this
-    // construction, and the reading is asked here, where it is used: a default run records it
-    // on this alternative's results, and a strict run stops here (the attempt names the
-    // parameter).
-    if rule.computed_attributes.discharge_rests_on_functional_axiom {
-        let _ = crate::open_point::rests_on_functional_axiom();
-    }
     // The right side as the rule writes it, before the match's bindings are put in its place.
     let rhs_term = rhs;
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
+    // Where it rested on kk:t397-functional-attribute-alone#functional-axiom, so does this
+    // construction, and the reading is asked here, where it is used: a default run records it
+    // on this alternative's results, and a strict run stops here, at every point the step's
+    // answer rests on together ([`functional_axiom_joint_stop`]; the attempt names them).
+    if rule.computed_attributes.discharge_rests_on_functional_axiom
+        && !functional_axiom_joint_stop(
+            definition,
+            &rhs,
+            condition_knowledge,
+            simplification_options,
+            solver,
+        )
+    {
+        let _ = crate::open_point::rests_on_functional_axiom();
+    }
     let io = io.filter(|_| {
         pattern.constraints.is_empty()
             && rhs.attributes().variables.is_empty()

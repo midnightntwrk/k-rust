@@ -2978,10 +2978,10 @@ fn prepare_call(
     // the call has a mutant; a call without one that cannot compute them admits no overload end.
     let baseline_data = session.data_of(&baseline, &mut runtime);
     runtime.data = baseline_data.as_ref().ok().cloned();
-    let data = if generations
+    let has_mutant = generations
         .iter()
-        .any(|generation| !generation.candidates().is_empty())
-    {
+        .any(|generation| !generation.candidates().is_empty());
+    let data = if has_mutant {
         let facts = baseline_data.map_err(|_| admission_failure(BaselineAdmission::Error))?;
         let refused = facts.refused_names();
         if !refused.is_empty() {
@@ -2999,9 +2999,17 @@ fn prepare_call(
         Err("a call with no mutant reads no baseline data facts".to_owned())
     };
     // The baseline's compiled equations, which every mutant's are read against (re-pin
-    // R0c-fix-4). A baseline that does not internalize again leaves every mutant unchecked.
+    // R0c-fix-4). A baseline that does not internalize again leaves every mutant unchecked. They
+    // are the validator's, read once per process ([`NativeValidator::baseline_equations`]:
+    // `baseline` is its compiled baseline), and only a call with a mutant reads them: a call
+    // with none admits no mutant against them.
+    let equations = if has_mutant {
+        campaign.validator.baseline_equations()
+    } else {
+        Err("a call with no mutant reads no baseline equations".to_owned())
+    };
     let admission = MutantAdmission {
-        equations: CompiledEquations::of(&baseline),
+        equations,
         support,
         module: campaign.module.to_owned(),
         solver: options.run.backend_options(),
@@ -3047,12 +3055,18 @@ fn run_campaign_session(
             },
         )?;
     }
-    validate_representation(&baseline).map_err(|failure| {
-        CampaignFailure::new(
-            CampaignFailureKind::BaselineOracleFailed,
-            failure.to_string(),
-        )
-    })?;
+    // The validator's check of its compiled baseline, which `baseline` is, passed once per
+    // process ([`NativeValidator::baseline_representation`]).
+    campaign
+        .validator
+        .baseline_representation()
+        .unwrap_or_else(|| validate_representation(&baseline))
+        .map_err(|failure| {
+            CampaignFailure::new(
+                CampaignFailureKind::BaselineOracleFailed,
+                failure.to_string(),
+            )
+        })?;
     let observation = StepObservation::new(&mut runtime.backend, campaign.observation.to_vec())
         .map_err(|failure| {
             CampaignFailure::new(
@@ -4701,7 +4715,7 @@ pub fn claim_free_mutant(
 /// read as assumed, and the baseline's data facts under them (fz26 KINK-BASELINE-FINDINGS).
 pub struct MutantAdmission {
     support: ClaimSupport,
-    equations: Result<CompiledEquations, String>,
+    equations: Result<Arc<CompiledEquations>, String>,
     /// The backend's module of every mutant load (the campaign's).
     module: String,
     /// The solver options of every mutant load's backend, which the mutant's runs execute on
@@ -4740,7 +4754,7 @@ impl MutantAdmission {
             .map_err(|_| format!("the baseline does not load for {module}"));
         Self {
             support: ClaimSupport::new(baseline),
-            equations: CompiledEquations::of(compiled),
+            equations: CompiledEquations::of(compiled).map(Arc::new),
             module: module.to_owned(),
             solver: kink_native::BACKEND_OPTIONS,
             assume_joined: assume_joined.to_vec(),
