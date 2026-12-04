@@ -18,8 +18,7 @@ the element; no one-value sentence is used.
 The apart fact. Every reading of kk:t396-ctor-attribute-alone states g1 apart from g2. Under the default
 constructors-unless-equated the criterion withholds the facts at a symbol heading the left side of a
 no-claim equation: :19's left side is d, a function symbol; g1 and g2 head none, and :21 is no
-equation, its other operand d a function symbol, so g1 stays a free generator (KCore's free-generator
-rule: a function-headed other side leaves a generator free). Under stated-laws-only (the pairwise
+equation. Under stated-laws-only (the pairwise
 criterion) :19 and :21 pair g2 and g1 with d, which carries no constructor{}(), so they speak of no pair
 of constructors. Under no-confusion and constructors-for-sort g1 is apart from g2 whatever sentences
 stand. So under every reading the text has no model, whatever the start.
@@ -36,8 +35,8 @@ apartAt, which rule [t396-apart] decides apart (noWhy). The tie reader (section 
 written meet (MEETTIE, rule [meettie-meet-sides]: g1 tied with d) and :19 as an equation (d tied with
 g2); LAWGUARD2's closure joins the two sides d() and ties g1 with g2, so the verdict is withheld and
 kore.k answers KK-APART-TIED-BY-EQUATION, a precision gap (FLOW.toml waiver). Without the meet reading
-the start is final, the start's finals {check(g2())}, a WRONG VALUE where the end is no model (measured
-on TIEPROBE's probe of this shape, before MEETTIE).
+the start is final, the start's finals {check(g2())} where the end is no model (measured on TIEPROBE's
+probe of this shape, before MEETTIE).
 '''
 
 [[end]]
