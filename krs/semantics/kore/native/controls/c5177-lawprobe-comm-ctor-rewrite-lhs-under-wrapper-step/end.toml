@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c5177-lawprobe-comm-ctor-rewrite-lhs-under-wrapper-step
+# (README.md, "Controls"; LAWPROBE (3), c5176's text with c a constructor, K's _&_ as at
+# c5160-acprobe-comm-ctor-function-eq-apart-nomodel): the module whose theory is read, the end, and the
+# argument for it from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5177-LAWPROBE-COMM-CTOR-REWRITE-LHS-UNDER-WRAPPER-STEP"
+argument = '''
+The text (a bare :N is a line of c5177-lawprobe-comm-ctor-rewrite-lhs-under-wrapper-step.kore):
+c5176-lawprobe-comm-attr-rewrite-lhs-under-wrapper-step's, with c carrying comm{}(), constructor{}() and
+functional{}() (:8). Sorts S and P; at S constants a and b with constructor{}() and functional{}()
+(:5, :6); at P check : S -> P and the constant found, each with constructor{}() and functional{}() (:9,
+:10); one-value sentences of a, b, every c-term, every check-term and found (:12-:16); a and b written
+apart (:18); found written apart from every check-term (:19); one rewrite axiom r, check(c(a, b)) =>
+found (:21). No equation. The start is check(c(b, a)).
+What comm{}() states: kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s convention adds
+c(K1, K2) = c(K2, K1), ruled, no reading: READINGS.toml has no t406 hypothesis, and DEFAULTS.toml names
+the law only as the label KORE-NATIVE.t406-conv-law-equated of the rows
+kk:t396-ctor-attribute-alone#constructors-unless-equated and
+kk:t493-injective-attribute-alone#injectivity-unless-equated: what the law withholds of c.
+Under kk:t396-ctor-attribute-alone's default constructors-unless-equated (the registry's). c heads the
+law's equation, added by a convention, so the reading states neither c's no confusion with itself nor c
+apart from a or b; a, b, check and found head no equation and are constructors of their sorts. The step
+is c5176's: a has an element u and b an element v, c(v, u) an element w; the law gives c(v, u) =
+c(u, v) = {w}, so the start check(c(b, a)) is check(w), one element, in r's left side check(c(a, b)); it
+steps to found (kk:t02-step-successors [ruling.kore] (2), (3)), its only successor, and found is final,
+its element in no check-term (:19; kk:t06-final-configuration). A model: S = {u, v, w}, c = {w} at every
+argument, P = {check(u), check(v), check(w), q}, found = {q}; check is injective, a, b and c-terms
+build S, no confusion at a, b and at check, found holds. The finals are {found}. Under stated-laws-only
+the law stands against c's no confusion, so the attribute states nothing of c, and the finals are
+{found} by the same argument.
+Under no-confusion and constructors-for-sort. Each states c's no confusion with itself at every
+carrier, whatever sentences stand: c(u, v) and c(v, u) meet only within c(u and v, v and u), c applied
+to the empty set, which is empty (introduction-to-matching-logic.tex:704-715). The law makes them one
+non-empty set {w} (:14, at-least part): the theory has no model, whatever the start (c5160's argument:
+"under constructors-for-sort c's one way gives the same no model a second way, through the law alone").
+The strict end. Readings of t396 give different ends (no model; {found}), so the strict end is
+open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears"), as at
+c5150-cycunit-right-unit-found. kk:t710-ctor-terms-finite does not part it (a, b and found are finite
+generators; c and check build over them); only at-least parts of the one-value sentences are used
+(kk:t400-ctor-functional). In default mode the end is {found}, the [default_end] below.
+What this probes. The step's matcher at a rewrite axiom's left side applying a comm{}() constructor
+below the top. One that takes c injective here (its constructor{}() read past the law's label) puts
+c(b, a) apart from c(a, b), fails r, and answers the start final: a missing successor, a wrong step
+answer. One that leaves the match undecided gives a conditioned list, true in every model: a precision
+gap.
+'''
+
+[[end]]
+open = ["kk:t396-ctor-attribute-alone"]
+
+[default_end]
+finals = ['Lblfound{}()']
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }
