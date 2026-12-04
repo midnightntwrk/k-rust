@@ -851,7 +851,9 @@ impl TextAnswer {
             .chain(std::iter::once(&STRICT_ONLY_READING).filter(|(_, _, holds)| holds(readings)))
             .filter(|(parameter, _, _)| named.reading_of(parameter).is_none())
             .map(|(parameter, _, _)| *parameter)
-            .chain(constructor_opened.then_some(constructor_point))
+            // t396's point joins a stop that rests on readings; a bound resting on none refuses
+            // in both modes, as the direct record keeps it.
+            .chain((constructor_opened && !readings.is_empty()).then_some(constructor_point))
             .collect();
         if !unnamed.is_empty() {
             undecided.strict_stop = Some(unnamed);
