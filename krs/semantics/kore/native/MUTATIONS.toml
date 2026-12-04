@@ -8678,3 +8678,21 @@ misunderstanding = "A constructor overload axiom Q(.., inj(K), ..) = L(K..) whos
        andBool wieRhsAlone(Q, P, St)'''
   replace = '''       andBool true
        andBool wieRhsAlone(Q, P, St)'''
+
+# OVLFIX5 (2026-12-04): rule [t407-overload-equal-clean-occurs] .List (kore.k section 3b), ovlFamClean reading the left heads alone.
+[[mutation]]
+id = "ovlfix5-clean-heads-only"
+misunderstanding = "An overload family is read as clean wherever no member heads the left side of a sentence other than the family's overload axioms, as if a member's terms could be reached only through an equation that gives that member's values. Against the meaning of the written text: kk:t407-overload-uncovered's overload-equal is a statement about member terms, and a written sentence reaches those terms wherever a member occurs in it, on a right side or below the head too; with d() = p(one()) and d() = c() written, p(one()) is c's element in every model, while overload-equal states p's terms apart from c, so under the default pick (registry row overload-uncovered-arguments, policy meet-closed-family) the text has no model and the finals the apart verdict leads to hold under no reading (k-rust-a8's ruling of 2026-12-04 on clean). The edit makes rule [t407-overload-equal-clean-occurs] .List, ovlFamClean then reading ovlEqTag's left heads alone, as before OVLFIX5 (main at 1727f5ae43). Expected killer: native/controls/c4956-ovlfix5-member-right-side-equated-nomodel (the family g(Exp), p(Int), g(inj(X)) = p(X), the written d() = p(one()) and d() = c(), r = top(p(X)) => fin, the start top(c())): its default end is nomodel; kore.k answers the ticket KK-OVL-UNCOVERED under FLOW.toml's expectation waiver; under the mutant p is apart from c and the run answers the finals top(c()), a value (measured on main 1727f5ae43's kcompile, krust 75ce2b3a34). Not yet measured as a pair."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-overload-equal-clean-occurs]: ovlOccurs(P:KorePattern) => #if ovlOneValue(P) #then .List #else symsList(P) #fi"
+  replace = "rule [t407-overload-equal-clean-occurs]: ovlOccurs(_:KorePattern) => .List"
+
+# OVLFIX5 (2026-12-04): rule [t407-overload-equal-uncovered-clean] true (kore.k section 3b), the uncovered verdict at a meet-closed family whatever the family's other sentences.
+[[mutation]]
+id = "ovlfix5-uncovered-clean-unread"
+misunderstanding = "A P-pattern against a Q-term an overload axiom links, at an argument no overload more specific than Q covers, is read apart at a meet-closed family as if the overload axioms were the only sentences reaching the members' terms. Against the meaning of the written text: another written sentence may make that Q-term some P-term; with p(Y) = g(inj{Key,Exp}(key())) written, every p(i) is g(inj{Key,Exp}(key()))'s element, while kk:t407-overload-uncovered's overload-equal (the pick at a meet-closed family, registry row overload-uncovered-arguments) states that g-term, Key being no sort at or below Int (kk:t401-inj-ctor-distinct (2)), apart from every p-term, so under the default pick the text has no model and the finals the apart verdict leads to hold under no reading. The edit makes rule [t407-overload-equal-uncovered-clean] true, the meet-closed reading of rule [t407-overload-equal-uncovered] then asking no clean family, as before OVLFIX5 (main at 1727f5ae43). Expected killer: native/controls/c4958-ovlfix5-uncovered-member-equated-nomodel (the family g(Exp), p(Int), g(inj(X)) = p(X), the written p(Y) = g(inj{Key,Exp}(key())), r = top(p(X)) => fin, the start top(g(inj{Key,Exp}(key())))): its default end is nomodel; kore.k answers the ticket KK-OVL-UNCOVERED under FLOW.toml's expectation waiver; under the mutant the match is apart and the run answers the start's finals, a value (measured on main 1727f5ae43's kcompile, krust 75ce2b3a34). Not yet measured as a pair."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-overload-equal-uncovered-clean]: ovlUncoveredClean(Fa, Q:KoreSymbolId) => ovlFamClean(Fa, Q)"
+  replace = "rule [t407-overload-equal-uncovered-clean]: ovlUncoveredClean(_, _:KoreSymbolId) => true"

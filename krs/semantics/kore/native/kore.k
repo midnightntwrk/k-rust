@@ -3440,21 +3440,45 @@ module KORE-NATIVE
   // disjuncts, apartTicket). A family decided not meet-closed keeps the unstated fact: there the pick,
   // overload-equal-covered-only, states nothing of the pair. The twin case, M itself heading a further
   // equation, is still read as before T396MEM (ovlOutside false: the unstated fact; OVLFIX2's ruling).
+  // At a closed family it answers a ticket, no value: p(Y) = c written beside g(inj(X)) = p(X), the
+  // pattern p(X) against c answers KK-WAVE0-L3-UNSTATED and section 5b does not split there
+  // (native/controls/c4957-ovlfix5-member-heads-equation-closed-nomodel, OVLFIX5; four other shapes
+  // measured alike on main 1727f5ae43).
+  // OVLFIX5: "heads" above reads "occurs in" since rule [t407-overload-equal-clean-occurs].
   // Why clean is stricter here than t396's unless-equated (left heads only, KCore's condition 3):
   // t396's default is about the symbol's own law, which only an equation giving the symbol's values
   // overrides; t407's statement is about member TERMS, and a sentence reaches those terms wherever a
   // member occurs in it, on either side, and so do the laws unit, idem, assoc and comm add by
   // convention (idem makes P(c, c) c's element). k-rust-a8's ruling of 2026-12-04 on OVLFIX3: no
   // member may occur in a no-claim sentence other than the family's overload axioms, and none may
-  // carry those attributes. ovlFamClean reads the left heads (ovlOtherEq) and the four attributes
-  // today; occurrences elsewhere in a sentence (d = P(a, v), WHOLEINJ-A's gap) are not read yet
-  // (open, the next lane).
+  // carry those attributes. OVLFIX5 reads every occurrence (rule [t407-overload-equal-clean-occurs],
+  // below): a member written anywhere in a sentence, on either side and at any depth, is not clean.
+  // A member below the head or on a right side reaches its terms as a left head does: with d() =
+  // p(one()) and d() = c() written, p(one()) is c's element in every model, while overload-equal states
+  // p's terms apart from c, so under the default pick the text has no model
+  // (native/controls/c4956-ovlfix5-member-right-side-equated-nomodel; main at 1727f5ae43 answered
+  // top(c()) there, the left heads alone read). One form is not read as an occurrence: the one-value
+  // sentence \exists V. V = f(X1, .., Xn), Xi distinct variables (factOf's first fact, section 3). Its
+  // \equals stands under \exists and fixes no pattern f's value equals; it states only that every
+  // f-term is one element, and every model of overload-equal over the family is one where each member
+  // is a total function (the members' terms one element each, Q(inj(k)) the element P(k) is), so it
+  // narrows no model the pick has and contradicts nothing it states (section 3c says the same of it
+  // for t493: it narrows nothing). Every other form counts, the apart and one-way forms among them:
+  // an apart sentence of two members can contradict the restriction through a third member's terms
+  // (c640's L and R), so the test does not decide which of them are harmless. Rewrite axioms are not
+  // read: factsOf sees only the stated sentences (classify, section "axiom kinds"), and a rule equates
+  // nothing. Claims are read as before (the narrow test).
+  // This narrows a8's wording (no member in ANY no-claim sentence but the overload axioms) at the
+  // one-value form alone; kompile writes that form of every constructor.
   // The two guards are kept apart, each one rule, so each has its own alternative.
   // Alternative (MUTATIONS.toml ovlfix3-mirror-member-only): rule [t407-overload-equal-outside-family]
   // true, M's own equations alone read, as before OVLFIX3.
-  syntax EqItem ::= ovlOtherEq(KoreSymbolId) [symbol(ovlOtherEq)]   // F heads an equation or a claim that is no overload axiom ovlRecord reads
+  syntax EqItem ::= ovlOtherEq(KoreSymbolId) [symbol(ovlOtherEq)]   // F occurs in a sentence or a claim that is no overload axiom ovlRecord reads (heading it, or anywhere but in a one-value sentence)
   syntax Facts ::= ovlEqRecord(Facts, KorePattern) [function, total, symbol(ovlEqRecord)]
   syntax Set ::= ovlEqTag(Set)                     [function, total, symbol(ovlEqTag)]
+               | ovlOccTag(List)                   [function, total, symbol(ovlOccTag)]
+  syntax List ::= ovlOccurs(KorePattern)           [function, total, symbol(ovlOccurs)]
+  syntax Bool ::= ovlOneValue(KorePattern)         [function, total, symbol(ovlOneValue)]
   syntax Bool ::= ovlFamClean(Facts, KoreSymbolId)    [function, total, symbol(ovlFamClean)]
                 | ovlOutsideClean(Facts, KoreSymbolId) [function, total, symbol(ovlOutsideClean)]
                 | ovlOutsideFam(Facts, KoreSymbolId)   [function, total, symbol(ovlOutsideFam)]
@@ -3462,11 +3486,27 @@ module KORE-NATIVE
   rule [t407-overload-equal-outside-clean]: ovlOutsideClean(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)
   rule [t407-overload-equal-outside-family]: ovlOutsideFam(Fa, M:KoreSymbolId) => ovlFamClean(Fa, M)
   // The head of the sentence's equation as equatedBy reads it (section 3c: \equals bare, under
-  // \implies, \forall or \and), whatever its attributes: factsOf records it for every sentence that
-  // is no overload axiom of section 3b's form, claims included.
-  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern) => facts(Fu |Set ovlEqTag(equatedBy(P)), Di, In, At, Sy)
+  // \implies, \forall or \and), whatever its attributes, and every symbol the sentence applies
+  // (ovlOccurs, OVLFIX5): factsOf records both for every sentence that is no overload axiom of
+  // section 3b's form, claims included, once, so every reader of ovlFamClean reads the one record.
+  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern) => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)), Di, In, At, Sy)
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
+  // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
+  // section 5b), unless it is the one-value form (the comment above).
+  // Alternative (MUTATIONS.toml ovlfix5-clean-heads-only): rule [t407-overload-equal-clean-occurs]
+  // .List, the left heads alone read, as before OVLFIX5.
+  rule [t407-overload-equal-clean-occurs]: ovlOccurs(P:KorePattern) => #if ovlOneValue(P) #then .List #else symsList(P) #fi
+  rule ovlOccTag(.List) => .Set
+  rule ovlOccTag(ListItem(F:KoreSymbolId) L) => SetItem(ovlOtherEq(F)) |Set ovlOccTag(L)
+  rule ovlOccTag(ListItem(_) L) => ovlOccTag(L) [owise]
+  rule ovlOneValue(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                     \equals { _:KoreSort , _:KoreSort } ( `kore'ElemVar`(V, S) , `kore'App`(_:KoreSymbolId, .KoreSorts, Xs:KorePatterns) ) ))
+    => distinctVars(Xs, SetItem(V))
+  rule ovlOneValue(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) ,
+                     \equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
+    => distinctVars(Xs, SetItem(V))
+  rule ovlOneValue(_) => false [owise]
   rule ovlFamClean(Fa, M:KoreSymbolId) => ovlAllClean(Fa, ovlFamOf(Fa, M))
   rule ovlAllClean(_, .List) => true
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
@@ -3500,6 +3540,14 @@ module KORE-NATIVE
   // there. Such an axiom is not of ovlAxiom's form (sameResult), so its member is no ovlMember, and
   // ovlFamClosed holds only where every symbol an overload attribute names is one (ovlAllRead): that
   // family is never read here. S' below S and S not below or equal to S' are the subBelow tests.
+  // The chain at a covered argument, by those guards (OVLFIX5): every member is of one result sort S
+  // (sameResult, which ovlAxiom requires of every read axiom) and every symbol an overload attribute
+  // names is a read member (ovlAllRead), so a covered Q(inj(k)) is, by the overload axioms, the term
+  // P(k) of the most specific member P covering it (one by the meet closure), an S-term at arguments
+  // no overload more specific than P covers; there overload-equal separates P(k) from inj{A,S}(v); and
+  // the family clean (ovlFamClean) leaves no other sentence to make Q(inj(k)) anything else
+  // (native/controls/c4959-ovlfix5-covered-general-injection-apart: g(inj{Int,Exp}(one())) against
+  // inj{Key,Exp}(X) is apart, the start final).
   // Alternative (MUTATIONS.toml ovlfix2-injection-unread): rule [t407-overload-equal-injection]
   // false, the pair the unstated fact as before OVLFIX2.
   syntax Bool ::= injOvlApart(Facts, KoreSymbolId, KoreSorts, KoreSymbolId, KoreSorts) [function, total, symbol(injOvlApart)]   // facts, I, its sorts, M, its sorts
@@ -3865,10 +3913,25 @@ module KORE-NATIVE
   // [t407-overload-equal-covered-only-uncovered], below). A family whose meet closure kore.k cannot
   // decide (ovlMeetClosed and ovlMeetOpen both false) keeps the ticket: which pick the policy takes
   // there is not known.
+  // OVLFIX5: "the restriction is the only sentence equating them" is read, not assumed. The meet-closed
+  // reading asks Q's family clean as well (ovlUncoveredClean, the same ovlFamClean the outside and
+  // injection verdicts ask): no member occurs in a sentence but the family's overload axioms and
+  // one-value sentences, and none carries unit, idem, assoc or comm. Another sentence reaching a
+  // member's terms may make the Q(x) at hand some P(y): with p(Y) = g(inj{Key,Exp}(key())) written,
+  // every p(i) is g(inj{Key,Exp}(key()))'s element, while overload-equal states that Q-term, at an
+  // argument no overload more specific than g covers, apart from every p-term, so under the pick the
+  // text has no model (native/controls/c4958-ovlfix5-uncovered-member-equated-nomodel; main at
+  // 1727f5ae43 answered its start's finals there). Whether the written sentences leave the pick a model
+  // kore.k does not decide, and the family is closed, so the pick is overload-equal and the pair is not
+  // the unstated fact: the verdict is KK-OVL-UNCOVERED (ovlUncoveredMatch(false)), as at
+  // ovlOutsideUndecided. Alternative (MUTATIONS.toml ovlfix5-uncovered-clean-unread): rule
+  // [t407-overload-equal-uncovered-clean] true, the family unread, as before OVLFIX5.
   // Alternatives, each an edit of rule [t407-overload-equal-uncovered]: overload-equal-covered-only
   // taken at every family (t407-overload-equal-covered-only-taken), as-written (no model,
   // t407-as-written-taken); the test dropped, t407-meet-test-dropped.
   syntax Match ::= ovlUncoveredMatch(Bool) [function, total, symbol(ovlUncoveredMatch)]
+  syntax Bool ::= ovlUncoveredClean(Facts, KoreSymbolId) [function, total, symbol(ovlUncoveredClean)]
+  rule [t407-overload-equal-uncovered-clean]: ovlUncoveredClean(Fa, Q:KoreSymbolId) => ovlFamClean(Fa, Q)
   rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart
   rule ovlUncoveredMatch(false) => undecided(unsupported(ticketOvlUncovered()))
   // overload-equal-covered-only at a family that is not meet-closed (ovlMeetOpen: every member
@@ -5575,7 +5638,7 @@ module KORE-NATIVE
   syntax Match ::= ovlDownBy(Facts, KoreSymbolId, KoreSymbolId, KorePatterns, MaybeSym) [function, total, symbol(ovlDownBy)]
   rule ovlDownBy(_, _, _, _, severalSyms) => undecided(unsupported(ticketSeveralInj()))
   rule ovlDownBy(Fa, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, M:MaybeSym)
-    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, M, ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
+    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncoveredClean(Fa, Q) andBool ovlUncovered(Fa, M, ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
                       ovlMeetOpen(Fa, Q, P) andBool ovlUncovered(Fa, M, ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
     requires M =/=K severalSyms
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts

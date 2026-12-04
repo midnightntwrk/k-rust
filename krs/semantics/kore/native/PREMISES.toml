@@ -1336,3 +1336,7 @@ ovlfix3-mirror-member-only = ["ml-meaning"]
 wholeinj-ae-alone-dropped = ["ml-meaning"]
 # WHOLEINJ-AE2 (kore.k section 5, rule [wholeinj-ovl-rhs-noconf]): form E decided consistent whatever attributes Q carries (the unit law and its kin apply Q unseen by <stated>).
 wholeinj-ae2-bare-dropped = ["ml-meaning"]
+# OVLFIX5 (kore.k section 3b, rule [t407-overload-equal-clean-occurs]): a member occurring below a head or on a right side read as not reaching its terms.
+ovlfix5-clean-heads-only = ["ml-meaning"]
+# OVLFIX5 (kore.k section 3b, rule [t407-overload-equal-uncovered-clean]): the uncovered verdict read as if the overload axioms were the only sentences reaching member terms.
+ovlfix5-uncovered-clean-unread = ["ml-meaning"]
