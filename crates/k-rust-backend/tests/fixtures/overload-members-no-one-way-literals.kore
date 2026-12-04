@@ -1,0 +1,24 @@
+[]
+module MAIN
+  sort SortInt{} [hasDomainValues{}()]
+  sort SortKey{} []
+  sort SortExp{} []
+  sort SortTag{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol a{}() : SortTag{} [constructor{}(), functional{}()]
+  symbol b{}() : SortTag{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol p{}(SortInt{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol s{}(SortKey{}, SortTag{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol k{}(SortExp{}, SortTag{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{}), Z:SortTag{}), p{}(X:SortInt{}, Z:SortTag{}))
+      [symbol-overload{}(g{}(), p{}())]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortKey{}, SortExp{}}(X:SortKey{}), Z:SortTag{}), s{}(X:SortKey{}, Z:SortTag{}))
+      [symbol-overload{}(g{}(), s{}())]
+endmodule []

@@ -1,0 +1,26 @@
+[]
+module C5290-FCTICKET-UNREAD-APART-PIGEONHOLE-NOMODEL
+  sort SortS{} []
+  // no symbol carries an attribute
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lblu{}() : SortS{} []
+  symbol Lblv{}() : SortS{} []
+  // a, b and e denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  // a is apart from b and from e
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lble{}())) []
+  // S has at most two elements: of any three, two are one
+  axiom{R} \forall{R} (X:SortS{}, \forall{R} (Y:SortS{}, \forall{R} (Z:SortS{}, \or{R} (\equals{SortS{}, R} (X:SortS{}, Y:SortS{}), \equals{SortS{}, R} (Y:SortS{}, Z:SortS{}), \equals{SortS{}, R} (X:SortS{}, Z:SortS{}))))) []
+  // u is b and v is e
+  axiom{R} \equals{SortS{}, R} (Lblu{}(), Lblb{}()) []
+  axiom{R} \equals{SortS{}, R} (Lblv{}(), Lble{}()) []
+  // u and v share no element, in a form no reader takes
+  axiom{} \or{SortS{}} (\not{SortS{}} (Lblu{}()), \not{SortS{}} (Lblv{}())) []
+  // b steps to a; the start is e
+  axiom{} \rewrites{SortS{}} (Lblb{}(), Lbla{}()) []
+endmodule []
