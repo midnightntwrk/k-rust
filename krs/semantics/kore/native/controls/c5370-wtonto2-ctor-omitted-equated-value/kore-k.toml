@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5370-wtonto2-ctor-omitted-equated-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5370-wtonto2-ctor-omitted-equated-value.kore):
+#   native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel's, with one more axiom, d() = a() (:11).
+#   One sort S with no hook and no domain values; two nullary symbols a and d of result S, each carrying
+#   constructor{}() (:5, :6), each with a written one-value sentence (:8, :9); the equation :11, whose left
+#   side d heads; and n, \or{S}(a, \bottom{S}()) (:13), the no-junk form, which lists a and not d. No rewrite
+#   axiom is written. The start is a.
+#   Under the default constructors-unless-equated (kk:t396-ctor-attribute-alone's DEFAULTS.toml row,
+#   constructor-attribute-meaning). Its statement withholds both facts of a symbol that heads the left side
+#   of a no-claim equation of the theory: d heads :11's, so the reading states d apart from no constructor.
+#   A model: S = {u}, a = d = {u}. :8, :9 and :11 hold, and n denotes a's set, the whole carrier. The start
+#   a is one element at which no rewrite axiom applies (none is written; kk:t06-final-configuration), so the
+#   finals are {a}.
+#   Under stated-laws-only (t396 (4)'s pairwise criterion). :11 equates a d-term with an a-term, so the
+#   reading states d apart from a no more than the default does: the same model and the finals {a}.
+#   Under no-confusion and constructors-for-sort. Both state a and d apart whatever sentences stand, so no
+#   element is both a's and d's; :11 makes their terms one set, which has an element (:8): no model.
+#   The strict end. Readings of t396 give different ends ({a}; no model), so the strict end is
+#   open("kk:t396-ctor-attribute-alone") (../SCHEMA.md 2.3, "Where a point bears").
+#   The default end. The default's route reaches {a}, the default recorded.
+#   What this tells (WTONTO2). It is c5322's near miss: kore.k's whole-text check rule
+#   [wtonto2-nojunk-default-apart-term] reads t396's apart fact through the default's criterion (ctorApartAt,
+#   equatedSym), which d's equation withholds, so the check does not hold and the run answers the start's
+#   finals. A check that read the attribute alone, as constructors-for-sort does, would answer no model here.
+
+[inputs]
+DEF = { "$file" = "c5370-wtonto2-ctor-omitted-equated-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5370-WTONTO2-CTOR-OMITTED-EQUATED-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

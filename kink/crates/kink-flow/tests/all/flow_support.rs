@@ -19,6 +19,30 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// The text of a baseline's stop at kk:t407's point `overload-uncovered-arguments` (KMAINRED),
+/// as a row's cause (`stopped at a step depending on ...`) and a query's (`a step depending on
+/// ...`) both hold it.
+///
+/// Moved (cause: the narrowing of k-rust's overload clean check that landed on main between
+/// bdcc86565b and 13f45dfbbe: OVLTOP-3 f072222e1a, OVLTOP-4 d92c0fb42b, OVLTOP-4c b835a15699,
+/// OVLTOP-4d 914ea28dae, with FUNCALONE 6cea6826c7 beside them; not bisected further). Where a
+/// step separates an overloaded list application (`_,_` of an `[overload(..)]` list family)
+/// from another root, or decomposes two of them, k-rust now withholds at that point in the
+/// default mode too, taking no reading of it, where before it took `overload-equal`. OV's and
+/// OVF's families are clean by meaning: their user modules hold one rewrite rule, whose next
+/// state is built of constructors, an injection and variables (a relation of states, which
+/// equates no terms), and OVF's `opaque(0) => 0`, which gives a function a value and equates no
+/// list member's term with another; the rest is the prelude, of the builtin sorts. SIMPLE's
+/// families were separated at the green gate, and its sentences relate states or give a
+/// function or an `[anywhere]` head a value; e1's own d02058b700 records the clean check's new
+/// reading of a complete no-junk sentence as a precision loss. So this is k-rust concluding
+/// less, not a wrong value kink concluded before: kink now answers `unknown` where it compared,
+/// never more. The pins move to the stop under k-rust-a8's ruling for KMAINRED; e1's
+/// recovery lane for the clean check wins the precision back, and these pins then move back to
+/// their comparable ends by meaning.
+pub const OVERLOAD_UNCOVERED_STOP: &str =
+    "depending on overload-uncovered-arguments, taking no reading of it";
+
 /// The testdata/flow fixture `name`.
 pub fn flow(name: &str) -> PathBuf {
     kink_patch::repo::kink_root()
