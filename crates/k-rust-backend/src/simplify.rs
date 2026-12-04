@@ -875,11 +875,20 @@ fn simplify_pattern_details(
 /// context `C` consists of total symbols (constructors, cells, injections, `kseq`, `dotk`, and
 /// collections), whose own definedness is not an open obligation. Under a partial application
 /// the conjunct stays explicit, as the obligation `ceil_term` reports for that application.
+///
+/// The opaque `\ceil` of a collection whose value rests on the reading `hook-carries` of
+/// hook-at-declared-sort (`term::element_open_point`), the atom the definedness walk leaves
+/// where it takes no reading, also stays explicit, though the term entails it (a8 Q-C3): where
+/// it is undecided, the pattern holds only where it holds, and a pattern that does not state it
+/// reads as unconditional, so an answer would appear without the condition it carries (as a
+/// proof's `start_defined_where` states the start's, a8 Q69). Keeping an entailed conjunct
+/// denotes the same instances in every reading, so no reading is asked here.
 fn ceil_entailed_by_term(predicate: &Predicate, term: &Term) -> bool {
     let (Predicate::Ceil(subject) | Predicate::Defined(subject)) = predicate else {
         return false;
     };
-    occurs_under_total_context(term, subject)
+    crate::term::element_open_point(subject.kind()).is_none()
+        && occurs_under_total_context(term, subject)
 }
 
 fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
