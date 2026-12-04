@@ -282,6 +282,13 @@ pub const POSSIBLY_NO_MODEL_EXIT: u8 = 4;
 /// [`POSSIBLY_NO_MODEL_EXIT`], since it says nothing of whether the definition has a model, and
 /// from `1`, `2` and `111` as those are. As there, what tells such a run apart is the status
 /// together with an empty standard output and the `error: contradicted ceil lemma` line.
+///
+/// Its one live path is a ceil axiom, a ceil sentence without `simplification` (a claim carrying
+/// it is withheld and answers nothing, `k_rust_backend::definedness::ceil_claim_gate`). There,
+/// status 5 means the text has no model: an axiom holds in every model, so a sound refutation of
+/// one of its instances shows that no model exists (a8 ruling Q-M5, interim). Answering it in the
+/// whole-text form, [`NO_MODEL_EXIT`], is a planned follow-up, once a record marks an axiom apart
+/// from a claim; until then the status and its pin stay.
 pub const CONTRADICTED_CEIL_LEMMA_EXIT: u8 = 5;
 
 /// What a run answers for a contradicted claim on its path, in order of precedence: where the

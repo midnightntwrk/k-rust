@@ -22007,10 +22007,12 @@ fn krun_withholds_a_contradicted_ceil_claim_and_answers_as_without_it() {
 /// `Axiom`), so the step `ce` rests on it and the run's record of it at `cDiv(0)` is not
 /// withheld. This is the one live path to `CONTRADICTED_CEIL_LEMMA_EXIT` found (MAINFIX-5, a8's
 /// ruling 1 on MAINFIX-4): `krun ce(0)`, with or without `--search`, answers "contradicted ceil
-/// lemma" with status 5 and no final. a8's ruling reads a contradicted ceil axiom as a whole-text
-/// no-model question (status 3); the code does not implement that yet, since the record carries
-/// no axiom-versus-claim mark beyond `withheld_claim`, so this pins the answer as it stands, an
-/// open question for a8. The control `ce(5)` prints `rc(2)`.
+/// lemma" with status 5 and no final. On this axiom path status 5 means the text has no model
+/// (a8 ruling Q-M5, interim): an axiom holds in every model, so its sound refutation at `cDiv(0)`
+/// shows there is none. Answering it in the whole-text form (status 3) is a planned follow-up,
+/// once a record marks an axiom apart from a claim; this pins the status as it stands. The
+/// edited `definition.kore` is republished under its own digest in `runtime.json`, which a run
+/// checks. The control `ce(5)` prints `rc(2)`.
 #[test]
 fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
     use k_rust::kore::ast::Sentence;
@@ -22062,11 +22064,22 @@ fn krun_answers_a_contradicted_ceil_axiom_written_in_kore() {
         }
     }
     assert_eq!(rewritten, 1, "the compiled definition holds ceil-cdiv once");
-    fs::write(
-        &path,
-        k_rust::kore::printer::Printer::pretty(100).print_definition(&kore),
-    )
-    .unwrap();
+    let printed = k_rust::kore::printer::Printer::pretty(100).print_definition(&kore);
+    fs::write(&path, &printed).unwrap();
+    // `runtime.json` names `definition.kore` by its digest, and a run refuses a payload that
+    // fails it (status 1): the rewritten payload is published under its own digest.
+    let manifest_path = compiled.join("runtime.json");
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+    manifest["definition_kore"]["sha256"] = {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(printed.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+            .into()
+    };
+    fs::write(&manifest_path, serde_json::to_vec(&manifest).unwrap()).unwrap();
     for search in [false, true] {
         let context = format!("ce(0), search {search}");
         let (status, stdout, stderr) = no_model_krun(&compiled, "ce(0)", search);
