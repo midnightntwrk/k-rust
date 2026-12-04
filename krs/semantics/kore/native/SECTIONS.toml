@@ -5,7 +5,7 @@
 # hand. A stale range only mislabels a group; it never changes an answer. Keep it current when a
 # section moves; a binding route that reads comment ranges (queued with e1) is the durable source.
 
-kore_k_at = "8f4fbfe59c"
+kore_k_at = "d10c8a4d61b56637c53c37f6f7fe9413a848b656"
 
 [[section]]
 name = "answers"
