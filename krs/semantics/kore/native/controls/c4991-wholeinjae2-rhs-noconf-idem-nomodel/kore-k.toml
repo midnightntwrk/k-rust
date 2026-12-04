@@ -23,8 +23,19 @@
 #   arguments no more specific overload covers shares no element with inj{S', S}(w) for S' below S and S
 #   not below or equal to S': L is the family's most specific production, SortV is below SortT and SortT is
 #   not below SortV, so L(v, inj(v)) shares no element with inj{SortV{}, SortT{}}(v). With the paragraph
-#   above, no interpretation satisfies the text, reached or not: nomodel, by t407's clause (c4932's
-#   argument, the idempotency law in place of the unit law).
+#   above, no interpretation satisfies the text, reached or not: nomodel (c4932's argument, the
+#   idempotency law in place of the unit law).
+#   Which entries the default end names. The construct is kk:t836-written-facts-no-denotation's clause
+#   (f): inj(v) and L(v, inj(v)) made one set, beside a separation that makes them share no element, one of
+#   them given an element by a written one-value sentence (:17). (f)'s "written sentences" cover a sentence
+#   added by a convention the naming line names (a law), KCore's ruling of 2026-12-05: here the one set
+#   comes of the written overload axiom :23 and t406's idempotency law, and the separation is t407's
+#   overload-equal apartness. So the default end names t836 beside the law's entry,
+#   kk:t406-ctor-algebraic-attribute (settled), and the apartness's, t407 (unsettled: in the default end,
+#   its reading recorded among the defaults, the strict end open on it): nomodel {t406, t407, t836}, as
+#   c4932's is {t100, t407, t836}. Without the law the written sentences and t407's apartness have a model
+#   (Q(inj(v), inj(v)) := L(v, inj(v)) apart from inj(v)), so t406 is needed; without t407's reading the
+#   strict end below has one, so t407 is needed.
 #   The strict end. Under t407's overload-equal-covered-only nothing separates L's terms from inj's
 #   (kk:t401-inj-ctor-distinct's scope leaves out the symbols a symbol-overload{}() attribute names), so a
 #   model may make L(k, inj(k)) the element inj(k) at every k of SortV and L's other terms fresh (L stays
@@ -48,4 +59,4 @@ MODULE = "C4991-WHOLEINJAE2-RHS-NOCONF-IDEM-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`_Set_`(`SetItem`(#token(\"\\\"kk:t407-overload-uncovered\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\")))))" } }]

@@ -935,7 +935,8 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
 /// now the open point string-surrogate-code-points (kk:t802, whose readings kk:t712's are;
 /// before CHRROWS t712's own row), where outside a run's scope the application at a `total`
 /// symbol is left unevaluated, defined at defined arguments and naming the point, so it is
-/// warned of no more either.)
+/// warned of no more either. Moved by LP7FIX: where the readings taken give no value beside
+/// `total{}()`'s one value, the withholding is warned of again.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(
@@ -961,7 +962,16 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
         result.expect("an unspecified value is not an error").term,
         input
     );
-    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    // Moved (LP7FIX, a8's ruling of 2026-12-05): the readings taken give the application no value
+    // beside the one value `total{}()` states, which no entry settles yet; the application is
+    // withheld in both modes and the withholding is warned of, naming the point.
+    let printed = format!("{diagnostics:?}");
+    assert!(
+        diagnostics.len() == 1
+            && printed.contains("STRING.chr")
+            && printed.contains("string-surrogate-code-points"),
+        "{printed}"
+    );
 
     let guarded = term(
         &definition,

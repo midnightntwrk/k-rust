@@ -22,14 +22,18 @@ c(c(x, x), y) is by the law in c(x, c(x, y)), so it is in c(w'', y) for a w'' of
 c(x, t') for a t' of c(x, y), and :11 makes t' y. Now take u of a and v of b (:7, :8), different by
 :10. u is in c(u, v) and in c(v, u), so by :11 u is in c(u and v, v and u), c applied to the empty
 set, which is empty (introduction-to-matching-logic.tex:704-713).
-Which entries the no model names. No clause of kk:t836-written-facts-no-denotation states it: the
-written sentences alone have a model (the ground terms over a, b, c: c one way and total on terms, a
-and b different). t406's convention law is an ingredient no named clause admits, and with the rest of
-the text it suffices, so the end names t406 alone. Only at-least parts are used, so both readings of
-kk:t400-ctor-functional keep it; the one way and the apartness are written, and every other point
-reaching the text (kk:t396-ctor-attribute-alone at a and b, kk:t397-functional-attribute-alone) only
-adds sentences. The end is nomodel {t406}.
+Which entries the no model names. With the law written, the same derivation is
+kk:t836-written-facts-no-denotation's construct: c5002's end is nomodel {t836}, written value facts
+that demand a subset no subset is (t836 (4a'): the lettered clauses are instances of the construct,
+not its boundary). t836's "written sentences" cover a sentence added by a convention its naming line
+names (a law), KCore's ruling of 2026-12-05, so here the construct is t836's with t406's law in c5002's
+:9's place, and the end names t836 beside t406. The written sentences alone have a model (the ground
+terms over a, b, c: c one way and total on terms, a and b different), so t406 is needed beside t836.
+t406 is settled. Only at-least parts are used, so both readings of kk:t400-ctor-functional keep it; the
+one way and the apartness are written, and every other point reaching the text
+(kk:t396-ctor-attribute-alone at a and b, kk:t397-functional-attribute-alone) only adds sentences. The
+end is nomodel {t406, t836}.
 '''
 
 [[end]]
-nomodel = ["kk:t406-ctor-algebraic-attribute"]
+nomodel = ["kk:t406-ctor-algebraic-attribute", "kk:t836-written-facts-no-denotation"]

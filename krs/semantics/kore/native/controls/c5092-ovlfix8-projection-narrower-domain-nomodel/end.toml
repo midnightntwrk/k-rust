@@ -19,9 +19,16 @@ inj{Int,Exp}(v): under that reading the text has no model. Under overload-equal-
 and the end is the finals fin. The policy meet-closed-family picks overload-equal (rows: READINGS.toml
 kk:t407-overload-uncovered#overload-equal; DEFAULTS.toml kk:t407-overload-uncovered,
 overload-uncovered-arguments, meet-closed-family). So the strict end is open on t407, and in default
-mode the theory has no model. Named (KCore's principle): kk:t407-overload-uncovered, whose clause states
-the contradiction, and kk:t399-inj-coherence-convention, an ingredient no named clause admits (the
-injectivity of inj{Exp,KItem}) that suffices with the rest. A narrower domain equates members' terms,
+mode the theory has no model. Named: the construct is kk:t836-written-facts-no-denotation's clause (f),
+two applications, p(one()) and inj{Int,Exp}(one()), made one set beside a separation that makes them
+share no element, one of them given an element by a written one-value sentence. (f)'s "written
+sentences" cover a sentence added by a convention the naming line names (a law, or t399 in its
+coherence and injectivity role), KCore's ruling of 2026-12-05: here the one set comes of the written
+projection, domain and one-way sentences with kk:t399-inj-coherence-convention's injectivity of
+inj{Exp,KItem} (settled), and the separation is kk:t407-overload-uncovered's overload-equal apartness
+(unsettled: in the default end, its reading recorded among the defaults, the strict end open on it). So
+the default end is nomodel {t399, t407, t836}. Without t399's injectivity the two need not be one set,
+and without t407's reading the text has the models above, so both are needed. A narrower domain equates members' terms,
 so the projection is no left inverse here (OVLFIX8 item 1a) and the family is not clean.
 '''
 
@@ -29,5 +36,5 @@ so the projection is no left inverse here (OVLFIX8 item 1a) and the family is no
 open = "kk:t407-overload-uncovered"
 
 [default_end]
-nomodel = ["kk:t399-inj-coherence-convention", "kk:t407-overload-uncovered"]
+nomodel = ["kk:t399-inj-coherence-convention", "kk:t407-overload-uncovered", "kk:t836-written-facts-no-denotation"]
 defaults = { overload-uncovered-arguments = "overload-equal" }

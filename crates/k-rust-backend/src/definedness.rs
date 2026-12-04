@@ -548,6 +548,48 @@ impl BackendDefinition {
     /// it rests on no assumption.
     #[must_use]
     pub fn ground_total_refutations(&self, term: &Term) -> Vec<crate::simplify::ContradictedTotal> {
+        crate::open_point::reading_free(|| self.total_refutations_in_scope(term, false))
+    }
+
+    /// [`Self::ground_total_refutations`], with the evaluation reading KCore's parameters as a
+    /// default-mode run under the named readings `named` reads them: at a point `named` names by
+    /// its reading, elsewhere by the registry's decided default, recorded. The refutations found,
+    /// with the readings the evaluation took (sorted, each once): each refutation holds of every
+    /// model under those readings, and where they are none, of every model
+    /// ([`Self::ground_total_refutations`] finds it too). Empty where the evaluation stopped at a
+    /// point no default reads, or met any fact a model may choose but a reading.
+    ///
+    /// A run in strict mode asks this too: the readings say where a strict run stops, since the
+    /// refutation it would rest on is one only under them.
+    #[must_use]
+    pub fn total_refutations_by_default(
+        &self,
+        term: &Term,
+        named: crate::open_point::NamedReadings,
+    ) -> (
+        Vec<crate::simplify::ContradictedTotal>,
+        Vec<crate::open_point::ParameterReading>,
+    ) {
+        let scope = crate::open_point::ReadingScope::enter_named(
+            crate::open_point::ReadingMode::Default,
+            named,
+        );
+        let refutations = self.total_refutations_in_scope(term, true);
+        let readings = scope.readings();
+        if scope.opened().is_some() {
+            return (Vec::new(), Vec::new());
+        }
+        (refutations, readings)
+    }
+
+    /// The refutations of [`Self::ground_total_refutations`], the evaluation reading in the
+    /// caller's scope: a reading it takes is a path fact the answer may rest on where
+    /// `readings_taken` (the caller records the scope's readings), and makes it empty otherwise.
+    fn total_refutations_in_scope(
+        &self,
+        term: &Term,
+        readings_taken: bool,
+    ) -> Vec<crate::simplify::ContradictedTotal> {
         if !term.attributes().variables.is_empty() {
             return Vec::new();
         }
@@ -555,36 +597,33 @@ impl BackendDefinition {
             crate::path_facts::collect(|| {
                 crate::stop::detached(|| {
                     crate::confluence::budgeted(|| {
-                        crate::open_point::reading_free(|| {
-                            crate::evaluation::with_evaluation(
-                                crate::evaluation::EvaluationMode::Proof,
-                                || {
-                                    if let Err(stop) = crate::simplify::simplify(
-                                        self,
-                                        term,
-                                        crate::simplify::SimplificationOptions::default(),
-                                    ) {
-                                        // The answer is the records collected, not the
-                                        // simplified term: a record found before the stop
-                                        // rests on no assumption, and the stop only cut the
-                                        // search for more short.
-                                        stop.forgo_refinement();
-                                    }
-                                },
-                            );
-                        });
+                        crate::evaluation::with_evaluation(
+                            crate::evaluation::EvaluationMode::Proof,
+                            || {
+                                if let Err(stop) = crate::simplify::simplify(
+                                    self,
+                                    term,
+                                    crate::simplify::SimplificationOptions::default(),
+                                ) {
+                                    // The answer is the records collected, not the simplified
+                                    // term: a record found before the stop rests on no
+                                    // assumption, and the stop only cut the search for more
+                                    // short.
+                                    stop.forgo_refinement();
+                                }
+                            },
+                        );
                     });
                 });
             })
         });
         let facts = facts.all();
-        // A value a model may choose, a reading or a hook left unevaluated makes the work rest on
-        // something besides the definition's sentences.
-        if facts.iter().any(|fact| {
-            !matches!(
-                fact,
-                crate::path_facts::PathFact::ContradictedClaim(claim) if claim.ground
-            )
+        // A value a model may choose, a reading the caller does not record or a hook left
+        // unevaluated makes the work rest on something besides the definition's sentences.
+        if facts.iter().any(|fact| match fact {
+            crate::path_facts::PathFact::ContradictedClaim(claim) => !claim.ground,
+            crate::path_facts::PathFact::ParameterReading(_) => !readings_taken,
+            _ => true,
         }) {
             return Vec::new();
         }
