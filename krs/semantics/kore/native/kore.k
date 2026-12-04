@@ -7008,7 +7008,9 @@ module KORE-NATIVE
   // sentence are written beside its overload axiom (t836 (f), ovlConfNoModel, section 3b,
   // T197WRITTEN), a written carrier bound (t842, rule t842-carrier-bound-nomodel), and
   // a written no-junk sentence that empties its sort (t192, rules t192-nojunk-empty and
-  // t192-nojunk-apart-term), and a total function hooked INT.add at an argument sort of no integer
+  // t192-nojunk-apart-term), a written no-junk sentence of injections only beside a valued term
+  // t401's convention sets apart from each (t192 and t401, rule t401-nojunk-inj-apart-term,
+  // WTONTO), and a total function hooked INT.add at an argument sort of no integer
   // (t465 and t836 (c) by basis (e), rule t465-hook-no-value-no-model), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
@@ -7079,6 +7081,8 @@ module KORE-NATIVE
          ListItem(wholeIf(ovlConfNoModel(cxFa(Cx), St), writtenFactsNoDen()))
          ListItem(wholeIf(cbNoModel(Sy, St), cbBoundEntry()))
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
+         ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))      // WTONTO: injections only against a term t401 sets apart, t192 (1), (3)
+         ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: the same check reads t401's convention sentence
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), totalWithFnEntry()))
          ListItem(wholeIf(t465HookNoValue(cxFa(Cx)), writtenFactsNoDen()))
          ListItem(wholeIf(injEqNoModel(cxFa(Cx), St), writtenFactsNoDen()))
@@ -9081,6 +9085,13 @@ module KORE-NATIVE
   // sentence (or any other) applying D stops the reader, as at c3573 (c, valued, apart from a and
   // b, no generator: the count is refuted, by meaning no model), and an equation whose right side
   // applies another non-generator at S stops it too (D's values would be that symbol's).
+  // The List holds written sentences only: a convention sentence of the theory that applies D is not
+  // in it. kk:t401-inj-ctor-distinct's ([ruling.kore] (6)) sets D apart from each injection into S
+  // where t401's scope test selects D; where every generator is such an injection and D has a
+  // written one-value sentence, no element of C can be D's and the text has no model. The
+  // whole-text check rule t401-nojunk-inj-apart-term (WTONTO, section 5b, beside
+  // t192-nojunk-apart-term) answers that before this count is read (wholeNoModel precedes
+  // wtOpenOf), so the re-choice below is never asked there (c5080).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
@@ -11070,6 +11081,66 @@ module KORE-NATIVE
   rule njApartAll(_, _, .List) => true
   rule njApartAll(Di, C:KoreSymbolId, ListItem(G:KoreSymbolId) L) => (dpair(C, G) in Di orBool dpair(G, C) in Di) andBool njApartAll(Di, C, L)
   rule njApartAll(_, _, _) => false [owise]
+  // A written no-junk sentence of injections only, beside a valued term that t401's convention makes
+  // apart from each (WTONTO; one of the whole-text checks, wholeNoModel, read beside njNoModelIn).
+  // Let \or{S}(D1, .., Dn) be a written axiom (no simplification{}()) each of whose disjuncts is
+  // \bottom{S}() or, under \exists prefixes, an application inj{A, S}(..) of a symbol carrying
+  // sortInjection{}(), at least one of them not \bottom. The axiom holds only where it denotes S's
+  // whole carrier, which is non-empty, and a disjunction denotes the union of its disjuncts
+  // (kk:t192-sort-no-constructor (1), (3), settled); an \exists denotes a union over its variable's
+  // carrier and an application at a set the union of its applications at the set's elements
+  // (introduction-to-matching-logic.tex:704-715, 737-741). So every element of S lies in the image
+  // of some inj{A, S} of the disjuncts. Let c be a symbol of result S with a written one-value
+  // sentence (C in Fu, as at rule t192-nojunk-apart-term): its at-least part, which every reading of
+  // kk:t400-ctor-functional keeps, and the argument sorts' non-empty carriers give c's term an
+  // element e of S. Let t401's scope test select c at each pair A < S of the disjuncts, the text
+  // declaring exactly one sortInjection{}() symbol (injCtorApart, section 18: inj an injection
+  // symbol, A < S in the written relation closed, S not below or equal to A, t401Selected at c and
+  // S). Then the convention's sentence \not{S}(\and{S}(c(X1, .., Xn), inj{A, S}(Y0)))
+  // (kk:t401-inj-ctor-distinct [ruling.kore] (6), settled) is in the theory at each of those pairs,
+  // so e lies in no image of the disjuncts: no model. A written sentence that contradicts the
+  // convention's leaves the convention in the theory and the text no model (t401 [ruling.kore]
+  // (7)). Only written sentences and t401's settled convention are read, so the check holds under
+  // every reading of every entry, and the ids are the two entries whose clauses state the
+  // contradiction (njEmptyEntry's t192, njInjApartEntry's t401). With two or more sortInjection{}()
+  // symbols the check does not hold: which one t401's convention speaks of is unstated
+  // (kk:t841-several-sort-injections (4)), so no convention sentence is read there.
+  // Control native/controls/c5080-soundprobe-onto-one-inj-apart: c of T with its one-value sentence
+  // only, A < T, \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()): nomodel of t192 and t401. Without
+  // the check the count let c through as a symbol defined onto the generators (wtOnto, rule
+  // wt-nojunk-count-onto, which reads the gate's List, where t401's convention sentence is not),
+  // and the run answered {done}. Alternative (MUTATIONS.toml t401-nojunk-inj-apart-term-dropped):
+  // the check never holds.
+  syntax String ::= njInjApartEntry() [function, total, symbol(njInjApartEntry)]
+  rule njInjApartEntry() => "kk:t401-inj-ctor-distinct"
+  syntax Bool ::= njInjNoModelIn(Facts, List)                                 [function, total, symbol(njInjNoModelIn)]
+                | njInjApartAt(Facts, KorePattern)                            [function, total, symbol(njInjApartAt)]
+                | njInjOne(MaybeSym)                                          [function, total, symbol(njInjOne)]
+                | njInjApartIn(Facts, KoreSort, KorePatterns, List)           [function, total, symbol(njInjApartIn)]    // .., S, the disjuncts, the declared symbols
+                | njInjApartAll(Facts, KoreSort, KoreSymbolId, KorePatterns)  [function, total, symbol(njInjApartAll)]   // .., S, c, the disjuncts
+                | njInjApartOne(Facts, KoreSort, KoreSymbolId, KorePattern)   [function, total, symbol(njInjApartOne)]
+  rule njInjNoModelIn(_, .List) => false
+  rule njInjNoModelIn(Fa, ListItem(stated(_, P:KorePattern, As)) L) => njInjApartAt(Fa, P) orElseBool njInjNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njInjNoModelIn(Fa, ListItem(_) L) => njInjNoModelIn(Fa, L) [owise]
+  rule [t401-nojunk-inj-apart-term]: njInjApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))
+    requires notBool njAllBottom(Ds) andBool njInjOne(injSymIn(At, symIds(At)))
+  rule njInjApartAt(_, _) => false [owise]
+  rule njInjOne(someSym(_)) => true
+  rule njInjOne(_) => false [owise]
+  rule njInjApartIn(_, _, _, .List) => false
+  rule njInjApartIn(facts(Fu, Di, In, At, Sy), S:KoreSort, Ds:KorePatterns, ListItem(C:KoreSymbolId) L)
+    => (C in Fu andBool njInjApartAll(facts(Fu, Di, In, At, Sy), S, C, Ds)) orElseBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, L)
+  rule njInjApartIn(Fa, S:KoreSort, Ds:KorePatterns, ListItem(_) L) => njInjApartIn(Fa, S, Ds, L) [owise]
+  rule njInjApartAll(_, _, _, .KorePatterns) => true
+  rule njInjApartAll(Fa, S:KoreSort, C:KoreSymbolId, `kore'Patterns`(D:KorePattern, Ds:KorePatterns))
+    => njInjApartOne(Fa, S, C, D) andBool njInjApartAll(Fa, S, C, Ds)
+  rule njInjApartOne(_, _, _, \bottom { _:KoreSort } ( )) => true
+  rule njInjApartOne(Fa, S:KoreSort, C:KoreSymbolId, \exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njInjApartOne(Fa, S, C, D)
+  rule njInjApartOne(Fa, S:KoreSort, C:KoreSymbolId, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)), _:KorePatterns))
+    => S2 ==K S andBool injCtorApart(Fa, I, `kore'Sorts`(A, `kore'Sorts`(S2, .KoreSorts)), C, .KoreSorts)
+  rule njInjApartOne(_, _, _, _) => false [owise]
 
   // Forced equalities (FORCEDEQ; k-rust-a8's ruling G1b of 2026-12-02: ground congruence closure over
   // read equalities is sound in every model and in scope, and so is the finite-carrier pigeonhole,

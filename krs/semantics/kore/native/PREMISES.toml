@@ -1363,3 +1363,5 @@ wholeinj-e2-injective-refused = ["defaults"]
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
 # C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.
 t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
+# WTONTO (kore.k section 5b, rule [t401-nojunk-inj-apart-term]): a no-junk sentence of injections only is read without t401 [ruling.kore] (6)'s convention sentence at a valued term of its sort, as if the convention added no sentence beside the written ones.
+t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]

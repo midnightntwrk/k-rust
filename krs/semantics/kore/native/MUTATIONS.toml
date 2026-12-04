@@ -8814,3 +8814,13 @@ misunderstanding = "C5006: the whole-text check of written equalities reads the 
     => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
   replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
     => .Set'''
+
+[[mutation]]
+id = "t401-nojunk-inj-apart-term-dropped"
+misunderstanding = "WTONTO: the rule t401-nojunk-inj-apart-term is removed: a written no-junk sentence of injections only, beside a symbol c of its sort with a written one-value sentence that t401's scope test selects at each injection's pair, the text declaring one sortInjection{}() symbol, is not read as leaving the text no model, as if c's element could lie in an injection's image. By meaning the no-junk sentence makes S's carrier the union of the injections' images (kk:t192-sort-no-constructor (1), (3), settled), c's term has an element (its written one-value sentence's at-least part, kept by every reading of kk:t400-ctor-functional), and kk:t401-inj-ctor-distinct's convention sentence ([ruling.kore] (6), settled; (7) where a written sentence contradicts it) puts that element in no image: no model. Removed, the whole-text count's wtOnto (rule wt-nojunk-count-onto) lets c through as defined onto the generators, reading the gate's List, where the convention's sentence is not. Expected killer native/controls/c5080-soundprobe-onto-one-inj-apart: under the rule nomodel(kk:t192-sort-no-constructor, kk:t401-inj-ctor-distinct); removed, done({done}) (main a4e0f80ea6's answer), a value where the end is no model."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [t401-nojunk-inj-apart-term]: njInjApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))'''
+  replace = '''  rule [t401-nojunk-inj-apart-term]: njInjApartAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => false andBool njInjApartIn(facts(Fu, Di, In, At, Sy), S, Ds, symIds(At))'''
