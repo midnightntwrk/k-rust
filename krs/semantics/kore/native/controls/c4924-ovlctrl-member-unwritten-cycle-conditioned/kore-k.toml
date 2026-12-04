@@ -10,43 +10,61 @@
 #   carrying constructor{}(). Each symbol has one value at every argument by a written sentence. The
 #   overload axiom Q(inj{V,T}(K0), K1) = L(K0, K1) with its symbol-overload{}(Q, L) attribute: an
 #   overload family {Q, L} of result sort T (kk:t407-overload-uncovered [ruling.kore] (2)), L the
-#   least member. Nothing else is written of L: no no confusion with itself or with z, and no
-#   injective{}(). r1 check(X, X) => found of priority 40, r2 check(X, Z) => other. The start is
-#   check(Y, L(v, Y)), Y an element variable of T.
+#   least member, Q covered where its first argument is an injected element of V. Nothing else is
+#   written of L: no no confusion with itself or with z, and no injective{}(). r1 check(X, X) => found
+#   of priority 40, r2 check(X, Z) => other. The start is check(Y, L(v, Y)), Y an element variable of T.
 #   The point. r2 matches the start at every valuation; r1 where y = L(v, y) (check one way, found and
 #   other apart from check's terms, under every reading of kk:t396-ctor-attribute-alone: no members,
 #   heading no equation). L is a member, so no reading of t396 states its no confusion
 #   (kk:t396-ctor-attribute-alone [ruling.kore], on members; kk:t228-ctor-distinct (4); rule
-#   [t396-members-left-out]). The family is closed under meets
-#   on its sorts ((T, T) and (V, T) meet at (V, T), where L stands), so the policy meet-closed-family
-#   (registry row overload-uncovered-arguments) picks overload-equal: L(x) is apart from z, from
-#   inj{V,T}(v) and from Q's terms at uncovered arguments. But overload-equal "states nothing of one
-#   production against itself, P(x) against P(y)" (kk:t407-overload-uncovered#overload-equal), and a
-#   member's injectivity comes only from a written sentence or its own injective{}() under
-#   kk:t493-injective-attribute-alone; L has neither. So L's one way is no fact, and y = L(v, y) is
-#   excluded by none: T the elements z, i = inj(v), a and q, L(v, x) = a at every x, Q(i, x) = a by the
-#   overload axiom and Q = q elsewhere, keeps every written sentence, overload-equal's statements, and
-#   t396's no junk with kk:t710-ctor-terms-finite's generated (a = L(v, z), q = Q(z, z): the no junk
-#   counts members, Q among them, among T's generators, kk:t396-ctor-attribute-alone [ruling.kore], on
-#   members), and has y = a a solution; the free model has none. Under t396's stated-laws-only and
-#   no-confusion, which state no no junk, and under t710's one-step, the same model stands. Under
-#   overload-equal-covered-only nothing more is stated, and the same holds.
-#   The end's form. Whether the start meets \exists X. check(X, X) is a fact the decided theory does not
-#   state, of kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)); every other fact the
-#   step uses is written (one value of each symbol) or stated by t396 (check's one way, found and other
-#   apart from it), so t423's limit (7) is not met. The finals at every valuation are the list: found
-#   under the predicate that the start meets \exists X. check(X, X), and other under its \not, Y keeping
-#   its name and the rule's X bound, as at native/controls/c2252-finfollow2-cycle-hooked-identity.
-#   The readings. Under kk:t407-overload-uncovered's distinct the members are apart at every argument,
-#   against the written overload axiom at covered ones (Q(inj(v), x) and L(v, x) one element with a
-#   value): no model. Under overload-equal, overload-equal-covered-only and as-written (here the overload
-#   axiom alone) the list. So the strict end is open on t407. No reading of t396 or t710 parts it: none
-#   gives L's one way, and check's is stated under all. The default end is the list.
-#   What kore.k reaches. cycSortClean finds T unclean: L carries constructor{}(), is a member
-#   (t396Reaches false) and its no confusion is not written (cycWrittenFree false), so cycFam holds of
-#   no constructor of T, the cycle reader decides nothing, and section 5b splits on the unstated fact.
-#   Companion: c4923-ovlctrl-member-written-free-acyclic, where L's one way and its apartness from z are
-#   written and the end is {other}.
+#   [t396-members-left-out]); whether y = L(v, y) has a solution is the point of
+#   kk:t407-overload-uncovered, with kk:t396-ctor-attribute-alone's no junk and
+#   kk:t710-ctor-terms-finite's finiteness.
+#   The default pick. The family is closed under meets on its sorts ((T, T) and (V, T) meet at (V, T),
+#   where L stands), so the policy meet-closed-family (registry row overload-uncovered-arguments) picks
+#   overload-equal. It states, at arguments no more specific overload covers, the tutorial's sentence
+#   in both halves (kk:t407-overload-uncovered#overload-equal, KCore 2026-12-04): P(x) apart from the
+#   other members' terms, from the sort's constructors outside the family and from inj{S',S}(v), and
+#   P(x), P(y) sharing no element unless x is y. No overload is more specific than L, so every argument
+#   of L is uncovered: L is one way, and L(x) is apart from z, from inj{V,T}(v) and from Q's terms at
+#   Q's uncovered arguments. kk:t396-ctor-attribute-alone's default constructors-unless-equated states
+#   T's no junk and counts members among the generators ([ruling.kore], on members: "The no junk, where
+#   a reading states it, still counts members among the sort's generators"); under
+#   kk:t710-ctor-terms-finite's default generated every element of T is then the value of a finite term
+#   of z, L, Q and inj{V,T} at v. And y = L(v, y) has no solution: take a least term whose value is y.
+#   It is not z or inj(v) (L apart from both), nor Q(a, b) at an uncovered a (L apart from Q's terms
+#   there); at a covered a, Q(inj(v), b) is L(v, b) by the written overload axiom, and L(v, b) = L(v, y)
+#   gives b = y by L's one way, b a smaller term; and L(v, y') = L(v, y) gives y' = y, smaller again.
+#   So r1 applies nowhere, and the start steps to other alone, final (kk:t06-final-configuration): the
+#   default end is {other}. A model under the defaults: T the finite terms of z, inj(v), L and Q at
+#   uncovered arguments, Q(inj(v), x) the term L(v, x), the terms apart from one another.
+#   The readings part the end. Under kk:t407-overload-uncovered's overload-equal-covered-only nothing is
+#   stated of the family's terms at uncovered arguments, and L's one way has no other ground: no written
+#   sentence, and no injective{}() for kk:t493-injective-attribute-alone. T the elements z, i = inj(v),
+#   a and q, L(v, x) = a at every x, Q(i, x) = a by the overload axiom and Q = q elsewhere, keeps every
+#   written sentence and t396's no junk with t710's generated (a = L(v, z), q = Q(z, z)), and has y = a
+#   a solution. Under as-written (the overload axiom alone) the same model stands. Under distinct the
+#   members are apart at every argument, against the written overload axiom at covered ones
+#   (Q(inj(v), x) and L(v, x) one element with a value): no model. So the strict end is open on t407.
+#   It is open on t710 too: its one-step states no finiteness, and an element e = L(v, e), with T the
+#   terms built over z, inj(v) and e as above (Q and L at e giving fresh terms, Q(inj(v), x) the term
+#   L(v, x)), keeps every written sentence, overload-equal's statements and the no junk
+#   (kk:t710-ctor-terms-finite (3)). It is open on t396: under stated-laws-only and
+#   no-confusion the attribute states no no junk, so generated states no finiteness of T
+#   (kk:t710-ctor-terms-finite (5)), and the same e is a model; constructors-for-sort states the no
+#   junk and agrees with the default. Where a reading leaves the fact unstated, whether the start meets
+#   \exists X. check(X, X) is of kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)),
+#   every other fact of the step being written or stated by t396, and the finals are the list: found
+#   under that predicate and other under its \not, Y keeping its name and the rule's X bound.
+#   What the control tells. It is the companion of c4923-ovlctrl-member-written-free-acyclic, which
+#   writes L's one way and its apartness from z; here nothing is written of L, and the default {other}
+#   rests on overload-equal's statements alone. A reader that takes L's one way only from a written
+#   sentence or an injective{}() attribute reaches the conditioned list: sound, true in every model,
+#   and weaker than the default end. What kore.k reaches: cycSortClean finds T unclean (L carries
+#   constructor{}(), is a member, t396Reaches false, and its no confusion is not written, cycWrittenFree
+#   false), so cycFam holds of no constructor of T, the cycle reader decides nothing, and section 5b
+#   splits on the unstated fact: the conditioned list, a precision gap waived as WAIVE4924 in FLOW.toml
+#   (KK-OVL-UNCOVERED, closed forward by OVLATTR). krust's OVLREC-4924 gives {other}.
 
 [inputs]
 DEF = { "$file" = "c4924-ovlctrl-member-unwritten-cycle-conditioned.kore" }
@@ -55,4 +73,4 @@ MODULE = "C4924-OVLCTRL-MEMBER-UNWRITTEN-CYCLE-CONDITIONED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblfound\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Ceil`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"LblL\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'ElemVar`(#token(\"Y\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortP\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"Lblcheck\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblother\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
