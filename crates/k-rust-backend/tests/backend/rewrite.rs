@@ -270,6 +270,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // no count or record its reading, so they carry no point, and their
                         // digests are the ones taken before the field.
                         | "open: None,"
+                        // `SymbolAttributes::array_constructor`, added later (T764: Array's
+                        // constructor, marked by its declaration, holds t764's pair open): no
+                        // symbol of these pins' definitions is Array's constructor, so its unset
+                        // line is left out and the digests are the ones taken before the field.
+                        | "array_constructor: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -10446,6 +10451,19 @@ fn pruned_to_growing_survivor_definition() -> BackendDefinition {
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
 
+/// Whether `diagnostic` records the contradicted claim of `dead(a)` (its equation `dead`), the
+/// record the refutation of `to-dead`'s candidate leaves on the path.
+fn is_dead_contradiction(definition: &BackendDefinition, diagnostic: &BackendDiagnostic) -> bool {
+    let dead = internal_term(definition, "dead{}(a{}())");
+    matches!(
+        diagnostic,
+        BackendDiagnostic::ContradictedClaim(claim)
+            if claim.total().is_some_and(|total| {
+                total.application == dead && total.label.as_deref() == Some("dead")
+            })
+    )
+}
+
 fn execute_pruned_to_growing_survivor(
     definition: &BackendDefinition,
     options: ExecutionOptions,
@@ -10500,14 +10518,23 @@ fn a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor() {
         panic!("expected one proposed successor");
     };
     // `dead`'s claim (`functional{}()` alone) is kk:t397's reading `functional-axiom`: the
-    // contradiction of `dead(a)` that removes `to-dead` rests on that reading, so the path fact
-    // is dependent and not ground, and the leaf records the reading in place of a ground
-    // contradiction's record (moved from the `ContradictedClaim` of `dead` at `to-dead`).
+    // contradiction of `dead(a)` that removes `to-dead` rests on that reading, which the leaf
+    // records. Since ANSWERKIND-C (claims of a symbol whose one value rests on
+    // `functional{}()` alone are checked), the contradiction is also recorded, holding under the
+    // recorded reading, after it (re-recorded once; before, the reading stood in its place).
+    let [reading, contradiction] = leaf.diagnostics.as_slice() else {
+        panic!(
+            "expected the reading and the contradiction: {:?}",
+            leaf.diagnostics
+        );
+    };
     assert_eq!(
-        leaf.diagnostics,
-        [BackendDiagnostic::ParameterReading(
-            crate::support::FUNCTIONAL_AXIOM
-        )]
+        reading,
+        &BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM)
+    );
+    assert!(
+        is_dead_contradiction(&definition, contradiction),
+        "{contradiction:?}"
     );
     assert!(leaf.branch.is_empty());
     assert!(leaf.observations.is_empty(), "{:?}", leaf.observations);
@@ -10566,14 +10593,22 @@ fn a_sole_branch_survivor_on_a_terminal_rule_ends_the_path_after_it() {
     // As in `a_sole_branch_survivor_on_a_cut_point_rule_is_a_proposed_successor`: the reading
     // the contradiction rests on, in place of the ground contradiction's record. The terminal
     // leaf is an end, so it also records the count the step that introduced its constructors
-    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded).
+    // owes, `one-value` (ruling a8, 2026-12-02; re-recorded), and, since ANSWERKIND-C, the
+    // contradiction of `dead(a)` itself, holding under the recorded reading (re-recorded once).
+    let [recorded @ .., contradiction] = leaf.diagnostics.as_slice() else {
+        panic!("expected diagnostics: {:?}", leaf.diagnostics);
+    };
     assert_eq!(
-        leaf.diagnostics,
+        recorded,
         [
             BackendDiagnostic::ParameterReading(crate::support::FUNCTIONAL_AXIOM),
             term_budget_exhausted(3),
             BackendDiagnostic::ParameterReading(crate::support::ONE_VALUE),
         ]
+    );
+    assert!(
+        is_dead_contradiction(&definition, contradiction),
+        "{contradiction:?}"
     );
     assert_observations_anchor_into_branch(leaf);
     let stream = observed(leaf);

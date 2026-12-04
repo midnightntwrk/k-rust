@@ -3321,15 +3321,15 @@ impl EquationAxiom<'_> {
     /// Where the axiom applies by written sentences alone, in the narrow form
     /// [`equation_tie_sentences`] reads: for each argument position, the ground pattern of one
     /// element its premise puts the argument in, or `None` where the premise leaves it free;
-    /// with the right side, written one element at every valuation. `None` where the axiom is not
-    /// of that form.
+    /// with what the right side states there ([`TieValue`]). `None` where the axiom is not of
+    /// that form.
     ///
     /// The form: no `concrete` or `symbolic` attribute; `f` without sort parameters; the `Ti`
     /// pairwise distinct element variables; `P` a conjunction (`\and`, nested) of `\top` and of
     /// memberships `\in(Ti, Pi)`, one at most for each `Ti`, each `Pi` variable-free and one
     /// element by written one-value sentences ([`written_one_element`]); `Q` alone or as
-    /// `\and(Q, \top)`, an application one element at every valuation.
-    fn point(&self, theory: &[&Pattern]) -> Option<(Vec<Option<&Pattern>>, &Pattern)> {
+    /// `\and(Q, \top)`, an application one element at every valuation, or `\bottom`.
+    fn point(&self, theory: &[&Pattern]) -> Option<(Vec<Option<&Pattern>>, TieValue<'_>)> {
         if has_attribute(self.attributes, "concrete")
             || has_attribute(self.attributes, "symbolic")
             || !self.head.sort_parameters.is_empty()
@@ -3372,9 +3372,26 @@ impl EquationAxiom<'_> {
             },
             value => value,
         };
-        (matches!(value, Pattern::Application { .. }) && written_one_element(theory, value))
-            .then_some((at, value))
+        match value {
+            Pattern::Bottom { .. } => Some((at, TieValue::Empty)),
+            Pattern::Application { .. } if written_one_element(theory, value) => {
+                Some((at, TieValue::Element(value)))
+            }
+            _ => None,
+        }
     }
+}
+
+/// What an equation axiom of [`EquationAxiom::point`]'s form states its application at every
+/// valuation where its premise holds.
+#[derive(Clone, Copy)]
+enum TieValue<'p> {
+    /// The set of this application, one element at every valuation by written one-value
+    /// sentences ([`written_one_element`]).
+    Element(&'p Pattern),
+    /// The empty set: the right side is `\bottom`, which denotes nothing by its form
+    /// (kk:t128-eq-rhs-bottom).
+    Empty,
 }
 
 /// Whether `pattern` is an application with no variable at any depth.
@@ -3465,7 +3482,9 @@ fn equation_axioms<'m>(
 ///   which both premises put the argument in a pattern, the same pattern;
 /// - their right sides applications of two different symbols `h1` and `h2`, each one element at
 ///   every valuation by written one-value sentences, and the no-confusion of `h1` and `h2` at
-///   every argument written ([`apart_everywhere`]).
+///   every argument written ([`apart_everywhere`]); or one right side `\bottom` (alone or as
+///   `\and(\bottom, \top)`), empty at every valuation by its form (kk:t128-eq-rhs-bottom), and
+///   the other such an application `h1`.
 ///
 /// The derivation. Every carrier is non-empty, and each `Pi` is one element, so there is a
 /// tuple `u` of elements that is, at every position, the element of the `Pi` either premise
@@ -3477,7 +3496,10 @@ fn equation_axioms<'m>(
 /// one-element set of `h2`'s, which share no element: no interpretation satisfies the sentences
 /// and the text has no model, kk:t836-written-facts-no-denotation's clause (a), two equations of
 /// one priority that both apply at an argument and state two values the text makes apart.
-/// Where both are `owise` equations, kk:t210-eq-several-owise [ruling] rules it too: "a text
+/// With an empty side, `f(u)` is the empty set and a one-element set of `h1`'s: no set is both,
+/// clause (a') of the same entry (one equation states the application empty by its right
+/// side's form, the other a set a written one-value sentence gives an element). Two empty sides
+/// state one set, and are not read. Where both are `owise` equations, kk:t210-eq-several-owise [ruling] rules it too: "a text
 /// whose [owise] equations disagree where both apply has no model there"; the answer names both
 /// entries (k-rust-a8's ruling SINGLESB3 of 2026-12-02).
 ///
@@ -3517,21 +3539,42 @@ fn equation_tie_sentences(
                     (Some(one), Some(other)) => one == other,
                     _ => true,
                 });
-                let (
-                    Pattern::Application { symbol: one, .. },
-                    Pattern::Application { symbol: other, .. },
-                ) = (first_value, second_value)
-                else {
-                    continue;
-                };
-                if !meet
-                    || one.name == other.name
-                    || !theory
-                        .iter()
-                        .any(|axiom| apart_everywhere(axiom, &one.name, &other.name))
-                {
+                if !meet {
                     continue;
                 }
+                let reason = match (first_value, second_value) {
+                    (
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                        TieValue::Element(Pattern::Application { symbol: other, .. }),
+                    ) if one.name != other.name
+                        && theory
+                            .iter()
+                            .any(|axiom| apart_everywhere(axiom, &one.name, &other.name)) =>
+                    {
+                        format!(
+                            "at an argument where both premises hold, where they make {symbol}'s \
+                             application {}'s one element and {}'s, which the written \
+                             no-confusion of the two at every argument makes apart",
+                            one.name, other.name
+                        )
+                    }
+                    (
+                        TieValue::Empty,
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                    )
+                    | (
+                        TieValue::Element(Pattern::Application { symbol: one, .. }),
+                        TieValue::Empty,
+                    ) => {
+                        format!(
+                            "at an argument where both premises hold, where they make {symbol}'s \
+                             application the empty set, by one right side's form, and {}'s one \
+                             element",
+                            one.name
+                        )
+                    }
+                    _ => continue,
+                };
                 let print = |equation: &EquationAxiom<'_>| {
                     format!(
                         "{} of the module {}",
@@ -3547,12 +3590,6 @@ fn equation_tie_sentences(
                         print(second)
                     ),
                 };
-                let reason = format!(
-                    "at an argument where both premises hold, where they make {symbol}'s \
-                     application {}'s one element and {}'s, which the written no-confusion of \
-                     the two at every argument makes apart",
-                    one.name, other.name
-                );
                 let owise = [first, second]
                     .iter()
                     .all(|equation| has_attribute(equation.attributes, "owise"));

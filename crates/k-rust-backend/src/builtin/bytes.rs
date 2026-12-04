@@ -228,6 +228,7 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
             UnsupportedHookReason::Unspecified {
                 defined: false,
                 defined_at_defined_arguments: false,
+                at_a_silence: false,
                 detail: "String2Bytes of a string holding a code point above 255 is one Bytes \
                          no sentence names (kk:t461-bytes-string-char-map (3))"
                     .into(),
@@ -732,6 +733,7 @@ fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
                 ),
                 defined: super::total_at_defined_arguments(),
                 defined_at_defined_arguments: super::declared_total(),
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -908,6 +910,7 @@ fn length_mint(
                 ),
                 defined: total && super::arguments_defined(),
                 defined_at_defined_arguments: total,
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -1022,6 +1025,7 @@ fn bytes_to_hex(arguments: &[Term]) -> HookResult<BuiltinResult> {
                     .to_owned(),
                 defined: super::arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -1045,6 +1049,7 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
             UnsupportedHookReason::Unspecified {
                 defined: false,
                 defined_at_defined_arguments: false,
+                at_a_silence: false,
                 detail: format!(
                     "Int2Bytes with the negative length {}",
                     describe_int(&length)
@@ -1442,6 +1447,7 @@ mod tests {
                     hex(&letter),
                     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                         defined_at_defined_arguments: true,
+                        at_a_silence: false,
                         point: None,
                         ..
                     })
@@ -1898,6 +1904,7 @@ mod tests {
             Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: None,
                     ..
                 }

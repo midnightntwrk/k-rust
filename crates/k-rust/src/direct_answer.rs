@@ -104,6 +104,7 @@ use k_rust_domain::{KoreKFloatRefusal, kore_k_float_text};
 use k_rust_kore::kore::ast::{Definition, Pattern, Sentence, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
+use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
@@ -2263,6 +2264,15 @@ fn run_record(
     {
         return Ok(record);
     }
+    // A sort whose generators build no finite term (`kore::no_base::no_base_sort`): no model
+    // under the no junk kk:t396's default states beside kk:t710's `generated`, the theory's and
+    // not the start's, so it is answered before the search and before a unit law's fragment
+    // ([`unit_law_run`]), whose model is one of t710's `one-step` only ([`no_base_answer`]).
+    if let Some(found) = no_base_sort(definition, module_name)
+        && let Some(record) = no_base_answer(&found, mode, named, ids.clone())?
+    {
+        return Ok(record);
+    }
     // A hooked symbol whose hook gives it no value at some argument under `hook-carries`, beside
     // a fact that gives it one value at every argument (`crate::whole_text::hook_silence`): no
     // model of the theory under that reading, whatever the start holds and whether or not a
@@ -2560,6 +2570,107 @@ fn no_model_resting_on(
     }))
 }
 
+/// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` of
+/// `constructor-attribute-meaning`, checked against the registry at compile time: it states the
+/// no junk of every sort with a symbol that carries `constructor{}()`, as `constructors-for-sort`
+/// does; `stated-laws-only` and `no-confusion` state none.
+const CONSTRUCTORS_UNLESS_EQUATED: ParameterReading = ParameterReading::at(
+    OpenPoint::at("constructor-attribute-meaning"),
+    "constructors-unless-equated",
+);
+
+/// kk:t710-ctor-terms-finite's default `generated` of `constructor-terms-finite`, checked against
+/// the registry at compile time: every element of a constructor family is the value of a finite
+/// term of its constructors; `one-step` states no finiteness.
+const GENERATED: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERMS_FINITE, "generated");
+
+/// The answer of a request whose theory has a sort whose generators build no finite term
+/// (`found`): `nomodel({kk:t710-ctor-terms-finite})`, recording `ids`, the request's named
+/// readings, and the two readings the derivation rests on, one of each point: a reading of
+/// kk:t396's `constructor-attribute-meaning` that states no junk (`constructors-for-sort` or the
+/// default [`CONSTRUCTORS_UNLESS_EQUATED`]) and kk:t710's [`GENERATED`].
+///
+/// A request that names another reading of either point (`stated-laws-only`, `no-confusion`,
+/// `one-step`) is one under which the theory may have a model: the answer is `None` and the
+/// caller runs on, as where no such sort is found. Otherwise a point the request names is read by
+/// the named reading; a default run takes each other point's decided default, recorded; a strict
+/// run that names a point not stops at it, `unsupported` as at every strict stop
+/// ([`tickets::STRICT_STOP`]), naming each such point.
+fn no_base_answer(
+    found: &NoBaseSort<'_>,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+    mut ids: Vec<String>,
+) -> Result<Option<DirectRecord>, DirectFailure> {
+    let cause = format!("{found}: the theory has no model");
+    let rested_on: [(ParameterReading, &[&str]); 2] = [
+        (
+            CONSTRUCTORS_UNLESS_EQUATED,
+            &[
+                CONSTRUCTORS_FOR_SORT.reading,
+                CONSTRUCTORS_UNLESS_EQUATED.reading,
+            ],
+        ),
+        (GENERATED, &[GENERATED.reading]),
+    ];
+    if rested_on.iter().any(|(default, meets)| {
+        named
+            .reading_of(default.parameter)
+            .is_some_and(|asked| !meets.contains(&asked))
+    }) {
+        return Ok(None);
+    }
+    let mut unnamed = Vec::new();
+    for (default, _) in rested_on {
+        let parameter = default.parameter;
+        let id = match named.reading_of(parameter) {
+            Some(asked) => reading_id(parameter, asked)?,
+            None if mode == ReadingModeArg::Strict => {
+                unnamed.push((parameter, reading_id(parameter, default.reading)?));
+                continue;
+            }
+            // A default run takes its rows' defaults only.
+            None if !default.is_decided() => return Ok(None),
+            None => reading_id(parameter, default.reading)?,
+        };
+        ids.push(id);
+    }
+    ids.sort();
+    ids.dedup();
+    if !unnamed.is_empty() {
+        return Ok(Some(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: tickets::STRICT_STOP,
+                cause: format!(
+                    "a strict run stops at the open point(s) {}: {cause} only by a reading of \
+                     each that states it ({}), which a strict run does not take",
+                    unnamed
+                        .iter()
+                        .map(|(parameter, _)| *parameter)
+                        .collect::<Vec<_>>()
+                        .join(" and "),
+                    unnamed
+                        .iter()
+                        .map(|(_, id)| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            },
+            readings: ids,
+            picks: Vec::new(),
+        }));
+    }
+    Ok(Some(DirectRecord {
+        answer: DirectAnswer::NoModel {
+            entries: BTreeSet::from([NO_BASE_ENTRY]),
+            cause,
+        },
+        readings: ids,
+        picks: Vec::new(),
+    }))
+}
+
 /// The unit laws of a theory that carries `unit{}(..)` unhooked, and `start` in their normal
 /// form ([`unit_normal`]), where krust can run it; else why not.
 ///
@@ -2567,7 +2678,10 @@ fn no_model_resting_on(
 ///
 /// 1. the theory lies in a fragment where it has a model ([`unit_law_fragment`]): the no-model
 ///    check finding nothing ([`unit_law_no_model`], asked before) shows no model is missed only
-///    there, since outside a fragment its silence is no evidence;
+///    there, since outside a fragment its silence is no evidence. The fragment's model is one of
+///    kk:t710-ctor-terms-finite's `one-step` where a sort's generators build no finite term; a
+///    run reaches here past [`no_base_answer`] only where the request names a reading under
+///    which that sort is no evidence of no model;
 /// 2. no state of the run holds an application of a unit-law symbol: the start in normal form
 ///    applies none, and neither does any rewrite axiom's side or premise as the load classifies
 ///    it, nor any equation or other classified axiom. A step builds a state of the rule's right
