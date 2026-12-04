@@ -8386,7 +8386,7 @@ impl Cover {
 /// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
 /// application to a generator's form, so the run leaves it as written. The cover: at one position
 /// of [`Cover`]'s patterns of one kind, those patterns match every form of every generator `gi`
-/// ([`covered_forms`], [`covers_every_form`]: heads alone are no cover, a pattern's conditions are
+/// ([`covered_forms`], [`CoverageSorts`]: heads alone are no cover, a pattern's conditions are
 /// set aside, and a variable written there is no generator's form and covers none).
 ///
 /// Why it bears on the answer. The sentence holds only where every element of `D` is a

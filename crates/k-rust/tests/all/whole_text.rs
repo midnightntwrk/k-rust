@@ -11022,7 +11022,7 @@ fn refuses_at_constructor_coverage(context: &str, inputs: &(String, String, Stri
 
 /// `inputs` find no coverage form, and a default run answers as the run does without the
 /// whole-text refusal (here the run's own stop at the match of g(h()) it leaves undecided).
-fn answers_uncovered(context: &str, inputs: &(String, String, String)) {
+fn finds_no_coverage(context: &str, inputs: &(String, String, String)) {
     let forms = found_forms(inputs);
     assert!(
         !forms.iter().any(|form| form.name().contains("coverage")),
@@ -11046,10 +11046,11 @@ fn answers_uncovered(context: &str, inputs: &(String, String, String)) {
 /// A sort-parametric constructor gives one generator per instance (kk:t396-ctor-attribute-alone
 /// (14); k-rust-a8's ruling of 2026-12-05, NJCOV-2c): c{S}(S) at D, beside z, is c{D} and c{P} over
 /// the text's sorts. The rules g(z()), g(c{D}(X)) and g(c{P}(Y)) cover every one, so t396's default
-/// no junk makes h()'s element one they rewrite and the final g(h()) is wrong: refused at the
-/// coverage (it was answered, the generator read at its sort variable, which no rule writes). The
-/// cause: without the rule at c{P} the instance c{P} is uncovered, so h()'s element may be one no
-/// rule rewrites: no coverage is found, and the run answers as its own steps decide.
+/// no junk makes h()'s element one they rewrite, and an answer leaving g(h()) as written would be
+/// wrong: refused at the coverage (no coverage was found before, the generator read at its sort
+/// variable, which no rule writes). The cause: without the rule at c{P} the instance c{P} is
+/// uncovered, so h()'s element may be one no rule rewrites: no coverage is found, and the run
+/// answers as its own steps decide.
 #[test]
 fn a_sort_parametric_constructor_is_covered_per_instance() {
     const DECLARATIONS: &str = r"  symbol Lblz{}() : SortD{} [constructor{}(), functional{}(), injective{}()]
@@ -11063,7 +11064,7 @@ fn a_sort_parametric_constructor_is_covered_per_instance() {
         "every instance",
         &coverage_instance_text("PARAM-ALL", DECLARATIONS, &[AT_Z, AT_C_D, AT_C_P]),
     );
-    answers_uncovered(
+    finds_no_coverage(
         "c{P} uncovered",
         &coverage_instance_text("PARAM-SOME", DECLARATIONS, &[AT_Z, AT_C_D]),
     );
@@ -11074,7 +11075,7 @@ fn a_sort_parametric_constructor_is_covered_per_instance() {
 /// NJCOV-2c: inj{A, D} of each generator of A). A's elements are a1's and a2-terms' by t396's
 /// default no junk (a2 recursive, so D is not finitely confined), and the rules g(d()),
 /// g(inj{A, D}(a1())) and g(inj{A, D}(a2(X))) cover every element of D: refused at the coverage
-/// (it was answered, inj's argument read against D's generators). The cause: without the rule at
+/// (no coverage was found before, inj's argument read against D's generators). Without the rule at
 /// a2 the injection's forms inj{A, D}(a2(..)) are uncovered, and no coverage is found.
 #[test]
 fn an_injection_is_covered_by_the_generators_of_the_sort_below() {
@@ -11092,7 +11093,7 @@ fn an_injection_is_covered_by_the_generators_of_the_sort_below() {
         "every element of A",
         &coverage_instance_text("INJ-ALL", DECLARATIONS, &[AT_D, AT_A1, AT_A2]),
     );
-    answers_uncovered(
+    finds_no_coverage(
         "a2 uncovered",
         &coverage_instance_text("INJ-SOME", DECLARATIONS, &[AT_D, AT_A1]),
     );
