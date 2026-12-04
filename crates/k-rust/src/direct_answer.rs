@@ -288,6 +288,15 @@ pub mod tickets {
     /// KK-NOMODEL-FINITE-APART (krs/semantics/kore/native/TICKETS.toml), which it answers at a
     /// written apart pair at a Bool or MInt sort it does not decide.
     pub const FINITE_APART: &str = "KK-KRUST-L3-FINITE-APART";
+    /// The text states a no-junk sentence at a sort beside a symbol of that sort whose
+    /// application no evaluation computes, where the patterns of equation axioms' arguments, or
+    /// of rewrite axioms' left sides, cover every generator of the sort at one argument position
+    /// (`crate::whole_text`, the `nojunk-coverage` form): the sentence makes the application a
+    /// generator's element, at which the covering equations or rules decide what the run, which
+    /// matches the patterns as written, leaves open. krust does not decide the union over the
+    /// generators' forms, so no answer that presumes a model is reported beside it (KCore's
+    /// ruling of 2026-12-05, lane NJCOV). Proposed spelling, for k-rust-a8.
+    pub const NOJUNK_COVERAGE: &str = "KK-KRUST-L3-NOJUNK-COVERAGE";
     /// An equation axiom's argument pattern applies a symbol that is no free generator (a
     /// function, or tied by an equation's left side, a convention law or an overload) beside a
     /// sibling of the same number (`crate::whole_text`, the `equation-argument-equated` form,
@@ -304,7 +313,7 @@ pub mod tickets {
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 29] = [
+    pub const ALL: [&str; 30] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -333,6 +342,7 @@ pub mod tickets {
         UNREAD_CONVENTION_LAW,
         COLLECTION_UNIT,
         FINITE_APART,
+        NOJUNK_COVERAGE,
         EQ_ARG_EQUATED,
     ];
 }
