@@ -237,8 +237,9 @@ fn string_to_token_of_no_element_takes_unnamed_element_or_stops_strict() {
         assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
         // A strict run granted the default takes it there and goes on, as a default-mode run.
         let granted = {
-            let named = NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
-                .expect("the default is a reading krust's code takes");
+            let named =
+                NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
+                    .expect("the default is a reading krust's code takes");
             let scope = ReadingScope::enter_named(ReadingMode::Strict, named);
             let result = with_evaluation(EvaluationMode::Execution, || {
                 evaluate_in_definition(&term(&definition, &pattern), &definition)
@@ -291,7 +292,11 @@ fn string_to_kvar_of_a_text_that_is_no_identifier_is_string_to_token_no_element(
                 ReadingScope::enter(mode),
                 &string_to("LblString2KVar", text),
             );
-            assert_eq!(result, Ok(BuiltinResult::Value(named.clone())), "{text}: {mode:?}");
+            assert_eq!(
+                result,
+                Ok(BuiltinResult::Value(named.clone())),
+                "{text}: {mode:?}"
+            );
             assert!(readings.is_empty(), "{text}: {mode:?}: {readings:?}");
         }
     }
@@ -326,8 +331,9 @@ fn string_to_kvar_of_a_text_that_is_no_identifier_is_string_to_token_no_element(
                 "{pattern}: strict: {strict:?}"
             );
             assert!(readings.is_empty(), "{pattern}: strict: {readings:?}");
-            let named = NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
-                .expect("the default is a reading krust's code takes");
+            let named =
+                NamedReadings::from_ids(&["kk:t529-string2token-hooked-sort#unnamed-element"])
+                    .expect("the default is a reading krust's code takes");
             let granted = in_scope(
                 ReadingScope::enter_named(ReadingMode::Strict, named),
                 &pattern,
@@ -463,7 +469,10 @@ fn a_builtin_value_at_a_sort_of_another_kind_is_not_applicable() {
     };
     assert_eq!(
         value,
-        term(&definition, r#"\dv{SortMyFloat{}}("3.0000000000000000e+00p53x11")"#)
+        term(
+            &definition,
+            r#"\dv{SortMyFloat{}}("3.0000000000000000e+00p53x11")"#
+        )
     );
 }
 
@@ -1066,8 +1075,7 @@ fn mint_and_float_hooks_read_no_token_of_a_sort_named_after_their_builtin() {
     );
     // `widthW` over a variable reads its sort's width by the sort's name, mint-kore-width's
     // `by-name` (kk:t800-mint-kore-width (5)), which a default-mode scope takes.
-    let _default =
-        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let _default = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let refused = |pattern: &str| {
         matches!(
             unhooked.internalize_term(&parse_pattern(pattern).expect("pattern should parse"), &[]),
@@ -1752,6 +1760,7 @@ fn a_range_map_is_not_read_through_one_of_several_sort_injections() {
                     defined: false,
                     defined_at_defined_arguments: false,
                     point: None,
+                    at_a_silence: true,
                     ..
                 })
             ),

@@ -10940,13 +10940,20 @@ fn root_unrewritten(
                 // (`defined_at_defined_arguments`): an argument that may denote nothing leaves
                 // the application's definedness unknown (`defined: false`), which is that
                 // argument's and no gap of the hook. Nor is an outcome at a parameter the run
-                // answered by a reading ([`read_at_a_point`]), whatever its definedness. An
+                // answered by a reading ([`read_at_a_point`]), whatever its definedness, nor one
+                // held at a silence of the text with no reading (`at_a_silence`), which denotes
+                // what the application denotes in each model and leaves nothing to compute. An
                 // outcome whose definedness is unknown even at defined arguments, at no parameter
                 // or at one left undecided, is still warned.
-                Some(UnsupportedHookReason::Unspecified {
-                    defined_at_defined_arguments: true,
-                    ..
-                }) => None,
+                Some(
+                    UnsupportedHookReason::Unspecified {
+                        defined_at_defined_arguments: true,
+                        ..
+                    }
+                    | UnsupportedHookReason::Unspecified {
+                        at_a_silence: true, ..
+                    },
+                ) => None,
                 Some(reason) if read_at_a_point(&reason) => None,
                 Some(reason @ UnsupportedHookReason::Unspecified { .. }) => unevaluated(reason),
                 outcome => match uncomputed_reason(outcome, has_equations) {
@@ -10977,6 +10984,9 @@ fn root_unrewritten(
                 reason,
                 UnsupportedHookReason::Unspecified {
                     defined_at_defined_arguments: true,
+                    ..
+                } | UnsupportedHookReason::Unspecified {
+                    at_a_silence: true,
                     ..
                 }
             )

@@ -166,6 +166,7 @@ fn unstated_injection() -> BuiltinResult {
         defined: false,
         defined_at_defined_arguments: false,
         point: None,
+        at_a_silence: true,
     })
 }
 

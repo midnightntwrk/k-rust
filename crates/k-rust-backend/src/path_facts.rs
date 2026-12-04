@@ -1404,12 +1404,18 @@ pub(crate) fn rule_work_depends() -> Dependence {
 /// equation, a simplification, a request). A run that depends on the point records it as the
 /// point (its stop, or the reading it takes, `crate::open_point`). Leaving the application
 /// unevaluated takes no reading, so the work that does so depends on no model through it, and
-/// noting nothing marks none ([`PathFact::makes_dependent`]).
+/// noting nothing marks none ([`PathFact::makes_dependent`]). So is an application held at a
+/// silence of the text with no reading (`Unspecified` `at_a_silence`): the definition leaves it
+/// open at no parameter, and there is nothing for an evaluator to compute nor any reading taken.
 pub(crate) fn note_unevaluated_hook(hook: &str, reason: &UnsupportedHookReason, allowance: bool) {
     if !OPEN.get()
         || matches!(
             reason,
             UnsupportedHookReason::Unspecified { point: Some(_), .. }
+                | UnsupportedHookReason::Unspecified {
+                    at_a_silence: true,
+                    ..
+                }
         )
     {
         return;
@@ -2002,6 +2008,7 @@ mod tests {
             defined: false,
             defined_at_defined_arguments: false,
             point,
+            at_a_silence: false,
         };
         let pointed = unspecified(Some(crate::open_point::OpenPoint::BYTES_NEGATIVE_START));
         let ((), run) = run(|| {
