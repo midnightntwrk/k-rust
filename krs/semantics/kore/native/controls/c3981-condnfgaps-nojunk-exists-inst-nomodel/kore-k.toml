@@ -12,7 +12,7 @@
 #   X:E); the apart axiom \not(\and(e1, e2)); and the no-junk sentence axiom{} \or{D}(a, \bottom{D}())
 #   [constructor{}()]. The start is ys(z).
 #   The theory has no model. A disjunction denotes the union of what its disjuncts denote
-#   (introduction-to-matching-logic.tex:732-736, kk:t192-sort-no-constructor (3), settled), and an axiom
+#   (introduction-to-matching-logic.tex:732-736), and an axiom
 #   holds in a model only where it denotes the whole carrier, so every element of D is in a's. inj{E, D}
 #   has at least one value at every element of E (its one-value axiom, under every reading of
 #   kk:t400-ctor-functional), so inj{E, D}(e1) and inj{E, D}(e2) denote nonempty sets of D's elements,
@@ -36,8 +36,8 @@
 #   ground constant whose written one-value sentence confines D to one element; the apartness written;
 #   that at-most part, at a symbol t400's test selects, needed, so under one-value only, as (6i)'s
 #   readings say). kk:t192-sort-no-constructor states that a
-#   carrier is not empty, and its (3) the disjunction's denotation, one step; it states no no model, so it
-#   is no id of this end.
+#   carrier is not empty; it states no no model, so it is no id of this end (the disjunction's denotation
+#   is the matching-logic introduction's, introduction-to-matching-logic.tex:732-736).
 #   What kore.k answers since CONDNFDECIDE. Rule [t192-nojunk-one-collapse] decides the no model before the
 #   start is read and answers nomodel(kk:t836-written-facts-no-denotation), the default end; the split gate
 #   is not reached, so the gate mutations below answer the same here and this control no longer tells them
