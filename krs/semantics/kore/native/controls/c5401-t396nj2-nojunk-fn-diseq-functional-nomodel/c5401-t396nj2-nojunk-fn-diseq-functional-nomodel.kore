@@ -1,0 +1,15 @@
+[]
+module C5401-T396NJ2-NOJUNK-FN-DISEQ-FUNCTIONAL-NOMODEL
+  // S has no hook and no domain values, and no sort lies below it; c is S's one symbol carrying
+  // constructor{}(), and carries functional{}(); f is a ground symbol of result S carrying no
+  // constructor{}() and no member
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}() : SortS{} []
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // f denotes exactly one element; no sentence is written of c's value
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  // f and c do not denote one set
+  axiom{R} \not{R} (\equals{SortS{}, R} (Lblf{}(), Lblc{}())) []
+endmodule []
