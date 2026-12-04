@@ -688,7 +688,8 @@ fn open_point_what(points: crate::open_point::OpenPoints) -> &'static str {
     };
     match point {
         OpenPoint::HOOK_AT_DECLARED_SORT => {
-            "a set holding an element twice at a sort not its hook's own"
+            "a hooked symbol at a sort not its hook's own (a collection hook at a collection sort \
+             K's text does not state it at, a set holding an element twice there)"
         }
         OpenPoint::MINT_LITERAL_OUT_OF_RANGE => {
             "an equation holding a machine-integer literal its width cannot hold may apply here"

@@ -475,6 +475,20 @@ pub fn execution_digest(
     Ok(ExecutionDigest(hasher.finalize().into()))
 }
 
+/// How `constructor{}()` states two symbols apart where no written sentence does
+/// ([`BackendDefinition::constructors_apart_by_attribute`]).
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum AttributeApartness {
+    /// Under every reading of kk:t396-ctor-attribute-alone: two free constructors no sentence
+    /// equates with another term (reason (4), "Where no sentence stands against it, it holds";
+    /// (11)). No reading is taken.
+    EveryReading,
+    /// Only under its default `constructors-unless-equated`, where the readings part: a free
+    /// constructor a written sentence equates with a variable of its sort, which heads no left
+    /// side, so the default keeps its no confusion.
+    DefaultReading,
+}
+
 /// A collection sort whose key names a symbol that carries no hook, so that the sort has no
 /// symbol of that role ([`BackendDefinition::unwritten_collection_roles`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -501,11 +515,15 @@ pub struct SortInfo {
     /// argument sorts of the symbol its `element{}()` key names are its element sorts
     /// (kk:t794-collection-sort-keys (3)), hooked or not.
     collection_description: Option<CollectionMetadata>,
-    /// At a collection sort whose declaration names its element and concatenation but carries
-    /// no `unit{}()` key, the symbol that plays the unit by its hook
-    /// ([`resolve_unnamed_units`]); `None` at every other sort
-    /// ([`BackendDefinition::collection_sorts_without_unit_key`]).
-    unit_by_hook: Option<Name>,
+    /// At a collection sort whose declaration names its element and concatenation, carries no
+    /// `unit{}()` key, and has no one symbol hooked with its domain's unit hook, that hook and
+    /// the symbols so hooked ([`resolve_unnamed_units`]); `None` at every other sort
+    /// ([`BackendDefinition::collection_sorts_without_a_unit`]).
+    unit_unresolved: Option<UnresolvedUnit>,
+    /// At such a sort, what its collection holds, read from its hook and the argument sorts of
+    /// the symbol its `element{}()` key names; `None` at every other sort, which has its
+    /// `collection_description` or is no collection sort.
+    shape_without_unit: Option<crate::builtin::CollectionShape<Sort>>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
     /// A range map has no other term: it is written with these symbols, its normal form.
@@ -3918,6 +3936,34 @@ impl BackendDefinition {
         &self.symbols
     }
 
+    /// Whether `constructor{}()` states the two loaded symbols `left` and `right` apart where no
+    /// written sentence does, and on what ground: the clash ground the matcher reads for two of
+    /// their applications (`head::ConstructorGround::of_clash`), so that a reader outside a run
+    /// asks the load's own classification rather than recomputing it. `None` where the symbols
+    /// are one, where either is not loaded or neither is a free constructor, where a written
+    /// sentence states them apart (the text's own fact, read from its sentences), or where the
+    /// attribute states them apart under no reading of kk:t396-ctor-attribute-alone (a symbol
+    /// heading a no-claim equation, an overload family's member, a symbol that does not carry
+    /// the attribute).
+    #[must_use]
+    pub fn constructors_apart_by_attribute(
+        &self,
+        left: &str,
+        right: &str,
+    ) -> Option<AttributeApartness> {
+        use crate::term::{HeadRole, head::ConstructorGround};
+        let (left, right) = (self.symbols.get(left)?, self.symbols.get(right)?);
+        let free = |symbol: &Symbol| symbol.attributes.head_role() == HeadRole::FreeConstructor;
+        if left.name == right.name || !(free(left) || free(right)) {
+            return None;
+        }
+        match ConstructorGround::of_clash(left, right) {
+            ConstructorGround::ReadingFree => Some(AttributeApartness::EveryReading),
+            ConstructorGround::AttributeOnly => Some(AttributeApartness::DefaultReading),
+            _ => None,
+        }
+    }
+
     /// The one symbol whose declaration's `symbol'Kywd'` attribute holds `label`, the K label
     /// K's `symbol(label)` gives a production; `None` where no declaration, or more than one,
     /// holds it. A builtin that builds terms of a sort its K source declares (`JSON-SYNTAX`'s
@@ -4450,7 +4496,8 @@ impl BackendDefinition {
                     collection,
                     range_map,
                     collection_description: None,
-                    unit_by_hook: None,
+                    unit_unresolved: None,
+                    shape_without_unit: None,
                     cell_collection: None,
                     instance_of: None,
                 };
@@ -4605,7 +4652,7 @@ impl BackendDefinition {
             }
         }
 
-        resolve_unnamed_units(unnamed_units, &mut sorts, &symbols)?;
+        resolve_unnamed_units(unnamed_units, &mut sorts, &symbols);
         attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
@@ -5615,16 +5662,18 @@ impl BackendDefinition {
             )
     }
 
-    /// The `LIST.List`, `SET.Set` and `MAP.Map` collection sorts whose declaration names their
-    /// element and concatenation and carries no `unit{}()` key, each with the symbol that plays
-    /// its unit by its hook, in the sorts' order. Read from the loaded declarations' keys, not
-    /// from any pattern. The key states nothing (kk:t794-collection-sort-keys), so the load
-    /// takes the unit by the hook (`resolve_unnamed_units`); a host decides what it answers of
-    /// such a text.
-    pub fn collection_sorts_without_unit_key(&self) -> Vec<(Name, Name)> {
+    /// The `LIST.List`, `SET.Set` and `MAP.Map` sorts whose declaration names their element and
+    /// concatenation, carries no `unit{}()` key, and has no one symbol hooked with the domain's
+    /// unit hook to play the unit (none, or several), each with that hook and the symbols so
+    /// hooked ([`UnresolvedUnit`]), in the sorts' order. Read from the loaded declarations and
+    /// symbols, not from any pattern. The key states nothing (kk:t794-collection-sort-keys), so
+    /// where one symbol carries the unit hook the load takes it as the unit and the sort is not
+    /// reported (`resolve_unnamed_units`); a reported sort loads with no collection, and a host
+    /// decides what it answers of such a text.
+    pub fn collection_sorts_without_a_unit(&self) -> Vec<(Name, UnresolvedUnit)> {
         self.sorts
             .iter()
-            .filter_map(|(sort, info)| Some((sort.clone(), info.unit_by_hook.clone()?)))
+            .filter_map(|(sort, info)| Some((sort.clone(), info.unit_unresolved.clone()?)))
             .collect()
     }
 
@@ -7530,6 +7579,18 @@ enum DeclaredCollection {
     UnitUnnamed(UnitUnnamed),
 }
 
+/// A `LIST.List`, `SET.Set` or `MAP.Map` sort declared with its `element` and `concat` keys and
+/// no `unit{}()` key, at which no one symbol carries the domain's unit hook
+/// ([`BackendDefinition::collection_sorts_without_a_unit`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnresolvedUnit {
+    /// The domain's unit hook, as `LIST.unit`.
+    pub hook: String,
+    /// The symbols whose result sort is the sort and whose hook is `hook`, in the symbols'
+    /// order: none, or more than one.
+    pub hooked: Vec<Name>,
+}
+
 /// A collection sort declared with its `element` and `concat` keys and no `unit` key: its unit
 /// is the symbol at the sort hooked with its domain's unit hook ([`resolve_unnamed_units`]).
 struct UnitUnnamed {
@@ -7587,15 +7648,16 @@ fn collection_sort(attributes: &kore::Attributes) -> Result<DeclaredCollection, 
 /// its collection, its unit the one symbol whose result sort is the sort and whose hook is its
 /// domain's unit hook: the unit kk:t34-collection-values [ruling.kore] (2) and
 /// kk:t405-hook-attribute [ruling.kore] (5) take, by the hook, whatever symbol a key names
-/// (kk:t794-collection-sort-keys (3)). The sort keeps that symbol
-/// ([`BackendDefinition::collection_sorts_without_unit_key`]). Where no symbol, or more than
-/// one, is so hooked, the load still refuses the sort: it has no one symbol to build its unit
-/// with, and its description needs one.
+/// (kk:t794-collection-sort-keys (3)): the text means what it means with the key written, so
+/// the sort is the collection it would be with it. Where no symbol, or more than one, is so
+/// hooked, the sort has no one symbol to build its unit with: it loads with no collection, as a
+/// valid text is no load refusal, and keeps the hook and the symbols so hooked
+/// ([`BackendDefinition::collection_sorts_without_a_unit`]), for a host to answer.
 fn resolve_unnamed_units(
     unnamed: BTreeMap<Name, UnitUnnamed>,
     sorts: &mut BTreeMap<Name, SortInfo>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
-) -> Result<(), DefinitionError> {
+) {
     for (
         sort,
         UnitUnnamed {
@@ -7606,37 +7668,59 @@ fn resolve_unnamed_units(
     ) in unnamed
     {
         let hook = format!("{}.{}", kind.namespace(), CollectionRole::Unit.name());
-        let mut hooked = symbols.iter().filter(|(_, symbol)| {
-            symbol.attributes.hook.as_deref() == Some(hook.as_str())
-                && matches!(
-                    symbol.result_sort.node(),
-                    SortNode::Application { name, .. } if *name == sort
-                )
-        });
-        let unit = match (hooked.next(), hooked.next()) {
-            (Some((name, _)), None) => name.clone(),
-            _ => {
-                return Err(DefinitionError::MalformedCollection(format!(
-                    "collection sort {sort} names no unit{{}}() and has no one symbol hooked \
-                     {hook} to build its unit with"
-                )));
+        let hooked = symbols
+            .iter()
+            .filter(|(_, symbol)| {
+                symbol.attributes.hook.as_deref() == Some(hook.as_str())
+                    && matches!(
+                        symbol.result_sort.node(),
+                        SortNode::Application { name, .. } if *name == sort
+                    )
+            })
+            .map(|(name, _)| name.clone())
+            .collect::<Vec<_>>();
+        let Some(info) = sorts.get_mut(&sort) else {
+            continue;
+        };
+        match <[Name; 1]>::try_from(hooked) {
+            Ok([unit]) => {
+                let symbols = CollectionSymbols {
+                    unit,
+                    element,
+                    concat,
+                };
+                info.collection = Some(match kind {
+                    crate::builtin::CollectionKind::List => CollectionSort::List(symbols),
+                    crate::builtin::CollectionKind::Set => CollectionSort::Set(symbols),
+                    crate::builtin::CollectionKind::Map => CollectionSort::Map(symbols),
+                });
             }
-        };
-        let symbols = CollectionSymbols {
-            unit: unit.clone(),
-            element,
-            concat,
-        };
-        if let Some(info) = sorts.get_mut(&sort) {
-            info.collection = Some(match kind {
-                crate::builtin::CollectionKind::List => CollectionSort::List(symbols),
-                crate::builtin::CollectionKind::Set => CollectionSort::Set(symbols),
-                crate::builtin::CollectionKind::Map => CollectionSort::Map(symbols),
-            });
-            info.unit_by_hook = Some(unit);
+            Err(hooked) => {
+                // Still a collection sort, and of what its element symbol's argument sorts say
+                // (kk:t794-collection-sort-keys (3)): the hooks at it are checked against that
+                // shape (`reject_collection_hook_misfits`), though no description is built.
+                let arguments = symbols
+                    .get(&element)
+                    .map(|symbol| symbol.argument_sorts.as_slice());
+                info.shape_without_unit = match (kind, arguments) {
+                    (crate::builtin::CollectionKind::List, Some([element])) => {
+                        Some(crate::builtin::CollectionShape::List(*element))
+                    }
+                    (crate::builtin::CollectionKind::Set, Some([element])) => {
+                        Some(crate::builtin::CollectionShape::Set(*element))
+                    }
+                    (crate::builtin::CollectionKind::Map, Some([key, value])) => {
+                        Some(crate::builtin::CollectionShape::Map {
+                            key: *key,
+                            value: *value,
+                        })
+                    }
+                    _ => None,
+                };
+                info.unit_unresolved = Some(UnresolvedUnit { hook, hooked });
+            }
         }
     }
-    Ok(())
 }
 
 /// The unit, element and concatenation symbols a sort hooked `RANGEMAP.RangeMap` names in its
@@ -8057,10 +8141,18 @@ fn reject_collection_hook_misfits(
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     sort_graph: &SortGraph,
 ) -> Result<(), DefinitionError> {
+    // A collection sort declared with no unit key and no one unit-hooked symbol has no
+    // description, but is a collection sort of the shape its element symbol gives
+    // (`SortInfo::shape_without_unit`).
     let collection = |sort: &Sort| match sort.node() {
-        SortNode::Application { name, arguments } if arguments.is_empty() => sorts
-            .get(name)
-            .and_then(|info| info.collection_description.as_ref()),
+        SortNode::Application { name, arguments } if arguments.is_empty() => {
+            sorts.get(name).and_then(|info| {
+                info.collection_description
+                    .as_ref()
+                    .map(crate::builtin::CollectionShape::of_metadata)
+                    .or_else(|| info.shape_without_unit.clone())
+            })
+        }
         SortNode::Application { .. } | SortNode::Variable(_) => None,
     };
     let facts = crate::builtin::LoadedSorts {

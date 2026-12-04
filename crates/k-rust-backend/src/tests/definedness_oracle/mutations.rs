@@ -758,6 +758,17 @@ fn rigid_contrast_run(
         .expect("the switch has a rigid contrast");
     switches::with(switches, || {
         let tally = super::axioms::check_with_a_model(&label, &definition, &mut Rng(seed));
+        // A contrast over `MvMap` is judged in a default-mode scope, and its instances rest on
+        // the MvMap hooks' reading `hook-carries` (kk:t207-hook-result-sort (7)), which the
+        // run records; any other contrast is judged in no scope and records nothing.
+        assert_eq!(
+            tally
+                .readings
+                .contains("hook-at-declared-sort/hook-carries"),
+            definition.own_map,
+            "{name} at seed {seed:#x}: the readings recorded {:?}",
+            tally.readings
+        );
         let tainted = super::checks::backend(&definition)
             .expect("the contrast loads")
             .value_claims()

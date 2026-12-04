@@ -223,18 +223,25 @@ pub(crate) struct LoadedSorts<'a, C> {
     pub(crate) sorts: &'a SortGraph,
 }
 
-impl<'c, C: Fn(&Sort) -> Option<&'c CollectionMetadata>> SortFacts for LoadedSorts<'_, C> {
-    type Sort = Sort;
-
-    fn collection(&self, sort: &Sort) -> Option<CollectionShape<Sort>> {
-        (self.collection)(sort).map(|collection| match collection {
-            CollectionMetadata::List(definition) => CollectionShape::List(definition.element_sort),
-            CollectionMetadata::Set(definition) => CollectionShape::Set(definition.element_sort),
-            CollectionMetadata::Map(definition) => CollectionShape::Map {
+impl CollectionShape<Sort> {
+    /// What a loaded collection description holds.
+    pub(crate) fn of_metadata(collection: &CollectionMetadata) -> Self {
+        match collection {
+            CollectionMetadata::List(definition) => Self::List(definition.element_sort),
+            CollectionMetadata::Set(definition) => Self::Set(definition.element_sort),
+            CollectionMetadata::Map(definition) => Self::Map {
                 key: definition.key_sort,
                 value: definition.value_sort,
             },
-        })
+        }
+    }
+}
+
+impl<C: Fn(&Sort) -> Option<CollectionShape<Sort>>> SortFacts for LoadedSorts<'_, C> {
+    type Sort = Sort;
+
+    fn collection(&self, sort: &Sort) -> Option<CollectionShape<Sort>> {
+        (self.collection)(sort)
     }
 
     fn below(&self, sub: &Sort, sup: &Sort) -> bool {

@@ -77,6 +77,24 @@ pub(super) fn evaluate(
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
+    // At a sort of kind `Other` a hook's answer rests on the point hook-at-declared-sort
+    // (`super::carried_to_declared_sort`), but where the application writes the collection
+    // term or is a member order site (`super::undeclared_hook_site`).
+    let site = super::undeclared_hook_site(hook, arguments, &result);
+    let computed = evaluate_hook(hook, arguments, sorts, result)?;
+    match site {
+        Some(at) => super::carried_to_declared_sort(at, computed),
+        None => Ok(computed),
+    }
+}
+
+/// [`evaluate`] past the arguments' repeated elements, as the library's operation computes it.
+fn evaluate_hook(
+    hook: &str,
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+) -> HookResult<BuiltinResult> {
     let result = match hook {
         "SET.concat" => return concat(arguments, result),
         "SET.element" => element(arguments, result),
