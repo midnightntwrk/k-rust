@@ -27,8 +27,13 @@
 #   Under overload-equal-covered-only nothing is stated of the members against c: a model with g = c's
 #   element everywhere and p and s equal to it (the written sentences hold: the overload axioms equate
 #   g's and p's, s's terms, c and done stay apart, the injections injective) has r applying to the
-#   start (the end holds fin); one with g's terms apart from c has the end {start}. So the strict end is
-#   open on kk:t407-overload-uncovered; in default mode it is the finals top(c()).
+#   start (the end holds fin); one with g's terms apart from c has the end {start}.
+#   kk:t197-overload-ctor bears too (KCore, 2026-12-05): no no-confusion of a member pair is written, so
+#   the text is in its scope, and under its distinct the text has no model, as c4950 argues (the written
+#   overload axiom makes g(inj{Key,Exp}(key)) the set s(key), which has an element under every reading by
+#   kk:t400-ctor-functional's test and both its readings). So the strict end is open on
+#   kk:t197-overload-ctor and kk:t407-overload-uncovered; in default mode, under t197's overload-equal at
+#   covered arguments and meet-closed-family's pick overload-equal, it is the finals top(c()).
 #   What kore.k reached before OVLFIX2: the conditioned finals list. Two gaps led there: ovlMeet read
 #   the pair p, s as not decided (Int and Key, neither below the other), so the family was not read
 #   meet-closed; and ovlOutside excluded g, which heads the family's overload axioms (equatedSym), though

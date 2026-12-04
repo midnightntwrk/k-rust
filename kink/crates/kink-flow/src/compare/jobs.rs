@@ -39,6 +39,7 @@
 //! the ceiling alone admits. Waiting for memory changes when a run starts, never what it
 //! answers, so the rows, the records and the lock are those of any N.
 
+use super::serve::{Servers, ask};
 use super::staged::{Calls, Walk, Walked};
 use super::*;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -148,11 +149,14 @@ struct Job {
 }
 
 impl Job {
-    /// The run of `command` in `directory` on `request` under `limit`, its answer sent to
-    /// `answer`; a receiver gone (the command ended before it read the answer) needs nothing of
-    /// it.
+    /// The run of `command` in `directory` on `request` under `limit` (a row of a server of
+    /// `serve` where given, [`ask`]), its answer sent to `answer`; a receiver gone (the command
+    /// ended before it read the answer) needs nothing of it.
+    #[allow(clippy::too_many_arguments)]
     fn run(
+        servers: &Arc<Servers>,
         command: &[String],
+        serve: Option<&[String]>,
         directory: &Path,
         request: Vec<u8>,
         limit: Duration,
@@ -160,11 +164,20 @@ impl Job {
         answer: mpsc::Sender<RunAnswer>,
     ) -> Self {
         let (command, directory) = (command.to_vec(), directory.to_path_buf());
+        let (servers, serve) = (Arc::clone(servers), serve.map(<[String]>::to_vec));
         Self {
             peak_kib,
             sole: false,
             work: Box::new(move || {
-                let _ = answer.send(run_process(&command, &directory, request, limit));
+                let answer_now = ask(
+                    &servers,
+                    &command,
+                    serve.as_deref(),
+                    &directory,
+                    request,
+                    limit,
+                );
+                let _ = answer.send(answer_now);
             }),
         }
     }
@@ -388,6 +401,9 @@ pub(super) struct Runs {
     /// The calls of the memoized legs' record conversations in flight, and the records they
     /// wrote (`super::staged`, "The schedule").
     calls: Arc<Calls>,
+    /// The servers of the legs that declare `serve` (`super::serve`), killed once the last
+    /// holder (this, the pool's jobs, the walks) is dropped, after the pool's slots ended.
+    servers: Arc<Servers>,
 }
 
 impl Runs {
@@ -407,7 +423,13 @@ impl Runs {
             keys: HashSet::new(),
             walks: HashMap::new(),
             calls: Arc::default(),
+            servers: Arc::default(),
         }
+    }
+
+    /// The servers of this compare (`super::serve`).
+    pub(super) fn servers(&self) -> Arc<Servers> {
+        Arc::clone(&self.servers)
     }
 
     /// The calls of the record conversations of this compare (`super::staged`, "The schedule").
@@ -457,7 +479,8 @@ impl Runs {
     /// Queue the run of the row at `slot`, whose request is `request` (its digest
     /// `request_sha256`) under the answer key named `key` where it has one; a request whose key a
     /// request queued before has is not queued (module documentation). `memory_mb` is the
-    /// implementation's declared peak, which admits the run. With N one nothing is queued.
+    /// implementation's declared peak, which admits the run. With N one nothing is queued. The
+    /// run is a row of a server of `serve` where given ([`ask`]).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn queue(
         &mut self,
@@ -465,6 +488,7 @@ impl Runs {
         request_sha256: &str,
         key: Option<&str>,
         command: &[String],
+        serve: Option<&[String]>,
         directory: &Path,
         request: Vec<u8>,
         limit: Duration,
@@ -479,7 +503,9 @@ impl Runs {
         let (answer, receiver) = mpsc::channel();
         pool.push(
             Job::run(
+                &self.servers,
                 command,
+                serve,
                 directory,
                 request,
                 limit,
@@ -548,13 +574,15 @@ impl Runs {
 
     /// The run of the row at `slot`, whose request is `request` (its digest `request_sha256`):
     /// the answer of the run queued for it where that run's request is this one, else a run made
-    /// now (with N above one, before every run waiting, once admitted).
+    /// now (with N above one, before every run waiting, once admitted); a row of a server of
+    /// `serve` where given ([`ask`]).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn run(
         &mut self,
         slot: Slot,
         request_sha256: &str,
         command: &[String],
+        serve: Option<&[String]>,
         directory: &Path,
         request: Vec<u8>,
         limit: Duration,
@@ -567,12 +595,14 @@ impl Runs {
             return answer;
         }
         let Some(pool) = &self.pool else {
-            return run_process(command, directory, request, limit);
+            return ask(&self.servers, command, serve, directory, request, limit);
         };
         let (answer, receiver) = mpsc::channel();
         pool.push(
             Job::run(
+                &self.servers,
                 command,
+                serve,
                 directory,
                 request.clone(),
                 limit,
@@ -583,7 +613,7 @@ impl Runs {
         );
         receiver
             .recv()
-            .unwrap_or_else(|_| run_process(command, directory, request, limit))
+            .unwrap_or_else(|_| ask(&self.servers, command, serve, directory, request, limit))
     }
 }
 
@@ -633,6 +663,7 @@ mod tests {
             "request",
             None,
             &["sh".to_owned(), "-c".to_owned(), script],
+            None,
             &dir,
             Vec::new(),
             Duration::from_secs(30),

@@ -1,0 +1,17 @@
+[]
+module C5406-T396NJ2-WRITTEN-NOJUNK-FN-APART-T836
+  // S has no hook and no domain values, and no sort lies below it; c is S's one symbol carrying
+  // constructor{}(); f is a ground symbol of result S carrying no constructor{}() and no member
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblf{}() : SortS{} []
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+  // c and f each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) []
+  // no element is both c's and f's
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lblf{}())) []
+  // every element of S is c's (the no-junk form)
+  axiom{} \or{SortS{}} (Lblc{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

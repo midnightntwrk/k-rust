@@ -23,10 +23,12 @@
 #       a reading states of the members' terms.
 #     - The one-value sentences hold, and one element per term meets kk:t400-ctor-functional's counts.
 #   go is final (no rewrite axiom; kk:t06-final-configuration): the end is {go} under every reading.
-#   What this probes (PROBEC3, note (b), the family form). kore.k's family no-base reader (finFamNoBase,
-#   rule [t710-generated-no-base-family]) builds the least fixpoint of the sorts with a finite term from
-#   the symbols that carry constructor{}() (finFamPass), so it does not count g and m: T and U are left
-#   without one and the run answers nomodel(kk:t710-ctor-terms-finite) at a theory with models.
+#   What this probes (PROBEC3, note (b), the family form; NOBASE). kore.k's family no-base reader
+#   (finFamNoBase, rule [t710-generated-no-base-family]) builds the least fixpoint of the sorts with a
+#   finite term from the generators finGen reads (rule [t396-nojunk-member-generator]): the symbols that
+#   carry constructor{}() and the members, so g puts T in it, and r(T) then U. A fixpoint over the
+#   constructor{}() symbols alone, as before NOBASE, leaves T and U without one and answers
+#   nomodel(kk:t710-ctor-terms-finite) at a theory with models.
 
 [inputs]
 DEF = { "$file" = "c5324-probec3-no-base-family-member-ground-value.kore" }

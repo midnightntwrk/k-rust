@@ -5372,9 +5372,11 @@ module KORE-NATIVE
   // model of those laws against the facts. The readings part there: stated-laws-only reads the
   // associativity and commutativity laws as relating c to c only, so keeps c apart from d
   // (convPaired; native/controls/c4995-convlaw-assoc-ctor-apart-undecided and
-  // c4996-convlaw-comm-ctor-apart-undecided, strict open on t396). No junk is read by one rule only,
+  // c4996-convlaw-comm-ctor-apart-undecided, strict open on t396). No junk is read by two rules only,
   // t710-generated-no-base (FINCOUNT, FINFOLLOW, below: with t710's generated, a sort with no hook
-  // and no domain values, no sort below it, and every constructor taking it, has no element);
+  // and no domain values, no sort below it, and every constructor taking it, has no element) and
+  // t396nj-default-nojunk-apart (T396NJ, beside njApartNoModelIn: at such a sort a valued non-generator written
+  // apart from every generator has no element);
   // elsewhere an uncovered application stays kk:t13-fn-no-equation's point. The facts were
   // openAt(t396) before KDEFAULTS.
   // The alternatives:
@@ -5393,7 +5395,11 @@ module KORE-NATIVE
   //     finiteness (kk:t710-ctor-terms-finite (5)), so its in-place edit makes both t710 rules give
   //     false, t710-generated-acyclic and t710-generated-no-base: exactly t710-one-step-taken's two
   //     edits, a duplicate of that mutant, so it has no mutation of its own (native/UNMUTATED.toml;
-  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198).
+  //     since FINFOLLOW the edit is killed, at a sort with no hook, by native/controls/c2198). Since
+  //     T396NJ the reading's edit also makes rule t396nj-default-nojunk-apart give no id set (it
+  //     reads t396's no junk, which no-confusion does not state; stated-laws-only states none
+  //     either), which no mutation of a reading reaches: that is
+  //     t396nj-default-nojunk-apart-dropped's edit (c5325 open on t396 in strict mode).
   syntax Bool ::= ctorOneWay(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWay)]   // the facts' first Set, attributes
                 | ctorApart(Set, Map, KoreSymbolId, KoreSymbolId)  [function, total, symbol(ctorApart)]
   rule [t396-one-way]: ctorOneWay(Fu, At, F:KoreSymbolId)
@@ -5419,10 +5425,13 @@ module KORE-NATIVE
   // heading an overload axiom's left side fails, equated by it). t407's overload-equal states nothing
   // of P against itself, so it gives no one-way fact. Only the no confusion leaves: the at-least-one
   // value t400 reads from the attribute, and the no junk where a reading states it (members among
-  // the generators), stay, and their readers (valuedAt, the t710 no-base and counting rules) take no
-  // member test. The member test is the one kk:t401-inj-ctor-distinct [ruling.kore] (4) reads, the
-  // attribute's arguments only: F is an argument F{}() of some axiom's symbol-overload{}() attribute
-  // (overloadNamed, section 16's convFacts, in the facts' first Set). So only two non-members are
+  // the generators), stay. valuedAt and the counting rules take no member test (a member that
+  // carries constructor{}() is read there as any symbol that does); the t710 no-base readers count a
+  // member among the generators whether or not it carries constructor{}() (finGen, rule
+  // [t396-nojunk-member-generator], section 3; NOBASE). The member test is the one
+  // kk:t401-inj-ctor-distinct [ruling.kore] (4) reads, the attribute's arguments only: F is an
+  // argument F{}() of some axiom's symbol-overload{}() attribute (overloadNamed, section 16's
+  // convFacts, in the facts' first Set). So only two non-members are
   // apart by t396. The readers of the two facts read them through ctorOneWayAt and ctorApartAt.
   syntax Bool ::= t396Reaches(Set, KoreSymbolId)                     [function, total, symbol(t396Reaches)]   // the facts' first Set
                 | ctorOneWayAt(Set, Map, KoreSymbolId)               [function, total, symbol(ctorOneWayAt)]
@@ -6245,7 +6254,8 @@ module KORE-NATIVE
   // symbols of a sort that carry constructor{}() (every element of S built by one of them, an
   // equation withholding only no confusion): every element of S is the value of a finite term of
   // the family's generators, whose leaves are elements of argument sorts outside the family. Where
-  // S's generators are its constructors alone and each takes S, every term at S has a subterm at S:
+  // each of S's generators (its constructors and its overload members, finGen, below) takes S,
+  // every term at S has a subterm at S:
   // there is no finite term at S, and S would have no element. No carrier is empty
   // (introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1), settled), so the
   // theory has no model (rule t710-generated-no-base), and the run answers
@@ -6264,8 +6274,9 @@ module KORE-NATIVE
   //   - no sort lies below S in the written subsort relation's closure (sortHasBelow, section 18):
   //     an injection into S is a generator of no constructor, and t710 (7) leaves a construction
   //     through it out;
-  //   - no symbol that carries constructor{}() has a sort variable as its result (a generator at
-  //     every sort, S among them; finAllTake gives false there).
+  //   - a symbol that carries constructor{}() and whose declared result is a sort variable Q is read
+  //     at its instance at S (PARNOBASE; kk:t396-ctor-attribute-alone (14), "Sort-parametric
+  //     constructors"): see "Sort-parametric constructors" below.
   // A sort with no constructor at all is outside it: t396 states no junk only at the symbols that
   // carry the attribute, and such a sort has an element in every model, which no term denotes
   // (kk:t192-sort-no-constructor (1), kk:t351-unbound-empty-sort (2)).
@@ -6283,8 +6294,9 @@ module KORE-NATIVE
   // SymDecl carrying constructor{}() counts as a base, as finTakes' [owise] reads it. Where a
   // candidate is left without one at the fixpoint, every term at it has a proper subterm at a
   // candidate left without one, so no term at it is finite: no element, and the theory no model.
-  // The rule keeps the rule above's guards and adds none: no constructor with a sort variable as
-  // its result (finFamVarFree, as finAllTake's); no equation guard (constructors-unless-equated
+  // The rule keeps the rule above's guards and adds one: every constructor with a sort variable as
+  // its result is read at its instance at each candidate (finFamVarFree, finFamVarPass; below,
+  // "Sort-parametric constructors"); no equation guard (constructors-unless-equated
   // states no junk wherever an equation stands, withholding no confusion only); function symbols
   // are not read (under no junk their values are constructor terms). Every one-sort case of the
   // rule above is a case of this one too. The alternative one-step (mutation t710-one-step-taken,
@@ -6292,28 +6304,136 @@ module KORE-NATIVE
   // element e with s(e) = e meets no junk and no confusion, a model, and the run answers c2198's
   // start; at c5105, T = U = {a} with s(a) = r(a) = a, likewise. So do t396's no-confusion and
   // stated-laws-only, which state no no junk at all.
+  // The generators both rules read (NOBASE, from PROBEC3's c5323 and c5324; rule
+  // [t396-nojunk-member-generator], finGen). The no junk that constructors-for-sort and
+  // constructors-unless-equated state counts an overload family's members among the sort's
+  // generators, whether or not a member carries constructor{}() (kk:t396-ctor-attribute-alone
+  // [ruling.kore] (4), "The no junk, where a reading states it, still counts members among the
+  // sort's generators"; reason (14)). A member is a symbol named by the arguments of a
+  // symbol-overload{}() attribute (overloadNamed, the member test of t396 (4), section 16's
+  // convFacts), whatever the axiom's form. So a member g of result S is a generator at S: where it
+  // takes no sort without a finite term (nullary, or each argument sort a non-candidate or a
+  // candidate found to have one), g's term is a finite term at S, and the no-base argument does
+  // not reach S. A model may give g's term an element (nothing makes it empty unless a sentence
+  // does, which is not this rule's to decide), so the verdict no model is not the text's. finAllTake
+  // gives false at a member of result S that takes no S, so the one-sort rule gives way to the
+  // family rule, whose fixpoint finFamPass adds S at such a member once its arguments are built.
+  // The member read is a non-function head (ctorSym: no sort parameter, no function{}(), no hook),
+  // as the cycle reader's member generator (rule [t710-member-generator-apart], section 4b) reads
+  // one. A member that is a function symbol is not counted: function symbols are not read here
+  // (above), and whether a function member is a generator of the no junk is not read either
+  // (KK-NOBASE-MEMBER-UNCOUNTED, its residue). The membership is not where the rule is dispatched:
+  // finPlainCtor and finFamCands still read constructor{}() alone, t396 stating no junk only at a
+  // sort with a symbol that carries the attribute. Controls: native/controls/c5323 (S's one
+  // constructor s(S) beside two valued ground members g and m: the end {go}; before NOBASE the run
+  // answered nomodel(kk:t710-ctor-terms-finite)) and c5324 (the family form, s(U) : T, r(T) : U).
+  // Alternative (MUTATIONS.toml t396-nojunk-member-generator-dropped): finGen reads constructor{}()
+  // alone, as before NOBASE.
+  // Sort-parametric constructors (PARNOBASE, from PARPROBE's c5413; rule
+  // [t396-ctor-instance-at-sort], finInstArgs). In matching logic a symbol has one fixed signature,
+  // and a KORE declaration with sort parameters abbreviates the family of its instances, one symbol
+  // per instance, each carrying the declaration's attributes (kk:t396-ctor-attribute-alone (14),
+  // "Sort-parametric constructors": one generator per instance whose result sort is S, as
+  // inj{S',S} is read per instance). A declaration h{Q1..Qn}(A1..Am) : Qi carrying constructor{}()
+  // whose declared result is the sort variable Qi has, at a sort S with no sort argument, the
+  // instances that bind Qi to S: their argument sorts are A1..Am with S for Qi (finInstArgs). Each
+  // is a generator at S under the no junk t396 states. So, for t710's no-base argument:
+  //   - the one-sort rule (finAllTake): such an instance takes S where S is among its instantiated
+  //     argument sorts, whatever the other parameters are bound to (each such instance has S among
+  //     its arguments), and then adds no base; otherwise it is read as a possible base and the rule
+  //     gives false, giving way to the family rule;
+  //   - the family rule (finFamVarFree, finFamVarPass): where every such declaration's argument
+  //     sorts name no sort variable but Qi (finArgsFixed), its instance at a candidate C is one
+  //     symbol, and the fixpoint adds C where each of its instantiated argument sorts is built, as it
+  //     adds C at a plain constructor (finFamBuilt). Where some declaration's arguments name another
+  //     parameter, the instance at C is a family over that parameter's sorts, which this reader does
+  //     not enumerate; the family rule decides nothing there (finFamVarFree false);
+  //   - such a declaration gives every sort an instance carrying constructor{}(), also a plain sort
+  //     no plain constructor has as result, which the family rule's candidates (finFamCands) do not
+  //     list and read as built. Where a text has such a declaration, finVarResOpen (rule
+  //     [t710-var-result-refused]) reruns the fixpoint over the candidates widened by every plain
+  //     sort of the scope, the declarations whose arguments are not fixed counted as no generator;
+  //     where it leaves a candidate out, a no-base may hold that the readers did not decide, and the
+  //     run refuses with KK-NOBASE-VAR-RESULT-UNREAD (finVarResBy, after finOpen's and finApartOpen's tickets) rather than
+  //     answer a value. Where it leaves none out, every sort has a finite term even without the
+  //     unread instances (more generators add bases, never remove one), and the run goes on.
+  // Before PARNOBASE both readers gave false at any text with such a declaration, reading it as a
+  // generator at S that takes no S without instantiating it: at c5413 (s(S) : S beside
+  // h{Q}(Q) : Q) the instance h{S}(S) : S takes S, S has no finite term, and the run answered go's
+  // finals at a text with no model under the defaults. Alternative (MUTATIONS.toml
+  // t396-ctor-instance-at-sort-dropped): the instance takes no argument at all, the reading before
+  // PARNOBASE.
+  syntax KoreSorts ::= finInstArgs(KItem, KoreSort)             [function, total, symbol(finInstArgs)]   // D's entry, S
+  rule [t396-ctor-instance-at-sort]: finInstArgs(sym(_, As:KoreSorts, Q:KoreId, _), S:KoreSort) => substSorts(.Map [ Q <- S ], As)
+  rule finInstArgs(_, _) => .KoreSorts [owise]
+  syntax Bool ::= finArgsFixed(KItem)                          [function, total, symbol(finArgsFixed)]   // D's entry
+                | finVarsOnly(KoreSorts, KoreId)               [function, total, symbol(finVarsOnly)]
+                | finVarAny(Map, Map, List)                    [function, total, symbol(finVarAny)]
+                | finVarResOpen(Facts, Map)                    [function, total, symbol(finVarResOpen)]   // the facts, the sorts in scope
+                | finFamLoop(Set, Map, Map, Set, List, Set)    [function, total, symbol(finFamLoop)]   // facts' Fu, attributes, symbols, candidates, the same as a List, those with a finite term
+  syntax Set ::= finFamVarPass(Map, Map, Set, List, Set, List)  [function, total, symbol(finFamVarPass)]   // attributes, symbols, candidates, as a List, those with a finite term, the symbols to read
+               | finFamVarAt(Set, Set, KItem, List)             [function, total, symbol(finFamVarAt)]     // candidates, those with a finite term, D's entry, the candidates to read
+               | finListSet(List)                               [function, total, symbol(finListSet)]
+  syntax List ::= finFamCandList(Set, Map, Map, List)           [function, total, symbol(finFamCandList)]  // finFamCands' sorts as a List, in the text's order
+                | finPlainSorts(Set, Map, Map, List)            [function, total, symbol(finPlainSorts)]   // facts' Fu, attributes, the sorts in scope, the names to read
+  syntax String ::= ticketVarResult() [function, total, symbol(ticketVarResult)]
+  rule ticketVarResult() => "KK-NOBASE-VAR-RESULT-UNREAD"
+  // finArgsFixed: the declared result is a sort variable Q and no argument sort names a sort
+  // variable but Q, so the instance at a sort with no sort argument is one symbol.
+  rule finArgsFixed(sym(_, As:KoreSorts, Q:KoreId, _)) => finVarsOnly(As, Q)
+  rule finArgsFixed(_) => false [owise]
+  rule finVarsOnly(.KoreSorts, _) => true
+  rule finVarsOnly(`kore'Sorts`(V:KoreId, Xs:KoreSorts), Q:KoreId) => V ==K Q andBool finVarsOnly(Xs, Q)
+  rule finVarsOnly(`kore'Sorts`(`kore'Sort'App`(_:KoreId, Ss:KoreSorts), Xs:KoreSorts), Q:KoreId) => finVarsOnly(Ss, Q) andBool finVarsOnly(Xs, Q)
+  // finVarAny: some symbol carrying constructor{}() has a sort variable as its declared result.
+  rule finVarAny(_, _, .List) => false
+  rule finVarAny(At, Sy, ListItem(D:KoreSymbolId) L)
+    => (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)) orBool finVarAny(At, Sy, L)
+    requires D in_keys(Sy)
+  rule finVarAny(At, Sy, ListItem(_) L) => finVarAny(At, Sy, L) [owise]
+  // The refusal's test (rule [t710-var-result-refused], above): the family fixpoint over the
+  // candidates widened by the plain sorts of the scope leaves one out.
+  rule [t710-var-result-refused]: finVarResOpen(facts(Fu, _, _, At, Sy), So:Map)
+    => finVarAny(At, Sy, symIds(At))
+       andBool finFamLoop(Fu, At, Sy,
+                          finFamCands(Fu, At, Sy, symIds(At), .Set) |Set finListSet(finPlainSorts(Fu, At, So, attrIds(At))),
+                          finFamCandList(Fu, At, Sy, symIds(At)) finPlainSorts(Fu, At, So, attrIds(At)), .Set)
+  rule finVarResOpen(_, _) => false [owise]
+  // The plain sorts of the scope: a sort sentence's name (attrIds lists every sort and symbol name
+  // once; a key of the sort map is a sort's) with no sort parameter and no hook, which finPlainSort
+  // and the subsort test read as finPlainDecl does.
+  rule finPlainSorts(_, _, _, .List) => .List
+  rule finPlainSorts(Fu, At, So, ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) finPlainSorts(Fu, At, So, L)
+    requires N in_keys(So) andBool (So:Map [ N ] orDefault N) ==K srt(.KoreSortVars, false)
+             andBool finPlainSort(At, `kore'Sort'App`(N, .KoreSorts)) andBool notBool sortHasBelow(`kore'Sort'App`(N, .KoreSorts)) in Fu
+  rule finPlainSorts(Fu, At, So, ListItem(_) L) => finPlainSorts(Fu, At, So, L) [owise]
+  rule finListSet(.List) => .Set
+  rule finListSet(ListItem(X) L) => SetItem(X) |Set finListSet(L)
+  syntax Bool ::= finGen(Set, Map, Map, KoreSymbolId)           [function, total, symbol(finGen)]   // facts' Fu, attributes, symbols, D
+  rule [t396-nojunk-member-generator]: finGen(Fu, At, Sy, D:KoreSymbolId)
+    => symHas(At, D, #token("constructor", "KoreId")) orBool (overloadNamed(D) in Fu andBool ctorSym(Sy, At, D))
   syntax Set ::= finFamCands(Set, Map, Map, List, Set)          [function, total, symbol(finFamCands)]   // facts' Fu, attributes, symbols, the symbols to read, the candidates so far
-               | finFamPass(Map, Map, Set, Set, List)           [function, total, symbol(finFamPass)]
+               | finFamPass(Set, Map, Map, Set, Set, List)      [function, total, symbol(finFamPass)]    // facts' Fu, attributes, symbols, candidates, those with a finite term, the symbols to read
   syntax Bool ::= finCountNoModel(Facts, KoreSymbolId, String)  [function, total, symbol(finCountNoModel)]
                 | finHookedCtor(Map, Map, KoreSymbolId, String) [function, total, symbol(finHookedCtor)]
                 | finHookedDecl(Map, KItem, String)           [function, total, symbol(finHookedDecl)]
                 | finBaseAny(Facts)                             [function, total, symbol(finBaseAny)]
                 | finBaseIn(Facts, List)                        [function, total, symbol(finBaseIn)]
                 | finNoBase(Facts, KoreSymbolId)                [function, total, symbol(finNoBase)]
-                | finNoBaseAt(Bool, Map, Map, KoreSymbolId)     [function, total, symbol(finNoBaseAt)]
-                | finNoBaseDecl(Map, Map, KItem)                [function, total, symbol(finNoBaseDecl)]   // attributes, symbols, C's entry
+                | finNoBaseAt(Bool, Set, Map, Map, KoreSymbolId) [function, total, symbol(finNoBaseAt)]
+                | finNoBaseDecl(Set, Map, Map, KItem)           [function, total, symbol(finNoBaseDecl)]   // facts' Fu, attributes, symbols, C's entry
                 | finPlainCtor(Set, Map, Map, KoreSymbolId)     [function, total, symbol(finPlainCtor)]
                 | finPlainDecl(Set, Map, KItem)               [function, total, symbol(finPlainDecl)]
                 | finPlainSort(Map, KoreSort)                   [function, total, symbol(finPlainSort)]
                 | finPlainAt(KItem)                             [function, total, symbol(finPlainAt)]     // the sort's attribute entry
                 | finPlainAttrs(List)                           [function, total, symbol(finPlainAttrs)]
                 | finVarResult(KItem)                         [function, total, symbol(finVarResult)]
-                | finAllTake(Map, Map, KoreSort, List)          [function, total, symbol(finAllTake)]
+                | finAllTake(Set, Map, Map, KoreSort, List)     [function, total, symbol(finAllTake)]   // facts' Fu, attributes, symbols, S, the symbols to read
                 | finTakes(KItem, KoreSort)                   [function, total, symbol(finTakes)]
                 | finFamNoBase(Facts)                           [function, total, symbol(finFamNoBase)]
                 | finFamVarFree(Map, Map, List)                 [function, total, symbol(finFamVarFree)]
-                | finFamFix(Map, Map, Set, Set)                 [function, total, symbol(finFamFix)]       // attributes, symbols, candidates, those with a finite term
-                | finFamNext(Map, Map, Set, Set, Set)           [function, total, symbol(finFamNext)]      // .., and after one more pass
+                | finFamFix(Set, Map, Map, Set, Set)            [function, total, symbol(finFamFix)]       // facts' Fu, attributes, symbols, candidates, those with a finite term
+                | finFamNext(Set, Map, Map, Set, List, Set, Set) [function, total, symbol(finFamNext)]     // .., the candidates as a List, .., and after one more pass
                 | finFamBuilt(Set, Set, KoreSorts)              [function, total, symbol(finFamBuilt)]
                 | finApartOpen(Facts)                           [function, total, symbol(finApartOpen)]
                 | finApartIn(Set, Map, Map, List)               [function, total, symbol(finApartIn)]
@@ -6423,15 +6543,15 @@ module KORE-NATIVE
   rule finBaseIn(_, .List) => false
   rule finBaseIn(Fa, ListItem(C:KoreSymbolId) L) => finNoBase(Fa, C) orBool finBaseIn(Fa, L)
   rule finBaseIn(Fa, ListItem(_) L) => finBaseIn(Fa, L) [owise]
-  rule finNoBase(facts(Fu, _, _, At, Sy), C:KoreSymbolId) => finNoBaseAt(finPlainCtor(Fu, At, Sy, C), At, Sy, C)
-  rule [t710-generated-no-base]: finNoBaseAt(true, At, Sy, C:KoreSymbolId) => finNoBaseDecl(At, Sy, Sy:Map [ C ] orDefault C)
-  rule finNoBaseAt(false, _, _, _) => false
-  rule finNoBaseDecl(At, Sy, Sd:SymDecl) => finAllTake(At, Sy, resultOf(Sd), symIds(At))
+  rule finNoBase(facts(Fu, _, _, At, Sy), C:KoreSymbolId) => finNoBaseAt(finPlainCtor(Fu, At, Sy, C), Fu, At, Sy, C)
+  rule [t710-generated-no-base]: finNoBaseAt(true, Fu, At, Sy, C:KoreSymbolId) => finNoBaseDecl(Fu, At, Sy, Sy:Map [ C ] orDefault C)
+  rule finNoBaseAt(false, _, _, _, _) => false
+  rule finNoBaseDecl(Fu, At, Sy, Sd:SymDecl) => finAllTake(Fu, At, Sy, resultOf(Sd), symIds(At))
   // An entry that is no SymDecl, or an absent key (C itself), answers false (CASTS2, k-rust-a8's
   // ruling 1 of 2026-12-04): finNoBase's answer where C is no plain constructor, since
   // finPlainCtor holds only at a key of the symbol map whose entry is sym(..) (its requires and
   // finPlainDecl's [owise]). No text reaches it: the symbol map's writer invariant beside readSentence.
-  rule finNoBaseDecl(_, _, _) => false [owise]
+  rule finNoBaseDecl(_, _, _, _) => false [owise]
   rule finPlainCtor(Fu, At, Sy, C:KoreSymbolId)
     => symHas(At, C, #token("constructor", "KoreId")) andBool finTakes(Sy:Map [ C ] orDefault C, resultIn(Sy:Map [ C ] orDefault C))
        andBool finPlainDecl(Fu, At, Sy:Map [ C ] orDefault C)
@@ -6462,47 +6582,76 @@ module KORE-NATIVE
   rule finPlainAttrs(ListItem(A:KoreApp) L)
     => notBool (attrNamed(A, #token("hook", "KoreId")) orBool attrNamed(A, #token("hasDomainValues", "KoreId"))) andBool finPlainAttrs(L)
   rule finPlainAttrs(ListItem(_) L) => finPlainAttrs(L) [owise]
-  rule finAllTake(_, _, _, .List) => true
-  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(At, Sy, S, L)
-    requires symHas(At, D, #token("constructor", "KoreId")) andBool cycResIs(Sy, D, S)
-  // A constructor whose result is a sort variable is a generator at S too, and takes no S. Where S is
-  // that variable itself (no sort the caller passes: finPlainDecl's S is an application), D's result
-  // is S and the rule above reads it (apart from it by cycResIs).
-  rule finAllTake(At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) _:List) => false
+  // Every generator of result S (finGen: a constructor, or an overload member, NOBASE) takes S.
+  rule finAllTake(_, _, _, _, .List) => true
+  rule finAllTake(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L) => finTakes({Sy:Map [ D ]}:>SymDecl, S) andBool finAllTake(Fu, At, Sy, S, L)
+    requires finGen(Fu, At, Sy, D) andBool cycResIs(Sy, D, S)
+  // A constructor whose result is a sort variable Q is a generator at S at each of its instances
+  // binding Q to S (kk:t396-ctor-attribute-alone (14), "Sort-parametric constructors", above): it
+  // takes S where S is among its argument sorts with S for Q (finInstArgs), whatever its other
+  // parameters are bound to, and is otherwise read as a possible base (false, giving way to the
+  // family rule). Where S is that variable itself (no sort the caller passes: finPlainDecl's S is an
+  // application), D's result is S and the rule above reads it (apart from it by cycResIs). A member
+  // finGen counts has no sort parameter (ctorSym), so its result is no sort variable.
+  rule finAllTake(Fu, At, Sy, S:KoreSort, ListItem(D:KoreSymbolId) L)
+    => sortAmong(S, finInstArgs({Sy:Map [ D ]}:>SymDecl, S)) andBool finAllTake(Fu, At, Sy, S, L)
     requires symHas(At, D, #token("constructor", "KoreId")) andBool D in_keys(Sy) andBool finVarResult({Sy:Map [ D ]}:>SymDecl)
              andBool notBool cycResIs(Sy, D, S)
-  rule finAllTake(At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(At, Sy, S, L) [owise]
+  rule finAllTake(Fu, At, Sy, S:KoreSort, ListItem(_) L) => finAllTake(Fu, At, Sy, S, L) [owise]
   rule finVarResult(sym(_, _, _:KoreId, _)) => true
   rule finVarResult(_) => false [owise]
   rule finTakes(sym(_, As:KoreSorts, _, _), S:KoreSort) => sortAmong(S, As)
   rule finTakes(_, _) => false [owise]
   // The family no base (NOBASEFAM; the comment before finCountNoModel's syntax): a candidate left
-  // with no finite term at the least fixpoint, where no constructor's result is a sort variable.
+  // with no finite term at the least fixpoint, where every constructor whose result is a sort
+  // variable has its instance at each candidate read as one symbol (finArgsFixed; "Sort-parametric
+  // constructors", above).
   rule [t710-generated-no-base-family]: finFamNoBase(facts(Fu, _, _, At, Sy))
-    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)
+    => finFamVarFree(At, Sy, symIds(At)) andBool finFamFix(Fu, At, Sy, finFamCands(Fu, At, Sy, symIds(At), .Set), .Set)
   rule finFamNoBase(_) => false [owise]
   rule finFamVarFree(_, _, .List) => true
   rule finFamVarFree(At, Sy, ListItem(D:KoreSymbolId) L)
-    => notBool (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)) andBool finFamVarFree(At, Sy, L)
+    => notBool (symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D) andBool notBool finArgsFixed(Sy:Map [ D ] orDefault D))
+       andBool finFamVarFree(At, Sy, L)
     requires D in_keys(Sy)
   rule finFamVarFree(At, Sy, ListItem(_) L) => finFamVarFree(At, Sy, L) [owise]
+  // The candidates as a List (finFamVarPass reads each), the same sorts finFamCands collects.
+  rule finFamCandList(_, _, _, .List) => .List
+  rule finFamCandList(Fu, At, Sy, ListItem(C:KoreSymbolId) L) => ListItem(resultIn(Sy:Map [ C ] orDefault C)) finFamCandList(Fu, At, Sy, L)
+    requires C in_keys(Sy) andBool symHas(At, C, #token("constructor", "KoreId")) andBool finPlainDecl(Fu, At, Sy:Map [ C ] orDefault C)
+  rule finFamCandList(Fu, At, Sy, ListItem(_) L) => finFamCandList(Fu, At, Sy, L) [owise]
   // The candidates: the result sort of every constructor finPlainDecl admits.
   rule finFamCands(_, _, _, .List, Cs:Set) => Cs
   rule finFamCands(Fu, At, Sy, ListItem(C:KoreSymbolId) L, Cs:Set) => finFamCands(Fu, At, Sy, L, Cs |Set SetItem(resultIn(Sy:Map [ C ] orDefault C)))
     requires C in_keys(Sy) andBool symHas(At, C, #token("constructor", "KoreId")) andBool finPlainDecl(Fu, At, Sy:Map [ C ] orDefault C)
   rule finFamCands(Fu, At, Sy, ListItem(_) L, Cs:Set) => finFamCands(Fu, At, Sy, L, Cs) [owise]
-  // I: the candidates found to have a finite term; a pass adds the result of every constructor at
-  // a candidate whose arguments all have one. At the fixpoint (a pass adds none) the answer is
-  // whether a candidate is left out. I only grows within Cs, so the passes are at most |Cs| + 1.
-  rule finFamFix(At, Sy, Cs:Set, I:Set) => finFamNext(At, Sy, Cs, I, finFamPass(At, Sy, Cs, I, symIds(At)))
-  rule finFamNext(At, Sy, Cs:Set, I:Set, I2:Set) => finFamFix(At, Sy, Cs, I2) requires size(I2) >Int size(I)
-  rule finFamNext(_, _, Cs:Set, I:Set, _) => notBool (Cs <=Set I) [owise]
-  rule finFamPass(_, _, _, I:Set, .List) => I
-  rule finFamPass(At, Sy, Cs:Set, I:Set, ListItem(D:KoreSymbolId) L)
-    => finFamPass(At, Sy, Cs, I |Set SetItem(resultIn(Sy:Map [ D ] orDefault D)), L)
-    requires D in_keys(Sy) andBool symHas(At, D, #token("constructor", "KoreId")) andBool resultIn(Sy:Map [ D ] orDefault D) in Cs
+  // I: the candidates found to have a finite term; a pass adds the result of every generator
+  // (finGen: a constructor, or an overload member, NOBASE) at a candidate whose arguments all have
+  // one. At the fixpoint (a pass adds none) the answer is whether a candidate is left out. I only
+  // grows within Cs, so the passes are at most |Cs| + 1. A pass also adds a candidate C at the
+  // instance at C of a constructor whose result is a sort variable, where its arguments are fixed
+  // and each of its instantiated argument sorts is built (finFamVarPass; PARNOBASE).
+  rule finFamFix(Fu, At, Sy, Cs:Set, I:Set) => finFamLoop(Fu, At, Sy, Cs, finFamCandList(Fu, At, Sy, symIds(At)), I)
+  rule finFamLoop(Fu, At, Sy, Cs:Set, CL:List, I:Set)
+    => finFamNext(Fu, At, Sy, Cs, CL, I, finFamVarPass(At, Sy, Cs, CL, finFamPass(Fu, At, Sy, Cs, I, symIds(At)), symIds(At)))
+  rule finFamNext(Fu, At, Sy, Cs:Set, CL:List, I:Set, I2:Set) => finFamLoop(Fu, At, Sy, Cs, CL, I2) requires size(I2) >Int size(I)
+  rule finFamNext(_, _, _, Cs:Set, _, I:Set, _) => notBool (Cs <=Set I) [owise]
+  rule finFamVarPass(_, _, _, _, I:Set, .List) => I
+  rule finFamVarPass(At, Sy, Cs:Set, CL:List, I:Set, ListItem(D:KoreSymbolId) L)
+    => finFamVarPass(At, Sy, Cs, CL, finFamVarAt(Cs, I, Sy:Map [ D ] orDefault D, CL), L)
+    requires D in_keys(Sy) andBool symHas(At, D, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ D ] orDefault D)
+             andBool finArgsFixed(Sy:Map [ D ] orDefault D)
+  rule finFamVarPass(At, Sy, Cs:Set, CL:List, I:Set, ListItem(_) L) => finFamVarPass(At, Sy, Cs, CL, I, L) [owise]
+  rule finFamVarAt(_, I:Set, _, .List) => I
+  rule finFamVarAt(Cs:Set, I:Set, Dd, ListItem(C:KoreSort) L) => finFamVarAt(Cs, I |Set SetItem(C), Dd, L)
+    requires finFamBuilt(Cs, I, finInstArgs(Dd, C))
+  rule finFamVarAt(Cs:Set, I:Set, Dd, ListItem(_) L) => finFamVarAt(Cs, I, Dd, L) [owise]
+  rule finFamPass(_, _, _, _, I:Set, .List) => I
+  rule finFamPass(Fu, At, Sy, Cs:Set, I:Set, ListItem(D:KoreSymbolId) L)
+    => finFamPass(Fu, At, Sy, Cs, I |Set SetItem(resultIn(Sy:Map [ D ] orDefault D)), L)
+    requires D in_keys(Sy) andBool finGen(Fu, At, Sy, D) andBool resultIn(Sy:Map [ D ] orDefault D) in Cs
              andBool finFamBuilt(Cs, I, finDeclArgs(Sy:Map [ D ] orDefault D))
-  rule finFamPass(At, Sy, Cs:Set, I:Set, ListItem(_) L) => finFamPass(At, Sy, Cs, I, L) [owise]
+  rule finFamPass(Fu, At, Sy, Cs:Set, I:Set, ListItem(_) L) => finFamPass(Fu, At, Sy, Cs, I, L) [owise]
   rule finFamBuilt(_, _, .KoreSorts) => true
   rule finFamBuilt(Cs:Set, I:Set, `kore'Sorts`(A:KoreSort, As:KoreSorts)) => (A in I orBool notBool A in Cs) andBool finFamBuilt(Cs, I, As)
   // A written apart pair at a sort hooked BOOL.Bool or MINT.MInt (Bool-dispatched on a symbol of
@@ -6536,7 +6685,11 @@ module KORE-NATIVE
   // an odd cycle no model meets the facts: nomodel(kk:t405-hook-attribute) (finCarrierEntry), joined
   // with the other whole-text checks (wholeNoModel). Only a lower bound of one element per term is
   // read, so it holds at every reading of kk:t400-ctor-functional and kk:t397 that gives the term a
-  // value; where the edge is t396's default or the value a default, the end records that reading.
+  // value; where the edge is t396's default, the end records that reading. A value count is recorded
+  // only where the count the route uses differs between its supplier's readings: t397's
+  // functional-axiom gives the element and stated-laws-only does not, so a value t397's default
+  // gives is recorded; both readings of t400 give the one element read here, a count every reading
+  // gives, so t400 is neither named nor recorded.
   // The test is a two-colouring by a worklist (finOddCol): each uncoloured node starts a component
   // at colour 0, each neighbour of a node taken from the worklist gets the other colour, and a
   // neighbour already holding the node's own colour is an odd cycle. Whether a graph has an odd
@@ -7610,7 +7763,9 @@ module KORE-NATIVE
   // a constructor of a family (cycFam) or an injection along the written subsort relation (cycInj),
   // at least one a constructor, no constructor's result sort or injection's target sort on it has
   // domain values (cycUnhooked, below), and each such symbol's terms are parted from the injections
-  // into that sort (cycInjParted, cycInjFree, below). Then Y = T has no solution:
+  // into that sort, at an injection inj{A,B} at B, at each sort strictly between A and B and at
+  // each sort below B beside A with a sort below both (cycInjParted, cycInjFree, cycMidFree,
+  // below). Then Y = T has no solution:
   //   - kk:t710-ctor-terms-finite, parameter constructor-terms-finite, default generated (KCore's
   //     registry): every element of each sort of a family is the value of a finite term of the
   //     family's constructors, and with no confusion no element is a proper subterm of itself, so an
@@ -7674,6 +7829,7 @@ module KORE-NATIVE
   rule cycInj(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
     => injSym(Sy, At, F) andBool subBelow(A, B) in Fu andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), B)
        andBool cycUnhooked(At, B) andBool cycInjFree(facts(Fu, Di, In, At, Sy), B)
+       andBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, writtenPairs(At))
   rule cycInj(_, _, _) => false [owise]
   // The injections into a sort on the path (CYCINJ, 2026-12-05, from PROBEC's finding). The
   // acyclicity above rests on a least term argument: a least y with y = T, Y held properly in T, is
@@ -7704,15 +7860,70 @@ module KORE-NATIVE
   //     inj{A,B}(w) must have no term headed by another generator of B, so every symbol of result B
   //     carrying constructor{}() is one t401's scope test selects at B, or a member t407 states apart
   //     (cycOvlFree), with one sortInjection{}() symbol and B not below itself; B's members and
-  //     equated constructors are cycSortClean's, B's domain values cycUnhooked's. Another injection
-  //     inj{A',B}(v') meeting inj{A,B}(w) is, under kk:t711-ctor-cycle-through-inj's
-  //     injection-inclusion, one element of A and A', a finite term at a sort below both, read at
-  //     that sort by the same least-term argument. In c2091's text with a constant b of B carrying
-  //     anywhere{}() (native/controls/c5363), b = inj(e) and c(inj(e)) = e is a model (e = c(b()) a
-  //     finite term), so y = c(inj(y)) has a solution there.
-  // Where neither holds the reader decides nothing and section 4b splits on the unstated fact, the
-  // conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
-  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted).
+  //     equated constructors are cycSortClean's, B's domain values cycUnhooked's. In c2091's text
+  //     with a constant b of B carrying anywhere{}() (native/controls/c5363), b = inj(e) and
+  //     c(inj(e)) = e is a model (e = c(b()) a finite term), so y = c(inj(y)) has a solution there;
+  //   - at each sort M strictly between A and B in the closed written relation (cycMidFree, rule
+  //     [t711-mid-sorts-parted]; CYCMID, 2026-12-05, from CYCINJ's finding): inj{M,B} is a generator
+  //     of B too (t396 (14)), and by the triangle at A < M < B (kk:t399-inj-coherence-convention)
+  //     inj{A,B}(w) is inj{M,B}(m) with m = inj{A,M}(w), the one such m (under t711's
+  //     injection-inclusion inj{M,B}(m) is m taken as an element of B). So m, too, must have no term
+  //     headed by another generator of M, and M is tested as B is: every symbol of result M carrying
+  //     constructor{}() selected by t401's scope test at M (kk:t401-inj-ctor-distinct (1) at the pair
+  //     A < M: one sortInjection{}() symbol, which cycInjFree asks, and M not below itself, so not
+  //     below A) or a member t407 states apart (cycOvlFree), M clean (cycSortClean) and with no
+  //     domain values (cycUnhooked). A sort strictly between A and M is strictly between A and B,
+  //     tested by the same rule, so the injections into M along the path are read there. In c2091's
+  //     text with A < M < B and a constant d of M carrying anywhere{}() (native/controls/c5364),
+  //     d = inj{A,M}(e) and c(inj{A,B}(e)) = e is a model (e = c(inj{M,B}(d())) a finite term,
+  //     every sentence, the no junk and generated kept), so y = c(inj(y)) has a solution there.
+  //     The mid sorts are read from the written pairs (writtenPairs): each M above A is the upper
+  //     sort of a written pair (section 18's sortHasBelow), so no M is missed, a symbol-less one
+  //     with domain values included.
+  // Of the other injections into B, inj{A',B}(v') with A' not A: A' strictly between A and B is
+  // cycMidFree's (above). A' below A gives inj{A,B}(inj{A',A}(v')) by the triangle, an injected
+  // element at A, which the tests at the path's symbol of result A read (a constructor's
+  // cycInjParted; an injection's own cycInjFree and cycMidFree at its target A). A' with no sort at
+  // or below both A and A' is parted from A by kk:t401-inj-ctor-distinct (2) (one sortInjection{}()
+  // symbol, which cycInjFree asks; section 16's rule [t401-inj-inj-apart]). The rest:
+  //   - A' beside A, neither below nor above it, with a sort at or below both (cycMidOrSib, rule
+  //     [t711-sibling-sorts-parted]; CYCSIB, 2026-12-05, from CYCMID's note): t401 says nothing of
+  //     the two injections there (its (3): the images meet at the common lower sorts' elements),
+  //     and kk:t831-inj-ctor-common-lower (2) leaves unruled whether they meet elsewhere, so
+  //     inj{A,B}(w) may be inj{A',B}(m) for an m of A' that no fact relates to w, and m must have no
+  //     term headed by a generator of A' that leads off the path. A' is tested as a mid sort is
+  //     (cycMidAt). A constructor g of A' that t401's scope test selects at A' is parted by t831 (1)
+  //     at S1 = A', S2 = A (A' not below or equal to A): inj{A',B}(g(..)) holds no element of
+  //     inj{A,B}(w), whatever w. A''s domain values and equated constructors are cycUnhooked's and
+  //     cycSortClean's. An injected element inj{Z,A'}(v) is inj{Z,B}(v) by the triangle at
+  //     Z < A' < B, with Z below or equal to A (an injected element at A, read as above), beside A
+  //     with a common lower sort (Z is the upper sort of a written pair below B, tested by this
+  //     rule), or with none (t401 (2)); Z is never above A, A' not being above A. In
+  //     native/controls/c5367 (D < A, D < M, A < B, M < B; z and c(B) of D; A symbol-less; d of M
+  //     carrying anywhere{}(); the start check(Y, inj{D,A}(c(inj{A,B}(Y))))) the interpretation
+  //     D = {z_0, z_1, .., e}, d = inj{D,M}(e), c(inj{D,B}(z_n)) = z_(n+1), c(inj{D,B}(e)) = e keeps
+  //     every sentence, the no junk and generated (e = c(inj{M,B}(d())) a finite term), and
+  //     y = inj{D,A}(e) is inj{D,A}(c(inj{A,B}(y))): t831 (1) is silent, A holding no production
+  //     and d outside t401's scope. Before CYCSIB the reader answered {other} there. In c5368, the
+  //     same text with d carrying constructor{}() alone, t831 (1) at M parts d, and {other} stays.
+  //     The test is coarser than the facts where w is the value of a term of a constructor that
+  //     t401's scope test selects at A: t831 (1) at S1 = A parts inj{A,B}(c(..)) from every
+  //     inj{A',B}(v'). The reader does not see which symbol builds w (where the injection's argument
+  //     is Y it is the cycle's top), so it splits there too: native/controls/c5366 (c5364's text
+  //     with M beside A above a symbol-less D, the start check(Y, c(inj{A,B}(Y)))) has no solution
+  //     in any model, and its end is the conditioned list, sound, whose condition no model meets.
+  //   - Not tested: B = SortK{}, where t831 (1) states nothing (its [ruling] (1) asks S not K), so
+  //     a selected constructor of A' beside A is not parted from inj{A,SortK{}}(w) by it; no rule
+  //     here asks B not K (an open point, not probed).
+  //   - Not tested: a member of A' that cycOvlFree reads (cycCtorsSelected's third disjunct).
+  //     t407's overload-equal parts it from the injections into A', which at a mid sort suffices
+  //     (inj{A,B}(w) is an injected element of M there) but beside A says nothing of inj{A,B}(w),
+  //     and t831 (1) leaves overloaded productions out (an open point, not probed: TICKETS.toml
+  //     KK-CYCLE-INJ-UNPARTED's prose).
+  // Where these do not hold the reader decides nothing and section 4b splits on the unstated fact,
+  // the conditioned list every model satisfies. Alternatives (MUTATIONS.toml): the rules give true
+  // (cycinj-ctor-injections-unparted, cycinj-inj-target-unparted, cycmid-mid-sorts-unparted), or
+  // the sorts beside A untested (cycsib-sibling-sorts-unparted).
   syntax Bool ::= cycInjParted(Facts, KoreSymbolId, KoreSort)   [function, total, symbol(cycInjParted)]       // .., c, S
                 | cycInjFree(Facts, KoreSort)                    [function, total, symbol(cycInjFree)]         // .., B
                 | cycCtorsSelected(Facts, KoreSort, List)        [function, total, symbol(cycCtorsSelected)]   // .., B, the symbols
@@ -7732,6 +7943,30 @@ module KORE-NATIVE
   rule cycCtorsSelected(Fa:Facts, B:KoreSort, ListItem(_) L) => cycCtorsSelected(Fa, B, L) [owise]
   rule cycOneInj(someSym(_:KoreSymbolId)) => true
   rule cycOneInj(_) => false [owise]
+  // The sorts M strictly between A and B (CYCMID, the comment above), and since CYCSIB the sorts M
+  // below B beside A with a sort at or below both (cycMidOrSib): each written pair's upper sort M
+  // with M < B in the closed relation and one of the two is tested; a sort met at several pairs is
+  // tested at each, the same Bool.
+  syntax Bool ::= cycMidFree(Facts, KoreSort, KoreSort, List)   [function, total, symbol(cycMidFree)]   // .., A, B, the written pairs
+                | cycMidAt(Facts, KoreSort)                      [function, total, symbol(cycMidAt)]     // .., M
+                | cycMidOrSib(Set, KoreSort, KoreSort)           [function, total, symbol(cycMidOrSib)]  // Fu, A, M
+  rule cycMidFree(_:Facts, _:KoreSort, _:KoreSort, .List) => true
+  rule cycMidFree(facts(Fu, Di, In, At, Sy), A:KoreSort, B:KoreSort, ListItem(subPair(_:KoreSort, M:KoreSort)) L:List)
+    => (notBool (subBelow(M, B) in Fu andBool cycMidOrSib(Fu, A, M)) orBool cycMidAt(facts(Fu, Di, In, At, Sy), M))
+       andThenBool cycMidFree(facts(Fu, Di, In, At, Sy), A, B, L)
+  rule cycMidFree(Fa:Facts, A:KoreSort, B:KoreSort, ListItem(_) L:List) => cycMidFree(Fa, A, B, L) [owise]
+  // M strictly above A (a mid sort), or M beside A (CYCSIB): M not A, not below A, and a sort at or
+  // below both (commonBelow, section 18), where kk:t401-inj-ctor-distinct (2) does not part
+  // inj{M,B} from inj{A,B} (the comment above, "A' beside A"). The second disjunct holds at a sort
+  // above A too (A is at or below both); the first keeps a subsort cycle through A and M, where M
+  // is below A as well, among the mid sorts, as CYCMID read it.
+  rule [t711-sibling-sorts-parted]: cycMidOrSib(Fu:Set, A:KoreSort, M:KoreSort)
+    => subBelow(A, M) in Fu
+       orBool (M =/=K A andBool notBool subBelow(M, A) in Fu andBool commonBelow(A, M) in Fu)
+  rule [t711-mid-sorts-parted]: cycMidAt(facts(Fu, Di, In, At, Sy), M:KoreSort)
+    => notBool subBelow(M, M) in Fu andBool cycUnhooked(At, M)
+       andBool cycSortClean(symIds(At), facts(Fu, Di, In, At, Sy), M)
+       andBool cycCtorsSelected(facts(Fu, Di, In, At, Sy), M, symIds(At))
   // A sort with a sort hook is outside both rules, at a constructor's result sort (cycFam) and at an
   // injection's target sort (cycInj) (FINFOLLOW2, k-rust-a8's ruling Q2 of 2026-11-30, on
   // kk:t396-ctor-attribute-alone (13)). The acyclicity above rests on every element of each sort on
@@ -8340,17 +8575,23 @@ module KORE-NATIVE
   // t842-term-bound-nomodel, t842-lower-not-forall-nomodel, t842-lower-exists-apart-nomodel), and
   // a written no-junk sentence of \bottom alone at a sort (t840, rule t192-nojunk-empty; NJIDS2), a written
   // no-junk sentence of nullary generators beside a valued term written apart from each (t836, rule
-  // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS), a written no-junk sentence of injections only beside a valued term
+  // t192-nojunk-apart-term; KCore's ruling of 2026-12-04, NJIDS; t396 beside t836 where no written
+  // route holds and t396's default supplies an apartness, rule wtonto2-nojunk-default-apart-term,
+  // WTONTO2), a written no-junk sentence of injections only beside a valued term
   // t401's convention sets apart from each (t401, and t836 (i) at a sentence with no free variable,
   // rule t401-nojunk-inj-apart-term, WTONTO, NAMEPREC; the same ids where the term's element is
-  // t400's under every reading, no written one-value sentence stating it, t400 recorded, not named,
-  // rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
+  // t400's under every reading, no written one-value sentence stating it, a count every reading of
+  // t400 gives and so neither named nor recorded, rule t400-nojunk-inj-apart-unvalued, C5101), a written equation of a valued term t401's convention sets apart from an injection to
   // that injection's term (t401 alone, rule t401-written-eq-inj-apart, WREQINJ, t401 [ruling.kore]
   // (7)), and a total function hooked INT.add at an argument sort of no integer
   // (t465 alone, t836 (c) leaving it to t465, rule t465-hook-no-value-no-model), a written equation of an
   // element variable to a c-term beside c apart from a valued symbol of its sort (t836, and t396
   // beside it where t396's default states the apartness, rules lawfix2-written-var-eq-apart and
-  // lawfix2-written-var-eq-default-apart, LAWFIX2), and a written \next sentence
+  // lawfix2-written-var-eq-default-apart, LAWFIX2), t396's default no junk at a plain sort beside a
+  // valued non-generator written apart from every generator (t396 and t836, rule
+  // t396nj-default-nojunk-apart, T396NJ), the same no junk at nullary generators of one value beside
+  // valued nullary symbols that no colouring by the generators' elements keeps apart (t396 and t836,
+  // rule t396nb-default-nojunk-colour, T396NJ2), and a written \next sentence
   // into a term written empty beside its left side's written element (t836 (h), rule
   // gateread2-next-into-empty; NEXTEMPTY).
   // A theory has a model or not whatever its start (NOMODEL), so where any check holds the end is
@@ -8362,8 +8603,8 @@ module KORE-NATIVE
   // which depends on no order). Answering only the first check met in the code's order made the id
   // depend on that order, not on meaning: the order-dependence KEYSORDER removed, which a8 rules out.
   // Control native/controls/c4310-wholeunion-nojunk-and-bound-nomodel holds t836's and t842's
-  // conditions both, and its default end names both. Where no check holds the run goes on to the two
-  // tickets (finOpenBy, finApartBy) and then the rules; a no model that holds is answered before
+  // conditions both, and its default end names both. Where no check holds the run goes on to the
+  // tickets (finOpenBy, finApartBy, finVarResBy) and then the rules; a no model that holds is answered before
   // them, so it dominates a ticket (NOMODELSET, as worseEv ranks a no model above one).
   syntax KItem ::= modelOf(Ctx, KoreSort, KorePattern)            [symbol(modelOf)]
                  | wholeAt(Set, Ctx, KoreSort, KorePattern)       [symbol(wholeAt)]
@@ -8424,9 +8665,12 @@ module KORE-NATIVE
          ListItem(wholeIf(cbLowNoModel(Sy, St, St), cbBoundEntry()))                     // T842W: bound (i) or (ii) against the lower sides (beta), (gamma)
          ListItem(wholeIf(njNoModelIn(cxFa(Cx), cxSens(Cx)), njEmptyEntry()))
          ListItem(wholeIf(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), njApartEntry()))       // NJIDS: nullary generators against a term written apart from each, t836 (KCore 2026-12-04)
+         ListItem(t396NjIds(njApartNoModelIn(cxFa(Cx), cxSens(Cx)), cxFa(Cx)))           // T396NJ: t396's own no junk against a non-generator written apart from each generator, t396 and t836 (KCore 2026-12-05)
+         ListItem(t396NbIds(cxFa(Cx), St))                                            // T396NJ2: t396's own no junk at nullary generators of one value, no colouring of the valued nullary symbols; t396 and t836
+         ListItem(njDefIds(cxFa(Cx), cxSens(Cx)))                                       // WTONTO2: the written no-junk sentence, an apart fact t396's default's; t396 and t836 (RANK), none where a written route holds
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))   // WTONTO: injections only against a term t401's convention sets apart; t401 (7)
          ListItem(wholeIf(njInjNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))       // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401 (KCore 2026-12-04)
-         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 recorded (NAMEPREC)
+         ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), cxSens(Cx)), njInjApartEntry()))               // C5101: the same, the term's element t400's under every reading; t401, t400 neither named nor recorded (T400UNNAME)
          ListItem(wholeIf(njInjCtorNoModelIn(cxFa(Cx), njClosed(cxSens(Cx))), writtenFactsNoDen()))   // NAMEPREC: the same at a closed no-junk sentence, t836 (i) beside t401
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), njInjApartEntry()))          // WREQINJ: a written c(..) = inj(t), c t401-selected, one side valued; t401 (7)
          ListItem(wholeIf(weqInjNoModelIn(cxFa(Cx), St), writtenFactsNoDen()))        // WREQINJ: the same, t836 (f) beside t401 at equal rank (KCore 2026-12-04, LAWFIX1)
@@ -10580,6 +10824,7 @@ module KORE-NATIVE
                   | ticketWtNjCount()    [function, total, symbol(ticketWtNjCount)]
                   | ticketWtNjReads()    [function, total, symbol(ticketWtNjReads)]
                   | ticketWtNjAlone()    [function, total, symbol(ticketWtNjAlone)]
+                  | ticketWtOntoCtor()   [function, total, symbol(ticketWtOntoCtor)]
                   | wtTicket(Set)        [function, total, symbol(wtTicket)]
                   | wtPick(List, Set)    [function, total, symbol(wtPick)]
                   | wtPickBy(Bool, String, List, Set) [function, total, symbol(wtPickBy)]
@@ -10590,10 +10835,11 @@ module KORE-NATIVE
   rule ticketWtNjCount()    => "KK-WHOLETEXT-NOJUNK-COUNT"
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
+  rule ticketWtOntoCtor()   => "KK-WTONTO-CTOR-APART-UNREAD"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtCarrierBound()) ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
-                              ListItem(ticketWtOvlNoConf()), Ts)
+                              ListItem(ticketWtOvlNoConf()) ListItem(ticketWtOntoCtor()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
@@ -10620,6 +10866,7 @@ module KORE-NATIVE
                | wtSenNot(Bool, Bool)                       [function, total, symbol(wtSenNot)]   // a read constructor equation, applies a hook
                | wtNjA(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjA)]   // a base, .., flattened, as written
                | wtNjB(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjB)]   // no over-count
+               | wtNjO(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjO)]   // an unlisted constructor with a t396 fact (wtOntoCtorIn)
                | wtNjC(Bool, Bool, Map, KoreSort, List)     [function, total, symbol(wtNjC)]      // read forms covered, alone at S, symbols, S, the List
   syntax Map ::= wtEqs(Ctx)   [function, total, symbol(wtEqs)]
                | wtEqls(Ctx)  [function, total, symbol(wtEqls)]
@@ -10676,13 +10923,49 @@ module KORE-NATIVE
   // The count's pass (wtCountOk) holds only at an \or, so the flattened sentence is read as one here
   // and its sort is the \or's: wtNjSort, the same, has no value at another pattern, and the total
   // wtNjB has none of its own at a true flag beside another pattern (no caller passes one).
+  // A passed count is not read as consistency where a symbol of result S that the sentence does not
+  // list carries a fact of kk:t396-ctor-attribute-alone (WTONTO2; KK-WTONTO-CTOR-APART-UNREAD). Each
+  // let-through of the count (wtNoOtherBy) argues from a model M of the List's sentences, and the
+  // List holds written sentences only: t396's convention sentences are not in it. At a symbol D that
+  // carries constructor{}(), is no overload family member and heads the left side of no no-claim
+  // equation (ctorOneWayAt, rule [t396-one-way]), the default constructors-unless-equated states D's
+  // no confusion with itself (D(x) and D(y) meet only in D(x and y)) and, at every other such
+  // constructor G of the sort, that no element is both D's and G's (ctorApartAt, rule [t396-apart];
+  // introduction-to-matching-logic.tex:1011-1027). wtOnto's re-choice (rule [wt-nojunk-count-onto])
+  // keeps D's written sentences and its definedness but gives D(x) one element of C, the generators'
+  // carrier, where D(x) meets C nowhere: that element is a listed G's (against D apart from G), may be
+  // another unlisted constructor's (against their apartness), and may be D's value at another argument
+  // (against D's no confusion with itself). So the model the count builds need not satisfy t396's
+  // sentences, and where they leave no model the run would answer a value at a text with none:
+  // native/controls/c5372 (D with an argument), c5373 (a listed generator with one, under \exists),
+  // c5374 (D's element t396's alone, no written one-value sentence), c5375 (D's one-way fact, no
+  // listed constructor) and c5376 (two unlisted nullary constructors, one listed non-constructor),
+  // each measured done({a}) where the end is nomodel{t396, t836}. Where such a D exists the passed
+  // count is refused with the ticket (rule [wtonto2-ctor-oneway-refused]); a ticket is no value. The
+  // nullary shape that rule [wtonto2-nojunk-default-apart-term] decides (section 5b) is answered by
+  // wholeNoModel before this is read. The test is wider than the unsound cases (a lone unlisted
+  // nullary constructor beside a non-constructor generator has a model), a precision loss only.
+  // Not read here, so still let through: one-way facts of other sources (kk:t493's and kk:t801's
+  // defaults at a symbol without constructor{}(), injectiveOneWay, injFunctionOneWay) and t401's
+  // convention at an unlisted D beside listed generators not all injections.
+  // Alternative (MUTATIONS.toml wtonto2-ctor-oneway-unread): the count's pass stands, as before.
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
+    => wtNjO(wtOntoCtorIn(Fu, At, Sy, S, njGens(Ds), symIds(At)), facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ), P)
+  rule [wtonto2-ctor-oneway-refused]: wtNjO(true, _, _, _, _) => SetItem(ticketWtOntoCtor())
+  rule wtNjO(false, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
     => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All),
                           wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, S, P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, S, All),
                     facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ))
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
+  // some key D of the declared symbols, not listed (not in Gs), of result S, and ctorOneWayAt there:
+  // every t396 fact of D (ctorApartAt at D and any G implies it) has that premise
+  syntax Bool ::= wtOntoCtorIn(Set, Map, Map, KoreSort, Set, List)   [function, total, symbol(wtOntoCtorIn)]   // the facts' first Set, attributes, symbols, S, the listed generators, the keys
+  rule wtOntoCtorIn(_, _, _, _, _, .List) => false
+  rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
+    => (notBool D in Gs andBool cycResIs(Sy, D, S) andBool ctorOneWayAt(Fu, At, D)) orElseBool wtOntoCtorIn(Fu, At, Sy, S, Gs, L)
+  rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(_) L) => wtOntoCtorIn(Fu, At, Sy, S, Gs, L) [owise]
   // No over-count, read over the whole text (WTCOUNT; k-rust-a8's rulings of 2026-12-02 05:45 and
   // 06:25 on WHOLETEXT's COUNT form). njOnlyGens' test (section 5b), with one more symbol let through:
   // a symbol D whose result is S that is no generator but is DEFINED ONTO THE GENERATORS by the text
@@ -10732,7 +11015,17 @@ module KORE-NATIVE
   // written, D's element kk:t400-ctor-functional's under every reading, c5101-c5103) answer that
   // before this count is read (wholeNoModel precedes wtOpenOf), so the re-choice below is never
   // asked there. The count's vacuous pass at such a D (no sentence of the List applies it) is the
-  // same unread convention.
+  // same unread convention. So is kk:t396-ctor-attribute-alone's: where D and a listed generator both
+  // carry constructor{}() and its default parts them (ctorApartAt), the convention's apart sentence
+  // applies D and is not in the List, and the re-choice of D's element within C may break it. Where
+  // D is nullary with a written one-value sentence and each listed generator nullary and apart from
+  // D, by that default or a written sentence, the text has no model, and the whole-text check rule
+  // wtonto2-nojunk-default-apart-term (WTONTO2, section 5b) answers it before this count is read.
+  // The other shapes (D or a generator with arguments, D's element t396's alone, a re-choice giving
+  // one element of C to a constructor D at two arguments, which t396's one-way fact denies, two
+  // unlisted constructors re-chosen into one element) are let through here, and the passed count is
+  // then refused where any unlisted D of result S has a t396 fact (rule
+  // [wtonto2-ctor-oneway-refused], WTONTO2, at wtNjB: KK-WTONTO-CTOR-APART-UNREAD).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
@@ -12427,9 +12720,11 @@ module KORE-NATIVE
   // rule t710-generated-no-base, finBaseAny), or such a sort with no finite term across its family
   // (NOBASEFAM, rule t710-generated-no-base-family): nomodel(kk:t710-ctor-terms-finite). The count and the
   // one-way recursive shape at a sort hooked MINT.MInt of a literal width (finMint):
-  // nomodel(kk:t810-mint-carrier). Where none of the checks holds, the two tickets: finOpen's, where
-  // a constructor of a finite hooked sort is read by neither, and a written apart pair's at a finite
-  // hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART), then the run.
+  // nomodel(kk:t810-mint-carrier). Where none of the checks holds, the tickets: finOpen's, where
+  // a constructor of a finite hooked sort is read by neither, a written apart pair's at a finite
+  // hooked carrier (finApartOpen, KK-NOMODEL-FINITE-APART), and a no-base left unread at a
+  // sort-parametric constructor's instances (finVarResOpen, KK-NOBASE-VAR-RESULT-UNREAD, PARNOBASE),
+  // then the run.
   syntax KItem ::= finOpenBy(Bool, Ctx, KoreSort, KorePattern)   [symbol(finOpenBy)]
   // A sort a no-junk sentence makes one element, against an equation that maps it onto two
   // apart elements (CONDNFDECIDE, k-rust-a8's ruling of 2026-12-02 on CONDNFINJ: decide by value
@@ -13041,6 +13336,267 @@ module KORE-NATIVE
   rule njApartAll(_, _, .List) => true
   rule njApartAll(Di, C:KoreSymbolId, ListItem(G:KoreSymbolId) L) => (dpair(C, G) in Di orBool dpair(G, C) in Di) andBool njApartAll(Di, C, L)
   rule njApartAll(_, _, _) => false [owise]
+  // t396's own no junk beside a valued non-generator written apart from every generator (T396NJ;
+  // native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel; one of the whole-text checks,
+  // wholeNoModel, read beside njApartNoModelIn). Let S be a sort with no sort parameter that carries
+  // neither hook{}() nor hasDomainValues{}() (finPlainSort: S has no domain values), with no sort
+  // below it in the written subsort relation's closure (sortHasBelow: no injection into S), at which
+  // some symbol of result S carries constructor{}(), and let no symbol that carries constructor{}()
+  // have a sort variable as its result (such a symbol is a generator at every sort, S among them, as
+  // finAllTake reads it; the check is refused there). Under kk:t396-ctor-attribute-alone's default
+  // constructors-unless-equated (as under constructors-for-sort) the attribute states S's no junk:
+  // every element of S is an element of a term of S's generators (t396 (14)): the symbols of result S
+  // that carry constructor{}(), the overload members of result S, the injections along the written
+  // subsorts (none at S) and the domain values (S has none). An equation withholds only the no
+  // confusion (the default's statement as rule t710-generated-no-base reads it: no equation guard).
+  // Let f be a symbol of result S with no sort parameter that is no generator (no constructor{}(),
+  // not overloadNamed), with a written one-value sentence (f in Fu: only a written one-value sentence
+  // puts a bare symbol there, section 3), and written apart from every generator G by an axiom
+  // \not(\and(f(X..), G(Y..))) at distinct variables (dpair in Di: only a written apart sentence puts
+  // one there, section 3). The carriers are not empty (introduction-to-matching-logic.tex:704-707), so
+  // f's term has an element e at some argument (the one-value sentence's at-least part, which every
+  // reading of kk:t400-ctor-functional keeps). e is an element of S, so by the no junk e is an element
+  // of G's term at some elements for some generator G (an application at sets is the union of its
+  // applications at their elements, tex:704-715); the apart axiom holds at every valuation and states
+  // that no element is both an f-term's and a G-term's. So written facts leave f's application no
+  // allowed denotation beside the no junk t396 supplies, kk:t836-written-facts-no-denotation's
+  // construct: no model, whatever the start. No count and no at-most part is read. The ids, by rank
+  // (KCore's RANK rule; KCore's ruling of 2026-12-05 at c5325): every route to the no model needs
+  // t396's no junk, and t836 names the construct, so nomodel {t396, t836}, as at
+  // native/controls/c4992-wholeinja2-rhs-apart-partner-junkfree-nomodel and rule
+  // lawfix2-written-var-eq-default-apart. Where the written no-junk check njApartNoModelIn holds, the
+  // no model needs no reading and t836 alone names it (rule [t192-nojunk-apart-term]), so this check
+  // gives no id there (t396NjIds's first argument). In strict mode the end is open on t396
+  // (stated-laws-only and no-confusion state no no junk: S = {e1, e2}, c's element e1 and f's e2, is a
+  // model); kore.k answers the default end.
+  // Not read here: f kept off a generator by a written disequality \not(\equals(f(), c())) (its no
+  // model needs c's at-most part, which t400's count or t397's functional-axiom gives, recorded where
+  // it bears), and f valued only by t400's at-least part; at nullary generators of one value the
+  // colouring check below (t396NbIds, T396NJ2) reads both. Alternative (MUTATIONS.toml
+  // t396nj-default-nojunk-apart-dropped): the check never holds.
+  syntax Set  ::= t396NjIds(Bool, Facts)                                 [function, total, symbol(t396NjIds)]     // njApartNoModelIn's value, the facts
+                | t396NjIdsBy(Bool)                                      [function, total, symbol(t396NjIdsBy)]
+  syntax Bool ::= t396NjIn(Facts, List)                                  [function, total, symbol(t396NjIn)]      // the facts, the symbols to visit (f)
+                | t396NjAt(Facts, KoreSymbolId, KItem)                   [function, total, symbol(t396NjAt)]      // .., f, f's entry
+                | t396NjGens(Facts, KoreSymbolId, KoreSort, List, Bool)  [function, total, symbol(t396NjGens)]    // .., f, S, the symbols to visit (G), a constructor of result S met
+                | t396NjGen(Facts, KoreSymbolId, KoreSort, KoreSymbolId) [function, total, symbol(t396NjGen)]     // .., f, S, G
+  rule t396NjIds(true, _) => .Set
+  rule t396NjIds(false, facts(Fu, Di, In, At, Sy)) => t396NjIdsBy(t396NjIn(facts(Fu, Di, In, At, Sy), symIds(At)))
+  rule [t396nj-default-nojunk-apart]: t396NjIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
+  rule t396NjIdsBy(false) => .Set
+  rule t396NjIn(_, .List) => false
+  rule t396NjIn(facts(Fu, Di, In, At, Sy), ListItem(F:KoreSymbolId) L)
+    => t396NjAt(facts(Fu, Di, In, At, Sy), F, Sy:Map [ F ] orDefault F) orElseBool t396NjIn(facts(Fu, Di, In, At, Sy), L)
+    requires F in_keys(Sy)
+  rule t396NjIn(Fa, ListItem(_) L) => t396NjIn(Fa, L) [owise]
+  rule t396NjAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, sym(.KoreSortVars, _:KoreSorts, S:KoreSort, _:Bool))
+    => (F in Fu andBool notBool symHas(At, F, #token("constructor", "KoreId")) andBool notBool overloadNamed(F) in Fu
+        andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu)
+       andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, symIds(At), false)   // guard first (WTCOST, cost only): the walk only past the cheap conjuncts
+  rule t396NjAt(_, _, _) => false [owise]
+  // every G a generator at S is written apart from f, and some constructor of result S is met (no
+  // constructor at S, no no junk: t396 states it only at the symbols that carry the attribute)
+  rule t396NjGens(_, _, _, .List, Met:Bool) => Met
+  rule t396NjGens(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, S:KoreSort, ListItem(G:KoreSymbolId) L, Met:Bool)
+    => t396NjGen(facts(Fu, Di, In, At, Sy), F, S, G)
+       andThenBool t396NjGens(facts(Fu, Di, In, At, Sy), F, S, L, Met orBool (symHas(At, G, #token("constructor", "KoreId")) andBool cycResIs(Sy, G, S)))
+    requires G in_keys(Sy)
+  rule t396NjGens(Fa, F:KoreSymbolId, S:KoreSort, ListItem(_) L, Met:Bool) => t396NjGens(Fa, F, S, L, Met) [owise]
+  // G is no generator at S, or f is written apart from it; a constructor whose result is a sort
+  // variable refuses the check
+  rule t396NjGen(facts(Fu, Di, _, At, Sy), F:KoreSymbolId, S:KoreSort, G:KoreSymbolId)
+    => #if symHas(At, G, #token("constructor", "KoreId")) andBool finVarResult(Sy:Map [ G ] orDefault G) #then false
+       #else notBool ((symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu) andBool cycResIs(Sy, G, S)) orBool dpair(F, G) in Di #fi
+  // t396's own no junk at a sort of nullary generators, read as a colouring (T396NJ2; one of the
+  // whole-text checks, wholeNoModel, read beside t396NjIds;
+  // native/controls/c5400-t396nj2-nojunk-fn-diseq-nomodel to c5404). Let S be as at T396NJ above: no sort
+  // parameter, finPlainSort (no domain values), no sort below it (no injection into S), some symbol
+  // of result S carrying constructor{}(), under kk:t396-ctor-attribute-alone's default
+  // constructors-unless-equated, which states S's no junk: every element of S is an element of a
+  // term of a generator (t396 (14): the symbols of result S that carry constructor{}(), the overload
+  // members of result S; no injection, no domain value). Let every generator at S be a nullary
+  // symbol with no sort parameter whose term has exactly one element (oneValueWhy's noWhy: its
+  // written one-value sentence, or the labelled defaults of t400, t397, t493 and t465 that state it;
+  // a constructor whose result is a sort variable, a generator with arguments or with a value not
+  // stated refuses the check, t396NbBad). Then S's carrier is the set of the generators' elements,
+  // so each element of S is some generator's one element. Let f range over the nullary symbols of
+  // result S that are no generator and whose term has an element (t396NbValued: a written one-value
+  // sentence's at-least part or t400's reader's test, ctorSelected, which every reading of
+  // kk:t400-ctor-functional keeps, or oneValueWhy's labelled defaults). In a model choose for each such
+  // f an element of its term and, for it and for each generator, the generators whose element it is:
+  // that colours every symbol with a generator's element, generators first, each colour a generator's
+  // (non-generators take only colours generators hold, t396NbTry's I in U). Two symbols written
+  // apart (\not(\and(a(), b())), cbAparts, or a dpair of the facts: only written apart sentences put
+  // one there, section 3) share no element; two symbols each of exactly one element written unequal
+  // (\not(\equals{S, R}(a(), b())), t396NbDiseqs) have two sets that differ, so two elements that
+  // differ. So every model gives a colouring by at most N colours (N the generators' count) in which
+  // no such pair shares a colour, and where the exact search (t396NbCol; a generator takes a colour
+  // at most one past those used, which loses no colouring up to renaming) finds none, no model is
+  // left: written facts leave some symbol's application no allowed denotation beside the no junk t396
+  // supplies, kk:t836-written-facts-no-denotation's construct. Nothing else is read, so a colouring
+  // found claims nothing (the run goes on as before). The ids, by rank (KCore's RANK rule, as at
+  // T396NJ): every route needs t396's no junk and t836 names the construct, so nomodel {t396, t836};
+  // a count a route uses whose readings part (a generator's at-most part, t400's or t397's) is
+  // recorded by the control's end, never named (T400UNNAME). Where a written \or{S}(..) sentence
+  // stands at S the check does not hold (t396NbNjWritten): a written no junk may give a route that
+  // needs no t396, which this check does not tell apart (T396NJ's rank, native/controls/c5406).
+  // In strict mode the ends are open on t396 (stated-laws-only states no no junk); kore.k answers the
+  // default end. Controls: c5400 (f written unequal to c, both of one value), c5401 (the same, c's
+  // one value by functional{}()), c5402 (f's element t400's, f written apart from c), c5403 and c5404
+  // (two non-generators written apart, one generator; c5403 with a carrier bound at two, which T842W's
+  // cbFreeAt would colour with a third element no generator holds). Each answered {go} before
+  // (T396NJ2's measurement), a value of a theory with no model under the defaults.
+  // Not read here (KK-T396-NOJUNK-APART-UNREAD, narrowed): a generator with arguments, a disequality
+  // of terms with arguments, and T842W's cbFreeAt at a sort where this check finds a colouring but
+  // the bound allows fewer elements than the generators hold. Alternative (MUTATIONS.toml
+  // t396nb-default-nojunk-colour-dropped): the check never holds.
+  syntax Set  ::= t396NbIds(Facts, List)                                     [function, total, symbol(t396NbIds)]     // the facts, the stated sentences
+                | t396NbIdsBy(Bool)                                          [function, total, symbol(t396NbIdsBy)]
+                | t396NbDiseqs(Facts, KoreSort, List)                        [function, total, symbol(t396NbDiseqs)]  // .., S, the stated sentences to visit
+  syntax List ::= t396NbGens(Facts, KoreSort, List)                          [function, total, symbol(t396NbGens)]    // .., S, the symbols to visit
+                | t396NbOthers(Facts, KoreSort, List)                        [function, total, symbol(t396NbOthers)]
+  syntax KItem ::= t396NbBad() [symbol(t396NbBad)]
+  syntax Bool ::= t396NbIn(Facts, List, List)                                [function, total, symbol(t396NbIn)]      // .., the stated sentences, the symbols to visit (f)
+                | t396NbAt(Facts, List, KoreSymbolId, KItem)                 [function, total, symbol(t396NbAt)]      // .., f, f's entry
+                | t396NbSort(Facts, List, KoreSort, List)                    [function, total, symbol(t396NbSort)]    // .., S, S's generators
+                | t396NbGen(Map, Set, KoreSymbolId)                          [function, total, symbol(t396NbGen)]     // attributes, the one-value set, G
+                | t396NbValued(Facts, KoreSymbolId)                          [function, total, symbol(t396NbValued)]
+                | t396NbCtorIn(Map, List)                                    [function, total, symbol(t396NbCtorIn)]
+                | t396NbNjWritten(KoreSort, List)                            [function, total, symbol(t396NbNjWritten)]
+                | t396NbCol(Set, Set, List, List, List, Int, Set)            [function, total, symbol(t396NbCol)]     // written apart and unequal, the facts' apart pairs, generators left, non-generators left, given, N, the generators' colours
+                | t396NbTry(Set, Set, KoreSymbolId, Bool, List, List, List, Int, Set, Int) [function, total, symbol(t396NbTry)]   // .., the symbol, a generator, .., the colour tried
+  rule t396NbIds(facts(Fu, Di, In, At, Sy), St:List) => t396NbIdsBy(t396NbIn(facts(Fu, Di, In, At, Sy), St, symIds(At)))
+  rule [t396nb-default-nojunk-colour]: t396NbIdsBy(true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
+  rule t396NbIdsBy(false) => .Set
+  rule t396NbIn(_, _, .List) => false
+  rule t396NbIn(facts(Fu, Di, In, At, Sy), St:List, ListItem(F:KoreSymbolId) L)
+    => t396NbAt(facts(Fu, Di, In, At, Sy), St, F, Sy:Map [ F ] orDefault F) orElseBool t396NbIn(facts(Fu, Di, In, At, Sy), St, L)
+    requires F in_keys(Sy)
+  rule t396NbIn(Fa, St:List, ListItem(_) L) => t396NbIn(Fa, St, L) [owise]
+  // f a valued nullary non-generator of a plain S with nothing below it (guard first, WTCOST: the walks
+  // only past the cheap conjuncts)
+  rule t396NbAt(facts(Fu, Di, In, At, Sy), St:List, F:KoreSymbolId, sym(.KoreSortVars, .KoreSorts, S:KoreSort, _:Bool))
+    => (notBool t396NbGen(At, Fu, F) andBool finPlainSort(At, S) andBool notBool sortHasBelow(S) in Fu
+        andBool t396NbValued(facts(Fu, Di, In, At, Sy), F))
+       andThenBool t396NbSort(facts(Fu, Di, In, At, Sy), St, S, t396NbGens(facts(Fu, Di, In, At, Sy), S, symIds(At)))
+  rule t396NbAt(_, _, _, _) => false [owise]
+  rule t396NbGen(At, Fu, G:KoreSymbolId) => symHas(At, G, #token("constructor", "KoreId")) orBool overloadNamed(G) in Fu
+  rule t396NbValued(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => F in Fu orBool ctorSelected(Sy, At, F) orBool oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy
+  rule t396NbSort(facts(Fu, Di, In, At, Sy), St:List, S:KoreSort, Gs:List)
+    => (notBool t396NbBad() in Gs andBool t396NbCtorIn(At, Gs) andBool notBool t396NbNjWritten(S, St))
+       andThenBool notBool t396NbCol(cbAparts(S, St) |Set t396NbDiseqs(facts(Fu, Di, In, At, Sy), S, St), Di, Gs,
+                                     t396NbOthers(facts(Fu, Di, In, At, Sy), S, symIds(At)), .List, size(Gs), .Set)
+  // the generators at S (and every constructor whose result is a sort variable, a generator at every
+  // sort), each nullary with exactly one element, else t396NbBad()
+  rule t396NbGens(_, _, .List) => .List
+  rule t396NbGens(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(G:KoreSymbolId) L)
+    => #if t396NbGen(At, Fu, G) andBool (cycResIs(Sy, G, S) orBool finVarResult(Sy:Map [ G ] orDefault G))
+       #then #if cbNullaryAt(Sy, G, S) andBool oneValueWhy(facts(Fu, Di, In, At, Sy), G) ==K noWhy #then ListItem(G) #else ListItem(t396NbBad()) #fi
+       #else .List #fi
+       t396NbGens(facts(Fu, Di, In, At, Sy), S, L)
+    requires G in_keys(Sy)
+  rule t396NbGens(Fa, S:KoreSort, ListItem(_) L) => t396NbGens(Fa, S, L) [owise]
+  rule t396NbOthers(_, _, .List) => .List
+  rule t396NbOthers(facts(Fu, Di, In, At, Sy), S:KoreSort, ListItem(F:KoreSymbolId) L)
+    => #if cbNullaryAt(Sy, F, S) andBool notBool t396NbGen(At, Fu, F) andBool t396NbValued(facts(Fu, Di, In, At, Sy), F) #then ListItem(F) #else .List #fi
+       t396NbOthers(facts(Fu, Di, In, At, Sy), S, L)
+  rule t396NbOthers(Fa, S:KoreSort, ListItem(_) L) => t396NbOthers(Fa, S, L) [owise]
+  rule t396NbCtorIn(_, .List) => false
+  rule t396NbCtorIn(At, ListItem(G:KoreSymbolId) L) => symHas(At, G, #token("constructor", "KoreId")) orBool t396NbCtorIn(At, L)
+  rule t396NbCtorIn(At, ListItem(_) L) => t396NbCtorIn(At, L) [owise]
+  rule t396NbNjWritten(_, .List) => false
+  rule t396NbNjWritten(S:KoreSort, ListItem(stated(_, \or { S } ( _:KorePatterns ), _)) _:List) => true
+  rule t396NbNjWritten(S:KoreSort, ListItem(_) L) => t396NbNjWritten(S, L) [owise]
+  // a written \not(\equals{S, R}(a(), b())), either order, a and b each of exactly one element
+  rule t396NbDiseqs(_, _, .List) => .Set
+  rule t396NbDiseqs(Fa, S:KoreSort, ListItem(stated(_, \not { _:KoreSort } ( \equals { S , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns) ,
+                  `kore'App`(G:KoreSymbolId, .KoreSorts, .KorePatterns) ) ), As:List)) L)
+    => #if F =/=K G andBool oneValueWhy(Fa, F) ==K noWhy andBool oneValueWhy(Fa, G) ==K noWhy #then SetItem(cbAp(F, G)) |Set SetItem(cbAp(G, F)) #else .Set #fi
+       |Set t396NbDiseqs(Fa, S, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule t396NbDiseqs(Fa, S:KoreSort, ListItem(_) L) => t396NbDiseqs(Fa, S, L) [owise]
+  // the exact search, generators first; a colouring that reaches no rule claims one (true), so the
+  // check claims no model only where the search ends without one
+  rule t396NbCol(_, _, .List, .List, _, _, _) => true
+  rule t396NbCol(Ap, Di, ListItem(G:KoreSymbolId) Gs, Ns, Given, N:Int, U:Set) => t396NbTry(Ap, Di, G, true, Gs, Ns, Given, N, U, 1)
+  rule t396NbCol(Ap, Di, .List, ListItem(F:KoreSymbolId) Ns, Given, N:Int, U:Set) => t396NbTry(Ap, Di, F, false, .List, Ns, Given, N, U, 1)
+  rule t396NbCol(_, _, _, _, _, _, _) => true [owise]
+  rule t396NbTry(_, _, _, _, _, _, _, N:Int, _, I:Int) => false requires I >Int N
+  rule t396NbTry(Ap, Di, X:KoreSymbolId, Gp:Bool, Gs, Ns, Given, N:Int, U:Set, I:Int)
+    => ((((Gp andBool I <=Int size(U) +Int 1) orBool (notBool Gp andBool I in U)) andBool cbColourOk(Ap, Di, X, I, Given))
+        andThenBool t396NbCol(Ap, Di, Gs, Ns, ListItem(cbCol(X, I)) Given, N, #if Gp #then U |Set SetItem(I) #else U #fi))
+       orElseBool t396NbTry(Ap, Di, X, Gp, Gs, Ns, Given, N, U, I +Int 1)
+    [owise]
+  // A written no-junk sentence beside a valued term that kk:t396-ctor-attribute-alone's default sets apart from
+  // a generator (WTONTO2; one of the whole-text checks, wholeNoModel, read beside njApartNoModelIn).
+  // Let \or{S}(D1, .., Dn) be a written axiom (no simplification{}()) each of whose disjuncts is
+  // \bottom{S}() or a nullary application g{}(), at least one of them not \bottom (njNullaryGens, as
+  // at rule t192-nojunk-apart-term). It holds only where it denotes S's whole carrier, and a
+  // disjunction denotes the union of its disjuncts (introduction-to-matching-logic.tex:732-736), so
+  // every element of S is some listed g's element. Let c be a nullary symbol of result S, no disjunct
+  // of the sentence, with a written one-value sentence (C in Fu: only a written one-value sentence
+  // puts a bare symbol there, section 3): its at-least part, kept by every reading of
+  // kk:t400-ctor-functional, gives c's term an element e of S, so e is some g's. Let each g be apart
+  // from c by a fact the run reads as apart (apartStated, section 3: a written apart sentence, dpair,
+  // or t396's apart fact, ctorApartAt, under the matcher's overload guards, with no two overload
+  // members, ovlBoth, as apartWhy reads it). The apart fact states that no element is both c's and g's,
+  // so e is no g's: no model, whatever any other sentence states (a sentence added gives no model to
+  // a theory that has none). t396's apart fact is its default constructors-unless-equated's (both
+  // carry constructor{}(), neither heads the left side of a no-claim equation, neither an overload
+  // member: ctorApartAt, rule [t396-apart]); kore.k answers the default end, as at rule
+  // lawfix2-written-var-eq-default-apart. The other readings part c and g at least where no sentence
+  // equates either's terms (stated-laws-only's pairwise criterion), the case of
+  // native/controls/c5322-probec2-wtonto-ctor-omitted-apart-nomodel, whose end is the same under
+  // each reading.
+  // The ids, by rank (KCore's RANK rule: a route's rank is the set of readings it needs, the top rank
+  // the inclusion-minimal sets, the ids the union over the top-rank routes): where some c meets
+  // every listed g through written apart sentences alone, the route needs no reading and
+  // njApartNoModelIn's line names t836 alone, so this check adds nothing (njDefIdsBy(true, _)). Else,
+  // where some c meets each listed g through a written apart sentence or t396's default, every route
+  // needs t396, the supplier of an apart fact, and the construct is
+  // kk:t836-written-facts-no-denotation's (written facts, the no-junk sentence and c's one-value
+  // sentence, leave c's application no allowed denotation beside that apartness; the no-junk no
+  // model is t836's, KCore's ruling of 2026-12-04, NJIDS): both are named (rule
+  // [wtonto2-nojunk-default-apart-term]), as at c5300 and rule lawfix2-written-var-eq-default-apart.
+  // Without the check the whole-text count let c through as defined onto the generators (wtOnto,
+  // rule [wt-nojunk-count-onto], whose rebuilt c keeps c's written sentences but not t396's apart
+  // fact, a convention sentence the gate's List does not hold), and the run answered c5322's start's
+  // finals {a} at a text with no model. Not read here: a c with arguments, a listed generator with
+  // arguments or under \exists, and a c whose element only a convention states; the count's pass is
+  // refused there with KK-WTONTO-CTOR-APART-UNREAD (rule [wtonto2-ctor-oneway-refused], section 5,
+  // c5372-c5376), a ticket where the end is no model. Alternative (MUTATIONS.toml
+  // wtonto2-nojunk-default-apart-term-dropped): the check answers no id set.
+  syntax Set  ::= njDefIds(Facts, List)                                  [function, total, symbol(njDefIds)]       // the facts, the stated List
+                | njDefIdsBy(Bool, Bool)                                 [function, total, symbol(njDefIdsBy)]     // a written route, a route through t396's default
+  syntax Bool ::= njDefNoModelIn(Facts, List)                            [function, total, symbol(njDefNoModelIn)]
+                | njDefAt(Facts, KorePattern)                            [function, total, symbol(njDefAt)]
+                | njDefTermIn(Facts, KoreSort, List, List)               [function, total, symbol(njDefTermIn)]    // .., S, the listed generators, the declared symbols
+                | njDefTerm(Facts, KoreSort, KoreSymbolId, List)         [function, total, symbol(njDefTerm)]      // .., S, c, the listed generators
+                | njDefAll(Set, Set, Map, KoreSymbolId, List)            [function, total, symbol(njDefAll)]       // the facts' first Set, apart pairs, attributes, c, the listed generators
+  rule njDefIds(Fa:Facts, St:List) => njDefIdsBy(njApartNoModelIn(Fa, St), njDefNoModelIn(Fa, St))
+  rule njDefIdsBy(true, _) => .Set
+  rule [wtonto2-nojunk-default-apart-term]: njDefIdsBy(false, true) => SetItem(ctorAlone()) SetItem(writtenFactsNoDen())
+  rule njDefIdsBy(false, false) => .Set
+  rule njDefNoModelIn(_, .List) => false
+  rule njDefNoModelIn(Fa:Facts, ListItem(stated(_, P:KorePattern, As)) L) => njDefAt(Fa, P) orElseBool njDefNoModelIn(Fa, L)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule njDefNoModelIn(Fa:Facts, ListItem(_) L) => njDefNoModelIn(Fa, L) [owise]
+  rule njDefAt(facts(Fu, Di, In, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
+    => njDefTermIn(facts(Fu, Di, In, At, Sy), S, njNullaryGens(Ds), symIds(At))
+    requires notBool njAllBottom(Ds) andBool notBool njNotNullary() in listSet(njNullaryGens(Ds))
+  rule njDefAt(_, _) => false [owise]
+  rule njDefTermIn(_, _, _, .List) => false
+  rule njDefTermIn(Fa:Facts, S:KoreSort, Gs:List, ListItem(C:KoreSymbolId) L) => njDefTerm(Fa, S, C, Gs) orElseBool njDefTermIn(Fa, S, Gs, L)
+  rule njDefTermIn(Fa:Facts, S:KoreSort, Gs:List, ListItem(_) L) => njDefTermIn(Fa, S, Gs, L) [owise]
+  rule njDefTerm(facts(Fu, Di, _, At, Sy), S:KoreSort, C:KoreSymbolId, Gs:List)
+    => njNullaryAt(Sy:Map [ C ] orDefault C, S) andBool C in Fu andBool notBool C in listSet(Gs) andBool njDefAll(Fu, Di, At, C, Gs)
+    requires C in_keys(Sy)
+  rule njDefTerm(_, _, _, _) => false [owise]
+  rule njDefAll(_, _, _, _, .List) => true
+  rule njDefAll(Fu:Set, Di:Set, At:Map, C:KoreSymbolId, ListItem(G:KoreSymbolId) L)
+    => (notBool ovlBoth(Di, C, G) andBool apartStated(Fu, Di, At, C, G)) andBool njDefAll(Fu, Di, At, C, L)
+  rule njDefAll(_, _, _, _, _) => false [owise]
   // A written no-junk sentence of injections only, beside a valued term that t401's convention makes
   // apart from each (WTONTO; one of the whole-text checks, wholeNoModel, read beside njNoModelIn).
   // Let \or{S}(D1, .., Dn) be a written axiom (no simplification{}()) each of whose disjuncts is
@@ -13139,16 +13695,16 @@ module KORE-NATIVE
   // free variable (njClosed), t836's, whose clause (i), (6i)'s first form, states this no model as
   // above, c's element being the at-least part every reading of t400 gives ((6i): the first form
   // uses no at-most part, so it holds under each reading of t400). t400 supplies only c's element,
-  // a value count, so it is recorded, not named: the end opens its strict form on t400 (unsettled)
-  // and lists its default one-value (constructor-term-value-count) among the default end's
-  // defaults. kore.k has no channel that records a reading in the answer (<readings> holds the
-  // hypotheses and is never rewritten; the answer cell holds the id set only), so the record is the
-  // end's, and dropping t400's id loses nothing the answer carries. The test reads no labelled
+  // a count of values, and the route uses only its at-least part, which both of t400's readings
+  // give: the count the route uses does not differ between t400's readings, so t400 is neither
+  // named nor recorded (T400UNNAME: an entry that supplies a count of values is recorded where that
+  // count differs between its readings; a count every reading gives is neither named nor recorded).
+  // Both readings give the same no model, so the strict end is not open on t400, and the end is the
+  // same in both modes. The test reads no labelled
   // default: it is ctorSelected itself, never oneValueStated, oneValueWhy, valuedAt or someIn, whose
   // rules are the labelled defaults of t400, t397 and t464 (and t400-at-least-one-taken rewrites
   // oneValueStated, though the fact read here is both readings'), so under Strict the answer is the
-  // same no model, where the strict end is open on t400 (the open form for an unsettled recorded
-  // value count; the no model itself holds under each reading). functional{}() (c5102) or total{}()
+  // same no model. functional{}() (c5102) or total{}()
   // (c5103) on c would give the value by t397's functional-axiom or t464's readings too; those are
   // value counts as well, and t400's shared at-least part suffices without them, so neither is
   // read. ctorSelected is implied by t401's selection (t401Decl and t401Excluded are stricter than
@@ -13203,9 +13759,10 @@ module KORE-NATIVE
   // written sentence makes one set, apart by an entry's settled convention, (6f) narrowed as (4a'),
   // c's element given by its written one-value sentence), at equal rank, so both are named (KCore,
   // 2026-12-04, LAWFIX1; its earlier "t401 alone" predates t836's naming).
-  // Not read here: a c with no written one-value sentence (its element t400's, which would record
-  // t400 beside t401 as at C5101; not read below either), and a c with arguments, which the rule
-  // t401-written-eq-inj-apart-arg below reads where the injection's side is valued. Control
+  // Not read here: a c with no written one-value sentence (its element t400's, a count every reading
+  // of t400 gives, which would add no id as at C5101; not read below either), and a c with
+  // arguments, which the rule t401-written-eq-inj-apart-arg below reads where the injection's side
+  // is valued. Control
   // native/controls/c5110-port2-c-equals-inj-apart-nomodel (c5080's text, its no-junk sentence
   // replaced by kompile's c() = inj{A,T}(a1())): nomodel of t401 and t836. Without the rule no check
   // sets the equation beside the convention's sentence and the run answers {done}. Alternative
@@ -13614,7 +14171,15 @@ module KORE-NATIVE
   syntax KItem ::= finApartBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finApartBy)]
   rule <k> finApartBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinApart()) </answer>
-  rule <k> finApartBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  rule <k> finApartBy(false, Cx, S:KoreSort, P:KorePattern) => finVarResBy(finVarResOpen(cxFa(Cx), So), Cx, S, P) </k>
+       <sorts> So </sorts>
+  // PARNOBASE: a no-base the readers did not decide where a sort-parametric constructor's instances
+  // are not all read (finVarResOpen, rule [t710-var-result-refused], section 3): its ticket, never a
+  // value. A no model that holds is answered before it (wholeBy).
+  syntax KItem ::= finVarResBy(Bool, Ctx, KoreSort, KorePattern) [symbol(finVarResBy)]
+  rule <k> finVarResBy(true, _, _, _) => .K </k>
+       <answer> _ => unsupported(ticketVarResult()) </answer>
+  rule <k> finVarResBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -15096,7 +15661,8 @@ module KORE-NATIVE
   // constructor equation wtNjAlone excepts, must also be shown to hold at M' by its class at the
   // restricted sorts (wtResT: S, a collection over S, a sort written with a variable that may be S):
   // 2, its denotation at M' is M's at every valuation into M'; 1, it is M's intersected with M''s
-  // carrier of its sort; 0, neither is shown. A variable, \dv and \bottom are 2; an application of 2s
+  // carrier of its sort; 0, neither is shown. A variable and \bottom are 2, a \dv 2 but at a restricted
+  // sort with no domain values (rule [t396nj-dv-plain-not-kept] below); an application of 2s
   // is 2 (closure), of anything else 0; \top is 1; \and is 2 where an operand is 2, else 1 where every
   // operand is 1 or 2; \or the least of its operands; \not, \implies, \iff 1 of 1s (intersecting with
   // the carrier commutes with union, intersection and complement within it); \exists and \forall keep
@@ -15165,7 +15731,22 @@ module KORE-NATIVE
   rule wtClMax(_, _, _, ListItem(_) _) => 0 [owise]
   rule wtCl(_, _, _, `kore'ElemVar`(_:KoreId, _:KoreSort)) => 2
   rule wtCl(_, _, _, `kore'SetVar`(_:KoreSetVarId, _:KoreSort)) => 2
-  rule wtCl(_, _, _, \dv { _:KoreSort } ( _:KoreString )) => 2
+  // A \dv at a restricted sort is 2 only where the sort has domain values (T396NJ; it was 2 at any
+  // sort). At a sort with a hook or hasDomainValues{}() its domain values are generators
+  // (kk:t396-ctor-attribute-alone (13)-(14)), so they lie within C and keep their denotation. At a
+  // restricted sort with neither (a plain S, which wtCountOk's finPlainSort admits) a \dv is no
+  // generator: (14) counts domain values only at a sort with domain values, and under
+  // kk:t815-dv-outside-domain's default no-sentence it is a pattern of S that no convention
+  // constrains, so in a model M of the other sentences its set may hold elements outside C, which the
+  // cut to C drops: its denotation is not kept, class 0 (a sort variable that may be S, or a sort
+  // with arguments, likewise: no domain value is shown a generator there). Control
+  // native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel: n puts g(\dv{S}("x")) = c's \dv within
+  // {a}; read as kept, the set-aside passed n and the run answered {b} where the default end is no
+  // model. Alternative (MUTATIONS.toml t396nj-dv-plain-kept): 2 at every sort, as before.
+  rule [t396nj-dv-plain-not-kept]: wtCl(At, Sy, Rs, \dv { T:KoreSort } ( _:KoreString )) => #if wtResT(At, Sy, Rs, T) andBool notBool wtDvGen(At, T) #then 0 #else 2 #fi
+  syntax Bool ::= wtDvGen(Map, KoreSort) [function, total, symbol(wtDvGen)]   // attributes, a sort: its domain values are generators
+  rule wtDvGen(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => notBool finPlainSort(At, `kore'Sort'App`(N, .KoreSorts)) requires N in_keys(At)
+  rule wtDvGen(_, _) => false [owise]
   rule wtCl(_, _, _, \bottom { _:KoreSort } ( )) => 2
   rule wtCl(At, Sy, Rs, \top { T:KoreSort } ( )) => wtUp(At, Sy, Rs, T, 1)
   rule wtCl(At, Sy, Rs, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => #if wtClMin(At, Sy, Rs, patList(Ps)) ==Int 2 #then 2 #else 0 #fi
@@ -15775,6 +16356,9 @@ module KORE-NATIVE
   rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds)
   rule njBase(_, _) => false [owise]
   // No over-count: every symbol of result sort S a generator of the sentence, S plain, none below it.
+  // A generator is a head some disjunct lists whole (njGenOf, NJDIAG: at pairwise distinct bound
+  // variables), not every head a disjunct applies, and at the instance it is applied at (NJINST: a
+  // parametric head lists that instance only, so no parametric symbol counts as listed).
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
@@ -15971,9 +16555,76 @@ module KORE-NATIVE
   rule njAppDeclSorts(_) => .List [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
-  rule njGenOf(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njGenOf(D)
-  rule njGenOf(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(F)
-  rule njGenOf(_) => .Set [owise]
+  // A disjunct lists its head F as a generator, WHOLE, only where it denotes every term of F
+  // (NJDIAG). \exists X. P denotes the union over X's carrier of P's denotation
+  // (introduction-to-matching-logic.tex:704-715), so \exists X1 .. Xn. F(Y1, .., Yk), each Yi one of
+  // the Xj, denotes the union of F's values at the tuples (Y1, .., Yk) the valuations of X1 .. Xn
+  // give. Where Y1 .. Yk are pairwise distinct variables each bound by the disjunct's own \exists,
+  // every tuple of elements of F's argument carriers is such a tuple (each Yi takes its own element,
+  // the binders of variables no argument names add nothing), so the disjunct is F's whole image and
+  // the written no-junk sentence states that F's every value lies in S's union. Their sorts are
+  // F's argument sorts: an argument of another sort fails condition 1b and the text is refused
+  // before any reader (kk:t412-ill-sorted-application). Where some Yi and Yj are one variable the
+  // disjunct denotes F's values at the tuples whose i-th and j-th elements are equal only: \exists X.
+  // f(X, X) is f's diagonal {f(x, x)}, and f(x, y) at x, y apart need be no element of it
+  // (native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel: with f one way and apart
+  // from a under t396, f(a, f(a, a)) is in neither disjunct of \or{S}(a, \exists X. f(X, X)), no model).
+  // Such a disjunct covers part of F's image, and every reader of the set (the over-count tests
+  // njNoOther, wtNoOther, msNoOther; wtInitApp, wtGenDecl, wtHookVal, wtFreeOk, wtIoDecl; njLists at
+  // a constructor's term) asks D in it only positively, as a symbol whose whole image lies in the
+  // generators' carrier C. So the disjunct lists nothing: its head, at result S, is then another
+  // symbol at S and the over-count's ticket stands (KK-WHOLETEXT-NOJUNK-COUNT, or the sentence held
+  // as bearing), and a constructor's term beside it bears (rule [ctorprem4-nojunk-omits-ctor-bears]).
+  // The disjunct is still a base (njBaseOne): F(x, .., x) is an element of S, which is all a base
+  // claims. Variables are compared by name, so X:A and X:B are one (conservative: not whole).
+  // Alternative (MUTATIONS.toml njdiag-nojunk-whole-distinct-dropped): the arguments asked only to
+  // be bound variables, as before NJDIAG, which reads f(X, X) as f's whole image and answers {a} at
+  // c5326.
+  syntax Set ::= njGenIn(KorePattern, Set)                     [function, total, symbol(njGenIn)]   // the disjunct, the variables its \exists prefix binds so far
+  syntax Bool ::= njWhole(KorePatterns, Set, Set)              [function, total, symbol(njWhole)]   // the arguments, the variables bound, the names of the arguments before
+  rule njGenOf(D:KorePattern) => njGenIn(D, .Set)
+  // B joined by |Set, as njDisj's: a rebound variable stays bound (kk:t35-set-concat-overlap).
+  rule njGenIn(\exists { _:KoreSort } ( V:KoreElemVar , D:KorePattern ), B:Set) => njGenIn(D, B |Set SetItem(V))
+  // A disjunct lists a symbol INSTANCE, the head together with the sort arguments it is applied at
+  // (NJINST). A symbol sentence with sort parameters declares one symbol per instance, each carrying
+  // the declaration's attributes (kore-language.md's parametric symbols; for constructor{}(),
+  // kk:t396-ctor-attribute-alone (14) "Sort-parametric constructors": one generator per instance),
+  // and h{A} and h{B} at A and B apart are two symbols, not one: two constructors of S, which t396's
+  // (4) states pairwise distinct. \exists X:A. h{A}(X) is h{A}'s whole image (the argument above) and
+  // says nothing of h{B}'s. Every reader of the set asks it of a DECLARED symbol D (njNoOther,
+  // wtNoOther, msNoOther at each key of result S; wtGenDecl and wtInitApp at a symbol with no sort
+  // parameter, wtPlainSym, wtNoParams; dotk; njLists at a constructor's application with no sort
+  // argument, ev's only one), as "D's whole image lies in C"; wtOntoCtorIn asks it negatively, a
+  // constructor of S not listed refused (rule [wtonto2-ctor-oneway-refused]), so reading a parametric
+  // D as not listed there gives a ticket, never a value. D in Gs at the id says that only where D
+  // has exactly one instance, the declaration with no sort parameter, which a disjunct applies with no
+  // sort argument (a count of sort arguments other than the declaration's parameters is refused
+  // before any reader, instOf's paramCount, condition 1a). So the id is listed only there; a disjunct
+  // with sort arguments lists the instance njInst(F, Ss), which equals no id, so D in Gs is false at a
+  // parametric D whatever instances are listed: a parametric constructor h at result S is then a
+  // symbol at S that the sentence does not list whole, the over-count stands (njNoOther, wtNoOther,
+  // msNoOther: KK-WHOLETEXT-NOJUNK-COUNT, or the sentence held as bearing), and the set-aside argument,
+  // which needs every symbol of S's image within C, is not taken. A sort variable among Ss (a
+  // sentence's own sort parameter) names that exact instance only and, like a sort, equals no id.
+  // Reading an instance item at a parametric D (D{S} the only instance at result S of a D whose one
+  // parameter is its result) would let more through; no reader does, conservative. njBaseOne already
+  // reads the instance: a disjunct with sort arguments is a base only as inj{A, S} (injAt at those
+  // sorts). Control native/controls/c5416-parprobe-nojunk-sort-arg-instance-nomodel: a and h{Q}(Q) : S,
+  // \or{S}(a, \exists X:A. h{A}(X)), no sentence at h{B}; end nomodel {t396, t836}, kore.k a ticket.
+  // Alternative (MUTATIONS.toml njinst-nojunk-lists-instance-dropped): the id listed whatever the sort
+  // arguments, as before NJINST, which reads h{A} as listing h{B} too and answers {a} at c5416.
+  syntax KItem ::= njInst(KoreSymbolId, KoreSorts) [symbol(njInst)]   // a listed instance: the head, its sort arguments
+  rule njGenIn(`kore'App`(F:KoreSymbolId, .KoreSorts, Xs:KorePatterns), B:Set) => SetItem(F)
+    requires njWhole(Xs, B, .Set)
+  rule [njinst-nojunk-lists-instance]: njGenIn(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(njInst(F, Ss))
+    requires Ss =/=K .KoreSorts andBool njWhole(Xs, B, .Set)
+  rule njGenIn(_, _) => .Set [owise]
+  rule njWhole(.KorePatterns, _, _) => true
+  // Ns joined by |Set: at a name already in Ns the conjunct before is false, and andBool takes both
+  // arguments evaluated, so the recursive call must have a value there too.
+  rule [njdiag-nojunk-whole-distinct]: njWhole(`kore'Patterns`(`kore'ElemVar`(V:KoreId, T:KoreSort), Xs:KorePatterns), B:Set, Ns:Set)
+    => `kore'ElemVar`(V, T) in B andBool notBool V in Ns andBool njWhole(Xs, B, Ns |Set SetItem(V))
+  rule njWhole(_, _, _) => false [owise]
   rule njNoOther(_, _, _, _, .List) => true
   rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L) => njNoOtherDecl(At, Sy, S, Gs, D, Sy:Map [ D ] orDefault D, L)
     requires D in_keys(Sy)
@@ -18430,15 +19081,19 @@ module KORE-NATIVE
   //     gates' question (rules [t423-condnf-nojunk-apart] and [t423-condnf-nojunk-count], CONDNFINJ's
   //     inj test, the whole-text no-model union), not this application's. So a function or a
   //     subsort at S (njNoOther, sortHasBelow) does not bring the sentence into F's gate either.
-  //     Since a no-junk disjunct applies its generator to bound variables only (njArgs), such a
-  //     sentence applies F exactly where it lists F. Before CTORPREM4 the sentence was set aside
+  //     A no-junk disjunct applies its head to bound variables only (njArgs), and lists it only where
+  //     those are pairwise distinct (njGenOf, NJDIAG): there the disjunct is F's whole image and Q(Vs)
+  //     lies in it. A disjunct that applies F at a repeated variable, \exists X. F(X, X), covers F's
+  //     diagonal only, so Q(Vs) need not lie in the union, and the sentence does not list F: it
+  //     applies F without listing it and is held as bearing at F's result sort (rule
+  //     [ctorprem4-nojunk-omits-ctor-bears] below), the ticket. Before CTORPREM4 the sentence was set aside
   //     only with a base and no over-count (CTORPREM3's own extension, a8 unruled),
   //     so at a sort with a hook (Bool's no-junk sentence, finPlainSort) every constructor of the
   //     sort answered KK-EQ-OFF-FORM, as did every generator of a sentence at a sort holding a
   //     symbol it does not list (njNoOther).
   //   - Held, the same ruling's other side: a no-junk sentence at F's result sort S that does not
-  //     list F (rule [ctorprem4-nojunk-omits-ctor-bears]). It applies no F, so cxUnread and offSyms
-  //     never see it, yet it bears on Q(Vs): every element of S is a listed generator's value, so
+  //     list F (rule [ctorprem4-nojunk-omits-ctor-bears]). It applies no F (or applies F at a repeated
+  //     variable only, NJDIAG above), so cxUnread and offSyms are not asked of it, yet it bears on Q(Vs): every element of S is a listed generator's value, so
   //     Q(Vs)'s element, where it has one, is one of theirs, and a read apartness of F from the
   //     listed generators (written, or a reading's) then leaves the text no model
   //     (native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel: k(b) one element, apart from a
@@ -19395,8 +20050,10 @@ module KORE-NATIVE
   // formed by t214's other reading). Not read here (the run keeps evNoModel, the interim KK-EQ-NO-MODEL, or
   // the empty value as before): an empty value by any other producer (an ensures, an inner
   // application with no value), and a one value or an element from any basis but a written
-  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function, which t836
-  // (6) leaves to the entry that states the one value); since SINGLESB2 clause (c) also reads
+  // sentence (kk:t400-ctor-functional's default, total{}(), kk:t465-total-with-function; t836 (6)
+  // leaves a no value beside t465's one value to t465, and an entry that supplies only a count of
+  // values, as t400, is never named, at most recorded where its readings differ on the count the
+  // route uses); since SINGLESB2 clause (c) also reads
   // functional{}() alone under t397's decided default (attrOne, below; a8's ruling (4)).
   syntax EvRes ::= emptyAt(Bool, Ctx, Map, List, KoreSymbolId, List, EvRes) [function, total, symbol(emptyAt)]
                  | emptyTieBy(Bool)                                          [function, total, symbol(emptyTieBy)]
@@ -20471,7 +21128,7 @@ module KORE-NATIVE
   // nothing; no text reaches that case (the writer invariant beside readSentence).
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, hookRestBy(F, Vs, declSilentEv(oneValueWhy(cxFa(Cx), F) ==K noWhy, hbFalseBy(hbFalseIn(cxEqs(Cx, F)) orBool hbFalseIn(cxEqualities(Cx, F)),
-              hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy,
+              hookNoValueIn(oneValueWhy(cxFa(Cx), F) ==K noWhy, totalUnwritten(cxFa(Cx), F, .KoreSorts), fnAxiomAlone(cxFa(Cx), F, .KoreSorts),
               hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
               hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),
               tokArgs(tokDomOf(cxAt(Cx), cxSy(Cx), F), tokCount(oneValueWhy(cxFa(Cx), F) ==K noWhy, fnAttr(cxAt(Cx), F)), hookOf(cxAt(Cx), F),   // STR2TOK, section 17
@@ -20496,41 +21153,121 @@ module KORE-NATIVE
   // that states the no model). kk:t296-total-silent-hook does not reach it: the text is not silent
   // at F(Vs) (a8, CHRTOTALFIX). The marker evHookNoValueStated never leaves hookApp, silentAt or
   // mintParamAt, each of which reads it here.
-  // The alternative (mutation t836-hook-no-value-no-model-unread): the clash read as no value,
-  // F(Vs) empty and the rule that holds it giving no successor.
-  syntax EvRes ::= "evHookNoValueStated"       [symbol(evHookNoValueStated)]
-                 | hookNoValueIn(Bool, EvRes)  [function, total, symbol(hookNoValueIn)]
-                 | hookNoValueBy(Bool)         [function, total, symbol(hookNoValueBy)]
-  rule hookNoValueIn(B:Bool, evHookNoValueStated) => hookNoValueBy(B)
-  rule hookNoValueIn(_, E) => E [owise]
-  rule [t836-hook-no-value-no-model]: hookNoValueBy(true) => evNoModelAt(SetItem(writtenFactsNoDen()))   // the no model's ids, a Set (NOMODELSET); t836's one name, section 7
-  rule hookNoValueBy(false) => vals(.List)
+  // Which entry the end names (HOOKNV; k-rust-a8 relaying KCore's ruling by role, 2026-12-05). The
+  // no model rests on two premises at F(Vs), the stated absence (no element) and a one-value fact
+  // (exactly one element); the entry named is the one whose statement supplies the one value, as
+  // NAMEPREC names them at wholeNoModel's rule t465-hook-no-value-no-model. The second Bool,
+  // totalUnwritten, says whether F is a total function whose one value no written sentence states:
+  // function{}() beside total{}() at a declaration with no sort parameters (totalFunction, section
+  // 3) or, at an instance, on the declaration, whose attributes are every instance's (totalFnAttrs,
+  // as rule t465-total-function-instance reads them), and no one-value sentence of F written (F in
+  // Fu; at an instance, instHeld: written at the instance or a schema of it).
+  //   - A written one-value sentence: kk:t836-written-facts-no-denotation's clause (c) is exactly
+  //     this shape, the hook's stated absence beside a written sentence's exactly one element, so t836
+  //     is named (rule t836-hook-no-value-no-model), whatever attributes the declaration carries
+  //     beside it (native/controls/c4110-chrrec-t174-chr-written-one-value: chr with function{}(),
+  //     total{}(), functional{}() and its sentence written, {t836}).
+  //   - Else a total function: kk:t465-total-with-function (settled, form means) states exactly one
+  //     value at every argument, total{}() the lower bound and function{}() the upper, under every
+  //     reading of every point (kk:t397-functional-attribute-alone's included, so a functional{}()
+  //     beside them changes nothing), and its reason (5) states that a fact giving the symbol no value
+  //     at some argument leaves the text no model. That one value is no written sentence, and t836's
+  //     clause (c) does not reach a no value beside it (t836 reason (6), "Narrowed (the hook form)":
+  //     the no model is the entry's that states the one value), so t465 is named alone (rule
+  //     t465-hook-no-value-total-no-model; native/controls/c5340-hooknv-t465-total-get-past-end).
+  //   - Else functional{}() under t397's decided functional-axiom (oneValueWhy's rule
+  //     t397-functional-attribute-meaning; t397-functional-instance at an instance): t836's clause
+  //     (c) through functional{}() names the no model (rule t836-hook-no-value-no-model), and t397,
+  //     a value count, is recorded, not named: the end opens its strict form on t397 and lists
+  //     functional-attribute-meaning among the default end's defaults (kore.k has no channel that
+  //     records a reading in the answer, section 18's C5101 note;
+  //     native/controls/c1346-t836c-t397-functional-get-past-end).
+  // injective{}() gives no one value under kk:t493-injective-attribute-alone's decided
+  // injectivity-unless-equated (injectiveOneValue, section 3), so it reaches neither rule. The stated
+  // absence is a settled entry's at every h2NoneStated site (section 11), so it records no reading.
+  // The alternatives: mutation t836-hook-no-value-no-model-unread, the clash read as no value, F(Vs)
+  // empty and the rule that holds it giving no successor; mutation t465-hook-no-value-total-named-t836,
+  // the total function's no model named by t836, as before HOOKNV; mutation
+  // hooknv-written-sentence-unread, a total function named t465 beside a written sentence too.
+  syntax EvRes ::= "evHookNoValueStated"                   [symbol(evHookNoValueStated)]
+                 | hookNoValueIn(Bool, Bool, Bool, EvRes)  [function, total, symbol(hookNoValueIn)]   // the one value stated, F a total function, the one value functional{}()'s alone (KDC1345, below), the marker
+                 | hookNoValueBy(Bool, Bool)               [function, total, symbol(hookNoValueBy)]
+  rule hookNoValueIn(B:Bool, T:Bool, _, evHookNoValueStated) => hookNoValueBy(B, T)
+  rule hookNoValueIn(_, _, _, E) => E [owise]
+  rule [t836-hook-no-value-no-model]: hookNoValueBy(true, false) => evNoModelAt(SetItem(writtenFactsNoDen()))   // the no model's ids, a Set (NOMODELSET); t836's one name, section 7
+  rule [t465-hook-no-value-total-no-model]: hookNoValueBy(true, true) => evNoModelAt(SetItem(totalWithFnEntry()))   // t465 alone (HOOKNV)
+  rule hookNoValueBy(false, _) => vals(.List)
+  syntax Bool ::= totalUnwritten(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(totalUnwritten)]   // the facts, F, the instance's sorts (none at a plain symbol)
+  rule [hooknv-total-unwritten]: totalUnwritten(facts(Fu, _, _, At, Sy), F:KoreSymbolId, .KoreSorts)
+    => totalFunction(Sy, At, F) andBool notBool F in Fu
+  rule [hooknv-total-unwritten-instance]: totalUnwritten(facts(Fu, _, _, At, _), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts))
+    => totalFnAttrs(At, F) andBool notBool instHeld(Fu, At, F, `kore'Sorts`(S, Ss))
   // A hook's no value that a registry row decides (hNoValueDecided, section 11: the text leaves the
-  // point open and the row picks a reading that gives F(Vs) no element), at F(Vs) (k-rust-a8's ruling
-  // for CHRTOTAL2, 2026-11-30, applied at the narrower key of kk:t495-bytes-foreign-enum-value's
-  // existence ruling, a8, 2026-11-30, with its basis (e), 2026-12-02: the one value is stated by the
-  // text, the same Bool as above, total{}() beside function{}() included). Where nothing states
-  // F's one value, the decided no value is the answer: F(Vs) denotes nothing, vals(.List), as before.
-  // Where a sentence does, every interpretation of the text gives F(Vs) exactly one element, so the
-  // decided reading's interpretations, in which it has none, are no interpretations of this text, and
-  // its no value is not the text's. The text then states one element and names none of it (a hook's
-  // silence about which value is no statement that there is none, kk:t296-total-silent-hook (1), (3)
-  // and (4)), so the value is the unnamed application F(Vs) itself (evHookUnnamed, which hookApp,
-  // silentAt and mintParamAt each write as the application, kk:t14-total-no-equation's shape), not a
-  // no model: the decision is a default, and a default never takes every model from a text that has
-  // one. The case in point is chr(55296) with chr's one-value sentence written:
-  // kk:t802-string-surrogate-characters's row string-surrogate-code-points decides scalar-values-only
-  // (no String holds U+D800, so chrChar has no value there: rule t712-chrchar-surrogate-no-value).
+  // point open and the row picks a reading that gives F(Vs) no element), at F(Vs). Where nothing
+  // states F's one value, the decided no value is the answer: F(Vs) denotes nothing, vals(.List).
+  // Where something states it, the default end is no model (REACH: KCore's reading, checked by the
+  // owner's k-rust-a8 against kk:t441-mint-division-by-zero, kk:t447-replaceat-memset-negative-start,
+  // kk:t296-total-silent-hook and the controls c4111, c4247 and c4262, 2026-12-05). The
+  // [default_end] is the end under the registry's defaults (../SCHEMA.md 2.3), and a registry row is
+  // a flat reading: under it F(Vs) has no element, and the one value stated beside it gives F(Vs)
+  // exactly one; no subset of the result carrier is both (introduction-to-matching-logic.tex:704-713,
+  // 960-964), so under the default assignment no interpretation satisfies the text. Neither side
+  // carries a scope clause that keeps the other out: t441's and t447's no-value are stated of the
+  // hook with no scope over total or one-value declarations ("None of the four is total" describes
+  // K's library), and t296 (4) rejects t296's own reading entry-wide while its (5) limits t296 to
+  // points where no prose states a value, so t296 is no yield of another entry's decided reading.
+  // The stated one value is a written one-value sentence (basis (a)), total{}() beside function{}()
+  // (kk:t465-total-with-function, basis (e)), or functional{}() under
+  // kk:t397-functional-attribute-alone's decided functional-axiom (basis (d)); the second Bool,
+  // totalUnwritten, and the third, fnAxiomAlone (below), say which, as at hookNoValueBy above.
+  // The entry the end names is the one that supplies the one value, by role, as HOOKNV names a stated
+  // no value's (hookNoValueBy above):
+  //   - total{}() beside function{}() and no written sentence: t465 alone, whose reason (5) states
+  //     that a fact giving its symbol no value at some argument leaves the text no model (rule
+  //     t465-decided-no-value-total-no-model; native/controls/c4262-hoursland5-t441-udiv-instance-
+  //     total-zero, udiv{W} at a zero divisor under mint-division-by-zero = no-value);
+  //   - a written one-value sentence: kk:t836-written-facts-no-denotation's clause (c) in its hook
+  //     form (rule t836-decided-no-value-written-no-model; native/controls/c4111-chrrec-t802-chr-
+  //     surrogate-written-one-value, chr(55296) under string-surrogate-code-points =
+  //     scalar-values-only, and the H2NONE controls c4216 to c4256);
+  //   - functional{}() alone under t397's functional-axiom (KDC1345): t836's clause (c) through
+  //     functional{}() (its reason (6), "Through functional{}()"; rule
+  //     t836-decided-no-value-fn-axiom-no-model; native/controls/c1345-t836c-t397-functional-replaceat-
+  //     negative-start and native/controls/c5342-kdc1345-t836c-t397-decided-replaceat-unnamed-unread).
+  //     It answers as the written arm does; its own rule keeps KDC1345's mutant apart.
+  // The row's reading, and t397's where it states the one value, is recorded, not named: the end lists
+  // it among its defaults and opens its strict form on its entry (kore.k has no channel that records a
+  // reading in the answer, section 18's C5101 note). The unnamed value stays where it comes from
+  // silence (t296 itself, a total hooked symbol whose prose states nothing: hUnnamed, which never
+  // reaches this marker) or from a decided some-value row (hUnnamed written at the row's rule, as
+  // t834-json2string-object-non-entry-converted): neither is a decided no value.
   // The marker evHookNoValueDecided never leaves hookApp, silentAt or mintParamAt.
-  // The alternative (mutation t802-decided-no-value-unnamed-unread): the decided reading's no value
-  // kept against the written one value, F(Vs) empty and the rule that holds it giving no successor.
-  syntax EvRes ::= "evHookNoValueDecided"     [symbol(evHookNoValueDecided)]
-                 | hookNoValueDecBy(Bool)     [function, total, symbol(hookNoValueDecBy)]
-  rule hookNoValueIn(B:Bool, evHookNoValueDecided) => hookNoValueDecBy(B)
-  // Existence basis (a8's ruling 2026-12-01 23:50): the Bool holds where a written one-value sentence
-  // states F's one value (basis (a)) or functional{}() alone does under t397's decided reading (basis (d)).
-  rule [t802-decided-no-value-unnamed]: hookNoValueDecBy(true) => evHookUnnamed
-  rule hookNoValueDecBy(false) => vals(.List)
+  // The alternatives: mutation reach-decided-no-value-yields-taken, the decided no value yielding to
+  // the written one value, F(Vs) the unnamed application (the reading REACH reverses); mutation
+  // t802-decided-no-value-unnamed-unread, the clash read as no value, F(Vs) empty and the rule that
+  // holds it giving no successor; mutation kdc1345-decided-fn-axiom-unnamed-taken, the yield at the
+  // one value functional{}() alone states; mutation t441-total-declared-unread (section 11), the
+  // decided no value read as the unsorted one, empty at a total function too.
+  syntax EvRes ::= "evHookNoValueDecided"               [symbol(evHookNoValueDecided)]
+                 | hookNoValueDecBy(Bool, Bool, Bool)   [function, total, symbol(hookNoValueDecBy)]   // the one value stated, F a total function, the one value functional{}()'s alone
+  rule hookNoValueIn(B:Bool, T:Bool, A:Bool, evHookNoValueDecided) => hookNoValueDecBy(B, T, A)
+  // totalUnwritten and fnAxiomAlone exclude each other (totalFunction, totalFnAttrs), so the arms are apart.
+  rule [t465-decided-no-value-total-no-model]: hookNoValueDecBy(true, true, _) => evNoModelAt(SetItem(totalWithFnEntry()))   // t465 alone (REACH, by HOOKNV's role)
+  rule [t836-decided-no-value-written-no-model]: hookNoValueDecBy(true, false, false) => evNoModelAt(SetItem(writtenFactsNoDen()))   // t836 alone (REACH)
+  rule [t836-decided-no-value-fn-axiom-no-model]: hookNoValueDecBy(true, false, true) => evNoModelAt(SetItem(writtenFactsNoDen()))   // t836 alone (KDC1345)
+  rule hookNoValueDecBy(false, _, _) => vals(.List)
+  // Whether F's one value is stated by functional{}() alone (KDC1345): the guards of oneValueWhy's
+  // rule t397-functional-attribute-meaning (section 3) beside notBool totalFunction, and at an
+  // instance those of oneValueAt's rule t397-functional-instance beside notBool totalFnAttrs
+  // (section 16), so a declaration with total{}() beside function{}() is t465's whether or not it
+  // carries functional{}() too (as totalUnwritten reads it above).
+  syntax Bool ::= fnAxiomAlone(Facts, KoreSymbolId, KoreSorts) [function, total, symbol(fnAxiomAlone)]   // the facts, F, the instance's sorts (none at a plain symbol)
+  rule [kdc1345-fn-axiom-alone]: fnAxiomAlone(facts(Fu, _, _, At, Sy), F:KoreSymbolId, .KoreSorts)
+    => notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F))
+       andBool symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFunction(Sy, At, F)
+  rule [kdc1345-fn-axiom-alone-instance]: fnAxiomAlone(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts))
+    => notBool (instHeld(Fu, At, F, `kore'Sorts`(S, Ss)) orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
+       andBool symHas(At, F, #token("functional", "KoreId")) andBool notBool totalFnAttrs(At, F)
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
   // definedness, as [t13-rest] does at an uncovered function (section 7). The marker evHookRest never
@@ -22933,8 +23670,8 @@ module KORE-NATIVE
   //   host's operation is not asked at B < 0;
   // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value
   //   (h2NoneDecided: a registry row's decided no value, so the application denotes nothing where no
-  //   sentence of the text states the symbol's one value, and is the unnamed application where one
-  //   does: rule t802-decided-no-value-unnamed, section 9; H2NONE, after CHRREC. Alternative: the
+  //   sentence of the text states the symbol's one value, and the default end is no model where one
+  //   does: rule t836-decided-no-value-written-no-model, section 9; H2NONE, REACH. Alternative: the
   //   unsorted no value, empty against a written one value, t202-decided-no-value-unsorted-taken).
   // The alternatives, each taken at the whole point: rest (t202-rest-taken: at every B < 0 the
   // text states no value and no absence, each interpretation giving A ^Int B its own value or
@@ -22987,9 +23724,9 @@ module KORE-NATIVE
   // symbol's one value there (hookNoValueIn, section 9). h2NoneDecided is no value at a point the text
   // leaves open and a registry row decides by a reading that gives no value: kk:t802-string-surrogate-
   // characters's row string-surrogate-code-points at chrChar (rule t712-chrchar-surrogate-no-value).
-  // hNoValueDecided carries it the same way; where a sentence of the text states the symbol's one
-  // value, the decided reading's interpretations are no interpretations of the text and the value is
-  // the unnamed application (rule t802-decided-no-value-unnamed, section 9). Every other h2None keeps
+  // hNoValueDecided carries it the same way; where something states the symbol's one value, the
+  // decided reading and that one value leave the text no model under the default assignment, named by
+  // the entry that supplies the one value (REACH; hookNoValueDecBy, section 9). Every other h2None keeps
   // hNoValue. CHRREC marked t174's two rules and t712's; H2NONE (a8's CHRREC ruling, 2026-12-01)
   // marks the INT predicates of this section: t31, t200, t201 and t203's C = 0 stated, t202's and
   // t208's no-value picks decided. The sites H2NONE sorted and left unmarked (STRING, BYTES, FLOAT,
@@ -23661,32 +24398,34 @@ module KORE-NATIVE
   // divisor. They are the machine counterparts of /Int and %Int, which K's text leaves without a
   // value at a zero divisor, and K's declarations make them function and not total (t441 (2),
   // domains.md:3005-3008), where a zero divisor is the one argument at which that partiality can
-  // apply to %uMInt. Where the text is so silent, the application denotes nothing.
-  // A decided reading chooses only where the text is silent, and keeps every written sentence (the
-  // default's own premise is the declaration's "function and not total"). A text that writes the
-  // symbol's one value is not silent there: a symbol declared function{}() with total{}() has exactly
-  // one value at every argument (kk:t465-total-with-function, settled; k-rust-a8's existence basis
-  // (e), 2026-12-02 05:00, read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, hooked or
-  // not, at every instance of a sort-parametric declaration), as does a written one-value sentence
-  // (basis (a)). There no-value states nothing against the written sentence, and the application is
-  // one element the text names none of: the unnamed value, not a no model (k-rust-a8, 2026-12-02,
-  // HOURSLAND5). So the default's no value is hNoValueDecided, a registry row's no value, which the
-  // hook readers decide by the text's one-value fact at the symbol or its instance (hookApp, silentAt
-  // and mintParamAt through hookNoValueIn, section 9: rule t802-decided-no-value-unnamed where the
-  // fact is written, vals(.List) where it is not). native/controls/c4262-hoursland5-t441-udiv-instance-
-  // total-zero (udiv{W} declared function{}() and total{}(), 7p64 / 0p64) ends in {d}; c342 and c343,
-  // declared function{}() alone, in {}. The alternative (mutation t441-total-declared-unread): the
-  // no value kept against the declared total{}(), hNoValue, the application empty at every text.
+  // apply to %uMInt. Where nothing states the symbol's one value, the application denotes nothing.
+  // The row is a flat reading with no scope clause over total declarations (REACH, 2026-12-05: "None
+  // of the four is total" describes K's library, not a limit on the reading). A text that states the
+  // symbol's one value beside it, a symbol declared function{}() with total{}() (kk:t465-total-with-
+  // function, settled; k-rust-a8's existence basis (e), 2026-12-02 05:00, read through
+  // kk:t405-hook-attribute [ruling.kore] (1)'s bridge, hooked or not, at every instance of a
+  // sort-parametric declaration) or a written one-value sentence (basis (a)), then has no model under
+  // the default assignment: the row gives the application no element and the one value exactly one.
+  // So the default's no value is hNoValueDecided, a registry row's no value, which the hook readers
+  // decide by the text's one-value fact at the symbol or its instance (hookApp, silentAt and
+  // mintParamAt through hookNoValueIn, section 9: the no model named by the entry that supplies the
+  // one value, t465 at a total function (rule t465-decided-no-value-total-no-model), t836 beside a
+  // written sentence; vals(.List) where nothing states it). native/controls/c4262-hoursland5-t441-
+  // udiv-instance-total-zero (udiv{W} declared function{}() and total{}(), 7p64 / 0p64) ends in
+  // nomodel {t465}; c342 and c343, declared function{}() alone, in {}. The alternative (mutation
+  // t441-total-declared-unread): the no value read as the unsorted one, hNoValue, the application
+  // empty at every text.
   // The readings' alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
   // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
   // the unnamed application, hUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
   // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
   // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value, a registry
-  // row's decided no value, hNoValueDecided (H2NONE2): the unnamed application where the text states
-  // the symbol's one value, by a written one-value sentence (basis (a)) or by function{}() with
-  // total{}() (t465, basis (e)) (rule t802-decided-no-value-unnamed, read by mintParamAt and hookApp;
-  // alternative t441-total-declared-unread, hNoValue).
+  // row's decided no value, hNoValueDecided (H2NONE2): the default end's no model where the text
+  // states the symbol's one value, by a written one-value sentence (basis (a), t836) or by
+  // function{}() with total{}() (t465, basis (e)) (REACH; rules t836-decided-no-value-written-no-model
+  // and t465-decided-no-value-total-no-model, read by mintParamAt and hookApp; alternative
+  // t441-total-declared-unread, hNoValue).
   rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValueDecided requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
   rule mintDivZero(_, _, _) => hNone [owise]
 
@@ -25780,8 +26519,9 @@ module KORE-NATIVE
   // scalar-values-only. No String then holds a surrogate, so no character has the number, and
   // chrChar, not total, has no value there (t712's no-value, t174 (5)'s argument; h2NoneDecided, no
   // host call). Where a sentence of the text states chr's one value (a written one-value sentence),
-  // that excludes the decided reading's interpretations, and hookApp answers the unnamed application
-  // chr(V) (rule t802-decided-no-value-unnamed, section 9; CHRREC, from CHRTOTAL2, a8). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
+  // the decided reading and that sentence leave the text no model under the default assignment, and
+  // hookApp answers nomodel(kk:t836-written-facts-no-denotation) (rule
+  // t836-decided-no-value-written-no-model, section 9; REACH). Alternatives: rest, t802-rest-taken (the application a residual; t712's readings, aliases
   // of t802's, carry no mutant); t712-fffd-substitution-evidence (an implementation's
   // U+FFFD, no reading). surrogates-are-characters (t712's surrogate-string) is a String no host
   // value holds (native/UNMUTATED.toml).
@@ -25913,9 +26653,9 @@ module KORE-NATIVE
   // the unnamed application, h2Unnamed) and rest (t175-rest-taken, the residual, h2Rest).
   // The empty needle at a count k > 0, S of length n: kk:t186-replace-empty-needle, row
   // replace-empty-needle, decided description (replaceEmpty, below).
-  // The no-value pick is a registry row's decided no value: h2NoneDecided, the unnamed application
-  // where a sentence of the text states replace's one value (rule t802-decided-no-value-unnamed,
-  // section 9; H2NONE2; alternative t175-decided-no-value-unsorted-taken, the unsorted h2None).
+  // The no-value pick is a registry row's decided no value: h2NoneDecided, the default end's no model
+  // where something states replace's one value (REACH, hookNoValueDecBy, section 9; H2NONE2;
+  // alternative t175-decided-no-value-unsorted-taken, the unsorted h2None).
   rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2NoneDecided
     requires N <Int 0
   rule replaceDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => replaceEmpty(S, R, N)
@@ -26707,8 +27447,8 @@ module KORE-NATIVE
   rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
   // whose end I + N is a valid index. A registry row's decided no value: h2NoneDecided (H2NONE2; the
-  // unnamed application where a sentence of the text states the symbol's one value, rule
-  // t802-decided-no-value-unnamed; alternative t447-decided-no-value-unsorted-taken).
+  // default end's no model where something states the symbol's one value, REACH, hookNoValueDecBy;
+  // alternative t447-decided-no-value-unsorted-taken).
   rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2NoneDecided
     requires I <Int 0 andBool N >Int 0 andBool 0 <=Int I +Int N andBool I +Int N <Int L
   // I < 0 whose end I + N is no valid index: the #False sentence (2146-2147) states the absence
@@ -26727,9 +27467,9 @@ module KORE-NATIVE
   rule msDom(L, I, C, V) => h2In requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool msByte(V)
   // kk:t450-memset-value-range, decided default letter (memset-value-range): v outside -128..127 at
   // a run the description names has no value. Each memset no value below is a registry row's decided
-  // no value (t450, t447, t179, t478, t460; none settled): h2NoneDecided, the unnamed application
-  // where a sentence of the text states the symbol's one value (rule t802-decided-no-value-unnamed,
-  // section 9; H2NONE2). Alternatives: t450-decided-no-value-unsorted-taken and its like at t447,
+  // no value (t450, t447, t179, t478, t460; none settled): h2NoneDecided, the default end's no model
+  // where something states the symbol's one value (REACH, hookNoValueDecBy, section 9; H2NONE2).
+  // Alternatives: t450-decided-no-value-unsorted-taken and its like at t447,
   // t179, t478 and t460 (the unsorted h2None, empty against a written one value).
   rule [t450-memset-value-letter]: msDom(L, I, C, V) => h2NoneDecided
     requires C >Int 0 andBool 0 <=Int I andBool I +Int C <=Int L andBool notBool msByte(V)
@@ -27011,7 +27751,7 @@ module KORE-NATIVE
                 | decUnits(String, Bytes) [function, total, symbol(decUnits)]
   rule decDom(_, B) => h2In requires lengthBytes(B) ==Int 0
   // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit):
-  // a registry row's decided no value, h2NoneDecided (H2NONE2; rule t802-decided-no-value-unnamed;
+  // a registry row's decided no value, h2NoneDecided (H2NONE2; REACH, hookNoValueDecBy;
   // alternative t542-decided-no-value-unsorted-taken), as t541's below.
   rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2NoneDecided
     requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
@@ -32598,8 +33338,8 @@ module KORE-NATIVE
                 | fI2fAt(FField, Int, Int, Int) [function, total, symbol(fI2fAt)]
                 | fI2fBy(FCls, Int, Int, Int)   [function, total, symbol(fI2fBy)]
   // t442's no-value pick is a registry row's decided no value at each of the four: hNoValueDecided
-  // (H2NONE2; the unnamed application where a sentence states the symbol's one value, rule
-  // t802-decided-no-value-unnamed; alternative t442-decided-no-value-unsorted-taken, hNoValue).
+  // (H2NONE2; the default end's no model where something states the symbol's one value, REACH,
+  // hookNoValueDecBy; alternative t442-decided-no-value-unsorted-taken, hNoValue).
   rule fMaxAt(fldNone, _, _) => hNoValueDecided
   rule fMaxAt(fldTk(T), P, E) => fMaxTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMaxAt(fldHost, P, E) => fMaxBy(maxValueFloat(P, E) ==Float 0.0, maxValueFloat(P, E)) requires P >Int 0 andBool E >Int 0
@@ -32664,7 +33404,7 @@ module KORE-NATIVE
   rule fMinAt(fldTk(T), P, E) => fMinTk(P ==Int 1 andBool E ==Int 1, T)
   rule fMinAt(fldHost, P, E) => hFloat(minValueFloat(P, E)) requires P >Int 0 andBool E >Int 0 andBool notBool (P ==Int 1 andBool E ==Int 1)
   rule fMinTk(false, T) => hTicket(T)
-  // A registry row's decided no value: hNoValueDecided (H2NONE2; rule t802-decided-no-value-unnamed;
+  // A registry row's decided no value: hNoValueDecided (H2NONE2; REACH, hookNoValueDecBy;
   // alternative t525-min-decided-no-value-unsorted-taken, hNoValue).
   rule [t525-min-no-positive-datum-no-value]: fMinTk(true, _) => hNoValueDecided
   // roundFloat at a format the host computes, by its operand:
@@ -34490,7 +35230,7 @@ module KORE-NATIVE
   rule silentAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
-    => declEv(cxSy(Cx)::Map [ F ] orDefault F, silentBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // the fact at the instance, as unnTotal below and mintParamAt read it; declSilentEv, section 9 (BYTES1); declEv: hookApp's comment (CASTS2)
+    => declEv(cxSy(Cx)::Map [ F ] orDefault F, silentBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss),   // the fact at the instance, as unnTotal below and mintParamAt read it; fnAxiomAlone: KDC1345, section 9; declSilentEv, section 9 (BYTES1); declEv: hookApp's comment (CASTS2); the declaration a total function's (HOOKNV, section 9)
               hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultIn(cxSy(Cx)::Map [ F ] orDefault F),
               unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))   // the fact at the instance (PARAM6: before, F's own, which no instance's sentence gives)
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
@@ -34578,7 +35318,7 @@ module KORE-NATIVE
     requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
   rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
     => declEv(cxSy(Cx)::Map [ F ] orDefault F, mintParamBy(`kore'App`(F, Ss, Vs), declSilentEv(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,   // hDeclSilent decided by the fact at the instance (H2NONE3, a8 2026-12-02 01:40, t562)
-              hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy,
+              hookNoValueIn(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, totalUnwritten(cxFa(Cx), F, Ss), fnAxiomAlone(cxFa(Cx), F, Ss),   // the declaration a total function's, no one-value sentence written at Ss (HOOKNV, section 9); the one value functional{}()'s alone (KDC1345, section 9)
               hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult(cxSy(Cx)::Map [ F ] orDefault F, Ss),
               unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgsOf(cxFa(Cx), F, hookOf(cxAt(Cx), F), Vs)))))))
     requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))

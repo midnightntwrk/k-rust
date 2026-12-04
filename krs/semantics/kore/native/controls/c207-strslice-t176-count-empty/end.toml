@@ -5,8 +5,8 @@
 module = "C207-STRSLICE-T176-COUNT-EMPTY"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): cnt's added one-value axiom
-gives cnt("ab", "") a value, which t176's reading 1898-holds denies; the argument holds that reading
-open.
+gives cnt("ab", "") a value, beside which t176's reading 1898-holds makes the text have no model
+(t465); the argument holds that reading open.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cnt
 declared with hook{}("STRING.countAllOccurrences") at (T, T) : N, function{}() and total{}();
 constants go and c of one argument at N; the one-value axioms of go and of every c-term; the apart

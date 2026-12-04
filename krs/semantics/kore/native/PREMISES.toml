@@ -288,6 +288,8 @@ t710-member-generator-apart-dropped = ["defaults"]
 cycinj-ctor-injections-unparted = ["defaults"]
 cycinj-inj-target-unparted = ["defaults"]
 cycinj-token-dv-uncounted = ["defaults"]
+cycmid-mid-sorts-unparted = ["defaults"]
+cycsib-sibling-sorts-unparted = ["defaults"]
 t801-injective-word-taken = ["defaults"]
 t801-injective-gloss-taken = ["defaults"]
 t801-unique-output-taken = ["defaults"]
@@ -314,9 +316,27 @@ t174-rest-evidence = ["hooks"]
 # sentence, is the no model kk:t836-written-facts-no-denotation rules; the mutant reads the clash as
 # no value, a hook's stated value broken, so `hooks`.
 t836-hook-no-value-no-model-unread = ["hooks"]
-# CHRREC (from CHRTOTAL2): a hook's no value a registry row decides, against a written one-value
-# sentence, is the unnamed value (a8, 2026-11-30): the decided reading's interpretations are excluded.
+# HOOKNV (k-rust-a8 relaying KCore's ruling by role, 2026-12-05): at a total function the stated
+# no value's no model is t465's, which supplies the one value; the mutant names t836 there, the
+# end's id set broken, so `ends`.
+t465-hook-no-value-total-named-t836 = ["ends"]
+# HOOKNV: beside a written one-value sentence the stated no value's no model is t836 (c)'s; the
+# mutant names t465 there too, the end's id set broken, so `ends`.
+hooknv-written-sentence-unread = ["ends"]
+# REACH (KCore's reading, checked by a8, 2026-12-05; it reverses CHRTOTAL2's and CHRREC's yield): a
+# hook's no value a registry row decides, beside a one value the text states, is the default end's no
+# model, named by the entry that supplies the one value. The first mutant reads the clash as no value
+# (a hook's application emptied, `hooks`); the two -yields-taken mutants restore the reversed yield,
+# the unnamed value where the decided defaults computed together have no model (`hooks`, `defaults`).
 t802-decided-no-value-unnamed-unread = ["hooks"]
+reach-decided-no-value-yields-taken = ["hooks", "defaults"]
+reach-decided-no-value-total-yields-taken = ["hooks", "defaults"]
+# KDC1345 (t836 reason (6), "Through functional{}()", KCore's Q-B1 relayed by a8, 2026-12-05): a
+# registry row's decided no value beside the one value functional{}() alone states under t397's
+# decided functional-axiom is the default end's no model {t836}; the mutant lets the decided no value
+# yield to that one value as to a written one, the unnamed application: the decided defaults not
+# computed together (`defaults`) and the hook's application given a value (`hooks`).
+kdc1345-decided-fn-axiom-unnamed-taken = ["hooks", "defaults"]
 # H2NONE (a8's CHRREC ruling, 2026-12-01): an INT predicate's no value that a settled entry states,
 # read as the unsorted no value against a written one-value sentence, so `hooks`.
 t31-div-zero-stated-unread = ["hooks"]
@@ -325,8 +345,9 @@ t200-log2-nonpositive-stated-unread = ["hooks"]
 t201-bitrange-negative-stated-unread = ["hooks"]
 t201-sext-nonpositive-stated-unread = ["hooks"]
 t203-powmod-zero-stated-unread = ["hooks"]
-# H2NONE: a registry row's decided no value kept against a written one-value sentence, `hooks` and
-# `defaults` (the decided reading's interpretations excluded, as t802-decided-no-value-unnamed-unread).
+# H2NONE: a registry row's decided no value read as the unsorted one beside a written one-value
+# sentence, `hooks` and `defaults` (the default end's no model lost, REACH, as
+# t802-decided-no-value-unnamed-unread).
 t202-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 t208-decided-no-value-unsorted-taken = ["hooks", "defaults"]
 # H2NONE3: H2NONE2's sorted sites, stated (hooks) and decided (hooks, defaults), as H2NONE's; t562's
@@ -1061,6 +1082,14 @@ t710-one-step-taken = ["defaults"]
 # family's no-base fixpoint (rule t710-generated-no-base-family) dropped (registry row
 # constructor-terms-finite).
 t710-generated-no-base-family-dropped = ["defaults"]
+# kk:t396-ctor-attribute-alone's decided default constructors-unless-equated (registry row
+# constructor-attribute-meaning) states no junk with overload members among the generators
+# ([ruling.kore] (4), reason (14)).
+t396-nojunk-member-generator-dropped = ["defaults"]
+# PARNOBASE: kk:t396-ctor-attribute-alone's decided default constructors-unless-equated states no
+# junk with every instance of a sort-parametric constructor among the generators ((14),
+# "Sort-parametric constructors"), read at its instance at S (rule t396-ctor-instance-at-sort).
+t396-ctor-instance-at-sort-dropped = ["defaults"]
 t711-injection-leaf-taken = ["defaults"]
 # T244STEP: kk:t244-eq-many-valued-no-functional's bound (function{}(), at most one value) read at the step's
 # one-value fact of a term an unconditioned equation equates with a function's application (k-rust-a8's
@@ -1426,6 +1455,10 @@ t401-nojunk-inj-apart-term-dropped = ["conventions", "ml-meaning"]
 t400-nojunk-inj-apart-unvalued-dropped = ["conventions", "ml-meaning", "ends"]
 # NAMEPREC (kore.k, wholeNoModel's C5101 lines): the same no model named by t400, a value-count supplier, beside t401, and not by t836 (i), against the naming line by role (t836's statement, KCore with k-rust-a8 2026-12-05) and the no-junk sentence's matching-logic meaning, which (6i)'s first form reads.
 nameprec-value-count-named = ["ml-meaning"]
+# WTONTO2 (kore.k section 5b, rule [wtonto2-nojunk-default-apart-term]): a written no-junk sentence of nullary generators beside a valued nullary c it does not list, apart from each generator by a written sentence or t396's default constructors-unless-equated, read without the default's apart fact, as if c's element could be a generator's (against the default reading and the no-junk sentence's matching-logic meaning).
+wtonto2-nojunk-default-apart-term-dropped = ["defaults", "ml-meaning"]
+# WTONTO2 (kore.k section 5, rule [wtonto2-ctor-oneway-refused]): the whole-text count's pass read as consistency beside an unlisted constructor carrying t396's default facts, as if wtOnto's re-choice within the generators' carrier kept t396's apart and one-way facts (against the default reading and the constructors' no-confusion sentences' matching-logic meaning).
+wtonto2-ctor-oneway-unread = ["defaults", "ml-meaning"]
 # ACFIX (kore.k section 7, rule [acfix-law-at-lhs]): an equation's left side applying a symbol t406 (5)'s convention adds a law at is matched against the term written alone, as if the law's law-equal terms of the arguments were other elements.
 acfix-law-at-lhs-unread = ["conventions", "ml-meaning"]
 # WREQINJ (kore.k section 5b, rule [t401-written-eq-inj-apart]): a written c() = inj{A,T}(t), c valued by its written one-value sentence and t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
@@ -1460,12 +1493,22 @@ t842-lower-exists-apart-dropped = ["ml-meaning"]
 lawfix2-written-var-eq-default-apart-dropped = ["defaults", "ml-meaning"]
 # LAWFIX2 (kore.k section 5b, rule [lawfix2-written-var-eq-apart]): the same equation beside a written apart sentence of c and d, read as if the two written facts could hold together (against the equality's matching-logic meaning).
 lawfix2-written-var-eq-apart-dropped = ["ml-meaning"]
+# T396NJ (kore.k section 5b, rule [t396nj-default-nojunk-apart]): a valued non-generator of a plain sort written apart from every generator, read without t396's default no junk at the sort, as if f's element could lie outside every generator's term (against the default reading and the apart sentence's matching-logic meaning).
+t396nj-default-nojunk-apart-dropped = ["defaults", "ml-meaning"]
+# T396NJ2 (kore.k section 5b, rule [t396nb-default-nojunk-colour]): valued nullary symbols of a plain sort whose generators are nullary of one value, no colouring by the generators' elements keeping the written apart and unequal pairs apart, read without t396's default no junk at the sort, as if an element could lie outside every generator's term (against the default reading and the apart and equality sentences' matching-logic meaning).
+t396nb-default-nojunk-colour-dropped = ["defaults", "ml-meaning"]
+# T396NJ (kore.k section 5b, rule [t396nj-dv-plain-not-kept]): a \dv at a restricted sort with no domain values classed as kept by the cut to the generators, as if it were a generator (against t396 (14), t815's default no-sentence and the cut model's meaning).
+t396nj-dv-plain-kept = ["defaults", "ml-meaning"]
 # SETAUDIT (kore.k section 3b, linvUseHead): Seen SetItem(H) built whatever H is, as if a Set concatenation of overlapping operands had a value (kk:t35-set-concat-overlap) or a conjunction of no value had one where another conjunct is false.
 setaudit-linv-use-seen-built = ["ml-meaning"]
 # SETAUDIT (kore.k section 5b, rules [t423-condnf-split], [t14-condreq-split], [t423-eq-premise-split], [t03-rhs-undefined-split]): a split's states added to the states seen by Set concatenation, as if each were apart from every state seen (kk:t35-set-concat-overlap).
 setaudit-cond-split-seen-concat = ["ml-meaning"]
 # SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions added to the finals by Set concatenation, as if it were apart from every final reached (kk:t35-set-concat-overlap).
 setaudit-condnf-final-concat = ["ml-meaning"]
+# NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a no-junk disjunct \exists X. f(X, X) read as listing f whole, as if \exists of a repeated variable ranged over every argument tuple (against \exists's matching-logic meaning: f's diagonal only).
+njdiag-nojunk-whole-distinct-dropped = ["ml-meaning"]
+# NJINST (kore.k section 5b, rule [njinst-nojunk-lists-instance]): a no-junk disjunct \exists X:A. h{A}(X) of a sort-parametric h read as listing h by its id, as if h{A}'s image were every instance's (against one symbol per instance, kk:t396-ctor-attribute-alone (14), and t396 (4)'s distinctness of h{A} and h{B}).
+njinst-nojunk-lists-instance-dropped = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).

@@ -2535,6 +2535,8 @@ pub struct TermAttributes {
     /// See [`TermAttributes::text_separation`]; set only by `Term::allocate`, from the kind
     /// ([`items::TextSeparation::of_kind`]).
     text_separation: items::TextSeparation,
+    /// See [`may_hold_ruled_overload`]; set only by `Term::allocate`, from the kind.
+    may_hold_ruled_overload: bool,
     hash: u64,
 }
 
@@ -2558,14 +2560,16 @@ impl Default for TermAttributes {
             shape: head::Shape::Variable,
             first_conjunct: None,
             text_separation: items::TextSeparation::OPAQUE,
+            may_hold_ruled_overload: true,
             hash: 0,
         }
     }
 }
 
 /// Every field but `first_conjunct`, which is a subterm the kind printed beside the attributes
-/// already holds (a chain of conjunctions would print it again at every level), and
-/// `text_separation`, bits of sort hashes that the kind gives. `element_value_reading` is
+/// already holds (a chain of conjunctions would print it again at every level),
+/// `text_separation`, bits of sort hashes that the kind gives, and `may_hold_ruled_overload`, a
+/// bound the kind's symbols give. `element_value_reading` is
 /// printed only where it holds, so a term holding no such set prints as before the field.
 impl fmt::Debug for TermAttributes {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -4731,6 +4735,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
     attributes.text_separation = items::TextSeparation::of_kind(kind);
+    attributes.may_hold_ruled_overload = may_hold_ruled_overload(kind);
     attributes.first_conjunct = match kind {
         TermKind::And(left, _) => Some(left.first_conjunct().clone()),
         _ => None,
@@ -5172,6 +5177,35 @@ fn may_be_rigid(kind: &TermKind) -> bool {
         | TermKind::Map { .. }
         | TermKind::List { .. }
         | TermKind::Set { .. } => false,
+    }
+}
+
+/// The `may_hold_ruled_overload` attribute of a node with this kind: whether the node is an
+/// application of a production of a ruled overload family
+/// ([`crate::open_point::OverloadSteps::of_member`] answers), a collection, or a node some
+/// child's stored attribute holds of. By induction over the term, the stored attribute is false
+/// only where no node of the term outside a collection applies such a production and the term
+/// holds no collection, so [`holds_ruled_overload`], which asks `of_member` of every node, finds
+/// none there and may answer `None` at once. It reads the term's own symbols, whose attributes
+/// no one changes once a term holds them. A collection's items have no summary of it, so a
+/// collection is `true`, which claims nothing.
+#[deny(clippy::wildcard_enum_match_arm)]
+fn may_hold_ruled_overload(kind: &TermKind) -> bool {
+    match kind {
+        TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
+        TermKind::Injection { term, .. } => term.attributes().may_hold_ruled_overload,
+        TermKind::And(left, right) => {
+            left.attributes().may_hold_ruled_overload || right.attributes().may_hold_ruled_overload
+        }
+        TermKind::Application {
+            symbol, arguments, ..
+        } => {
+            crate::open_point::OverloadSteps::of_member(symbol).is_some()
+                || arguments
+                    .iter()
+                    .any(|argument| argument.attributes().may_hold_ruled_overload)
+        }
+        TermKind::Map { .. } | TermKind::List { .. } | TermKind::Set { .. } => true,
     }
 }
 
@@ -5755,6 +5789,17 @@ fn established_map_values<'t>(
 /// closed under meets ([`crate::open_point::OverloadSteps`]; a single term is never a
 /// decomposition, so its steps are never [`crate::open_point::OverloadSteps::written_decomposition`]).
 pub(crate) fn holds_ruled_overload(term: &Term) -> Option<crate::open_point::OverloadSteps> {
+    // A term with no such application outside a collection, and no collection, holds none,
+    // without the walk (`may_hold_ruled_overload`).
+    if !term.attributes().may_hold_ruled_overload {
+        return None;
+    }
+    holds_ruled_overload_walk(term)
+}
+
+/// [`holds_ruled_overload`] by its walk alone, whatever the stored `may_hold_ruled_overload`: the
+/// reference the shortcut is checked against (`tests::definedness`).
+pub(crate) fn holds_ruled_overload_walk(term: &Term) -> Option<crate::open_point::OverloadSteps> {
     let mut held: Option<crate::open_point::OverloadSteps> = None;
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
