@@ -3121,8 +3121,11 @@ fn no_junk_false(
 /// decided false (kk:t836-written-facts-no-denotation (f)).
 ///
 /// The sentence is an axiom of the theory (no erratum's ruling leaves it out) carrying no
-/// `simplification`, which marks a claim rather than an axiom. Under any prefix of `\forall`
-/// binders it is `\equals(g(T1, .., Tn), s(V1, .., Vk))`, in either orientation, where:
+/// `simplification`, which marks a claim rather than an axiom. A bare `\equals` is no equation
+/// axiom whatever other attributes it carries (the form is the key, kk:t12-eq-priority-owise
+/// [ruling.kore]), so no priority or `owise` restricts it, and it holds at every valuation. Under
+/// any prefix of `\forall` binders it is `\equals(g(T1, .., Tn), s(V1, .., Vk))`, in either
+/// orientation, where:
 /// - the `Vi` are pairwise distinct element variables, and `s`'s one-value sentence is written,
 ///   `\exists Val. \equals(Val, s(W1, .., Wk))` ([`written_existence`]);
 /// - the no-confusion of `g` and `s` is written at every argument,
