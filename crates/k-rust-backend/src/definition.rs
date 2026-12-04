@@ -1811,24 +1811,41 @@ fn overload_unclean_by(
             }
         };
         for (side, other) in [(left, right), (right, left)] {
-            let side = match side {
+            // A side that is an `\and` denotes what all its operands share, so `k() = \and(t1,
+            // t2)` equates `k()` with each `ti` (a8's ruling 1 of 2026-12-04, OVLTOP-4b): every
+            // operand that is no predicate is a side, nested `\and`s read through. A predicate
+            // operand (kompile's ensures conjunct `\top`, or a clause) is no term beside `k()`;
+            // the equalities it asserts inside are pairs of their own ([`asserted_pairs`]). With
+            // no operand but predicates, the side is read whole.
+            let mut operands = Vec::new();
+            flatten_and(side, &mut operands);
+            operands.retain(|operand| !predicate_shaped(operand));
+            if operands.is_empty() {
+                operands.push(side);
+            }
+            // The use equation's right side proper ([`right_side_use_heads`]) is its first
+            // operand alone; any other operand is counted.
+            let proper = match side {
                 kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
                 _ => side,
             };
-            if stated
-                && own_head.is_some()
-                && matches!(
-                    side,
-                    kore::Pattern::Application { .. }
-                        | kore::Pattern::AssociativeApplication { .. }
-                )
-            {
-                continue;
-            }
-            if side_ranging_sort(side, other).is_some() {
-                side_positions_sorts(side, stops, &mut |_, sort| {
-                    unclean.extend(members_below(sort));
-                });
+            for operand in operands {
+                if stated
+                    && own_head.is_some()
+                    && std::ptr::eq(operand, proper)
+                    && matches!(
+                        operand,
+                        kore::Pattern::Application { .. }
+                            | kore::Pattern::AssociativeApplication { .. }
+                    )
+                {
+                    continue;
+                }
+                if side_ranging_sort(operand, other).is_some() {
+                    side_positions_sorts(operand, stops, &mut |_, sort| {
+                        unclean.extend(members_below(sort));
+                    });
+                }
             }
         }
     });
@@ -2096,15 +2113,6 @@ fn asserted_pairs<'p>(
             work.extend(k_rust_kore::kore::walk::children(node));
         }
     }
-    fn flatten_and<'p>(pattern: &'p kore::Pattern, output: &mut Vec<&'p kore::Pattern>) {
-        if let kore::Pattern::And { arguments, .. } = pattern {
-            for argument in arguments {
-                flatten_and(argument, output);
-            }
-        } else {
-            output.push(pattern);
-        }
-    }
     // A pattern the axiom asserts is the whole carrier, a pair with `\top` unless a predicate
     // or a relation of states.
     fn whole<'p>(
@@ -2143,6 +2151,18 @@ fn asserted_pairs<'p>(
                 return;
             }
         }
+    }
+}
+
+/// The operands of `pattern` read through nested `\and`s, in order: `pattern` itself where it is
+/// no `\and`.
+fn flatten_and<'p>(pattern: &'p kore::Pattern, output: &mut Vec<&'p kore::Pattern>) {
+    if let kore::Pattern::And { arguments, .. } = pattern {
+        for argument in arguments {
+            flatten_and(argument, output);
+        }
+    } else {
+        output.push(pattern);
     }
 }
 
@@ -2253,7 +2273,7 @@ enum SideSort<'p> {
 }
 
 /// The sort at which `side`, a side of an equality or membership [`overload_unclean_by`] reads
-/// (past kompile's ensures conjunct; an `\and` denotes a subset of its first operand), may hold
+/// (an operand of an `\and` side, each of which is read: a8's ruling 1, OVLTOP-4b), may hold
 /// a member's term, so that the sentence may equate that term with its other side, `other`
 /// (KCore's ruling Q-O1..3 of 2026-12-04, OVLTOP-2). The caller makes unclean every family with
 /// a member whose result sort is at that sort or below it: where none is, sorts alone exclude

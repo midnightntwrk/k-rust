@@ -1137,6 +1137,12 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         // constructor head no member shares too; `k` is no use (`Z` is free on the right).
         ("application", equation("go{}(Z:SortExp{})", NON_EXECUTABLE)),
         ("no use", unary("go{}(Z:SortExp{})")),
+        // OVLTOP-4b (a8's ruling 1): an `\and` side is read at every operand.
+        // `f(c()) = \and(go(c()), done(), \top)` equates `f(c())` with `done()` too, so
+        // `go(c())` with `done()`; the use reads its first operand alone, and the second
+        // counts at `Exp`. Was clean (only the first operand was read): a wrong value. Its
+        // contrast without the second operand is "use" (clean).
+        ("use and", unary("go{}(c{}()), done{}()")),
         // Moved: clean before (cause: OVLTOP-2). `k` takes no argument, so it is one way by
         // its form (`StatedSymbolFacts::one_way`), injective under a reading, and no use by
         // item (i): its application `k()` counts at `Exp`, as every application side does.
