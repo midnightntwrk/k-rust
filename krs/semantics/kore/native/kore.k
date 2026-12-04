@@ -13032,8 +13032,9 @@ module KORE-NATIVE
   //       certified the theory silent would be the place for one, and none answers at this site.
   //       A recorded pair is then one the matcher, without it, does not find apart and does not
   //       leave open, and the closure records nothing the facts did not decide but where the
-  //       one-value guard of forcedeq-meet reads it; the controls FORCEDEQ moved to a value
-  //       (c1221, c1222) move back to their tickets (FLOW.toml precision waivers).
+  //       one-value guard of forcedeq-meet reads it; c1221 and c3572, which FORCEDEQ moved to a
+  //       value, answer the split gate's ticket again (FLOW.toml precision waivers; c1222 keeps
+  //       {c} by another decision).
   // Where nothing is recorded the run goes on to the split gate's ticket, never to a value
   // (support removal only). The mutation fc-consistent-decided-dropped reads the guarded facts and
   // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200. The

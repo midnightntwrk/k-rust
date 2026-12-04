@@ -2084,10 +2084,10 @@ reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED since FNMEET2 (krust 75ce2b3a34 krun of
 [[waiver]]
 check = "expectation"
 program = "native/controls/c3572-condnfnarrow-nojunk-bears-through-read/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJCOUNT2's reason; FIXFWD2's generic one before): d2 of D, no generator of D's no-junk sentence \\or(d1, \\bottom), is applied inside the read equality p(d2) = k(b), so the count's cut re-chooses d2 and moves p(d2) (wtOnto refuses d2: a sentence other than its own applies it); that the equality still holds needs d2 = d1, which only the no-junk sentence forces, a model check. Right: TICKETS.toml, KK-WHOLETEXT-NOJUNK-COUNT's prose, \"Where the ticket is right\" (1); the value end {c} stands, reached once a model check decides it"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "precision (measured, FCTICKET: krust 75ce2b3a34 krun of the kcompile of 49af873a85, answer.ts --expect; KK-WHOLETEXT-NOJUNK-COUNT before, NJCOUNT2): the no-junk sentence makes d2 d1's element and p's equalities carry it to k(b) = k(a), so the end is {c} (end.toml's argument). FORCEDEQ's closure holds the pairs, but the matcher's verdict at them is the unstated fact's ticket (no apart sentence of a read form names d1 and d2, k(a) and k(b)) or KK-EQ-SILENT (p's applications), and since FCTICKET no undecided verdict counts as no clash (rule [fc-consistent-theory-silent]): nothing is recorded, and the split gate keeps the ticket where the no-junk sentence meets the fact's closure through p's read equalities (rules t423-condnf-nojunk-apart, t423-condnf-closure, t423-condnf-unread). Closed forward by a certificate at the pair that every sentence bearing on it is read"
 
 [[waiver]]
 check = "expectation"
@@ -3140,6 +3140,38 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-APART-TIED
 cites = "kk:t396-ctor-attribute-alone"
 ticket = "KK-APART-TIED-BY-EQUATION"
 reason = "precision (measured): the end is nomodel{kk:t396-ctor-attribute-alone, kk:t836-written-facts-no-denotation} under every reading; kore.k answers LAWGUARD2's KK-APART-TIED-BY-EQUATION. d() = c(X) makes c(a()) and c(b()) one element; X is on the c-side only, so rule [lawguard2-one-way-free-var] gives tiedPair(c, c) and the matcher's oneWayAt at c (r's left side's c(a()) against the start's c(b())), which the default decides, is withheld (rule [lawguard-one-way-tied]). Without the rule it is a wrong value, the start's finals {check(c(b()))}"
+
+# FCTICKET (2026-12-05; k-rust-a8's ruling of 2026-12-05: FORCEDEQ's consistency test records a forced pair only where
+# the verdict's ticket certifies the theory silent, and none at a closure pair does, rule [fc-consistent-theory-silent]).
+# Measured: krust 75ce2b3a34 krun of the kcompile of 49af873a85, the answer cell printed by the binding. c1221 moves
+# back from its end {a} to the split gate's ticket (as before FORCEDEQ3); c1222 keeps {c} (a decision other than a forced
+# record; not traced, the constructor-equation closure of rule [t12-ctor-equation-closure-meets] the likely one);
+# c3572's waiver above moves to the same ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "precision (measured): a, b and e one element each, a apart from b and from e, and S of at most two elements make e b's element, so e steps to a and the end is {a} (end.toml's argument). FORCEDEQ's pigeonhole makes e and b one set, but the matcher's verdict at (b, e) is the unstated fact's ticket, which it answers from the read facts alone, and since FCTICKET no undecided verdict counts as no clash (rule [fc-consistent-theory-silent]): nothing is recorded, and the split gate keeps the ticket where the bound, written at S, is a sentence it counts as bearing (rule t423-condnf-unread). Closed forward by a certificate at the pair that every sentence bearing on it is read, which here the bound's reader (t842's) would give"
+
+[[waiver]]
+check = "mutation"
+mutation = "t423-condnf-unread-sort-dropped"
+while_waived = [
+  "native/controls/c1221-ksplitgate3-t423-unread-sort-bears/kore-k.toml",
+]
+cites = "kk:t423-unstated-fact-conditional-end"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c1221's waived expectation (restored by FCTICKET, as before FORCEDEQ3): since FCTICKET no forced pair is recorded at c1221 and the split gate is reached there again; taken, the unread bound at S no longer keeps the ticket, the split on whether e is b's element is made and c1221 answers the conditioned list of e cut by b and a under their meet (SPLITGATE3's measure; not run at FCTICKET), against kore.k's KK-WAVE0-L3-UNSTATED and against c1221's end {a}"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5290-fcticket-unread-apart-pigeonhole-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "precision (measured): the end is nomodel{kk:t842-carrier-bound-nomodel} under every reading (end.toml's argument: the pigeonhole makes b and e one, and u = b, v = e beside \\or(\\not(u), \\not(v)) make them share no element); kore.k answers the split gate's KK-WAVE0-L3-UNSTATED, no value: the matcher's verdict at the closure's pairs is the unstated fact's ticket, no forced pair is recorded (rule [fc-consistent-theory-silent]), and the unread \\or sentence keeps the split's ticket (rule t423-condnf-unread). Before FCTICKET the ticket counted as no clash, the closure was recorded and [forcedeq-meet] gave the wrong value {a} (measured at caac2195f6; mutation fc-consistent-fact-ticket-taken). Closed forward by a whole-text check that reads the \\or sentence's apartness beside the bound"
 
 # LAWGUARD3 (2026-12-05; k-rust-a8's ruling of 2026-12-05, Part A): c22 moved from its end nomodel{t836} to the tie
 # ticket under LAWGUARD2, measured as above. A precision regression, a ticket where the end is a no model, never a
