@@ -13044,21 +13044,14 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations make the
-    // overload families unclean under OVLCLEAN's first criterion, so the search stops at
-    // overload-uncovered-arguments in the start state and is incomplete, a sound precision
-    // loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean; the item restores the
-    // two decided results (S = "1\n" and S = "2\n") checked below.
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
+    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
+    // exact-domain axiom, leave the overload families clean.
     assert!(
-        !output.status.success()
-            && stderr.contains("search was incomplete")
-            && stderr.contains("open(overload-uncovered-arguments)"),
-        "{stderr}"
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
-    if std::hint::black_box(true) {
-        return;
-    }
 
     let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
     let disjuncts = match &mut result {
@@ -13112,12 +13105,10 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` make every overload family of this text unclean under OVLCLEAN's
-    // first criterion, so the step stops at overload-uncovered-arguments and no value is given,
-    // a sound precision loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean (a left
-    // inverse through kseq and inj{S,KItem}); the item restores the decided values below.
-    for (expression, _expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
+    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
+    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
+    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13138,11 +13129,21 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            !output.status.success() && stderr.contains("open(overload-uncovered-arguments)"),
-            "{expression}: {stderr}"
+            output.status.success(),
+            "{expression}: {}",
+            String::from_utf8_lossy(&output.stderr)
         );
+        let output = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
+            "{expression}: {output}"
+        );
+        assert!(
+            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
+            "{expression}: {output}"
+        );
+        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();
@@ -17800,7 +17801,10 @@ endmodule
 /// them. An inexact root is correctly rounded under roundTiesToEven, `Int2Float` of 0 is `+0`,
 /// and `floorFloat` is IEEE 754's roundToIntegralTowardNegative, a zero result keeping the
 /// argument's sign (`docs/amendments.md`, AM-4 to AM-6), so those claims hold in every model the
-/// amended text admits: sqrt(2) rounds to `1.4142135623730951`, and the floor of 0.5 is `+0.0`.
+/// amended text admits: sqrt(2) rounds to `1.4142135623730951`. Moved: `fl-half` was proven, the
+/// floor of 0.5 `+0.0` by AM-6, and is undecided now (cause: kk:t247-float-round-integral (4)
+/// states the value 0 and names neither zero, so whether `floorFloat(0.5)` is the zero `0.0`
+/// names is unstated; `fl-some` stays proven).
 /// `i2f-inexact` and `i2f-some` are proven by the recorded reading
 /// `float-inexact-conversion=nearest-even`, the registry's default: 2^24 + 1 is a tie to the
 /// even 2^24. Moved: they were proven with no reading recorded, by AM-4 (cause: `Int2Float` now
@@ -17818,6 +17822,15 @@ endmodule
 /// function not declared `total`, is kk:t468-rand-uuid-results's point, row
 /// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
 /// `NaN` is one value among those the definition admits).
+///
+/// `rtf-inexact` stays proven, now by the recorded reading
+/// `float-root-inexact-rounding=nearest-even` (kk:t843-float-root-inexact), the registry's
+/// default, not by AM-4 (superseded there): sqrt(2) is no datum, and the datum nearest it is
+/// `1.4142135623730951`. `rtf-exact` and `rtf-odd-negative` are proven with the root a datum,
+/// reading nothing (kk:t522-float-root (4)). `rtf-negative` and `rtf-degree-zero` stay
+/// undecided, now because rootFloat is given no value there (kk:t819-float-root-off-domain (4),
+/// (6)), not because rootn's NaN was a chosen value: a silence no row reads, withheld with nothing
+/// recorded (a8's ruling, 2026-12-04; t468's row is not read there).
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(
@@ -17884,6 +17897,7 @@ endmodule
         "rtf-degree-zero",
         "rtf-nan",
         "ecdsa-some",
+        "fl-half",
     ] {
         assert_undecided(&verdicts, claim, &output);
     }
@@ -17902,7 +17916,6 @@ endmodule
         "i2f-inexact",
         "i2f-zero",
         "rtf-inexact",
-        "fl-half",
         "rtf-odd-negative",
         "rtf-odd-zero",
         "kec-some",
@@ -17922,10 +17935,12 @@ endmodule
         "disproved",
         "{output}"
     );
-    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict.
+    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict;
+    // `float-root-inexact-rounding=nearest-even`: the ground of `rtf-inexact`'s.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
+        "float-root-inexact-rounding=nearest-even",
         "random-and-uuid-results=rest",
     ] {
         assert!(
@@ -34191,7 +34206,9 @@ fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
 /// search, answers no model, naming the sentence and its entry, whatever the run applies. One
 /// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
 /// = b), which no rule applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence
-/// beside symbols written apart from every generator. The contrast c1841 differs from c4053's
+/// beside symbols written apart from every generator; c4180's tie of two equations of one number
+/// at apart values, one of them `non-executable{}()`, which the run never applies (its run alone
+/// gives the other's value). The contrast c1841 differs from c4053's
 /// sibling c1840 only in the sentence being true of the hook (or(b, true) = true), which the pair
 /// check joins: its finals are printed.
 #[test]
@@ -34212,6 +34229,11 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
                 "kk:t192-sort-no-constructor",
                 "(nojunk-apart), false ",
+            ),
+            (
+                "c4180-nomodelset2-t836-tie-nonexec-axiom",
+                "kk:t836-written-facts-no-denotation",
+                "(equation-tie-apart), false ",
             ),
         ] {
             let output = whole_text_kore_exec(name, search);
@@ -34242,8 +34264,10 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
 /// record of the same text lists none. c641's written overload equality beside the written
-/// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), and c3573's
-/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor). The cause:
+/// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), c3573's
+/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor), and c4831's
+/// owise tie at apart values no run applies (kk:t836's clause (a), kk:t210-eq-several-owise),
+/// whose run alone took the default of constructor-term-value-count. The cause:
 /// c4930's run, whose answer is its finals, reports the readings it took.
 #[test]
 fn kore_exec_reports_no_reading_at_the_text_s_own_no_model() {
@@ -34263,6 +34287,7 @@ fn kore_exec_reports_no_reading_at_the_text_s_own_no_model() {
     for name in [
         "c641-ovl-covered-down",
         "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+        "c4831-whole836-owise-unapplied-nomodel",
     ] {
         let (output, readings) = report(name);
         assert_eq!(output.status.code(), Some(3), "{name}: {output:?}");

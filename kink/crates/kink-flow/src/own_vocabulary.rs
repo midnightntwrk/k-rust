@@ -927,6 +927,20 @@ impl Vocabulary for OwnVocabulary<'_> {
         Ok(json!({"end": end, "reason": printed}))
     }
 
+    /// The canonical reason, K text, read again as a term of the end's reason sort (as
+    /// [`Self::read_refusal_of`] read it), and its document where it is a string.
+    fn refusal_reason_document(&self, canonical: &Value) -> Option<Value> {
+        let end = canonical.get("end")?.as_str()?;
+        let text = canonical.get("reason")?.as_str()?;
+        let ends = self.ends.get().cloned().flatten()?;
+        let reading = self.reason_reading(end, text).ok()?;
+        let term = self
+            .with_cells(|reader| reader.reason(&reading))
+            .ok()?
+            .ok()?;
+        ends.string_document(&term)
+    }
+
     fn compare_ends(&self, _: &EndsQuestion<'_>) -> Result<EndsJudged, String> {
         Err(no_cell_vocabulary("comparison of ends"))
     }

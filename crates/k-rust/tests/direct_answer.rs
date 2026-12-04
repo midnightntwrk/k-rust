@@ -4413,25 +4413,36 @@ fn tie_text(marks: [&str; 2]) -> String {
 }
 
 /// Two equations of one priority that both apply at a and state b and c, written apart, leave
-/// f(a) no allowed denotation: the answer is `nomodel` of the entry that rules the tie, in either
-/// mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations (its
-/// clause (a)) and kk:t210-eq-several-owise for `owise` equations alone (k-rust-a8's ruling of
-/// 2026-12-01 at c129). Contrast: the equations at two numbers (40 and 50) restrict one another,
-/// and the run ends at the first one's value, b.
+/// f(a) no allowed denotation: the answer is `nomodel` of the entries that rule the tie, in
+/// either mode and with no reading, kk:t836-written-facts-no-denotation for unmarked equations
+/// (its clause (a)), and for `owise` equations alone kk:t210-eq-several-owise beside it
+/// (k-rust-a8's rulings of 2026-12-01 at c129 and SINGLESB3 of 2026-12-02: the owise tie of two
+/// apart values is ruled by both; the whole-text check, `whole_text::equation_tie_sentences`,
+/// names both). Contrast: the equations at two numbers (40 and 50) restrict one another, and the
+/// run ends at the first one's value, b.
 #[test]
 fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
-    for (marks, entry) in [
-        ("", k_rust::direct_answer::EQUATION_TIE),
-        ("owise{}()", k_rust::direct_answer::OWISE_TIE),
+    for (marks, entries) in [
+        ("", vec![k_rust::direct_answer::EQUATION_TIE]),
+        (
+            "owise{}()",
+            vec![
+                k_rust::direct_answer::OWISE_TIE,
+                k_rust::direct_answer::EQUATION_TIE,
+            ],
+        ),
     ] {
         let text = tie_text([marks, marks]);
         for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
             let record = direct_record(&text, "M", "Lbld{}()", BUDGET, mode).unwrap();
             match &record.answer {
-                DirectAnswer::NoModel { entries, cause } => {
+                DirectAnswer::NoModel {
+                    entries: given,
+                    cause,
+                } => {
                     assert_eq!(
-                        entries,
-                        &BTreeSet::from([entry]),
+                        given,
+                        &entries.iter().copied().collect::<BTreeSet<_>>(),
                         "{marks} {mode:?}: {cause}"
                     );
                 }
@@ -4682,6 +4693,125 @@ fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
         if !(final_start(&record) && step_records_nothing) {
             wrong.push(format!(
                 "written F3 {mode:?}: {:?}, reading {:?}",
+                record.answer, record.readings
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// kompile's projection equation keeps an overload family clean (KCore's ruling, 2026-12-04,
+/// OVLCLEAN-4): `\implies(X0 \in kseq(inj{Exp,KItem}(K), dotk), project:Exp(X0) = K)`, and for
+/// `KItem` `kseq(K, dotk)` with no injection. Its right side `K` ranges over the members' terms,
+/// but two of its instances agree on `project`'s argument only where `K` agrees too: `kseq` and
+/// an injection at a licensed pair are injective in every reading, so the sentence is a left
+/// inverse and states only `project`'s values, no equality of two members' terms. In
+/// [`g_p_overload_text`] with such a sentence the family {g, p} stays clean: a default run at
+/// `top(c())` separates `p(X)` from `c()` by `overload-equal` and answers the start as the final,
+/// as with no sentence at all ([`an_unclean_overload_family_never_answers_its_start_as_final`]'s
+/// contrast). So it does beside the projection's exact domain, `\ceil(project:Exp(I)) = \exists
+/// K. I = kseq(inj{Exp,KItem}(K), dotk)`, which k-rust's kompile writes beside it: the inverse
+/// defined on the image and nowhere else satisfies both.
+///
+/// Each contrast differs in one cause and leaves the family unclean, so the run stays undecided
+/// at kk:t407's point with no `overload-equal` recorded:
+/// - a narrower domain, `I = kseq(inj{Exp,KItem}(c()), dotk)`: with the forward equation at
+///   `K = p(one())`, `project:Exp` is defined at `p(one())`'s sequence, which must then be
+///   `c()`'s, so `p(one()) = c()`;
+/// - a function on the path from the argument to `K` (`kseq(h(K), dotk)`): `h` may send two
+///   members' terms to one element, so the instances at one argument can differ on `K`;
+/// - no membership premise: nothing ties `K` to the argument;
+/// - a second sentence applying `project`, which with the first can give it two values at one
+///   argument;
+/// - k-rust-a8's `f(x + y) = p(x)`: instances at `1 + 2` and `2 + 1` agree on `f`'s argument and
+///   equate `p(1)` with `p(2)`;
+/// - KCore's guard: `fg(g(X)) = c()`, `fg(p(Y)) = c()`, `hh(fg(X)) = g(X)`, where `hh`'s
+///   argument agrees at `g(X)` and `p(Y)` through `fg`'s equations and so equates a member's
+///   terms with another's; `g` is read whole on the right of an `\equals`.
+#[test]
+fn a_projection_is_a_left_inverse_and_keeps_its_family_clean() {
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    const K_SORTS: &str = "  sort SortKItem{} []\n  sort SortK{} []\n  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]\n  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]\n  axiom{R} \\exists{R}(V:SortKItem{}, \\equals{SortKItem{}, R}(V:SortKItem{}, inj{SortExp{}, SortKItem{}}(F:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()]\n  symbol projectExp{}(SortK{}) : SortExp{} [function{}()]\n  symbol projectKItem{}(SortK{}) : SortKItem{} [function{}()]\n";
+    let projection = |sort: &str, premise: &str| {
+        format!(
+            "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}({premise}, \\top{{R}}())), \\equals{{Sort{sort}{{}}, R}}(project{sort}{{}}(X0:SortK{{}}), \\and{{Sort{sort}{{}}}}(K:Sort{sort}{{}}, \\top{{Sort{sort}{{}}}}()))) []\n"
+        )
+    };
+    let exp_premise =
+        r"\in{SortK{}, R}(X0:SortK{}, kseq{}(inj{SortExp{}, SortKItem{}}(K:SortExp{}), dotk{}()))";
+    let kitem_premise = r"\in{SortK{}, R}(X0:SortK{}, kseq{}(K:SortKItem{}, dotk{}()))";
+    let exp = projection("Exp", exp_premise);
+    let kitem = projection("KItem", kitem_premise);
+    // k-rust's kompile writes the projection's exact domain beside it (`selector-domain`).
+    let domain = |image: &str| {
+        format!(
+            "  axiom{{R}} \\implies{{R}}(\\top{{R}}(), \\equals{{R, R}}(\\ceil{{SortExp{{}}, R}}(projectExp{{}}(I:SortK{{}})), \\exists{{R}}(K:SortExp{{}}, \\equals{{SortK{{}}, R}}(I:SortK{{}}, {image})))) []\n"
+        )
+    };
+    let with_domain = format!(
+        "{exp}{}",
+        domain(r"kseq{}(inj{SortExp{}, SortKItem{}}(K:SortExp{}), dotk{}())")
+    );
+    let with_narrower_domain = format!(
+        "{exp}{}",
+        domain(r"kseq{}(inj{SortExp{}, SortKItem{}}(c{}()), dotk{}())")
+    );
+    let through_function = format!(
+        "  symbol h{{}}(SortExp{{}}) : SortKItem{{}} [function{{}}()]\n{}",
+        projection(
+            "Exp",
+            r"\in{SortK{}, R}(X0:SortK{}, kseq{}(h{}(K:SortExp{}), dotk{}()))"
+        )
+    );
+    let no_premise = projection("Exp", r"\top{R}()");
+    let applied_twice = format!(
+        "{exp}  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}(\\in{{SortK{{}}, R}}(X0:SortK{{}}, dotk{{}}()), \\top{{R}}())), \\equals{{SortExp{{}}, R}}(projectExp{{}}(X0:SortK{{}}), \\and{{SortExp{{}}}}(c{{}}(), \\top{{SortExp{{}}}}()))) []\n"
+    );
+    let a8_sum = r"  symbol plus{}(SortInt{}, SortInt{}) : SortInt{} [function{}()]
+  symbol f{}(SortInt{}) : SortExp{} [function{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, plus{}(X:SortInt{}, Y:SortInt{})), \top{R}())), \equals{SortExp{}, R}(f{}(X0:SortInt{}), \and{SortExp{}}(p{}(X:SortInt{}), \top{SortExp{}}()))) []
+";
+    let kcore_guard = r"  symbol fg{}(SortExp{}) : SortExp{} [function{}()]
+  symbol hh{}(SortExp{}) : SortExp{} [function{}()]
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, g{}(X:SortExp{})), \top{R}())), \equals{SortExp{}, R}(fg{}(X0:SortExp{}), \and{SortExp{}}(c{}(), \top{SortExp{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, p{}(Y:SortInt{})), \top{R}())), \equals{SortExp{}, R}(fg{}(X0:SortExp{}), \and{SortExp{}}(c{}(), \top{SortExp{}}()))) []
+  axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortExp{}, R}(X0:SortExp{}, fg{}(X:SortExp{})), \top{R}())), \equals{SortExp{}, R}(hh{}(X0:SortExp{}), \and{SortExp{}}(g{}(X:SortExp{}), \top{SortExp{}}()))) []
+";
+    let start = "top{}(c{}())";
+    let mut wrong = Vec::new();
+    for (case, extra, clean) in [
+        ("project:Exp", exp, true),
+        ("project:KItem", kitem, true),
+        ("project:Exp beside its exact domain", with_domain, true),
+        (
+            "project:Exp beside a narrower domain",
+            with_narrower_domain,
+            false,
+        ),
+        ("a function on the path", through_function, false),
+        ("no premise", no_premise, false),
+        ("project applied twice", applied_twice, false),
+        ("a8's f(x + y) = p(x)", a8_sum.to_owned(), false),
+        ("KCore's guard", kcore_guard.to_owned(), false),
+    ] {
+        let extra = if extra.contains("project") {
+            format!("{K_SORTS}{extra}")
+        } else {
+            extra
+        };
+        let text = g_p_overload_text(&extra, &[]);
+        let record = direct_record(&text, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+        let separated = matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)])
+            && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
+        let undecided_at_t407 = matches!(
+            &record.answer,
+            DirectAnswer::Unsupported { ticket, cause }
+                if *ticket == tickets::STRICT_STOP
+                    && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+        ) && !record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL);
+        if !(if clean { separated } else { undecided_at_t407 }) {
+            wrong.push(format!(
+                "{case}: {:?}, reading {:?}",
                 record.answer, record.readings
             ));
         }

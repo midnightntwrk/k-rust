@@ -242,7 +242,9 @@ const POWER: &[Program] = &[
     program("float-rounding", GAP, "f2i(2.5)"),
     program("outside-domain", GAP, "rec(29)"),
     program("outside-domain", GAP, r#"pub(b"")"#),
-    program("outside-domain", GAP, "rt(-4.0, 2)"),
+    // Moved: was `rt(-4.0, 2)`, which kk:t819-float-root-off-domain (4) gives no value now, so
+    // no class; an even root of `-0.0` is still outside the described domain.
+    program("outside-domain", GAP, "rt(-0.0, 2)"),
     program("outside-domain", GAP, "add(1, 3)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
     program("outside-domain", GAP, r#"skipd(b"\xff")"#),
