@@ -1436,7 +1436,7 @@ fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
 /// symbols that carry `constructor{}()` at it) takes an argument at such a sort, has no finite
 /// term: under the no junk kk:t396-ctor-attribute-alone's default `constructors-unless-equated`
 /// states beside kk:t710-ctor-terms-finite's default `generated` its carrier is empty, and no
-/// carrier is (kk:t192-sort-no-constructor (1)). So a default run answers
+/// carrier is (introduction-to-matching-logic.tex:704-707). So a default run answers
 /// `nomodel("kk:t710-ctor-terms-finite")` before the search, recording both defaults, and a strict
 /// run stops at the two points, recording neither: c2198 (`s(T) : T` alone), c171 and c173 (`c`
 /// of `(S, S)` with a unit law, whose fragment's model is one of t710's `one-step` only) and c4882
