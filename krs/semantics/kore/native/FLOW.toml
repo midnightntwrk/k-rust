@@ -806,7 +806,7 @@ program = "native/controls/c4982-wholeinja-rhs-apart-partner-equated-nomodel/kor
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "measured (WHOLEINJ-A, e79d51dfef desk-kc): sumEI(a, v) = c (:26) with the overload axiom (:28) makes sumEE(a, inj(v)) the element c, which sumEE is written apart from (:24): no model (t836 (f)); form A's partner test fails (sumEI heads :26, so t407's outside reading gives it no fact against c) and its alone test at P too, the axiom stays open ((iv)), and the ticket stands, never a value; the end nomodel is reached once a check joins :26 with :28 against :24; closed forward"
+reason = "measured (WHOLEINJ-A, 46f09c0642 desk-kc): sumEI(a, v) = c (:26) with the overload axiom (:28) makes sumEE(a, inj(v)) the element c, which sumEE is written apart from (:24): no model (t836 (f)); form A's partner test fails (sumEI heads :26, so t407's outside reading gives it no fact against c) and its alone test at P too, the axiom stays open ((iv)), and the ticket stands, never a value; the end nomodel is reached once a check joins :26 with :28 against :24; closed forward"
 
 [[waiver]]
 check = "expectation"
@@ -814,7 +814,7 @@ program = "native/controls/c4983-wholeinja-rhs-apart-partner-chain-nomodel/kore-
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
 ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
-reason = "d = sumEI(a, v) (:28) and d = c (:29) with the overload axiom (:31) make sumEE(a, inj(v)) the element c, which sumEE is written apart from (:26): no model (t836 (f)); sumEI heads neither equation, so the partner test passes on t407's outside reading, but sumEI is in other sentences and form A's alone test at P fails: the axiom stays open ((iv)) and the ticket stands, never a value (the rule without that test answered done({w}), e79d51dfef desk-kc); the end nomodel is reached once a check joins :28, :29 and :31 against :26; closed forward"
+reason = "measured (WHOLEINJ-A, 46f09c0642 desk-kc): d = sumEI(a, v) (:28) and d = c (:29) with the overload axiom (:31) make sumEE(a, inj(v)) the element c, which sumEE is written apart from (:26): no model (t836 (f)); sumEI heads neither equation, so the partner test passes on t407's outside reading, but sumEI is in other sentences and form A's alone test at P fails: the axiom stays open ((iv)) and the ticket stands, never a value (the rule without that test answered done({w}) on a scratch copy of the text, e79d51dfef); the end nomodel is reached once a check joins :28, :29 and :31 against :26; closed forward"
 
 # The mutants those twins killed (MUTATIONS.toml's T197WRITTEN notes): t197-distinct-taken and
 # t197-as-written-taken (c4531), t841-strip-any-injection-taken and t841-several-injections-ticket-taken

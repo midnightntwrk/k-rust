@@ -7753,9 +7753,12 @@ module KORE-NATIVE
   // readings this rule rests on are named: kk:t197-overload-ctor#overload-equal and
   // kk:t407-overload-uncovered#overload-equal (READINGS.toml's rows, which AE2 added; the
   // DEFAULTS.toml rows of t197 and t407 cite this rule's label). The apartness the
-  // partner test reads is the run's own: where t407's guard misses a written equation that equates
-  // P's terms (equatedSym reads a bare equality's left side's head only, section "t493"), the run's
-  // apartness and this rule share that gap.
+  // partner test reads is the run's own, and t407's guard misses a written equation that equates
+  // P's terms from its right side (equatedSym reads a bare equality's left side's head only,
+  // section "t493"); the alone test at P keeps this rule off that gap, which stays the run's.
+  // Open (WHOLEINJ-A): an attribute law on P that equatedSym does not mark (idem{}(), assoc{}(),
+  // comm{}(); unit{}() is marked, unitEquated) states sentences applying P that <stated> does not
+  // hold, so P(c, c) = c by idem at a P of shape (S, S) -> S passes both tests; not measured.
   // As every WHOLEINJ "consistent", this decides the sentence's verdict only (wovMark).
   // Controls: native/controls/c4980-wholeinja-rhs-apart-covered-value (c4531's text, sumEE bare of
   // injective{}(): the value end {c}); c4981 (the same with sumEE's injectivity written: the
