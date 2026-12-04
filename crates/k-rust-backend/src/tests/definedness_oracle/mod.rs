@@ -1038,6 +1038,10 @@ fn the_modes_differ_over_the_set_of_mv_only_where_hook_carries_is_recorded() {
         // concatenation's point), which Default records where it reads the set's definedness;
         // Strict leaves that definedness one opaque `\ceil` and gives the same outcome. With a
         // plain `mv` the elements are not known apart and neither mode reads the point.
+        // TODO(COLLKIND-3H, k-rust-a8's ruling 2026-12-04): a record holds exactly the readings
+        // the answer consumes. If Default's answer here still carries the same `\ceil` condition,
+        // its hook-carries reading is consumed by nothing and should not be recorded; if Default
+        // discharges the `\ceil` under it, the record is right and this pin should say so.
         let two = r#"setConcat{}(setItem{}(mv{}(\dv{SortInt{}}("1"))), setItem{}(mv{}(\dv{SortInt{}}("2"))))"#;
         for heads_only in [false, true] {
             assert!(
