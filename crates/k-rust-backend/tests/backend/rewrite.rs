@@ -103,9 +103,18 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
     // is looked for. It is never set on a class, only by a comparison of forms, and these pins'
     // definitions have no overload relation, so it is false wherever it is rendered; a set line
     // still moves the pin.
+    // `SymbolAttributes::overload_family_clean`, added later (OVLCLEAN, a8's criterion of
+    // 2026-12-04): its unset line is left out too. It is set only on a member of an overload
+    // family, and these pins' definitions have no overload relation, so it is false at every
+    // symbol; a set line still moves the pin.
     let lines = rendered
         .lines()
-        .filter(|line| line.trim() != "overload_equal: false,")
+        .filter(|line| {
+            !matches!(
+                line.trim(),
+                "overload_equal: false," | "overload_family_clean: false,"
+            )
+        })
         .collect::<Vec<_>>();
     let mut kept = Vec::with_capacity(lines.len());
     let mut index = 0;
@@ -14465,15 +14474,15 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
 /// `overloadState(inj(lower(token("value"))))`: the match lifts `inj(lower(..))` to
 /// `upper(inj(..))` and decomposes the two applications of `upper`, binding `X`, which the right
 /// side reads. The rule applies by that binding in every reading; that `X = inj(token("value"))`
-/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity. A
-/// decomposition of two applications of `upper` crosses only the steps `upper` is the greater
-/// of, here the one written step `upper(inj(Y)) = inj(lower(Y))`, a sentence of the text, so it
-/// asks no reading of overload-uncovered-arguments (k-rust-a8's ruling Q48 (a) of 2026-12-04):
-/// the step is decided outside every reading scope, and a default-mode step records no
-/// overload row. (Re-expected from overload-equal recorded and the unscoped step undecided at
-/// the point. The purpose, a decomposition through the greater of a step the text does not
-/// write asks the row, is pinned by blocked_rows'
-/// `an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_on_it`.)
+/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity. No
+/// written sentence states `upper` one way (form F3): the written step
+/// `upper(inj(Y)) = inj(lower(Y))` is an equation and states no injectivity, and `upper`'s
+/// `injective{}()` states nothing at a symbol heading an equation (kk:t493's default). So the
+/// decomposition rests on kk:t407-overload-uncovered's injectivity at uncovered arguments: the
+/// step is not decided outside every reading scope, and a default-mode step records
+/// overload-uncovered-arguments#overload-equal (k-rust-a8's ruling OVLCLEAN-3 of 2026-12-04,
+/// replacing the half of Q48 (a) under which the written step decided it reading nothing; this
+/// is the value pinned before Q48).
 /// `upper` is declared [`KOMPILED_UPPER`]; declared a constructor it is equated and takes no step
 /// ([`an_equated_constructor_greater_takes_no_overload_step`]).
 #[test]
@@ -14495,21 +14504,20 @@ fn rewrites_through_a_direct_symbol_overload() {
     let mut fresh = FreshCounter::default();
 
     let unscoped = rewrite_step(&definition, &subject, &mut fresh);
-    let RewriteResult::Finished(applied) = unscoped else {
-        panic!("the written step decides the binding outside every scope: {unscoped:?}");
-    };
-    assert_eq!(applied.pattern.term, successor);
-    assert!(applied.pattern.constraints.is_empty());
+    assert!(
+        !matches!(unscoped, RewriteResult::Finished(_)),
+        "no written sentence decides the binding outside every scope: {unscoped:?}"
+    );
 
     let scope = ReadingScope::enter(ReadingMode::Default);
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("directly overloaded constructors should match during rewriting");
     };
     assert!(
-        !scope
-            .readings()
-            .iter()
-            .any(|reading| reading.parameter == "overload-uncovered-arguments"),
+        scope.readings().iter().any(|reading| {
+            reading.parameter == "overload-uncovered-arguments"
+                && reading.reading == "overload-equal"
+        }),
         "{:?}",
         scope.readings()
     );

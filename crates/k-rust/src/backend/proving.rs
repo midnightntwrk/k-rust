@@ -1419,30 +1419,29 @@ mod tests {
     /// decided and no pick (cause: CHRROWS).
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
-        for (parameter, pick) in [
-            ("rangemap-choice-which-key", "least-first"),
-            // krust's answer at a `total` symbol, the value the declaration gives, none named.
-            ("float-to-int-non-finite", "unspecified"),
-            // Moved: krust's own pick `sign-kept` at float-nan-sign-after-negation (`--Float` of
-            // a NaN as the format's NaN literal's element) was one; nothing takes it now.
-        ] {
-            let row = Parameter::named(parameter).expect("a registry row");
-            assert!(row.krust_pick(pick), "{parameter} {pick}");
-            assert!(
-                !is_decided(ParameterReading {
-                    parameter: row.name,
-                    reading: pick,
-                }),
-                "{parameter} {pick}"
-            );
-            assert!(
-                is_decided(ParameterReading {
-                    parameter: row.name,
-                    reading: "rest",
-                }),
-                "{parameter} rest"
-            );
-        }
+        // krust's answer at a `total` symbol, the value the declaration gives, none named.
+        // Moved: krust's own pick `sign-kept` at float-nan-sign-after-negation (`--Float` of a
+        // NaN as the format's NaN literal's element) was one; nothing takes it now. Moved:
+        // rangemap-choice-which-key's `least-first` was one, and is no pick since a8's ruling of
+        // 2026-12-04 (T716REST): an entry reading the row's `rest` does not admit, which a
+        // default-mode run no longer takes; it is undecided all the same.
+        let (parameter, pick) = ("float-to-int-non-finite", "unspecified");
+        let row = Parameter::named(parameter).expect("a registry row");
+        assert!(row.krust_pick(pick), "{parameter} {pick}");
+        assert!(!is_decided(ParameterReading {
+            parameter: row.name,
+            reading: pick,
+        }));
+        assert!(is_decided(ParameterReading {
+            parameter: row.name,
+            reading: "rest",
+        }));
+        let least = Parameter::named("rangemap-choice-which-key").expect("a registry row");
+        assert!(!least.krust_pick("least-first"));
+        assert!(!is_decided(ParameterReading {
+            parameter: least.name,
+            reading: "least-first",
+        }));
         for (parameter, default) in [
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),

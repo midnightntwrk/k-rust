@@ -561,7 +561,9 @@ impl Semantics {
             (None, Some(_)) => EvaluationError::Stopped(error.to_string()),
             (None, None) => EvaluationError::Backend(error.to_string()),
         })?;
-        let value = self.values.decode(&simplified).map_err(|error| {
+        // TODO(readings): the readings the simplification took outside every scope
+        // (`Simplified::readings`) have no place in a view's value yet; they are not shown.
+        let value = self.values.decode(&simplified.value).map_err(|error| {
             EvaluationError::Backend(format!(
                 "the simplified application is no term of the definition: {error}"
             ))

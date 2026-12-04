@@ -2263,11 +2263,11 @@ fn a_record_without_readings_does_not_read() {
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
     let picked = json!({"answer": "exhausted", "cause": "the depth bound", "readings": [],
-        "picks": [{"row": "rangemap-choice-which-key", "pick": "least-first"}]});
+        "picks": [{"row": "float-to-int-non-finite", "pick": "unspecified"}]});
     let document = RecordDocument::from_json(&picked.to_string()).unwrap();
     assert_eq!(
         document.picks,
-        [pick("rangemap-choice-which-key", "least-first")]
+        [pick("float-to-int-non-finite", "unspecified")]
     );
 }
 
@@ -3274,8 +3274,8 @@ fn a_remainder_at_a_nan_is_a_nan_no_sentence_names() {
 /// text's `M`, which `removeRng` computes with no reading in both modes).
 ///
 /// Not pinned: c1413's default run lists `keys_list` and `values` in krust's order (class
-/// `rangemap-order`), refused as a chosen value; c1415's default run takes krust's pick
-/// `least-first` (`t(0)`), where end.toml's `[default_end]` keeps the application under `rest`.
+/// `rangemap-order`), refused as a chosen value. c1415 is pinned with the other controls of
+/// rangemap-choice-which-key (`t716_rangemap_choice_controls_keep_the_unnamed_choice`).
 #[test]
 fn rangemap_controls_reach_their_ends() {
     let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
@@ -3453,30 +3453,93 @@ fn float_inexact_conversion_controls_stop_strict_and_record_the_default() {
     }
 }
 
-/// c1415's default run answers by krust's own pick `least-first` at rangemap-choice-which-key, a
-/// row whose choice gives `rest`: `choice` of `([10, 11) r|-> 2) ([0, 1) r|-> 1)`, which binds two
-/// keys, is its least key 0, so the one final is `t(0)` (end.toml's argument: "Under
-/// t716-least-first-taken it is t(0)"), where `[default_end]` keeps the application under
-/// `rest`. The answer is krust's, not the registry's, so the record names the pick by its row and
-/// name, and lists its reading.
+/// The configuration term of a final: the first conjunct of its top-level `\and`, the final
+/// itself where it is no conjunction, printed compactly.
+fn final_term(final_: &Pattern) -> String {
+    match final_ {
+        Pattern::And { arguments, .. } if !arguments.is_empty() => {
+            Printer::compact().print_pattern(&arguments[0])
+        }
+        other => Printer::compact().print_pattern(other),
+    }
+}
+
+/// The native controls of kk:t716-rangemap-choice-which-key at a range map binding two or more
+/// keys, in both modes. The row is decided `rest`: in each interpretation `choice(M)` is one key
+/// `M` binds, the same at every writing, and no sentence names which, so a default-mode run takes
+/// `rest` as any decided default, records it, takes no pick, and computes no key. Every final
+/// keeps the application `ch(M)`, which denotes the right key in every model:
+///
+/// - c1415 (`t(ch(M))`) and c2182 (`c(eqk([ch(M)], [10]))`) end at `[default_end]` exactly.
+/// - c2131 (`t(10) => u`, 10 a key `M` binds) ends at `[default_end]`'s two branches, `t(ch(M))`
+///   where `ch(M)` is not 10 and `u` where it is: the `u` branch the least key 0 lost.
+/// - c2130 (`t(5) => u`, 5 bound by no map) and c2133 (`p(X, X) => same` at two maps of
+///   disjoint keys) end at `[default_end]`'s term and also at a branch whose condition equates
+///   `ch(M)` with a key `M` does not bind, or the two choices: unsatisfiable in every model, so
+///   sound, and coarser than `[default_end]`, since krust's matcher does not read that `ch(M)` is
+///   one of `M`'s keys (pinned as it stands, so that reading it shows here).
+///
+/// A strict run stops at rangemap-choice-which-key, the strict end being open on the row.
+///
+/// Moved: c1415's, c2130's, c2131's and c2133's default runs answered `t(0)` or `p(0, 20)`, and
+/// c2182's `c(false)`, by krust's pick `least-first`, the least key, a value models of `rest`
+/// choosing another key falsify (c2131 then steps to `u`, c2182 gives `c(true)`) (cause: a8's
+/// ruling of 2026-12-04, T716REST).
 #[test]
-fn c1415_default_run_names_krusts_least_first_pick() {
-    let (row, name) = ("rangemap-choice-which-key", "least-first");
-    let record = control_record("c1415-range5-t716-choice-rest", ReadingModeArg::Default);
-    assert_eq!(record.picks, [pick(row, name)], "{record:?}");
-    let id = k_rust_backend::open_point::Parameter::named(row)
+fn t716_rangemap_choice_controls_keep_the_unnamed_choice() {
+    let rest = k_rust_backend::open_point::Parameter::named("rangemap-choice-which-key")
         .unwrap()
-        .reading_id(name);
-    assert!(record.readings.contains(&id), "{record:?}");
-    match &record.answer {
-        DirectAnswer::Finals(finals) => assert_eq!(
-            printed(finals),
-            [compact(
-                r#"Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))"#
-            )],
-            "{record:?}"
+        .reading_id("rest");
+    for (control, exact, extra) in [
+        ("c1415-range5-t716-choice-rest", true, None),
+        ("c2182-choiceeq2-t716-keq-bound-key", true, None),
+        ("c2131-choicekeys-t716-bound-key-open", false, None),
+        (
+            "c2130-choicekeys-t716-unbound-key-apart",
+            false,
+            Some("Lblu{}()"),
         ),
-        other => panic!("{other:?}"),
+        (
+            "c2133-choicekeys-t716-disjoint-maps-apart",
+            false,
+            Some("Lblsame{}()"),
+        ),
+    ] {
+        let expected = control_default_mode_finals(control);
+        let record = control_record(control, ReadingModeArg::Default);
+        assert!(record.picks.is_empty(), "{control}: {record:?}");
+        assert!(record.readings.contains(&rest), "{control}: {record:?}");
+        let DirectAnswer::Finals(finals) = &record.answer else {
+            panic!("{control} default: {record:?}");
+        };
+        if exact {
+            assert_eq!(printed(finals), expected, "{control}");
+        } else {
+            let mut terms: BTreeSet<String> = finals.iter().map(final_term).collect();
+            let wanted: BTreeSet<String> = expected
+                .iter()
+                .map(|final_| final_term(&parse_pattern(final_).unwrap()))
+                .collect();
+            if let Some(extra) = extra {
+                assert!(terms.remove(&compact(extra)), "{control}: {terms:?}");
+            }
+            assert_eq!(terms, wanted, "{control}");
+            assert_eq!(finals.len(), expected.len() + usize::from(extra.is_some()));
+        }
+        match control_record(control, ReadingModeArg::Strict).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("rangemap-choice-which-key"),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control} strict: {other:?}"),
+        }
+        assert!(
+            control_open_entries(control).contains(&"kk:t716-rangemap-choice-which-key".to_owned()),
+            "{control}"
+        );
     }
 }
 
@@ -4375,4 +4438,243 @@ fn a_tie_of_apart_values_answers_nomodel_of_its_entry() {
         DirectAnswer::Finals(finals) => assert_eq!(printed(&finals), ["Lblb{}()"]),
         other => panic!("{other:?}"),
     }
+}
+
+/// The texts of [`an_unclean_overload_family_never_answers_its_start_as_final`] and
+/// [`a_clean_overload_familys_decomposition_rests_on_its_injectivity`]: the meet-closed family
+/// {g, p}, `g(inj{Int,Exp}(X)) = p(X)`, with the rule `top(p(X)) => fin`, the symbols and
+/// axioms `extra_symbols` and the equations `equations`, each `(arguments, left, right)`,
+/// `arguments` the `\in` conjunct binding the left side's argument variable (`\top` for none).
+///
+/// The controls write the extra equations bare (`\equals(l, r)`) and headed by constructors,
+/// forms the load refuses (KK-KRUST-L3-AXIOM). Here each is written in kompile's shape,
+/// `\implies(\and(\top, \and(\in(X0, Y), \top)), \equals(l(X0), \and(r, \top)))`, which holds at
+/// exactly the valuations the bare one does, and the members `g`, `p` (and c4956's `d`) are
+/// declared `anywhere{}(), functional{}()` instead of `constructor{}(), functional{}()`: the
+/// family is still ruled (no `function{}()` production), each application still one element,
+/// and the arguments above do not read `constructor{}()` of a member.
+fn g_p_overload_text(extra_symbols: &str, equations: &[(&str, &str, &str)]) -> String {
+    let equations = equations
+        .iter()
+        .map(|(arguments, left, right)| {
+            format!(
+                "  axiom{{R}} \\implies{{R}}(\\and{{R}}(\\top{{R}}(), \\and{{R}}({arguments}, \\top{{R}}())), \\equals{{SortExp{{}}, R}}({left}, \\and{{SortExp{{}}}}({right}, \\top{{SortExp{{}}}}()))) [anywhere{{}}()]\n"
+            )
+        })
+        .collect::<String>();
+    format!(
+        r#"[]
+module M
+  sort SortInt{{}} []
+  sort SortKey{{}} []
+  sort SortExp{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}(), injective{{}}()]
+  symbol one{{}}() : SortInt{{}} [constructor{{}}(), functional{{}}()]
+  symbol key{{}}() : SortKey{{}} [constructor{{}}(), functional{{}}()]
+  symbol c{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+  symbol done{{}}() : SortExp{{}} [constructor{{}}(), functional{{}}()]
+{extra_symbols}  symbol g{{}}(SortExp{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}()]
+  symbol p{{}}(SortInt{{}}) : SortExp{{}} [anywhere{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortInt{{}}, SortExp{{}}}}(F:SortInt{{}}))) [subsort{{SortInt{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(V:SortExp{{}}, \equals{{SortExp{{}}, R}}(V:SortExp{{}}, inj{{SortKey{{}}, SortExp{{}}}}(F:SortKey{{}}))) [subsort{{SortKey{{}}, SortExp{{}}}}()]
+  axiom{{R}} \exists{{R}}(Val:SortInt{{}}, \equals{{SortInt{{}}, R}}(Val:SortInt{{}}, one{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortKey{{}}, \equals{{SortKey{{}}, R}}(Val:SortKey{{}}, key{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, c{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, done{{}}())) []
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, g{{}}(K0:SortExp{{}}))) [functional{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}}, \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, p{{}}(K0:SortInt{{}}))) [functional{{}}()]
+  axiom{{R}} \equals{{SortExp{{}}, R}}(g{{}}(inj{{SortInt{{}}, SortExp{{}}}}(X:SortInt{{}})), p{{}}(X:SortInt{{}})) [symbol-overload{{}}(g{{}}(), p{{}}())]
+{equations}  sort SortTop{{}} []
+  symbol top{{}}(SortExp{{}}) : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  symbol fin{{}}() : SortTop{{}} [constructor{{}}(), functional{{}}()]
+  axiom{{}} \not{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), fin{{}}())) [constructor{{}}()]
+  axiom{{}} \implies{{SortTop{{}}}}(\and{{SortTop{{}}}}(top{{}}(X0:SortExp{{}}), top{{}}(Y0:SortExp{{}})), top{{}}(\and{{SortExp{{}}}}(X0:SortExp{{}}, Y0:SortExp{{}}))) [constructor{{}}()]
+  axiom{{}} \rewrites{{SortTop{{}}}}(top{{}}(p{{}}(X:SortInt{{}})), fin{{}}()) []
+endmodule []
+"#
+    )
+}
+
+/// The native controls c4955, c4956 and c4958: a meet-closed overload family {g, p} that is not
+/// clean, a written sentence other than the family's overload axiom equating a member's terms
+/// with another term (c4955: `g(Y) = c()` at the general member; c4956: `d() = p(one())` beside
+/// `d() = c()`, the member on a right side only; c4958: `p(Y) = g(inj{Key,Exp}(key()))`, at an
+/// argument of g no overload covers). Each end.toml argues that in every model of the written
+/// text the rule `top(p(X)) => fin` applies to the start, so the start is no final in any
+/// reading: under kk:t407-overload-uncovered's `overload-equal` the text has no model, under
+/// `overload-equal-covered-only` the end is `fin`. kk:t407's statement of a member apart from
+/// another term is a reading only of a family no other sentence reaches; a separation of `p`
+/// from the start's subterm on that row alone answers the start as a final, a value no reading
+/// gives. The strict end is open on kk:t407-overload-uncovered; the default end is no model.
+/// krust answers each in both modes undecided at kk:t407's point, recording no `overload-equal`:
+/// the family is not clean (`SymbolAttributes::overload_family_clean`, k-rust-a8's criterion of
+/// 2026-12-04), so no reading separates or decomposes its members. The contrast is the same
+/// family with no other sentence equating a member's terms: clean, it separates `p(X)` from
+/// `c()` by `overload-equal`, recorded in a default run, a stop in a strict one. The texts are
+/// [`g_p_overload_text`]'s.
+#[test]
+fn an_unclean_overload_family_never_answers_its_start_as_final() {
+    let text = g_p_overload_text;
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    const D: &str = "  symbol d{}(): SortExp{} [anywhere{}(), functional{}()]\n  axiom{R} \\exists{R}(Val:SortExp{}, \\equals{SortExp{}, R}(Val:SortExp{}, d{}())) []\n";
+    const KEY_G: &str = "top{}(g{}(inj{SortKey{}, SortExp{}}(key{}())))";
+    let mut wrong = Vec::new();
+    for (case, definition, start) in [
+        (
+            "c4955",
+            text(
+                "",
+                &[(
+                    r"\in{SortExp{}, R}(X0:SortExp{}, Y:SortExp{})",
+                    "g{}(X0:SortExp{})",
+                    "c{}()",
+                )],
+            ),
+            "top{}(c{}())",
+        ),
+        (
+            "c4956",
+            text(
+                D,
+                &[
+                    (r"\top{R}()", "d{}()", "p{}(one{}())"),
+                    (r"\top{R}()", "d{}()", "c{}()"),
+                ],
+            ),
+            "top{}(c{}())",
+        ),
+        (
+            "c4958",
+            text(
+                "",
+                &[(
+                    r"\in{SortInt{}, R}(X0:SortInt{}, Y:SortInt{})",
+                    "p{}(X0:SortInt{})",
+                    "g{}(inj{SortKey{}, SortExp{}}(key{}()))",
+                )],
+            ),
+            KEY_G,
+        ),
+    ] {
+        let start_printed = compact(start);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            let record = direct_record(&definition, "M", start, BUDGET, mode).unwrap();
+            if let DirectAnswer::Finals(finals) = &record.answer
+                && printed(finals).contains(&start_printed)
+            {
+                wrong.push(format!(
+                    "{case} {mode:?}: the start answered as a final, reading {:?}",
+                    record.readings
+                ));
+            }
+            // No final in either mode: the family is not clean, so kk:t407's point is asked with
+            // no reading and the step stays undecided there, `overload-equal` never recorded.
+            let undecided_at_t407 = matches!(
+                &record.answer,
+                DirectAnswer::Unsupported { ticket, cause }
+                    if *ticket == tickets::STRICT_STOP
+                        && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+            );
+            if !undecided_at_t407 || record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL) {
+                wrong.push(format!(
+                    "{case} {mode:?}: {:?}, reading {:?}",
+                    record.answer, record.readings
+                ));
+            }
+        }
+    }
+    // The cause: the same family with no sentence but its overload axiom equating a member's
+    // terms is clean, and kk:t407 separates `p(X)` from `c()` by `overload-equal`'s distinctness
+    // at the arguments no production covers. A default run takes the reading and answers the
+    // start as the final; a strict run stops at the point.
+    let clean = text("", &[]);
+    let start = "top{}(c{}())";
+    let record = direct_record(&clean, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    match &record.answer {
+        DirectAnswer::Finals(finals)
+            if printed(finals) == [compact(start)]
+                && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL) => {}
+        other => wrong.push(format!(
+            "clean Default: {other:?}, reading {:?}",
+            record.readings
+        )),
+    }
+    let record = direct_record(&clean, "M", start, BUDGET, ReadingModeArg::Strict).unwrap();
+    match &record.answer {
+        DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP
+                && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+                && record.readings.is_empty() => {}
+        other => wrong.push(format!(
+            "clean Strict: {other:?}, reading {:?}",
+            record.readings
+        )),
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A clean family's decomposition rests on the production's injectivity, which no overload
+/// equation states (k-rust-a8's ruling of 2026-12-04, OVLCLEAN-3). In [`g_p_overload_text`] with
+/// no other equation the family {g, p} is clean. At the start `top(g(inj{Key,Exp}(key())))` the
+/// rule `top(p(X)) => fin` lifts `p(X)` to `g(inj{Int,Exp}(X))` through the written overload
+/// axiom, and the lifted pair is refuted only by decomposing `g`: `inj{Int,Exp}(X)` and
+/// `inj{Key,Exp}(key())` are then apart by kk:t401-inj-ctor-distinct (2), settled. The overload
+/// axiom is an equation and states no injectivity of `g`: in a model where `g` sends
+/// `inj{Key,Exp}(key())` and `inj{Int,Exp}(one())` to one element, `g(inj{Key,Exp}(key()))` is
+/// `p(one())` and the rule applies. So the start is a final only by a ground of `g`'s
+/// injectivity:
+/// - with none written, kk:t407-overload-uncovered's `overload-equal` (its injectivity at
+///   arguments no production covers): a default run records it and answers the start as the
+///   final, a strict run stops at overload-uncovered-arguments (before, a strict run answered
+///   the start as a final reading nothing, a value `overload-equal-covered-only` does not give);
+/// - with `g`'s injectivity written (form F3, as kompile writes it per production), the
+///   sentence decides in every model: both modes answer the start as the final, the step
+///   recording nothing (no kk:t407; a strict run lists no reading at all).
+#[test]
+fn a_clean_overload_familys_decomposition_rests_on_its_injectivity() {
+    const T407_OVERLOAD_EQUAL: &str = "kk:t407-overload-uncovered#overload-equal";
+    const G_ONE_WAY: &str = "  axiom{} \\implies{SortExp{}}(\\and{SortExp{}}(g{}(X0:SortExp{}), g{}(Y0:SortExp{})), g{}(\\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]\n";
+    let start = "top{}(g{}(inj{SortKey{}, SortExp{}}(key{}())))";
+    let final_start = |record: &DirectRecord| matches!(&record.answer, DirectAnswer::Finals(finals) if printed(finals) == [compact(start)]);
+    let mut wrong = Vec::new();
+    let unwritten = g_p_overload_text("", &[]);
+    let record = direct_record(&unwritten, "M", start, BUDGET, ReadingModeArg::Default).unwrap();
+    if !(final_start(&record) && record.readings.iter().any(|r| r == T407_OVERLOAD_EQUAL)) {
+        wrong.push(format!(
+            "unwritten Default: {:?}, reading {:?}",
+            record.answer, record.readings
+        ));
+    }
+    let record = direct_record(&unwritten, "M", start, BUDGET, ReadingModeArg::Strict).unwrap();
+    let stops = matches!(
+        &record.answer,
+        DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP
+                && cause.contains("strict stop at the parameter overload-uncovered-arguments)")
+    );
+    if !(stops && record.readings.is_empty()) {
+        wrong.push(format!(
+            "unwritten Strict: {:?}, reading {:?}",
+            record.answer, record.readings
+        ));
+    }
+    let written = g_p_overload_text(G_ONE_WAY, &[]);
+    // A default run lists the load's `kk:t197-overload-ctor#overload-equal` at every definition
+    // with a constructor-like greater production (`definition::load_readings`, interim), here
+    // as in the unwritten text; the step itself records nothing, so kk:t407 is not listed, and a
+    // strict run lists nothing.
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = direct_record(&written, "M", start, BUDGET, mode).unwrap();
+        let step_records_nothing = match mode {
+            ReadingModeArg::Strict => record.readings.is_empty(),
+            _ => record.readings == ["kk:t197-overload-ctor#overload-equal"],
+        };
+        if !(final_start(&record) && step_records_nothing) {
+            wrong.push(format!(
+                "written F3 {mode:?}: {:?}, reading {:?}",
+                record.answer, record.readings
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

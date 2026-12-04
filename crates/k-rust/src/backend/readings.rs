@@ -21,7 +21,7 @@
 //! ```json
 //! [
 //! {"parameter":"mint-literal-out-of-range","reading":"residue","entry":"kk:t427-mint-literal-width"},
-//! {"parameter":"rangemap-choice-which-key","reading":"least-first","entry":"kk:t716-rangemap-choice-which-key","pick":true}
+//! {"parameter":"float-to-int-non-finite","reading":"unspecified","entry":"kk:t143-float-special-operands","pick":true}
 //! ]
 //! ```
 //!

@@ -2604,6 +2604,21 @@ pub struct PickOutput {
     pub pick: String,
 }
 
+/// The answer of a plain simplification (`Backend::simplify_json`): the simplified pattern
+/// `state`, and the readings of open parameters its work took outside every reading scope
+/// (`crate::backend::simplification::Simplified`), the conditions `state` rests on, with the
+/// picks among them ([`picks_output`]); each list is omitted when empty, as a path's are.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+#[serde(bound(deserialize = "K: Deserialize<'de>"))]
+pub struct SimplifyOutput<K = Value> {
+    pub state: K,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub readings: Vec<ReadingOutput>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
+}
+
 /// The distinct picks among `readings`, sorted ([`PickOutput`]), each read as a reading a
 /// default-mode run took ([`k_rust_backend::open_point::is_recorded_krust_pick`]). Every surface
 /// of this crate runs in default or strict mode alone ([`ReadingModeArg`], the command line),
