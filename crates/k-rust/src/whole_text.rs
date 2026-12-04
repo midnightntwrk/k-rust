@@ -4477,25 +4477,109 @@ fn no_junk_bound_sentences(
     found
 }
 
-/// The free generators of the theory of `modules` (NJONE-4 (C)): the symbols declared
-/// `constructor{}()` and not `function{}()` that are in no tie class, the complement of the tie
-/// items KRS's LAWGUARD reads (kore.k section 3, `tiedBy`), one notion for both. A symbol is tied
-/// where:
-/// - it heads a side of an equation of the theory not marked `simplification{}()` (a claim, not
-///   a sentence of the theory, as `tiedBy` reads it), whatever the other side, in the forms
-///   [`equation_sides`] reads: an equation may give its terms another term's element;
-/// - its declaration carries a convention law's attribute (`assoc`, `comm`, `idem`, `unit`) or
-///   `overload`/`symbol-overload`, or such an attribute of any sentence names it (a unit law's
-///   unit, an overload's members): the law equates its terms with others.
-///
-/// A function generator, `function{}()` listed in a no-junk sentence, is never free: its terms
-/// are values of its equations, not elements it builds. A sort injection declares no
-/// `constructor{}()` and is not free.
+/// The free generators of the theory of `modules` (NJONE-4 (C), narrowed by k-rust-a8 for
+/// NJONE-5 (2)): the generators ([`generators`]) that are not `function{}()` and not tied
+/// ([`tied_generators`]). A function generator, `function{}()` listed in a no-junk sentence, is
+/// never free: its terms are values of its equations, not elements it builds.
 fn free_generators<'m>(
     errata_declarations: &errata::Declarations<'_>,
     modules: &[&'m Module],
     declarations: &BTreeMap<&'m str, Declared<'m>>,
 ) -> BTreeSet<&'m str> {
+    let tied = tied_generators(errata_declarations, modules);
+    generators(errata_declarations, modules)
+        .into_iter()
+        .filter(|name| {
+            !tied.contains(name)
+                && declarations
+                    .get(name)
+                    .is_some_and(|declared| !has_attribute(declared.attributes, "function"))
+        })
+        .collect()
+}
+
+/// The generators of the theory of `modules`: the symbols declared `constructor{}()`, the sort
+/// injections (`sortInjection{}()`, generators by kk:t401-inj-ctor-distinct), and the symbols a
+/// written no-junk sentence lists (no erratum's ruling leaving it out), function generators
+/// among them.
+pub(crate) fn generators<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeSet<&'m str> {
+    let declared = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if has_attribute(attributes, "constructor")
+                || has_attribute(attributes, "sortInjection") =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        });
+    let listed = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if has_attribute(attributes, "constructor")
+                && errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                no_junk_heads(pattern)
+            }
+            _ => None,
+        })
+        .flat_map(|(_, heads)| heads.into_iter().map(|head| head.name.as_str()));
+    declared.chain(listed).collect()
+}
+
+/// The tied generators of the theory of `modules` (k-rust-a8's rule, NJONE-5 (2), 2026-12-05;
+/// shared by the no-junk bound's free generators and the overload lanes' tie classes): the
+/// generators ([`generators`]) that some sentence may make one element with another term. A
+/// generator is tied iff:
+/// - a sentence of the theory not marked `simplification{}()` (a claim, no sentence of the
+///   theory: kk:t217-simp-ens), in the forms [`equation_sides`] reads at the sentence's own
+///   equation position (`\equals` at the top, kompile's `\implies(P, \equals(..))`, an ensures
+///   beside it, a `\forall` prefix), equates a term it heads, on EITHER side, with a term whose
+///   head is another generator, a variable, a connective or a domain value: `\equals(K, c(K,
+///   e()))` ties c. Only an other side headed by a function (a symbol declared `function{}()`
+///   that is no generator) leaves it free: `append(kseq(..), T) = kseq(..)` gives append's
+///   value and makes no two generator terms one;
+/// - a convention law names it: its declaration carries `assoc`, `comm`, `idem`, `unit`,
+///   `overload` or `symbol-overload`, or such an attribute of any sentence names it (a unit
+///   law's unit, an overload's members): the law equates its terms with others.
+pub(crate) fn tied_generators<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> BTreeSet<&'m str> {
+    let generators = generators(errata_declarations, modules);
+    let functions: BTreeSet<&str> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } if has_attribute(attributes, "function")
+                && !generators.contains(symbol.name.as_str()) =>
+            {
+                Some(symbol.name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    // The generator `side` heads, unless `other` is a function's term.
+    let tying = |side: &'m Pattern, other: &Pattern| {
+        let head = side_head(side).filter(|head| generators.contains(head))?;
+        match side_head(other) {
+            Some(other) if functions.contains(other) => None,
+            _ => Some(head),
+        }
+    };
     const LAWS: [&str; 6] = [
         "assoc",
         "comm",
@@ -4517,7 +4601,8 @@ fn free_generators<'m>(
                         && errata::matching_in(errata_declarations, sentence).is_none()
                         && let Some((left, right)) = equation_sides(pattern)
                     {
-                        tied.extend([left, right].into_iter().filter_map(side_head));
+                        tied.extend(tying(left, right));
+                        tied.extend(tying(right, left));
                     }
                     attributes
                 }
@@ -4542,15 +4627,8 @@ fn free_generators<'m>(
             }
         }
     }
-    declarations
-        .iter()
-        .filter(|(name, declared)| {
-            has_attribute(declared.attributes, "constructor")
-                && !has_attribute(declared.attributes, "function")
-                && !tied.contains(*name)
-        })
-        .map(|(&name, _)| name)
-        .collect()
+    tied.retain(|name| generators.contains(name));
+    tied
 }
 
 /// The two sides of an equation axiom, in the forms KRS's `tiedBy` reads: an `\equals` at the
