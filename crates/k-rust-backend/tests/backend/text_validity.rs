@@ -119,7 +119,9 @@ endmodule []"
             None,
             "{sentence}"
         );
-        let error = load(&text, "M").err().expect(sentence);
+        let Err(error) = load(&text, "M") else {
+            panic!("{sentence} loads");
+        };
         let DefinitionError::Axiom(axiom) = &error else {
             panic!("{sentence}: {error:?}");
         };
@@ -135,7 +137,9 @@ endmodule []"
     let malformed = text(
         r#"axiom{R} \implies{R}(\top{R}(), \equals{SortS{}, R}(f{}(X:SortS{}), \and{SortS{}}(X:SortS{}, \top{SortS{}}()))) [simplification{}("x")]"#,
     );
-    let error = load(&malformed, "M").err().expect("a malformed priority");
+    let Err(error) = load(&malformed, "M") else {
+        panic!("a malformed priority loads");
+    };
     let DefinitionError::Axiom(axiom) = &error else {
         panic!("{error:?}");
     };
