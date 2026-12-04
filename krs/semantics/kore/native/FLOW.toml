@@ -3576,6 +3576,14 @@ cites = "kk:t815-dv-outside-domain"
 ticket = "KK-WHOLETEXT-NOJUNK-READS"
 reason = "KK-WHOLETEXT-NOJUNK-READS (T396NJ, measured 2026-12-05 on the kcompile of 44b55ab8e5, krust 75ce2b3a34, answer.ts --expect): a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. At a plain S a \\dv is no generator (t396 (14)), so the read sentences' classifier gives it class 0 (rule t396nj-dv-plain-not-kept), e2 is not shown kept by the cut to the generators' image, and n is not set aside: the ticket, no longer PROBEC3's WRONG VALUE {b}. Under t815's default no-sentence n puts the \\dv in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end nomodel{t396, t836} stands, reached once a model check decides it: a precision waiver"
 
+[[waiver]]
+check = "expectation"
+program = "native/controls/c5405-t396nj2-nojunk-dv-arg-onto-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t815-dv-outside-domain"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (T396NJ2, measured 2026-12-05 on the kcompile of 2be15d99b4, krust 75ce2b3a34, answer.ts --expect): a plain S with a and b valued and written apart, the written no-junk sentence \\or{S}(a, b, \\bottom{S}()), d(S) : S a valued function with d(a) = b, d(b) = b and d(\\dv{S}(\"x\")) = a, start go. Under t815's default no-sentence the \\dv's set lies in S, d maps S into b's set, and e makes d's application at the \\dv a's set: no model, nomodel{t836}. The control was written to drive wtIn's \\dv rule through d's argument (KK-NOJUNK-BARE-DV-KEPT); the run stops first at the function-meet guard (d's equations at a and at the \\dv may meet), a ticket, no value: a precision waiver"
+
 # WTONTO2 (2026-12-05): the shapes wtOnto's re-choice let through beside t396's default facts, each
 # measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836}; rule
 # [wtonto2-ctor-oneway-refused] now refuses the count's pass there (precision, no wrong value).
