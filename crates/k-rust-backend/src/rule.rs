@@ -1230,6 +1230,23 @@ pub enum RuleKind {
 pub enum InternalizedRule {
     Term(RuleKind, RewriteRule),
     Predicate(PredicateRewriteRule),
+    /// A ceil axiom the load keeps no rule of ([`UnlicensedCeilAxiom`]).
+    UnlicensedCeil(UnlicensedCeilAxiom),
+}
+
+/// A ceil axiom whose left-hand side holds an injection `inj{A, B}` at a pair the text writes no
+/// subsort for: the load keeps no rule of it, so no reader of the ceil theory sees it, and keeps
+/// this record of it for the whole-text answer, which names it unread
+/// ([`crate::definedness::CeilEquationUnread::UnlicensedInjection`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct UnlicensedCeilAxiom {
+    /// The axiom's attributes, which name it.
+    pub attributes: RuleAttributes,
+    /// The written head of its left-hand side, where that side is an application.
+    pub head: Option<Name>,
+    /// The first injection's two sorts the load found unlicensed, `A` and `B` of `inj{A, B}`.
+    pub source: Box<kore::Sort>,
+    pub target: Box<kore::Sort>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -3165,13 +3182,35 @@ pub fn internalize_axiom(
             attributes,
             ..
         } => {
-            let Some(lhs) = live_matched(definition.internalize_term_with_validation(
+            // A ceil axiom is a sentence of every model, not only a pattern to match: an injection
+            // at a pair the text writes no subsort for is a relation it states nothing of
+            // (kk:t413-inj-no-subsort-pair [ruling] (2)), whose application may denote any
+            // element of its target sort, and the axiom constrains its head there. The load
+            // keeps no rule of it, so no reader takes it for a row it reads, and records it for
+            // the whole-text answer, which names it unread.
+            let lhs = match definition.internalize_term_with_validation(
                 lhs,
                 sort_parameters,
                 injection_role,
-            ))?
-            else {
-                return Ok(vec![]);
+            ) {
+                Ok(lhs) => lhs,
+                Err(DefinitionError::NotSubsort { source, target }) => {
+                    let head = match lhs {
+                        kore::Pattern::Application { symbol, .. } => {
+                            Some(Name::from(symbol.name.as_str()))
+                        }
+                        _ => None,
+                    };
+                    return Ok(vec![InternalizedRule::UnlicensedCeil(
+                        UnlicensedCeilAxiom {
+                            attributes: attributes.clone(),
+                            head,
+                            source,
+                            target,
+                        },
+                    )]);
+                }
+                Err(error) => return Err(error),
             };
             let requires =
                 internalize_requires(definition, requires, sort_parameters, injection_role)?;
@@ -3229,6 +3268,7 @@ pub fn internalize_axiom(
                 rule.open_literals = Arc::clone(&open_literals);
                 rule.requires_reads = equation_requires_reads(axiom);
             }
+            InternalizedRule::UnlicensedCeil(_) => {}
         }
         if let InternalizedRule::Term(
             RuleKind::Function | RuleKind::Simplification | RuleKind::Ceil,
@@ -7594,11 +7634,11 @@ mod tests {
         );
         let first = match &rules[0] {
             InternalizedRule::Term(_, rule) => rule,
-            InternalizedRule::Predicate(_) => unreachable!(),
+            InternalizedRule::Predicate(_) | InternalizedRule::UnlicensedCeil(_) => unreachable!(),
         };
         let second = match &rules[1] {
             InternalizedRule::Term(_, rule) => rule,
-            InternalizedRule::Predicate(_) => unreachable!(),
+            InternalizedRule::Predicate(_) | InternalizedRule::UnlicensedCeil(_) => unreachable!(),
         };
         assert_eq!(first.rhs, second.rhs);
         assert_eq!(first.requires, second.requires);

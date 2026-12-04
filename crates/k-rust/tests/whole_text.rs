@@ -23,7 +23,7 @@ use k_rust::kore::printer::Printer;
 use k_rust::kore::query::{attribute_string, cell_collection_sort, library_collection_sort};
 use k_rust::whole_text::{
     ExistenceDecision, UndecidedForm, UndecidedSentence, existence_census, existence_decision,
-    read_sentences, reading_id, undecided_existence_causes, undecided_sentences,
+    read_sentences, reading_id, undecided_existence_causes, undecided_sentences, unread_ceil_axiom,
 };
 
 const BUDGET: Budget = Budget {
@@ -2908,6 +2908,7 @@ fn a_conditional_ceil_axiom_answers_its_ticket() {
         CeilEquationUnread::Conditional,
         CeilEquationUnread::UnboundResultVariables,
         CeilEquationUnread::RightSideNotPredicate,
+        CeilEquationUnread::UnlicensedInjection,
     ] {
         let form = UndecidedForm::CeilAxiomUnread(reason);
         assert!(form.refuses(), "{reason:?}");
@@ -2974,11 +2975,120 @@ fn the_unread_reason_is_the_clause_the_loaded_rule_fails() {
     );
     rule.requires = Condition::default();
     assert_eq!(ceil_equation_unread(&rule), None);
+    assert_eq!(unread_ceil_axiom(&rule), None);
     rule.rhs = RuleRhs::Term(rule.lhs.clone());
     assert_eq!(
         ceil_equation_unread(&rule),
         Some(CeilEquationUnread::RightSideNotPredicate)
     );
+    // The sentence the whole text would name it by, pinned on the rule as no text reaches it.
+    assert_eq!(
+        unread_ceil_axiom(&rule),
+        Some(UndecidedSentence {
+            form: UndecidedForm::CeilAxiomUnread(CeilEquationUnread::RightSideNotPredicate),
+            sentence: "the ceil axiom ceil-g at Lblg, whose right side is no predicate, which no check reads"
+                .to_owned(),
+        })
+    );
+}
+
+/// The `ceil-axiom-unread` form of a ceil axiom whose left side holds an injection at a pair the
+/// text writes no subsort for.
+const CEIL_UNREAD_UNLICENSED: UndecidedForm =
+    UndecidedForm::CeilAxiomUnread(CeilEquationUnread::UnlicensedInjection);
+
+/// The part of [`ceil_injection_inputs`]' text before the subsort sentence it may hold.
+const CEIL_INJECTION_HEAD: &str = r#"[]
+module CEILINJ
+  sort SortS{} []
+  sort SortT{} []
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblh{}(SortT{}) : SortInt{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblb{}())) []
+"#;
+
+/// The subsort sentence `SortS < SortT` that [`ceil_injection_inputs`] adds where `licensed`.
+const CEIL_INJECTION_SUBSORT: &str = r"  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+";
+
+/// The ceil axiom `ceil-h` with no `simplification`, unconditional, binding its one variable and
+/// with the right side `\top`, at `h(inj{S, T}(X))`; then the start's one rewrite axiom.
+const CEIL_INJECTION_AXIOM: &str = r#"  axiom{R} \implies{R} (\top{R}(), \equals{R, R} (\ceil{SortInt{}, R} (Lblh{}(inj{SortS{}, SortT{}} (VarX:SortS{}))), \and{R} (\top{R}(), \top{R}()))) [UNIQUE'Unds'ID{}("ceil-h")]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblb{}()) []
+endmodule []
+"#;
+
+/// A text whose one ceil axiom, `\ceil(h(inj{S, T}(X))) = \top` with no `simplification` and no
+/// `requires`, holds the injection `inj{S, T}`: `licensed` adds the subsort sentence `S < T`, the
+/// one difference of the contrast.
+fn ceil_injection_inputs(licensed: bool) -> (String, String, String) {
+    let subsort = if licensed { CEIL_INJECTION_SUBSORT } else { "" };
+    (
+        format!("{CEIL_INJECTION_HEAD}{subsort}{CEIL_INJECTION_AXIOM}"),
+        "Lblgo{}()\n".to_owned(),
+        "CEILINJ".to_owned(),
+    )
+}
+
+/// The ceil rules of `inputs`' loaded theory with the unique id `ceil-h`, and its records of ceil
+/// axioms the load keeps no rule of with that id.
+fn ceil_h_loaded(inputs: &(String, String, String)) -> (usize, usize) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let rules = loaded
+        .ceil_theory()
+        .values()
+        .flat_map(std::collections::BTreeMap::values)
+        .flatten()
+        .filter(|rule| rule.attributes.unique_id == "ceil-h")
+        .count();
+    let records = loaded
+        .unlicensed_ceil_axioms()
+        .iter()
+        .filter(|axiom| axiom.attributes.unique_id == "ceil-h")
+        .count();
+    (rules, records)
+}
+
+/// A ceil axiom whose left side holds an injection at a pair the text writes no subsort for,
+/// `\ceil(h(inj{S, T}(X))) = \top` with no subsort `S < T`, is a sentence of every model: the text
+/// states nothing of that injection (kk:t413-inj-no-subsort-pair [ruling] (2)), a relation from
+/// `S` to sets of `T`, so `inj{S, T}(X)` may denote any element of `T` and the axiom constrains
+/// `h` there. The load keeps no rule of it, so no reader of the ceil theory sees it, and records
+/// it; the whole text answers the unread axiom's ticket, naming the axiom and the injection
+/// (k-rust-a8's brief CONDAXTICKET-3 (2)). The contrast differs only in the subsort sentence: the
+/// load keeps the rule, the walk reads it (unconditional, every variable bound, `\top`), no form
+/// refuses and the default run gives finals.
+#[test]
+fn a_ceil_axiom_at_an_unlicensed_injection_answers_its_ticket() {
+    let inputs = ceil_injection_inputs(false);
+    assert_eq!(ceil_h_loaded(&inputs), (0, 1));
+    refuses_inputs(
+        "ceil axiom at an unlicensed injection",
+        &inputs,
+        CEIL_UNREAD_UNLICENSED,
+        tickets::UNREAD_CEIL_AXIOM,
+    );
+    assert_eq!(
+        found_of_form(&inputs, CEIL_UNREAD_UNLICENSED),
+        [
+            "the ceil axiom ceil-h at Lblh, whose left side holds inj{SortS{}, SortT{}}, an injection at a pair the text writes no subsort for, which no check reads"
+        ],
+    );
+    let licensed = ceil_injection_inputs(true);
+    assert_eq!(ceil_h_loaded(&licensed), (1, 0));
+    let refused: Vec<UndecidedSentence> = found(&licensed.0, &licensed.2)
+        .into_iter()
+        .filter(|found| found.form.refuses())
+        .collect();
+    assert!(refused.is_empty(), "{refused:?}");
+    let answer = record(&licensed, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
 /// A conditional ceil axiom at a hooked symbol, `\ceil(ne(X, 0)) = \top requires ne(X, 0)`, falls
