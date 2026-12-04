@@ -1572,8 +1572,12 @@ impl BackendDefinition {
     /// of each is of a sort with a hook, whose elements are the hook's values, so no reading of
     /// the text's own sorts enters. Where the readers show it, at every instance some guard holds,
     /// and its equation, whose left side matches every instance, applies there.
+    ///
+    /// Where that does not show it, the guards' Boolean structure is read
+    /// ([`Self::guard_cases_cover`]): the instances are split on the leaves of the guards'
+    /// `andBool`, `orBool` and `notBool` until some guard holds in every case.
     fn guards_cover(&self, facts: &[Predicate], guards: &[Vec<Predicate>]) -> bool {
-        if guards.len() < 2
+        if guards.is_empty()
             || !guards.iter().flatten().all(|guard| {
                 guard
                     .free_variables()
@@ -1583,26 +1587,169 @@ impl BackendDefinition {
         {
             return false;
         }
-        let Some(negations) = guards
+        let kept_one = guards.len() >= 2
+            && guards
+                .iter()
+                .map(|guard| self.negated_requires(guard))
+                .collect::<Option<Vec<_>>>()
+                .is_some_and(|negations| {
+                    (0..guards.len()).any(|kept| {
+                        let mut known = facts.to_vec();
+                        known.extend(
+                            negations
+                                .iter()
+                                .enumerate()
+                                .filter(|(index, _)| *index != kept)
+                                .map(|(_, negation)| negation.clone()),
+                        );
+                        guards[kept].iter().all(|guard| {
+                            crate::confluence::conditions::implied_by_integers(self, &known, guard)
+                        })
+                    })
+                });
+        if kept_one {
+            return true;
+        }
+        let shapes = guards
             .iter()
-            .map(|guard| self.negated_requires(guard))
-            .collect::<Option<Vec<_>>>()
-        else {
+            .map(|guard| GuardShape::of(self, guard))
+            .collect::<Vec<_>>();
+        let mut known = facts.to_vec();
+        let mut budget = GUARD_CASE_NODES;
+        self.guard_cases_cover(&mut known, &shapes, &mut budget)
+    }
+
+    /// Whether some guard (each read as its Boolean structure, [`GuardShape`]) holds at every
+    /// instance where `known` holds, by a split on the guards' leaves. In a case:
+    /// - where the integer readers refute `known`, no instance is in it;
+    /// - each leaf's value is read where it is shown: from a literal `known` states of its atom
+    ///   ([`crate::confluence::conditions::literal_value_of`]: `=/=Int` false gives `==Int`
+    ///   true, `S =/=String ""` is `S ==String ""` false), from its atom alone where the leaf is
+    ///   defined (`ceil_free`; [`crate::confluence::conditions::ground_value_of`]: a ground
+    ///   comparison of two literals), or from the integer readers, which show `\equals(leaf, b)`
+    ///   implied ([`crate::confluence::conditions::implied_by_integers`]). Each of these states
+    ///   the leaf defined with that value;
+    /// - a guard every leaf of which has a value holds where its connectives give `true`:
+    ///   `BOOL.and`, `BOOL.or` and `BOOL.not` are conjunction, disjunction and negation on two
+    ///   Bool values (kk:t405-hook-attribute (A), the meaning being K's by its (2); K's text,
+    ///   crates/k-rust/builtin/domains.md:1104-1124), and `andThenBool`, `orElseBool` reach the
+    ///   same value where both operands have one. Then the case is covered;
+    /// - otherwise the case is split on a leaf of a guard that may still hold, into the leaf
+    ///   `true` and the leaf `false`. That is a split of every instance of the case only where
+    ///   the leaf has exactly one value, `true` or `false`, there: it denotes at most one element
+    ///   asking nothing ([`crate::confluence::conditions::one_element_without_reading`]) and is
+    ///   defined, `ceil_free` or every obligation of its definedness walk ([`ceil_term`]) implied
+    ///   by `known` (as the existence check discharges one: the integer readers, or a host hook's
+    ///   domain row). Where no leaf can be split so, or every guard is shown false, the case is
+    ///   not covered.
+    ///
+    /// Every leaf here is over hooked sorts ([`Self::guards_cover`]'s admission), whose elements
+    /// are the hook's values, so no reading of the text's own sorts enters, and none is asked.
+    /// The split visits at most [`GUARD_CASE_NODES`] cases in all (`budget`); past that it gives
+    /// up, and the guards are not shown to cover.
+    fn guard_cases_cover(
+        &self,
+        known: &mut Vec<Predicate>,
+        shapes: &[GuardShape],
+        budget: &mut usize,
+    ) -> bool {
+        if crate::confluence::conditions::refuted_by_integers(self, known) {
+            return true;
+        }
+        let Some(rest) = budget.checked_sub(1) else {
             return false;
         };
-        (0..guards.len()).any(|kept| {
-            let mut known = facts.to_vec();
-            known.extend(
-                negations
+        *budget = rest;
+        let required = |leaf: &Term, value: bool| -> Option<Predicate> {
+            let literal = self
+                .domain_value(leaf.sort(), if value { "true" } else { "false" })
+                .ok()?;
+            Some(Predicate::Equals(leaf.clone(), literal))
+        };
+        let mut leaves = Vec::new();
+        for shape in shapes {
+            shape.leaves(&mut leaves);
+        }
+        let values = leaves
+            .iter()
+            .map(|leaf| {
+                let value = known
                     .iter()
-                    .enumerate()
-                    .filter(|(index, _)| *index != kept)
-                    .map(|(_, negation)| negation.clone()),
-            );
-            guards[kept].iter().all(|guard| {
-                crate::confluence::conditions::implied_by_integers(self, &known, guard)
+                    .find_map(|assumed| {
+                        crate::confluence::conditions::literal_value_of(self, assumed, leaf)
+                    })
+                    .or_else(|| {
+                        leaf.attributes()
+                            .ceil_free()
+                            .then(|| crate::confluence::conditions::ground_value_of(self, leaf))
+                            .flatten()
+                    })
+                    .or_else(|| {
+                        [true, false].into_iter().find(|value| {
+                            required(leaf, *value).is_some_and(|literal| {
+                                crate::confluence::conditions::implied_by_integers(
+                                    self, known, &literal,
+                                )
+                            })
+                        })
+                    });
+                ((*leaf).clone(), value)
             })
+            .collect::<Vec<_>>();
+        let value_of = |leaf: &Term| {
+            values
+                .iter()
+                .find(|(known_leaf, _)| known_leaf == leaf)
+                .and_then(|(_, value)| *value)
+        };
+        if shapes
+            .iter()
+            .any(|shape| shape.value(&value_of) == Some(true))
+        {
+            return true;
+        }
+        let split = shapes
+            .iter()
+            .filter(|shape| shape.may_be(true, &value_of))
+            .flat_map(|shape| {
+                let mut leaves = Vec::new();
+                shape.leaves(&mut leaves);
+                leaves
+            })
+            .find(|leaf| value_of(leaf).is_none() && self.splittable_leaf(known, leaf))
+            .cloned();
+        let Some(leaf) = split else {
+            return false;
+        };
+        [true, false].into_iter().all(|value| {
+            let Some(literal) = required(&leaf, value) else {
+                return false;
+            };
+            known.push(literal);
+            let covered = self.guard_cases_cover(known, shapes, budget);
+            known.pop();
+            covered
         })
+    }
+
+    /// Whether the Boolean `leaf` has exactly one value, `true` or `false`, at every instance
+    /// where `known` holds, so that a split on it covers them ([`Self::guard_cases_cover`]): it
+    /// denotes at most one element asking nothing, and it is `ceil_free` or every obligation of
+    /// its definedness walk ([`ceil_term`]) is implied by `known`, by the integer readers or a
+    /// host hook's domain row (as the existence check discharges an obligation). A Bool sort has
+    /// the two values `true` and `false` and no other (kk:t405-hook-attribute (12), D at Bool).
+    fn splittable_leaf(&self, known: &[Predicate], leaf: &Term) -> bool {
+        crate::confluence::conditions::one_element_without_reading(leaf)
+            && (leaf.attributes().ceil_free()
+                || ceil_term(self, leaf).is_ok_and(|obligations| {
+                    obligations.iter().all(|obligation| {
+                        *obligation == Predicate::True
+                            || crate::confluence::conditions::implied_by_integers(
+                                self, known, obligation,
+                            )
+                            || implied_by_hook_domain(self, known, obligation)
+                    })
+                }))
     }
 
     /// Whether the constructor narrowings `narrowed` (each a case's one binding of a variable of
@@ -1961,6 +2108,118 @@ struct EquationCase {
     requires: Vec<Predicate>,
     passed_over: Option<Vec<Arc<RewriteRule>>>,
     id: String,
+}
+
+/// How many cases [`BackendDefinition::guard_cases_cover`] visits at most for one cover: each
+/// split doubles the cases below it, so the bound keeps a cover over many guards from growing
+/// without end (ten guards of four conjuncts each, kore.k's `msDom`, need tens). Past it the
+/// guards are not shown to cover, which only leaves a split not taken.
+const GUARD_CASE_NODES: usize = 256;
+
+/// A guard's Boolean structure ([`BackendDefinition::guard_cases_cover`]): its conjuncts, the
+/// connectives `andBool`/`andThenBool` (`All`), `orBool`/`orElseBool` (`Any`) and `notBool`
+/// (`Not`) of each Boolean term it requires, and their *leaves*, the Boolean terms under them
+/// headed by none of those. A conjunct that requires no Boolean term (an ML `\not`, `\or`, ...)
+/// is `Unread`: the guard is never shown to hold through it.
+enum GuardShape {
+    All(Vec<GuardShape>),
+    Any(Vec<GuardShape>),
+    Not(Box<GuardShape>),
+    Leaf(Term),
+    Unread,
+}
+
+impl GuardShape {
+    /// The shape of a guard, the conjunction of the instantiated `requires` `guard`: a conjunct
+    /// `\equals(c, b)` (or `c` alone, `b` true) not under `\not` holds where `c` is defined and
+    /// has the value `b` ([`crate::confluence::conditions::required_boolean`]).
+    fn of(definition: &BackendDefinition, guard: &[Predicate]) -> Self {
+        Self::All(
+            guard
+                .iter()
+                .filter(|conjunct| **conjunct != Predicate::True)
+                .map(|conjunct| {
+                    match crate::confluence::conditions::required_boolean(definition, conjunct) {
+                        Some((term, true)) => Self::of_term(&term),
+                        Some((term, false)) => Self::Not(Box::new(Self::of_term(&term))),
+                        None => Self::Unread,
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// The shape of the Boolean term `term`, read through the hooks `BOOL.and`, `BOOL.andThen`,
+    /// `BOOL.or`, `BOOL.orElse` and `BOOL.not`.
+    fn of_term(term: &Term) -> Self {
+        let TermKind::Application {
+            symbol, arguments, ..
+        } = term.kind()
+        else {
+            return Self::Leaf(term.clone());
+        };
+        match (symbol.attributes.hook.as_deref(), arguments.as_slice()) {
+            (Some("BOOL.and" | "BOOL.andThen"), [left, right]) => {
+                Self::All(vec![Self::of_term(left), Self::of_term(right)])
+            }
+            (Some("BOOL.or" | "BOOL.orElse"), [left, right]) => {
+                Self::Any(vec![Self::of_term(left), Self::of_term(right)])
+            }
+            (Some("BOOL.not"), [inner]) => Self::Not(Box::new(Self::of_term(inner))),
+            _ => Self::Leaf(term.clone()),
+        }
+    }
+
+    /// The leaves of the shape, each once, in the order written, appended to `into`.
+    fn leaves<'a>(&'a self, into: &mut Vec<&'a Term>) {
+        match self {
+            Self::All(parts) | Self::Any(parts) => {
+                for part in parts {
+                    part.leaves(into);
+                }
+            }
+            Self::Not(inner) => inner.leaves(into),
+            Self::Leaf(leaf) => {
+                if !into.contains(&leaf) {
+                    into.push(leaf);
+                }
+            }
+            Self::Unread => {}
+        }
+    }
+
+    /// The shape's value where `value_of` gives each leaf's: `Some` only where every leaf has a
+    /// value, since a connective's value is stated only on two Bool values (an operand without
+    /// a value may be undefined, and the strict connectives are undefined there).
+    fn value(&self, value_of: &dyn Fn(&Term) -> Option<bool>) -> Option<bool> {
+        match self {
+            Self::All(parts) => parts.iter().try_fold(true, |all, part| {
+                part.value(value_of).map(|value| all && value)
+            }),
+            Self::Any(parts) => parts.iter().try_fold(false, |any, part| {
+                part.value(value_of).map(|value| any || value)
+            }),
+            Self::Not(inner) => inner.value(value_of).map(|value| !value),
+            Self::Leaf(leaf) => value_of(leaf),
+            Self::Unread => None,
+        }
+    }
+
+    /// Whether the shape may have the value `wanted` at some instance where the leaves have the
+    /// values `value_of` gives (the others any value, or none): `false` only where the leaves
+    /// with a value rule it out, as `a andBool b` with `a` false is never `true`.
+    fn may_be(&self, wanted: bool, value_of: &dyn Fn(&Term) -> Option<bool>) -> bool {
+        match self {
+            Self::All(parts) if wanted => parts.iter().all(|part| part.may_be(true, value_of)),
+            Self::All(parts) => parts.iter().any(|part| part.may_be(false, value_of)),
+            Self::Any(parts) if wanted => parts.iter().any(|part| part.may_be(true, value_of)),
+            Self::Any(parts) => parts.iter().all(|part| part.may_be(false, value_of)),
+            Self::Not(inner) => inner.may_be(!wanted, value_of),
+            Self::Leaf(leaf) => value_of(leaf).is_none_or(|value| value == wanted),
+            // Never shown to hold, so it never steers a split toward its guard.
+            Self::Unread => !wanted,
+        }
+    }
 }
 
 /// A case's unifier `substitution` with each binding of a variable of the case (`scope`) to a
@@ -9423,6 +9682,312 @@ mod tests {
         owed("h9-eq");
         assert!(default.readings().is_empty());
         drop(default);
+    }
+
+    /// Guards over hooked sorts cover by their Boolean structure (`guard_cases_cover`): each
+    /// shape is one kore.k measured refusing at the cover (FNEQ-4C), written over this text's
+    /// hooks with `L = lengthBytes(D)` and `N = lengthBytes(S)` where kore.k passes lengths.
+    /// Facts and guards are Boolean terms, each required `true`. Every cover reads nothing.
+    #[test]
+    fn guards_cover_by_their_boolean_structure() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let extra = r#"hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+                hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+                hooked-symbol leInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.le"), smt-hook{}("<=")]
+                hooked-symbol eqInt{}(SortInt{}, SortInt{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("INT.eq"), smt-hook{}("=")]
+                hooked-symbol addInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.add"), smt-hook{}("+")]
+                hooked-symbol subInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.sub"), smt-hook{}("-")]
+                hooked-symbol modInt{}(SortInt{}, SortInt{}) : SortInt{}
+                    [function{}(), hook{}("INT.tmod"), smt-hook{}("mod")]
+                hooked-symbol absInt{}(SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("INT.abs")]
+                hooked-symbol andBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.and"), smt-hook{}("and")]
+                hooked-symbol orBool{}(SortBool{}, SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.or"), smt-hook{}("or")]
+                hooked-symbol notBool{}(SortBool{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("BOOL.not"), smt-hook{}("not")]
+                hooked-symbol eqString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.eq")]
+                hooked-symbol neString{}(SortString{}, SortString{}) : SortBool{}
+                    [function{}(), total{}(), hook{}("STRING.ne")]
+                hooked-symbol lengthString{}(SortString{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.length")]
+                hooked-symbol findString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("STRING.find")]
+                hooked-symbol lengthBytes{}(SortBytes{}) : SortInt{}
+                    [function{}(), total{}(), hook{}("BYTES.length")]
+                symbol msByte{}(SortInt{}) : SortBool{} [function{}(), total{}()]
+                symbol allRadix{}(SortString{}, SortInt{}) : SortBool{} [function{}(), total{}()]
+                symbol cuSize{}(SortString{}) : SortInt{} [function{}(), total{}()]"#;
+        let source = HOOK_DOMAIN_TEXT.replace("$EXTRA", extra);
+        let syntax = parse_definition(&source).expect("the guards' text parses");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("the guards' text loads");
+        let holds = |term: &str| {
+            definition
+                .internalize_predicate(
+                    &parse_pattern(&format!(
+                        r#"\equals{{SortBool{{}}, SortInt{{}}}}(\dv{{SortBool{{}}}}("true"), {term})"#
+                    ))
+                    .unwrap_or_else(|error| panic!("{term}: {error}")),
+                    &[],
+                )
+                .unwrap_or_else(|error| panic!("{term}: {error}"))
+                .0
+        };
+        let covers = |facts: &[&str], guards: &[&str]| {
+            let facts = facts.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+            let guards = guards
+                .iter()
+                .map(|guard| vec![holds(guard)])
+                .collect::<Vec<_>>();
+            let default = ReadingScope::enter(ReadingMode::Default);
+            let covered = definition.guards_cover(&facts, &guards);
+            assert!(default.readings().is_empty(), "{guards:?}");
+            covered
+        };
+        // Every pin is run and the wrong ones are named together at the end.
+        let wrong = std::cell::RefCell::new(Vec::new());
+        let pin = |label: &'static str, want: bool, facts: &[&str], guards: &[String]| {
+            eprintln!("pin {label}");
+            let guards = guards.iter().map(String::as_str).collect::<Vec<_>>();
+            if covers(facts, &guards) != want {
+                wrong.borrow_mut().push(label);
+            }
+        };
+        let and = |left: &str, right: &str| format!("andBool{{}}({left}, {right})");
+        let or = |left: &str, right: &str| format!("orBool{{}}({left}, {right})");
+        let not = |inner: &str| format!("notBool{{}}({inner})");
+        let int = |value: &str| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
+        let string = |value: &str| format!(r#"\dv{{SortString{{}}}}("{value}")"#);
+        let var = |name: &str| format!("{name}:SortInt{{}}");
+        let binary =
+            |symbol: &str, left: &str, right: &str| format!("{symbol}{{}}({left}, {right})");
+        let lt = |left: &str, right: &str| binary("ltInt", left, right);
+        let le = |left: &str, right: &str| binary("leInt", left, right);
+        let gt = |left: &str, right: &str| binary("gtInt", left, right);
+        let ge = |left: &str, right: &str| binary("geInt", left, right);
+        let eq = |left: &str, right: &str| binary("eqInt", left, right);
+        let ne = |left: &str, right: &str| binary("neInt", left, right);
+        let add = |left: &str, right: &str| binary("addInt", left, right);
+        let zero = int("0");
+        let b = var("B");
+
+        // powNeg (f83e8e050f24, e741d39f9e1a): `absInt(A) ==Int 1 andBool B <=Int 0` and
+        // `absInt(A) =/=Int 1` under `B <Int 0`. The case `absInt(A) ==Int 1` false is the
+        // second guard's (`=/=Int` is the negation of `==Int`); the case `B <=Int 0` false is
+        // refuted by the fact.
+        let abs_one = eq("absInt{}(A:SortInt{})", &int("1"));
+        let pow_neg = [
+            and(&abs_one, &le(&b, &zero)),
+            ne("absInt{}(A:SortInt{})", &int("1")),
+        ];
+        pin("powNeg", true, &[&lt(&b, &zero)], &pow_neg);
+        // Without the fact the guards leave `B >Int 0` at `absInt(A) = 1`.
+        pin("powNeg without B < 0", false, &[], &pow_neg);
+        pin("powNeg at 0 < B", false, &[&lt(&zero, &b)], &pow_neg);
+
+        // replAtDom (0cfcf79d26d2), kore.k's six guards at L and N lengths: they cover with
+        // `N >=Int 0`, a length's range (kk:t405-hook-attribute (12), D at Bytes; the integer
+        // readers' range fact). The same guards at a plain `N` leave `N <Int 0`.
+        let repl_at = |n: &str| {
+            let l = "lengthBytes{}(D:SortBytes{})";
+            let i = var("I");
+            let end = add(&i, n);
+            vec![
+                and(&le(&zero, &i), &lt(&end, l)),
+                and(&le(&zero, &i), &eq(&end, l)),
+                and(
+                    &and(&and(&le(&zero, &i), &not(&lt(&end, l))), &not(&eq(&end, l))),
+                    &gt(n, &zero),
+                ),
+                and(&eq(n, &zero), &or(&lt(&i, &zero), &gt(&i, l))),
+                and(
+                    &and(&and(&lt(&i, &zero), &gt(n, &zero)), &le(&zero, &end)),
+                    &lt(&end, l),
+                ),
+                and(
+                    &and(&lt(&i, &zero), &gt(n, &zero)),
+                    &or(&lt(&end, &zero), &ge(&end, l)),
+                ),
+            ]
+        };
+        let lengths = repl_at("lengthBytes{}(S:SortBytes{})");
+        pin("replAtDom", true, &[], &lengths);
+        let plain = repl_at(&var("N"));
+        pin("replAtDom at a plain N", false, &[], &plain);
+        pin(
+            "replAtDom at a plain N >= 0",
+            true,
+            &[&ge(&var("N"), &zero)],
+            &plain,
+        );
+
+        // msDom (1ed8241e0c25), kore.k's ten guards, `msByte(V)` an atom no reader decides: its
+        // two polarities are split as one leaf.
+        let ms = {
+            let l = "lengthBytes{}(D:SortBytes{})";
+            let (i, c) = (var("I"), var("C"));
+            let end = add(&i, &c);
+            let byte = "msByte{}(V:SortInt{})";
+            let inside = and(&and(&gt(&c, &zero), &le(&zero, &i)), &le(&end, l));
+            let empty_inside = and(&and(&eq(&c, &zero), &le(&zero, &i)), &lt(&i, l));
+            vec![
+                and(&inside, byte),
+                and(&inside, &not(byte)),
+                and(
+                    &and(&and(&gt(&c, &zero), &lt(&i, &zero)), &le(&zero, &end)),
+                    &lt(&end, l),
+                ),
+                and(
+                    &gt(&c, &zero),
+                    &or(
+                        &gt(&end, l),
+                        &and(&lt(&i, &zero), &or(&lt(&end, &zero), &ge(&end, l))),
+                    ),
+                ),
+                and(&empty_inside, byte),
+                and(&empty_inside, &not(byte)),
+                and(&and(&eq(&c, &zero), &eq(&i, l)), byte),
+                and(
+                    &and(
+                        &and(&eq(&c, &zero), &not(&eq(&i, l))),
+                        &or(&lt(&i, &zero), &gt(&i, l)),
+                    ),
+                    byte,
+                ),
+                and(
+                    &and(&eq(&c, &zero), &or(&lt(&i, &zero), &ge(&i, l))),
+                    &not(byte),
+                ),
+                lt(&c, &zero),
+            ]
+        };
+        pin("msDom", true, &[], &ms);
+        // Without its last guard, `C <Int 0` is left.
+        pin("msDom without C < 0", false, &[], &ms[..9]);
+
+        // decDom (213c77c8d36d): `len ==Int 0`, `len >Int 0 andBool len %Int d =/=Int 0` and
+        // `... ==Int 0`. At the divisor 8 the remainder is defined wherever `8 =/=Int 0`, so its
+        // comparison is split; at `cuSize(E)`, which may be 0, the remainder may have no value,
+        // and neither guard holds there: not covered, by that alone.
+        let dec = |divisor: &str| {
+            let len = "lengthBytes{}(B:SortBytes{})";
+            let rest = binary("modInt", len, divisor);
+            vec![
+                eq(len, &zero),
+                and(&gt(len, &zero), &ne(&rest, &zero)),
+                and(&gt(len, &zero), &eq(&rest, &zero)),
+            ]
+        };
+        pin("decDom at 8", true, &[], &dec(&int("8")));
+        pin(
+            "decDom at cuSize(E)",
+            false,
+            &[],
+            &dec("cuSize{}(E:SortString{})"),
+        );
+
+        // replaceEmptyBy (47829443cfbb) and firstAt/intLit (ab2af5af0d19, 629a1f5e4abb):
+        // `S ==String ""` and `S =/=String ""` are one atom with two polarities.
+        let s = "S:SortString{}";
+        let empty = binary("eqString", s, &string(""));
+        let nonempty = binary("neString", s, &string(""));
+        pin(
+            "String complement",
+            true,
+            &[],
+            &[empty.clone(), nonempty.clone()],
+        );
+        let n = var("N");
+        pin(
+            "replaceEmpty",
+            true,
+            &[],
+            &[
+                le(&n, &zero),
+                and(&gt(&n, &zero), &empty),
+                and(&gt(&n, &zero), &nonempty),
+            ],
+        );
+        // Two different literals are no complement: `S` may be neither.
+        let other = binary("eqString", s, &string("a"));
+        pin("String non-complement", false, &[], &[empty, other]);
+
+        // lastScan (a81be4e141a1): orBool and andBool nests over lengthString and findString.
+        let (j, bound) = (var("J"), var("B"));
+        let len = "lengthString{}(S:SortString{})";
+        let found = format!("findString{{}}(S:SortString{{}}, T:SortString{{}}, {j})");
+        let last_scan = [
+            or(&ge(&j, len), &gt(&j, &bound)),
+            and(
+                &and(&lt(&j, len), &le(&j, &bound)),
+                &or(&lt(&found, &zero), &gt(&found, &bound)),
+            ),
+            and(
+                &and(&and(&lt(&j, len), &le(&j, &bound)), &ge(&found, &zero)),
+                &le(&found, &bound),
+            ),
+        ];
+        pin("lastScan", true, &[], &last_scan);
+
+        // string2BaseBy at `-1`, `""` (287751dc0ddc): ground comparisons have their values,
+        // `"" ==String ""` true, so its guard holds everywhere.
+        let radix = format!("allRadix{{}}({}, N:SortInt{{}})", string(""));
+        let ground = [
+            binary("eqString", &string(""), &string("")),
+            and(&binary("neString", &string(""), &string("")), &not(&radix)),
+            and(
+                &and(
+                    &eq(&int("-1"), &zero),
+                    &binary("neString", &string(""), &string("")),
+                ),
+                &radix,
+            ),
+        ];
+        pin("ground string2BaseBy", true, &[], &ground);
+        // Without it the other guards are false.
+        pin(
+            "ground string2BaseBy without the true guard",
+            false,
+            &[],
+            &ground[1..],
+        );
+
+        // The reading replAtDom's cover rests on in its case `0 <=Int I`, `I +Int N` past `L`,
+        // `N <=Int 0`, `I <=Int L`: the length `N` is pinned to 0 (its range fact), so the key
+        // `I +Int N -Int L`, above 0, is bounded through the closed `I - L <= 0` and has no
+        // value. Without `N <=Int 0` it is satisfied (`I` 0, `N` 1, `L` 0).
+        let (l, n) = (
+            "lengthBytes{}(D:SortBytes{})",
+            "lengthBytes{}(S:SortBytes{})",
+        );
+        let end = add(&var("I"), n);
+        let past = [
+            not(&lt(&end, l)),
+            not(&eq(&end, l)),
+            le(&var("I"), l),
+            le(n, &zero),
+        ];
+        let past = past.iter().map(|fact| holds(fact)).collect::<Vec<_>>();
+        if !crate::confluence::conditions::refuted_by_integers(&definition, &past) {
+            wrong
+                .borrow_mut()
+                .push("a pinned length refutes the sum past L");
+        }
+        if crate::confluence::conditions::refuted_by_integers(&definition, &past[..3]) {
+            wrong
+                .borrow_mut()
+                .push("an unpinned length leaves the sum past L");
+        }
+        assert!(wrong.borrow().is_empty(), "{:?}", wrong.borrow());
     }
 
     /// A left side's alias `\and(p, G)` is a fact of the split's case (ruling a8 Q71,
