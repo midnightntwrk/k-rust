@@ -1,0 +1,54 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4945-ovlfix-nomeet-least-members-open.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: e1's no-meet fixture (crates/k-rust-backend/tests/fixtures/overload-members-unstated-no-meet.kore),
+#   its sentences verbatim: c4940-ovlfix-unstated-least-members-written's sentences (the family g(Exp),
+#   p(Int), s(Key), its two overload axioms, c and done written apart, g, p and s written one way, no
+#   one-value sentence written, every symbol but inj carrying constructor{}() and functional{}()) with a
+#   sort Low below Int, Key and Exp (three subsort axioms) and no symbol of Low; the same harness. One
+#   rewrite axiom r = top(p(X:Int)) => fin. The start is top(s(key)).
+#   The family is not closed under meets: p's and s's argument sorts meet at Low, where no member stands.
+#   The policy meet-closed-family (registry row overload-uncovered-arguments) picks
+#   overload-equal-covered-only. Under overload-equal the text has no model: Low's carrier has an element
+#   l, and p(inj{Low,Int}(l)) and s(inj{Low,Key}(l)) are both g(inj{Low,Exp}(l)) by the overload axioms and
+#   the coherence of injections (kk:t399-inj-coherence-convention), which has an element
+#   (kk:t400-ctor-functional's two readings), while overload-equal states the two apart (least members,
+#   every argument uncovered). Under either distinct (kk:t197-overload-ctor, kk:t407-overload-uncovered)
+#   no model, as c4940 argues.
+#   A model under covered-only: Low = {l}, Int = {one, inj(l)}, Key = {key, inj(l)}, Exp the terms built
+#   freely by g over c, done, inj(one), inj(key) and inj(l) (one element for the coherent injections of l),
+#   p(x) := g(inj(x)), s(x) := g(inj(x)). kk:t396-ctor-attribute-alone states no no junk at Low, none of
+#   whose symbols carries constructor{}() (KCore, 2026-12-05), so Low's element is no junk; the no junk of
+#   Int, Key and Exp holds, the injections and the members among the generators (its (14)).
+#   The point. r applies where s(key)'s element is some p(x). As at c4940, g's written one way reduces that
+#   to inj{Key,Exp}(key) sharing an element with inj{Int,Exp}(x). Int and Key now share Low, so
+#   kk:t401-inj-ctor-distinct (2) does not apply, and its (3) says nothing. At x = inj{Low,Int}(l) the two
+#   are apart: by coherence the question is whether key is inj{Low,Key}(l), which settled t401 (1) denies
+#   (key a constructor of Key, Key not below Low). At x = one nothing states them apart, and under
+#   covered-only nothing states s apart from p: the model above has them apart, and the same model with
+#   inj{Int,Exp}(one) and inj{Key,Exp}(key) one element keeps every written sentence and has s(key) =
+#   p(one). So whether r applies is a fact the decided theory does not state:
+#   kk:t423-unstated-fact-conditional-end's kind (its (6)(ii)), as at
+#   c4920-t396mem-least-member-outside-unstated.
+#   The finals. Where top(s(key)) shares no element with the instances of r's left side, it is final: W1,
+#   \and(top(s(key)), \not(\exists X. top(p(X)))). Where it does, r takes it to fin's element; fin is
+#   written apart from every top-term, so it is final with no cut, under W2's predicate that the start
+#   meets the left side: \and(fin, \ceil(\and(top(s(key)), \exists X. top(p(X))))) (../SCHEMA.md 2.3).
+#   t423 (7)'s limit: the one values of fin and of the start are no written sentence; c4943's two routes
+#   state them (kk:t400-ctor-functional's one-value, kk:t397-functional-attribute-alone's
+#   functional-axiom), and under at-least-one with stated-laws-only the list is no end (t423 (7)).
+#   The strict end is open on t197, t397, t400 and t407; the default end is the conditioned list under
+#   overload-equal at covered arguments, meet-closed-family's pick overload-equal-covered-only, and the two
+#   value-count defaults.
+
+[inputs]
+DEF = { "$file" = "c4945-ovlfix-nomeet-least-members-open.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4945-OVLFIX-NOMEET-LEAST-MEMBERS-OPEN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"s\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"key\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Exists`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"p\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"fin\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"s\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"key\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Exists`(`kore'Sort'App`(#token(\"SortTop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"p\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'ElemVar`(#token(\"VarAlpha0\",\"KoreId\"),`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

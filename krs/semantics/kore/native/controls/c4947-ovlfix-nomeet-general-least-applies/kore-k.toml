@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4947-ovlfix-nomeet-general-least-applies.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c4945-ovlfix-nomeet-least-members-open's (e1's no-meet fixture, its sentences verbatim, with
+#   the same harness), the rule r = top(g(X:Exp)) => fin; the start is top(s(key())). The family is not
+#   closed under meets (c4945), so the policy meet-closed-family (registry row
+#   overload-uncovered-arguments) picks overload-equal-covered-only; under overload-equal, and under either
+#   distinct, the text has no model (c4945, c4940). c4945's model is a model under the defaults.
+#   The point, as at c4943-ovlfix-unstated-general-least-applies: the written overload axiom at X = key
+#   makes s(key) the set g(inj{Key,Exp}(key)), so every element of the start is an instance of r's left
+#   side, by written sentences alone; r applies, every successor is fin's element, and fin, written apart
+#   from every top-term, is final (kk:t06-final-configuration): {fin}. The family's not being closed under
+#   meets does not bear on it (c4901-covctrl-t407-family-apart-uncovered's shape: the written axioms
+#   decide the match).
+#   The value count, as at c4943: fin's one value rests on kk:t400-ctor-functional's one-value or
+#   kk:t397-functional-attribute-alone's functional-axiom, the two inclusion-minimal routes.
+#   The strict end is open on t197, t397, t400 and t407; the default end is {fin} under overload-equal at
+#   covered arguments, meet-closed-family's pick overload-equal-covered-only, and the two value-count
+#   defaults.
+
+[inputs]
+DEF = { "$file" = "c4947-ovlfix-nomeet-general-least-applies.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4947-OVLFIX-NOMEET-GENERAL-LEAST-APPLIES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"fin\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
