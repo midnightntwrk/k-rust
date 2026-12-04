@@ -4847,19 +4847,19 @@ fn krun_records_the_infinity_rows_and_strict_stops_at_their_premise() {
             "down",
             "float-round-infinite-operand=infinity-kept",
             "kk:t847-float-round-special-operands/infinite-operand#infinity-kept",
-            "\"-Infinity\"",
+            "\"-Infinityp53x11\"",
         ),
         (
             "top",
             "float-max-min-infinite-operand=order-extends",
             "kk:t846-float-max-min-special-operands/infinite-operand#order-extends",
-            "\"Infinity\"",
+            "\"Infinityp53x11\"",
         ),
         (
             "log",
             "float-log-infinity=infinity-limit",
             "kk:t848-float-log-tan-asin-acos-special-operands/log-infinity#infinity-limit",
-            "\"Infinity\"",
+            "\"Infinityp53x11\"",
         ),
     ] {
         let row = row.to_owned();
