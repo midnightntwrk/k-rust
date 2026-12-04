@@ -13114,32 +13114,7 @@ fn krun_search_all_prints_disjuncts_in_a_deterministic_order() {
 }
 
 #[test]
-fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
-    fn collect_result_bindings(pattern: &Pattern, bindings: &mut Vec<Pattern>) {
-        match pattern {
-            Pattern::And { arguments, .. } => {
-                for argument in arguments {
-                    collect_result_bindings(argument, bindings);
-                }
-            }
-            Pattern::Equals { left, right, .. } => {
-                let variable = match (left.as_ref(), right.as_ref()) {
-                    (Pattern::Variable(variable), _) | (_, Pattern::Variable(variable)) => variable,
-                    _ => panic!("unexpected residual constraint in search result: {pattern:#?}"),
-                };
-                if variable.name == "VarS" {
-                    bindings.push(pattern.clone());
-                } else {
-                    assert!(
-                        variable.name.starts_with("Var'Unds'Gen"),
-                        "unexpected binding in search result: {pattern:#?}"
-                    );
-                }
-            }
-            _ => panic!("unexpected residual constraint in search result: {pattern:#?}"),
-        }
-    }
-
+fn krun_search_final_withholds_result_predicates_for_ground_overloaded_lists() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/search/simple-print");
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
@@ -13159,46 +13134,29 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
-    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
-    // exact-domain axiom, leave the overload families clean.
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
+    // side is read per position, and every overload family of this text is unclean, so the
+    // search is incomplete at depth 0, at kk:t407's point (overload-uncovered-arguments), and
+    // prints no solution. Sides now counted, each at `KItem`, which every member's sort is
+    // below: the prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash
+    // with `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
+    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domains of
+    // `project:String` and `project:Stmt` (`inj{S, SortKItem}(K)`), no left inverses' as other
+    // sentences apply those projections too. Earlier: the two solutions `S = "1\n"`, `"2\n"`.
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        !output.status.success()
+            && output.stdout.is_empty()
+            && stderr.contains("search was incomplete")
+            && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
+        "{:?}, {stderr}",
+        output.status
     );
-
-    let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
-    let disjuncts = match &mut result {
-        Pattern::Or { arguments, .. } => std::mem::take(arguments),
-        _ => vec![result],
-    };
-    let mut actual = Vec::new();
-    for disjunct in &disjuncts {
-        let before = actual.len();
-        collect_result_bindings(disjunct, &mut actual);
-        assert_eq!(
-            actual.len(),
-            before + 1,
-            "each disjunct must contain exactly one S binding: {disjunct:#?}"
-        );
-    }
-    actual.sort();
-
-    let mut expected = ["1\\n", "2\\n"]
-        .map(|value| {
-            parse_pattern(&format!(
-                r#"\equals{{SortString{{}}, SortGeneratedTopCell{{}}}}(VarS:SortString{{}}, \dv{{SortString{{}}}}("{value}"))"#
-            ))
-            .unwrap()
-        })
-        .to_vec();
-    expected.sort();
-    assert_eq!(actual, expected);
 }
 
 #[test]
-fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
+fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/reference/execution/overloaded-list-owise");
     let (root, _) = fixture();
@@ -13220,10 +13178,18 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
-    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
-    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
+    // side is read per position, and every overload family of this text is unclean, so each
+    // run withholds its answer at kk:t407's point (overload-uncovered-arguments), no value
+    // printed. Sides now counted, each at `KItem`, which every member's sort is below: the
+    // prelude's `append(kseq(K, KS), T) = kseq(K, append(KS, T))` (no use: its clash with
+    // `append(dotk, T)` rests on the reading that kseq and dotk are apart, (ii)),
+    // `pushList(K, L) = ListItem(K) L` (hooked, no use), and the exact domain of `project:Pgm`
+    // (`inj{SortPgm, SortKItem}(K)`), no left inverse's as `initKCell` applies `project:Pgm`
+    // too; the anywhere `pipe(.Exps ; E) = E` counts them as well. Earlier: nil-cons and
+    // one-cons 2, cons-nil 1.
+    for expression in ["nil-cons", "one-cons", "cons-nil"] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13244,21 +13210,14 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            output.status.success(),
-            "{expression}: {}",
-            String::from_utf8_lossy(&output.stderr)
+            !output.status.success()
+                && output.stdout.is_empty()
+                && stderr.contains("open-point halt open(overload-uncovered-arguments)"),
+            "{expression}: {:?}, {stderr}",
+            output.status
         );
-        let output = String::from_utf8(output.stdout).unwrap();
-        assert!(
-            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
-            "{expression}: {output}"
-        );
-        assert!(
-            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
-            "{expression}: {output}"
-        );
-        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();

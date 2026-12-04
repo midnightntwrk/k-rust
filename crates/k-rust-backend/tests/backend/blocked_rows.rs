@@ -836,9 +836,18 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 /// - The family alone, and beside the use `f(c()) = go(c())`, the ceil sentence
 ///   `\ceil(go(c())) = \top` (whose sides are predicates and equate no two terms), the one with
 ///   the nested one-value form `\exists V. V = done()` (a count, exempt by form), or the
-///   application and nested shapes at `Away`, a sort no member's result sort reaches: clean, so
-///   a default match fails, recording overload-equal (and `functional-axiom`, `l` and `r` being
-///   rigid by `functional{}()` alone).
+///   application and nested shapes at `Away`, a sort no member's result sort reaches at any of
+///   their positions: clean, so a default match fails, recording overload-equal (and
+///   `functional-axiom`, `l` and `r` being rigid by `functional{}()` alone).
+/// - KCore's ruling TOPSIDEFIX-2 (OVLTOP-3): a side is read per position. `kb() = c2(Y)`, `c2`
+///   injective from `Exp` into `Away`, at top sort `Away`, holds at every `Y` only where `Exp` is
+///   one element, equating the members' terms: unclean (a wrong value before, clean), as is
+///   `kb() = hop(c2(Y))`. KCore's ruling Q-O8 (OVLTOP-3b): below a function `fo` injective in
+///   no reading, with no hook, whose values carry no equality down (`fo` free, `fo(X) = c3()`,
+///   or `g(X) = fo(X)` beside it), `kb() = fo(Y)`, `Y` is not counted: clean. Where they carry
+///   (`fo(X) = c2(X)`; `hop(W) = W`, or `g(W) = hop(W)` with `g(W) = W`, below
+///   `kb() = hop(c2(Y))`), or `fo` is hooked or injective, `Y` counts: unclean (a wrong value
+///   before, clean).
 /// - Beside a variable side `k() = Z`, or `R` any of the whole-sort shapes above (written
 ///   `non-executable{}()`, since the load refuses an executable equation whose right side is
 ///   `\top`, `TopFunctionEquation`, and reads `\exists{Exp}(Z, Z)` there as no predicate), or
@@ -932,6 +941,55 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
       \ceil{SortAway{}, SortAway{}}(hop{}(away{}())),
       \and{SortAway{}}(\equals{SortAway{}, SortAway{}}(W:SortAway{}, away{}()), \top{SortAway{}}()))) []
 "#;
+    // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `away`'s equation with its argument at `Exp`,
+    // `kb() = R` with `c2` injective from `Exp` into `Away`, beside `extra`: the declarations of
+    // `fo : Exp -> Away` and `hop : Away -> Away` the case reads, and their equations.
+    let away_argument = |extra: &str, right: &str| {
+        format!(
+            r#"
+  sort SortAway{{}} []
+  symbol away{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
+  symbol c2{{}}(SortExp{{}}) : SortAway{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol c3{{}}() : SortAway{{}} [constructor{{}}(), functional{{}}()]
+  symbol kb{{}}() : SortAway{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}}(Y:SortAway{{}}, \equals{{SortAway{{}}, R}}(Y:SortAway{{}}, kb{{}}())) [functional{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+      \equals{{SortAway{{}}, R}}(kb{{}}(), \and{{SortAway{{}}}}({right}, \top{{SortAway{{}}}}()))) [non-executable{{}}()]
+{extra}"#
+        )
+    };
+    const FO: &str = "  symbol fo{}(SortExp{}) : SortAway{} [function{}()]\n";
+    const FO_HOOKED: &str =
+        "  hooked-symbol fo{}(SortExp{}) : SortAway{} [function{}(), hook{}(\"TEST.fo\")]\n";
+    const HOP_CONSTRUCTOR: &str = "  symbol hop{}(SortAway{}) : SortAway{} [constructor{}(), functional{}(), injective{}()]\n";
+    const HOP: &str = "  symbol hop{}(SortAway{}) : SortAway{} [function{}()]\n";
+    const HOP_INJECTIVE: &str =
+        "  symbol hop{}(SortAway{}) : SortAway{} [function{}(), injective{}()]\n";
+    const HOP_HOOKED: &str =
+        "  hooked-symbol hop{}(SortAway{}) : SortAway{} [function{}(), hook{}(\"TEST.hop\")]\n";
+    // `head(X) = R`, `X` at `sort`, in kompile's shape: `X0 \in X` in the premise; written
+    // `non-executable{}()`, so that every unclean case's match names the overload row.
+    let head_equation = |head: &str, sort: &str, right: &str| {
+        format!(
+            r#"  axiom{{R}} \implies{{R}}(
+      \and{{R}}(\top{{R}}(), \and{{R}}(\in{{{sort}, R}}(X0:{sort}, X:{sort}), \top{{R}}())),
+      \equals{{SortAway{{}}, R}}({head}{{}}(X0:{sort}), \and{{SortAway{{}}}}({right}, \top{{SortAway{{}}}}()))) [non-executable{{}}()]
+"#
+        )
+    };
+    let with_fo = |equation: &str| format!("{FO}{}", head_equation("fo", "SortExp{}", equation));
+    let with_hop =
+        |equation: &str| format!("{HOP}{}", head_equation("hop", "SortAway{}", equation));
+    const FO_Y: &str = "fo{}(Y:SortExp{})";
+    const HOP_C2_Y: &str = "hop{}(c2{}(Y:SortExp{}))";
+    // `g`, a function at `fo`'s or `hop`'s argument sort, whose equation's right side is
+    // `fo(X)` or `hop(X)`.
+    let caller = |sort: &str, callee: &str| {
+        format!(
+            "  symbol g{{}}({sort}) : SortAway{{}} [function{{}}()]\n{}",
+            head_equation("g", sort, &format!("{callee}{{}}(X:{sort})"))
+        )
+    };
     let clean = [
         ("family alone", String::new()),
         ("ceil", ceil(r"\top{SortExp{}}()")),
@@ -941,6 +999,26 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         ("use", unary("go{}(c{}())")),
         // OVLTOP-2: the same shapes as the application and nested sides below, at `Away`.
         ("away", AWAY.to_owned()),
+        // OVLTOP-3: below an opaque function `fo`, injective in no reading, no hook, whose
+        // equations carry no equality down (KCore Q-O8), `kb() = fo(Y)` states only that `fo`
+        // takes one value at every `Y`, equating no two of them: `Y` is not counted, `fo(Y)`
+        // counts at `Away` alone. So with `fo` free, with `fo(X) = c3()`, and below a free
+        // opaque `hop`.
+        ("away opaque argument", away_argument(FO, FO_Y)),
+        (
+            "away opaque argument, constant equation",
+            away_argument(&with_fo("c3{}()"), FO_Y),
+        ),
+        ("away opaque argument depth 2", away_argument(HOP, HOP_C2_Y)),
+        // OVLTOP-3b: `g(X) = fo(X)` with `fo(X) = c3()` and `kb() = g(Y)`: `g`'s one value
+        // is `fo(X)`, below which nothing is counted, so `g` stops too.
+        (
+            "away opaque argument through a caller",
+            away_argument(
+                &format!("{}{}", with_fo("c3{}()"), caller("SortExp{}", "fo")),
+                "g{}(Y:SortExp{})",
+            ),
+        ),
         // OVLTOP-2: a nested one-value form `\exists V. V = done()` states a count, exempt by
         // form (`V` would count at `Exp` otherwise).
         (
@@ -993,6 +1071,51 @@ fn a_side_denoting_the_whole_sort_keeps_an_overload_family_unclean() {
         (
             "ceil nested equals",
             ceil(r"\equals{SortExp{}, SortExp{}}(Z:SortExp{}, done{}())"),
+        ),
+        // OVLTOP-3 (KCore's ruling TOPSIDEFIX-2): `kb() = c2(Y)` holds at every `Y` only where
+        // `Exp` is one element (`c2` injective), equating the members' terms, though `Away`, the
+        // side's top sort, reaches no member: `Y` counts at its own sort. Was clean, the match
+        // failing recording overload-equal: a wrong value. Below `hop` too.
+        ("away argument", away_argument("", "c2{}(Y:SortExp{})")),
+        (
+            "away argument depth 2",
+            away_argument(HOP_CONSTRUCTOR, HOP_C2_Y),
+        ),
+        // OVLTOP-3 (KCore Q-O8): the walk stops at a function's arguments only where its own
+        // equations carry no equality down. `fo(X) = c2(X)` with `kb() = fo(Y)` gives
+        // `c2(Y1) = c2(Y2)`, so `Y1 = Y2`; `hop(W) = W` with `kb() = hop(c2(Y))` the same,
+        // though `W` is at `Away` (KCore's `fo(X) = X`, with `X`'s sort below `fo`'s result
+        // sort, is unclean at its top sort already, the sort reaching the members). A hooked
+        // symbol, or one injective in a reading, may be injective: not stopped either.
+        (
+            "away argument carried down",
+            away_argument(&with_fo("c2{}(X:SortExp{})"), FO_Y),
+        ),
+        ("away argument hooked", away_argument(FO_HOOKED, FO_Y)),
+        (
+            "away argument depth 2 carried down",
+            away_argument(&with_hop("X:SortAway{}"), HOP_C2_Y),
+        ),
+        (
+            "away argument depth 2 injective",
+            away_argument(HOP_INJECTIVE, HOP_C2_Y),
+        ),
+        (
+            "away argument depth 2 hooked",
+            away_argument(HOP_HOOKED, HOP_C2_Y),
+        ),
+        // OVLTOP-3b: `g(W) = hop(W)` and `g(W) = W` make `hop` the identity, though no
+        // equation of `hop` is written: `hop` takes `g`'s values, which carry down.
+        (
+            "away argument depth 2 through a carrying caller",
+            away_argument(
+                &format!(
+                    "{HOP}{}{}",
+                    caller("SortAway{}", "hop"),
+                    head_equation("g", "SortAway{}", "X:SortAway{}")
+                ),
+                HOP_C2_Y,
+            ),
         ),
     ];
     for (name, extra) in &clean {
