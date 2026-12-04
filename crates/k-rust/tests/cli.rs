@@ -17796,6 +17796,14 @@ endmodule
 /// function not declared `total`, is kk:t468-rand-uuid-results's point, row
 /// `random-and-uuid-results`, decided `rest`, recorded, the application kept, so the claim's
 /// `NaN` is one value among those the definition admits).
+///
+/// `rtf-inexact` stays proven, now by the recorded reading
+/// `float-root-inexact-rounding=nearest-even` (kk:t843-float-root-inexact), the registry's
+/// default, not by AM-4 (superseded there): sqrt(2) is no datum, and the datum nearest it is
+/// `1.4142135623730951`. `rtf-exact` and `rtf-odd-negative` are proven with the root a datum,
+/// reading nothing (kk:t522-float-root (4)). `rtf-negative` and `rtf-degree-zero` stay
+/// undecided, now because rootFloat is given no value there (kk:t819-float-root-off-domain (4),
+/// (6)), the declaration's reading, not because rootn's NaN was a chosen value.
 #[test]
 fn kprove_proves_no_claim_that_depends_on_an_open_value() {
     let source = format!(
@@ -17900,10 +17908,12 @@ endmodule
         "disproved",
         "{output}"
     );
-    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict.
+    // `random-and-uuid-results=rest`: the cause of `rtf-nan`'s verdict;
+    // `float-root-inexact-rounding=nearest-even`: the ground of `rtf-inexact`'s.
     for reading in [
         "base2string-letter-case=lowercase",
         "float-inexact-conversion=nearest-even",
+        "float-root-inexact-rounding=nearest-even",
         "random-and-uuid-results=rest",
     ] {
         assert!(

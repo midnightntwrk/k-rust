@@ -802,9 +802,13 @@ fn only_open_conversion_root_and_crypto_values_are_marked_at_run_time() {
     assert_marked(GAP_VALUES, "f2i(2.4)", &[]);
     assert_marked(GAP_VALUES, "rt(2.0, 2)", &[]);
     assert_marked(GAP_VALUES, "rt(4.0, 2)", &[]);
-    assert_marked(GAP_VALUES, "rt(-4.0, 2)", &outside("FLOAT.root"));
+    // Moved: `rt(-4.0, 2)` and `rt(4.0, 0)` were marked `outside-domain`, rootn's NaN taken as
+    // a chosen value. kk:t819-float-root-off-domain (4), (6) states no value there, so the
+    // evaluator gives none (the declaration's reading) and no chosen value is taken, no mark.
+    // `rt(-0.0, 2)`, an even root of a zero, still gives the zero path's value and its mark.
+    assert_marked(GAP_VALUES, "rt(-4.0, 2)", &[]);
     assert_marked(GAP_VALUES, "rt(-0.0, 2)", &outside("FLOAT.root"));
-    assert_marked(GAP_VALUES, "rt(4.0, 0)", &outside("FLOAT.root"));
+    assert_marked(GAP_VALUES, "rt(4.0, 0)", &[]);
     assert_marked(GAP_VALUES, "rt(-8.0, 3)", &[]);
     assert_marked(GAP_VALUES, "rt(0.0, 2)", &[]);
     assert_marked(GAP_VALUES, "rt(NaN, 2)", &[]);

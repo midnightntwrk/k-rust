@@ -4715,6 +4715,12 @@ module MAIN
 /// (AM-6), and stay now (cause: kk:t247-float-round-integral (4) states the value 0 and names
 /// neither zero, so the application is a zero of unstated sign, no token; `ceilFloat(-0.0)`
 /// stays for the same cause, no longer float-zero-literal-sign's).
+///
+/// Moved: `rootFloat(2.0, 2)`, `rootFloat(Infinity, 2)` and `rootFloat(-Infinity, 3)` folded
+/// (AM-4, AM-11) and stay now. The first is inexact, the point float-root-inexact-rounding of
+/// kk:t843-float-root-inexact, whose reading only a run records; at an infinity no entry states
+/// a root (kk:t522-float-root (6)), so it is the declaration's reading, as at a NaN. The exact
+/// `rootFloat(-8.0, 3)` still folds to -2.0, reading nothing.
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4731,6 +4737,9 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "rootFloat(NaN, 2)",
         "floorFloat(0.5)",
         "ceilFloat(-0.5)",
+        "rootFloat(2.0, 2)",
+        "rootFloat(Infinity, 2)",
+        "rootFloat(-Infinity, 3)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
@@ -4740,11 +4749,8 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "floorFloat(-0.5)",
         "truncFloat(2.7)",
         "Int2Float(0, 53, 11)",
-        "rootFloat(2.0, 2)",
         "truncFloat(Infinity)",
         "rootFloat(-8.0, 3)",
-        "rootFloat(Infinity, 2)",
-        "rootFloat(-Infinity, 3)",
     ];
     let rules = open
         .iter()
@@ -4790,8 +4796,8 @@ module MAIN
 /// written `256p8`, which `MInt{8}` cannot hold, is one of several elements, so `m2s(256p8)`
 /// stays as written, while `MInt2Unsigned(255p8)` folds. Moved: the folding contrast was
 /// `m2s(255p8)` (`STRING.token2string`), which stays now (cause: `MInt{8}` carries a hook, so
-/// kk:t527-token2string (4) states no String there and `m2s`, a function not declared `total`, is
-/// the declaration's reading, kk:t468-rand-uuid-results's point, which only a run records).
+/// kk:t527-token2string (4) states no String there and no entry or registry row gives a reading,
+/// so `m2s` is withheld, no value and nothing recorded).
 ///
 /// GAP A2: every Float literal in range names one element (`docs/amendments.md`, AM-8): IEEE
 /// 754's correctly rounded decimal-to-binary conversion, `-1.0e-400` the negative zero,

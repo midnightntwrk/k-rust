@@ -572,6 +572,15 @@ open_points! {
     /// `unnamed-or-none` gives some value or none.
     pub const FLOAT_TRANSCENDENTAL_ROUNDING: Self = Self::at("float-transcendental-rounding");
 
+    /// kk:t843-float-root-inexact's point: `rootFloat(F, N)` (and `sqrtFloat(F)`, its
+    /// application at 2) at a finite nonzero `F` and `N >= 1` where the real Nth root exists (a
+    /// positive `F`, or a negative one at an odd `N`) and is the value of no datum of `F`'s
+    /// format (`builtin::float`). The registry decides the row's default [`NEAREST_EVEN`], the
+    /// datum nearest the root, which the correctly rounded evaluator computes: a default-mode run
+    /// records it and gives that datum, a strict run stops; `unnamed-or-none` gives some value or
+    /// none.
+    pub const FLOAT_ROOT_INEXACT_ROUNDING: Self = Self::at("float-root-inexact-rounding");
+
     /// kk:t532-float-atan2, point argument-order: which operand of `atan2Float` is the ordinate,
     /// asked at two finite operands of one format, not negative and not both zero, whose angle
     /// differs between the two orders (`builtin::float`). The registry decides the row's default

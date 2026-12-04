@@ -845,9 +845,9 @@ pub enum HookOutcome<'a> {
 /// - `FreshName`: `substOne` whenever the term it substitutes into holds an application of a
 ///   `binder` production, renamed or not: KORE terms are not quotiented by renaming and the
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
-/// - `OutsideDomain`: `rootFloat` in a degree of 0 or below, and of a negative value or `-0.0` in
-///   an even degree (`float::root_outside_domain`; `docs/amendments.md`, AM-4 and AM-11, determine
-///   the rest); and the evaluator's `\bottom` at a site where the description covers only some
+/// - `OutsideDomain`: `rootFloat` of `-0.0` in an even degree (`float::root_outside_domain`;
+///   a negative value in an even degree and a degree of 0 or below are given no value,
+///   kk:t819-float-root-off-domain, so they reach no class); and the evaluator's `\bottom` at a site where the description covers only some
 ///   arguments ([`Undefinedness::Undescribed`]): `decodeBytes` of a sequence the encoding does
 ///   not decode (`String2Int` and `String2Base` of a text off the radix's syntax, and
 ///   `String2Base` and `Base2String` in a radix outside `2..36`, are no class: their sentences
@@ -869,9 +869,10 @@ pub enum HookOutcome<'a> {
 ///   zero divisor are no class: they are points of kk:t143-float-special-operands, registry
 ///   readings.)
 /// - `FloatRounding`: `Float2Int` at a tie (`float::float2int_tie`). `Int2Float`, `roundFloat`,
-///   an inexact root and `floorFloat`, `ceilFloat` and `truncFloat` are determined
-///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, the point
-///   floor-infinity of kk:t143-float-special-operands.
+///   `floorFloat`, `ceilFloat` and `truncFloat` are determined (`docs/amendments.md`, AM-4 to
+///   AM-6), but `floorFloat` of an infinity, the point floor-infinity of
+///   kk:t143-float-special-operands; an inexact root is the point float-root-inexact-rounding
+///   (kk:t843-float-root-inexact), a registry reading.
 /// - `RangeMapOrder`: `keys_list(M)` and `values(M)` of a ground range map whose listing holds two
 ///   or more entries that are not all one term (`rangemap::lists_in_an_unstated_order`, read on
 ///   the listing where the outcome gives it, and on `M`'s written pieces otherwise): K's text
@@ -4932,6 +4933,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::FLOAT_INEXACT_ARITHMETIC_ROUNDING,
         OpenPoint::FLOAT_EXP_SIN_COS_ATAN_ROUNDING,
         OpenPoint::FLOAT_TRANSCENDENTAL_ROUNDING,
+        OpenPoint::FLOAT_ROOT_INEXACT_ROUNDING,
         OpenPoint::ATAN2_ARGUMENT_ORDER,
         OpenPoint::FLOAT_ATAN2_IRRATIONAL_ROUNDING,
         OpenPoint::FLOAT_REM_ZERO_RESULT_SIGN,
@@ -8751,11 +8753,9 @@ mod tests {
                 float_term("-1.0000000000000000e+00p53x11"),
             ),
             ("FLOAT.trunc", "-1.75f", float_term("-1.00000000e+00p24x8")),
-            (
-                "FLOAT.trunc",
-                "-1.40129846e-45p24x8",
-                float_term("-0e+00p24x8"),
-            ),
+            // Moved: truncFloat of the least negative subnormal was -0.0, IEEE's signed zero; a
+            // zero result is a zero of unstated sign now (kk:t247-float-round-integral (4)),
+            // pinned in `float::tests`.
             // Moved: floorFloat(NaN) was IEEE 754's NaN, which no sentence states; it is the
             // declaration reading now (`float::unary`).
         ];
@@ -8850,34 +8850,22 @@ mod tests {
         }
     }
 
-    /// `rootFloat(F, N)` is IEEE 754 rootn(F, N) for every degree. Degree 2 is the square root,
-    /// except that the even root of -0 is +0 (and so is `sqrtFloat(-0.0)`, the K rule
-    /// `rootFloat(F, 2)`); degree 0 and an even root of a negative value are NaN; a zero gives a
-    /// zero of its sign for an odd positive degree, +0 for an even one, an infinity of its sign
-    /// for an odd negative degree and +inf for an even one; an infinity gives an infinity for a
-    /// positive degree and a zero for a negative one, with its sign for an odd degree and NaN for
-    /// an even root of -inf.
+    /// `rootFloat(F, N)` at a finite nonzero `F` and `N >= 1` is the real Nth root where that is
+    /// a datum (kk:t522-float-root (3), kk:t819-float-root-off-domain (3)), with nothing read. An
+    /// inexact root is the point of kk:t843-float-root-inexact
+    /// (`float::tests::an_inexact_root_reads_its_rounding_row_and_an_exact_root_nothing`).
+    /// Moved: rootFloat was IEEE 754 rootn at every argument, which no sentence states off the
+    /// domain: a negative operand at an even degree and a degree of 0 or below (t819 (4), (6)),
+    /// and an infinite or NaN operand (t522 (6)) are given no value now, not rootn's NaN, zero or
+    /// infinity; `rootFloat(2.0, 2)`, inexact, is no longer taken outside a reading scope.
     #[test]
-    fn float_root_is_the_ieee_rootn_of_every_degree() {
+    fn float_root_is_the_real_root_where_that_is_a_datum() {
         let cases = [
             ("4.0f", 2, "2.00000000e+00p24x8"),
-            ("2.0", 2, "1.4142135623730951e+00p53x11"),
-            ("-4.0f", 2, "NaNp24x8"),
-            // Moved: rootFloat(NaN, 2) was rootn's NaN; the declaration reading now.
-            ("Infinityf", 2, "Infinityp24x8"),
-            ("-Infinity", 2, "NaNp53x11"),
             ("8.0f", 3, "2.00000000e+00p24x8"),
             ("-8.0", 3, "-2.0000000000000000e+00p53x11"),
             ("27.0", 3, "3.0000000000000000e+00p53x11"),
-            ("16.0", -4, "5.0000000000000000e-01p53x11"),
-            ("-8.0", 4, "NaNp53x11"),
-            ("2.0", 0, "NaNp53x11"),
             ("2.0", 1, "2.0000000000000000e+00p53x11"),
-            ("4.0", -1, "2.5000000000000000e-01p53x11"),
-            ("Infinity", -3, "0e+00p53x11"),
-            ("-Infinity", 3, "-Infinityp53x11"),
-            ("-Infinity", -3, "-0e+00p53x11"),
-            ("-Infinityf", 4, "NaNp24x8"),
         ];
         for (value, degree, expected) in cases {
             assert_eq!(
@@ -8889,18 +8877,39 @@ mod tests {
                 "root({value}, {degree})"
             );
         }
-        // The root of a zero token rests on which zero it names: in an odd degree the root has
-        // the zero's sign; in an even positive degree +0's root is +0 and -0's is left open
-        // (outside the described domain), and in a degree of 0 or below both are left open, so
-        // the two zeros have no one datum every model gives.
+        for (value, degree) in [
+            ("-4.0f", 2),
+            ("-8.0", 4),
+            ("2.0", 0),
+            ("16.0", -4),
+            ("4.0", -1),
+            ("Infinityf", 2),
+            ("-Infinity", 2),
+            ("-Infinity", 3),
+            ("Infinity", -3),
+            ("-Infinity", -3),
+            ("-Infinityf", 4),
+            ("-0.0", -2),
+            ("-0.0", -3),
+            ("0.0f", -3),
+        ] {
+            let outcome = evaluate_hook(
+                "FLOAT.root",
+                &[float_term(value), int_term(BigInt::from(degree))],
+            );
+            assert!(
+                !matches!(outcome, Ok(Ok(BuiltinResult::Value(_)))),
+                "root({value}, {degree}): {outcome:?}"
+            );
+        }
+        // The root of a zero token at N >= 1 rests on which zero it names: in an odd degree the
+        // root has the zero's sign; in an even degree +0's root is +0 and -0's is left open
+        // (outside the described domain), so the two zeros have no one datum every model gives.
         for (value, degree, expected) in [
             ("0.0", 2, "0e+00p53x11"),
             ("-0.0f", 2, "0e+00p24x8"),
             ("-0.0", 2, "0e+00p53x11"),
-            ("-0.0", -2, "Infinityp53x11"),
             ("-0.0", 3, "-0e+00p53x11"),
-            ("-0.0", -3, "-Infinityp53x11"),
-            ("0.0f", -3, "Infinityp24x8"),
         ] {
             assert_written_sign(
                 "FLOAT.root",
@@ -10527,22 +10536,18 @@ mod tests {
     /// failure values. A recovered key or a public key is determined (a hex `String` whose letter
     /// digits are lowercase, AM-2). GAP A2: `floorFloat`, `ceilFloat` and `truncFloat` are IEEE
     /// 754's roundToIntegral (`docs/amendments.md`, AM-6), so every argument is determined, a NaN,
-    /// an infinity and a non-integer rounding to a zero among them. GAP A3: in a positive degree,
-    /// `rootFloat` of a NaN, a zero other than `-0.0` in an even degree, an infinity other than
-    /// `-Infinity` in an even degree, and a negative value in an odd degree are IEEE 754's
-    /// `rootn` (AM-11).
+    /// an infinity and a non-integer rounding to a zero among them. In a positive degree,
+    /// `rootFloat` of a zero other than `-0.0` in an even degree and of a negative value in an
+    /// odd degree is no class (kk:t522-float-root, kk:t819-float-root-off-domain; AM-11's root
+    /// part superseded).
     #[test]
     fn values_outside_a_described_domain_are_outside_domain() {
+        // Moved: rootFloat of a negative value or -Infinity in an even degree, and in a degree of
+        // 0 or below, had rootn's value, of this class; it is given no value now
+        // (kk:t819-float-root-off-domain (4), (6); `float::root`), so no class is read there.
         let open = [
-            ("FLOAT.root", vec![float_term("-4.0"), Term::int(2)]),
-            ("FLOAT.root", vec![float_term("-8.0f"), Term::int(4)]),
-            ("FLOAT.root", vec![float_term("-Infinity"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("-0.0"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("-0.0f"), Term::int(4)]),
-            ("FLOAT.root", vec![float_term("4.0"), Term::int(0)]),
-            ("FLOAT.root", vec![float_term("4.0"), Term::int(-2)]),
-            ("FLOAT.root", vec![float_term("-8.0"), Term::int(-3)]),
-            ("FLOAT.root", vec![float_term("0.0"), Term::int(-3)]),
         ];
         for (hook, arguments) in &open {
             assert_eq!(
@@ -10597,25 +10602,22 @@ mod tests {
                 "{hook}"
             );
         }
+        // Moved: `ceilFloat(-0.0)`, `truncFloat(0.0)`, `floorFloat(0.5)`, `ceilFloat(-0.5)` and
+        // `truncFloat(-0.7f)` left the rows: a zero result is a zero of unstated sign
+        // (kk:t247-float-round-integral (4)), no value taken, so no class is read.
         let determined = [
             ("FLOAT.floor", vec![float_term("-0.5")]),
             ("FLOAT.floor", vec![float_term("1.5")]),
             ("FLOAT.floor", vec![float_term("2.0")]),
-            ("FLOAT.ceil", vec![float_term("-0.0")]),
-            ("FLOAT.trunc", vec![float_term("0.0")]),
             ("FLOAT.trunc", vec![float_term("-2.7")]),
-            ("FLOAT.floor", vec![float_term("0.5")]),
-            ("FLOAT.ceil", vec![float_term("-0.5")]),
-            ("FLOAT.trunc", vec![float_term("-0.7f")]),
             // Moved: floorFloat(NaN) and rootFloat(NaN, N) left the rows; the declaration
             // reading now.
             ("FLOAT.ceil", vec![float_term("-Infinity")]),
             ("FLOAT.root", vec![float_term("0.0"), Term::int(2)]),
             ("FLOAT.root", vec![float_term("0.0f"), Term::int(3)]),
             ("FLOAT.root", vec![float_term("-0.0"), Term::int(3)]),
-            ("FLOAT.root", vec![float_term("Infinity"), Term::int(2)]),
-            ("FLOAT.root", vec![float_term("Infinityf"), Term::int(3)]),
-            ("FLOAT.root", vec![float_term("-Infinity"), Term::int(3)]),
+            // Moved: rootFloat of an infinity left the rows; no value now (kk:t522-float-root
+            // (6)).
             ("FLOAT.root", vec![float_term("-8.0"), Term::int(3)]),
             ("FLOAT.root", vec![float_term("-2.0f"), Term::int(5)]),
             ("FLOAT.root", vec![float_term("-2.0"), Term::int(1)]),
