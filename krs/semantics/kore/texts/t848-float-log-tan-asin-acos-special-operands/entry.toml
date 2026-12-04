@@ -80,6 +80,20 @@ source = "manual"
 locator = "docs/user_manual.md:540-544 (K 7.1.337)"
 quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
 
+[[default]]
+parameter = "float-transcendental-nan-operand"
+point = "nan-operand"
+reading = "nan-propagates"
+decided_by = "KCore"
+reason = '''A NaN is Not-a-Number (domains.md:1541) and compares unequal to every value, itself included (1636-1638): it is the value a Float takes where there is no number. So logFloat, tanFloat, asinFloat and acosFloat at a NaN operand have no number to take the function of, and a value that is no number carries that on to where isNaN can test it: a NaN of binary64. The registry reads a NaN so at every neighbour: +Float, -Float, *Float, /Float and ^Float (row float-arith-nan-operand), %Float (row float-rem-nan-operand), absFloat and --Float (rows float-abs-nan, float-neg-nan) and rootFloat (row float-root-nan-operand). nan-no-value would make these four stop at a NaN where those carry it, and a K user implementing a language's math library with them expects the NaN back. The default brings no NaN in where the operand is a number: at a number outside a function's domain (logFloat(-3.0), asinFloat(-2.0)) and at the infinities kk:t848-float-log-tan-asin-acos-special-operands (5) lists, no sentence brings a value that is no number into the result, and those stay silences with no reading (kk:t824-float-log-tan-asin-acos-operands (5)). Here the operand is itself the NaN that the result carries on (kk:t848-float-log-tan-asin-acos-special-operands (3)). LLVM, read from source and not measured, gives a NaN (MPFR's rule for a NaN input; kk:t848-float-log-tan-asin-acos-special-operands [[note]] llvm), as evidence only.'''
+
+[[default]]
+parameter = "float-log-infinity"
+point = "log-infinity"
+reading = "infinity-limit"
+decided_by = "KCore"
+reason = '''Under row float-infinity-token-order, Infinity is the end above every other value of binary64. The natural logarithm is strictly increasing and unbounded on the positive reals: ln x exceeds every real M at every real x above e^M, so its limit toward the top end is that end. infinity-limit extends the logarithm to the top of the order by that continuity, which no sentence states: logFloat(Infinity) is Infinity. The logarithms of the finite data stay finite under row float-transcendental-rounding (the logarithm of the largest binary64 datum is about 709.8), so the default rests on the real function's limit, not on the values of nearby data. It is the extension row float-root-infinite-operand makes at rootFloat(Infinity, N), and rows float-zero-divisor and float-rem-infinite-divisor make at /Float and %Float, so FLOAT treats the top of its order one way at the operations those rows decide. unnamed-or-none would leave logFloat(Infinity) nothing or one Float no sentence names, where the real function's limit names one. A K user implementing a language's logarithm expects the logarithm of +Infinity to be +Infinity. The default holds under kk:t144-float-comparisons's reading ends, and Default records row float-infinity-token-order with it; under its rest the point does not arise as stated. logFloat(-Infinity), and tanFloat, asinFloat and acosFloat at either infinity, where no real near the end has a value of the function or the function has no limit there, stay silences with no reading (kk:t848-float-log-tan-asin-acos-special-operands (5)). LLVM, read from source and not measured, gives the limit (MPFR's rule for a point in the closure of the domain; kk:t848-float-log-tan-asin-acos-special-operands [[note]] llvm), as evidence only.'''
+
 [[reading]]
 name = "nan-propagates"
 points = ["nan-operand"]
