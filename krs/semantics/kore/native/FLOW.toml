@@ -2234,7 +2234,9 @@ reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-occurs], 
 # 9daf0b4e40 (krust 75ce2b3a34 krun of batch3's kcompile of 58fe636085, whose kore.k is 9daf0b4e40's;
 # answer.ts --expect). c5141 to c5143 write the injected one as the left side and answer KK-EQ-OFF-FORM
 # before the family's clean test is asked (precision; they do not reach the collector). c5144 and c5145
-# write a function constant h the run never applies and reach the clean test: a wrong value.
+# write a function constant h the run never applies and reach the clean test: a wrong value there at
+# 9daf0b4e40; since TOPSIDEFIX (rule [t407-overload-equal-clean-whole-side]) KK-OVL-UNCOVERED, measured by
+# kink-flow 0e2b4add35's baseline runs (KRUST_GATE_Z3=system, nice 19) at TOPSIDEFIX's kore.k.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5141-topside-inj-equals-top-whole-sort-nomodel/kore-k.toml"
@@ -2262,18 +2264,18 @@ reason = "precision; KK-EQ-OFF-FORM (UNREADEQ): c5141's text with the right side
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5144-topside-function-equals-top-whole-sort-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
-ticket = "KK-TOPSIDE"
-reason = "a wrong value: kore.k answers the start's finals {top(inj{Int,Exp}(one()))} where the end is open on t407 and the default end is nomodel{kk:t407-overload-uncovered}. c5021's text with its sentence written h() = \\top{Exp}(), h a function constant of Exp with its one-value sentence, applied nowhere by the run. The sentence makes Exp one element, so p(i) is inj{Int,Exp}(one())'s element in every model of the written text and r applies: fin under overload-equal-covered-only, no model under overload-equal, never the start. The family's clean test (ovlFamClean, ovlAllClean) fails a member only where the collector ovlEqRecord records it: the symbols the sentence applies (rule [t407-overload-equal-clean-occurs], here h alone) and its variable sides (rules [t407-overload-equal-clean-variable-side] and [t407-overload-equal-clean-variable-side-and-top], ovlVarSort: an element or set variable, or \\and(V, \\top)). \\top{Exp}() is neither, so the family reads clean and rule [t407-overload-equal-injection] reads p apart from the injection. The fix: ovlVarSort counts a side that denotes the whole sort at every valuation as a variable side at that sort (\\top{S}(), \\not{S}(\\bottom{S}()), \\exists{S}(X:S, X:S), an \\and of such sides, an \\or with one such operand), so the family is not clean and the pair is KK-OVL-UNCOVERED, a ticket; counting more only turns a value into a ticket. Closed forward by that collector fix (a separate lane)"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-whole-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX): c5021's text with its sentence written h() = \\top{Exp}(), h a function constant of Exp with its one-value sentence, applied nowhere by the run. The side \\top{Exp}() is no variable, no application, no domain value and not member-free, so it counts as a variable side at Exp (the \\equals's operand sort): the family is not clean, and, closed (the pick overload-equal), the injection pair is the ticket. By meaning the sentence makes Exp one element, p(i) is inj{Int,Exp}(one())'s element in every model, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Before TOPSIDEFIX (main at 9daf0b4e40) kore.k answered the start's finals here, a wrong value (KK-TOPSIDE). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5145-topside-function-equals-exists-whole-sort-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"top\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"one\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
 cites = "kk:t407-overload-uncovered"
-ticket = "KK-TOPSIDE"
-reason = "a wrong value: kore.k answers the start's finals {top(inj{Int,Exp}(one()))} where the end is open on t407 and the default end is nomodel{kk:t407-overload-uncovered}. c5144's text with the right side \\exists X:Exp. X, which denotes all of Exp; its one variable is bound, so ovlVarSides finds no \\equals or \\in with a variable side and the collector records h alone: the family reads clean and p reads apart from the injection, as at c5144. Closed forward by the same collector fix: a side that denotes the whole sort (here \\exists{S}(X:S, X:S)) counts as a variable side at S"
+ticket = "KK-OVL-UNCOVERED"
+reason = "precision; KK-OVL-UNCOVERED (rule [t407-overload-equal-clean-whole-side], then rule [t407-overload-equal-injection-unclean]; TOPSIDEFIX): c5144's text with the right side \\exists X:Exp. X, which denotes all of Exp. The side is an \\exists, not member-free, so it counts as a variable side at Exp: the family is not clean and the injection pair is the ticket, as at c5144. By meaning the default end is nomodel, as at c5144; a ticket, no value. Before TOPSIDEFIX (main at 9daf0b4e40) kore.k answered the start's finals here, a wrong value (KK-TOPSIDE). Closed forward by a reader that decides whether the written sentences leave overload-equal a model"
 
 # KRUSTPORT2 (2026-12-04): probes of krust's WRITTENNOMODEL-5 (bd54f29921) and ANSWERKIND-D (38dcae82fa)
 # at main 637044a835's kore.k. `reaches` by krust 75ce2b3a34 krun of that kore.k's kcompile (nice 19,

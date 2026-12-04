@@ -3589,12 +3589,12 @@ module KORE-NATIVE
   syntax KoreSorts ::= ovlResultOf(KItem)                    [function, total, symbol(ovlResultOf)]    // F's entry: its result sort, one item, or none
   syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
   rule [t407-overload-equal-clean-variable-side]: ovlVarsOf(P:KorePattern) => #if ovlStatesNoEq(P) #then .List #else ovlVarSides(P) #fi
-  rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
-    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlVarSidesAll(ListItem(A) ListItem(B))
-  rule ovlVarSides(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => ovlVarSort(A) ovlVarSort(B) ovlVarSidesAll(ListItem(A) ListItem(B))
-  rule ovlVarSides(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
-    => ovlVarSort(A) ovlVarSort(B) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
+    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\equals { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\in { S1:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => ovlVarSort(A) ovlVarSort(B) ovlWholeSide(A, S1) ovlWholeSide(B, S1) ovlVarSidesAll(ListItem(A) ListItem(B))
   rule ovlVarSides(P:KorePattern) => ovlVarSidesAll(subPatterns(P)) [owise]
   rule ovlVarSidesAll(.List) => .List
   rule ovlVarSidesAll(ListItem(P:KorePattern) L) => ovlVarSides(P) ovlVarSidesAll(L)
@@ -3614,6 +3614,46 @@ module KORE-NATIVE
   rule [t407-overload-equal-clean-variable-side-and-top]: ovlVarSort(\and { S:KoreSort } ( Ps:KorePatterns )) => ovlVarSort(andTop(\and { S } ( Ps )))
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
   rule ovlVarSort(_) => .List [owise]
+  // TOPSIDEFIX: a side need not be a variable to speak of a member's terms. \top{Exp}() denotes all of
+  // Exp, as do \not{Exp}(\bottom{Exp}()) and \exists{Exp}(X, X); \not{Exp}(c()) denotes every element but
+  // c's, \or{Exp}(d(), \top{Exp}()) all of Exp, \exists X. \and(X, \ceil(..)) all of Exp where the
+  // \ceil holds. Each holds the members' terms at every valuation, and an \equals (or \in) makes them
+  // one with (or inside) the other side's: with h() = \top{Exp}() written beside g(inj{Int,Exp}(X)) =
+  // p(X), h's one element is all of Exp, so p(i) is inj{Int,Exp}(one())'s element in every model, and
+  // under overload-equal the text has no model (native/controls/c5144-topside-function-equals-top-whole-
+  // sort-nomodel and c5145, h() = \exists X. X; main at 9daf0b4e40 answered the start's finals there,
+  // the family read clean). A list of whole-sort forms misses the rest of these, so the test is the other
+  // way round: every side of an \equals or \in (the operand sort S1 its own first sort) that is no
+  // variable (ovlVarSort's), no application and no domain value (the symbol collector's, as before) and
+  // not recognised member-free counts as a variable side at S1. Member-free (ovlSideFree): \bottom, which
+  // denotes nothing; an \and with an operand that is an application, a domain value or member-free, since
+  // the \and denotes a part of that operand; an \or all of whose operands are. \and{S}(P, \top{S}())
+  // reads as P (andTop), so kompile's right sides \and(t, \top) stay t. Counting a side that holds no
+  // member's term only leaves a ticket where a value was, never a value. Not read yet (TOPSIDEFIX-2): an
+  // application side carries its symbols alone, so a whole-sort pattern below an application's argument,
+  // inj{Int,Exp}(\top{Int}()), or a function application's value is not counted.
+  // Alternative (MUTATIONS.toml topsidefix-whole-side-unread): rule
+  // [t407-overload-equal-clean-whole-side] .List, a side no variable read as no variable side, as before
+  // TOPSIDEFIX.
+  syntax List ::= ovlWholeSide(KorePattern, KoreSort)       [function, total, symbol(ovlWholeSide)]   // a side, the operand sort of its \equals or \in
+  syntax Bool ::= ovlSideFree(KorePattern)                  [function, total, symbol(ovlSideFree)]
+                | ovlSidesFreeAny(KorePatterns)             [function, total, symbol(ovlSidesFreeAny)]
+                | ovlSidesFreeAll(KorePatterns)             [function, total, symbol(ovlSidesFreeAll)]
+  rule ovlWholeSide(`kore'ElemVar`(_:KoreId, _:KoreSort), _:KoreSort) => .List
+  rule ovlWholeSide(`kore'SetVar`(_:KoreSetVarId, _:KoreSort), _:KoreSort) => .List
+  rule ovlWholeSide(P:KorePattern, S:KoreSort) => ovlWholeSide(andTop(P), S)
+    requires andTop(P) =/=K P
+  rule [t407-overload-equal-clean-whole-side]: ovlWholeSide(P:KorePattern, S:KoreSort) => #if ovlSideFree(P) #then .List #else ListItem(S) #fi [owise]
+  rule ovlSideFree(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => true
+  rule ovlSideFree(\dv { _:KoreSort } ( _:KoreString )) => true
+  rule ovlSideFree(\bottom { _:KoreSort } ( )) => true
+  rule ovlSideFree(\and { _:KoreSort } ( Ps:KorePatterns )) => ovlSidesFreeAny(Ps)
+  rule ovlSideFree(\or { _:KoreSort } ( Ps:KorePatterns )) => ovlSidesFreeAll(Ps)
+  rule ovlSideFree(_) => false [owise]
+  rule ovlSidesFreeAny(.KorePatterns) => false
+  rule ovlSidesFreeAny(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ovlSideFree(P) orBool ovlSidesFreeAny(Ps)
+  rule ovlSidesFreeAll(.KorePatterns) => true
+  rule ovlSidesFreeAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ovlSideFree(P) andBool ovlSidesFreeAll(Ps)
   rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
   rule ovlVarTag(.List) => .Set
   rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)

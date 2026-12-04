@@ -42,14 +42,17 @@ Why h and not inj{Int,Exp}(one()) as the sentence's left side: c5141 to c5143 wr
 there, and kore.k answers KK-EQ-OFF-FORM there (an unread sentence applies a symbol the run evaluates)
 before the family's clean test is asked. h is applied by no rule and by no start, so the run reaches the
 match of p against the injection, where the clean test decides.
-What kore.k reaches (main at 9daf0b4e40, krust 75ce2b3a34): the start's finals
-done({top(inj{Int,Exp}(one()))}), a value no reading gives: a wrong value (FLOW.toml, KK-TOPSIDE).
-The family's clean test (ovlFamClean, ovlAllClean) fails a member only where the collector
-(ovlEqRecord) records it: the symbols the sentence applies (rule [t407-overload-equal-clean-occurs],
-h alone here) and its variable sides (ovlVarSort: an element or set variable, or \and{S}(V, \top)).
-\top{Exp}() is neither, so the family reads clean and rule [t407-overload-equal-injection] reads p
-apart from the injection. The fix: a side that denotes the whole sort at every valuation counts as a
-variable side at that sort.
+What kore.k reached before TOPSIDEFIX (main at 9daf0b4e40, krust 75ce2b3a34): the start's finals
+done({top(inj{Int,Exp}(one()))}), a value no reading gives: a wrong value. The family's clean test
+(ovlFamClean, ovlAllClean) failed a member only where the collector (ovlEqRecord) recorded it: the
+symbols the sentence applies (rule [t407-overload-equal-clean-occurs], h alone here) and its variable
+sides (ovlVarSort: an element or set variable, or \and{S}(V, \top)). \top{Exp}() is neither, so the
+family read clean and rule [t407-overload-equal-injection] read p apart from the injection.
+What kore.k reaches since TOPSIDEFIX (kink-flow 0e2b4add35's baseline run, KRUST_GATE_Z3=system):
+unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver). Rule [t407-overload-equal-clean-whole-side] counts
+a side that is no variable, no application, no domain value and not recognised member-free as a
+variable side at its \equals's operand sort; \top{Exp}() is such a side at Exp, so the family is not
+clean and, closed, the injection pair is the ticket: a ticket, no value.
 '''
 
 [[end]]

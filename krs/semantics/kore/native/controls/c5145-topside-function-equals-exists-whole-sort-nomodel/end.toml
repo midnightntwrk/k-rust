@@ -25,10 +25,14 @@ policy meet-closed-family (registry row overload-uncovered-arguments) picks over
 being closed under meets. So the strict end is open on kk:t407-overload-uncovered, and in default mode
 the theory has no model. No other entry separates two elements of Exp (c5144's argument). In no
 reading is top(inj{Int,Exp}(one())) the end.
-What kore.k reaches (main at 9daf0b4e40, krust 75ce2b3a34): the start's finals
-done({top(inj{Int,Exp}(one()))}), a value no reading gives: a wrong value (FLOW.toml, KK-TOPSIDE), as
-at c5144. The variable X is bound under the \exists and stands as no \equals or \in operand, so
-ovlVarSides records no variable side, the collector records h alone, and the family reads clean.
+What kore.k reached before TOPSIDEFIX (main at 9daf0b4e40, krust 75ce2b3a34): the start's finals
+done({top(inj{Int,Exp}(one()))}), a value no reading gives: a wrong value, as at c5144. The variable
+X is bound under the \exists and stands as no \equals or \in operand, so ovlVarSides recorded no
+variable side, the collector recorded h alone, and the family read clean.
+What kore.k reaches since TOPSIDEFIX (kink-flow 0e2b4add35's baseline run, KRUST_GATE_Z3=system):
+unsupported(KK-OVL-UNCOVERED) (FLOW.toml's waiver), as at c5144: the side \exists X:Exp. X is not
+recognised member-free, so rule [t407-overload-equal-clean-whole-side] counts it as a variable side at
+Exp and the family is not clean: a ticket, no value.
 '''
 
 [[end]]
