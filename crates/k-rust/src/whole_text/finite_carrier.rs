@@ -607,6 +607,7 @@ fn class_verdicts(
                         form: UndecidedForm::WrittenEqualityApart,
                         entry: WRITTEN_FACTS_ENTRY,
                         ingredient: Some(BOOL_CARRIER_ENTRY),
+                        apartness: &[],
                         sentence: sentence(&merges),
                         witness: format!(
                             "at every valuation: {} and {} are two different elements, each its \
@@ -654,6 +655,7 @@ fn class_verdicts(
                     form: UndecidedForm::WrittenEqualityApart,
                     entry: WRITTEN_FACTS_ENTRY,
                     ingredient,
+                    apartness: &[],
                     sentence: sentence(&written),
                     witness: format!(
                         "at every valuation: {member}'s set has an element, which {stated}; the \

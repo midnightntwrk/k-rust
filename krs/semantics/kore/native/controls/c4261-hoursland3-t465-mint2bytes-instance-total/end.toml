@@ -34,9 +34,14 @@ element stepping to d1 alone in one and to both in the other (c(X) => d asks a s
 every element of it), have the finals {d1} and {d1, d2}, while every pattern without \next,
 \rewrites or \mu denotes one set in both: t423 (7)'s pair, so at-least-one parts the end. go, c and d
 carry functional{}(), which under kk:t397-functional-attribute-alone's default functional-axiom
-states the bound the erratum sets aside; the end parts only where both points take their non-default
-readings, so the strict end is open on kk:t400-ctor-functional and kk:t397-functional-attribute-alone
-(by c126's test, a8 2026-12-02 07:15). t468 and t03 are not open: m2b{SixtyFour}(1p64)'s existence is
+states the bound the erratum sets aside. d also carries injective{}() without function{}(), so it is
+in kk:t493-injective-attribute-alone's scope (its (9)): t493's unique-output states the functional
+pattern for d (its (6); introduction-to-matching-logic.tex:960-964), whose at-most half is d's
+at-most part, and t493's other readings state an injectivity or nothing, and no value count. The end
+parts only where the three points take their non-default readings, so the strict end is open on
+{t397, t400, t493}: the at-most part of d stands under t397's functional-axiom, t400's one-value, or
+t493's unique-output (the functional pattern) (by c126's test; a8 with KCore, 2026-12-05; a8's
+2026-12-01 set {t397, t400} is superseded here). t468 and t03 are not open: m2b{SixtyFour}(1p64)'s existence is
 t465's, settled.
 The end under t400's one-value and t397's functional-axiom: {d}.
 What this control tells. It is c3941 at an instance. Reading t465's one-value fact only where the
@@ -49,7 +54,7 @@ symbol (t465-hooked-left-out-taken) does the same. Reading no value where the fa
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone"]
+open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
 
 [default_end]
 finals = ['Lbld{}()']

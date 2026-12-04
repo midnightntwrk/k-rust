@@ -25,9 +25,15 @@
 #   symbol carrying unit{}() by its exact form and never extended by analogy (kk:t100-ctor-unit
 #   [ruling.kore]; kk:t401-inj-ctor-distinct [ruling.kore] (7)), and c carries no unit{}(), so they stay
 #   in the theory. Only at-least parts are used, so both readings of
-#   kk:t400-ctor-functional keep the no model. The end is nomodel {t406}, as at
-#   c4984-wholeinja2-rhs-apart-p-idem-ticket, where the convention's law likewise meets written
-#   sentences.
+#   kk:t400-ctor-functional keep the no model.
+#   Which entries the no model names. The construct is kk:t836-written-facts-no-denotation's clause (g): a
+#   written injectivity sentence of c (:10) beside sentences that make c(a, b) and c(b, a) one set, a and b
+#   written apart (:11), and c(a, b) given an element by a written one-value sentence (:9). (g)'s "written
+#   sentences" that state the two applications, as (f)'s, cover a sentence added by a convention the naming
+#   line names (a law), KCore's ruling of 2026-12-05: here t406's commutativity law states them one set.
+#   Without the law the written sentences have a model (the ground terms over a, b, c), so t406 is needed
+#   beside t836. t406 is settled, so the end is nomodel {t406, t836}, as at
+#   c4984-wholeinja2-rhs-apart-p-idem-ticket, where the convention's law likewise meets written sentences.
 #   What krust answers: the convention-law-unread ticket in both modes (never the final b, which the run
 #   gives without the whole-text step).
 
@@ -38,4 +44,4 @@ MODULE = "C5006-KRUSTPORT-COMM-ATTR-CTOR-WRITTEN-NOCONF-NOMODEL"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "nomodel(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")))" } }]
+ends = [{ cells = { answer = "nomodel(`_Set_`(`SetItem`(#token(\"\\\"kk:t406-ctor-algebraic-attribute\\\"\",\"String\")),`SetItem`(#token(\"\\\"kk:t836-written-facts-no-denotation\\\"\",\"String\"))))" } }]
