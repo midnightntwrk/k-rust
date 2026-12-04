@@ -26,8 +26,9 @@ The theory has no model. Every carrier is non-empty and the no-junk sentence hol
 denotes T's whole carrier, so every element of T is inj{A,T}(a) for some a of A; c has an element by
 t400, and it is in inj's image, which t401's sentence denies. The contradiction is t401 [ruling.kore]
 (7)'s case, a written sentence contradicting the convention's; c's element, the other ingredient, is
-admitted by no clause of t401 and is t400's under every reading. So the end is
-nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), strict: no reading of any entry gives the
+admitted by no clause of t401 and is t400's under every reading. So this route gives
+nomodel(kk:t400-ctor-functional, kk:t401-inj-ctor-distinct), strict, and T836I below adds t836's id
+to the end: no reading of any entry gives the
 text a model (t397 does not enter, c carrying no functional{}(); t396 does not, c carrying no
 constructor{}()). Were t400's id to be left out because the entry is unsettled, the end would be
 nomodel(kk:t401-inj-ctor-distinct) alone; either way it is no value.
