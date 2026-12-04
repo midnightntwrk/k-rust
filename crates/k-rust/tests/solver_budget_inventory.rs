@@ -318,7 +318,7 @@ const PRODUCERS: &[Producer] = &[
         file: "kink/crates/kink-flow/src/manifest.rs",
         item: "fn backend_options",
         test: (
-            "kink/crates/kink-flow/tests/manifest.rs",
+            "kink/crates/kink-flow/tests/all/manifest.rs",
             "a_minimal_manifest_takes_every_default",
         ),
     },
