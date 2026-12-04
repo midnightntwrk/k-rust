@@ -425,7 +425,9 @@ impl Selectors {
         // An additional ceil row about the projection can alter the supported contract: decline
         // this specialized reading rather than selecting a convenient source subset. Checked
         // first, so each projection is examined from its one domain row only, and its inverse
-        // candidates are read once per catalog.
+        // candidates are read once per catalog. The count over-counts: a further withheld ceil
+        // claim (`definedness::ceil_claim_gate`), which no site applies, is counted as a row too,
+        // so beside one the projection is declined, the weaker answer, never a wrong contract.
         let index = TermIndex::Symbol(symbol.name.clone());
         if definition
             .ceil_theory()
@@ -443,6 +445,17 @@ impl Selectors {
         let [Predicate::Exists(value, image)] = predicates.as_slice() else {
             return None;
         };
+        // A domain row carrying `simplification` at the (unhooked, above) projection is a ceil
+        // claim: no sentence of the theory, and withheld at every site unless proved
+        // (`definedness::ceil_claim_gate`, a8 Q-M3). Set aside before its image and embedding
+        // are read, so no contract, and no definedness decided from one (`selector_domain`),
+        // rests on a withheld claim. Asked only once the row has the `\exists` shape: the
+        // validator proves only `\top` claims and declines this one at its shape, before any walk.
+        // A walk here, inside the selector catalog's one-time initialization, could reach
+        // `selector_domain` and so this catalog again.
+        if crate::definedness::ceil_claim_gate(definition, domain_rule).withheld() {
+            return None;
+        }
         let Predicate::Equals(image_input, embedding) = image.as_ref() else {
             return None;
         };
@@ -1034,6 +1047,45 @@ mod tests {
                 .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
                 .is_none()
         );
+    }
+
+    /// A domain row carrying `simplification` at the unhooked projection is a ceil claim, not a
+    /// sentence of the theory: withheld in every mode (`definedness::ceil_claim_gate`, a8
+    /// Q-M3), so no selector contract rests on it and the domain obligation stays owed
+    /// (`selector_domain` answers nothing, so `definedness::apply_ceil_equation` decides no
+    /// `\ceil` from it). The contrast differs only in the attribute: the same row as an axiom,
+    /// as k-rust's compiler emits it (only the inverse carries `simplification`), supplies the
+    /// contract.
+    #[test]
+    fn a_withheld_domain_claim_supplies_no_selector_contract() {
+        let claimed = SOURCE.replace(
+            r#"[label{}("domain")]"#,
+            r#"[simplification{}(),label{}("domain")]"#,
+        );
+        assert_ne!(claimed, SOURCE);
+        let obligation = "p{}(inj{SortS{},SortC{}}(Y:SortS{}))";
+        for (source, axiom) in [(claimed.as_str(), false), (SOURCE, true)] {
+            let definition = load(source);
+            let domain_row = definition
+                .ceil_theory()
+                .get(&TermIndex::Symbol(Name::from("p")))
+                .and_then(|groups| groups.values().flatten().next().cloned())
+                .unwrap();
+            assert_eq!(
+                crate::definedness::ceil_claim_gate(&definition, &domain_row).withheld(),
+                !axiom
+            );
+            assert_eq!(
+                definition
+                    .selector(&Sort::simple("SortC"), &Sort::simple("SortS"))
+                    .is_some(),
+                axiom
+            );
+            assert_eq!(
+                selector_domain(&definition, &term(&definition, obligation)),
+                axiom.then_some(true)
+            );
+        }
     }
 
     #[test]

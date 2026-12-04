@@ -635,6 +635,10 @@ impl BackendDefinition {
             }
             // H3: no lemma or ceil equation is offered at the index (the ceil equations as the
             // definedness walk offers them, a bare-variable one included), and the load admits it.
+            // The count over-counts: it takes in withheld ceil claims too
+            // (`definedness::ceil_claim_gate`), which no site applies, so a head whose only ceil
+            // equation is a withheld claim is not marked. That only leaves a head unmarked, the
+            // weaker answer, never a wrong mark (a8, 2026-12-04).
             let index = TermIndex::Symbol(name.clone());
             if self.simplification_theory().contains_key(&index)
                 || !applicable_groups(self.ceil_theory(), &index).is_empty()

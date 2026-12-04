@@ -212,6 +212,11 @@ pub mod tickets {
     /// ([`crate::backend::execution::NoModelAnswer::ContradictedCeilLemma`]). A sound answer
     /// would come from the equations without the lemma, which krust does not compute. Proposed
     /// spelling, for k-rust-a8.
+    ///
+    /// Since a `simplification` ceil claim no decider proves is withheld (no site applies it, and
+    /// its record answers nothing), the one record that reaches this ticket is a ceil axiom's,
+    /// one without `simplification`, which only KORE writes (MAINFIX-5; a8's ruling 1 of
+    /// 2026-12-04 reads that one as the whole text's no-model question, open).
     pub const CONTRADICTED_CEIL_LEMMA: &str = "KK-KRUST-L3-CONTRADICTED-CEIL-LEMMA";
     /// The check krust lacks: whether a path's condition has an instance, by a witness or a
     /// decided `sat` of an exact translation. An execution never asks it
