@@ -2654,9 +2654,11 @@ reason = "precision; Infinity +Float 1.0f, two formats: t145 decides only a resu
 # CYCUNIT (2026-12-04): a soundness probe of kore.k's cycle reader at a unit{}() constructor, after krust's
 # CYCLEEQ (5f2dcefbaf), HARTSRES (ac50e65f75), HARTSRES-2 (2611ee20ce) and UNITCONTRA (157102e45e).
 # `reaches` by krust 75ce2b3a34 krun of the kcompile of kore.k before C5101 and NOBASEFAM (neither bears on
-# cycles or unit laws), the answer cell printed by the binding (answer.ts's reader). c5150, c5151 and
-# c5155 answer their ends ({found}, {found}, the conditioned list) and need no waiver: no cycle through a
-# unit constructor is refuted. The three below answer tickets, no value: precision, not wrong values.
+# cycles), the answer cell printed by the binding (answer.ts's reader). c5150, c5151, c5155 and c5156
+# answer their ends ({found}, {found}, the conditioned list twice) and need no waiver: no cycle through a
+# unit constructor is refuted, by the attribute route (c5155) or with the t100 (4) errata written (c5156).
+# Not probed: a unit constructor that is an overload member. The three below answer tickets, no value:
+# precision, not wrong values.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5152-cycunit-hartsres-no-operand-sort-acyclic/kore-k.toml"
