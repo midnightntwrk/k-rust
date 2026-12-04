@@ -9201,17 +9201,26 @@ fn found_root_bottom(
     if rests_on_functional_attribute(subject) && TotalStep::stated(total_step) {
         return found_bottom(&found, total_step, assumptions);
     }
-    let depends = crate::path_facts::depends_since(before_root);
+    // A refuted `ensures` is the no-value half of the contradiction. Where its refutation rests
+    // on a clash or a decomposition only `constructor{}()` states (kk:t396-ctor-attribute-alone's
+    // default `constructors-unless-equated`, at a constructor the `ensures` itself equates,
+    // `definition::ensures_side_heads`), that reading is the record's own ingredient, as the
+    // apartness is a tie's (`path_facts::note_equation_tie`): recorded on the path, the no model
+    // holds under it. Any other dependence keeps the record from being ground.
+    let source = NoValueSource::own_result(rule);
+    let depends = if source == NoValueSource::EquationCondition {
+        crate::path_facts::depends_since_beside(
+            before_root,
+            crate::open_point::OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+        )
+    } else {
+        crate::path_facts::depends_since(before_root)
+    };
     if !claimed_one_value(subject)? {
         return found_bottom(&found, total_step, assumptions);
     }
     crate::path_facts::note_contradicted_total_depending(
-        &ContradictedTotal::new(
-            subject.clone(),
-            rule,
-            subject.clone(),
-            NoValueSource::own_result(rule),
-        ),
+        &ContradictedTotal::new(subject.clone(), rule, subject.clone(), source),
         assumptions.unconditional(),
         depends,
     );
