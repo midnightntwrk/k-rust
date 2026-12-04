@@ -13,22 +13,28 @@ sorts is (kk:t454-sort-parametric-hook-signature (1)). So udiv{SixtyFour} is hoo
 (M{SixtyFour}, M{SixtyFour}) : M{SixtyFour}, and its attributes are the declaration's, that is, every
 member's of the family.
 The value of udiv{SixtyFour}(7p64, 0p64). The divisor is zero: kk:t441-mint-division-by-zero's point,
-where K's text states no value and no absence of one (its (3)-(5)); its readings choose between them,
-and its registry default no-value argues from K's declaration being function and not total (t441 (2),
-domains.md:3005-3008). This text's declaration writes total{}() beside function{}(): the symbol has
-exactly one value at every argument (kk:t465-total-with-function, settled; function{}() the upper
-bound, total{}() the lower), read through kk:t405-hook-attribute [ruling.kore] (1)'s bridge, keyed on
-the attribute strings and the signature, hooked or not (k-rust-a8's existence basis (e), 2026-12-02
-05:00), at every instance of the family. A decided reading chooses only where the text is silent and
-keeps every written sentence; here the text is not silent about whether the application has a value
-(k-rust-a8, 2026-12-02, HOURSLAND5). So udiv{SixtyFour}(7p64, 0p64) is one element v of M{SixtyFour}
-that no sentence names (kk:t296-total-silent-hook's point at a total hooked symbol), not a no model.
-t441 is not open: its readings each take the text's sentences with them, and with total{}() written
-each gives v one value (no-value's and rest's "none" contradict the declaration, some-value's "some
-value" is v, modulus-dividend's quotient is as rest leaves it): every reading gives {d}.
-The steps. go's one successor is c(v); c(X) => d gives c(v) the successor d, final (no left side holds
-d): the finals are {d}. go's right side always has a value, so kk:t03-applied-rule-blocks does not part
-the end, and d does not hold the application, so no condition stands beside it.
+where K's text states no value and no absence of one (its (3)-(5)); its readings choose between them
+(no-value, some-value, rest, modulus-dividend). This text's declaration writes total{}() beside
+function{}(): the symbol has exactly one value at every argument (kk:t465-total-with-function,
+settled; function{}() the upper bound, total{}() the lower), read through kk:t405-hook-attribute
+[ruling.kore] (1)'s bridge, keyed on the attribute strings and the signature, hooked or not (k-rust-a8's
+existence basis (e), 2026-12-02 05:00), at every instance of the family.
+The readings. t441's readings are flat: none carries a scope clause over a total declaration ("None of
+the four is total", t441 (2), describes K's library, not a limit on the reading; REACH, KCore's reading
+checked by k-rust-a8 against t441, kk:t447-replaceat-memset-negative-start, kk:t296-total-silent-hook,
+c4111, c4247 and this control, 2026-12-05). Under no-value the application is the empty set
+(kk:t405-hook-attribute [ruling] (B)) and t465 makes it exactly one element of M{SixtyFour}; no subset
+of the carrier is both (introduction-to-matching-logic.tex:704-713, 960-964), so the text has no model,
+which t465's reason (5) states: a fact giving its symbol no value at some argument leaves the text no
+model. Under some-value, rest and modulus-dividend the application is one element v that no sentence
+names (rest's "none" is excluded by t465, modulus-dividend's quotient is as rest leaves it), and the
+end is the one below. So t441 parts the end. kk:t296-total-silent-hook does not keep the value: its (5)
+limits t296 to points where no prose states a value, and its (4) rejects t296's own reading entry-wide;
+it is no yield of t441's decided reading.
+The steps where the application has a value. go's one successor is c(v); c(X) => d gives c(v) the
+successor d, final (no left side holds d): the finals are {d}. go's right side then has a value, so
+kk:t03-applied-rule-blocks does not part the end, and d does not hold the application, so no condition
+stands beside it.
 The counts of go, c and d are c4261-hoursland3-t465-mint2bytes-instance-total's: kk:t400-ctor-functional's
 test selects them, and they carry functional{}() and injective{}() without function{}(), so the end
 parts only where t400's at-least-one, kk:t397-functional-attribute-alone's stated-laws-only and a
@@ -37,19 +43,29 @@ reading of kk:t493-injective-attribute-alone other than unique-output (the funct
 pair: d two elements, finals {d1} against {d1, d2}; k-rust-a8's ruling on t400 with t397, 2026-12-02
 07:15; c126's test). So the strict end is open on {t397, t400, t493}: the at-most part of d stands
 under t397's functional-axiom, t400's one-value, or t493's unique-output (the functional pattern) (a8
-with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). t441, t468
-and t03 are not open: udiv{SixtyFour}(7p64, 0p64)'s existence is t465's, settled.
-The end under t400's one-value and t397's functional-axiom: {d}.
-What this control tells. Keeping t441's decided no value against the declared total{}() (mutation
-t441-total-declared-unread) gives the application no element, go no successor, and the end {}, which is
-not this end. Reading t465's one-value fact only where the symbol is applied at no sort arguments
-(mutation t465-instance-unread) gives the instance no one value, so t441's default stands and the end
-is {} too. The same text less total{}() ends in {} (t441's default, the declaration silent).
+with KCore, 2026-12-05; a8's 2026-12-01 set {t397, t400} is superseded here). With t441 (above), the strict end is open on {t397, t400, t441, t493}; t468
+and t03 are not open.
+The default end. The registry decides mint-division-by-zero = no-value (t441's [default]); under it the
+text has no model, whatever t397, t400 and t493 give, since no model has an end to count. The entry
+named is the one that supplies the one value, t465 (its reason (5)), by role as HOOKNV names a stated
+no value at a total function (native/controls/c5340-hooknv-t465-total-get-past-end):
+kk:t836-written-facts-no-denotation's clause (c) leaves a no value beside the one value function{}()
+beside total{}() states to t465 (t836 reason (6), "Narrowed (the hook form)"). t441's reading is
+recorded among the defaults, not named. The [default_end] is nomodel(kk:t465-total-with-function).
+kore.k reads it at rule t441-mint-div-zero-no-value (hNoValueDecided) and, through mintParamAt, rule
+t465-decided-no-value-total-no-model.
+What this control tells. reach-decided-no-value-total-yields-taken, the decided no value yielding to
+t465's one value (HOURSLAND5's reading, which REACH reverses): the application the unnamed value v and
+the end {d}, a value where the default end has no model. t441-total-declared-unread, the decided no
+value read as the unsorted one: the application empty with the clash unread, go no successor, the end
+{}. Reading t465's one-value fact only where the symbol is applied at no sort arguments (mutation
+t465-instance-unread) gives the instance no one value, so t441's no value stands alone and the end is
+{} too. The same text less total{}() ends in {} (t441's default, nothing stating the one value).
 '''
 
 [[end]]
-open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t493-injective-attribute-alone"]
+open = ["kk:t400-ctor-functional", "kk:t397-functional-attribute-alone", "kk:t441-mint-division-by-zero", "kk:t493-injective-attribute-alone"]
 
 [default_end]
-finals = ['Lbld{}()']
-defaults = { constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
+nomodel = ["kk:t465-total-with-function"]
+defaults = { mint-division-by-zero = "no-value", constructor-term-value-count = "one-value", functional-attribute-meaning = "functional-axiom" }
