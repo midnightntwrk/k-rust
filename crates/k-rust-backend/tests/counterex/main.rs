@@ -10,6 +10,7 @@
 
 #![cfg(feature = "z3")]
 
+mod census;
 mod engine;
 mod sweep;
 mod sweep_krust;
