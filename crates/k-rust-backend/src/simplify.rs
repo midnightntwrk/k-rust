@@ -875,7 +875,27 @@ fn simplify_pattern_details(
 /// context `C` consists of total symbols (constructors, cells, injections, `kseq`, `dotk`, and
 /// collections), whose own definedness is not an open obligation. Under a partial application
 /// the conjunct stays explicit, as the obligation `ceil_term` reports for that application.
+///
+/// The opaque `\ceil` of a collection whose value rests on the reading `hook-carries` of
+/// hook-at-declared-sort (`term::element_open_point`), the atom the definedness walk leaves
+/// where it takes no reading, also stays explicit, though the term entails it (a8 Q-C3): where
+/// it is undecided, the pattern holds only where it holds, and a pattern that does not state it
+/// reads as unconditional, so an answer would appear without the condition it carries (as a
+/// proof's `start_defined_where` states the start's, a8 Q69). Keeping an entailed conjunct
+/// denotes the same instances in every reading, so no reading is asked here.
 fn ceil_entailed_by_term(predicate: &Predicate, term: &Term) -> bool {
+    let (Predicate::Ceil(subject) | Predicate::Defined(subject)) = predicate else {
+        return false;
+    };
+    crate::term::element_open_point(subject.kind()).is_none()
+        && occurs_under_total_context(term, subject)
+}
+
+/// Whether `predicate` states only the definedness of `term` itself: `\ceil(t)` or `Defined(t)`
+/// of a `t` under a total context of `term`, which `term` entails ([`ceil_entailed_by_term`],
+/// the collection kept explicit included). A pattern whose constraints are all such denotes
+/// `term` where it exists and nothing else: for a ground `term`, at most one configuration.
+pub(crate) fn states_the_terms_own_definedness(predicate: &Predicate, term: &Term) -> bool {
     let (Predicate::Ceil(subject) | Predicate::Defined(subject)) = predicate else {
         return false;
     };
@@ -16034,6 +16054,10 @@ mod tests {
     /// which the default `constructors-unless-equated` does not state (t396 (11), ruling a8),
     /// the equation stays open in every scope, after the default records that reading; a
     /// strict run stops there.
+    ///
+    /// The maps are the library's Map, their element at `(KItem, KItem)` (kk:t405-hook-attribute
+    /// [ruling.kore] (2)), keys and values injected into `KItem`: K's text states their binding
+    /// and concatenation (kk:t36-map-concat), so what is read is the keys' apartness alone.
     #[test]
     fn map_key_sets_are_apart_reading_nothing_only_where_their_keys_are() {
         use crate::open_point::CONSTRUCTORS_UNLESS_EQUATED;
@@ -16042,13 +16066,17 @@ mod tests {
             &parse_definition(
                 r#"[]
                 module MAIN
+                    sort SortKItem{} []
                     sort SortP{} []
                     sort SortQ{} []
+                    symbol inj{From, To}(From) : To [sortInjection{}()]
+                    axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortP{}, SortKItem{}}(X:SortP{})))
+                        [subsort{SortP{}, SortKItem{}}()]
                     hooked-sort SortMap{}
                         [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()),
                          concat{}(mapConcat{}())]
                     hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-                    hooked-symbol mapItem{}(SortP{}, SortP{}) : SortMap{}
+                    hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                         [function{}(), total{}(), hook{}("MAP.element")]
                     hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                         [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
@@ -16069,7 +16097,11 @@ mod tests {
         let map = |entries: &[(&str, &str)]| {
             let source = entries
                 .iter()
-                .map(|(key, value)| format!("mapItem{{}}({key}, {value})"))
+                .map(|(key, value)| {
+                    format!(
+                        "mapItem{{}}(inj{{SortP{{}}, SortKItem{{}}}}({key}), inj{{SortP{{}}, SortKItem{{}}}}({value}))"
+                    )
+                })
                 .reduce(|map, entry| format!("mapConcat{{}}({map}, {entry})"))
                 .unwrap_or_else(|| "mapUnit{}()".to_owned());
             term(&definition, &source)
@@ -17467,18 +17499,26 @@ mod short_circuit_reading_tests {
         format!(r#"\dv{{SortBool{{}}}}("{value}")"#)
     }
 
-    /// `f` is a total function without equations over the library's Map sort, whose keys are
-    /// literals of `SortId`, a sort with domain values and no hook (hookless literals).
+    /// `f` is a total function without equations over the library's Map sort, its element at
+    /// `(KItem, KItem)` (kk:t405-hook-attribute [ruling.kore] (2)), whose keys are literals of
+    /// `SortId`, a sort with domain values and no hook (hookless literals), injected into
+    /// `KItem`, as are its `Bool` values.
     fn ground_map_definition() -> BackendDefinition {
         let source = r#"[]
             module MAIN
+                sort SortKItem{} []
                 hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
                 sort SortId{} [hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortId{}, SortKItem{}}(X:SortId{})))
+                    [subsort{SortId{}, SortKItem{}}()]
+                axiom{R} \exists{R}(Y:SortKItem{}, \equals{SortKItem{}, R}(Y:SortKItem{}, inj{SortBool{}, SortKItem{}}(X:SortBool{})))
+                    [subsort{SortBool{}, SortKItem{}}()]
                 hooked-sort SortMap{}
                     [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()),
                      concat{}(mapConcat{}())]
                 hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
-                hooked-symbol mapItem{}(SortId{}, SortBool{}) : SortMap{}
+                hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{}
                     [function{}(), total{}(), hook{}("MAP.element")]
                 hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{}
                     [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
@@ -17507,9 +17547,9 @@ mod short_circuit_reading_tests {
         let id = |text: &str| format!(r#"\dv{{SortId{{}}}}("{text}")"#);
         let source = |first_key: &str| {
             format!(
-                "andBool{{}}({no}, andThenBool{{}}({no}, f{{}}(mapConcat{{}}(mapItem{{}}({first_key}, {yes}), mapItem{{}}({b}, {yes})))))",
+                "andBool{{}}({no}, andThenBool{{}}({no}, f{{}}(mapConcat{{}}(mapItem{{}}(inj{{SortId{{}}, SortKItem{{}}}}({first_key}), {yes}), mapItem{{}}(inj{{SortId{{}}, SortKItem{{}}}}({b}), {yes})))))",
                 no = boolean(false),
-                yes = boolean(true),
+                yes = format!("inj{{SortBool{{}}, SortKItem{{}}}}({})", boolean(true)),
                 b = id("b"),
             )
         };

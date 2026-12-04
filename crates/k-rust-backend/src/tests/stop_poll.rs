@@ -182,11 +182,13 @@ fn a_strict_execution_stops_where_its_starts_definedness_stopped() {
 /// (kk:t207-hook-result-sort (7)), so its definedness is the reading `hook-carries` of
 /// hook-at-declared-sort before any key is compared. Strict takes no reading: the start's
 /// definedness stays one opaque `\ceil` of the map, and no rule applies to `wrap(..)`, so the
-/// run ends stuck where the start is defined (a8 Q62/Q69, e1 2026-12-04): the leaf keeps the
-/// start's term, whose pattern denotes its defined instances only, so the condition is the
-/// term's own; nothing the run answers needs the decision, so nothing stops. Default takes
-/// `hook-carries`, under which the keys' apartness is then read as over the library's map, and
-/// records both readings.
+/// run ends stuck where the start is defined (a8 Q62/Q69, e1 2026-12-04); nothing the run
+/// answers needs the decision, so nothing stops. The leaf states that condition as its
+/// constraint (a8 Q-C3): "stuck" with no constraint would read as unconditional, so the
+/// undecided `\ceil` is carried explicitly, though the leaf's term entails it. Default takes
+/// `hook-carries`, under which the keys' apartness is then read as over the library's map,
+/// records both readings, and its leaf carries no `\ceil`, the start's definedness being
+/// decided.
 #[test]
 fn a_strict_execution_carries_the_start_of_a_map_of_the_texts_own_sort() {
     let definition = {
@@ -245,10 +247,9 @@ fn a_strict_execution_carries_the_start_of_a_map_of_the_texts_own_sort() {
         "strict: {:#?}",
         leaf.halt_reason
     );
-    // The leaf keeps the start's term, the map in it: a configuration pattern denotes its
-    // defined instances only (`⌈t⌉ ∧ t ∧ φ`, `rewrite::initial_definedness`), so the leaf is
-    // stuck exactly where the start is defined, in every reading. The undecided `\ceil` is the
-    // term's own and is not repeated as a constraint.
+    // The leaf keeps the start's term, the map in it, and is stuck exactly where the start is
+    // defined (`rewrite::initial_definedness`), in every reading. That condition, the
+    // undecided `\ceil` of the map, is its one constraint (a8 Q-C3).
     assert_eq!(
         leaf.pattern.term,
         term(
@@ -257,10 +258,10 @@ fn a_strict_execution_carries_the_start_of_a_map_of_the_texts_own_sort() {
         ),
         "strict: {leaf:#?}"
     );
-    assert!(
-        leaf.pattern.constraints.is_empty(),
-        "strict: {:#?}",
-        leaf.pattern.constraints
+    assert_eq!(
+        leaf.pattern.constraints,
+        vec![Predicate::Ceil(map.clone())],
+        "strict: {leaf:#?}"
     );
     assert_eq!(leaf.readings(), Vec::new(), "strict");
 
@@ -280,6 +281,16 @@ fn a_strict_execution_carries_the_start_of_a_map_of_the_texts_own_sort() {
             crate::open_point::HOOK_CARRIES
         )) && readings.contains(&CONSTRUCTORS_UNLESS_EQUATED),
         "{readings:?}"
+    );
+    // Decided under `hook-carries`: no opaque `\ceil` is left to carry.
+    assert!(
+        !leaf
+            .pattern
+            .constraints
+            .iter()
+            .any(|constraint| matches!(constraint, Predicate::Ceil(_))),
+        "default: {:#?}",
+        leaf.pattern.constraints
     );
 }
 
