@@ -8759,16 +8759,20 @@ fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
 /// linear, `append(kseq(K, KS), T)` beside `append(dotk(), T)`), hold no equation that is not
 /// left-linear beside an unseparated sibling.
 ///
-/// OPEN (KLOPREF, for k-rust-a8): the form as ruled fires at most k2lean fixtures, so this pin
-/// fails and the branch must not land until it is decided. Two shapes, none through `append`:
-/// - the BOOL prelude's `B xorBool B = false` beside `false xorBool B = B` and the like (20
-///   fixtures): a hooked symbol whose equations the hook pair check shows true of BOOL.xor, or
-///   refuses, so where two apply they state one value;
+/// OPEN (KLOPREF, for k-rust-a8): the form as ruled fires at 44 of the 45 fixture directories
+/// (57 sentences; diff and peano: no hit or not loaded), so this pin fails and the branch must
+/// not land until it is decided. Two shapes, none through `append`:
+/// - the BOOL prelude's `B xorBool B = false` beside `false xorBool B = B` and the like (43
+///   sentences, one per fixture). The two agree where both apply (`false` at `(false, false)`):
+///   an agreeing overlap, no separation question. Proposed, not verified: the hook pair check
+///   shows each executable equation of BOOL.xor true of the hook or refuses it; whether it pairs
+///   every one (a non-executable equation, a hook never paired) is not checked here;
 /// - a user function over a cell map, its item's key repeated in the item (`<id> I </id> |->
 ///   <account> <id> I </id> .. </account>`), beside the sibling at the map's unit (escrow, fuel,
-///   freekey, drf, handoff), or `lev(inj{Id}(X), X |-> L M)` beside `lev(inj{Int}(_), _)`
-///   (contractsec): separated by a hooked collection's unit against a non-empty concatenation,
-///   or by injections from two sorts, which are no free constructors.
+///   freekey (2), drf, handoff, twolayer (3), twoparam (2), walk (2)), or `lev(inj{Id}(X), X |->
+///   L M)` beside `lev(inj{Int}(_), _)` (contractsec): separated, if at all, by a hooked
+///   collection's unit against a non-empty concatenation, or by injections from two sorts, which
+///   are no free constructors.
 #[test]
 #[ignore = "KLOPREF open: the form fires at most kompiled fixtures (xorBool, cell-map keys)"]
 fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
