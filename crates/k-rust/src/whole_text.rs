@@ -4452,12 +4452,10 @@ fn no_junk_false(
 /// t396's default `constructors-unless-equated` (and `constructors-for-sort`) states, at a sort
 /// with `constructor{}()` symbols, the no junk over its generators (t396 (14)): the symbols of
 /// that result sort carrying `constructor{}()`, those heading an equation included, the
-/// injections along the written subsorts, the sort's domain values and the overload members. It
-/// bears only where no written sentence decides the fact (t816 (3); a8's ruling (B) of AUDIT396-4):
-/// a sort with a written no-junk sentence of the theory (carrying `constructor{}()`, no
-/// erratum's ruling leaving it out, [`no_junk_heads`]) has only that one, which
-/// [`no_junk_sentences`] reads. The sorts are AUDIT396-2's (`default_no_junks` there), read
-/// apart here so the two lanes stay independent.
+/// injections along the written subsorts, the sort's domain values and the overload members. The
+/// sorts and generators are those [`no_junk_bound_sentences`] reads
+/// ([`bearing_default_no_junks`]): only where no written no-junk sentence decides the fact (t816
+/// (3); a8's ruling (B) of AUDIT396-4), a written one being [`no_junk_sentences`]'s.
 ///
 /// Found beside a symbol `f` at such a sort `S` where:
 /// - `f` carries no `constructor{}()`, so it is no generator (a symbol carrying `function{}()` or
@@ -4475,12 +4473,11 @@ fn no_junk_false(
 /// none (`stated-laws-only`, `no-confusion`). So the sentence is not decided false.
 ///
 /// Given up, nothing found, where the generators are not all symbols an apart sentence names:
-/// - `S` has domain values (a sort hook, or `hasDomainValues{}()`), sort parameters, or no
-///   declaration;
+/// where [`default_no_junks`] gives up (domain values, sort parameters, a constructor of variable
+/// result sort), and further where
 /// - a written subsort sentence puts a sort below `S`: its injection is a generator;
 /// - a constructor at `S` has sort parameters;
-/// - a sentence carries `overload{}(..)` or `symbol-overload{}(..)`: its members are generators;
-/// - a constructor's result sort is a sort variable, which builds elements at every sort.
+/// - a sentence carries `overload{}(..)` or `symbol-overload{}(..)`: its members are generators.
 fn default_no_junk_apart_sentences(
     loaded: &BackendDefinition,
     errata_declarations: &errata::Declarations<'_>,
@@ -4494,72 +4491,6 @@ fn default_no_junk_apart_sentences(
     }) {
         return Vec::new();
     }
-    // The sorts declared with no sort parameter, no sort hook and no domain values.
-    let counted: BTreeSet<&str> = sentences()
-        .filter_map(|sentence| match sentence {
-            Sentence::SortDeclaration {
-                hooked,
-                name,
-                parameters,
-                attributes,
-            } if !*hooked
-                && parameters.is_empty()
-                && attribute_string(attributes, "hook").is_none()
-                && !has_attribute(attributes, "hasDomainValues") =>
-            {
-                Some(name.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    let mut constructors: BTreeMap<&Sort, Vec<&Symbol>> = BTreeMap::new();
-    for sentence in sentences() {
-        let Sentence::SymbolDeclaration {
-            symbol,
-            result_sort,
-            attributes,
-            ..
-        } = sentence
-        else {
-            continue;
-        };
-        if !has_attribute(attributes, "constructor") || has_attribute(attributes, "sortInjection") {
-            continue;
-        }
-        if matches!(result_sort, Sort::Variable(_)) {
-            return Vec::new();
-        }
-        constructors.entry(result_sort).or_default().push(symbol);
-    }
-    // The sorts a written no-junk sentence confines, and those a written subsort sentence puts a
-    // sort below (whatever an erratum rules of it: giving up there is sound).
-    let mut written: BTreeSet<&Sort> = BTreeSet::new();
-    let mut above: BTreeSet<&Sort> = BTreeSet::new();
-    for sentence in sentences() {
-        let Sentence::Axiom {
-            pattern,
-            attributes,
-            ..
-        } = sentence
-        else {
-            continue;
-        };
-        if has_attribute(attributes, "constructor")
-            && errata::matching_in(errata_declarations, sentence).is_none()
-            && let Some((sort, _)) = no_junk_heads(pattern)
-        {
-            written.insert(sort);
-        }
-        for attribute in &attributes.0 {
-            if let Pattern::Application { symbol, arguments } = attribute
-                && symbol.name == KoreAttribute::Subsort.as_str()
-                && arguments.is_empty()
-                && let [_, greater] = symbol.sort_parameters.as_slice()
-            {
-                above.insert(greater);
-            }
-        }
-    }
     // The axioms of the theory: those no erratum's ruling leaves out of it.
     let theory: Vec<&Pattern> = sentences()
         .filter_map(|sentence| match sentence {
@@ -4572,14 +4503,9 @@ fn default_no_junk_apart_sentences(
         })
         .collect();
     let mut found = Vec::new();
-    for (&sort, generators) in &constructors {
-        let Sort::Application { name, arguments } = sort else {
-            continue;
-        };
-        if !arguments.is_empty()
-            || !counted.contains(name.as_str())
-            || written.contains(sort)
-            || above.contains(sort)
+    for default in bearing_default_no_junks(errata_declarations, modules) {
+        let (sort, generators) = (&default.sort, &default.constructors);
+        if !default.sources.is_empty()
             || generators
                 .iter()
                 .any(|generator| !generator.sort_parameters.is_empty())
@@ -5095,8 +5021,7 @@ fn no_junk_bound_sentences(
     // kk:t396-ctor-attribute-alone's default no junk at the sorts with constructors and no written
     // no-junk sentence (AUDIT396-2 G1, AUDIT396-4, a8's ruling (B)), read after the written
     // sentences alone ([`default_no_junks`]).
-    let mut defaults = default_no_junks(errata_declarations, modules);
-    defaults.retain(|default| !written.iter().any(|(_, sort, _, _)| **sort == default.sort));
+    let defaults = bearing_default_no_junks(errata_declarations, modules);
     if written.is_empty() && defaults.is_empty() {
         return (Vec::new(), Vec::new());
     }
@@ -5574,6 +5499,36 @@ struct DefaultNoJunk<'m> {
     /// The sorts below `sort` along the written subsort relation, closed under transitivity: each
     /// injection `inj{S', sort}` from one is a generator.
     sources: Vec<Sort>,
+}
+
+/// The default no junks of the theory of `modules` that bear ([`default_no_junks`]): those at
+/// sorts with no written no-junk sentence, one carrying `constructor{}()` that no erratum's ruling
+/// leaves out ([`no_junk_heads`]; AUDIT396-4, a8's ruling (B): t396 bears only where no written
+/// sentence decides the fact, t816 (3)). Read by [`no_junk_bound_sentences`] and
+/// [`default_no_junk_apart_sentences`] alike.
+fn bearing_default_no_junks<'m>(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+) -> Vec<DefaultNoJunk<'m>> {
+    let written: BTreeSet<&Sort> = modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } if has_attribute(attributes, "constructor")
+                && errata::matching_in(errata_declarations, sentence).is_none() =>
+            {
+                no_junk_heads(pattern).map(|(sort, _)| sort)
+            }
+            _ => None,
+        })
+        .collect();
+    let mut defaults = default_no_junks(errata_declarations, modules);
+    defaults.retain(|default| !written.contains(&default.sort));
+    defaults
 }
 
 /// The default no junks of the theory of `modules` (AUDIT396-2, a8's ruling G1): at each sort
