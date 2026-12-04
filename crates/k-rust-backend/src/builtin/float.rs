@@ -11099,7 +11099,7 @@ mod tests {
             assert_eq!(
                 in_mode(ReadingMode::Default, || evaluate(
                     "FLOAT.isNaN",
-                    &[application.clone()]
+                    std::slice::from_ref(&application)
                 )),
                 Ok((
                     BuiltinResult::Value(bool_term(true)),
