@@ -114,12 +114,13 @@
 //! neither separates nor shows to state one term where they meet
 //! ([`UndecidedForm::EquationNonLeftLinear`], lanes KLOPREF and KLOPREF-2): where they meet they
 //! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided.
-//! So does a function equation that, composed with the equations it reaches at the same
-//! arguments, states `f(T) = C[f(T)]` for a non-empty constructor context `C`, where some function
-//! on the chain has a value at every argument ([`UndecidedForm::EquationValueCycle`], lane
-//! TARGETCYC): under kk:t710-ctor-terms-finite's default `generated` that value would be a term
-//! that is its own proper subterm, and the text has no model, which a run that never applies `f`
-//! does not see.
+//! So does a function equation that, composed with the equations it reaches, states
+//! `f(T) = C[f(V)]` for a non-empty constructor context `C` and arguments `V` not structurally
+//! smaller than `T`, where some function on the chain has a value at every argument
+//! ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC and TARGETCYC-2): under
+//! kk:t710-ctor-terms-finite's default `generated` those values would be terms each a proper
+//! subterm of the one before without end (at `V = T`, its own), and the text has no model, which
+//! a run that never applies `f` does not see.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -774,23 +775,26 @@ pub enum UndecidedForm {
     /// Refused in both modes. Last in form order but for [`Self::EquationValueCycle`], so a text
     /// with another refusing sentence names that one as before.
     EquationNonLeftLinear,
-    /// An equation axiom `f(T) = C[g(T)]`, its premise not decided false, where `C` is a context
+    /// An equation axiom `f(T) = C[g(U)]`, its premise not decided false, where `C` is a context
     /// of applications of symbols declared `constructor{}()` (possibly empty, under `\and`
-    /// operands) and `g`'s equation axioms close the chain back to `f` at the same arguments `T`,
-    /// some context on the way non-empty, and some function on the chain has a value at every
-    /// argument: `functional{}()`, `total{}()`, or its written one-value sentence
-    /// ([`value_cycle_sentences`], lane TARGETCYC).
+    /// operands) and `g`'s equation axioms close the chain back to `f` at arguments `V` not
+    /// structurally smaller than `T` (every `Vi` a subterm of `Ti` through constructors, some a
+    /// proper one), some context on the way non-empty, and some function on the chain has a
+    /// value at every argument: `functional{}()`, `total{}()`, or its written one-value sentence
+    /// ([`value_cycle_sentences`], lanes TARGETCYC and TARGETCYC-2).
     ///
-    /// Composed, the equations state `f(T) = C'[f(T)]`, `C'` a non-empty constructor context. A
-    /// value of `f(T)` is then a constructor term that is its own proper subterm, which under
-    /// kk:t710-ctor-terms-finite's default `generated` (every element the value of a finite term
-    /// of its constructors) no element is: the text has no model, though a run that never applies
-    /// `f` answers as if it had one. With at most one value only, `f(T) = \bottom` satisfies the
-    /// cycle, and it is not found. Refused in both modes, recording no reading (k-rust-a8's ruling
-    /// of 2026-12-05, TARGETCYC): refusing needs nothing of the constructors; a `nomodel`
-    /// decision would need them apart and injective, which is not built. A chain whose arguments
-    /// vary (`f(X) = s(f(g(X)))`) is termination's matter and is not found: a known gap. Last in
-    /// form order, so a text with another refusing sentence names that one as before.
+    /// Composed, the equations state `f(T) = C'[f(V)]`, `C'` a non-empty constructor context. At
+    /// `V = T` a value of `f(T)` is a constructor term that is its own proper subterm; at another
+    /// `V`, wherever the equations apply again, the values of `f(T)`, `f(V)`, ... are terms each a
+    /// proper subterm of the one before, without end. Under kk:t710-ctor-terms-finite's default
+    /// `generated` (every element the value of a finite term of its constructors) no element is
+    /// either: the text has no model, though a run that never applies `f` answers as if it had
+    /// one. With at most one value only, `f(T) = \bottom` satisfies the chain, and it is not
+    /// found. Refused in both modes, recording no reading (k-rust-a8's ruling of 2026-12-05,
+    /// TARGETCYC, and its correction (3), TARGETCYC-2: refuse but at a structural decrease):
+    /// refusing needs nothing of the constructors; a `nomodel` decision would need them apart and
+    /// injective, and the equations to apply again, which is not built. Last in form order, so a
+    /// text with another refusing sentence names that one as before.
     EquationValueCycle,
 }
 
@@ -8323,34 +8327,48 @@ fn non_left_linear_sentences<'m>(
     found
 }
 
-/// The equation axioms that start a chain of equations at the same arguments closing back on
-/// their own symbol through a non-empty constructor context, beside a value of some function on
-/// the chain ([`UndecidedForm::EquationValueCycle`], lane TARGETCYC, k-rust-a8's ruling of
-/// 2026-12-05), one sentence per such axiom, naming the chain; none decided false.
+/// The equation axioms that start a chain of equations closing back on their own symbol through
+/// a non-empty constructor context at arguments not structurally smaller, beside a value of some
+/// function on the chain ([`UndecidedForm::EquationValueCycle`], lanes TARGETCYC and TARGETCYC-2,
+/// k-rust-a8's rulings of 2026-12-05), one sentence per such axiom, naming the chain; none
+/// decided false.
 ///
 /// The axioms are [`equation_axioms`]' (no simplification, no erratum). An axiom's arguments `T`
 /// are, position by position, the right side of the one membership `\in(Xi, Pi)` among the
 /// conjuncts (`\and`, nested) of its premise that binds the argument `Xi`, where kompile writes
-/// one, and the argument itself otherwise. Its right side reaches `g` at the same arguments
-/// where an application `g(U)`, each `Ui` being `Ti` or the head's own argument, stands in it
-/// under applications of symbols declared `constructor{}()` and `\and` operands only (the
-/// context), the step deep where the context holds a constructor. From `g(T)` the chain goes on
-/// through each equation axiom of `g` that applies at every argument (its arguments pairwise
-/// distinct element variables), whose own variables then stand for `T`. The chain closes where it
-/// reaches the starting symbol `f` again at `T` through some deep step: composed, the equations
-/// state `f(T) = C[f(T)]`, `C` non-empty, wherever their premises hold.
+/// one, and the argument itself otherwise (or where several bind it). Its right side calls `g`
+/// where an application `g(U)`, `g` a symbol with equation axioms, stands in it under
+/// applications of symbols declared `constructor{}()` and `\and` operands only (the context), the
+/// step deep where the context holds a constructor. Each `Uj` is tracked as what it is of `T`
+/// ([`ValueCycleTrack`]): `Ti` itself (or the head's own argument `Xi`), a proper subterm of `Ti`
+/// through constructor applications (and `\and` operands) only, or untracked. From `g(U)` the
+/// chain goes on through each equation axiom of `g` that applies at every argument (its arguments
+/// pairwise distinct element variables), whose own variables then stand for `U`: an argument of
+/// its calls that is one of them is tracked as that `Uk`, any other is untracked. The chain closes
+/// where it reaches the starting symbol `f` again, at `f(V)`, through some deep step: composed,
+/// the equations state `f(T) = C[f(V)]`, `C` non-empty, wherever their premises hold. A middle
+/// function's equations whose arguments are patterns are not followed: a chain through one is
+/// not found, which is narrower than the rule, never unsound (the behaviour before TARGETCYC).
+///
+/// It is found unless `V` is structurally smaller than `T` ([`structurally_smaller`]): every
+/// `Vi` tracked as `Ti` or a subterm of it, and some `Vi` as a proper one, so that the sum of the
+/// arguments' constructor sizes strictly decreases at each turn of any mix of such chains and the
+/// descent ends. Otherwise, wherever the equations apply again at `V`, the values of `f(T)`,
+/// `f(V)`, ... are constructor terms each a proper subterm of the one before, without end (at
+/// `V = T`, one term its own proper subterm), which no element is under
+/// kk:t710-ctor-terms-finite's default `generated`. Whether they apply again is not decided: a
+/// `V` the left side does not match (`f(s(X)) = s(f(z))`) may leave a model, and refusing it is
+/// safe (k-rust-a8's correction (3) of 2026-12-05, TARGETCYC-2: refuse but at a structural
+/// decrease).
 ///
 /// Found only where some function on the chain has a value at every argument, by
 /// `functional{}()`, `total{}()` or a written one-value sentence: each equation equates two
-/// sets, so that function's value makes the whole chain's values elements, and `f(T)`'s is then
-/// a constructor term that is its own proper subterm, which no element is under
-/// kk:t710-ctor-terms-finite's default `generated`. Where no function on the chain has more than
-/// at most one value, `\bottom` at every link satisfies the chain, and nothing is found. A premise
-/// holding somewhere carries the cycle there; so a chain through an equation whose premise is not
-/// decided false (a `\bottom` conjunct, a membership in an empty pattern, or an equality of two
-/// domain values two by kk:t405-hook-attribute (D)) is found. The constructors are not read:
-/// refusing needs nothing of them. A chain whose arguments vary (`f(X) = s(f(g(X)))`) is not
-/// followed: termination's matter, a known gap.
+/// sets, so that function's value makes the whole chain's values elements. Where no function on
+/// the chain has more than at most one value, `\bottom` at every link satisfies the chain, and
+/// nothing is found. A premise holding somewhere carries the cycle there; so a chain through an
+/// equation whose premise is not decided false (a `\bottom` conjunct, a membership in an empty
+/// pattern, or an equality of two domain values two by kk:t405-hook-attribute (D)) is found. The
+/// constructors are not read: refusing needs nothing of them.
 fn value_cycle_sentences<'m>(
     definition: &Definition,
     errata_declarations: &errata::Declarations<'_>,
@@ -8371,21 +8389,12 @@ fn value_cycle_sentences<'m>(
         .iter()
         .map(|(_, equation)| value_cycle_arguments(equation))
         .collect();
-    let calls: Vec<Vec<(&str, bool)>> = equations
+    let calls: Vec<Vec<(&str, bool, &[Pattern])>> = equations
         .iter()
-        .zip(&tuples)
-        .map(|((_, equation), tuple)| {
+        .map(|(_, equation)| {
             let mut calls = Vec::new();
-            if let Some(tuple) = tuple {
-                let same = |arguments: &[Pattern]| {
-                    arguments.len() == tuple.len()
-                        && arguments.iter().enumerate().all(|(position, argument)| {
-                            argument == tuple[position] || argument == &equation.arguments[position]
-                        })
-                };
-                same_argument_calls(equation.value, &same, &constructors, false, &mut calls);
-            }
-            calls.retain(|(symbol, _)| axioms.contains_key(symbol));
+            context_calls(equation.value, &constructors, false, &mut calls);
+            calls.retain(|(symbol, _, _)| axioms.contains_key(symbol));
             calls
         })
         .collect();
@@ -8437,16 +8446,58 @@ fn value_cycle_sentences<'m>(
         if !holds[start] {
             continue;
         }
+        // What an argument of a call in the starting equation is of its own arguments `T`.
+        let starting = |argument: &Pattern| -> ValueCycleTrack {
+            (0..equation.arguments.len())
+                .filter_map(|position| {
+                    let written = tuples[start]
+                        .as_ref()
+                        .map_or(&equation.arguments[position], |tuple| tuple[position]);
+                    if argument == written || argument == &equation.arguments[position] {
+                        Some((position, false))
+                    } else if constructor_subterm(written, argument, &constructors, false) {
+                        Some((position, true))
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        };
         // Each state: an equation reached, whether a deep step was taken, whether a function
-        // on the way has a value, and the symbols passed.
-        let mut pending = vec![(start, false, valued(*symbol).is_some(), vec![*symbol])];
+        // on the way has a value, the symbols passed, and what its head's arguments are of `T`
+        // (`None` at the start, whose head's arguments are `T`).
+        let mut pending = vec![(
+            start,
+            false,
+            valued(symbol).is_some(),
+            vec![*symbol],
+            None::<Vec<ValueCycleTrack>>,
+        )];
         let mut visited = BTreeSet::new();
         let mut closed = None;
-        'search: while let Some((index, deep, value, path)) = pending.pop() {
-            for &(callee, step) in &calls[index] {
+        'search: while let Some((index, deep, value, path, bound)) = pending.pop() {
+            let current = equations[index].1;
+            for &(callee, step, arguments) in &calls[index] {
                 let deep = deep || step;
+                let tracked: Vec<ValueCycleTrack> = arguments
+                    .iter()
+                    .map(|argument| match &bound {
+                        None => starting(argument),
+                        // A middle equation applies at every argument: an argument of its call
+                        // is tracked only where it is one of the head's variables.
+                        Some(bound) => (0..current.arguments.len())
+                            .find(|&position| {
+                                argument == &current.arguments[position]
+                                    || tuples[index]
+                                        .as_ref()
+                                        .is_some_and(|tuple| argument == tuple[position])
+                            })
+                            .map(|position| bound[position].clone())
+                            .unwrap_or_default(),
+                    })
+                    .collect();
                 if callee == *symbol {
-                    if deep && value {
+                    if deep && value && !structurally_smaller(&tracked, equation.arguments.len()) {
                         let mut chain = path.clone();
                         chain.push(callee);
                         closed = Some(chain);
@@ -8456,10 +8507,14 @@ fn value_cycle_sentences<'m>(
                 }
                 let value = value || valued(callee).is_some();
                 for &next in by_symbol.get(callee).into_iter().flatten() {
-                    if everywhere[next] && holds[next] && visited.insert((next, deep, value)) {
+                    if everywhere[next]
+                        && holds[next]
+                        && equations[next].1.arguments.len() == tracked.len()
+                        && visited.insert((next, deep, value, tracked.clone()))
+                    {
                         let mut path = path.clone();
                         path.push(callee);
-                        pending.push((next, deep, value, path));
+                        pending.push((next, deep, value, path, Some(tracked.clone())));
                     }
                 }
             }
@@ -8469,7 +8524,7 @@ fn value_cycle_sentences<'m>(
         };
         let Some((owner, fact)) = chain
             .iter()
-            .find_map(|link| valued(*link).map(|fact| (*link, fact)))
+            .find_map(|link| valued(link).map(|fact| (*link, fact)))
         else {
             continue;
         };
@@ -8478,10 +8533,11 @@ fn value_cycle_sentences<'m>(
                 form: UndecidedForm::EquationValueCycle,
                 sentence: format!(
                     "the equation axiom {} of the module {} of {symbol}, which with the equation \
-                     axioms it reaches at the same arguments ({}) states {symbol}'s application a \
-                     non-empty context of constructors around itself, where {owner} has a value \
-                     at every argument ({fact}): a cycle no check decides, whose value would be a \
-                     term that is its own proper subterm",
+                     axioms it reaches ({}) states {symbol}'s application a non-empty context of \
+                     constructors around its application at arguments not structurally smaller, \
+                     where {owner} has a value at every argument ({fact}): a descent no check \
+                     decides, whose values would be terms each a proper subterm of the one \
+                     before, without end",
                     Printer::compact().print_pattern(equation.pattern),
                     equation.module,
                     chain.join(" -> ")
@@ -8529,33 +8585,83 @@ fn value_cycle_arguments<'m>(equation: &EquationAxiom<'m>) -> Option<Vec<&'m Pat
         .collect()
 }
 
-/// The applications `value` holds at the arguments `same` accepts, under applications of
-/// `constructors` and `\and` operands only, each with whether a constructor stands above it
-/// (`deep` for the context so far), into `calls` ([`value_cycle_sentences`]).
-fn same_argument_calls<'p>(
+/// What an argument of a call on a chain is of the starting equation's arguments `T`
+/// ([`value_cycle_sentences`]): `(i, false)` where it is `Ti`, `(i, true)` where it is a proper
+/// subterm of `Ti` through constructor applications ([`constructor_subterm`]); empty where it is
+/// untracked.
+type ValueCycleTrack = Vec<(usize, bool)>;
+
+/// The applications of symbols other than `constructors` that `value` holds under applications
+/// of `constructors` and `\and` operands only, each with whether a constructor stands above it
+/// (`deep` for the context so far) and its arguments, into `calls` ([`value_cycle_sentences`]).
+fn context_calls<'p>(
     value: &'p Pattern,
-    same: &dyn Fn(&[Pattern]) -> bool,
     constructors: &BTreeSet<&str>,
     deep: bool,
-    calls: &mut Vec<(&'p str, bool)>,
+    calls: &mut Vec<(&'p str, bool, &'p [Pattern])>,
 ) {
     match value {
         Pattern::Application { symbol, arguments } => {
             if constructors.contains(symbol.name.as_str()) {
                 for argument in arguments {
-                    same_argument_calls(argument, same, constructors, true, calls);
+                    context_calls(argument, constructors, true, calls);
                 }
-            } else if same(arguments) {
-                calls.push((symbol.name.as_str(), deep));
+            } else {
+                calls.push((symbol.name.as_str(), deep, arguments));
             }
         }
         Pattern::And { arguments, .. } => {
             for argument in arguments {
-                same_argument_calls(argument, same, constructors, deep, calls);
+                context_calls(argument, constructors, deep, calls);
             }
         }
         _ => {}
     }
+}
+
+/// Whether `part` stands in `whole` under applications of `constructors` and `\and` operands
+/// only, at least one constructor above it (`under` for the path so far): its value, where both
+/// are elements, is then a proper subterm of `whole`'s value as constructor terms
+/// ([`value_cycle_sentences`]). An application of any other symbol (a function, `inj`) ends the
+/// path: its value need not be greater than its arguments'.
+fn constructor_subterm(
+    whole: &Pattern,
+    part: &Pattern,
+    constructors: &BTreeSet<&str>,
+    under: bool,
+) -> bool {
+    if under && whole == part {
+        return true;
+    }
+    match whole {
+        Pattern::Application { symbol, arguments }
+            if constructors.contains(symbol.name.as_str()) =>
+        {
+            arguments
+                .iter()
+                .any(|argument| constructor_subterm(argument, part, constructors, true))
+        }
+        Pattern::And { arguments, .. } => arguments
+            .iter()
+            .any(|argument| constructor_subterm(argument, part, constructors, under)),
+        _ => false,
+    }
+}
+
+/// Whether a call's tracked arguments are structurally smaller than the starting equation's
+/// `arity` arguments `T` ([`value_cycle_sentences`], k-rust-a8's correction (3) of 2026-12-05):
+/// at every position `i` the argument is `Ti` or a subterm of it, and at some position a proper
+/// one, so the sum of the arguments' constructor sizes strictly decreases.
+fn structurally_smaller(tracked: &[ValueCycleTrack], arity: usize) -> bool {
+    tracked.len() == arity
+        && tracked
+            .iter()
+            .enumerate()
+            .all(|(position, track)| track.iter().any(|(at, _)| *at == position))
+        && tracked
+            .iter()
+            .enumerate()
+            .any(|(position, track)| track.contains(&(position, true)))
 }
 
 /// Whether an equation axiom's premise holds at no valuation in any model, by a conjunct

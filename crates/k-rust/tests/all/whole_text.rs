@@ -9915,13 +9915,18 @@ fn non_left_linear_inputs(sibling: Option<(&str, &str)>) -> (String, String, Str
 /// `b` there, which are written apart: no model (kk:t836-written-facts-no-denotation (a)). The
 /// run gives `found()` without the refusal.
 ///
-/// It does not fire, and the run's `found()` stands, where:
+/// It does not fire where:
 /// - the equation stands alone: one equation at a repeated variable states one value wherever
 ///   it applies;
 /// - the sibling's third argument is `d()`, apart from `c()` as two free constructors are, under
 ///   every reading of kk:t396-ctor-attribute-alone, whatever `VarX` is: the two never meet;
 /// - the sibling carries `owise{}()`, a greater number: kk:t12-eq-priority-owise restricts it to
 ///   where the first does not apply.
+///
+/// There the text is still refused, by the later `equation-value-cycle` form (TARGETCYC):
+/// `k() = g(k())` beside `k`'s written one-value sentence, `g` a constructor, makes `k()`'s value
+/// a term that is its own proper subterm, which under kk:t710-ctor-terms-finite's default
+/// `generated` no element is. The run's `found()` stood before TARGETCYC.
 #[test]
 fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
     let meets = non_left_linear_inputs(Some((r"Lblc{}()", "")));
@@ -9966,10 +9971,11 @@ fn a_non_left_linear_equation_beside_an_unseparated_sibling_refuses() {
             found_of_form(&inputs, UndecidedForm::EquationNonLeftLinear).is_empty(),
             "{name}"
         );
-        let answer = record(&inputs, ReadingModeArg::Default).answer;
-        assert!(
-            matches!(answer, DirectAnswer::Finals(_)),
-            "{name}: {answer:?}"
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
         );
     }
 }
@@ -10165,17 +10171,16 @@ fn a_non_left_linear_critical_pair_of_one_term_does_not_fire() {
         "{:?}",
         found(&agreeing.0, &agreeing.2)
     );
-    // The default run's finals stand; a strict run stops earlier at the constructors' open
-    // points, never at this form.
-    let answer = record(&agreeing, ReadingModeArg::Default).answer;
-    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
-    match record(&agreeing, ReadingModeArg::Strict).answer {
-        DirectAnswer::Unsupported { ticket, .. } => {
-            assert_ne!(ticket, tickets::EQ_NON_LEFT_LINEAR);
-        }
-        DirectAnswer::Finals(_) => {}
-        other => panic!("Strict: {other:?}"),
-    }
+    // Never refused at this form. The text is refused by the later `equation-value-cycle` form
+    // (TARGETCYC): the fixture's `k() = g(k())` beside `k`'s written one-value sentence, `g` a
+    // constructor, leaves no model under kk:t710-ctor-terms-finite's default `generated`. The
+    // default run's finals stood before TARGETCYC.
+    refuses_inputs(
+        "agreeing",
+        &agreeing,
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
     let apart = non_left_linear_beside(&sibling(r"Lblb{}()"));
     refuses_inputs(
         "critical pair apart",
@@ -10735,8 +10740,13 @@ const TARGET_F_EXISTS: &str = r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{
 /// An equation axiom of `head : S -> S` in kompile's form, `head(X0)` with `\in(X0, X)`, the
 /// premise's first conjunct `requires` and the right side `value`.
 fn target_equation(head: &str, requires: &str, value: &str) -> String {
+    target_equation_at(head, "X:SortS{}", requires, value)
+}
+
+/// [`target_equation`] at the argument pattern `left`: `head(X0)` with `\in(X0, left)`.
+fn target_equation_at(head: &str, left: &str, requires: &str, value: &str) -> String {
     format!(
-        r"axiom{{R}} \implies{{R}} (\and{{R}} ({requires}, \and{{R}} (\in{{SortS{{}}, R}} (X0:SortS{{}}, X:SortS{{}}), \top{{R}} ())), \equals{{SortS{{}}, R}} ({head}{{}}(X0:SortS{{}}), \and{{SortS{{}}}} ({value}, \top{{SortS{{}}}} ()))) []"
+        r"axiom{{R}} \implies{{R}} (\and{{R}} ({requires}, \and{{R}} (\in{{SortS{{}}, R}} (X0:SortS{{}}, {left}), \top{{R}} ())), \equals{{SortS{{}}, R}} ({head}{{}}(X0:SortS{{}}), \and{{SortS{{}}}} ({value}, \top{{SortS{{}}}} ()))) []"
     )
 }
 
@@ -10771,13 +10781,18 @@ fn target_cycle_inputs(
 /// everywhere), and one through another function at the same arguments, `f(X) = s(g(X))`,
 /// `g(X) = f(X)`, `g` with no value of its own: the composed equations state `f(X) = s(f(X))`.
 ///
+/// TARGETCYC-2 (a8's correction (3) of 2026-12-05): so are arguments that are not structurally
+/// smaller, `f(X) = s(f(s(X)))` (the gap TARGETCYC logged) and, through `g`,
+/// `f(X) = s(g(X))`, `g(X) = f(s(X))`: `f(x)`, `f(s(x))`, ... would be terms each a proper
+/// subterm of the one before, without end.
+///
 /// It does not fire, and the run's `{z}` stands, where:
 /// - `f` has at most one value (`function{}()` alone, no one-value sentence): `f(X) = \bottom`
 ///   satisfies the cycle;
 /// - the premise is decided false (`requires false = true`, two domain values of `BOOL.Bool`
 ///   two by kk:t405-hook-attribute (D)): the equation states nothing;
-/// - the arguments vary, `f(X) = s(f(s(X)))`: termination's matter (Layer 2), a known gap the
-///   form does not follow; pinned so it moves.
+/// - the arguments decrease structurally, `f(s(X)) = s(f(X))`, directly or through `g`
+///   (`f(s(X)) = s(g(X))`, `g(X) = f(X)`): the descent ends.
 #[test]
 fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
     let functional = "function{}(), functional{}()";
@@ -10834,6 +10849,31 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
             ),
         ),
         ("f = s(g), g = f", scc.clone()),
+        (
+            "varied arguments f(X) = s(f(s(X)))",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
+                )],
+            ),
+        ),
+        (
+            "varied arguments f = s(g), g(X) = f(s(X))",
+            target_cycle_inputs(
+                functional,
+                true,
+                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+                &[
+                    target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+                    target_equation("Lblg", unconditional, r"Lblf{}(Lbls{}(X:SortS{}))"),
+                ],
+            ),
+        ),
     ] {
         refuses_inputs(
             name,
@@ -10874,16 +10914,34 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
             ),
         ),
         (
-            "varied arguments (known gap)",
+            "structural decrease f(s(X)) = s(f(X))",
             target_cycle_inputs(
                 functional,
                 true,
                 "",
-                &[target_equation(
+                &[target_equation_at(
                     "Lblf",
+                    r"Lbls{}(X:SortS{})",
                     unconditional,
-                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
+                    r"Lbls{}(Lblf{}(X:SortS{}))",
                 )],
+            ),
+        ),
+        (
+            "structural decrease through g, f(s(X)) = s(g(X)), g(X) = f(X)",
+            target_cycle_inputs(
+                functional,
+                true,
+                r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+                &[
+                    target_equation_at(
+                        "Lblf",
+                        r"Lbls{}(X:SortS{})",
+                        unconditional,
+                        r"Lbls{}(Lblg{}(X:SortS{}))",
+                    ),
+                    target_equation("Lblg", unconditional, r"Lblf{}(X:SortS{})"),
+                ],
             ),
         ),
     ] {
@@ -10901,7 +10959,7 @@ fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
 }
 
 /// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
-/// equation there closes a chain at the same arguments through a constructor.
+/// equation there closes a chain through a constructor at arguments not structurally smaller.
 #[test]
 fn kompiled_fixtures_hold_no_value_cycle_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
