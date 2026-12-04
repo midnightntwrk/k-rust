@@ -1495,6 +1495,16 @@ reason = "depends on c4141's waived expectation: taken, g has no equality and c4
 # krust 48414cea98 kcompile and krun at nice 19 on the desktop, answer.ts --expect). On main c4503
 # answered the value d at a text with no model. c3570 loses its conditioned list, which its text has:
 # its plain constants z and w of YL, a List over YCell, fail njCollClosed (over-strict, as accepted).
+# FNMEETPAIRS (2026-12-04; main 4e9c55f13e, krust 75ce2b3a34 kcompile and krun at nice 19 on the
+# desktop, answer.ts --expect, <wholeOpen> read through the binding): six no-model controls whose
+# NOJUNK waivers no longer reached (not-waived) answer KK-WHOLETEXT-FN-MEET-UNDECIDED, the least name of their open
+# set, and their waivers are re-pointed there: c4503, c4504 and c4581 here, c4570, c4660 and c4871
+# below. In each the pair FNMEET leaves undecided is the very tie that leaves the text no model: the
+# no-junk sentence's carrier makes the two equations apply at one argument tuple, so no reader can
+# show their overlap empty and deciding it is the no-junk carrier argument, a model check. The NOJUNK
+# ticket each waived before still stands underneath (each reason names it). Consequence, not
+# measured: a mutant that drops only that NOJUNK check leaves FN-MEET open, so its run ends at the
+# baseline's ticket and these controls cannot kill it (kink-flow's README, "Tickets and kills").
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4502-listhole-nojunk-list-in-nomodel/kore-k.toml"
@@ -1506,18 +1516,18 @@ reason = "KK-WHOLETEXT-HOOK-UNREAD: LIST.in's sentence has no section-9 reader, 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4503-listhole-nojunk-list-commute-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t34-collection-values"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: k1 and k2, constants of List over KItem no hook gives, fail njCollClosed (rule listhole-nojunk-coll-closed), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-COUNT before): p's two equation axioms of one number, p(X0) = b where X0 is in cat(k1, k2) and p(X0) = c where X0 is in cat(k2, k1), b and c written apart. FNMEET's read (b) takes the pair (b and c, plain symbols, are ground terms by ctorSym and bear on the written apart axiom) and finds no point: cat has no written one-value sentence, so neither \\in argument grounds one (rule fnmeet-no-point), and the pair is undecided. Rightly: over the one-element KItem the no-junk sentence leaves, both arguments denote one list, so the equations meet and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-COUNT: k1 and k2, constants of List over KItem no hook gives, fail njCollClosed (rule listhole-nojunk-coll-closed); String order names FN-MEET. The end nomodel stands, reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4504-listhole2-nojunk-list-inj-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
-cites = "kk:t34-collection-values"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-READS before): p's two equation axioms of one number, p(X0) = b where X0 is in cat(inj{E, List}(e1), inj{E, List}(e2)) and p(X0) = c at the injections swapped, b and c written apart. FNMEET's read (b) takes the pair (b and c, plain symbols, are ground terms by ctorSym and bear on the written apart axiom) and finds no point: neither cat nor inj has a written one-value sentence, so neither \\in argument grounds one (rule fnmeet-no-point), and the pair is undecided. Rightly: over the one-element KItem the no-junk sentence leaves, both arguments denote one non-empty set of lists, so the equations meet and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-READS (beside the wtOneWayOnly marker, no ticket): read sentences apply inj{E, List} into a List over KItem (rule listhole-nojunk-coll-inj); String order names FN-MEET. The end nomodel stands, reached once a model check decides it"
 
 # KEQREAD2 (k-rust-a8's ruling of 2026-12-04, Q2): c4687's end is its text's meaning, c(true) (the
 # sentence eqk([a], [e]) = true keeps the models where a and e are one element); kore.k reads the
@@ -1534,14 +1544,15 @@ reason = "KK-WHOLETEXT-HOOK-KEPT: eqk's ground sentence is read by keqKeep (keqH
 
 # NJCOUNT (2026-12-03): c4503 with its List constants replaced by applications of a world hook w; p's
 # equations apply w, so rule njcount-kept-hook does not admit w and KItem's no-junk sentence keeps the
-# over-count ticket. The end nomodel {t34, t836} is the text's meaning.
+# over-count ticket. The end nomodel {t34, t836} is the text's meaning. At main 4e9c55f13e the answer
+# is KK-WHOLETEXT-FN-MEET-UNDECIDED, the count's ticket still open beneath it (FNMEETPAIRS, above).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4581-njcount-world-list-commute-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t34-collection-values"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: w, a world hook at List over KItem, is applied by p's equations as well as by its one-value sentence (wtOneValOnly fails, rule njcount-kept-hook), so KItem's no-junk sentence is not consistent by form; the end nomodel stands, reached once a model check decides it"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-COUNT before): p's two equation axioms of one number, p(X0) = b where X0 is in cat(w(k1), w(k2)) and p(X0) = c where X0 is in cat(w(k2), w(k1)), b and c written apart. FNMEET's read (b) takes the pair (b and c, plain symbols, are ground terms by ctorSym and bear on the written apart axiom) and finds no point: cat has no written one-value sentence, so neither \\in argument grounds one (rule fnmeet-no-point), and the pair is undecided. Rightly: over the one-element KItem the no-junk sentence leaves, both arguments denote one list, so the equations meet and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-COUNT: w, a world hook at List over KItem, is applied by p's equations as well as by its one-value sentence (wtOneValOnly fails, rule njcount-kept-hook); String order names FN-MEET. The end nomodel stands, reached once a model check decides it"
 
 # NJCOUNT2 (2026-12-04, k-rust-a8's NJCOUNT review condition (1)): an IO hook g at a plain sort R whose
 # no-junk sentence lists one constant and no inj{SortIOError{}, R}: C holds no form kk:t771-io-world-hooks
@@ -1594,14 +1605,15 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: A ::= fa(B) and B ::= gb(A) have a base eac
 # 48414cea98 krun at nice 19 on the desktop, answer.ts --expect). The no-junk read forms hold at the
 # cut only where every binder over a restricted sort is witnessed (rule singlewit-nojunk-read-witnessed):
 # these two texts have no model, and main answered a value at each (c4660 d at 9d214cd2c3, c4661's text
-# c(na) at def 75039bd310); kdsinglewit answers the ticket, no value.
+# c(na) at def 75039bd310); kdsinglewit answers the ticket, no value. At main 4e9c55f13e c4660
+# answers KK-WHOLETEXT-FN-MEET-UNDECIDED, NOJUNK-READS still open beneath it (FNMEETPAIRS, above).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4660-singlewit-read-exists-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: f's second equation's premise, not (exists X:T. h(X) = e2), holds its exists over T, the one no-junk sort, in positive position with no term witness, so the cut to the generators' image is not shown to keep it (rule singlewit-nojunk-read-witnessed, the SINGLEWIT narrowing; honest under the polarity rule, a positive-position exists being kept only where a term witnesses it); the end nomodel stands, reached once a model check decides it"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-READS before): f's two equation axioms of one number, f() = e1 under \\top and f() = e2 under not (exists X:T. h(X) = e2), e1 and e2 constructors written apart. FNMEET's read (b) takes the pair; its point is the empty tuple, and the walk at f() (w836At) gives neither a value nor a named no model (rule whole836-undecided, by elimination from the measured <wholeOpen>; the walk's own result at f() not traced), so the pair is undecided. Rightly: the second premise holds exactly where no element of T has h at e2, which only T's no-junk sentence settles, and there both equations apply and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-READS (beside the wtOneWayOnly marker, no ticket), as before: f's second equation's premise, not (exists X:T. h(X) = e2), holds its exists over T, the one no-junk sort, in positive position with no term witness, so the cut to the generators' image is not shown to keep it (rule singlewit-nojunk-read-witnessed, the SINGLEWIT narrowing; honest under the polarity rule, a positive-position exists being kept only where a term witnesses it); the end nomodel stands, reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"
@@ -1613,14 +1625,15 @@ reason = "KK-WHOLETEXT-NOJUNK-ALONE: c4660's question on the multi-sort path (A 
 
 # C10READS (2026-12-04; desk-kc of kdc10reads a2c8bbf236, krust 75ce2b3a34, answer.ts --expect): the
 # near-miss of rule c10reads-nojunk-onepoint, c4660's text with its premise's exists in the one-point
-# shape at the bound variable itself, \exists X. \and(X \in X, h(X) = e2), no witness.
+# shape at the bound variable itself, \exists X. \and(X \in X, h(X) = e2), no witness. At main
+# 4e9c55f13e it answers KK-WHOLETEXT-FN-MEET-UNDECIDED, NOJUNK-READS still open beneath it (FNMEETPAIRS, above).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4871-c10reads-self-in-exists-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
 cites = "kk:t836-written-facts-no-denotation"
-ticket = "KK-WHOLETEXT-NOJUNK-READS"
-reason = "KK-WHOLETEXT-NOJUNK-READS: f's second equation's premise, not (exists X:T. X in X and h(X) = e2), is c4660's (X in X holds at every X), its exists over T, the one no-junk sort, with no witness: rule c10reads-nojunk-onepoint takes the one-point shape only where the \\in's first operand is a variable other than the bound one, so the cut is not shown to keep it; the end nomodel stands, reached once a model check decides it"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-READS before): c4660's pair, f() = e1 under \\top and f() = e2 under not (exists X:T. X in X and h(X) = e2), e1 and e2 constructors written apart. FNMEET's read (b) takes it; its point is the empty tuple, and the walk at f() (w836At) gives neither a value nor a named no model (rule whole836-undecided, by elimination from the measured <wholeOpen>; the walk's own result at f() not traced), so the pair is undecided. Rightly, by c4660's argument: the premise holds exactly where no element of T has h at e2, which only T's no-junk sentence settles, and there the text has no model. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-READS (beside the wtOneWayOnly marker, no ticket), as before: f's second equation's premise, not (exists X:T. X in X and h(X) = e2), is c4660's (X in X holds at every X), its exists over T, the one no-junk sort, with no witness: rule c10reads-nojunk-onepoint takes the one-point shape only where the \\in's first operand is a variable other than the bound one, so the cut is not shown to keep it; the end nomodel stands, reached once a model check decides it"
 
 [[waiver]]
 check = "expectation"
@@ -1775,13 +1788,16 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count
 # LIST-hooked collections) and c1322 c1530 c1531 c1532 (texts with JSON-SYNTAX's sorts) reach their
 # ends under the multi-sort check, so their KK-WHOLETEXT-NOJUNK-COUNT and -ALONE waivers are removed.
 # c4570 still answers this ticket; c4571 and c4572 reach their ends.
+# FNMEETPAIRS (2026-12-04): at main 4e9c55f13e c4570 answers
+# KK-WHOLETEXT-FN-MEET-UNDECIDED, the least name of its open set; the H2 row's NOJUNK-COUNT still
+# stands beneath it (the waiver's reason; FNMEETPAIRS's note at LISTHOLE, above).
 [[waiver]]
 check = "expectation"
 program = "native/controls/c4570-multisort-h2-related-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t475-json-string-conversions"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: string2json's unnamed value is related by two read equations, so the H2 row's re-choice is not taken (rule multisort-h2-string2json, wtUnapplied: a8's H2 condition) and the over-count at JSON stands; the end nomodel stands, reached once a model check decides it"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-FN-MEET-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-FN-MEET-UNDECIDED"
+reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f13e; KK-WHOLETEXT-NOJUNK-COUNT before): j2s's two equation axioms of one number, j2s(X0) = \"1\" where X0 is in s2j(\"1\") and j2s(X0) = \"2\" where X0 is in s2j(\"2\"). Their right sides are \\dv literals, no ground constructor terms, so FNMEET2's fmGap reads the pair: the arguments with \\in substituted share the head s2j, hooked JSON.string2json, whose one-way fact fmApart does not have (oneWayWhy: no written injectivity), no premise conjunct is an INT comparison, and the two literals are not one pattern, so none of (i) to (iii) holds (rule fnmeet-gap-undecided). Rightly: JSON's carrier is null's one element under the no-junk sentence, so both s2j values are it, both equations apply there and the text has no model; showing the overlap empty is impossible and showing it non-empty is the no-junk carrier argument. Underneath, <wholeOpen> also holds KK-WHOLETEXT-NOJUNK-COUNT, as before: string2json's unnamed value is related by two read equations, so the H2 row's re-choice is not taken (rule multisort-h2-string2json, wtUnapplied: a8's H2 condition) and the over-count at JSON stands; the end nomodel stands, reached once a model check decides it"
 
 # c95-alias-validity-undecided had a KK-WHOLETEXT-NOJUNK-COUNT waiver here (RESTACK7/9 above). COUNT4
 # (kdcount2 merged with main 95d9342db7, mac-worker kcompile of 831951b0d8, krust 48414cea98,

@@ -123,7 +123,8 @@ fn definition() -> BackendDefinition {
         ),
         equation("owf2", "owf", "SortInt{}", &two, "", r#", owise{}()"#),
         equation("unused", "unused", "SortInt{}", X, "", ""),
-        // Ceil and predicate equations.
+        // Ceil and predicate equations. The ceil equations are axioms: a ceil claim at a head no
+        // hook carries is withheld (`definedness::ceil_claim_gate`).
         format!(
             r#"
             axiom{{R}} \implies{{R}}(
@@ -132,21 +133,21 @@ fn definition() -> BackendDefinition {
                     \ceil{{SortInt{{}}, R}}(pu{{}}({X})),
                     \and{{R}}(\equals{{SortBool{{}}, R}}(geInt{{}}({X}, {zero}), {TRUE}), \top{{R}}())
                 )
-            ) [label{{}}("puCeil"), simplification{{}}()]"#
+            ) [label{{}}("puCeil")]"#
         ),
         format!(
             r#"
             axiom{{R}} \implies{{R}}(
                 \top{{R}}(),
                 \equals{{R, R}}(\ceil{{SortInt{{}}, R}}(pv{{}}({X})), \and{{R}}(\top{{R}}(), \top{{R}}()))
-            ) [label{{}}("pvCeil"), simplification{{}}()]"#
+            ) [label{{}}("pvCeil")]"#
         ),
         format!(
             r#"
             axiom{{R}} \implies{{R}}(
                 \and{{R}}(\equals{{SortBool{{}}, R}}(geInt{{}}({X}, {zero}), {TRUE}), \top{{R}}()),
                 \equals{{R, R}}(\ceil{{SortInt{{}}, R}}(pc{{}}({X})), \and{{R}}(\top{{R}}(), \top{{R}}()))
-            ) [label{{}}("pcCeil"), simplification{{}}()]"#
+            ) [label{{}}("pcCeil")]"#
         ),
         format!(
             r#"
@@ -305,7 +306,7 @@ fn definition() -> BackendDefinition {
                     \ceil{{SortInt{{}}, R}}(pq{{}}({X})),
                     \and{{R}}(\equals{{SortBool{{}}, R}}(geInt{{}}({X}, {zero}), {TRUE}), \top{{R}}())
                 )
-            ) [label{{}}("pqCeil"), simplification{{}}()]"#
+            ) [label{{}}("pqCeil")]"#
         ),
         equation("prEq", "pr", "SortInt{}", X, "", ""),
         rule(
@@ -341,7 +342,7 @@ fn definition() -> BackendDefinition {
                     \ceil{{SortInt{{}}, R}}(pw{{}}({X})),
                     \and{{R}}(\equals{{SortBool{{}}, R}}(gate{{}}({X}), {TRUE}), \top{{R}}())
                 )
-            ) [label{{}}("pwCeil"), simplification{{}}()]"#
+            ) [label{{}}("pwCeil")]"#
         ),
         equation(
             "gateNo",

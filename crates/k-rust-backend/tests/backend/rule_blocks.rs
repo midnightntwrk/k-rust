@@ -58,26 +58,44 @@ const TOTAL_TD: [&str; 2] = [
 const TRUSTED: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(td{}(X:SortInt{})))) [priority{}("40"), label{}("trusted")]"#;
 
 /// `g`, partial, whose one equation `g(X) = 10 /Int X` has no value at `X = 0`, and the ceil
-/// lemma `\ceil(g(X)) = \top`, which states every application of `g` defined: the lemma is
-/// contradicted at `g(0)`, where `g`'s own equation gives `\bottom`.
+/// claim `\ceil(g(X)) = \top` (`simplification`), which states every application of `g`
+/// defined: the claim is contradicted at `g(0)`, where `g`'s own equation gives `\bottom`. At the
+/// unhooked `g` it is withheld (kk:t217-simp-ens): no step applies it.
 const CEIL_G: [&str; 3] = [
     r#"symbol g{}(SortInt{}) : SortInt{} [function{}()]"#,
     r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(g{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{}), \top{SortInt{}}()))) [label{}("g")]"#,
     r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(g{}(X:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-g"), simplification{}()]"#,
 ];
 
-/// `a(X) => b(g(X))` at priority 40: the step trusts the ceil lemma of `g`, so it shows the right
-/// side defined without deciding an obligation, and only the successor's normalization finds it
-/// `\bottom` at `X = 0`.
+/// [`CEIL_G`] with the same ceil sentence written as an axiom (no `simplification`): a sentence
+/// of the theory, which a step applies, and which `g`'s equation contradicts at `g(0)`.
+const CEIL_G_AXIOM: [&str; 3] = [
+    r#"symbol g{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(g{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{}), \top{SortInt{}}()))) [label{}("g")]"#,
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(g{}(X:SortInt{})), \and{R}(\top{R}(), \top{R}()))) [label{}("ceil-g")]"#,
+];
+
+/// `a(X) => b(g(X))` at priority 40: beside the ceil axiom of `g`, the step applies it, so it
+/// shows the right side defined without deciding an obligation, and only the successor's
+/// normalization finds it `\bottom` at `X = 0`.
 const TRUSTED_CEIL: &str = r#"axiom{} \rewrites{SortCmd{}}(\and{SortCmd{}}(\top{SortCmd{}}(), a{}(X:SortInt{})), \and{SortCmd{}}(\top{SortCmd{}}(), b{}(g{}(X:SortInt{})))) [priority{}("40"), label{}("trusted-ceil")]"#;
 
 /// `g2`, partial, whose one equation `g2(X) = 10 /Int X` has no value at `X = 0`, and the ceil
-/// lemma `\ceil(g2(X)) = (X =/=Int 5)`, which states `g2(0)` defined once its condition is
-/// simplified: the lemma is contradicted at `g2(0)`.
+/// claim `\ceil(g2(X)) = (X =/=Int 5)` (`simplification`), which states `g2(0)` defined once its
+/// condition is simplified: the claim is contradicted at `g2(0)`. At the unhooked `g2` it is
+/// withheld (kk:t217-simp-ens): no step applies it.
 const CEIL_G_GUARDED: [&str; 3] = [
     r#"symbol g2{}(SortInt{}) : SortInt{} [function{}()]"#,
     r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(g2{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{}), \top{SortInt{}}()))) [label{}("g2")]"#,
     r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(g2{}(X:SortInt{})), \and{R}(\equals{SortBool{}, R}(neInt{}(X:SortInt{}, \dv{SortInt{}}("5")), \dv{SortBool{}}("true")), \top{R}()))) [label{}("ceil-g2"), simplification{}()]"#,
+];
+
+/// [`CEIL_G_GUARDED`] with the same ceil sentence written as an axiom (no `simplification`): a
+/// sentence of the theory, which `g2`'s equation contradicts at `g2(0)`.
+const CEIL_G_GUARDED_AXIOM: [&str; 3] = [
+    r#"symbol g2{}(SortInt{}) : SortInt{} [function{}()]"#,
+    r#"axiom{R} \implies{R}(\and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X0:SortInt{}, X:SortInt{}), \top{R}())), \equals{SortInt{}, R}(g2{}(X0:SortInt{}), \and{SortInt{}}(divInt{}(\dv{SortInt{}}("10"), X:SortInt{}), \top{SortInt{}}()))) [label{}("g2")]"#,
+    r#"axiom{R} \implies{R}(\top{R}(), \equals{R, R}(\ceil{SortInt{}, R}(g2{}(X:SortInt{})), \and{R}(\equals{SortBool{}, R}(neInt{}(X:SortInt{}, \dv{SortInt{}}("5")), \dv{SortBool{}}("true")), \top{R}()))) [label{}("ceil-g2")]"#,
 ];
 
 /// `a(X) => b(g2(X))` at priority 40: its obligation `X =/=Int 5` is decided `\top` at `X = 0`.
@@ -446,7 +464,10 @@ fn both_steps_answer_the_open_point_without_a_default_scope() {
     let zero = subject(&definition, ZERO);
     let open = |result: RewriteResult| match result {
         RewriteResult::Indeterminate {
-            reason: IndeterminateReason::OpenPoint { rule_id, points, .. },
+            reason:
+                IndeterminateReason::OpenPoint {
+                    rule_id, points, ..
+                },
             pattern,
         } => {
             assert_eq!(pattern, zero);
@@ -549,18 +570,19 @@ fn a_right_side_a_trusted_claim_shows_defined_is_no_dependence() {
     }
 }
 
-/// A candidate whose right side the step shows defined under `g`'s ceil lemma, and whose
+/// A candidate whose right side the step shows defined under `g`'s ceil axiom, and whose
 /// successor only its normalization finds `\bottom`, is no dependence on the parameter either:
-/// under the lemma the right side has a value, so the rule applies under both readings, in
+/// under the axiom the right side has a value, so the rule applies under both readings, in
 /// strict mode too, which neither stops at the open point nor takes a reading. The normalization
-/// contradicts the lemma at `g(0)`, and the run records that contradiction, naming the lemma, on
+/// contradicts the axiom at `g(0)`, and the run records that contradiction, naming the axiom, on
 /// the result's list and on the `Trivial` leaf whose halt rests on it, observed by the rule whose
-/// successor it normalized. `contradictedTotal`, which names a `total` claim, stays absent.
+/// successor it normalized, and not as a withheld claim. `contradictedTotal`, which names a
+/// `total` claim, stays absent.
 #[test]
-fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
-    let mut rules = CEIL_G.to_vec();
+fn a_right_side_a_contradicted_ceil_axiom_shows_defined_records_the_axiom() {
+    let mut rules = CEIL_G_AXIOM.to_vec();
     rules.extend([TRUSTED_CEIL, FALLBACK]);
-    records_the_lemma(
+    records_the_axiom(
         &rules,
         ZERO,
         "trusted-ceil",
@@ -569,36 +591,88 @@ fn a_right_side_a_contradicted_ceil_lemma_shows_defined_records_the_lemma() {
     );
 }
 
-/// A ceil lemma whose condition is `\top` at the instance only once simplified,
+/// The same sentence written as a `simplification` claim (kk:t217-simp-ens: a claim, which no
+/// reading trusts) is withheld at the unhooked `g`: the step does not show `b(g(0))` defined by
+/// it and finds the right side undefined itself, the parameter's open point, as with no ceil
+/// sentence (strict mode stops there, default mode takes `applied-blocks`). The claim check still
+/// observes the written claim false at `g(0)` and records it as a withheld claim: a diagnostic of
+/// the text, on which no step rests. The cause contrast is the axiom form above, which the step
+/// applies.
+#[test]
+fn a_right_side_a_contradicted_ceil_claim_is_withheld_and_recorded_as_withheld() {
+    let mut rules = CEIL_G.to_vec();
+    rules.extend([TRUSTED_CEIL, FALLBACK]);
+    at_the_open_point(
+        &rules,
+        ZERO,
+        "trusted-ceil",
+        "ceil-g",
+        r#"g{}(\dv{SortInt{}}("0"))"#,
+        Recorded::WithheldClaim,
+    );
+}
+
+/// A ceil axiom whose condition is `\top` at the instance only once simplified,
 /// `\ceil(g2(X)) = (X =/=Int 5)`, is false at `g2(0)`, which `g2`'s equation makes `\bottom`. The
 /// load cannot show `b(g2(X))` defined by it (the condition is open there), and the step, deciding
 /// its obligation at `a(0)`, finds the right side undefined itself: the parameter's open point,
-/// as for a right side with no lemma (strict mode stops there, default mode takes
+/// as for a right side with no ceil sentence (strict mode stops there, default mode takes
 /// `applied-blocks` and gives the undefined step). The evaluation of `g2(0)` contradicts the
-/// lemma as the analysis reads it, and the run records that, ground, in both modes.
+/// axiom as the analysis reads it, and the run records that, ground, in both modes.
 #[test]
-fn a_right_side_a_contradicted_guarded_ceil_lemma_shows_defined_records_the_lemma() {
-    let mut rules = CEIL_G_GUARDED.to_vec();
+fn a_right_side_a_contradicted_guarded_ceil_axiom_records_the_axiom() {
+    let mut rules = CEIL_G_GUARDED_AXIOM.to_vec();
     rules.extend([TRUSTED_GUARDED_CEIL, FALLBACK]);
-    records_the_lemma_at_the_open_point(
+    at_the_open_point(
         &rules,
         ZERO,
         "trusted-guarded-ceil",
         "ceil-g2",
         r#"g2{}(\dv{SortInt{}}("0"))"#,
+        Recorded::Axiom,
     );
+}
+
+/// The same guarded sentence written as a `simplification` claim is withheld at the unhooked
+/// `g2` (kk:t217-simp-ens): the step reaches the same open point, and no record of the claim is
+/// a basis: any record names it as a withheld claim. The cause contrast is the axiom form above,
+/// recorded as a sentence of the theory.
+#[test]
+fn a_right_side_a_contradicted_guarded_ceil_claim_is_withheld_and_no_basis() {
+    let mut rules = CEIL_G_GUARDED.to_vec();
+    rules.extend([TRUSTED_GUARDED_CEIL, FALLBACK]);
+    at_the_open_point(
+        &rules,
+        ZERO,
+        "trusted-guarded-ceil",
+        "ceil-g2",
+        r#"g2{}(\dv{SortInt{}}("0"))"#,
+        Recorded::NoBasis,
+    );
+}
+
+/// What a run records of the ceil sentence a test names.
+#[derive(Clone, Copy, Debug)]
+enum Recorded {
+    /// Its ground record, observed by the rule, as a sentence of the theory.
+    Axiom,
+    /// Its ground record, observed by the rule, as a withheld claim (`withheld_claim`).
+    WithheldClaim,
+    /// No record of it as a sentence of the theory: any record of it is of a withheld claim.
+    NoBasis,
 }
 
 /// The run from `from` over `rules`, in every execution and reading mode, whose step finds its
 /// right side undefined itself: one leaf at `from`, the parameter's open point in strict mode,
 /// and in default mode `rule`'s undefined step under `applied-blocks`; in both, the result's list
-/// carries the ground record of the ceil equation `lemma` at `application`, observed by `rule`.
-fn records_the_lemma_at_the_open_point(
+/// carries what `recorded` says of the ceil sentence `lemma` at `application`.
+fn at_the_open_point(
     rules: &[&str],
     from: &str,
     rule_label: &str,
     lemma: &str,
     application: &str,
+    recorded: Recorded,
 ) {
     let definition = load(rules);
     let application = internal_term(&definition, application);
@@ -653,33 +727,49 @@ fn records_the_lemma_at_the_open_point(
                     );
                 }
             }
-            assert!(
+            let names = |withheld: bool| {
                 result.contradicted_claims.iter().any(|claim| {
                     claim.ceil_equation().is_some_and(|ceil| {
-                        ceil.label.as_deref() == Some(lemma) && ceil.application == application
+                        ceil.label.as_deref() == Some(lemma)
+                            && ceil.application == application
+                            && ceil.withheld_claim == withheld
                     }) && claim
                         .rule
                         .as_ref()
                         .is_some_and(|rule| rule.label.as_deref() == Some(rule_label))
                         && claim.ground
-                }),
-                "{context}"
-            );
+                })
+            };
+            let as_sentence = result.contradicted_claims.iter().any(|claim| {
+                claim.ceil_equation().is_some_and(|ceil| {
+                    ceil.label.as_deref() == Some(lemma) && !ceil.withheld_claim
+                })
+            });
+            match recorded {
+                Recorded::Axiom => assert!(names(false), "{context}"),
+                Recorded::WithheldClaim => {
+                    assert!(names(true) && !as_sentence, "{context}");
+                }
+                Recorded::NoBasis => assert!(!as_sentence, "{context}"),
+            }
         }
     }
 }
 
 /// The run from `from` over `rules`, in every execution and reading mode: one `Trivial` leaf of
 /// `rule`, without `contradictedTotal` and taking no reading, which with the result's list
-/// carries the ground record of the ceil equation `lemma` at `application`, observed by `rule`;
-/// and, with the claim checks off, the same leaf and no record.
-fn records_the_lemma(rules: &[&str], from: &str, rule_label: &str, lemma: &str, application: &str) {
+/// carries the ground record of the ceil axiom `axiom` at `application`, observed by `rule`, as
+/// a sentence of the theory (not a withheld claim); and, with the claim checks off, the same leaf
+/// and no record.
+fn records_the_axiom(rules: &[&str], from: &str, rule_label: &str, axiom: &str, application: &str) {
     let definition = load(rules);
     let zero = subject(&definition, from);
     let application = internal_term(&definition, application);
     let names_the_lemma = |claim: &k_rust_backend::path_facts::ContradictedClaim| {
         claim.ceil_equation().is_some_and(|ceil| {
-            ceil.label.as_deref() == Some(lemma) && ceil.application == application
+            ceil.label.as_deref() == Some(axiom)
+                && ceil.application == application
+                && !ceil.withheld_claim
         }) && claim
             .rule
             .as_ref()
@@ -784,12 +874,13 @@ fn a_ceil_lemma_a_builtin_refutes_records_the_lemma() {
     let mut rules = CEIL_MOD.to_vec();
     rules.extend(LH_MOD_ZERO);
     rules.extend([TRUSTED_MOD, FALLBACK]);
-    records_the_lemma_at_the_open_point(
+    at_the_open_point(
         &rules,
         FIVE,
         "trusted-mod",
         "ceil-mod",
         r#"modInt{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#,
+        Recorded::WithheldClaim,
     );
 }
 
@@ -799,12 +890,13 @@ fn a_ceil_lemma_a_builtin_refutes_records_the_lemma() {
 fn a_ceil_lemma_a_division_refutes_records_the_lemma() {
     let mut rules = CEIL_DIV_TOP.to_vec();
     rules.extend([TRUSTED_DIV, FALLBACK]);
-    records_the_lemma_at_the_open_point(
+    at_the_open_point(
         &rules,
         FIVE,
         "trusted-div",
         "ceil-div-top",
         r#"divInt{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#,
+        Recorded::WithheldClaim,
     );
 }
 
@@ -820,12 +912,13 @@ fn a_ceil_lemma_a_division_refutes_records_the_lemma() {
 fn a_right_side_a_withheld_ceil_lemma_a_builtin_refutes_is_the_open_point_and_records_the_lemma() {
     let mut rules = CEIL_MOD.to_vec();
     rules.extend([TRUSTED_MOD_ZERO, FALLBACK]);
-    records_the_lemma_at_the_open_point(
+    at_the_open_point(
         &rules,
         FIVE,
         "trusted-mod-zero",
         "ceil-mod",
         r#"modInt{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#,
+        Recorded::WithheldClaim,
     );
 }
 

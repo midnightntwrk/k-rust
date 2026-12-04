@@ -8174,8 +8174,9 @@ fn a_predicate_equation_listing_a_reading_applies_only_where_it_is_taken() {
 }
 
 /// hookless-token-beyond-regex at the deferred atom's decision (`deferred`): the function
-/// equation `mf(X) = X +Int 1` and the ceil equation `⌈pd(I1, I2)⌉ = (I2 =/=Int 0)` each list
-/// `element`. The atom `Defined(mf(-1))`, decided by one function step, and `Defined(pd(X, 2))`,
+/// equation `mf(X) = X +Int 1` and the ceil axiom `⌈pd(I1, I2)⌉ = (I2 =/=Int 0)` each list
+/// `element` (an axiom: a `simplification` ceil claim at the unhooked `pd` is withheld,
+/// kk:t217-simp-ens). The atom `Defined(mf(-1))`, decided by one function step, and `Defined(pd(X, 2))`,
 /// decided by the ceil equation's folded condition, are established in a default-mode scope,
 /// which records the reading; a strict scope stops naming the row and leaves each undecided, as
 /// does work outside every run.
@@ -8207,7 +8208,7 @@ fn a_deferred_atom_is_decided_by_an_equation_listing_a_reading_only_where_it_is_
           ),
           \top{R}()
       )
-  )) [label{}("marked-ceil"), simplification{}(),
+  )) [label{}("marked-ceil"),
       kRustAxiomReadings{}("hookless-token-beyond-regex", "element")]
 "#,
     );
