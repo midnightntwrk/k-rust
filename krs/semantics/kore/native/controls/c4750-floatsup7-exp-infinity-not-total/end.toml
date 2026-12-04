@@ -20,29 +20,34 @@ infinities as extended reals, which no sentence writes. So no sentence names a v
 readings of t725 (4)'s point (nearest-even rounds a real value, and there is none). t725 (5) reads one
 value from K's declaration, total; the text evaluated here declares ex otherwise, and its own
 declaration is what constrains the application (k-rust-a8's rulings (b) and (1) of 2026-12-01, as at
-c3936's NaN): ex is a function and not total, so ex(Infinity) is one Float or nothing, the same at
-every occurrence, and whether it has a value is kk:t468-rand-uuid-results's point (kk:t405-hook-attribute
-reason (14)), its readings closure-none, any-member and rest.
+c3936's NaN): ex is a function and not total, so ex(Infinity) is, per interpretation, one Float or
+nothing, the same at every occurrence (kk:t405-hook-attribute reason (14)). expFloat is a hook K's text
+describes, so kk:t468-rand-uuid-results is not this point (KCore's ruling of 2026-12-04: t468 only at a
+hook no sentence describes); and kk:t296-total-silent-hook, which KCore's FLOATROWS list (item (4))
+gives exp at an infinity because K declares it total, is stated at a total hook, which this text's
+declaration is not. So the silence is one of a described hook that is not total here: the value and its
+existence are withheld, and nothing is recorded.
 The steps, per interpretation. Where ex(Infinity) is one Float v, go's one successor is c(v), and
 c(v)'s is d, which no left side holds: the finals are {d}. Where it is none, go's right side denotes
 nothing (kk:t10-fn-innermost): under kk:t03-applied-rule-blocks's applied-blocks no state is final;
 under undefined-rhs-does-not-block go is final.
-The strict end. Under any-member {d}; under closure-none {}, or {go}. The end is open on
-kk:t468-rand-uuid-results, kk:t03-applied-rule-blocks, kk:t400-ctor-functional (the count of d, as at
-c2310) and kk:t144-float-comparisons.
-The end under the registry's decided defaults, random-and-uuid-results's rest,
-rule-blocks-with-undefined-result's applied-blocks, constructor-term-value-count's one-value and
+The strict end. Under applied-blocks every interpretation's finals are what the conditioned final
+below denotes, so the silence adds no id. The end is open on kk:t03-applied-rule-blocks,
+kk:t400-ctor-functional (the count of d, as at c2310) and kk:t144-float-comparisons.
+The end under the registry's decided defaults, rule-blocks-with-undefined-result's applied-blocks,
+constructor-term-value-count's one-value and
 float-infinity-token-order's ends: the one conditioned final
 \and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblex{}(\dv{SortF{}}("Infinity")))), d not holding
 ex(Infinity), so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF).
 What this control tells. Before lane FLOATSUP7 kore.k answered KK-WAVE0-S2-FLOAT-INFINITY here (rule
 fTot at fInf). Under t725-infinity-builtin-total-taken (the unnamed application whatever the text
-declares) the run gives {d}.
+declares) the run gives {d}: a value where this text withholds one. FLOATRELABEL (2026-12-04) moved the
+end's citation, not its finals: the open set loses t468 and the defaults its random-and-uuid-results.
 '''
 
 [[end]]
-open = ["kk:t468-rand-uuid-results", "kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t144-float-comparisons"]
+open = ["kk:t03-applied-rule-blocks", "kk:t400-ctor-functional", "kk:t144-float-comparisons"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortF{}, SortS{}}(Lblex{}(\dv{SortF{}}("Infinity"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value", float-infinity-token-order = "ends" }
+defaults = { rule-blocks-with-undefined-result = "applied-blocks", constructor-term-value-count = "one-value", float-infinity-token-order = "ends" }
