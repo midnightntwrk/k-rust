@@ -1780,9 +1780,9 @@ reason = "KK-WHOLETEXT-FN-MEET-UNDECIDED (FNMEETPAIRS, measured at main 4e9c55f1
 check = "expectation"
 program = "native/controls/c4591-njalone-apart-forall-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-ALONE\\\"\",\"String\"))" } }] }
-cites = "kk:t192-sort-no-constructor"
+cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
-reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread \\not sentence's body (\\forall, \\equals) is not monotone, so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive) and the no-junk sentence at T stays undecided; the end nomodel stands, reached once a model check decides it"
+reason = "KK-WHOLETEXT-NOJUNK-ALONE: the unread \\not sentence's body (\\forall, \\equals) is not monotone, so it is no apart-positive sentence (rule wtfam-nojunk-apart-positive) and the no-junk sentence at T stays undecided. The ticket is sound against the strict end, open on [t397, t400] (under at-least-one with stated-laws-only T = {e1, e2} is a model, end d), and imprecise against the default end nomodel {t842} under one-value and functional-axiom, reached once a model check decides it: a precision waiver (C4591, measured 2026-12-04, krust krun of the int7 and njids kcompiles; cites t192 before C4591, which states no no model)"
 
 [[waiver]]
 check = "expectation"
