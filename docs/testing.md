@@ -21,6 +21,7 @@ cargo test --doc --workspace --exclude k-rust-napi --locked
 
 The default features download the Z3 release into each target directory (README, "Install and build").
 To link a system or otherwise preinstalled Z3 instead, give every workspace command `--exclude k-rust-napi --no-default-features --features k-rust/cli`: `k-rust-napi` always selects the downloaded release, and it has no Rust tests.
+A static archive found that way (`Z3_LIBRARY_PATH_OVERRIDE` with `Z3_STATIC=1`) is named by its SHA-256, which k-rust's build script records for `z3_build` and remembers in its `OUT_DIR` until the archive's size or modification time changes (`crates/k-rust/build/z3_archive.rs`); the script reruns on every edit of a k-rust source, and with the archive remembered and build scripts compiled at opt-level 3 (`[profile.dev.build-override]`) that rerun no longer reads the archive.
 Keep the same flags on every command, including the narrower ones below, so that they share one build.
 
 While iterating, run one crate, one test binary, or a filterset, and the whole loop once before handing the change on.
