@@ -9,25 +9,35 @@
 #   and no total{}(), as K's text declares +Float (1569), with no one-value axiom of op. No name is read
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   Absence read: the text writes the one-value axioms of go and of every c-term, and none of op.
-#   The operand: as at c5130; nothing is decided through kk:t144-float-comparisons's ends, so t144 is
-#   neither open nor recorded.
-#   The two formats. kk:t145-float-arith-two-formats decides only the format of a result; whether there is
-#   a value, and which, is what the same operation at one format answers (a8's ruling of 2026-12-01), and
-#   where the one-format text is silent two formats create none (its reason's last paragraph). The
-#   one-format answer here is c5130's: Infinity +Float 1.0 is unruled, its value withheld
-#   (kk:t143-float-special-operands; kk:t837-float-arith-nan-operand (6), (7); KCore's ruling relayed by a8
-#   2026-12-04, which holds at two formats as well). So t145 has no one-format value to give a format to
-#   and is not consumed: neither open nor recorded. +Float is a function and not total, so op(Infinity,
-#   1.0f) is, per interpretation, one Float or nothing, the same at every occurrence
-#   (kk:t405-hook-attribute reason (14)); kk:t296-total-silent-hook, stated at a total hook, is not this
-#   point.
-#   The steps and the end: as at c5130. Where op(Infinity, 1.0f) is one Float v the one final is c(v);
-#   where none, under kk:t03-applied-rule-blocks's applied-blocks no state is final, under
-#   undefined-rhs-does-not-block go is. The strict end is open on t03; under the decided default
-#   applied-blocks it is the one final c(op(Infinity, 1.0f)), the \ceil of the application absorbed
-#   (../SCHEMA.md 2.3, CONDNF, law 5): the application unnamed, nothing recorded.
-#   What this control tells. A run that computes an infinity here, of either format, gives a value where
-#   the text withholds one: the wrong value lane FLOATINF probes, at two formats.
+#   The operand: as at c5130. The value below rests on kk:t144-float-comparisons's reading ends (registry
+#   parameter float-infinity-token-order), under which Infinity is binary64's end above every other value;
+#   under its rest kk:t849-float-arith-infinite-operand's points do not arise as stated ((4)). So t144 is
+#   open in the strict end and its default is recorded.
+#   The two formats. kk:t849-float-arith-infinite-operand rules operands of one format and leaves two
+#   formats to kk:t145-float-arith-two-formats ((3), (9)). t145 decides only the format of a result: whether
+#   there is a value, and which, is what the same operation at one format answers, and its readings apply
+#   to the answer of each of that point's readings (t145's reason, "What the point decides", a8's ruling
+#   of 2026-12-01). The one-format answer is c5130's: Infinity +Float 1.0 is t849's point infinite-operand,
+#   Infinity under infinity-limit, and no value or one unnamed Float under unnamed-or-none. Under t145's
+#   some-value (registry float-arith-mixed-formats) the two-format answer is that answer, its format
+#   unnamed where it is a value; under no-value it is none; under rest each interpretation's Float or none.
+#   So t145 is consumed here, unlike under the superseded withheld ruling.
+#   The steps and the strict end. Where op(Infinity, 1.0f) is one Float v the one final is c(v); where it is
+#   none, go's right side denotes nothing (kk:t10-fn-innermost) and kk:t03-applied-rule-blocks decides
+#   (applied-blocks: no final; undefined-rhs-does-not-block: go). The not-total declaration still bears:
+#   under t849's unnamed-or-none (some-or-none at infinite-operand) and under t145's no-value and rest the
+#   application may have no value, so the strict end is open on t144, t849, t145 and t03.
+#   The default end. Under float-infinity-token-order = ends, float-arith-infinite-operand =
+#   infinity-limit and float-arith-mixed-formats = some-value, op(Infinity, 1.0f) is one element, an
+#   infinity of the sign of its infinite term (positive) of a format the text does not name. No token of
+#   one format can be written for it, so it stands as the unnamed application, as at c506 and c4253
+#   (../SCHEMA.md 2.3), its operands in their one spellings; +Float is a function, so the application is
+#   one datum, and its value is the decided rows' fact. go's right side has a value, so t03's point does
+#   not arise and its default is not recorded: {c(op(Infinityp53x11, 1.0p24x8))}, the [default_end] below.
+#   What this control tells. A run that answers an infinity of binary64 or binary32 names a format the
+#   text leaves open (t145-mixed-formats-some-value names none); a run that gives the application no value
+#   ({}) answers t145's no-value or t849's unnamed-or-none; a run that gives a finite number or a NaN gives
+#   a value no reading names.
 
 [inputs]
 DEF = { "$file" = "c5134-floatinf-add-infinity-two-formats-withheld.kore" }
@@ -36,4 +46,4 @@ MODULE = "C5134-FLOATINF-ADD-INFINITY-TWO-FORMATS-WITHHELD"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinity\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0f\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblop\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
