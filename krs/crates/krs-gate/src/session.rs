@@ -981,7 +981,11 @@ fn apply_function(
         }
     };
     // The run above admitted the state's pattern, and the entry checks the application.
-    let value = backend.apply_to_held(None, &name, &held, Admission::Unverified)?;
+    // TODO(readings): the readings the application's simplification took outside every scope
+    // (`Simplified::readings`) have no place in an `Applied` yet; not shown.
+    let value = backend
+        .apply_to_held(None, &name, &held, Admission::Unverified)?
+        .value;
     let valued = pattern::with_computation(state, cell, value.clone(), sort)?;
     Ok(Applied {
         application,

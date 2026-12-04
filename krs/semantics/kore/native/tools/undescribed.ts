@@ -166,7 +166,8 @@ const same = (x: unknown, y: unknown) => b.kastFirstDifference(x, y) === null;
 function evaluate(k: unknown, where: string): { kast: unknown; text: string | null } {
   let result: unknown;
   try {
-    result = backend.simplify({ state: k, moduleName: MODULE });
+    // TODO(readings): the readings beside the simplified state are not shown here yet.
+    result = backend.simplify({ state: k, moduleName: MODULE }).state;
   } catch (e) {
     fail(`${where}: not evaluated: ${e}`);
   }
