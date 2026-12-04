@@ -4038,9 +4038,44 @@ module KORE-NATIVE
   rule linvEqOf(E:KorePattern) => E [owise]
   // After factsOf: each sentence whose variable sides hold a linvAt(S) is read as a left inverse or not.
   rule ovlLinvRecord(.List, _, Fa) => Fa
-  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvPut(Fa, ovlVarsOf(P), linvOk(Fa, St, P)))
+  rule ovlLinvRecord(ListItem(stated(_, P:KorePattern, As)) Ls, St, Fa) => ovlLinvRecord(Ls, St, linvRead(Fa, P, linvOk(Fa, St, P)))
     requires notBool hasNamed(As, #token("simplification", "KoreId")) andBool linvShape(linvEqOf(P)) andBool notBool ovlStatesNoEq(P)
   rule ovlLinvRecord(ListItem(_) Ls, St, Fa) => ovlLinvRecord(Ls, St, Fa) [owise]
+  // LINVLEFT: a sentence read as no left inverse is an equation like any other, so all its sides
+  // count, the left side's positions among them. linvSide records of an equation f(A1, .., An) = K
+  // the side linvAt(S) at K's sort S and the nested \equals and \in below the left side
+  // (ovlVarSidesAll), not the left side's own positions: the arguments Ai and every position in them.
+  // That is right only where the sentence is a left inverse: two of its instances at one argument
+  // then agree on K, so it relates no two elements the arguments range over, and its one claim is the
+  // value at K's sort, the exemption ovlLinvCounts reads. Where it is none, nothing holds the
+  // arguments apart: f(X0:Exp) = K:T with K free (not determined by X0) states at every valuation that
+  // f(x) is every element k of T, so T is one element; with a constructor c2 from Exp into T whose one
+  // way is written (any written sentence carrying T back to Exp) Exp is one element, and the members'
+  // terms in Exp are one with every injected term, which overload-equal denies
+  // (native/controls/c5230-linvleft-function-free-value-and-top-nomodel, f(X0:Exp) = \and(K:T,
+  // \top{T}()), and c5231, the bare K:T; main at 7b1de56910 read the sentence bad, counted only
+  // linvAt(T) at T, which no member's cone holds, read the family clean and answered the start's
+  // finals there, a wrong value). As at TOPSIDEFIX-3 the test is syntactic: a position at a sort a
+  // member's result cone holds counts, whether or not a written sentence carries the equality there
+  // (a reach that follows such sentences is not read yet: native/controls/c5232, whose positions are
+  // all at T, is the ticket KK-OVL-REACH-ONE-WAY's wrong value). So a sentence read bad records, beside its ovlLinvBad(S), every side
+  // ovlVarSides(\equals ..) records of any other equation (ovlVarSides(P), the premise's and both
+  // operands', each position at its sort, ovlPosSorts as ovlEqRecord resolves them): the left side's
+  // positions count unless THIS sentence is read good. A sentence read good keeps them exempt, as
+  // before: kompile's projections project:S(X0:SortK{}) = \and(K:S, \top) under X0 \in kseq(inj(K),
+  // dotk) are left inverses, and X0's position at SortK is no claim about the members' terms beyond
+  // the inverse's. The record is per sentence, made once the facts are complete (ctxWith); the one
+  // other reader of factsOf's facts (t833StepBy) reads no item of Fu, so no reader of the clean test
+  // sees an unrecorded left-inverse side. Counting more only turns a value into a ticket.
+  // Alternative (MUTATIONS.toml linvleft-bad-left-positions-unread): rule
+  // [t407-overload-equal-clean-left-inverse-bad-sides] linvPut(Fa, ovlVarsOf(P), false) alone, the
+  // left side's positions unread at a bad sentence, as before LINVLEFT.
+  syntax Facts ::= linvRead(Facts, KorePattern, Bool) [function, total, symbol(linvRead)]   // the facts, the sentence, whether it is read as a left inverse
+                 | linvSidesPut(Facts, List)          [function, total, symbol(linvSidesPut)]
+  rule linvRead(Fa, P:KorePattern, true) => linvPut(Fa, ovlVarsOf(P), true)
+  rule [t407-overload-equal-clean-left-inverse-bad-sides]: linvRead(Fa, P:KorePattern, false) => linvSidesPut(linvPut(Fa, ovlVarsOf(P), false), ovlVarSides(P))
+  rule linvSidesPut(facts(Fu, Di, In, At, Sy), L) => facts(Fu |Set ovlVarTag(ovlPosSorts(Sy, L)), Di, In, At, Sy)
+  rule linvSidesPut(Fa, _) => Fa [owise]
   rule linvPut(Fa, .List, _) => Fa
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, true) => linvPut(facts(Fu SetItem(ovlLinvGood(S)), Di, In, At, Sy), L, true)
   rule linvPut(facts(Fu, Di, In, At, Sy), ListItem(linvAt(S:KoreSort)) L, false) => linvPut(facts(Fu SetItem(ovlLinvBad(S)), Di, In, At, Sy), L, false)
@@ -4060,9 +4095,16 @@ module KORE-NATIVE
   rule linvClosure(St) => ListItem(linvBelow(subClosure(supersOf(subPairs(St), .Map), subPairs(St))))
   rule linvAug(facts(Fu, Di, In, At, Sy), ListItem(linvBelow(B:Set)) _) => facts(Fu |Set B, Di, In, At, Sy)
   rule linvAug(Fa, _) => Fa [owise]
+  // LINVLEFT: f carrying constructor{}() is no left inverse. The argument above builds a model in
+  // which f is the inverse defined on the image, its values the elements K the image is made of. A
+  // constructor's terms are what the constructor conventions read (kk:t401-inj-ctor-distinct's
+  // separation from the other constructors and injections of its sort, the no-junk counting of its
+  // generators), so that inverse, whose values are other constructors' terms, need not satisfy them:
+  // the sentence may then state an equality the clean test must count. Read bad: the strict side.
   rule linvOkEq(facts(Fu, Di, In, At, Sy), St, P:KorePattern, PrL,
                 \equals { _:KoreSort , _:KoreSort } ( `kore'App`(F:KoreSymbolId, .KoreSorts, Args:KorePatterns) , B:KorePattern ))
     => notBool overloadNamed(F) in Fu
+       andBool notBool symHas(At, F, #token("constructor", "KoreId"))
        andBool linvDet(facts(Fu, Di, In, At, Sy), linvIms(Args, PrL), andTop(B))
        andBool linvOthers(St, St, F, P, linvImg(Args, PrL), andTop(B), SetItem(F))
     requires linvIsVar(andTop(B))
