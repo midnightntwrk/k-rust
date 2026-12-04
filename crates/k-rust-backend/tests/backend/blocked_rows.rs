@@ -1043,8 +1043,9 @@ fn sort_apart_overload_text(shared: bool, closed: bool) -> BackendDefinition {
 ///
 /// Neither lift refutes its pair (the lifted `hc` applications are left undecided), so before
 /// the sorts were tested ahead of the lift neither pair was refuted. The cause is the sorts:
-/// with `SortD` below both `SortA` and `SortB` the injections may share an element, the same
-/// pairs go to the lift, and each is left undecided in both scopes.
+/// with `SortD` below both `SortA` and `SortB` the injections may share an element and the same
+/// pairs go to the lift, where they are no longer refuted by their sorts: the closed family's
+/// pair by its lifts' written one way and their arguments' sorts instead, the other undecided.
 #[test]
 fn injections_apart_by_sorts_refute_an_overload_pair_before_its_lift_is_matched() {
     const NESTED: (&str, &str) = (
@@ -1087,19 +1088,23 @@ fn injections_apart_by_sorts_refute_an_overload_pair_before_its_lift_is_matched(
                 !matches!(result, MatchResult::Failed(FailReason::DifferentSorts(..))),
                 "{message}"
             );
-            // `fa` and `gb` are the least productions of `hc`'s family, which, over the first
-            // text, is closed under meets (`Int` and `Key` share no lower sort): there the
-            // separation of the two is kk:t407-overload-uncovered's, refuted under
-            // `overload-equal` in a default scope and open at the point in a strict one
-            // (k-rust-a8's ruling of 2026-12-04 on OVERREC-9; re-recorded from undecided in both
-            // scopes). Over the second the family is not closed under meets, and the pair is
-            // undecided at the point.
-            if closed && mode == ReadingMode::Default {
+            // Over the first text each side is lifted through a written overload axiom to an
+            // application of `hc`, whose one way the text writes (form F3), and the lifts' second
+            // arguments `inj{Int, Top}(I)` and `inj{Key, Top}(key())` are apart by
+            // kk:t401-inj-ctor-distinct (2), `Int` and `Key` sharing no lower sort: the pair is
+            // refuted through written sentences and a settled convention alone, nothing recorded
+            // in either scope (k-rust-a8's ruling Q-O2 of 2026-12-04; re-recorded from
+            // kk:t407-overload-uncovered's `overload-equal`, which the answer no longer
+            // consumes; t407's separation of two least members where the general's one way is
+            // unwritten is pinned by `an_overload_familys_separation_follows_its_text`). Over the
+            // second the lifts `hc(X)` and `hc(c())` have no argument pair apart, the family is
+            // not closed under meets, and the pair is undecided at the point.
+            if closed {
                 assert!(
                     matches!(
                         result,
                         MatchResult::Failed(FailReason::DifferentSymbols(..))
-                    ) && readings == [OVERLOAD_EQUAL]
+                    ) && readings.is_empty()
                         && opened.is_none(),
                     "{message}"
                 );
@@ -3644,9 +3649,15 @@ fn an_overload_family_refutation_follows_the_family_closure() {
 /// too, members included (`support::with_constructor_axioms`). `MemberText::NoMeet` is the
 /// unwritten text `fixtures/overload-members-unstated-no-meet.kore`, with a sort `Low` below
 /// both `Int` and `Key` and no production at it: the family is not closed under meets.
+/// `MemberText::GeneralUnstated` is the unwritten text
+/// `fixtures/overload-members-unstated-general-unstated.kore`, which writes no one-way sentence
+/// of the general `g`.
 fn member_kind_text(text: MemberText) -> BackendDefinition {
     let syntax = parse_definition(match text {
         MemberText::NoMeet => include_str!("../fixtures/overload-members-unstated-no-meet.kore"),
+        MemberText::GeneralUnstated => {
+            include_str!("../fixtures/overload-members-unstated-general-unstated.kore")
+        }
         _ => include_str!("../fixtures/overload-members-unstated.kore"),
     })
     .expect("the definition parses");
@@ -3667,6 +3678,8 @@ enum MemberText {
     Written,
     /// As `Unstated`, in a family not closed under meets.
     NoMeet,
+    /// As `Unstated`, with no one-way sentence of the general member `g`.
+    GeneralUnstated,
 }
 
 /// How a pair of roots is answered, as [`an_overload_familys_separation_follows_its_text`] pins.
@@ -3698,10 +3711,17 @@ enum Separation {
 ///   outside the family, `g(X)` against `c()`: the separation is t407's (`overload-equal` where
 ///   the family is closed under meets, Q68);
 /// - two least members, `p(X)` against `s(key())`: both are lifted through their written
-///   overload axioms to the general `g(inj(X))` and `g(inj(key()))`, whose uninterpreted root is
-///   not decomposed; the separation of the two least members is t407's, `overload-equal` in a
-///   family closed under meets (k-rust-a8's ruling of 2026-12-04 on OVERREC-9, re-pinned from
-///   undecided with nothing asked);
+///   overload axioms to the general `g(inj(X))` and `g(inj(key()))`. The text writes `g`'s
+///   one-way sentence (form F3), so the lifts are apart wherever their arguments are, and
+///   `inj{Int, Exp}(X)` and `inj{Key, Exp}(key())` are apart by kk:t401-inj-ctor-distinct (2)
+///   (settled), `Int` and `Key` sharing no lower sort: refuted through written sentences alone,
+///   nothing recorded, in every scope (k-rust-a8's ruling Q-O2 of 2026-12-04, re-pinned from
+///   t407's `overload-equal`, which the answer no longer consumes);
+/// - the same pair where the text writes no one-way sentence of `g`
+///   (`MemberText::GeneralUnstated`): `constructor{}()` states nothing of a production heading
+///   an overload axiom's left side, so the written route stops at `g`, and the separation of the
+///   two least members is t407's, `overload-equal` in a family closed under meets (k-rust-a8's
+///   ruling of 2026-12-04 on OVERREC-9);
 /// - the general member against a least one, `g(X)` against `s(key())`: at covered arguments
 ///   the written overload axiom makes `g(inj(key()))` and `s(key())` one term, so the pair is
 ///   never refuted (`X` may be `inj{Key, Exp}(key())`);
@@ -3718,7 +3738,10 @@ enum Separation {
 /// `Low < Int` and `Low < Key` with no production at `Low`): `p(i)` and `s(k)` may then be one
 /// element at an `i` and a `k` injected from `Low`, arguments no production covers, so each
 /// separation that was t407's `overload-equal` is undecided at the point, nothing recorded, in
-/// every scope; the pairs no separation decides are answered as before.
+/// every scope; the pairs no separation decides are answered as before. `p(X)` against
+/// `s(key())` among them: `g`'s one way is written there too, but `inj{Int, Exp}(X)` and
+/// `inj{Key, Exp}(key())` share the elements injected from `Low` (kk:t401-inj-ctor-distinct
+/// (3)), so the written route stops and the pair is undecided at the point.
 #[test]
 fn an_overload_familys_separation_follows_its_text() {
     use k_rust_backend::definition::FamilyClosure;
@@ -3729,11 +3752,17 @@ fn an_overload_familys_separation_follows_its_text() {
         MemberText::Unstated,
         MemberText::Written,
         MemberText::NoMeet,
+        MemberText::GeneralUnstated,
     ] {
         let written = text == MemberText::Written;
         let definition = member_kind_text(text);
         let symbols = definition.symbols();
         assert_eq!(symbols["g"].attributes.head_role(), HeadRole::Uninterpreted);
+        assert_eq!(
+            symbols["g"].attributes.stated_facts().one_way(),
+            text != MemberText::GeneralUnstated,
+            "{text:?}"
+        );
         assert_eq!(
             symbols["p"].attributes.stated_facts().apart_from("s"),
             written
@@ -3766,8 +3795,15 @@ fn an_overload_familys_separation_follows_its_text() {
                 unwritten
             }
         };
+        // Two least members: through `g`'s written one way where the injections' sources share
+        // no lower sort, t407's separation elsewhere.
+        let least_pair = if text == MemberText::Unstated {
+            Separation::Written
+        } else {
+            by_text(separation)
+        };
         for (pattern, subject, expected) in [
-            ("p{}(X:SortInt{})", "s{}(key{}())", by_text(separation)),
+            ("p{}(X:SortInt{})", "s{}(key{}())", least_pair),
             ("p{}(X:SortInt{})", injection, separation),
             ("g{}(X:SortExp{})", "c{}()", by_text(separation)),
             (
