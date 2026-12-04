@@ -44,16 +44,22 @@ Lbla{}(), of SortS{}, so t410's point bears.
 t424's point bears too (k-rust-a8's ruling on KCore's ENDCHECK rerun, 2026-12-05). Owise's 200 is a
 candidate beside the two stated numbers only by t424 (6): which of owise's number and the priority
 attributes' numbers holds is t424's own point, whose readings stand at owise beside any count of
-stated numbers. Under its reading priority-owise ("owise's number holds, whatever the priority
-attribute states") r has 200 under either reading of t410, and the end is {Lblc{}()} as above; under
-priority-attribute ("the priority attribute's number holds, whatever owise states") r's candidates
-are 40 and 60, both below 100, and the end is {Lblb{}()} under either reading of t410. Two
-assignments that differ only at t424 (t410 at priority-smaller: {Lblb{}()} under
-priority-attribute, {Lblc{}()} under priority-owise) give different ends, and so do two that
-differ only at t410 where 200 stands among r's candidates as (6) has it (40 against 200). The
-strict end is the open set of both: open(["kk:t410-two-priority-attributes",
-"kk:t424-rewrite-owise-beside-another-priority"]) (../SCHEMA.md 2.3, `open`). The strict end
-takes no pick of either.
+stated numbers. One model of the two points is read here: t424's reading says which marks' numbers
+stand as r's candidates, and t410's reading picks among those that stand. Under t424's
+priority-owise ("owise's number holds, whatever the priority attribute states") 200 alone stands,
+r has 200, and the end is {Lblc{}()} as above; under priority-attribute ("the priority attribute's
+number holds, whatever owise states") 40 and 60 stand, both below 100, so the end is {Lblb{}()}
+whichever of them r has. Where both marks' numbers stand, as (6) has it, r's candidates are 40, 60
+and 200, and t410's priority-smaller gives 40 and {Lblb{}()}, priority-larger 200 and {Lblc{}()}.
+So two assignments that differ only at t424 give different ends ({Lblb{}()} under
+priority-attribute, {Lblc{}()} under priority-owise), and so do two that differ only at t410 over
+the joined candidates (40 against 200). The strict end is the open set of both:
+open(["kk:t410-two-priority-attributes", "kk:t424-rewrite-owise-beside-another-priority"])
+(../SCHEMA.md 2.3, `open`). The strict end takes no pick of either. At this form the two points are
+not independent: over the joined candidates the least is at once t410's priority-smaller and the
+number of the mark t424's least-candidate picks, and priority-larger there gives owise's 200, which
+is t424's priority-owise too; that the entries rule the two as one choice or as two is for
+k-rust-a8 to say, and neither answer moves this end.
 The end under the registry's defaults (KD-PRIO; KDEFAULTS, k-rust-a8's ruling (A): kore.k's run
 with no hypotheses is the registry's decision, the default mode). The registry decides t410's point
 (parameter rule-with-two-priorities, default priority-smaller, kk:t410-two-priority-attributes's
@@ -67,9 +73,9 @@ rule-with-two-priorities = "priority-smaller" and rule-owise-beside-priority =
 "priority-attribute", both recorded in [default_end]. Before KD-PRIO this control's end was the open
 point; before ENDCHECK its block stated {Lblb{}()} with t410's default alone, leaving t424's pick
 unrecorded.
-What this control tells. Under the defaults it tells t410's priority-smaller from priority-larger:
-priority-larger gives r 200, the largest candidate, and the end {Lblc{}()} (the mutation
-t410-priority-larger-taken). It tells t424's pick at owise beside two numbers from priority-owise:
+What this control tells. Under the defaults it tells t410's priority-smaller from priority-larger
+over the joined candidates: priority-larger gives r 200, the largest, owise's number, and the end
+{Lblc{}()} (the mutation t410-priority-larger-taken). It tells t424's pick at owise beside two numbers from priority-owise:
 owise's 200 holding over the stated numbers gives r 200 and the end {Lblc{}()} (the mutation
 t424-priority-owise-taken-beside). It does not tell whether owise's 200 is a candidate at all
 (the mutation owise-200-not-a-candidate-beside-two, t424's priority-attribute at this site): without

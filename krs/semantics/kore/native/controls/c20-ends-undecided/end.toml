@@ -38,9 +38,10 @@ axiom's left side is d, and d and b are apart (stated). Under that one reading n
 compared, the unstated fact of b and c is never asked, and the end is {b}: {Lblb{}()}. So
 [default_end] is {b} under equation-owise-beside-priority = "priority-attribute"; the strict
 document (readings{}()) is written from it.
-What this control tells. Under the default it tells t425's policy pick from priority-owise at
-N < 200 (the mutation t425-priority-owise-taken gives f(a) = c and the end {c}, a different
-pattern from {b}); its strict end records that the text alone decides no end here.
+What this control tells. Its strict end records that the text alone decides no end here. Under the
+default kore.k's answer {b} and the answer of the mutation t425-priority-owise-taken, {c}, differ as
+patterns, but whether they differ as sets is the fact this text leaves unstated, so c20 is no
+value killer of that mutation; c37-t425-ends-differ, where b and c are stated apart, is.
 '''
 
 [[end]]

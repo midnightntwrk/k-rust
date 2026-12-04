@@ -29,13 +29,18 @@
 #   alone, and the end is {Lblc{}()}. The candidates give two ends, so t410's point bears.
 #   t424's point bears too (k-rust-a8's ruling on KCore's ENDCHECK rerun, 2026-12-05). Owise's 200 is a
 #   candidate beside the two stated numbers only by t424 (6): which of owise's number and the priority
-#   attributes' numbers holds is t424's own point. Under its reading priority-owise ("owise's number
-#   holds, whatever the priority attribute states") r has 200, below 250, and the end is {Lblb{}()}
-#   under either reading of t410; under priority-attribute ("the priority attribute's number holds,
-#   whatever owise states") r's candidates are 300 and 400, both above 250, and the end is {Lblc{}()}
-#   under either reading of t410. So two assignments that differ only at t424 give different ends,
-#   and so do two that differ only at t410 where 200 stands among r's candidates as (6) has it (200
-#   against 400): the strict end is open on both.
+#   attributes' numbers holds is t424's own point. One model of the two points is read here, as in
+#   c6-t424-6-inside: t424's reading says which marks' numbers stand as r's candidates, and t410's
+#   reading picks among those that stand. Under t424's priority-owise ("owise's number holds, whatever
+#   the priority attribute states") 200 alone stands, below 250, and the end is {Lblb{}()}; under
+#   priority-attribute ("the priority attribute's number holds, whatever owise states") 300 and 400
+#   stand, both above 250, so the end is {Lblc{}()} whichever of them r has. Where both marks' numbers
+#   stand, as (6) has it, t410's priority-smaller gives 200 and {Lblb{}()}, priority-larger 400 and
+#   {Lblc{}()}. So two assignments that differ only at t424 give different ends, and so do two that
+#   differ only at t410 over the joined candidates (200 against 400): the strict end is open on both.
+#   At this form the two points are not independent (over the joined candidates the least is at once
+#   t410's priority-smaller and the mark t424's least-candidate picks); whether the entries rule them
+#   as one choice or two is for k-rust-a8 to say, and neither answer moves this end.
 #   The end under the registry's defaults (KDEFAULTS, k-rust-a8's ruling (A): kore.k's run with no
 #   hypotheses is the registry's decision, the default mode). The registry decides t410's point
 #   (parameter rule-with-two-priorities, default priority-smaller, the entry's [default], entry.toml
