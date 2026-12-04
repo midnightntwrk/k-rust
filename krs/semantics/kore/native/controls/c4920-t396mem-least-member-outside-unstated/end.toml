@@ -1,0 +1,49 @@
+# The end the native kore.k must give the control c4920-t396mem-least-member-outside-unstated
+# (README.md, "Controls"; T396MEM): the module whose theory is read, the end, and the argument for
+# it from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts
+# writes kore-k.toml beside it from this file.
+module = "C4920-T396MEM-LEAST-MEMBER-OUTSIDE-UNSTATED"
+argument = '''
+The text: sorts S, E and V, V below E (inj{SortV{}, SortE{}}, the subsort axiom), each of E and V
+with one constant (w and v), each one element. At S: d and f of no argument, each carrying
+constructor{}() and named by no symbol-overload{}() attribute, each one element. An overload family
+of result sort S (kk:t407-overload-uncovered [ruling.kore] (2)): Q at (E, E), declared with
+anywhere{}() and no constructor{}(), L at (V, E) and R at (E, V), each with constructor{}(); the
+overload axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1); one value of Q, L and R
+at every argument. No member stands at (V, V), so the family is not closed under meets. No sentence
+states any two symbols of S apart. One rewrite axiom r = L(X, Y) => f. The start is d.
+The point. r applies to d where d's element is some L(v, e), and to f where f's is. d, f and L carry
+constructor{}() and head no equation, but L is a member of an overload family (the least of L's
+branch): settled kk:t228-ctor-distinct (4) reads K's constructor sentence beyond no production that
+carries an overload attribute, and kk:t407-overload-uncovered (3) repeats it, so
+kk:t396-ctor-attribute-alone's no confusion does not separate L from d or from f (k-rust-a8,
+2026-12-04, confirmed from KCore; a t396 reaching members would leave this family no model, L and R
+both being the term Q(inj(v), inj(v')) at (inj, inj)). That is t407's point: under overload-equal
+L(x) shares no element with d or f (constructors of S outside every family in t228's scope); under
+overload-equal-covered-only nothing is stated. The policy meet-closed-family (registry row
+overload-uncovered-arguments) picks overload-equal-covered-only, the family not being closed under
+meets. d and f are apart from each other by t396 (two non-members, neither heading an equation).
+The end's form. Under the decided pick, whether d's element, or f's, is an L-term is a fact the
+theory does not state: kk:t423-unstated-fact-conditional-end's kind (its reason (6) (ii)), as at
+native/controls/c640-ovl-not-meet-closed (k-rust-a8's ruling of 2026-11-30, CONDEND2). The other
+facts are written (one value of each of d, f, Q, L and R) or stated by t396 (d apart from f), so
+t423's limit (7) is not met, and the finals in every model are the list: d where d is no L-term, d
+conditioned on \not of \exists X Y. L(X, Y); and f, reached from d where d is an L-term and final
+where f is none, f conditioned on that \not and on \ceil of d and that \exists. Where f is an
+L-term r takes f to f again and no final is reached there. The strict end is open on
+kk:t407-overload-uncovered (under overload-equal the finals are d alone).
+What kore.k reaches. Before T396MEM it read d and f each apart from L by t396 (ctorApart) and
+answered {d}, an end that rested on no stated fact. Since T396MEM (rule [t396-members-left-out])
+apartWhy(L, d) and apartWhy(L, f) are the unstated fact of a family decided not meet-closed
+(ovlFamOpen, rule [t407-overload-equal-outside] not applying), on which section 5b splits.
+'''
+
+[[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
+finals = [
+  '''\and{SortS{}}(Lbld{}(), \not{SortS{}}(\exists{SortS{}}(X:SortV{}, \exists{SortS{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{})))))''',
+  '''\and{SortS{}}(Lblf{}(), \not{SortS{}}(\exists{SortS{}}(X:SortV{}, \exists{SortS{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{})))), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbld{}(), \exists{SortS{}}(X:SortV{}, \exists{SortS{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{}))))))''',
+]
+defaults = { overload-uncovered-arguments = "overload-equal-covered-only" }

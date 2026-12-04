@@ -378,16 +378,30 @@ pub struct ContradictedCeilEquation {
     /// result is `\bottom`; where a hook gave `application` no value, the term that hook's
     /// evaluation reported undefined).
     pub undefined_term: Term,
+    /// The ceil equation is a claim no site applies: it carries `simplification`, so by
+    /// kk:t217 it is a claim and not a sentence of the theory, and at its hooked head no row of
+    /// `builtin::HOST_HOOK_DOMAINS` decides it (`definedness::ceil_claim_gate`, withheld; a8
+    /// Q51). The record is then a diagnostic about the text alone: no step rests on the claim,
+    /// since none applied it, and the claim is no sentence whose falsity could bear on whether
+    /// the text has a model, so the record bears on no verdict of the run or of the text (a8
+    /// ruling A, 2026-12-04).
+    pub withheld_claim: bool,
 }
 
 impl ContradictedCeilEquation {
-    pub(crate) fn new(rule: &RewriteRule, application: Term, undefined_term: Term) -> Self {
+    pub(crate) fn new(
+        definition: &crate::definition::BackendDefinition,
+        rule: &RewriteRule,
+        application: Term,
+        undefined_term: Term,
+    ) -> Self {
         Self {
             rule_id: rule.attributes.unique_id.clone(),
             label: rule.attributes.label.clone(),
             origin: rule.attributes.origins.first().cloned(),
             application,
             undefined_term,
+            withheld_claim: crate::definedness::ceil_claim_gate(definition, rule).withheld(),
         }
     }
 }

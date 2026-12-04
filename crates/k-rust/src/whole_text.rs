@@ -96,6 +96,9 @@ use std::fmt;
 use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, ValueClaims};
 use k_rust_backend::definedness::ValueNotShown;
 use k_rust_backend::definition::BackendDefinition;
+use k_rust_backend::open_point::{
+    OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
+};
 use k_rust_backend::rule::{
     ClassifiedAxiom, Concreteness, Predicate, RewriteRule, RuleAttributes, RuleRhs,
 };
@@ -944,6 +947,119 @@ pub fn existence_equation_rules<'l>(
         .collect()
 }
 
+/// What the existence decision of one equation ([`BackendDefinition::equation_gives_a_value`])
+/// rests on, in one reading mode ([`existence_decision`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ExistenceDecision {
+    /// Shown to give every instance where it applies a value, resting on no reading of KCore's
+    /// parameters: so in every reading.
+    Decided,
+    /// Shown, resting on these readings, which the mode took (a default-mode scope takes a
+    /// decided parameter's default and records it), sorted, each once: so under these readings.
+    DecidedOn(Vec<ParameterReading>),
+    /// Not shown: the first cause ([`BackendDefinition::equation_value_not_shown`]), and the
+    /// points the decision stopped at taking no reading of them (a strict-mode scope), where it
+    /// stopped at one.
+    Undecided(ValueNotShown, Option<OpenPoints>),
+}
+
+/// The existence decision of `rule` in a reading scope of `mode` opened for it alone, with the
+/// ids of the equations its walk applied. The decision asks the readings it rests on in its
+/// caller's scope, at the one step that depends on each (kk:t397's `functional-axiom` at an
+/// application whose one value rests on `functional{}()` alone, a ceil claim's instance, a
+/// split's no junk): a default-mode scope takes and records each, a strict one stops at its point,
+/// and with no scope open each is withheld, which leaves the decision not shown. The scope is
+/// this decision's own, so the readings it records are this equation's and nothing reaches an
+/// enclosing scope's record but through it.
+///
+/// For a census of what the decisions rest on ([`existence_census`]); it is no answer of a run.
+/// The whole-text reading of the existence form ([`existence_sentences`]) opens no scope: an
+/// existence equation not decided there is measured and refuses nothing
+/// ([`UndecidedForm::refuses`]), and decided false only by a witness that rests on no reading.
+#[doc(hidden)]
+#[must_use]
+pub fn existence_decision(
+    loaded: &BackendDefinition,
+    rule: &RewriteRule,
+    mode: ReadingMode,
+) -> (ExistenceDecision, BTreeSet<String>) {
+    let scope = ReadingScope::enter(mode);
+    let (cause, applied) = loaded.equation_value_not_shown_with_applied(rule);
+    let readings = scope.readings();
+    let opened = scope.opened();
+    drop(scope);
+    let decision = match cause {
+        Some(cause) => ExistenceDecision::Undecided(cause, opened),
+        None if readings.is_empty() => ExistenceDecision::Decided,
+        None => ExistenceDecision::DecidedOn(readings),
+    };
+    (decision, applied)
+}
+
+/// The existence decisions of the equations the existence sentences of a theory decide
+/// ([`existence_equation_rules`]), each in a scope of its own in one reading mode
+/// ([`existence_decision`]), counted three ways. Each equation is named as the whole-text
+/// sentences name it, and each reading by its id ([`Parameter::reading_id`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ExistenceCensus {
+    /// The equations decided resting on no reading.
+    pub decided: Vec<String>,
+    /// The equations decided resting on readings, each with the ids of the readings it rests on.
+    pub decided_on: Vec<(String, Vec<String>)>,
+    /// The equations not decided, each with its cause.
+    pub undecided: Vec<(String, ValueNotShown)>,
+}
+
+impl ExistenceCensus {
+    /// Each reading [`Self::decided_on`] names, by id, with the equations resting on it.
+    #[must_use]
+    pub fn by_reading(&self) -> BTreeMap<&str, Vec<&str>> {
+        let mut readings = BTreeMap::<&str, Vec<&str>>::new();
+        for (equation, ids) in &self.decided_on {
+            for id in ids {
+                readings.entry(id).or_default().push(equation);
+            }
+        }
+        readings
+    }
+}
+
+/// The census of the existence decisions of the theory of `module` in `definition`, as `loaded`
+/// reads it, in reading mode `mode` ([`ExistenceCensus`]). A diagnostic count in default mode
+/// (a8's ruling (2) on CEILCLAIM-5); it decides nothing.
+#[doc(hidden)]
+#[must_use]
+pub fn existence_census(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    mode: ReadingMode,
+) -> ExistenceCensus {
+    let mut census = ExistenceCensus::default();
+    for rule in existence_equation_rules(definition, module, loaded) {
+        let name = axiom_name(&rule.attributes);
+        match existence_decision(loaded, rule, mode).0 {
+            ExistenceDecision::Decided => census.decided.push(name),
+            ExistenceDecision::DecidedOn(readings) => census
+                .decided_on
+                .push((name, readings.iter().map(reading_id).collect())),
+            ExistenceDecision::Undecided(cause, _) => census.undecided.push((name, cause)),
+        }
+    }
+    census
+}
+
+/// The id of `reading` (`kk:<dir>[/<point>]#<reading>`, [`Parameter::reading_id`]), or
+/// `parameter#reading` for a parameter the registry does not list.
+#[doc(hidden)]
+#[must_use]
+pub fn reading_id(reading: &ParameterReading) -> String {
+    Parameter::listed(reading.parameter).map_or_else(
+        || format!("{}#{}", reading.parameter, reading.reading),
+        |parameter| parameter.reading_id(reading.reading),
+    )
+}
+
 /// [`existence_sentences`], each sentence not decided false with why its equation is not shown
 /// to give every instance a value where `causes` holds (a report's further walks,
 /// [`BackendDefinition::equation_value_not_shown`]); where it does not, the decision alone
@@ -983,7 +1099,11 @@ fn existence_sentences_with_causes(
             // Not refuted at the instances searched: the equation gives every instance a value
             // where the load shows its right side defined and its `ensures` true wherever its
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
-            // not decided.
+            // not decided. It opens no scope, and its callers read the whole text outside every
+            // run's scope: a decision resting on a reading is withheld, so not decided. That
+            // feeds no answer (an
+            // undecided existence equation refuses nothing, [`UndecidedForm::refuses`]); the
+            // census in a reading mode is [`existence_census`].
             None if causes => {
                 if let Some(cause) = loaded.equation_value_not_shown(rule) {
                     found.push(((sentence, None), Some(cause)));

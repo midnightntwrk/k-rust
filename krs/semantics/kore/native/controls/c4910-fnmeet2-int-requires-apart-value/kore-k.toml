@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4910-fnmeet2-int-requires-apart-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c4910-fnmeet2-int-requires-apart-value.kore): a sort S; a sort N
+#   declared with hook{}("INT.Int") and a sort B with hook{}("BOOL.Bool") (:5-6); constants s and d at S
+#   (:7-8); a function symbol f at (N) : N with no hook (:9); eq and gt declared with hook{}("INT.eq") and
+#   hook{}("INT.gt") at (N, N) : B (:10-11). One-value sentences of s and d (:12-13), s and d written apart
+#   (:14), and of eq and gt (:15-16). f's two equation axioms, neither with a priority or owise mark, so
+#   of one number (50): e1, f(X0) = I where eq(I, 0) = true and X0 is in I (:17); e2, f(X0) = 1 where
+#   gt(I, 0) = true and X0 is in I (:18). One rewrite axiom r, s => d (:20). The start is s. No run
+#   applies f: d is named by no rule's left side.
+#   The values. By kk:t405-hook-attribute (D) N is the integers, each literal the integer it writes, and B
+#   the two distinct values true and false; by (A) and (2) eq and gt are INT.eq and INT.gt as K's text
+#   states them, "whether two integers are ... greater than, equal" (domains.md:1322-1333, K 7.1.337).
+#   So e1 applies exactly at X0 = 0 and states f(0) = 0; e2 applies exactly at each integer n > 0 and
+#   states f(n) = 1. No argument satisfies both premises, so the two right sides are never stated of one
+#   application, and the pair denies no model.
+#   A model: the integers and true and false at N and B, s and d two elements at S, eq and gt the hooks'
+#   operations, f(0) = 0, f(n) = 1 for n > 0 and f(n) = 0 for n < 0; every written sentence holds. r
+#   rewrites s to d, which no rule's left side names, so the one final is d.
+#   What this control shows. FNMEET2's read takes the pair (the right sides I and 1 are not ground
+#   constructor terms, one number). The left sides f(I) meet as patterns and the right sides differ, so
+#   only the premises decide it: its INT reader (fmReqApart) bounds the first argument by [0, 0] on e1's
+#   side and by [1, infinity) on e2's, which do not meet, so the pair is decided empty and gives nothing,
+#   and the run's value d stands. Without that reader (MUTATIONS.toml fnmeet2-int-requires-unread) the pair
+#   is undecided and the answer is the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED, never another value.
+
+[inputs]
+DEF = { "$file" = "c4910-fnmeet2-int-requires-apart-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4910-FNMEET2-INT-REQUIRES-APART-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

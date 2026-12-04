@@ -1792,7 +1792,12 @@ impl<'a> BaselineRunner<'a> {
                         exclusion_hint(exclusion, false)
                     )
                 }
-                _ => exclusion_hint(exclusion, !execution.facts().contradicted_claims.is_empty()),
+                _ => exclusion_hint(
+                    exclusion,
+                    kink_native::execution::contradicts_a_claim(
+                        &execution.facts().contradicted_claims,
+                    ),
+                ),
             }
         } else if let Some(bound) = self
             .baseline_max_work

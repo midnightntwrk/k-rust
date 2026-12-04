@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c4911-fnmeet2-map-unit-apart-value (README.md,
+# "Controls"; FNMEET2, k-rust-a8's ruling of 2026-12-04): the module whose theory is read, the end, and
+# the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it.
+module = "C4911-FNMEET2-MAP-UNIT-APART-VALUE"
+argument = '''
+The text (a bare :N is a line of c4911-fnmeet2-map-unit-apart-value.kore): sorts S and KItem; a sort M
+declared with hook{}("MAP.Map") (:6); constants s and d at S (:7-8); a function symbol f at (M) : M
+with no hook (:9); merge, bind and empty declared with hook{}("MAP.concat"), hook{}("MAP.element") and
+hook{}("MAP.unit") at (M, M) : M, (KItem, KItem) : M and () : M (:10-12), the library's signatures.
+One-value sentences of s and d (:13-14), s and d written apart (:15). f's two equation axioms, neither
+with a priority or owise mark, so of one number (50): e1, f(X0) = empty() where X0 is in empty()
+(:16); e2, f(X0) = X0 where X0 is in merge(bind(K, V), M) (:17). One rewrite axiom r, s => d (:19).
+The start is s. No run applies f: d is named by no rule's left side.
+The values. By kk:t405-hook-attribute (D) M is the finite maps from KItem's elements to KItem's
+(kk:t34-collection-values), and by (A) empty, bind and merge are MAP.unit, MAP.element and MAP.concat
+as K's text states them: "The map with zero elements is represented by .Map" (domains.md:244-248),
+K |-> V the key/value pair (250-257), and the concatenation the map of the pairs of both, #False where
+they share a key (225-240). So empty() is the empty map alone, and every element of merge(bind(k, v),
+m) is a map binding k: e1 applies exactly at the empty map, e2 only at maps with a binding. No argument
+is in both, so the two right sides are never stated of one application, and the pair denies no model.
+A model: KItem any non-empty set, M its finite maps, the hooks' operations, f the identity at M, s
+and d two elements at S; e1 states f(empty) = empty and e2 f(m) = m at each non-empty m, both true.
+r rewrites s to d, which no rule's left side names, so the one final is d.
+What this control shows. FNMEET2's read takes the pair (the right sides empty() and X0 are not ground
+constructor terms, one number). With \in substituted, the left sides are f(empty()) and
+f(merge(bind(K, V), M)); its MAP reader (fmMapApart) finds the unit beside a non-empty pattern at the
+one position, so the pair is decided empty and gives nothing, and the run's value d stands. Without
+that reader (MUTATIONS.toml fnmeet2-map-unit-unread) the pair is undecided and the answer is the ticket
+KK-WHOLETEXT-FN-MEET-UNDECIDED, never another value.
+'''
+
+[[end]]
+finals = ["Lbld{}()"]

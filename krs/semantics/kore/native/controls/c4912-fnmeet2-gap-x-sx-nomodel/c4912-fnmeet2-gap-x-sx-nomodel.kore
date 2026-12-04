@@ -1,0 +1,19 @@
+[]
+module C4912-FNMEET2-GAP-X-SX-NOMODEL
+  sort SortS{} []
+  // FNMEET2 (a8 2026-12-04): f(X0) = X and f(X0) = succ(X) where X0 is in X, one number; z and succ written apart; no run applies f
+  symbol Lblz{}() : SortS{} []
+  symbol Lbls{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblsucc{}(SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblz{}(), Lblsucc{}(X0:SortS{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbls{}(), Lbld{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (VarX:SortS{}, \top{SortS{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, VarX:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblsucc{}(VarX:SortS{}), \top{SortS{}} ()))) []
+  // r: s => d
+  axiom{} \rewrites{SortS{}} (Lbls{}(), Lbld{}()) []
+endmodule []

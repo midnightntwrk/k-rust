@@ -1270,8 +1270,13 @@ pub(crate) fn match_injection_equality(
     }
 }
 
+/// Whether `term`'s root is built by a constructor of its own sort, so that its value, where it
+/// has one, is no injection from another sort. Read as the shape: a common value of two
+/// injections from incomparable sources is a value of a common subsort, which a term written
+/// at its own sort's constructor does not denote whether or not it is defined or has one
+/// value, so the answer rests on no claim of the term's value.
 fn has_constructor_like_top(term: &Term) -> bool {
-    term.attributes().constructor_like
+    term.attributes().constructor_shape()
         || term.shape() == Shape::Application(HeadRole::FreeConstructor)
         || matches!(
             term.kind(),
@@ -2139,6 +2144,13 @@ struct Matcher<'a> {
     /// kk:t396-ctor-attribute-alone's `constructors-unless-equated`, asked when the match
     /// concludes; matching goes on past it, as past `hookless_clash`.
     attribute_clash: Option<FailReason>,
+    /// The first pair the matcher refuted only on the claim that two constructor-like terms
+    /// denote different values (`TermAttributes::constructor_claimed`) where one holds a set
+    /// whose value rests on the reading `hook-carries` of hook-at-declared-sort: under another
+    /// reading the two may denote one value. Asked when the match concludes, as a step that
+    /// depends on the point asks it (`definedness::element_value_at_step`); matching goes on
+    /// past it, as past `hookless_clash`.
+    element_clash: Option<FailReason>,
     /// Some pair would refute the problem only through a no confusion the default
     /// `constructors-unless-equated` states nothing of
     /// (`head::ConstructorGround::DefaultStatesNothing`: a constructor carrying `unit{}()`, or
@@ -2339,6 +2351,7 @@ impl<'a> Matcher<'a> {
             hookless_clash: None,
             float_clash: None,
             attribute_clash: None,
+            element_clash: None,
             default_silent_clash: false,
             unvalued_clash: None,
             unvalued_pairs: Vec::new(),
@@ -2439,6 +2452,7 @@ impl<'a> Matcher<'a> {
             && self.hookless_clash.is_none()
             && self.float_clash.is_none()
             && self.attribute_clash.is_none()
+            && self.element_clash.is_none()
             && !self.default_silent_clash
             && !self.unstated_clash
             && self.anywhere_clash.is_none()
@@ -2538,7 +2552,9 @@ impl<'a> Matcher<'a> {
         if let Some(steps) = self.overloaded_decomposition
             && !self.tentative_arguments
         {
-            let held_back = self.anywhere_clash.is_some() || self.attribute_clash.is_some();
+            let held_back = self.anywhere_clash.is_some()
+                || self.attribute_clash.is_some()
+                || self.element_clash.is_some();
             if result.is_err() || held_back {
                 let pairs = original();
                 if !self.refuted_without_overload_readings(pairs.clone(), result.is_ok())
@@ -2598,6 +2614,37 @@ impl<'a> Matcher<'a> {
                 return tentative();
             }
             return (MatchResult::Failed(reason), Bindings::Forced);
+        }
+        // A refutation only on the claim that two constructor-like terms denote different
+        // values, where one holds a set whose value rests on `hook-carries` of
+        // hook-at-declared-sort (kk:t207-hook-result-sort; a8 Q50, Q54): under another reading
+        // the two may denote one value, so whether the problem is refuted depends on the point.
+        // Asked here, after every other pair had its chance to refute it in every reading
+        // (`definedness::element_value_at_step`): taken (a default-mode run, which records it),
+        // the refutation stands, unless another held-back refutation below asks its own
+        // reading as well; withheld, the match is undecided, a strict run's scope having
+        // stopped at the point, and work that takes no reading carrying the undecided match.
+        if let Some(reason) = self.element_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            if !crate::definedness::element_value_at_step() {
+                return (
+                    MatchResult::Undecided(UndecidedReason::ReadingPair(
+                        crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+                    )),
+                    Bindings::Forced,
+                );
+            }
+            if self.hookless_clash.is_none()
+                && self.float_clash.is_none()
+                && self.attribute_clash.is_none()
+                && self.anywhere_clash.is_none()
+                && !self.default_silent_clash
+                && !self.unstated_clash
+            {
+                return (MatchResult::Failed(reason), Bindings::Forced);
+            }
         }
         // A refutation only at hookless literals, or a success that binds a variable twice to a
         // term holding one, rests on kk:t440-hookless-token-dv: answered here, after every other
@@ -4442,7 +4489,10 @@ impl<'a> Matcher<'a> {
         nested.instance_arm = self.instance_arm;
         nested.defers_overloaded_decomposition = true;
         let refuted = nested.run().is_err()
-            || (held_back && (nested.anywhere_clash.is_some() || nested.attribute_clash.is_some()));
+            || (held_back
+                && (nested.anywhere_clash.is_some()
+                    || nested.attribute_clash.is_some()
+                    || nested.element_clash.is_some()));
         refuted && !nested.tentative_arguments
     }
 
@@ -5361,7 +5411,9 @@ impl<'a> Matcher<'a> {
                 };
             }
             let old = old.clone();
-            if old.attributes().constructor_like && term.attributes().constructor_like {
+            // The shape guards the arm; the refutation it makes claims the two different
+            // values, which is asked where the claim rests on a reading (`element_clash`).
+            if old.attributes().constructor_shape() && term.attributes().constructor_shape() {
                 // Two bindings apart only by a reading met below their own free constructor
                 // decompositions (`c("a")` against `c("b")`) are apart on those decompositions'
                 // grounds too, which the end of the match asks of the lifted pair.
@@ -5394,7 +5446,35 @@ impl<'a> Matcher<'a> {
                 // by a reading separates nothing there (`Term::constructor_like_ground`).
                 let leaf = old.constructor_like_ground(&term);
                 let ground = ConstructorGround::weakest(leaf, self.constructor_decomposed);
-                return self.hold_back(FailReason::VariableConflict(variable, old, term), ground);
+                // Where either binding holds a set whose value rests on `hook-carries`, the two
+                // denote different values only under that reading
+                // (`TermAttributes::constructor_claimed`): the refutation is held back and asked
+                // when the match concludes, beside the ground's own reading where that is short
+                // of every reading too. A ground that refutes nothing in any scope
+                // (`Unstated`, `DefaultStatesNothing`) makes no refutation to rest on it, so
+                // nothing is asked of the point there.
+                let reason = FailReason::VariableConflict(variable, old.clone(), term.clone());
+                if old.attributes().rests_on_element_value_reading()
+                    || term.attributes().rests_on_element_value_reading()
+                {
+                    match ground {
+                        None
+                        | Some(ConstructorGround::WrittenAxiom | ConstructorGround::ReadingFree) => {
+                            self.element_clash.get_or_insert(reason);
+                            return Ok(());
+                        }
+                        Some(
+                            ConstructorGround::AttributeOnly
+                            | ConstructorGround::AnywhereCongruence,
+                        ) => {
+                            self.element_clash.get_or_insert(reason.clone());
+                        }
+                        Some(
+                            ConstructorGround::Unstated | ConstructorGround::DefaultStatesNothing,
+                        ) => {}
+                    }
+                }
+                return self.hold_back(reason, ground);
             }
             return self.defer(old, term);
         }

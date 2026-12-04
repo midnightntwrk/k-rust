@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c4922-t396mem-meet-closed-outside-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts S, E and V, V below E (inj{SortV{}, SortE{}}, the subsort axiom), each of E and V
+#   with one constant (w and v), each one element. At S: d and f of no argument, each carrying
+#   constructor{}() and named by no symbol-overload{}() attribute, each one element. An overload family
+#   of result sort S (kk:t407-overload-uncovered [ruling.kore] (2)): Q at E, declared with anywhere{}()
+#   and no constructor{}(), and L at V, with constructor{}(); the overload axiom Q(inj(K0)) = L(K0);
+#   one value of Q and L at every argument. The family's two argument sorts have the lower bound V, at
+#   which L stands, so it is closed under meets. No sentence states any two symbols of S apart. One
+#   rewrite axiom r = L(X) => f. The start is d.
+#   The point. r applies to d where d's element is some L(v). d and L carry constructor{}() and head no
+#   equation, but L is a member of an overload family: settled kk:t228-ctor-distinct (4) reads K's
+#   constructor sentence beyond no production that carries an overload attribute, and
+#   kk:t407-overload-uncovered (3) repeats it, so kk:t396-ctor-attribute-alone's no confusion does not
+#   separate L from d (k-rust-a8, 2026-12-04, confirmed from KCore). That is t407's point: under its
+#   reading overload-equal, L(x), at arguments no more specific overload covers (every argument: L is
+#   the least member), shares no element with a constructor of S outside every family that t228's scope
+#   holds, d here; under overload-equal-covered-only nothing is stated. The policy meet-closed-family
+#   (registry row overload-uncovered-arguments) picks overload-equal, the family being closed under
+#   meets.
+#   Under overload-equal, d's element is no L-term, so r does not apply to d, and d is final
+#   (kk:t06-final-configuration): the end is the finals d. Under overload-equal-covered-only there are
+#   models where d is L(v) (r applies: the end holds f) and models where it is none (the end {d}), so
+#   no end is the same in every model. The strict end is open on kk:t407-overload-uncovered; in default
+#   mode it is the finals d.
+#   What kore.k reaches. Before T396MEM it read d and L apart by t396 (ctorApart) and answered {d}.
+#   Since T396MEM t396 gives no fact of L (rule [t396-members-left-out]), and the pair is apart by rule
+#   [t407-overload-equal-outside] (ovlOutsideApart: L an unequated member whose family section 3b reads
+#   and finds closed under meets, d a constructor outside every family that heads no equation, of S):
+#   the same finals {d}, now by t407's pick. Without that rule the pair would be the unstated fact and
+#   the end conditioned on it.
+
+[inputs]
+DEF = { "$file" = "c4922-t396mem-meet-closed-outside-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C4922-T396MEM-MEET-CLOSED-OUTSIDE-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

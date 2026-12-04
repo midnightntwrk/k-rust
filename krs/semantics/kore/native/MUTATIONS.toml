@@ -2174,6 +2174,22 @@ misunderstanding = "kk:t396-ctor-attribute-alone's reading stated-laws-only is t
        andBool notBool equatedVar(F) in Fu andBool notBool equatedVar(G) in Fu andBool notBool equatedPair(F, G) in Fu andBool notBool equatedPair(G, F) in Fu'''
 
 [[mutation]]
+id = "t396-members-left-out-dropped"
+misunderstanding = "kk:t396-ctor-attribute-alone's no confusion is read at overload family members: a symbol named by a symbol-overload{}() attribute that carries constructor{}() and heads no no-claim equation (the least member, or a member no overload axiom has on its left side) is one way and apart from every other such symbol of its result sort by t396 (kore.k before T396MEM; against settled kk:t228-ctor-distinct (4), which reads K's constructor sentence beyond no production that carries an overload attribute, and kk:t407-overload-uncovered (3), which repeats it: a member's separation comes only from t407's pick, its injectivity only from a written sentence or its own injective{}() under kk:t493-injective-attribute-alone; k-rust-a8, 2026-12-04, confirmed from KCore). The edit makes rule [t396-members-left-out] give true, so ctorApartAt, ctorOneWayAt and cycSortClean read members as before. native/controls/c4921-t396mem-unit-least-member-apart-nomodel kills it by value: the least member L of a family not closed under meets and the unit e of c (c's injectivity written) are apart under the edit, so kore.k's unit-law check meets case (b) and answers nomodel({kk:t100-ctor-unit}) against the default end's finals {e} (measured on the pre-T396MEM kore.k, main's 1dd0d44f9d kcompile, krust 75ce2b3a34, answer.ts --expect: nomodel({kk:t100-ctor-unit})). native/controls/c4920-t396mem-least-member-outside-unstated kills it by value too: {d} under the edit against its conditioned finals list (L apart from d and f by t396); native/controls/c4922-t396mem-meet-closed-outside-apart gives {d} under both (there rule [t407-overload-equal-outside] gives the same apartness). KILL by value (T396MEM, 2026-12-04, kink-flow-d3137a3b2b run --only t396-members-left-out-dropped --full --program c4921 --program c4920, the mutant's own kcompile on the desktop over kdt396mem 8a15c09617's kore.k, KRUST_GATE_Z3=system): killed, killer c4920, killed_by c4920 and c4921 (answer projection); not yet recorded in kink.lock."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t396-members-left-out]: t396Reaches(Fu, F:KoreSymbolId) => notBool overloadNamed(F) in Fu'''
+  replace = '''rule [t396-members-left-out]: t396Reaches(_, _:KoreSymbolId) => true'''
+
+[[mutation]]
+id = "t407-outside-meet-test-dropped"
+misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is read without its test at a member against a constructor outside every family: overload-equal is picked at every family, so an unequated member's terms are apart from such a constructor's whether or not the family is closed under meets (against the policy's reason: in a family not closed under meets overload-equal misdescribes the constructor, and the pick there is overload-equal-covered-only, which states nothing of a member's terms against a constructor outside the family; T396MEM). The site twin of t407-meet-test-dropped, which edits the linked-pair matcher only. The edit drops ovlFamClosed from rule [t407-overload-equal-outside]. native/controls/c4920-t396mem-least-member-outside-unstated is the expected killer by value: under the edit L is apart from d and f, r applies to neither, and the answer is the finals {d} against the conditioned list; native/controls/c4921-t396mem-unit-least-member-apart-nomodel too (L apart from c's unit e: nomodel({kk:t100-ctor-unit}) against {e}). KILL by value (T396MEM, 2026-12-04, kink-flow-d3137a3b2b run --only t407-outside-meet-test-dropped --full --program c4921 --program c4920, the mutant's own kcompile on the desktop over kdt396mem 8a15c09617's kore.k, KRUST_GATE_Z3=system): killed, killer c4920, killed_by c4920 and c4921 (answer projection); not yet recorded in kink.lock."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (ovlOutside(Fa, F, G) andBool ovlFamClosed(Fa, F)) orBool (ovlOutside(Fa, G, F) andBool ovlFamClosed(Fa, G))'''
+  replace = '''    => ovlOutside(Fa, F, G) orBool ovlOutside(Fa, G, F)'''
+
+[[mutation]]
 id = "t801-injective-word-taken"
 misunderstanding = "kk:t801-injective-function-symbol's reading injective-word is taken (the registry's default until KCore's rel53): injective{}() on a symbol that carries function{}() and no anywhere{}() states the no confusion of the symbol with itself whatever sentences stand, and no value count (against the registry's decided default injectivity-unless-equated, parameter injective-function-symbol-meaning: nothing beyond the sentences where the symbol heads the left side of a no-claim equation of the theory, the criterion of kk:t493-injective-attribute-alone's injectivity-unless-equated, kore.k's equatedOf; a function symbol's equations are its definition). The edit drops the criterion's operand from rule [t801-unless-equated-one-way]. The two readings part only at such a symbol that heads an equation and whose one-way fact an answer reads. A step cannot ask it, since a function symbol in a rule's left side answers KK-WAVE0-S2-FN-LHS before any match (measured, kdt396, at c1660's text with k carrying function{}()), and native/controls/c1450-kdgaps2-t801-injective-function heads an equation with k but asks no one-way fact; the no-model check under the unit law reads it before any step (kore.k section 3, unitClash's one-way case (c)). native/controls/c1755-kdt396-t801-function-unit kills it there: k of (S, S) to S carrying function{}(), injective{}() and unit{}(e()), e, a and b one element each, a and b apart, no rewrite axiom, the start a; under the default the unit law, a convention's equation with k on its left, withholds k's injectivity and the end is the finals a; taken, k is one way, the law puts a and b at e's element, and the end is nomodel(kk:t100-ctor-unit) (measured by krust krun of the mutant's definition and answer.ts, kdt396; again by AUDIT7, 2026-12-01, krust 48414cea98 krun of the mutant's own kcompile on mac-worker, answer.ts --expect: c1755 nomodel(kk:t100-ctor-unit) against the finals a, a kill by value; c1450 gives its end {})"
   [[mutation.edit]]
@@ -4658,6 +4674,30 @@ misunderstanding = "FNMEET (k-rust-a8's Q63b of 2026-12-04): two sentences of on
 file = "kore.k"
 find = "         ListItem(fnMeetIds(Cx))                                                      // FNMEET: two sentences of one function symbol whose values meet, t836 (a), (e)\n"
 replace = ""
+
+[[mutation]]
+id = "fnmeet2-gap-undecided-silent"
+misunderstanding = "FNMEET2 (k-rust-a8's ruling of 2026-12-04): a pair of one function symbol's sentences whose right sides are not both ground constructor terms, whose left sides are not shown apart, whose premises are not shown apart and whose right sides are not shown to agree, is taken to deny no model, so the run's value end stands (kore.k before FNMEET2, where that class was not read). Against the whole-text rule's no silence (rule a8-wholetext-ticket): such a pair can deny every model (at a point where both apply, the sentences state one application equal to both right sides), so a pair that is not decided gives the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED, never silence. The edit makes rule [fnmeet-gap-undecided] give its accumulator unchanged. Expected killer: native/controls/c4912-fnmeet2-gap-x-sx-nomodel (f(X0) = X0 beside f(X0) = s(X0) at one number for every X0, z's one-value sentence and z and s written apart, the start applying no f; end nomodel(kk:t836-written-facts-no-denotation), kore.k's KK-WHOLETEXT-FN-MEET-UNDECIDED recorded by FLOW.toml's expectation waiver): taken, the value d against that no model. Not measured yet."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [fnmeet-gap-undecided]: fmGapBy(false, R) => w836Und(R)"
+replace = "rule [fnmeet-gap-undecided]: fmGapBy(false, R) => R"
+
+[[mutation]]
+id = "fnmeet2-int-requires-unread"
+misunderstanding = "FNMEET2's INT reader removed: two premises whose INT comparisons of one argument against integer literals bound it to intervals that do not meet (I ==Int 0 beside I >Int 0) are not shown apart, as if a hooked comparison's value were no fact of the text. Against kk:t405-hook-attribute (A), (2) and (D) with domains.md:1322-1333 (a8 Q66): the comparison at integers is true exactly where they compare, and the sort is the integers, so no argument satisfies both premises. The edit makes fmIvEmpty never hold. The pair is then undecided and answers the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED at native/controls/c4910-fnmeet2-int-requires-apart-value (end done({d})), never a wrong value. Survivor, needs killer (precision-only: removal yields a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04); c4910 protects the reader meanwhile. Not measured yet."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule fmIvEmpty(fmIv(true, L:Int, true, H:Int)) => L >Int H"
+replace = "rule fmIvEmpty(fmIv(true, _:Int, true, _:Int)) => false"
+
+[[mutation]]
+id = "fnmeet2-map-unit-unread"
+misunderstanding = "FNMEET2's MAP reader removed: MAP's unit beside a map pattern with a binding (.Map beside K |-> V M) is not shown apart, as if the unit's and the element's values were no facts of the text. Against kk:t405-hook-attribute (A) with domains.md:225-257: the unit is the map with zero elements, and each element of a concatenation holding an element application is a map with a binding, so the two share no element. The edit makes fmUnit never hold. The pair is then undecided and answers the ticket KK-WHOLETEXT-FN-MEET-UNDECIDED at native/controls/c4911-fnmeet2-map-unit-apart-value (end done({d})), never a wrong value. Survivor, needs killer (precision-only: removal yields a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04); c4911 protects the reader meanwhile. Not measured yet."
+[[mutation.edit]]
+file = "kore.k"
+find = "rule fmUnit(At, Sy, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns)) => hookOf(At, U) ==String \"MAP.unit\" andThenBool c1Sym(Sy, At, U)"
+replace = "rule fmUnit(_, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => false"
 
 [[mutation]]
 id = "whole836-empty-unread"
@@ -8476,6 +8516,16 @@ misunderstanding = "A read sentence's \\exists Y. \\and(\\in(X, Y), Q) is taken 
   replace = '''`kore'ElemVar`(X:KoreId, V) , `kore'ElemVar`(Y, V) ))
     => X =/=K Y orBool true'''
 
+# NJINIT (2026-12-04): an initializer of S kept as it is where a covering equation gives it a closed,
+# generator-built value (kore.k rules njinit-initializer-kept and njinit-value-generated).
+[[mutation]]
+id = "njinit-value-any-at-s"
+misunderstanding = "Inside an initializer's value (the right side of its covering equation), any symbol of result S with no sort parameter is taken as generated, as if it were a generator of S's no-junk sentence, so an initializer whose value is another non-generator's (initOne() = initTwo(), initTwo() = initOne()) is admitted at the count (wtNoOtherBy) and at the family's strict count (wtCountStrict). Against rule njinit-value-generated (kore.k section 5, NJINIT): the construction cuts S's carrier to the generators' image C and keeps the initializer's values as they are, which is sound only where each value lies in C; a value that is another non-generator's application is that symbol's value, which the text does not place in C, so the cut may leave the initializer outside its sort's carrier, and the whole-text check may call the no-junk sentence consistent by form where it denies every model the other sentences leave. The edit makes the at-S clause true ((E in Gs orBool true) andBool wtPlainSym(..), every variable still used). Expected killer: native/controls/c4883-njinit-unknown-value-nomodel (end nomodel {t192, t745}: T's one generator c(Int), initOne and initTwo each the other's value, initOne apart from every c(X)): kore.k answers KK-WHOLETEXT-NOJUNK-COUNT (measured at NJINIT 0f247e3fcf's def), the mutant admits both initializers and answers the value d. A one-site removal of rule njinit-initializer-kept is precision-only (a ticket, never a wrong value; k-rust-a8's Q1 of 2026-12-04) and is not recorded; c4880's coverage expectation protects that rule. Unmeasured at record time (NJINIT): kink-flow d3137a3b2b run --only njinit-value-any-at-s --full --program c4883."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [njinit-value-generated]: wtInitApp(true, _, Sy, _, Gs:Set, _, _, E:KoreSymbolId) => E in Gs andBool wtPlainSym(Sy:Map [ E ] orDefault E)'''
+  replace = '''rule [njinit-value-generated]: wtInitApp(true, _, Sy, _, Gs:Set, _, _, E:KoreSymbolId) => (E in Gs orBool true) andBool wtPlainSym(Sy:Map [ E ] orDefault E)'''
+
 # COVCTRL (2026-12-04): BYTESOWISE's [owise] of bGetDom removed (kore.k, the BYTES domains, the comment after [t177-substr-stated-no-value]).
 [[mutation]]
 id = "bytesowise-get-owise-dropped"
@@ -8493,3 +8543,12 @@ misunderstanding = "A read sentence's \\exists Y. B is taken as witnessed by X o
   file = "kore.k"
   find = '''rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps))'''
   replace = '''rule [c10reads2-nojunk-onepoint-nested]: wtOnePointAt(Y:KoreId, V:KoreSort, \and { _:KoreSort } ( Ps:KorePatterns )) => wtOnePointAll(Y, V, patList(Ps)) andBool false'''
+
+# COVFIX (2026-12-04): rule [t407-family-apart-uncovered] answers apart (kore.k section 3b), its ticket KK-OVL-UNCOVERED dropped.
+[[mutation]]
+id = "t407-family-apart-uncovered-taken-apart"
+misunderstanding = "Two members of overload families that no overload axiom links directly (neither ovlPair(F, G) nor ovlPair(G, F)) are taken as apart, as if an overload axiom stated something only of the two symbols it names. Against matching logic's meaning: a text's models are those that satisfy every written axiom at every valuation, and two written overload axioms through a third member can make the two members' terms one element. In c640's family (Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), the axioms Q(inj(K0), K1) = L(K0, K1) and Q(K0, inj(K1)) = R(K0, K1)), every model has R(inj(v), v) = Q(inj(v), inj(v)) = L(v, inj(v)), so an L-term and an R-term meet though no axiom links L and R. kore.k's rule [t407-family-apart-uncovered] answers why(unsupported(ticketOvlUncovered())) there, no fact stated; the edit makes it noWhy, apartWhy's answer where apart is stated (as its first rule answers), every variable still used by the requires. Expected killer: native/controls/c4901-covctrl-t407-family-apart-uncovered (r = L(X, Y) => c, the start R(inj(v), v); its end by meaning {c} under the default overload-equal-covered-only, open on t407 strictly; kore.k answers the ticket KK-OVL-UNCOVERED under FLOW.toml's expectation waiver): under the mutant the match of L(X, Y) against R(..) is apart, r does not apply and the run ends {R(inj(v), v)}, another value than the end's {c}, a kill by value against the end, not the ticket. Measured once (COVFIX, kink-flow d3137a3b2b run --only this --full --program c4901): killed by c4901 (projection answer; the implied kill expectation holds): kore.k's answer cell unsupported(\"KK-OVL-UNCOVERED\"), the mutant's done(SetItem(R(inj{SortV, SortE}(v), v))), one final configuration each, so the mutant gives a value end, {R(inj(v), v)}, other than c4901's end {c}."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketOvlUncovered()))"
+  replace = "rule [t407-family-apart-uncovered]: apartWhy(facts(_, Di, _, _, _), F:KoreSymbolId, G:KoreSymbolId) => noWhy"
