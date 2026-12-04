@@ -47,20 +47,43 @@ root = ".."
 # the cell out.
 # The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
 # answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
+# Facts (ANSWERFACTS, 2026-12-04, for e5's KDIFF): each [[end]] reports three facts of the run's end,
+# functions of kore.k's answers section, which enter no lock, digest or key and decide no class or
+# verdict. The contract, which kink does not check: answerKind is total and gives exactly one of
+# the nine strings below; each row names the answer cell's constructor, by its KAST label as the
+# binding's parseKast reads an expectation, and what `count` (answerFinalCount, an Int) and `point`
+# (answerPoint, a String) hold there.
+#   kind          answer cell         count               point
+#   finals        done(Fs)            size of the Set Fs  ""
+#   nomodel       nomodel(Ids)        0                   ""
+#   ticket        unsupported(T)      0                   T, the ticket's name
+#   open-point    open(Ids)           0                   "" (Ids is a Set, not taken apart)
+#   refused       refused(Id)         0                   Id, the entry that rules the text invalid
+#   unwritable    unwritable(S, E)    0                   E, the entry that states the value
+#   undetermined  undetermined(E)     0                   E, the entry that rules no other form holds
+#   unsupported   never given: every unsupported(T) carries a ticket, so it is "ticket"
+#   stuck         any other cell (none expected at a declared end)   0   ""
+# refused, unwritable and undetermined are kinds by a8's ruling of 2026-12-04.
+# The three [[end]] tables below state the same facts. An [[end]]'s `facts` key needs a kink-flow
+# that reads it: the KRS pin is a kink-flow built at k-rust 0e2b4add35 (kink approved the move,
+# 2026-12-04); the earlier pin 8b98f27edf refuses this file.
 [[end]]
 class = "finished"
 function = "answerFinished"
+facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint" }
 
 [[end]]
 class = "refused"
 function = "answerRefused"
 reason = "answerReason"
+facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint" }
 
 [[end]]
 class = "refused"
 function = "answerUnsupported"
 reason = "answerReason"
 incomplete = true
+facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint" }
 
 # kore.k's runs are deterministic. A run is bounded by work, not by the clock (a8, from kink):
 # baseline_max_work is kink's bound of one baseline run of kore.k by krust (L4), in states visited
@@ -1887,13 +1910,11 @@ cites = "kk:t423-unstated-fact-conditional-end"
 ticket = "KK-WHOLETEXT-NOJUNK-ALONE"
 reason = "KK-WHOLETEXT-NOJUNK-ALONE: S's sentence keeps the unlisted pair's guard and answers KK-WHOLETEXT-NOJUNK-COUNT; it is at E through its listed inj{E, S}, so E's no-junk sentence is not consistent on its own and the answer is KK-WHOLETEXT-NOJUNK-ALONE (measured at kdovlinj 766f0fce02); the end nomodel is not reached, closed forward"
 
-[[waiver]]
-check = "expectation"
-program = "native/controls/c623-keqite-instance-two-params/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "KK-WHOLETEXT-NOJUNK-COUNT: an unread no-junk sentence whose over-count the whole-text check does not exclude (WTCOUNT's onto form does not cover it), so the value end is held at the ticket; closed forward (BASE/ALONE/COUNT rest)"
+# C623 (2026-12-04): c623-keqite-instance-two-params's KK-WHOLETEXT-NOJUNK-COUNT waiver removed; its
+# default end is nomodel {t836} under t207's hook-carries (KCore's ruling; {t190, t836} at kdc623
+# 156b802092, t190 dropped by KCore's ruling of 2026-12-04, C623B), which the whole-text check
+# itePNoModel answers before the no-junk count (desktop krust 75ce2b3a34 kcompile and krun,
+# answer.ts --expect).
 
 # MULTISORT5 (2026-12-04): c1320, c4170 and c4319's KK-WHOLETEXT-NOJUNK-ALONE waivers removed; each
 # answers its end on kdmultisort's merged head 75039bd310 (kore.k unchanged on main 974608ba5f; desktop
