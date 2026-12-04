@@ -26,9 +26,11 @@
 #   sentences that have none. So the default end is nomodel, whatever the start. The entry that states
 #   it is kk:t836-written-facts-no-denotation: written facts (the \equals sentence at two valuations, the
 #   one-value sentences, the written apart axiom) demand at one application, f(d), two subsets, {x1} and
-#   {x2}, which no subset is (its reason (3), the construct; (4a'), the clauses are its instances, not its
-#   boundary; the apartness written; a written one-value sentence's at-most part at a symbol t400's test
-#   selects, a's, needed, so under one-value only). kk:t192-sort-no-constructor states only that a carrier
+#   {x2}, which no subset is (its clause (i), a carrier confined by a no-junk sentence, reason (6i)'s
+#   second form, through the at-most part, whose instance this control is: the one t_i, a, is a ground
+#   constant whose written one-value sentence confines D to one element; the apartness written; that
+#   at-most part, at a symbol t400's test selects, a's, needed, so under one-value only, as (6i)'s
+#   readings say). kk:t192-sort-no-constructor states only that a carrier
 #   is not empty, and its (3) the disjunction's denotation, one step of the argument; it states no no
 #   model.
 #   Under t400's at-least-one, a's at-most part is set aside ([ruling.kore] (1), (4)) and the text has a

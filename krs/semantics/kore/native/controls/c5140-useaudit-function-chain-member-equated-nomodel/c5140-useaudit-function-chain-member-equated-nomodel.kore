@@ -1,0 +1,41 @@
+[]
+module C5140-USEAUDIT-FUNCTION-CHAIN-MEMBER-EQUATED-NOMODEL
+  // a two-member family g(Exp), p(Int), Int below Exp, meet-closed; two functions f and d, neither a member, with f() = d(), f() = c() and d() = p(one()) written: p occurs on d's right side only, d heads that one equation, and f's two equations overlap
+  sort SortInt{} []
+  sort SortKey{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol key{}() : SortKey{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol g{}(SortExp{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol p{}(SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  symbol f{}() : SortExp{} [function{}(), functional{}()]
+  symbol d{}() : SortExp{} [function{}(), functional{}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortInt{}, SortExp{}}(F:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \exists{R}(V:SortExp{}, \equals{SortExp{}, R}(V:SortExp{}, inj{SortKey{}, SortExp{}}(F:SortKey{})))
+      [subsort{SortKey{}, SortExp{}}()]
+  // one value of each constructor and member at every argument, written
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, one{}())) []
+  axiom{R} \exists{R}(Val:SortKey{}, \equals{SortKey{}, R}(Val:SortKey{}, key{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, c{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, done{}())) []
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, g{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{}, \equals{SortExp{}, R}(Val:SortExp{}, p{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \equals{SortExp{}, R}(g{}(inj{SortInt{}, SortExp{}}(X:SortInt{})), p{}(X:SortInt{}))
+      [symbol-overload{}(g{}(), p{}())]
+  // the three written function equations: d's one equation applies the member p on its right side; f's two overlap, so f() is both d()'s and c()'s set
+  axiom{R} \equals{SortExp{}, R}(f{}(), d{}()) []
+  axiom{R} \equals{SortExp{}, R}(f{}(), c{}()) []
+  axiom{R} \equals{SortExp{}, R}(d{}(), p{}(one{}())) []
+  // the harness: top wraps the subject, fin is the rule's right side; both outside SortExp, apart and one way by written sentences
+  sort SortTop{} []
+  symbol top{}(SortExp{}) : SortTop{} [constructor{}(), functional{}()]
+  symbol fin{}() : SortTop{} [constructor{}(), functional{}()]
+  axiom{} \not{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), fin{}())) [constructor{}()]
+  axiom{} \implies{SortTop{}}(\and{SortTop{}}(top{}(X0:SortExp{}), top{}(Y0:SortExp{})), top{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}))) [constructor{}()]
+  // the pattern p(X:Int), the least member, which heads no equation; the start top(c()), c a constructor outside every family that heads no equation
+  axiom{} \rewrites{SortTop{}}(top{}(p{}(X:SortInt{})), fin{}()) []
+endmodule []

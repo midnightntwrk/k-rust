@@ -442,6 +442,49 @@ pub fn unit_law_meetings<'a>(
         .collect()
 }
 
+/// The unit-law meetings a no model of the theory of `module` names, by the same-rank union
+/// (KCore R3, 2026-12-04): the meetings at the top rank, a meeting resting on no reading above
+/// one resting on a reading. Ids are part of the value, so every route reads this one set.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum TopMeetings<'a> {
+    /// No law meets the facts in any pass.
+    None,
+    /// Every law's own meeting that rests on no reading ([`UnitNoModel::rests_on_no_reading`]),
+    /// in the order of [`unit_laws`]; not empty. Each leaves the theory no model under every
+    /// reading, so the no model names the union of their entries, and a meeting resting on a
+    /// reading beside them adds nothing: the answer does not rest on it.
+    ReadingFree(Vec<UnitNoModel<'a>>),
+    /// No law's meeting rests on no reading: [`unit_law_no_model`]'s meeting, the first found in
+    /// the passes (the least reading the passes add, the first law in symbol order among ties).
+    /// The rank of two meetings resting on readings is not ruled; this is the behaviour before
+    /// the same-rank union, kept.
+    ReadingBased(UnitNoModel<'a>),
+}
+
+/// [`TopMeetings`] of the theory of `module`. A theory that holds an overload family is not read
+/// ([`holds_overload`]): [`TopMeetings::None`].
+#[must_use]
+pub fn unit_law_top_meetings<'a>(definition: &'a Definition, module: &str) -> TopMeetings<'a> {
+    let found: Vec<(usize, UnitNoModel<'a>)> = law_meetings(definition, module)
+        .into_iter()
+        .flatten()
+        .collect();
+    let reading_free: Vec<UnitNoModel<'a>> = found
+        .iter()
+        .filter(|(_, found)| found.rests_on_no_reading())
+        .map(|(_, found)| found.clone())
+        .collect();
+    if !reading_free.is_empty() {
+        return TopMeetings::ReadingFree(reading_free);
+    }
+    found
+        .into_iter()
+        .reduce(|first, next| if next.0 < first.0 { next } else { first })
+        .map_or(TopMeetings::None, |(_, found)| {
+            TopMeetings::ReadingBased(found)
+        })
+}
+
 /// Each unit law's own first meeting with the index of the pass that finds it, in the order of
 /// [`unit_laws`]: the passes read growing sets of facts (the module's header), each first without
 /// t400's existence, then with it.
