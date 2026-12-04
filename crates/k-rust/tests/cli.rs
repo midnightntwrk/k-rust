@@ -13134,7 +13134,8 @@ fn krun_search_final_withholds_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; precision ticket Q-O13): a counted
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
     // side is read per position, and every overload family of this text is unclean, so the
     // search is incomplete at depth 0, at kk:t407's point (overload-uncovered-arguments), and
     // prints no solution. Sides now counted, each at `KItem`, which every member's sort is
@@ -13177,7 +13178,8 @@ fn krun_owise_withholds_ground_overloaded_list_shapes_at_t407() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; precision ticket Q-O13): a counted
+    // Moved (cause: OVLTOP-3, KCore TOPSIDEFIX-2/Q-O8/Q-O10; no `[owise]` sibling counts here,
+    // so Q-O13 alone does not restore it; open precision questions below): a counted
     // side is read per position, and every overload family of this text is unclean, so each
     // run withholds its answer at kk:t407's point (overload-uncovered-arguments), no value
     // printed. Sides now counted, each at `KItem`, which every member's sort is below: the
