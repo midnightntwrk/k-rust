@@ -1317,6 +1317,57 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
     );
 }
 
+/// NJONE-3 (A), (B): a sort whose element count a hook decides (hooked `BOOL.Bool`, two elements
+/// by kk:t405-hook-attribute (D)) is never the sort a `nojunk-bound` sentence fires at, even with
+/// a no-junk sentence of its own written and a symbol not a generator applied there: nothing about
+/// its count rests on a reading. The same text with the sort declared plain is found.
+#[test]
+fn a_no_junk_sentence_at_a_sort_hooked_bool_is_not_a_bound() {
+    let text = |declaration: &str| {
+        format!(
+            r#"[]
+module NJONE-THREE-BOOL
+  {declaration}
+  sort SortS{{}} []
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbld{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbltt{{}}() : SortBool{{}} [functional{{}}()]
+  symbol Lblff{{}}() : SortBool{{}} [functional{{}}()]
+  symbol Lblh{{}}() : SortBool{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortBool{{}}, \equals{{SortBool{{}}, R}} (Val:SortBool{{}}, Lblh{{}}())) []
+  axiom{{}} \or{{SortBool{{}}}} (Lbltt{{}}(), Lblff{{}}(), \bottom{{SortBool{{}}}}()) [constructor{{}}()]
+  symbol Lblf{{}}() : SortBool{{}} [function{{}}(), functional{{}}()]
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \top{{R}} ()), \equals{{SortBool{{}}, R}} (Lblf{{}}(), \and{{SortBool{{}}}} (Lblh{{}}(), \top{{SortBool{{}}}} ()))) []
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbld{{}}()) []
+endmodule []
+"#
+        )
+    };
+    let module = "NJONE-THREE-BOOL";
+    let hooked = (
+        text(r#"hooked-sort SortBool{} [hook{}("BOOL.Bool")]"#),
+        "Lblgo{}()".to_owned(),
+        module.to_owned(),
+    );
+    assert!(
+        no_junk_bounds(&hooked).is_empty(),
+        "{:?}",
+        no_junk_bounds(&hooked)
+    );
+    let plain = (
+        text("sort SortBool{} []"),
+        "Lblgo{}()".to_owned(),
+        module.to_owned(),
+    );
+    let bounds = no_junk_bounds(&plain);
+    assert!(
+        bounds
+            .iter()
+            .any(|(_, sentence)| sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+}
+
 /// KCore's Q-N3 (lane NJONE-2): a no-junk sentence that confines its sort finitely refuses
 /// wherever the count is not decided, in two shapes NJONE did not find, each beside c4503's
 /// hooked List over KItem, and in c4570's, a hooked function at the confined sort itself.

@@ -4095,6 +4095,10 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
 /// readings of a sentence are its generators' and its argument sorts' (the confining sentence's,
 /// the first found).
 ///
+/// A sort hooked `BOOL.Bool` is a base of the confinement only, never the sort `E` a found
+/// sentence is at, even where a no-junk sentence of its own is written: its element count is the
+/// hook's, two, and nothing about it rests on a reading or is left to a count (NJONE-3 (A), (B)).
+///
 /// Beside it, a symbol that is no generator, with no sort parameter, whose result sort is `E`,
 /// or is a sort `C` hooked `LIST.List`, `SET.Set` or `MAP.Map` whose element symbol
 /// (`element{}(..)`) takes `E` and the symbol is not hooked in the collection's own domain
@@ -4180,6 +4184,9 @@ fn no_junk_bound_sentences(
             _ => None,
         })
         .collect();
+    // Those whose element count the hook decides: no bound there rests on a reading, and none
+    // fires, even beside a written no-junk sentence of their own (NJONE-3 (A), (B)).
+    let decided: BTreeSet<Sort> = confined.keys().cloned().collect();
     // The readings the bound a sentence at `sort` of the generators `heads` states rests on, where
     // it confines `sort` given the sorts `confined` already.
     let bound = |sort: &Sort,
@@ -4287,6 +4294,9 @@ fn no_junk_bound_sentences(
     let at = |sort: &Sort, name: &str| matches!(sort, Sort::Application { name: own, arguments } if own == name && arguments.is_empty());
     let mut found = Vec::new();
     for (pattern, sort, heads, module) in &written {
+        if decided.contains(*sort) {
+            continue;
+        }
         let Some(readings) = bound(sort, heads, &confined) else {
             continue;
         };
