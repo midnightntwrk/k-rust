@@ -620,6 +620,14 @@ misunderstanding = "owise{}() beside priority attributes that state two or more 
   find = "=> nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))"
   replace = "=> nums(N, K, span(Lo, Hi))"
 
+[[mutation]]
+id = "t424-priority-owise-taken-beside"
+misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken at owise{}() beside priority attributes that state two or more numbers, where the registry's policy picks priority-attribute: owise's 200 holds, whatever the priority attributes state, so the axiom has 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of the stated numbers and 200, a stated number where one is below 200). The edit is the one site, numOfMarks's rule [t424-least-candidate-beside-two], which makes owise's 200 the axiom's only candidate; ruleNum's and eqDecidedNum's [owise] rules then give 200 (one candidate, no choice). Where every stated number is above 200 the policy picks priority-owise and the two agree. native/controls/c6-t424-6-inside kills it by value (r of owise, 40 and 60 beside r' of 100: the policy gives r 40 and the end {b}, its [default_end] under rule-owise-beside-priority = priority-attribute; taken, r has 200, r' of 100 restricts r at a, and the end is {c}; k-rust-a8's ruling on KCore's ENDCHECK rerun, 2026-12-05, which named t424's other reading the one that flips c6's end). Unmeasured: one krun of the mutant's own kcompile against c6 is owed"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> nums(N |Set SetItem(200), K, joinSpan(span(Lo, Hi), span(200, 200)))"
+  replace = "=> nums(SetItem(200), K, span(200, 200))"
+
 # --- where the forms bear (t409, t410, t424; KK-POSTL6, the controls) ---------------------------
 
 [[mutation]]
