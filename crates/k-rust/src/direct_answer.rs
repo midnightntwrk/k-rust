@@ -2226,7 +2226,13 @@ struct RunRequest<'a> {
 ///    and of those the run's own no model names (a unit law's or the search's), `combine`'s rule
 ///    for no models found under several entries. The decided no model rests on no reading, so
 ///    where the run's answer is no no model the record names only the request's readings; where
-///    it is, the run's record stands, its entries joined by the decided ones.
+///    it is, the run's record stands, its entries joined by the decided ones. A sentence whose
+///    no model uses an element only kk:t400-ctor-functional's reader's test gives records that
+///    entry and does not name it (`FalseSentence::value_count_recorded`). Beside a sentence that
+///    records nothing it ranks below and adds nothing (KCore R3). Alone, a default run naming no
+///    reading of its point records `one-value`, and a strict run naming none stops open at the
+///    point (`unsupported`, [`tickets::STRICT_STOP`]) unless the run's own answer is a no model
+///    or a sentence of item 2 refuses resting on no reading, which then answers first.
 /// 2. A sentence krust does not decide whose form refuses leaves no final established while it
 ///    stands, in either mode and whatever the run applies: a decided no model stands (it is the
 ///    text's answer under every reading of that sentence); any other answer that is no refusal
@@ -2251,12 +2257,37 @@ fn whole_text_record(
     named: &NamedReadings,
     mode: ReadingModeArg,
 ) -> Result<DirectRecord, DirectFailure> {
-    let decided_false = sentences.no_model_entries();
-    let false_causes = sentences
-        .decided_false
+    // A sentence whose no model uses an element only kk:t400-ctor-functional's reader's test
+    // gives holds under each of its readings, but the entry, supplying only that value count, is
+    // recorded and not named (t836's naming line, 2026-12-05; a8's OVLTOP-4d ruling 2): a run
+    // that names a reading of the point takes the sentence under it, a default run under the
+    // decided default `one-value`, recorded, and a strict run naming none leaves its end open
+    // there (`FalseSentence::value_count_recorded`). Beside a sentence decided false that records
+    // nothing, such a sentence ranks below and adds no id and no reading (KCore R3, the same-rank
+    // union: a no model resting on no reading outranks one that records a reading).
+    let reading_free = sentences.without_value_count();
+    let asked = named.reading_of(ONE_VALUE.parameter);
+    let value_count_only = reading_free.is_empty() && !sentences.decided_false.is_empty();
+    let strict_open = value_count_only && asked.is_none() && mode == ReadingModeArg::Strict;
+    let taken = if value_count_only && !strict_open {
+        sentences.decided_false.clone()
+    } else {
+        reading_free
+    };
+    let decided_false: BTreeSet<&'static str> = taken
         .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
+        .flat_map(crate::whole_text::FalseSentence::entries)
+        .collect();
+    let false_causes = taken.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let records_one_value = value_count_only && asked.is_none();
+    let with_one_value = |mut readings: Vec<String>| -> Result<Vec<String>, DirectFailure> {
+        if records_one_value {
+            readings.push(reading_id(ONE_VALUE.parameter, ONE_VALUE.reading)?);
+            readings.sort();
+            readings.dedup();
+        }
+        Ok(readings)
+    };
     if !decided_false.is_empty() {
         if let DirectAnswer::NoModel { entries, cause } = &mut record.answer {
             entries.extend(decided_false);
@@ -2264,6 +2295,7 @@ fn whole_text_record(
                 .chain(false_causes)
                 .collect::<Vec<_>>()
                 .join("; ");
+            record.readings = with_one_value(record.readings)?;
             return Ok(record);
         }
         return Ok(DirectRecord {
@@ -2274,6 +2306,41 @@ fn whole_text_record(
                     .chain(own_refusal(&record.answer))
                     .collect::<Vec<_>>()
                     .join("; "),
+            },
+            readings: with_one_value(named_ids(named))?,
+            picks: Vec::new(),
+        });
+    }
+    // A strict run whose only decided no model records t400's value count: its end is open on
+    // constructor-term-value-count; a no model of the run's own stands. A refusing sentence whose
+    // refusal rests on no reading comes first (a8's OVLTOP-4d ruling 2 (c)): it refuses in both
+    // modes, and the strict run takes no reading under which the no model would stand over it.
+    let reading_free_refusal = crate::whole_text::refusing_sentence(&sentences.undecided)
+        .is_some_and(|found| found.form.value_count_readings().is_none());
+    if strict_open
+        && !reading_free_refusal
+        && !matches!(record.answer, DirectAnswer::NoModel { .. })
+    {
+        let parameter = ONE_VALUE.parameter;
+        let cause = std::iter::once(format!(
+            "a strict run stops at the open point {parameter}: the text has no model by a \
+             sentence of its own whose no model uses an element only kk:t400-ctor-functional's \
+             reader's test gives, an entry recorded and not named, whose point a strict run does \
+             not take: {}",
+            sentences
+                .decided_false
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("; ")
+        ))
+        .chain(own_refusal(&record.answer))
+        .collect::<Vec<_>>()
+        .join("; ");
+        return Ok(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: tickets::STRICT_STOP,
+                cause,
             },
             readings: named_ids(named),
             picks: Vec::new(),
@@ -2817,13 +2884,16 @@ const CONSTRUCTORS_FOR_SORT: ParameterReading = ParameterReading::at(
 const ONE_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, "one-value");
 
-/// The answer of a request whose theory `found` shows to have no model: `nomodel({<entry>})`,
-/// recording `ids`, the request's named readings, and the readings the derivation rests on.
+/// The answer of a request whose theory `found` shows to have no model: `nomodel` of
+/// kk:t100-ctor-unit and the construct's entry ([`UnitNoModel::construct`]), recording `ids`, the
+/// request's named readings, and the readings the derivation rests on.
 ///
 /// The derivation reads the written sentences' facts, which rest on no reading; kk:t400's
 /// existence at a symbol its reader's test selects, which both of its readings state, so it
-/// rests on neither and records nothing (where the meeting uses such an element, the entry is
-/// named beside t100 all the same, [`UnitNoModel::ingredient`]); where no meeting of those alone is found, `e` one
+/// rests on neither (where the meeting uses such an element, the entry, supplying only that value
+/// count, is recorded and not named, t836's naming line of 2026-12-05: a default run records
+/// [`ONE_VALUE`], a strict run naming no reading of its point stops there,
+/// [`UnitNoModel::ingredient`]); where no meeting of those alone is found, `e` one
 /// element by kk:t400's `one-value` alone ([`UnitNoModel::one_value_reading`], [`ONE_VALUE`]),
 /// and a fact of `constructor{}()` ([`UnitNoModel::constructor_facts`]), which rests on kk:t396's
 /// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). Each reading it rests on is then
@@ -2846,17 +2916,63 @@ fn unit_law_answer(
     ]
     .into_iter()
     .filter_map(|(rests, reading)| rests.then_some(reading));
-    // kk:t400's existence rests on no reading, but where the meeting uses an element only it
-    // gives, the entry is an ingredient named beside t100 (`UnitNoModel::ingredient`; KCore's
-    // ruling of 2026-12-04), as on the whole-text route (`crate::whole_text`).
-    no_model_resting_on(
+    let cause = format!("{found}: the theory has no model");
+    // The meeting is t836's construct with the law among its sentences, so t836 is named beside
+    // t100, one set with the whole-text route's (`UnitNoModel::construct`; a8's OVLTOP-4d ruling
+    // 2 (b)).
+    let answer = no_model_resting_on(
         std::iter::once(UNIT_LAW_ENTRY)
-            .chain(found.ingredient())
+            .chain(found.construct().iter().copied())
             .collect(),
-        format!("{found}: the theory has no model"),
+        cause.clone(),
         rested_on,
         (mode, named, ids),
-    )
+    )?;
+    // kk:t400's existence rests on no reading, but where the meeting uses an element only it
+    // gives (`UnitNoModel::ingredient`), the entry, supplying only that value count, is recorded
+    // and not named (t836's naming line, 2026-12-05; a8's OVLTOP-4d ruling 2 (i)), as on the
+    // whole-text route (`whole_text_record`): a default run naming no reading of the point
+    // records `one-value`, a strict one stops open there. Where the meeting reads `one-value`'s
+    // at-most part too, `no_model_resting_on` has already taken the point.
+    if found.ingredient().is_none()
+        || found.one_value_reading
+        || named.reading_of(ONE_VALUE.parameter).is_some()
+    {
+        return Ok(answer);
+    }
+    Ok(match answer {
+        Some(DirectRecord {
+            answer: DirectAnswer::NoModel { .. },
+            readings,
+            ..
+        }) if mode == ReadingModeArg::Strict => Some(DirectRecord {
+            answer: DirectAnswer::Unsupported {
+                ticket: tickets::STRICT_STOP,
+                cause: format!(
+                    "a strict run stops at the open point {}: {cause}, using an element only \
+                     kk:t400-ctor-functional's reader's test gives, an entry recorded and not \
+                     named, whose point a strict run does not take",
+                    ONE_VALUE.parameter
+                ),
+            },
+            readings,
+            picks: Vec::new(),
+        }),
+        Some(
+            mut record @ DirectRecord {
+                answer: DirectAnswer::NoModel { .. },
+                ..
+            },
+        ) => {
+            record
+                .readings
+                .push(reading_id(ONE_VALUE.parameter, ONE_VALUE.reading)?);
+            record.readings.sort();
+            record.readings.dedup();
+            Some(record)
+        }
+        other => other,
+    })
 }
 
 /// kk:t207-hook-result-sort's reading `hook-carries` of hook-at-declared-sort, the registry's

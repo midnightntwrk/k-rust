@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 use k_rust::backend::ReadingModeArg;
 use k_rust::direct_answer::{
-    Budget, DirectAnswer, DirectRecord, direct_record, direct_record_unrefused, tickets,
+    Budget, DirectAnswer, DirectRecord, direct_record, direct_record_under,
+    direct_record_unrefused, tickets,
 };
 use k_rust::k_rust_backend::definedness::{
     CeilEquationUnread, ValueNotShown, ceil_equation_unread,
@@ -181,6 +182,93 @@ fn answers_no_model(
         }
     }
     let (definition, start, module) = inputs;
+    let unrefused = direct_record_unrefused(
+        definition,
+        module,
+        start,
+        BUDGET,
+        ReadingModeArg::Default,
+        &[] as &[&str],
+    )
+    .unwrap();
+    assert!(
+        matches!(unrefused.answer, DirectAnswer::Finals(_)),
+        "{context} without the whole-text step: {:?}",
+        unrefused.answer
+    );
+}
+
+/// kk:t400-ctor-functional's decided default, as a record's reading id.
+const ONE_VALUE_ID: &str = "kk:t400-ctor-functional#one-value";
+
+/// `inputs` answer as a no model resting on an element only kk:t400-ctor-functional's reader's
+/// test gives (t836's naming line, 2026-12-05; a8's OVLTOP-4d ruling 2): a sentence of `form` is
+/// decided false recording that entry's value count; the default run answers `nomodel` of
+/// `entries`, t400 not among them, recording [`ONE_VALUE_ID`]; the strict run, naming no reading
+/// of constructor-term-value-count, stops open there (`unsupported`, the strict stop's ticket),
+/// recording nothing; a run naming `one-value` answers the default's no model in either mode.
+/// The cause, where `cause`: without the whole-text step the default run gives finals.
+fn answers_value_count_no_model(
+    context: &str,
+    inputs: &(String, String, String),
+    form: UndecidedForm,
+    entries: &BTreeSet<String>,
+) {
+    answers_value_count_no_model_with(context, inputs, form, entries, true);
+}
+
+/// [`answers_value_count_no_model`], checking its cause only where `cause`.
+fn answers_value_count_no_model_with(
+    context: &str,
+    inputs: &(String, String, String),
+    form: UndecidedForm,
+    entries: &BTreeSet<String>,
+    cause: bool,
+) {
+    assert!(!entries.contains("kk:t400-ctor-functional"), "{context}");
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences
+            .decided_false
+            .iter()
+            .any(|found| found.form == form
+                && found.value_count_recorded()
+                && entries.contains(found.entry)),
+        "{context}: {sentences:?}"
+    );
+    let (definition, start, module) = inputs;
+    for (mode, named) in [
+        (ReadingModeArg::Default, &[] as &[&str]),
+        (ReadingModeArg::Default, &[ONE_VALUE_ID]),
+        (ReadingModeArg::Strict, &[ONE_VALUE_ID]),
+    ] {
+        let record = direct_record_under(definition, module, start, BUDGET, mode, named).unwrap();
+        match &record.answer {
+            DirectAnswer::NoModel { entries: given, .. } => {
+                let given: BTreeSet<String> =
+                    given.iter().map(|entry| (*entry).to_owned()).collect();
+                assert_eq!(&given, entries, "{context} in {mode:?} naming {named:?}");
+            }
+            other => panic!("{context} in {mode:?} naming {named:?}: {other:?}"),
+        }
+        assert_eq!(
+            record.readings,
+            [ONE_VALUE_ID],
+            "{context} in {mode:?} naming {named:?}"
+        );
+    }
+    let strict = record(inputs, ReadingModeArg::Strict);
+    assert!(
+        matches!(&strict.answer, DirectAnswer::Unsupported { ticket, cause }
+            if *ticket == tickets::STRICT_STOP && cause.contains("constructor-term-value-count"))
+            && strict.readings.is_empty(),
+        "{context} in Strict: {strict:?}"
+    );
+    if !cause {
+        return;
+    }
     let unrefused = direct_record_unrefused(
         definition,
         module,
@@ -944,8 +1032,9 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
 /// kk:t400-ctor-functional's reader's test selects it, and each of that entry's readings states
 /// that c has an element (the at-least part both share): that element is a generator's by the
 /// no-junk sentence and no generator's by the apart sentences, so the sentence is decided false
-/// and the answer names t400 beside t836 in both modes (KCore's rulings of 2026-12-04; WNM-7,
-/// WNM-8). Until
+/// (KCore's rulings of 2026-12-04; WNM-7, WNM-8). t400 supplies only that value count, so it is
+/// recorded and not named (t836 naming line, 2026-12-05): the default end is nomodel{t836}
+/// recording t400's one-value, and the strict end is open on t400. Until
 /// WNM-7 the sentence was found and not decided and the run refused with the count's ticket, on
 /// the premise that nothing states c's element, which t400's shared part does.
 ///
@@ -954,7 +1043,7 @@ fn a_no_junk_sentence_beside_a_symbol_apart_from_its_generators_answers_no_model
 /// apart sentences hold: the sentence is found and not decided, and the run refuses with the
 /// count's ticket in both modes.
 #[test]
-fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_is_refused() {
+fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_records_t400_or_is_refused() {
     let name = "c3573-condnfnarrow2-nojunk-three-apart-nomodel";
     let without_existence = |definition: &mut Definition| {
         remove_axioms(definition, 1, |pattern| {
@@ -964,14 +1053,11 @@ fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_i
                         if symbol.name == "Lblc")))
         });
     };
-    answers_no_model(
+    answers_value_count_no_model(
         name,
         &edited(name, without_existence),
         UndecidedForm::NoJunkApart,
-        &BTreeSet::from([
-            "kk:t836-written-facts-no-denotation".to_owned(),
-            "kk:t400-ctor-functional".to_owned(),
-        ]),
+        &BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]),
     );
     let macro_attributes = match &parse_definition(
         "[]\nmodule Z\n  sort SortD{} []\n  symbol Lblc{}() : SortD{} [macro{}()]\nendmodule []\n",
@@ -3067,7 +3153,9 @@ fn an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answer
         "c = inj(a1)",
         &inputs,
         UndecidedForm::EquatedInjectionApart,
-        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+        // c5110's end: t401's (7) and t836's (f), a tie of apart values (a8's OVLTOP-4d ruling 2
+        // (b)).
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned(), T836.to_owned()]),
     );
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
@@ -3195,13 +3283,11 @@ fn a_no_junk_sentence_onto_an_injection_without_the_conventions_apartness_keeps_
     }
 }
 
-/// The entries of a no model whose contradiction is kk:t401-inj-ctor-distinct's (7) and whose
-/// other ingredient, `c`'s element, is kk:t400-ctor-functional's under each of its readings.
+/// The entries a no model names whose contradiction is kk:t401-inj-ctor-distinct's (7) and whose
+/// other ingredient, `c`'s element, is kk:t400-ctor-functional's under each of its readings: t401
+/// alone, t400 being recorded and not named (t836 naming line, 2026-12-05).
 fn count_and_injection_entries() -> BTreeSet<String> {
-    BTreeSet::from([
-        "kk:t400-ctor-functional".to_owned(),
-        "kk:t401-inj-ctor-distinct".to_owned(),
-    ])
+    BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()])
 }
 
 /// c5080's text with no sentence stating c's element, c carrying `c_attributes` and the
@@ -3215,11 +3301,12 @@ fn onto_one_injection_unvalued(c_attributes: &str, extra: &str) -> (String, Stri
     )
 }
 
-/// The given texts answer `nomodel` of t400 and t401, and of the entries `beside`, in both modes,
-/// recording no reading: the contradiction is t401's (7), and c's element, stated by no written
-/// sentence, is kk:t400-ctor-functional's under each of its readings ([ruling.kore] (2), (4):
-/// `one-value` and `at-least-one` share the at-least part), so it rests on no reading and the
-/// entry is named as a convention ingredient no clause of t401 admits.
+/// The given texts answer `nomodel` of t401 and of the entries `beside`: the contradiction is
+/// t401's (7), and c's element, stated by no written sentence, is kk:t400-ctor-functional's under
+/// each of its readings ([ruling.kore] (2), (4): `one-value` and `at-least-one` share the
+/// at-least part). t400 supplies only that value count, so it is recorded and not named (t836
+/// naming line, 2026-12-05; before, it was named in both modes): the default end records its
+/// one-value and the strict end is open on it ([`answers_value_count_no_model`]).
 fn answers_no_model_of_count_and_injection(
     cases: &[(&str, (String, String, String))],
     form: UndecidedForm,
@@ -3228,16 +3315,7 @@ fn answers_no_model_of_count_and_injection(
     let mut entries = count_and_injection_entries();
     entries.extend(beside.iter().map(|entry| (*entry).to_owned()));
     for (context, inputs) in cases {
-        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-            let record = record(inputs, mode);
-            assert!(
-                matches!(record.answer, DirectAnswer::NoModel { .. })
-                    && record.readings.is_empty()
-                    && record.picks.is_empty(),
-                "{context} in {mode:?}: {record:?}"
-            );
-        }
-        answers_no_model(context, inputs, form, &entries);
+        answers_value_count_no_model(context, inputs, form, &entries);
     }
 }
 
@@ -3245,10 +3323,11 @@ fn answers_no_model_of_count_and_injection(
 /// `total{}()` alone): c5080 with no written sentence stating c's element. kk:t400-ctor-functional
 /// [ruling.kore] (3)'s reader's test selects c in each (it reads neither attribute), and both of
 /// its readings give c an element; t401's convention holds c apart from inj{A,T}'s image, onto
-/// which the no-junk sentence puts every element of T. No model: `nomodel{t400, t401, t836}`
-/// (t836's clause (i), the membership alone, t401 named beside it as the entry supplying the
-/// apartness, t836 (6i); the controls' end.toml), in both modes, recording nothing. The cause:
-/// without the whole-text step the run gives finals {done}.
+/// which the no-junk sentence puts every element of T. No model (t836's clause (i), the
+/// membership alone, t401 named beside it as the entry supplying the apartness, t836 (6i)), t400
+/// recorded and not named (T400UNNAME's ends): default `nomodel{t401, t836}` recording
+/// one-value, strict open on t400. The cause: without the whole-text step the run gives finals
+/// {done}.
 #[test]
 fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_the_count_reader_values_answers_no_model() {
     answers_no_model_of_count_and_injection(
@@ -3313,7 +3392,7 @@ fn an_equation_of_a_symbol_the_count_reader_values_to_an_injected_element_answer
             one_injection_text_of(EQUATED_MODULE, "", false, C_EQUALS_INJECTED),
         )],
         UndecidedForm::EquatedInjectionApart,
-        &[],
+        &[T836],
     );
 }
 
@@ -3704,7 +3783,7 @@ fn no_model_entries(context: &str, answer: &DirectAnswer) -> BTreeSet<String> {
 fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     let inputs = with_three_apart_at_d("c106-kerr-t100-b-swapped");
     let decided = no_junk_no_model();
-    let unit_law = BTreeSet::from(["kk:t100-ctor-unit".to_owned()]);
+    let unit_law = unit_law_ids();
     answers_unit_law_no_model(
         "c106-kerr-t100-b-swapped",
         &control("c106-kerr-t100-b-swapped"),
@@ -3735,9 +3814,19 @@ fn a_sentence_decided_false_joins_a_unit_laws_no_model() {
     }
 }
 
+/// The ids of a unit law's no model: kk:t100-ctor-unit, and kk:t836-written-facts-no-denotation,
+/// whose construct, a tie of apart values, every meeting is, the law among its sentences (KCore's
+/// ruling of 2026-12-05; a8's OVLTOP-4d ruling 2 (b); c106's and c4058's ends on main).
+fn unit_law_ids() -> BTreeSet<String> {
+    BTreeSet::from([
+        "kk:t100-ctor-unit".to_owned(),
+        "kk:t836-written-facts-no-denotation".to_owned(),
+    ])
+}
+
 /// `inputs`' text holds a unit law whose meeting rests on no reading, which [`read_sentences`]
 /// decides false ([`UndecidedForm::UnitLaw`], kk:t100-ctor-unit), and the run answers `nomodel`
-/// of that entry alone in both modes, recording no reading.
+/// of that entry and t836 ([`unit_law_ids`]) in both modes, recording no reading.
 fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
@@ -3754,7 +3843,7 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
         let record = record(inputs, mode);
         assert_eq!(
             no_model_entries(&format!("{context} {mode:?}"), &record.answer),
-            BTreeSet::from(["kk:t100-ctor-unit".to_owned()]),
+            unit_law_ids(),
             "{context} {mode:?}"
         );
         assert!(
@@ -3767,45 +3856,26 @@ fn answers_unit_law_no_model(context: &str, inputs: &(String, String, String)) {
 
 /// The unit law's entries named by which elements the meeting uses (KCore's ruling of 2026-12-04):
 /// c106 as written meets `x` apart from `.E`, `x` one element by its written sentence and `.E`'s
-/// element the law's, so the no model is kk:t100-ctor-unit's alone ([`answers_unit_law_no_model`],
-/// the control of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
+/// element the law's, so the no model is {t100, t836} ([`answers_unit_law_no_model`], the control
+/// of that kind). Without `x`'s one-value sentence, `x`, which carries no attribute, has
 /// its element by kk:t400-ctor-functional's reader's test alone, the at-least part both readings
-/// share: the meeting still rests on no reading and is decided false, and the answer names t400
-/// beside t100, in both modes, recording no reading. The cause: with the sentence written, t400 is
-/// not named.
+/// share: the meeting is decided false, and t400, supplying only that value count, is recorded
+/// and not named beside t100 and t836, which supply the law and the construct (t836 naming line,
+/// 2026-12-05; a8's OVLTOP-4d ruling 2 (i), (b)): the default end nomodel{t100, t836} recording
+/// one-value, the strict end open on t400 (before, both modes named t400 beside t100). The cause:
+/// with the sentence written, the meeting uses no element of t400's and records nothing.
 #[test]
-fn a_unit_law_meeting_names_t400_where_it_uses_an_element_only_t400_gives() {
+fn a_unit_law_meeting_records_t400_where_it_uses_an_element_only_t400_gives() {
     let inputs = edited("c106-kerr-t100-b-swapped", |definition| {
         remove_axioms(definition, 1, |pattern| one_value_of(pattern, "Lblx"));
     });
-    let parsed = parse_definition(&inputs.0).unwrap();
-    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
-    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
-    assert!(
-        sentences
-            .decided_false
-            .iter()
-            .any(|found| found.form == UndecidedForm::UnitLaw
-                && found.entry == "kk:t100-ctor-unit"
-                && found.ingredient == Some("kk:t400-ctor-functional")),
-        "{sentences:?}"
+    answers_value_count_no_model_with(
+        "c106 without x's one-value sentence",
+        &inputs,
+        UndecidedForm::UnitLaw,
+        &unit_law_ids(),
+        false,
     );
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        let record = record(&inputs, mode);
-        assert_eq!(
-            no_model_entries(&format!("{mode:?}"), &record.answer),
-            BTreeSet::from([
-                "kk:t100-ctor-unit".to_owned(),
-                "kk:t400-ctor-functional".to_owned()
-            ]),
-            "{mode:?}"
-        );
-        assert!(
-            record.readings.is_empty(),
-            "{mode:?}: {:?}",
-            record.readings
-        );
-    }
     answers_unit_law_no_model(
         "c106-kerr-t100-b-swapped",
         &control("c106-kerr-t100-b-swapped"),
@@ -7271,42 +7341,34 @@ endmodule []
 /// on the cycle of four, `a = b` with the two written apart: `nomodel{t836}`, not the carrier's
 /// ticket (before, it refused; the carrier's size takes no part). Where no sentence of `a` or `b`
 /// is written and kk:t400-ctor-functional's reader's test selects them (no attribute), each of
-/// its readings states an element: t400 is named beside t836 (ruling a8 NOMODELSET (ii)). Before,
+/// its readings states an element: t400, supplying only that value count, is recorded and not
+/// named (t836 naming line, 2026-12-05; before, it was named beside t836 by ruling a8 NOMODELSET
+/// (ii)): the default end nomodel{t836} recording one-value, the strict end open on t400. Before,
 /// the plain-sort texts answered go's finals. The cause ([`answers_no_model`]): without the
 /// whole-text step the runs give their finals.
 #[test]
 fn a_class_written_equal_and_apart_has_no_model_at_any_sort() {
     let t836 = BTreeSet::from(["kk:t836-written-facts-no-denotation".to_owned()]);
-    let with_t400 = BTreeSet::from([
-        "kk:t400-ctor-functional".to_owned(),
-        "kk:t836-written-facts-no-denotation".to_owned(),
-    ]);
-    for (context, inputs, entries) in [
+    for (context, inputs) in [
         (
             "a = b, a apart from b",
             apart_class_text("function{}()", true, A_EQUATION_B, ("Lbla", "Lblb")),
-            &t836,
         ),
         (
             "a = b at Bool on the cycle of four",
             even_cycle(&[
                 r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
             ]),
-            &t836,
-        ),
-        (
-            "a = b, a apart from b, elements t400's",
-            apart_class_text("", false, A_EQUATION_B, ("Lbla", "Lblb")),
-            &with_t400,
         ),
     ] {
-        answers_no_model(
-            context,
-            &inputs,
-            UndecidedForm::WrittenEqualityApart,
-            entries,
-        );
+        answers_no_model(context, &inputs, UndecidedForm::WrittenEqualityApart, &t836);
     }
+    answers_value_count_no_model(
+        "a = b, a apart from b, elements t400's",
+        &apart_class_text("", false, A_EQUATION_B, ("Lbla", "Lblb")),
+        UndecidedForm::WrittenEqualityApart,
+        &t836,
+    );
 }
 
 /// A text of one sort `S` with `e` and `x` of no argument, each written one value and written
@@ -7420,7 +7482,11 @@ fn a_sentence_that_contradicts_a_unit_law_answers_no_final() {
         let record = record(&one_pair_exchanged, mode);
         match &record.answer {
             DirectAnswer::NoModel { entries, .. } => {
-                assert_eq!(entries, &BTreeSet::from(["kk:t100-ctor-unit"]), "{mode:?}");
+                assert_eq!(
+                    entries,
+                    &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]),
+                    "{mode:?}"
+                );
             }
             other => panic!("one pair exchanged, {mode:?}: {other:?}"),
         }
@@ -7689,10 +7755,18 @@ fn answers_variant_no_model(
         "{context}: {sentences:?}"
     );
     assert!(sentences.undecided.is_empty(), "{context}: {sentences:?}");
-    let expected: BTreeSet<String> = std::iter::once(PARAMETRIC_VARIANT)
-        .chain(ingredient)
-        .map(str::to_owned)
-        .collect();
+    let expected = BTreeSet::from([PARAMETRIC_VARIANT.to_owned()]);
+    // t400 recorded, not named (t836 naming line, 2026-12-05; before, named beside t833).
+    if ingredient.is_some() {
+        answers_value_count_no_model_with(
+            context,
+            inputs,
+            UndecidedForm::UnitLaw,
+            &expected,
+            false,
+        );
+        return;
+    }
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(inputs, mode);
         assert_eq!(
@@ -7741,10 +7815,12 @@ fn refuses_variant(context: &str, inputs: &(String, String, String)) {
 /// of t833 in both modes: `d = x`, whose one-value sentence is written, in either order of the
 /// conjuncts; `d = e` and `d = c`, whose elements the law gives (every `a` is in `c(a, e())`); and
 /// `d = y`, a symbol with no attribute and no sentence of its value, whose element is
-/// kk:t400-ctor-functional's existence alone, named beside t833. (4)(b)'s form under `axiom{R}`
+/// kk:t400-ctor-functional's existence alone, recorded and not named beside t833 (t836 naming
+/// line, 2026-12-05: default nomodel{t833} recording one-value, strict open on t400; before,
+/// named). (4)(b)'s form under `axiom{R}`
 /// states `c` one way, and leaves the text no model where `S` has an element `y` outside `e()`
 /// ((5)): `x`, written one value and apart from `e`, answers t833; `y`, written apart from `e`
-/// with its element t400's alone, t833 and t400. Without the variant the text is
+/// with its element t400's alone, t833 recording t400. Without the variant the text is
 /// `unit_text`'s, which has its finals (`c` neither one way nor apart from anything). The cause:
 /// at `d = y` declared `anywhere{}()`, which t400's test leaves out, nothing gives `y` an element,
 /// t833 states no no model, and the text is refused ([`refuses_variant`]).
@@ -7871,27 +7947,27 @@ fn a_parametric_unit_variant_with_no_ruled_no_model_is_refused() {
 /// c4225: c106's text, whose unit law meets the written facts by t100 (3)'s steps, with (4)(a)'s
 /// variant under `axiom{R}` at `d = x`, which leaves the text no model by t833 (5)'s steps. Each
 /// no model stands without the other, so the answer's set is their union, `{kk:t100-ctor-unit,
-/// kk:t833-erratum-parametric-variant}` (end.toml), in both modes, recording no reading. The
-/// cause: c106, the text without the variant, names t100 alone ([`answers_unit_law_no_model`]).
+/// kk:t833-erratum-parametric-variant, kk:t836-written-facts-no-denotation}` (end.toml; t836 by
+/// t100's route, a tie of apart values, the variant's naming its own entry alone), in both modes,
+/// recording no reading. The cause: c106, the text without the variant, names {t100, t836}
+/// ([`answers_unit_law_no_model`]).
 #[test]
 fn a_parametric_unit_variant_joins_the_unit_laws_own_no_model() {
     let inputs = control("c4225-errparam2-t833-mixed-union");
     let parsed = parse_definition(&inputs.0).unwrap();
     let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
     let sentences = read_sentences(&parsed, &inputs.2, &loaded);
-    assert_eq!(
-        sentences.no_model_entries(),
-        BTreeSet::from(["kk:t100-ctor-unit", PARAMETRIC_VARIANT]),
-        "{sentences:?}"
-    );
+    let union = BTreeSet::from([
+        "kk:t100-ctor-unit",
+        PARAMETRIC_VARIANT,
+        "kk:t836-written-facts-no-denotation",
+    ]);
+    assert_eq!(sentences.no_model_entries(), union, "{sentences:?}");
     for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
         let record = record(&inputs, mode);
         assert_eq!(
             no_model_entries(&format!("{mode:?}"), &record.answer),
-            BTreeSet::from([
-                "kk:t100-ctor-unit".to_owned(),
-                PARAMETRIC_VARIANT.to_owned()
-            ]),
+            union.iter().map(|entry| (*entry).to_owned()).collect(),
             "{mode:?}"
         );
         assert!(
@@ -8105,6 +8181,8 @@ fn a_unit_law_without_its_own_meeting_is_refused_before_another_laws_meeting() {
 #[test]
 fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting() {
     const T100: &str = "kk:t100-ctor-unit";
+    // A t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)); t833's variant is not.
+    const T836: &str = "kk:t836-written-facts-no-denotation";
     const ONE_VALUE: &str = "kk:t400-ctor-functional#one-value";
     // (d's meeting, d's law decided false, Default's (ids beside t833, readings), Strict's ids
     // beside t833; Strict records no reading).
@@ -8118,8 +8196,8 @@ fn a_unit_laws_parametric_variant_is_its_own_meeting_beside_another_laws_meeting
         (None, false, (&[], &[]), &[]),
         (Some("constructor"), false, (&[], &[]), &[]),
         // UNITCONTRA-4 moves this row's Default to (&[], &[]).
-        (Some("one-value"), false, (&[T100], &[ONE_VALUE]), &[]),
-        (Some("written"), true, (&[T100], &[]), &[T100]),
+        (Some("one-value"), false, (&[T100, T836], &[ONE_VALUE]), &[]),
+        (Some("written"), true, (&[T100, T836], &[]), &[T100, T836]),
     ];
     for (meeting, d_decided, default, strict) in rows {
         let context = format!("d's meeting {meeting:?}");
@@ -8203,9 +8281,11 @@ fn c4226_is_refused_at_its_unread_unit_law() {
 /// meeting resting on no reading, each a sentence decided false, and the no model names the
 /// union of their entries. `c` at `S` is written one way and `y`, written apart from `e` with no
 /// one-value sentence, has a value by kk:t400's existence (an element both its readings state):
-/// meeting (b), naming t400 beside t100. `d` at `T` meets (b) with `z` written one value: t100
-/// alone. So the answer is `nomodel{t100, t400}` in both modes, recording no reading; the first
-/// law's meeting alone (`d`'s, found in the first pass) would name t100 alone.
+/// meeting (b), t400 recorded and not named (t836 naming line, 2026-12-05). `d` at `T` meets (b)
+/// with `z` written one value: {t100, t836}, recording nothing (every meeting is t836's construct,
+/// a8's OVLTOP-4d ruling 2 (b)). The reading-free meeting outranks the one recording t400 (KCore
+/// R3), so the answer is `nomodel{t100, t836}` in both modes, recording no reading (before the
+/// naming line, `nomodel{t100, t400}`).
 #[test]
 fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
     let mut sentences = vec![
@@ -8261,7 +8341,7 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
         match &record.answer {
             DirectAnswer::NoModel { entries, cause } => assert_eq!(
                 entries,
-                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t400-ctor-functional"]),
+                &BTreeSet::from(["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"]),
                 "{mode:?}: {cause}"
             ),
             other => panic!("{mode:?}: {other:?}"),
@@ -8286,8 +8366,9 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
 ///   alone, a reading. It ranks below `c`'s, so the answer is `nomodel{t100}`, and no mode
 ///   records `one-value`, since the answer does not rest on it.
 /// - (B) `"existence"`: `d`'s own meeting (b) uses `z`'s element, which only kk:t400's existence
-///   supplies (the at-least part both its readings share): no reading, so it ranks with `c`'s,
-///   and the answer is `nomodel{t100, t400}`.
+///   supplies (the at-least part both its readings share). t400, supplying only that value
+///   count, is recorded and not named (t836 naming line, 2026-12-05), so the meeting ranks below
+///   `c`'s reading-free one and adds nothing: `nomodel{t100}` (before, `nomodel{t100, t400}`).
 ///
 /// Each text is checked to be what it claims (`unit_law_meetings`), then both routes are asked in
 /// both modes: the whole text's decided no model (`read_sentences`) and the direct record name
@@ -8295,10 +8376,14 @@ fn unit_laws_each_with_its_own_meeting_answer_the_union_of_their_entries() {
 #[test]
 fn both_routes_answer_the_same_rank_union_of_unit_law_meetings() {
     for (meeting, expected) in [
-        ("one-value", vec!["kk:t100-ctor-unit"]),
+        // Every t100 meeting is t836's construct (a8's OVLTOP-4d ruling 2 (b)).
+        (
+            "one-value",
+            vec!["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
+        ),
         (
             "existence",
-            vec!["kk:t100-ctor-unit", "kk:t400-ctor-functional"],
+            vec!["kk:t100-ctor-unit", "kk:t836-written-facts-no-denotation"],
         ),
     ] {
         let one_way_c = one_way("Lblc", "SortS{}");
@@ -8674,7 +8759,8 @@ fn literal_classes_whose_apartness_is_unruled_refuse() {
 /// there under `hook-carries`, declared `function{}()`, `total{}()` and `functional{}()`:
 /// kk:t465-total-with-function states its one value at every argument with `functional{}()`
 /// present (function's at-most part and total's at-least part hold verbatim beside it; KCore,
-/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 beside t836, a
+/// 2026-12-04, lane FINCARRIER-4, Q-F3), so `hook_silence` finds it with t465 alone (the entry
+/// that states the no model there, not t836: a8's OVLTOP-4d ruling 2 (ii)), a
 /// default run answers that no model recording `hook-carries` alone (no t397 reading), and a
 /// strict run stops at hook-at-declared-sort, not at t397's point. Before, `functional{}()` set
 /// the t465 fact aside.
@@ -8698,10 +8784,7 @@ endmodule []
     let found = hook_silence(&parsed, "M").expect("plus's hook is silent at (L, L)");
     assert_eq!(
         found.entries,
-        BTreeSet::from([
-            "kk:t465-total-with-function",
-            "kk:t836-written-facts-no-denotation"
-        ]),
+        BTreeSet::from(["kk:t465-total-with-function"]),
         "{found:?}"
     );
     let inputs = (text.to_owned(), "Lblgo{}()".to_owned(), "M".to_owned());
@@ -9682,30 +9765,31 @@ fn a_bare_equality_giving_a_constructor_term_no_value_is_refused_at_load() {
 /// reader's test selects c (no `function{}()`, result sort no `SortK`) and both of whose
 /// readings state that at-least part. The sentence states the term empty: no model
 /// (kk:t836-written-facts-no-denotation's construct, its (4a')), `nomodel {t836}` where c's
-/// one-value sentence is written and `nomodel {t400, t836}` where t400 gives the element, in both
-/// modes, recording no reading. The cause: without the whole-text step the run gives its finals
-/// {done}.
+/// one-value sentence is written, in both modes, recording no reading. Where t400 gives the
+/// element, t400 supplies only that value count, so it is recorded and not named (t836 naming
+/// line, 2026-12-05; before, `nomodel {t400, t836}` in both modes): the default end
+/// `nomodel {t836}` recording one-value, the strict end open on t400. The cause: without the
+/// whole-text step the run gives its finals {done}.
 #[test]
 fn a_written_sentence_giving_a_constructor_term_no_value_answers_no_model() {
+    let entries = BTreeSet::from([T836.to_owned()]);
     for (spelling, sentence) in no_value_spellings() {
-        for (c_valued, entries) in [
-            (true, BTreeSet::from([T836.to_owned()])),
-            (
-                false,
-                BTreeSet::from(["kk:t400-ctor-functional".to_owned(), T836.to_owned()]),
-            ),
-        ] {
-            let context = format!("{spelling}, c valued {c_valued}");
-            let inputs = no_value_text(c_valued, &sentence);
-            answers_no_model(&context, &inputs, UndecidedForm::WrittenNoValue, &entries);
-            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-                let record = record(&inputs, mode);
-                assert!(
-                    record.readings.is_empty() && record.picks.is_empty(),
-                    "{context} in {mode:?}: {record:?}"
-                );
-            }
+        let context = format!("{spelling}, c valued");
+        let inputs = no_value_text(true, &sentence);
+        answers_no_model(&context, &inputs, UndecidedForm::WrittenNoValue, &entries);
+        for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+            let record = record(&inputs, mode);
+            assert!(
+                record.readings.is_empty() && record.picks.is_empty(),
+                "{context} in {mode:?}: {record:?}"
+            );
         }
+        answers_value_count_no_model(
+            &format!("{spelling}, c unvalued"),
+            &no_value_text(false, &sentence),
+            UndecidedForm::WrittenNoValue,
+            &entries,
+        );
     }
 }
 
