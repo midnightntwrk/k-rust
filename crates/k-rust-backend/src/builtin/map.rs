@@ -2403,11 +2403,8 @@ mod tests {
             };
             let one = map(&[("1", "10")]);
             let maps = CollectionMetadata::Map(definition.clone());
-            let decided: [(
-                &str,
-                Box<dyn Fn() -> HookResult<BuiltinResult>>,
-                BuiltinResult,
-            ); 5] = [
+            type Evaluation<'a> = Box<dyn Fn() -> HookResult<BuiltinResult> + 'a>;
+            let decided: [(&str, Evaluation<'_>, BuiltinResult); 5] = [
                 (
                     "in_keys",
                     Box::new(|| {

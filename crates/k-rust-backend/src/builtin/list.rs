@@ -914,7 +914,15 @@ mod tests {
                     None,
                 )
             };
-            let size = || evaluate("LIST.size", &[list.clone()], None, into(&items()), None);
+            let size = || {
+                evaluate(
+                    "LIST.size",
+                    std::slice::from_ref(&list),
+                    None,
+                    into(&items()),
+                    None,
+                )
+            };
             for (name, evaluation, answer) in [
                 ("get", &get as &dyn Fn() -> _, item("a")),
                 ("size", &size, integer(1)),
