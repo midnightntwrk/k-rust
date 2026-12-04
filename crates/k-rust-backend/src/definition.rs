@@ -2443,23 +2443,37 @@ fn surely_nonempty(pattern: &kore::Pattern, total: &dyn Fn(&str) -> bool) -> boo
 }
 
 /// Whether the axiom `pattern` is a no-junk sentence in kompile's exact shape (KCore's ruling
-/// Q-O6 (4) of 2026-12-04, OVLTOP-4): with no `\forall` prefix, an `\or{S}` whose last operand
-/// is `\bottom{S}()` and each of whose others is a generator, an application whose arguments are
+/// Q-O6 (4) of 2026-12-04, OVLTOP-4): with no `\forall` prefix, an `\or{S}` whose operands are
+/// `\bottom{S}()` and generators, each an application whose arguments are
 /// exactly the pairwise different element variables of its own `\exists{S}` prefix, in their
 /// order. It asserts coverage, every element of `S` in some generator's image, and no sharing:
 /// each generator ranges over all its arguments, so a term of its head is in its own image. The
 /// caller exempts it by form, beside a completeness check of its generators
 /// (`incomplete_no_junk`). Any other shape is counted: an alternative at a fixed argument
 /// (`l(X, c())`) or a bare variable makes every term outside it equal to some alternative's.
+///
+/// The `\or` is read through nested `\or`s at `S`, and `\bottom{S}()` operands are dropped
+/// wherever they stand (OVLTOP-4c, item 0): `\or` is associative with unit `\bottom`, so
+/// `\or(c(), \or(d(), \bottom))` denotes what kompile's flat `\or(c(), d(), \bottom)` does and
+/// asserts the same coverage. At least one generator is required.
 fn kompile_no_junk(pattern: &kore::Pattern) -> bool {
-    let kore::Pattern::Or { sort, arguments } = pattern else {
+    let kore::Pattern::Or { sort, .. } = pattern else {
         return false;
     };
-    let Some((kore::Pattern::Bottom { sort: last }, generators)) = arguments.split_last() else {
-        return false;
-    };
-    last == sort
-        && generators.iter().all(|generator| {
+    let mut generators = Vec::new();
+    let mut work = vec![pattern];
+    while let Some(node) = work.pop() {
+        match node {
+            kore::Pattern::Or {
+                sort: or_sort,
+                arguments,
+            } if or_sort == sort => work.extend(arguments.iter().rev()),
+            kore::Pattern::Bottom { sort: bottom_sort } if bottom_sort == sort => {}
+            other => generators.push(other),
+        }
+    }
+    !generators.is_empty()
+        && generators.into_iter().all(|generator| {
             let mut bound = Vec::<&kore::Variable>::new();
             let mut node = generator;
             while let kore::Pattern::Exists {
