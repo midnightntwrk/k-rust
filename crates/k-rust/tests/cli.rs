@@ -13044,21 +13044,14 @@ fn krun_search_final_decides_result_predicates_for_ground_overloaded_lists() {
         ])
         .output()
         .unwrap();
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations make the
-    // overload families unclean under OVLCLEAN's first criterion, so the search stops at
-    // overload-uncovered-arguments in the start state and is incomplete, a sound precision
-    // loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean; the item restores the
-    // two decided results (S = "1\n" and S = "2\n") checked below.
-    let stderr = String::from_utf8_lossy(&output.stderr);
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations, a left
+    // inverse through kseq and inj{S,KItem} (`definition::left_inverse_equation`), beside k-rust's
+    // exact-domain axiom, leave the overload families clean.
     assert!(
-        !output.status.success()
-            && stderr.contains("search was incomplete")
-            && stderr.contains("open(overload-uncovered-arguments)"),
-        "{stderr}"
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
     );
-    if std::hint::black_box(true) {
-        return;
-    }
 
     let mut result = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
     let disjuncts = match &mut result {
@@ -13112,12 +13105,10 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
         String::from_utf8_lossy(&compile.stderr)
     );
 
-    // Moved (OVLCLEAN, k-rust-a8's ruling 2026-12-04): kompile's projection equations
-    // `project:S(X0) = K` make every overload family of this text unclean under OVLCLEAN's
-    // first criterion, so the step stops at overload-uncovered-arguments and no value is given,
-    // a sound precision loss. TODO(OVLCLEAN-4 item 1): KCore ruled the projections clean (a left
-    // inverse through kseq and inj{S,KItem}); the item restores the decided values below.
-    for (expression, _expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
+    // Restored (OVLCLEAN-4 item 1, KCore 2026-12-04): kompile's projection equations
+    // `project:S(X0) = K` are a left inverse through kseq and inj{S,KItem}
+    // (`definition::left_inverse_equation`) and leave this text's overload families clean.
+    for (expression, expected) in [("nil-cons", "2"), ("one-cons", "2"), ("cons-nil", "1")] {
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args([
                 "krun",
@@ -13138,11 +13129,21 @@ fn krun_owise_decides_distinct_ground_overloaded_list_shapes() {
             ])
             .output()
             .unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            !output.status.success() && stderr.contains("open(overload-uncovered-arguments)"),
-            "{expression}: {stderr}"
+            output.status.success(),
+            "{expression}: {}",
+            String::from_utf8_lossy(&output.stderr)
         );
+        let output = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            matches!(parse_pattern(&output).unwrap(), Pattern::Equals { .. }),
+            "{expression}: {output}"
+        );
+        assert!(
+            output.contains(&format!(r#"\dv{{SortInt{{}}}}("{expected}")"#)),
+            "{expression}: {output}"
+        );
+        assert!(!output.contains(r"\or{"), "{expression}: {output}");
     }
 
     fs::remove_dir_all(root).unwrap();
