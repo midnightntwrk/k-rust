@@ -125,6 +125,17 @@
 //!   record (`crate::results::record_answers`). A window of authored rules that a comparable
 //!   record holds and the graph lacks would be a failure of the over-approximation; it is listed
 //!   as `outside_universe` and not counted.
+//! - `equation_windows` (depth 2, `null` at depth 1; [`equations`]): each edge `(A, B)` of the
+//!   may-call graph of the rules family's function equations in scope, from a root its scope
+//!   selects, covered when a comparable record holds k-rust's equation edge `(A, B)`: an
+//!   application of `B` while the run evaluated the `requires` or the right-hand side of an
+//!   instance of `A`. `A` may call `B` when a symbol `A`'s right-hand side, `requires` or
+//!   `ensures` writes is the symbol `B` is indexed at. k-rust's edges can be missed (a memo's
+//!   serve, a ground term marked evaluated) and are never invented, so a covered window was
+//!   applied there and an open one may have been unreported. The chain stops at two equations:
+//!   each pair is reported once per run without the applications it joins, so two pairs do not
+//!   show one nested chain. Listed, bounded, waived and targeted as the rule windows are; an
+//!   observed edge the graph lacks is `outside_universe`, not counted.
 //! - `syntax_paths` (depth `d` above 1; `null` at depth 1): each path of length `2..=d` of the
 //!   grammar graph of the syntax family's productions, reached or unreached. A path `(P1, i1,
 //!   P2, ..., Pn)` is a sequence of productions along consecutive argument positions, `P(j+1)`
@@ -182,7 +193,8 @@
 //! means done (an open rule window off the frontier has no target of its own: it extends an open
 //! rule or window, whose target comes first, and so does an open syntax path off the frontier).
 //! Every item has a stable `id`: `rule:<name>`, `requirement:<name>:<detail>`,
-//! `syntax:<production>`, `window:<rule>,<rule>,...` (each rule by its name) and
+//! `syntax:<production>`, `window:<rule>,<rule>,...` (each rule by its name),
+//! `equation-window:<equation>,<equation>` (each equation by its rule name) and
 //! `path:<production>/<position>/<production>...` (each production by the name its syntax id
 //! gives it, a front end's joint field values by the front end's name), the rule's name being its
 //! KRS item where the front end named it, else
