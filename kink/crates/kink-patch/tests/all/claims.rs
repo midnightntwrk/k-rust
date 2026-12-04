@@ -819,12 +819,25 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
     // a ceil axiom answering as a sentence of the text (`nomodel({kk:t217-simp-ens})` where ground,
     // possibly no model otherwise; a withheld claim's record nothing). The sentences about `total`
     // are unchanged: it is still an axiom, so the removal stands on the same ground.
+    // Re-pinned for NOMODELIDS-2 (k-rust c6d4224bff): two sentences changed, neither the ground of
+    // the removal. A non-ground record's warning names the stated fact it contradicts (the
+    // `total` attribute, a written one-value sentence, or `functional` read as kk:t397's
+    // `functional-axiom`), not "the attribute". A ground record's direct answer names one entry
+    // per fact: kk:t465-total-with-function for `function` with `total` where neither states the
+    // one value, kk:t836-written-facts-no-denotation for a written one-value sentence or
+    // `functional` alone, and kk:t190-eq-ens-total beside it only where the no value is the
+    // equation's refuted `ensures`. So the NOMODELSET form above, `nomodel({kk:t190-eq-ens-total})`,
+    // is `nomodel({kk:t465-total-with-function})` for a `total` symbol whose equation reaches an
+    // undefined builtin result. The sentences the removal rests on are unchanged: the backend
+    // "takes an emitted symbol's `total` (or `functional`) attribute as an axiom", and "the
+    // attribute and the equation are two axioms of the definition"; so a mutant that may falsify
+    // either must still not carry it.
     passage::Passage {
         file: "docs/compatibility.md",
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "## A contradicted `total` attribute is named, not repaired",
         lines: 11,
-        digest: "8bbae4bab2f8be39159aa53ab4caa4c12d0664da9948c91c07bd793a5f889133",
+        digest: "7e88ce1a9bb5bf455a3aaa0ed73a2a0530da11105b6043ad3101807a27b6a392",
     },
     passage::Passage {
         file: "docs/compatibility.md",
