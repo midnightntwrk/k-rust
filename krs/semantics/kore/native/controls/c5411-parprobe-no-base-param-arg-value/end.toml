@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c5411-parprobe-no-base-param-arg-value (README.md,
+# "Controls"; PARPROBE): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5411-PARPROBE-NO-BASE-PARAM-ARG-VALUE"
+argument = '''
+The text (a bare :N is a line of c5411-parprobe-no-base-param-arg-value.kore):
+native/controls/c5410-parprobe-no-base-param-nullary-value's, with h{Q}(Q) : S (:8), whose one
+argument sort is its sort parameter, in place of h{Q}() : S. S (no hook, no hasDomainValues,
+nothing below it) has one constructor without sort parameters, s(S) : S (:6); a sort P with go of
+no argument (:9). Every symbol carries constructor{}(). No sentence is an axiom. The start is go.
+The theory has a model under every reading. A sort-parametric symbol carrying constructor{}() is a
+generator at each of its instances whose result sort is S, and an instance taking no S argument is
+a base (KCore's ruling of 2026-12-05 on PARPROBE, edge (b)): h{P}(P) : S takes P's element go, a
+ground base h{P}(go); h{S}(S) : S takes S, as s does. Take P = {go} and S the finite terms over s,
+h{S} and h{P} with go as the one leaf, all distinct (h{P}(go), s(h{P}(go)), h{S}(h{P}(go)), ..), each
+symbol its term.
+  - kk:t396-ctor-attribute-alone. No symbol heads an equation: under every reading each is one way,
+    has at least one value, and is apart from the others; the distinct terms keep each. Where a
+    reading states no junk, S's generators are s and h's instances (reason (14), with edge (b)), and
+    every element above is one of their terms.
+  - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of those
+    generators whose leaves are elements of argument sorts outside the family (go), and each element
+    above is one; one-step holds too.
+go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
+reading.
+What this probes (PARPROBE (B)). finAllTake (rule [t710-generated-no-base]) asks of h, whose declared
+result is S, whether S is among its declared argument sorts (finTakes): it is not (the argument is the
+variable Q), so h is a base and the reader gives false; the family reader (finFamPass) counts h's
+result built for the same reason (a sort variable is no candidate). A reader that read h at its
+instance at S only, or dropped it, would find s alone and answer nomodel(kk:t710-ctor-terms-finite) at
+a text with models.
+'''
+
+[[end]]
+finals = ['Lblgo{}()']

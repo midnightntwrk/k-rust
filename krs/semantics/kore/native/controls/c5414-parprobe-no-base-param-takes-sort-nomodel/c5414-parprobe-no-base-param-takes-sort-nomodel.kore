@@ -1,0 +1,10 @@
+[]
+module C5414-PARPROBE-NO-BASE-PARAM-TAKES-SORT-NOMODEL
+  // S has no hook and no domain values and nothing lies below it; s, its one constructor without sort parameters, takes S
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  // h: sort-parametric, result S, taking S at every instance
+  symbol Lblh{Q}(Q, SortS{}) : SortS{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []
