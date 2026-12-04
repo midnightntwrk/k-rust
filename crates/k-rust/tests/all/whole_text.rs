@@ -1571,6 +1571,13 @@ endmodule []
 /// with box's gives wrap's value): the same answer.
 ///
 /// Contrast, found and refused: an argument a requires constrains (pick is not determined).
+///
+/// NJCOV meets NJONE-6: wrap declared with no equation is a function whose application no
+/// evaluation computes, at Box, whose one generator get's equation covers at get's argument. No
+/// sentence applies it, so the bound finds nothing, but a start may apply it beneath get, where
+/// the run leaves get's application as written though the no-junk sentence makes it a color: the
+/// text refuses at the coverage (`nojunk-coverage`). Moved: wrap's declaration was written in
+/// every case here, unequated but in the wrap case; it is now written only beside its equation.
 #[test]
 fn an_enum_with_a_function_defined_at_free_generators_answers_its_value() {
     let module = "NJONE-FOUR-ENUM";
@@ -1589,7 +1596,6 @@ module {module}
   symbol Lblf{{}}(SortColor{{}}) : SortInt{{}} [function{{}}()]
   symbol Lblgo{{}}() : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
   symbol Lblout{{}}(SortInt{{}}) : SortP{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
-  symbol Lblwrap{{}}(SortColor{{}}) : SortBox{{}} [function{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblred{{}}())) [functional{{}}()]
   axiom{{R}} \exists{{R}} (Val:SortColor{{}}, \equals{{SortColor{{}}, R}} (Val:SortColor{{}}, Lblgreen{{}}())) [functional{{}}()]
   axiom{{}} \or{{SortColor{{}}}} (Lblred{{}}(), Lblgreen{{}}(), \bottom{{SortColor{{}}}}()) [constructor{{}}()]
@@ -1605,10 +1611,14 @@ endmodule []
         (definition, "Lblgo{}()".to_owned(), module.to_owned())
     };
     let plain = "Lblout{}(Lblf{}(Lblred{}()))";
-    let wrap = r"  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortColor{}, R} (X0:SortColor{}, C:SortColor{}), \top{R} ())), \equals{SortBox{}, R} (Lblwrap{}(X0:SortColor{}), \and{SortBox{}} (Lblbox{}(C:SortColor{}), \top{SortBox{}} ()))) []";
+    let wrap_declared = r"  symbol Lblwrap{}(SortColor{}) : SortBox{} [function{}()]";
+    let wrap = format!(
+        r"{wrap_declared}
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortColor{{}}, R}} (X0:SortColor{{}}, C:SortColor{{}}), \top{{R}} ())), \equals{{SortBox{{}}, R}} (Lblwrap{{}}(X0:SortColor{{}}), \and{{SortBox{{}}}} (Lblbox{{}}(C:SortColor{{}}), \top{{SortBox{{}}}} ()))) []"
+    );
     for (name, defined) in [
         ("defined", inputs("", plain)),
-        ("box beside wrap", inputs(wrap, plain)),
+        ("box beside wrap", inputs(&wrap, plain)),
         (
             "get applied by the rewrite",
             inputs("", "Lblout{}(Lblf{}(Lblget{}(Lblbox{}(Lblred{}()))))"),
@@ -1648,6 +1658,22 @@ endmodule []
         }
         other => panic!("{other:?}"),
     }
+    // NJCOV meets NJONE-6: wrap declared, no equation.
+    let unequated = inputs(wrap_declared, plain);
+    assert!(
+        no_junk_bounds(&unequated).is_empty(),
+        "{:?}",
+        no_junk_bounds(&unequated)
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&unequated, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(cause.contains("beside Lblwrap,"), "{mode:?}: {cause}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
 }
 
 /// NJONE-6 (B, KCore 2026-12-05): an enum End = le | be in kompile's shape, with kompile's
@@ -1662,6 +1688,13 @@ endmodule []
 /// - project given a third sentence, project(dotk()) = le(): no longer the projection's two;
 /// - three constants c1, c2, c3 at End, no generators, pairwise apart by written sentences: the
 ///   pigeonhole, which no equation determines.
+///
+/// NJCOV meets NJONE-6 at the pigeonhole: c1 is a function with no equation at End, whose
+/// generators code's equations cover at code's argument, so the no-junk coverage is found beside
+/// it too. Its refusal rests on no reading (the run leaves code(c1()) as written whatever the
+/// generators' count), the bound's on t400's and t397's: the reading-free refusal is named first
+/// ([`k_rust::whole_text::refusing_sentence`]), and the bound is still found. Moved: the
+/// pigeonhole's ticket from the no-junk count's to the coverage's.
 #[test]
 fn a_no_junk_bound_sets_apart_the_symbols_exempt_sentences_determine() {
     let module = "NJONE-SIX-DETERMINED";
@@ -1725,18 +1758,25 @@ endmodule []
   axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc1{}(), Lblc2{}())) []
   axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc1{}(), Lblc3{}())) []
   axiom{} \not{SortEnd{}} (\and{SortEnd{}} (Lblc2{}(), Lblc3{}())) []";
-    for (name, symbol, contrast) in [
+    for (name, symbol, contrast, expected) in [
         (
             "q not covered",
             "Lblq",
             inputs(uncovered, "Lblout{}(Lblcode{}(Lblq{}(Lblle{}())))"),
+            tickets::NOJUNK_COUNT,
         ),
         (
             "a third sentence of project",
             "Lblproject",
             inputs(third, plain),
+            tickets::NOJUNK_COUNT,
         ),
-        ("the pigeonhole", "Lblc1", inputs(pigeonhole, plain)),
+        (
+            "the pigeonhole",
+            "Lblc1",
+            inputs(pigeonhole, plain),
+            tickets::NOJUNK_COVERAGE,
+        ),
     ] {
         let bounds = no_junk_bounds(&contrast);
         assert!(
@@ -1747,7 +1787,7 @@ endmodule []
         );
         match record(&contrast, ReadingModeArg::Default).answer {
             DirectAnswer::Unsupported { ticket, cause } => {
-                assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name}: {cause}");
+                assert_eq!(ticket, expected, "{name}: {cause}");
             }
             other => panic!("{name}: {other:?}"),
         }
@@ -1821,8 +1861,21 @@ endmodule []
 /// no generator, f : D -> P is partial with f(a()) = \bottom, and go => f(h()). Under the bound
 /// h() is a's element, f(h()) is empty and the step's target is nothing; without it h() may be
 /// another element and the run ends at f(h()). The bound rests on t400's one-value (a is selected)
-/// and t397's functional-axiom (a declares functional{}()): the default refuses, recording both,
-/// and the strict run stops open at both points. Without D's no-junk sentence the finals stand.
+/// and t397's functional-axiom (a declares functional{}()), and it is found under both. Without
+/// D's no-junk sentence the bound is not found.
+///
+/// NJCOV meets NJONE-6: f's one equation covers D's one generator at f's argument, and h, no
+/// function, is an application no evaluation computes, so the no-junk coverage is found beside
+/// h too. f(h()) is empty whatever a's count is (every element of D is among a's, and f is empty
+/// at each), so that refusal rests on no reading: it is named first in both modes
+/// ([`k_rust::whole_text::refusing_sentence`]) and records nothing. The per-mode refusal of the
+/// bound by its readings is pinned at a text with no equation
+/// (`a_rewrite_at_a_confined_sort_withholds_by_what_its_bound_rests_on`). Without D's no-junk
+/// sentence, kk:t396-ctor-attribute-alone's default reading constructors-unless-equated still
+/// states D's no junk from a's `constructor{}()` (a heads no equation; c5222's case), so f(h())
+/// is empty there too and the coverage refuses. Moved: the default refused at the bound
+/// recording one-value and functional-axiom, the strict run stopped open at both points, and
+/// the text without D's no-junk sentence answered the run's final f(h()).
 #[test]
 fn a_rewrite_applying_a_symbol_at_a_confined_sort_withholds() {
     let module = "NJONE-THREE-REWRITE";
@@ -1863,42 +1916,41 @@ endmodule []
             .any(|(readings, sentence)| *readings == both && sentence.contains("beside Lblh ")),
         "{bounds:?}"
     );
-    let default = record(&bounded, ReadingModeArg::Default);
-    match &default.answer {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{cause}");
-            assert!(cause.contains("nojunk-bound"), "{cause}");
-        }
-        other => panic!("Default: {other:?}"),
-    }
-    let recorded: BTreeSet<String> = [
-        ("constructor-term-value-count", "one-value"),
-        ("functional-attribute-meaning", "functional-axiom"),
-    ]
-    .into_iter()
-    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
-    .collect();
-    assert_eq!(
-        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
-        recorded
+    assert!(
+        found_forms(&bounded).contains(&UndecidedForm::NoJunkCoverage),
+        "{:?}",
+        found_forms(&bounded)
     );
-    match record(&bounded, ReadingModeArg::Strict).answer {
-        DirectAnswer::Unsupported { ticket, cause } => {
-            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
-            assert!(
-                cause.starts_with(
-                    "a strict run stops at the open point(s) constructor-term-value-count and \
-                     functional-attribute-meaning: "
-                ),
-                "Strict: {cause}"
-            );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let refused = record(&bounded, mode);
+        match &refused.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::NOJUNK_COVERAGE, "{mode:?}: {cause}");
+                assert!(
+                    cause.contains("beside Lblh,") && cause.contains("(nojunk-coverage)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
         }
-        other => panic!("Strict: {other:?}"),
+        assert!(
+            refused.readings.is_empty(),
+            "{mode:?}: {:?}",
+            refused.readings
+        );
     }
     let free = inputs("");
     assert!(no_junk_bounds(&free).is_empty());
-    let answer = record(&free, ReadingModeArg::Default).answer;
-    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
+    match record(&free, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COVERAGE, "{cause}");
+            assert!(
+                cause.contains("constructors-unless-equated") && cause.contains("beside Lblh,"),
+                "{cause}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 /// The per-mode refusal of a no-junk bound by what it rests on, at a text with no equation (so
