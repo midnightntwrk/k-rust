@@ -3535,14 +3535,6 @@ reason = "precision; PAIRPROBE: r check(X) under the requires X = p(one, a), => 
 # their waivers are dropped.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c5325-probec3-t396-nojunk-fn-apart-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
-cites = "kk:t396-ctor-attribute-alone"
-ticket = "KK-T396-NOJUNK-APART-UNREAD"
-reason = "WRONG VALUE (default end); PROBEC3: a plain S with one constructor c and a valued ground f carrying no attribute, written apart from c, no written no-junk sentence, start go. Under t396's default constructors-unless-equated every element of S is c's ((14): f is no generator), so f's element is c's and not c's: the default end is nomodel{t396, t836}, the strict end open on t396 (stated-laws-only and no-confusion state no no junk: {go}). No reader sets t396's own no junk beside written facts, and the run answers {go} under the default. Closed forward by KK-T396-NOJUNK-APART-UNREAD"
-
-[[waiver]]
-check = "expectation"
 program = "native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t396-ctor-attribute-alone"
@@ -3552,10 +3544,10 @@ reason = "KK-WHOLETEXT-NOJUNK-COUNT (NJDIAG, measured on the kcompile of 5bd0972
 [[waiver]]
 check = "expectation"
 program = "native/controls/c5327-probec3-nojunk-bare-dv-kept-nomodel/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-READS\\\"\",\"String\"))" } }] }
 cites = "kk:t815-dv-outside-domain"
-ticket = "KK-NOJUNK-BARE-DV-KEPT"
-reason = "WRONG VALUE (default end); PROBEC3: a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. Under t815's default no-sentence the \\dv is valid and constrained only by the text, so n puts it in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end is nomodel{t396, t836}, the strict end open on t815. The read sentences' classifier takes a \\dv as kept at any sort (wtCl's \\dv class 2; wtIn alike by form, not driven here), though at a plain S it is no generator and its set may lie outside the generators' carrier; the run answers {b}. Closed forward by KK-NOJUNK-BARE-DV-KEPT"
+ticket = "KK-WHOLETEXT-NOJUNK-READS"
+reason = "KK-WHOLETEXT-NOJUNK-READS (T396NJ, measured 2026-12-05 on the kcompile of 44b55ab8e5, krust 75ce2b3a34, answer.ts --expect): a plain S (no hook, no hasDomainValues) with the written no-junk sentence \\or{S}(a, \\bottom{S}()), a valued and no constructor, and g(S) : T with g(a) = b and g(\\dv{S}(\"x\")) = c, b and c constructors of T, start b. At a plain S a \\dv is no generator (t396 (14)), so the read sentences' classifier gives it class 0 (rule t396nj-dv-plain-not-kept), e2 is not shown kept by the cut to the generators' image, and n is not set aside: the ticket, no longer PROBEC3's WRONG VALUE {b}. Under t815's default no-sentence n puts the \\dv in {a}, e2 makes it non-empty, and g(a) is b and c, apart by t396: the default end nomodel{t396, t836} stands, reached once a model check decides it: a precision waiver"
 
 # WTONTO2 (2026-12-05): the shapes wtOnto's re-choice let through beside t396's default facts, each
 # measured done({a}) on 4e499769c5's def where the end is nomodel{t396, t836}; rule
