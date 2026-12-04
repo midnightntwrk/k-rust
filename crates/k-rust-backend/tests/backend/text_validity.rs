@@ -37,7 +37,8 @@ fn t412s_text_is_refused_as_invalid_naming_its_entry() {
 
 /// A valid text whose load fails keeps the load's own error: validity consulted on the error
 /// finds no violation. Here the load reads an `\or` axiom without `constructor{}()` as no axiom
-/// it supports.
+/// it supports: a theory sentence it neither runs nor reads as a constraint, refused as
+/// unsupported at its sentence, never as an invalid axiom.
 #[test]
 fn a_valid_text_whose_load_fails_keeps_the_loads_error() {
     let text = r"[] module M
@@ -50,16 +51,100 @@ endmodule []";
         None
     );
     let loaded = load(text, "M");
+    let Err(DefinitionError::Axiom(k_rust_backend::rule::AxiomError::TheorySentence(unread))) =
+        &loaded
+    else {
+        panic!("{:?}", loaded.err());
+    };
+    assert_eq!(unread.form, "an \\or");
+    assert_eq!(unread.sentence, Some(("M".into(), 2)));
+    let message = loaded.err().unwrap().to_string();
     assert!(
-        matches!(
-            loaded,
-            Err(DefinitionError::Axiom(
-                k_rust_backend::rule::AxiomError::Unexpected
-            ))
-        ),
-        "{:?}",
-        loaded.err()
+        message.starts_with("unsupported: the axiom at sentence 2 of module M, an \\or, ")
+            && message.contains("krust-theory-sentence-unread")
+            && !message.contains("Invalid"),
+        "{message}"
     );
+}
+
+/// The sentence shapes of the native controls c4931, c4982, c4983 and c4986 that no arm of the
+/// load reads, each valid KORE beside a text that loads without it: `\exists Y. z \in Q(..)`, a
+/// bare `\equals` of two applications, an `\equals` of a constant and an application, an `\or`
+/// with no attributes, and a `\not` of no fact form (`f(X)` against `X`; c4986's
+/// `\not(\and(q(X0), g()))` is the apart form, read as a fact, so its `\or` is what the load
+/// refuses). Each is a sentence of the theory the load neither runs nor reads as a constraint,
+/// so it is refused as unsupported at its sentence, never as an invalid axiom. The contrast: a
+/// `simplification` attribute whose priority is no numeral, a malformed attribute, stays an
+/// invalid axiom.
+#[test]
+fn an_unread_theory_sentence_is_unsupported_and_a_malformed_axiom_invalid() {
+    let text = |sentence: &str| {
+        format!(
+            r"[] module M
+  sort SortS{{}} []
+  symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol b{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol f{{}}(SortS{{}}) : SortS{{}} [functional{{}}()]
+  symbol g{{}}() : SortS{{}} []
+  {sentence}
+endmodule []"
+        )
+    };
+    load(&text(""), "M").expect("the text without the sentence loads");
+    for (sentence, form) in [
+        (
+            r"axiom{R} \exists{R}(Y:SortS{}, \in{SortS{}, R}(a{}(), f{}(Y:SortS{}))) []",
+            "an \\exists",
+        ),
+        (
+            r"axiom{R} \equals{SortS{}, R}(f{}(a{}()), b{}()) []",
+            "an \\equals",
+        ),
+        (
+            r"axiom{R} \equals{SortS{}, R}(g{}(), f{}(a{}())) []",
+            "an \\equals",
+        ),
+        (
+            r"axiom{} \or{SortS{}}(g{}(), \bottom{SortS{}}()) []",
+            "an \\or",
+        ),
+        (
+            r"axiom{} \not{SortS{}}(\and{SortS{}}(f{}(X:SortS{}), X:SortS{})) []",
+            "a \\not",
+        ),
+    ] {
+        let text = text(sentence);
+        assert_eq!(
+            k_rust_kore::kore::validity::first_violation(&parse_definition(&text).unwrap()),
+            None,
+            "{sentence}"
+        );
+        let Err(error) = load(&text, "M") else {
+            panic!("{sentence} loads");
+        };
+        let DefinitionError::Axiom(axiom) = &error else {
+            panic!("{sentence}: {error:?}");
+        };
+        assert!(axiom.is_unsupported(), "{sentence}: {error}");
+        let message = error.to_string();
+        assert!(
+            message.starts_with(&format!(
+                "unsupported: the axiom at sentence 5 of module M, {form}, "
+            )) && message.ends_with("the text is valid KORE"),
+            "{sentence}: {message}"
+        );
+    }
+    let malformed = text(
+        r#"axiom{R} \implies{R}(\top{R}(), \equals{SortS{}, R}(f{}(X:SortS{}), \and{SortS{}}(X:SortS{}, \top{SortS{}}()))) [simplification{}("x")]"#,
+    );
+    let Err(error) = load(&malformed, "M") else {
+        panic!("a malformed priority loads");
+    };
+    let DefinitionError::Axiom(axiom) = &error else {
+        panic!("{error:?}");
+    };
+    assert!(!axiom.is_unsupported(), "{error}");
+    assert!(error.to_string().starts_with("Invalid axiom: "), "{error}");
 }
 
 /// The selected module C and the module it imports are valid; B, which no one imports,

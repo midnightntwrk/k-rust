@@ -444,6 +444,15 @@ impl Unifier<'_> {
         if let TermKind::Variable(variable) = right.kind() {
             return self.bind(variable.clone(), left);
         }
+        // kk:t764-array-sort's pair, `arr(.List, 2, 0)` and `arr(ListItem(0), 2, 0)`: apart only
+        // under `representations`, which the decided `rest` is not, so the decomposition would
+        // refute it on a reading. The equation is kept, as at two values apart only by a reading,
+        // and the predicate layer that decides it reads the point there
+        // (`head::ReadingPair::ArrayRepresentations`).
+        if crate::term::array_pair(&left, &right) {
+            self.equations.push((left, right));
+            return Ok(());
+        }
 
         match (left.kind(), right.kind()) {
             (
