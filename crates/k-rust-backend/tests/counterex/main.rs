@@ -268,3 +268,43 @@ fn conditioned_finals_of_an_idem_symbol_without_constructor() {
         }
     );
 }
+
+/// Bool as a hooked sort: the carrier is exactly true and false, and a BOOL hook is its truth
+/// function (engine.rs, BOOL_OPS, from domains.md:1105-1129).
+const BOOL_TEXT: &str = r#"[]
+module BOOL-TEXT
+  sort SortS{} []
+  hooked-sort SortB{} [hasDomainValues{}(), hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}()]
+  hooked-symbol Lbland{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("BOOL.and")]
+  hooked-symbol Lblimp{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("BOOL.implies")]
+  axiom{} \rewrites{SortS{}}(Lblgo{}(), Lblc{}(Lbland{}(\dv{SortB{}}("true"), Lblimp{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"))))) []
+endmodule []
+"#;
+
+#[test]
+#[ignore = "research harness"]
+fn bool_hooks_have_their_truth_values() {
+    let definition = parse_definition(BOOL_TEXT).expect("text parses");
+    let text = Text::load(&definition, "BOOL-TEXT").expect("text in scope");
+    let start = parse_pattern("Lblgo{}()").expect("start parses");
+    let label = "bool text";
+    // true andBool (true impliesBool false) is false: c(false) is the one final in every model.
+    let right = finals(&[r#"Lblc{}(\dv{SortB{}}("false"))"#]);
+    let wrong = finals(&[r#"Lblc{}(\dv{SortB{}}("true"))"#]);
+    assert!(falsify(label, &text, &start, &Answer::NoModel, DEFAULT).is_model());
+    assert!(!falsify(label, &text, &start, &right, DEFAULT).is_model());
+    assert!(falsify(label, &text, &start, &wrong, DEFAULT).is_model());
+    // A hooked sort or symbol outside the encoded set is refused at load.
+    let mut definition = parse_definition(BOOL_TEXT).expect("text parses");
+    definition.modules[0].sentences.push(
+        parse_sentence(r#"hooked-symbol Lblnand{}(SortB{}, SortB{}) : SortB{} [function{}(), hook{}("BOOL.nand")]"#)
+            .expect("declaration parses"),
+    );
+    let err = Text::load(&definition, "BOOL-TEXT").err().expect("refused");
+    assert!(
+        err.contains("NOT CHECKABLE: unencoded hook BOOL.nand"),
+        "{err}"
+    );
+}

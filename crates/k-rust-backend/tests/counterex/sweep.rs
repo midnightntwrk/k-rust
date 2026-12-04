@@ -693,6 +693,10 @@ pub(super) fn category(msg: &str) -> String {
         "finals-form"
     } else if msg.starts_with("parse") {
         "parse error"
+    } else if msg.contains("unencoded hook") {
+        "unencoded hook"
+    } else if msg.contains("into a hooked sort") {
+        "constructor into a hooked sort"
     } else if msg.contains("hooked sort") || msg.contains("hooked symbol") {
         "hooked sort or symbol"
     } else if msg.contains("subsort chain") {

@@ -246,6 +246,18 @@ fn census() {
         let n = hooked.values().filter(|n| n.is_subset(&set)).count();
         println!("{label}: {n} controls have every hook in the set");
     }
+    // The controls the Bool carrier and BOOL hooks alone unblock (engine.rs, BOOL_OPS).
+    let bool_set: BTreeSet<String> = CURATED
+        .iter()
+        .filter(|s| s.starts_with("BOOL."))
+        .map(|s| s.to_string())
+        .collect();
+    let bool_only: Vec<&String> = hooked
+        .iter()
+        .filter(|(_, n)| n.is_subset(&bool_set))
+        .map(|(d, _)| *d)
+        .collect();
+    println!("BOOL-only controls ({}): {bool_only:?}", bool_only.len());
     // A text outside the controls directory (a control not on this branch), by path.
     if let Ok(path) = std::env::var("CENSUS_TEXT") {
         let source = std::fs::read_to_string(&path).expect("CENSUS_TEXT");

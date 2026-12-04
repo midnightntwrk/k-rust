@@ -374,6 +374,8 @@ struct Attrs {
     idem: bool,
     unit: Option<String>,
     hooked: bool,
+    /// The hook attribute's name, at a hooked symbol the engine encodes ([`BOOL_OPS`]).
+    hook: Option<String>,
     /// macro, macro-rec, alias or alias-rec.
     macro_like: bool,
 }
@@ -419,8 +421,57 @@ pub struct Text {
     written_heads: BTreeSet<String>,
     /// The no-claim equations: each side's head, and whether the right side is `\bottom`.
     equations: Vec<(Side, Side, bool)>,
-    /// Sorts declared with hasDomainValues{}().
+    /// Sorts declared with hasDomainValues{}() and no hook.
     dv_sorts: BTreeSet<String>,
+    /// The hooked sorts the engine encodes, with their hook: only BOOL.Bool, a carrier of exactly
+    /// the two elements true (element 0) and false (element 1).
+    theory: BTreeMap<String, String>,
+}
+
+/// The sort hook of Bool, whose domain is the two truth values (domains.md:1103-1114, the
+/// operations "Negate a boolean value", "AND two boolean values", ...).
+pub const BOOL_SORT: &str = "BOOL.Bool";
+
+/// The BOOL hooks encoded under kk:t405-hook-attribute (A): a hooked production is the operation
+/// K's text states beside it. Each is total on Bool (declared `function, total`,
+/// domains.md:1120-1129) and its value is the truth function the prose names (domains.md:1105-1114:
+/// negate, AND, XOR, OR, "IMPLIES two boolean values (i.e., `P impliesBool Q` is the same as
+/// `notBool P orBool Q`)", equality, inequality); andThenBool and orElseBool are andBool and orBool
+/// evaluated short-circuiting (1116-1118), the same values on two truth values.
+pub const BOOL_OPS: &[(&str, usize)] = &[
+    ("BOOL.not", 1),     // domains.md:1120, "Negate a boolean value" (1106)
+    ("BOOL.and", 2),     // domains.md:1121, "AND two boolean values" (1107)
+    ("BOOL.andThen", 2), // domains.md:1122, andBool short-circuiting (1116)
+    ("BOOL.xor", 2),     // domains.md:1123, "XOR two boolean values" (1108)
+    ("BOOL.or", 2),      // domains.md:1124, "OR two boolean values" (1109)
+    ("BOOL.orElse", 2),  // domains.md:1125, orBool short-circuiting (1116)
+    ("BOOL.implies", 2), // domains.md:1126, notBool P orBool Q (1110-1111)
+    ("BOOL.eq", 2),      // domains.md:1128, "Check equality of two boolean values" (1112)
+    ("BOOL.ne", 2),      // domains.md:1129, "Check inequality of two boolean values" (1113)
+];
+
+/// The value of a BOOL hook at truth values.
+fn bool_op(hook: &str, a: &[bool]) -> bool {
+    match (hook, a) {
+        ("BOOL.not", [x]) => !x,
+        ("BOOL.and" | "BOOL.andThen", [x, y]) => *x && *y,
+        ("BOOL.or" | "BOOL.orElse", [x, y]) => *x || *y,
+        ("BOOL.xor" | "BOOL.ne", [x, y]) => x != y,
+        ("BOOL.implies", [x, y]) => !x || *y,
+        ("BOOL.eq", [x, y]) => x == y,
+        _ => unreachable!("hook signatures are checked at load"),
+    }
+}
+
+/// The string argument of the attribute `hook{}("NAME")`.
+fn hook_of(attributes: &Attributes) -> Option<String> {
+    match attr_named(attributes, "hook") {
+        Some(Pattern::Application { arguments, .. }) => match arguments.as_slice() {
+            [Pattern::String(s)] => Some(String::from_utf8_lossy(s.as_bytes()).into_owned()),
+            _ => Some("<hook of another form>".into()),
+        },
+        _ => None,
+    }
 }
 
 fn attr_named<'a>(attributes: &'a Attributes, name: &str) -> Option<&'a Pattern> {
@@ -455,6 +506,7 @@ fn read_attrs(attributes: &Attributes, hooked: bool) -> Attrs {
         idem: has_attr(attributes, "idem"),
         unit,
         hooked,
+        hook: hook_of(attributes),
         macro_like: ["macro", "macro-rec", "alias", "alias-rec"]
             .iter()
             .any(|n| has_attr(attributes, n)),
@@ -720,6 +772,7 @@ impl Text {
             written_heads: BTreeSet::new(),
             equations: vec![],
             dv_sorts: BTreeSet::new(),
+            theory: BTreeMap::new(),
         };
         let mut seen = BTreeSet::new();
         text.read_module(definition, module, &mut seen)?;
@@ -750,13 +803,24 @@ impl Text {
                     parameters,
                     attributes,
                 } => {
-                    if *hooked || has_attr(attributes, "hook") {
-                        return Err(format!("hooked sort {name}: out of scope"));
-                    }
                     if !parameters.is_empty() {
                         return Err(format!("parametric sort {name}: out of scope"));
                     }
-                    if has_attr(attributes, "hasDomainValues") {
+                    if *hooked || has_attr(attributes, "hook") {
+                        // A hooked sort's domain is the hook's (kk:t405-hook-attribute (A)), its
+                        // domain values the hook's values, not t440's tokens.
+                        match hook_of(attributes) {
+                            Some(h) if h == BOOL_SORT => {
+                                self.theory.insert(name.clone(), h);
+                            }
+                            h => {
+                                return Err(format!(
+                                    "NOT CHECKABLE: unencoded hook {} (sort {name})",
+                                    h.unwrap_or_else(|| "<no hook attribute>".into())
+                                ));
+                            }
+                        }
+                    } else if has_attr(attributes, "hasDomainValues") {
                         self.dv_sorts.insert(name.clone());
                     }
                     self.sorts.push(name.clone());
@@ -780,8 +844,17 @@ impl Text {
                         })
                         .collect::<Res<Vec<_>>>()?;
                     let attrs = read_attrs(attributes, *hooked);
-                    if attrs.hooked {
-                        return Err(format!("hooked symbol {}: out of scope", symbol.name));
+                    if attrs.hooked || attrs.hook.is_some() {
+                        match &attrs.hook {
+                            Some(h) if BOOL_OPS.iter().any(|(n, _)| n == h) => {}
+                            h => {
+                                return Err(format!(
+                                    "NOT CHECKABLE: unencoded hook {} (symbol {})",
+                                    h.clone().unwrap_or_else(|| "<no hook attribute>".into()),
+                                    symbol.name
+                                ));
+                            }
+                        }
                     }
                     self.decls.insert(
                         symbol.name.clone(),
@@ -880,6 +953,33 @@ impl Text {
                     general: (symbol.name.clone(), vec![]),
                     positions,
                 });
+            }
+        }
+        // A hooked symbol is its library operation only at the library's sorts (kk:t405-hook-attribute
+        // (A)); and no constructor{}() symbol into a hooked sort is encoded, its domain being the
+        // hook's alone.
+        for (name, d) in &self.decls {
+            let bool_sort = |s: &Sort| {
+                sort_name(s, &none)
+                    .is_ok_and(|n| self.theory.get(&n).is_some_and(|h| h == BOOL_SORT))
+            };
+            if let Some(h) = &d.attrs.hook {
+                let arity = BOOL_OPS.iter().find(|(n, _)| n == h).map(|(_, k)| *k);
+                if !d.params.is_empty()
+                    || Some(d.args.len()) != arity
+                    || !d.args.iter().all(bool_sort)
+                    || !bool_sort(&d.result)
+                {
+                    return Err(format!(
+                        "NOT CHECKABLE: unencoded hook {h} at sorts other than the library's (symbol {name})"
+                    ));
+                }
+            } else if d.attrs.constructor
+                && sort_name(&d.result, &none).is_ok_and(|n| self.theory.contains_key(&n))
+            {
+                return Err(format!(
+                    "NOT CHECKABLE: a non-hooked constructor{{}}() symbol {name} into a hooked sort"
+                ));
             }
         }
         // Families sharing a member are one family.
@@ -1317,7 +1417,16 @@ impl<'t> Theory<'t> {
             constraints: vec![],
             notes: vec![],
         };
+        if bound < 2 && !text.theory.is_empty() {
+            return Err("a bound below 2 holds no Bool carrier".into());
+        }
         for sort in &text.sorts {
+            if text.theory.contains_key(sort) {
+                // Bool's carrier: exactly true (0) and false (1).
+                let flags = (0..bound).map(|i| Bool::from_bool(i < 2)).collect();
+                theory.active.insert(sort.clone(), flags);
+                continue;
+            }
             let flags: Vec<Bool> = (0..bound)
                 .map(|i| {
                     if i == 0 {
@@ -1378,6 +1487,7 @@ impl<'t> Theory<'t> {
         for key in keys {
             theory.add_relation(key)?;
         }
+        theory.hooks()?;
         theory.rule_forms()?;
         theory.written()?;
         theory.conventions()?;
@@ -1470,6 +1580,58 @@ impl<'t> Theory<'t> {
                 table,
             },
         );
+        Ok(())
+    }
+
+    /// The hooked sorts' domain values and the hooked symbols, pinned to the library's values: a
+    /// `\dv` of Bool is true (element 0) or false (element 1), a BOOL hook its truth function at
+    /// every pair of truth values ([`BOOL_OPS`]). Any other `\dv` at a hooked sort is NOT
+    /// CHECKABLE.
+    fn hooks(&mut self) -> Res<()> {
+        let truth = [
+            format!("{:?}", k_rust_kore::kore::ast::KoreString::from("true")),
+            format!("{:?}", k_rust_kore::kore::ast::KoreString::from("false")),
+        ];
+        let mut out = vec![];
+        let mut pinned = vec![];
+        for (key, rel) in &self.rels {
+            if key.0 == DV {
+                if !self.text.theory.contains_key(&rel.result) {
+                    continue;
+                }
+                let Some(v) = truth.iter().position(|t| *t == key.1[1]) else {
+                    return Err(format!(
+                        "NOT CHECKABLE: unencoded hook {BOOL_SORT} domain value {} (sort {})",
+                        key.1[1], rel.result
+                    ));
+                };
+                for (e, cell) in rel.table[0].iter().enumerate() {
+                    out.push(if e == v { cell.clone() } else { cell.not() });
+                }
+                continue;
+            }
+            let Some(hook) = &self.text.decls[&key.0].attrs.hook else {
+                continue;
+            };
+            pinned.push(key.0.clone());
+            for (t, tuple) in rel.tuples.iter().enumerate() {
+                if tuple.iter().any(|&i| i >= 2) {
+                    continue; // inactive arguments: no element, by add_relation
+                }
+                let args: Vec<bool> = tuple.iter().map(|&i| i == 0).collect();
+                let v = if bool_op(hook, &args) { 0 } else { 1 };
+                for (e, cell) in rel.table[t].iter().enumerate() {
+                    out.push(if e == v { cell.clone() } else { cell.not() });
+                }
+            }
+        }
+        self.constraints.extend(out);
+        if !self.text.theory.is_empty() {
+            self.notes.push(format!(
+                "hooked: {:?} as {{true, false}}; BOOL hooks pinned (kk:t405-hook-attribute (A), domains.md:1105-1129): {pinned:?}",
+                self.text.theory.keys().collect::<Vec<_>>()
+            ));
+        }
         Ok(())
     }
 
@@ -2368,7 +2530,7 @@ impl<'t> Theory<'t> {
                 "attribute laws (assoc, comm, idem as x x = x where defined, unit): {added:?}"
             ));
         }
-        self.notes.push("not encoded: the injection triangle and transitive subsorts (texts with subsort chains are refused), hooked sorts and symbols, errata exclusion".into());
+        self.notes.push("not encoded: the injection triangle and transitive subsorts (texts with subsort chains are refused), hooked sorts and symbols other than BOOL's, errata exclusion".into());
         self.constraints.extend(out);
         Ok(())
     }
