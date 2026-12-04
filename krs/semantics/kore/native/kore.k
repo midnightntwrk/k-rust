@@ -5376,7 +5376,9 @@ module KORE-NATIVE
   // read from the stated sentences that are no claim (tiedOf, at the context's facts), in pairedBy's forms (an \equals at the top, under an \implies
   // premise whatever the premise, as the first operand of the body's \and, through a top-level
   // \forall prefix; each side read up to \and(_, \top)), so an equation under a premise or a \forall
-  // is read too. The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
+  // is read too, and so is a written meet, a sentence that holds only where two patterns share an
+  // element with no \equals (MEETTIE, below: \in, \ceil(\and), \and and \floor(\and) asserted, bare
+  // or under an \implies premise; native/controls/c5270-c5275). The attributes' conventions (the unit law, t406 (5)'s laws, the hook conventions) add
   // no item: they are no stated sentences, and their readers withhold or decide already (equatedSym
   // through unitEquated and convEquated; NOMODEL's unit-law meetings; t401's scope test leaves out
   // unit{}() and idem{}()). An overload axiom Q(.., inj(K), ..) = P(..) gives tiedPair(Q, P), whose
@@ -5446,7 +5448,14 @@ module KORE-NATIVE
   //       clause (equatedSym) they already read, so no tie withdraws them (the argument at rule
   //       lawHeads); ccDeclOk and ccClashPair likewise.
   // Not read (gaps): one way through a third term in the free-variable form (d() = e(Y), e(Z) =
-  // c(Z)), two \dv literals equated, a premise's disjointness.
+  // c(Z)), two \dv literals equated, a premise's disjointness; a meet sentence after the first
+  // operand of an \and that starts with an \equals, a conjunction nested in a \ceil(\and(..))'s
+  // operands, a bare application asserted, and any sentence form not listed (the safe reading
+  // would tie every head of an unlisted form: a whitelist of the forms known to state no meet).
+  // Not read either: kk:t396-ctor-attribute-alone's and t493's unless-equated criterion (equatedOf,
+  // equatedSym) reads \equals forms only, so a meet leaves its constructors free there (ctorApart,
+  // ctorOneWay, njOneWayFree, cycSortClean, ovlOutside); the matcher's apart verdict is withheld
+  // by the meet's tie item instead.
   // The edit of mutation lawguard-tied-sides-dropped (rule [lawguard-tied-sides] gives no item) is
   // the guard removed; killers c5183 and c5184.
   syntax EqItem ::= tiedVar(KoreSymbolId)                  [symbol(tiedVar)]
@@ -5474,7 +5483,84 @@ module KORE-NATIVE
     => tiedPrem(Q, tiedSides(A, B))
   rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedBy(closedSen(\and { S } ( Ps )))
     requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) =/=K \and { S } ( Ps )
+  // MEETTIE: the sentences that hold only where two patterns share an element, no \equals (above,
+  // "a written meet"). Each gives its pairs through tiedMeet, the one site.
+  rule tiedBy(\and { S:KoreSort } ( Ps:KorePatterns )) => tiedAsserted(S, Ps)
+    requires notBool firstIsEquality(Ps) andBool closedSen(\and { S } ( Ps )) ==K \and { S } ( Ps )
+  rule tiedBy(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern )) => tiedMeet(A, B)
+  rule tiedBy(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( Ps:KorePatterns ) )) => tiedMeets(Ps)
+  rule tiedBy(\floor { _:KoreSort , _:KoreSort } ( P:KorePattern )) => tiedBy(P)
+  rule tiedBy(\implies { _:KoreSort } ( Q:KorePattern , P:KorePattern )) => tiedPrem(Q, tiedBy(P))
+    requires tMeetForm(P)
   rule tiedBy(_) => .List [owise]
+  // A written meet (MEETTIE; KCore's t836 (f) as widened on 2026-12-05: written sentences make two
+  // applications one set, or assert that they share an element, by \ceil(\and(t1, t2)), \in(t1,
+  // t2), \and(t1, t2) or \floor(\and(t1, t2)), each asserted, each also under \implies(\top, ..)).
+  // A tie item states only that two heads' terms MAY share an element, which is what withholds an
+  // apart verdict; it never decides a match. An \equals is one such sentence; so is every sentence
+  // that holds only where the two patterns meet, and by the meaning of each form
+  // (introduction-to-matching-logic.tex:704-736, 880-885: an axiom holds where it denotes the whole
+  // carrier, \and is intersection, \ceil(P) is the whole carrier where P is non-empty and empty
+  // elsewhere, \floor(P) = \not(\ceil(\not(P))), \in(A, B) = \ceil(\and(A, B))):
+  //   - \in(A, B) and \ceil(\and(A1, .., An)) hold exactly where the operands' sets meet: every two
+  //     operands share an element, a pairwise tie (tiedMeets; an operand that is a predicate,
+  //     tPred, has no element of the sort's to share and pairs nothing);
+  //   - \and{S}(A1, .., An) asserted holds where the intersection is S's whole carrier, so each
+  //     operand that is no predicate IS the whole carrier: its head's terms share an element with
+  //     every head of S, the strength of a variable side (tiedVar), read as a tie with \top{S}()
+  //     (a connective side, rule [lawguard2-connective-side]); a predicate operand is a sentence
+  //     asserted on its own and is read as one (tiedBy). A pairwise tie would be too weak:
+  //     \and(g1(), d()) beside g1, g2 apart and g2 one element has no model without any d = g2;
+  //   - \floor(P) asserted holds where P is the whole carrier, so it states what P states;
+  //   - under an \implies premise, whatever the premise (only the conclusion is read, never the
+  //     premise: a kompiled premise holds \in(X0, ..), and the one-way sentence's premise is the
+  //     \and of two c-terms), a meet that may hold is a tie that may hold: conservative, as an
+  //     equation's premise is read (tiedPrem).
+  // Never read: anything under \not (the written apart sentence \not(\and(g1(), g2())) is the
+  // denial of a meet), \or (no-junk), \exists (kompile's one-value sentence), a premise, a bare
+  // application as an axiom or an \implies conclusion (the one-way sentence's conclusion), and the
+  // operands after the first of an \and whose first operand is an \equals (kompile's ensures
+  // \equals(cond, \dv(..)) would tie hooked heads to literals corpus-wide; a gap, below).
+  // Tying more only turns a decided apart into the ticket, never a value into another value, so
+  // where a form is unsure the operands are tied (the safe direction). The readers see the items as
+  // they see an equation's: apartAt, oneWayAt, cycFam, fmApart, ovlCaseN, ovlInvDecides,
+  // meetPairOf, wieRhsPartners, t332Tied, rmTied, injTiedMatch and dvTiedMatch read the facts'
+  // first Set, which ctxWith fills from tiedOf alone. fcUntied (section 5, FORCEDEQ) takes all of
+  // tiedOf out, meet items too: they are of the same kinds, and the untied facts only add apart
+  // verdicts, so the consistency test records less (a meet tie kept visible there would withhold
+  // the very apart verdict that is the reason not to record).
+  // Mutation meettie-meet-sides-dropped (the rule gives no item) is the meet reading dropped;
+  // killer native/controls/c5270-tieprobe-and-axiom-via-eq-nomodel.
+  syntax List ::= tiedMeet(KorePattern, KorePattern)       [function, total, symbol(tiedMeet)]
+                | tiedMeets(KorePatterns)                  [function, total, symbol(tiedMeets)]
+                | tiedMeetWith(KorePattern, KorePatterns)  [function, total, symbol(tiedMeetWith)]
+                | tiedAsserted(KoreSort, KorePatterns)     [function, total, symbol(tiedAsserted)]
+  syntax Bool ::= tPred(KorePattern)                       [function, total, symbol(tPred)]
+                | tMeetForm(KorePattern)                   [function, total, symbol(tMeetForm)]
+  rule [meettie-meet-sides]: tiedMeet(A:KorePattern, B:KorePattern) => tiedSides(A, B)
+  rule tiedMeets(`kore'Patterns`(A:KorePattern, As:KorePatterns)) => tiedMeetWith(A, As) tiedMeets(As)
+    requires notBool tPred(A)
+  rule tiedMeets(`kore'Patterns`(_:KorePattern, As:KorePatterns)) => tiedMeets(As) [owise]
+  rule tiedMeets(.KorePatterns) => .List
+  rule tiedMeetWith(A:KorePattern, `kore'Patterns`(B:KorePattern, Bs:KorePatterns))
+    => #if tPred(B) #then .List #else tiedMeet(A, B) #fi tiedMeetWith(A, Bs)
+  rule tiedMeetWith(_, .KorePatterns) => .List
+  rule tiedAsserted(S:KoreSort, `kore'Patterns`(A:KorePattern, As:KorePatterns))
+    => #if tPred(A) #then tiedBy(A) #else tiedMeet(A, \top { S } ( )) #fi tiedAsserted(S, As)
+  rule tiedAsserted(_, .KorePatterns) => .List
+  rule tPred(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tPred(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tPred(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tPred(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tPred(\top { _:KoreSort } ( )) => true
+  rule tPred(\bottom { _:KoreSort } ( )) => true
+  rule tPred(\and { _:KoreSort } ( _:KorePatterns )) => true   // a nested conjunction: asserted, read by tiedBy
+  rule tPred(_) => false [owise]
+  rule tMeetForm(\in { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => true
+  rule tMeetForm(\ceil { _:KoreSort , _:KoreSort } ( \and { _:KoreSort } ( _:KorePatterns ) )) => true
+  rule tMeetForm(\floor { _:KoreSort , _:KoreSort } ( _:KorePattern )) => true
+  rule tMeetForm(\and { _:KoreSort } ( Ps:KorePatterns )) => notBool firstIsEquality(Ps)
+  rule tMeetForm(_) => false [owise]
   rule [lawguard-tied-sides]: tiedSides(A:KorePattern, B:KorePattern) => tiedSide(A, B) tiedSide(B, A)
   rule tiedSide(\and { S:KoreSort } ( Ps:KorePatterns ), B:KorePattern) => tiedSide(andTop(\and { S } ( Ps )), B)
     requires andTop(\and { S } ( Ps )) =/=K \and { S } ( Ps )
