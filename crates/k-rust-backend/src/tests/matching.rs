@@ -4294,7 +4294,7 @@ fn the_written_lift_route_holds_a_constructor_reading_pair_back() {
                     (true, ReadingMode::Default) => {
                         failed && recorded == (vec![CONSTRUCTORS_UNLESS_EQUATED], None)
                     }
-                    (true, _) => open && recorded == (Vec::new(), Some(constructor_point.clone())),
+                    (true, _) => open && recorded == (Vec::new(), Some(constructor_point)),
                 };
                 if !holds {
                     mismatches.push(format!(
