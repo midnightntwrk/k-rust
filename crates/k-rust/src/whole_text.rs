@@ -186,6 +186,14 @@
 //!   two values apart (entry kk:t836-written-facts-no-denotation, its clause (g)): the element is
 //!   in `k` applied to the empty set ([`written_injectivity_sentences`],
 //!   [`UndecidedForm::WrittenInjectivityShared`]).
+//! - A written sentence that is no claim and gives an application no value, `c(T1, .., Tn) =
+//!   \bottom` or `\not(\ceil(c(T1, .., Tn)))`, where `c` and each `Ti` have an element at every
+//!   valuation by written one-value sentences or kk:t400-ctor-functional's reader's test (entry
+//!   kk:t836-written-facts-no-denotation, its (4a'): an empty value beside an element). A
+//!   constructor's term over arguments with values has at least one value under every reading of
+//!   t400, so the sentence leaves the text no model; where an element is t400's, the answer names
+//!   it beside t836 ([`no_value_sentences`], [`UndecidedForm::WrittenNoValue`]; a8's ruling of
+//!   2026-12-05, OVLTOP-4d).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -549,6 +557,14 @@ pub enum UndecidedForm {
     /// interim refusal is right; OVLAP-2: trigger by the tie closure and at function roots). Last
     /// in form order, so a text with another refusing sentence names that one as before.
     EquationArgumentEquated,
+    /// A written sentence that is no claim and gives an application no value, `c(T1, .., Tn) =
+    /// \bottom` (either side) or `\not(\ceil(c(T1, .., Tn)))` under `\forall` binders alone, where
+    /// `c` has an element at every argument and each `Ti` an element at every valuation: by a
+    /// written one-value sentence, or by kk:t400-ctor-functional's reader's test, whose readings
+    /// each state that element ([`no_value_sentences`], kk:t836-written-facts-no-denotation's
+    /// construct, a8's ruling of 2026-12-05 on OVLTOP-4d). Found only where decided false: no
+    /// refusal names it.
+    WrittenNoValue,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -688,7 +704,8 @@ impl UndecidedForm {
             | Self::WrittenEqualityApart
             | Self::EquatedInjectionApart
             | Self::EquationTieApart
-            | Self::WrittenInjectivityShared => false,
+            | Self::WrittenInjectivityShared
+            | Self::WrittenNoValue => false,
         }
     }
 
@@ -758,6 +775,9 @@ impl UndecidedForm {
             // Found only where decided false ([`Self::WrittenInjectivityShared`]): no refusal
             // names it, and it has no ticket of its own.
             Self::WrittenInjectivityShared => crate::direct_answer::tickets::UNDECIDED,
+            // Found only where decided false ([`Self::WrittenNoValue`]): no refusal names it,
+            // and it has no ticket of its own.
+            Self::WrittenNoValue => crate::direct_answer::tickets::UNDECIDED,
             Self::CeilAxiomUnread(_) => crate::direct_answer::tickets::UNREAD_CEIL_AXIOM,
             Self::ConventionLawUnread(_)
             | Self::ConstructorLawUnread(_)
@@ -823,6 +843,7 @@ impl UndecidedForm {
             Self::UnitLawUnread => "unit-law-unread",
             Self::WrittenLawMeetsSpelling(..) => "written-law-meets-spelling",
             Self::EquationArgumentEquated => "equation-argument-equated",
+            Self::WrittenNoValue => "written-no-value",
         }
     }
 }
@@ -1145,6 +1166,12 @@ pub fn read_sentences(
         &declarations,
     ));
     sentences.decided_false.extend(equated_injection_sentences(
+        &errata_declarations,
+        loaded,
+        &modules,
+        &declarations,
+    ));
+    sentences.decided_false.extend(no_value_sentences(
         &errata_declarations,
         loaded,
         &modules,
@@ -4683,6 +4710,170 @@ fn equated_injection_sentences(
         }
     }
     found
+}
+
+/// The written sentences that give an application no value beside an element of it, each decided
+/// false ([`UndecidedForm::WrittenNoValue`]).
+///
+/// The sentence: an axiom of the theory (no erratum's ruling leaves it out) with no
+/// `simplification` attribute, so no claim but a sentence true in every model (kk:t217-simp-ens),
+/// whatever its other attributes (a `constructor{}()` on a `\not` among them, with which the load
+/// passes it), whose body under `\forall` binders alone is `\equals(A, E)` (either side) or
+/// `\not(\ceil(A))`, `E` empty by its form, `\bottom` or an `\and` one of whose operands is
+/// ([`empty_by_form`]; kk:t128-eq-rhs-bottom), and `A` an application `c(T1, .., Tn)` such that:
+/// - `c` has an element at every argument ([`element_by`]): its one-value sentence written, or
+///   kk:t400-ctor-functional's reader's test selecting it;
+/// - each `Ti` has an element at every valuation: an element variable, or an application of the
+///   same kind, recursively ([`element_of`]).
+///
+/// The sentences have no common model. Every carrier is non-empty, so the sentence has a
+/// valuation, and there each `Ti` has an element and `A`, applied pointwise, has one: `c`'s at
+/// those elements. The sentence states `A` empty there: `\equals(A, E)` holds exactly where `A`
+/// denotes `E`'s set, the empty set (introduction-to-matching-logic.tex:880-885), and
+/// `\not(\ceil(A))` where `\ceil(A)` does not hold, that is where `A`
+/// is empty. No set is both, so the text has no
+/// model: kk:t836-written-facts-no-denotation's construct, written value facts that leave an
+/// application no allowed denotation (its (4a'): an empty value beside an element), with no
+/// apartness needed.
+///
+/// No reading takes part. Where the element is a written one-value sentence's, that sentence
+/// states it whatever kk:t400-ctor-functional reads, its at-least part standing under both
+/// readings. Where it is t400's, the reader's test is read from the declaration alone, and both
+/// of the entry's readings state the element (its [ruling] (2), shared by `one-value` and
+/// `at-least-one`, (5); [ruling.kore] (4)): the at-least part a constructor's term has under
+/// every reading, which the written sentence contradicts. So the answer is `nomodel` in both
+/// modes, and it records nothing. Its entry is t836's, with t400's beside it where an element is
+/// that entry's: an ingredient no clause of t836 admits (ruling a8 NOMODELSET (ii);
+/// [`FalseSentence::ingredient`]), as at [`no_junk_false`].
+///
+/// Not read: an application whose element rests on `constructor{}()` alone, where t400's test
+/// does not select the symbol (a result sort `SortK`, `anywhere{}()`, sort parameters) and no
+/// one-value sentence is written. Its at-least part is kk:t396-ctor-attribute-alone's (5), and
+/// under that entry's reading `stated-laws-only` a written sentence giving its term no value
+/// holds and the attribute states no value there (its (7)), so the text may have a model. Nor
+/// an argument whose element rests on a hook, a function's `total{}()`, an injection's class or
+/// a domain value: those are other entries' elements, and the form names t400's alone. Nor an
+/// equation axiom `\implies(P, \equals(A, \bottom))`: t12 restricts it, and its premise binds
+/// its arguments; at a `constructor{}()` symbol the load refuses it, as it refuses a bare
+/// `\equals`, a `\forall` and a `\not` with no `constructor{}()` (no answer is given beside them).
+fn no_value_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    loaded: &BackendDefinition,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<FalseSentence> {
+    let theory = theory_axioms(errata_declarations, modules);
+    // Each sentence stating an application empty at every valuation: the axiom, its module and
+    // the application.
+    let mut empty: Vec<(&Pattern, &str, &Pattern)> = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if has_attribute(attributes, "simplification")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let mut body = pattern.as_ref();
+            while let Pattern::Forall { body: inner, .. } = body {
+                body = inner;
+            }
+            let application = match body {
+                Pattern::Equals { left, right, .. } => match (left.as_ref(), right.as_ref()) {
+                    (application @ Pattern::Application { .. }, value)
+                    | (value, application @ Pattern::Application { .. })
+                        if empty_by_form(value) =>
+                    {
+                        application
+                    }
+                    _ => continue,
+                },
+                Pattern::Not { argument, .. } => match argument.as_ref() {
+                    Pattern::Ceil { argument, .. }
+                        if matches!(argument.as_ref(), Pattern::Application { .. }) =>
+                    {
+                        argument.as_ref()
+                    }
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            empty.push((pattern, &module.name, application));
+        }
+    }
+    let mut found = Vec::new();
+    for (pattern, module, application) in empty {
+        let Some(ingredient) = element_of(&theory, loaded, declarations, application) else {
+            continue;
+        };
+        let element = if ingredient.is_some() {
+            "kk:t400-ctor-functional's readings each give an element, with the written one-value \
+             sentences"
+        } else {
+            "the written one-value sentences give an element"
+        };
+        found.push(FalseSentence {
+            form: UndecidedForm::WrittenNoValue,
+            entry: WRITTEN_FACTS_ENTRY,
+            ingredient,
+            sentence: format!(
+                "the axiom {} of the module {module}",
+                Printer::compact().print_pattern(pattern)
+            ),
+            witness: format!(
+                "at every valuation, where {element} to {}, which the axiom states empty",
+                Printer::compact().print_pattern(application)
+            ),
+        });
+    }
+    found
+}
+
+/// Whether `pattern` denotes the empty set at every valuation by its form alone: `\bottom`, or an
+/// `\and` one of whose operands does (an intersection with the empty set; kk:t128-eq-rhs-bottom).
+fn empty_by_form(pattern: &Pattern) -> bool {
+    match pattern {
+        Pattern::Bottom { .. } => true,
+        Pattern::And { arguments, .. } => arguments.iter().any(empty_by_form),
+        _ => false,
+    }
+}
+
+/// What gives `pattern` an element at every valuation, for [`no_value_sentences`]: an element
+/// variable, or an application of a symbol without sort parameters that has an element at every
+/// argument ([`element_by`]) to such patterns (a symbol's interpretation is extended to sets
+/// pointwise, so at arguments with elements it has one). `Some(None)` where written one-value
+/// sentences alone give it; `Some(Some(VALUE_COUNT_ENTRY))` where kk:t400-ctor-functional's
+/// readings give some symbol of it its element; `None` where neither does.
+fn element_of(
+    theory: &[&Pattern],
+    loaded: &BackendDefinition,
+    declarations: &BTreeMap<&str, Declared<'_>>,
+    pattern: &Pattern,
+) -> Option<Option<&'static str>> {
+    match pattern {
+        Pattern::Variable(variable) if variable.kind == VariableKind::Element => Some(None),
+        Pattern::Application { symbol, arguments } if symbol.sort_parameters.is_empty() => {
+            let declared = declarations.get(symbol.name.as_str())?;
+            let selected = loaded
+                .symbols()
+                .get(symbol.name.as_str())
+                .is_some_and(|symbol| symbol.attributes.value_count_reader_selects());
+            let mut ingredient = element_by(theory, &symbol.name, declared.parametric, selected)?;
+            for argument in arguments {
+                ingredient = ingredient.or(element_of(theory, loaded, declarations, argument)?);
+            }
+            Some(ingredient)
+        }
+        _ => None,
+    }
 }
 
 /// An equation axiom of a function symbol, by kk:t12-eq-priority-owise [ruling.kore]'s key (the
