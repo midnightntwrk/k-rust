@@ -7092,3 +7092,143 @@ endmodule []
         other => panic!("strict: {other:?}"),
     }
 }
+
+/// OVLAP's P1 ([`OVERLAP_P1`]): `a`, a function constant, equated with the constructor `b` by
+/// `a() = b()`, and `f`'s two equations of one number at `\in(X0, a())` (value 1) and
+/// `\in(X0, b())` (value 2). The equation makes the two memberships one, so both equations apply
+/// at `b()` and state two values: no model under every reading (kk:t836-written-facts-no-denotation
+/// (a)). The run matched `a()` as written: against `b()` neither matched nor refuted, so the
+/// second equation applied alone and `go` answered `box(2)` in default mode (a wrong value), and
+/// a strict run stopped at functional-attribute-meaning, which misstates what the answer rests
+/// on. Now the text refuses in both modes at the equated argument (k-rust-a8's ruling of
+/// 2026-12-04: interim refusal is right); without the refusal the run still gives its final,
+/// which is what the refusal withholds.
+#[test]
+fn an_equation_overlap_through_an_equated_argument_refuses() {
+    let inputs = (
+        OVERLAP_P1.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    refuses_inputs(
+        "P1",
+        &inputs,
+        UndecidedForm::EquationArgumentEquated,
+        tickets::UNDECIDED,
+    );
+    let found = found(&inputs.0, &inputs.2);
+    assert_eq!(
+        found.iter().map(|found| found.form).collect::<Vec<_>>(),
+        [UndecidedForm::EquationArgumentEquated],
+        "{found:?}"
+    );
+    assert!(found[0].sentence.contains("applies Lbla"), "{found:?}");
+}
+
+/// Contrasts of [`an_equation_overlap_through_an_equated_argument_refuses`]: `a` a free
+/// constructor with no equation ([`OVERLAP_FREE_A`]), whose pattern the run decides against
+/// `b()`, finds no sentence of the form and answers `box(1)` in default mode. With `a() = c()`,
+/// `c` written apart from `b` ([`OVERLAP_A_IS_C`]), the two memberships are apart, so no overlap;
+/// but the run matches `a()` as written against `c()` and leaves `f(c())` unevaluated
+/// (`box(f(c()))`), and no check decides the membership by `a`'s equation, so the text refuses
+/// as P1 does (interim: deciding it by the equation would answer `box(1)`).
+#[test]
+fn an_equation_overlap_contrasts_through_a_free_or_equated_argument() {
+    let free = (
+        OVERLAP_FREE_A.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    assert!(found(&free.0, &free.2).is_empty());
+    match record(&free, ReadingModeArg::Default).answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            finals,
+            [parse_pattern(r#"Lblbox{}(\dv{SortInt{}}("1"))"#).unwrap()]
+        ),
+        other => panic!("free a: {other:?}"),
+    }
+    let equated = (
+        OVERLAP_A_IS_C.to_owned(),
+        "Lblgo{}()".to_owned(),
+        "P1".to_owned(),
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&equated, mode).answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(ticket, tickets::UNDECIDED, "a = c in {mode:?}: {cause}");
+                assert!(
+                    cause.contains("equation-argument-equated"),
+                    "a = c in {mode:?}: {cause}"
+                );
+            }
+            other => panic!("a = c in {mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// [`OVERLAP_P1`] with `a` a free constructor with a written one-value sentence and no
+/// equation.
+const OVERLAP_FREE_A: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lbla{}(), Lblb{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+
+/// [`OVERLAP_P1`] with `a() = c()`, `c` a constructor with a written one-value sentence written
+/// apart from `b`, listed in the no-junk sentence.
+const OVERLAP_A_IS_C: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblc{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblc{}())) []
+  axiom{} \not{SortD{}} (\and{SortD{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblc{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
+
+/// OVLAP's probe P1, verbatim.
+const OVERLAP_P1: &str = r#"[]
+module P1
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  sort SortD{} []
+  sort SortP{} []
+  symbol Lbla{}() : SortD{} [function{}(), functional{}()]
+  symbol Lblb{}() : SortD{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}(), functional{}()]
+  symbol Lblbox{}(SortInt{}) : SortP{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortD{}) : SortInt{} [function{}(), functional{}()]
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortD{}, \equals{SortD{}, R} (Val:SortD{}, Lblb{}())) []
+  axiom{} \or{SortD{}} (Lbla{}(), Lblb{}(), \bottom{SortD{}}()) [constructor{}()]
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lbla{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("1"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortD{}, R} (X0:SortD{}, Lblb{}()), \top{R} ())), \equals{SortInt{}, R} (Lblf{}(X0:SortD{}), \and{SortInt{}} (\dv{SortInt{}}("2"), \top{SortInt{}} ()))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \top{R} ()), \equals{SortD{}, R} (Lbla{}(), \and{SortD{}} (Lblb{}(), \top{SortD{}} ()))) []
+  axiom{} \rewrites{SortP{}} (Lblgo{}(), Lblbox{}(Lblf{}(Lbla{}()))) []
+endmodule []
+"#;
