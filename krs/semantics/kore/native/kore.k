@@ -3489,7 +3489,11 @@ module KORE-NATIVE
   // apart (every constructor and member of the sort, and each injection into it) is a generator; an
   // unlisted member's uncovered terms are forced onto the generators' terms. Whether the sort's
   // members are all listed is a question of the family, which a reader of one sentence does not
-  // know, so the test stays the strict one there (a ticket, no value).
+  // know, so the test stays the strict one there (a ticket, no value). This is a known precision
+  // limit, accepted by k-rust-a8 (2026-12-04, OVLFIX6): the term-model argument needs every
+  // constructor, member and injection of the sort among the no-junk sentence's generators, which a
+  // reader of one sentence at a time cannot check, so a kompiled text, which writes that sentence for
+  // every sort, answers the ticket where the family is otherwise clean.
   // Rewrite axioms are not read: factsOf sees only the stated sentences (classify, section "axiom
   // kinds"), and a rule equates nothing. Claims are not read (rule [t407-overload-equal-clean-claims],
   // section 3): a claim is no sentence of the theory (kk:t217-simp-ens).
@@ -3517,7 +3521,8 @@ module KORE-NATIVE
   // section 3b's form (claims are not read, rule [t407-overload-equal-clean-claims]), once, so every
   // reader of ovlFamClean reads the one record. equatedBy answers nothing at the apart and one-way
   // forms, which carry no \equals.
-  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern) => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)), Di, In, At, Sy)
+  rule ovlEqRecord(facts(Fu, Di, In, At, Sy), P:KorePattern)
+    => facts(Fu |Set ovlEqTag(equatedBy(P)) |Set ovlOccTag(ovlOccurs(P)) |Set ovlVarTag(ovlVarsOf(P)), Di, In, At, Sy)
   rule ovlEqTag(SetItem(equatedSym(F:KoreSymbolId))) => SetItem(ovlOtherEq(F))
   rule ovlEqTag(_) => .Set [owise]
   // The symbols a sentence applies, at every depth of either side (symsList, the split's collector,
@@ -3548,10 +3553,75 @@ module KORE-NATIVE
                      \equals { _:KoreSort , _:KoreSort } ( `kore'App`(_:KoreSymbolId, .KoreSorts, Xs:KorePatterns) , `kore'ElemVar`(V, S) ) ))
     => distinctVars(Xs, SetItem(V))
   rule ovlOneValue(_) => false [owise]
+  // OVLFIX6: a sentence reaches member terms through a variable as well as through a member symbol.
+  // The collector above records the symbols a sentence applies, so a sentence with a bare-variable
+  // side and no member written in it slipped through: X:Exp = Y:Exp (or X:Exp = c()) holds at every
+  // valuation, so it speaks of every element of Exp, the members' terms among them, and makes each
+  // member's term one with another term no overload axiom gives (t396 (4) reads a variable side the
+  // same way: one equated with a variable speaks of every constructor of the sort). With
+  // g(inj(X)) = p(X), Int below Exp, and X:Exp = Y:Exp written, p(i) is inj{Int,Exp}(one())'s element
+  // in every model, while overload-equal states p's terms apart from every injection into Exp, so
+  // under the default pick the text has no model
+  // (native/controls/c4997-ovlfix6-variable-side-equated-nomodel; main at 1d04e55f83 answered the
+  // start's finals there, rule [t407-overload-equal-injection] reading the family clean).
+  // So every variable operand (element or set variable) of an \equals or \in, at any depth and either
+  // polarity, is recorded by its sort (ovlVarAt), and ovlAllClean counts it as an occurrence of every
+  // member whose result sort is that sort or below it in the closed relation (ovlVarAbove): a member's
+  // terms inhabit its result sort and every supersort. Reading a negative position (an \implies
+  // premise, under \not) too is the strict side: counting more only leaves a ticket where the family
+  // would have been read clean, never a value. Not counted: the forms of ovlStatesNoEq (the same
+  // exclusions as for symbols), and a side that is the variable bound by the \exists directly around
+  // its \equals, \exists V. V = t (or t = V): that states only that t is one element (the one-value
+  // argument above), and kompile writes it for each subsort pair, \exists V:S. V = inj{A,S}(F).
+  // Kompile's no-junk sentence has no variable side (its variables are bound under applications) and
+  // still counts through its symbols.
+  // Alternative (MUTATIONS.toml ovlfix6-clean-variable-side-unread): rule
+  // [t407-overload-equal-clean-variable-side] .List, the variable sides not read, as before OVLFIX6.
+  syntax EqItem ::= ovlVarAt(KoreSort) [symbol(ovlVarAt)]   // a sentence counted toward ovlFamClean has a variable side of this sort
+  syntax List ::= ovlVarsOf(KorePattern)                     [function, total, symbol(ovlVarsOf)]
+                | ovlVarSides(KorePattern)                   [function, total, symbol(ovlVarSides)]
+                | ovlVarSidesAll(List)                       [function, total, symbol(ovlVarSidesAll)]
+                | ovlVarSort(KorePattern)                    [function, total, symbol(ovlVarSort)]
+                | ovlVarSortBut(KorePattern, KoreId, KoreSort) [function, total, symbol(ovlVarSortBut)]   // a side, the variable \exists binds around it
+                | ovlResultCone(Map, Map, KoreSymbolId)      [function, total, symbol(ovlResultCone)]   // symbols, attributes, a member: its result sort and every sort above it
+                | ovlConeOf(List, KoreSorts)                 [function, total, symbol(ovlConeOf)]       // the written pairs, the result sort (one item) or none
+  syntax Set ::= ovlVarTag(List)                             [function, total, symbol(ovlVarTag)]
+  syntax KoreSorts ::= ovlResultOf(KItem)                    [function, total, symbol(ovlResultOf)]    // F's entry: its result sort, one item, or none
+  syntax Bool ::= ovlVarAbove(Set, List)                     [function, total, symbol(ovlVarAbove)]
+  rule [t407-overload-equal-clean-variable-side]: ovlVarsOf(P:KorePattern) => #if ovlStatesNoEq(P) #then .List #else ovlVarSides(P) #fi
+  rule ovlVarSides(\exists { _:KoreSort } ( `kore'ElemVar`(V:KoreId, S:KoreSort) , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
+    => ovlVarSortBut(A, V, S) ovlVarSortBut(B, V, S) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => ovlVarSort(A) ovlVarSort(B) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(\in { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => ovlVarSort(A) ovlVarSort(B) ovlVarSidesAll(ListItem(A) ListItem(B))
+  rule ovlVarSides(P:KorePattern) => ovlVarSidesAll(subPatterns(P)) [owise]
+  rule ovlVarSidesAll(.List) => .List
+  rule ovlVarSidesAll(ListItem(P:KorePattern) L) => ovlVarSides(P) ovlVarSidesAll(L)
+  rule ovlVarSidesAll(ListItem(_) L) => ovlVarSidesAll(L) [owise]
+  rule ovlVarSort(`kore'ElemVar`(_:KoreId, S:KoreSort)) => ListItem(S)
+  rule ovlVarSort(`kore'SetVar`(_:KoreSetVarId, S:KoreSort)) => ListItem(S)
+  rule ovlVarSort(_) => .List [owise]
+  rule ovlVarSortBut(P:KorePattern, V:KoreId, S:KoreSort) => #if P ==K `kore'ElemVar`(V, S) #then .List #else ovlVarSort(P) #fi
+  rule ovlVarTag(.List) => .Set
+  rule ovlVarTag(ListItem(S:KoreSort) L) => SetItem(ovlVarAt(S)) |Set ovlVarTag(L)
+  rule ovlVarTag(ListItem(_) L) => ovlVarTag(L) [owise]
+  // The sorts a member's terms inhabit: its result sort and the cone above it in the written pairs'
+  // closure (coneList, section 18, the cone kore.k reads for commonBelow), read where ovlFamClean is
+  // asked, after the pairs are recorded (writtenPairs).
+  rule ovlResultCone(Sy, At, X:KoreSymbolId) => ovlConeOf(writtenPairs(At), ovlResultOf(Sy:Map [ X ] orDefault X))
+  rule ovlResultOf(sym(_, _, R:KoreSort, _)) => `kore'Sorts`(R, .KoreSorts)
+  rule ovlResultOf(_) => .KoreSorts [owise]
+  rule ovlConeOf(Ps, `kore'Sorts`(R:KoreSort, .KoreSorts)) => ListItem(R) coneList(supersOf(Ps, .Map), supersAt(supersOf(Ps, .Map), R), SetItem(R))
+  rule ovlConeOf(_, _) => .List [owise]
+  rule ovlVarAbove(_, .List) => false
+  rule ovlVarAbove(Fu, ListItem(S:KoreSort) L) => ovlVarAt(S) in Fu orBool ovlVarAbove(Fu, L)
+  rule ovlVarAbove(Fu, ListItem(_) L) => ovlVarAbove(Fu, L) [owise]
   rule ovlFamClean(Fa, M:KoreSymbolId) => ovlAllClean(Fa, ovlFamOf(Fa, M))
   rule ovlAllClean(_, .List) => true
   rule ovlAllClean(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
     => notBool ovlOtherEq(X) in Fu andBool notBool unitEquates(unitOf(Sy, At, X))
+       andBool notBool ovlVarAbove(Fu, ovlResultCone(Sy, At, X))
        andBool notBool (symHasNamed(At, X, #token("idem", "KoreId")) orBool symHasNamed(At, X, #token("assoc", "KoreId"))
                         orBool symHasNamed(At, X, #token("comm", "KoreId")))
        andBool ovlAllClean(facts(Fu, Di, In, At, Sy), L)
@@ -6462,11 +6532,13 @@ module KORE-NATIVE
   //     applications at no sort argument, and inj{A,S}(..) has two), so S must have no sort below
   //     it (sortHasBelow, section 18's closure facts).
   // t407's overload-equal in a family kore.k reads meet-closed (ovlFamClosed) would state both, but
-  // is not read here: it needs the family's overload axioms read (ovlAllRead), and a text writing
-  // both an overload axiom applying G and G's one way (cycWrittenFree's first conjunct) answers
-  // KK-WHOLETEXT-INJ-EQ-UNDECIDED at the whole text before any step (rule a8-wholetext-ticket), so
-  // no run reaches the reader with it. Leaving S unclean gives no value: the cycle reader decides
-  // nothing and section 5b splits on the unstated fact, an end every model satisfies. Where kore.k
+  // is not read here: it needs the family's overload axioms read (ovlAllRead). A run does reach the
+  // reader on a text writing both an overload axiom applying G and G's one way (cycWrittenFree's
+  // first conjunct): the whole-text ticket KK-WHOLETEXT-INJ-EQ-UNDECIDED (rule a8-wholetext-ticket)
+  // is no check before the steps; it replaces only a value end, after the run (C4946WHY, 2026-12-04).
+  // The reading stays safe: leaving S unclean gives no value here, since the cycle reader decides
+  // nothing and section 5b splits on the unstated fact, an end every model satisfies, and on such a
+  // text a value end becomes that ticket anyway. Where kore.k
   // does not read the family (members named by attributes alone, ovlAllRead false, as at
   // native/controls/c4923-ovlctrl-member-written-free-acyclic), which pick applies is not known,
   // and the split stands too.
