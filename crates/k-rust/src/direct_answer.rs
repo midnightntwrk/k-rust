@@ -307,13 +307,22 @@ pub mod tickets {
     /// pattern, which wins such answers back) is counted apart (k-rust-a8's OVLAP-2 ruling,
     /// 2026-12-04). Proposed spelling, for k-rust-a8.
     pub const EQ_ARG_EQUATED: &str = "KK-KRUST-L3-EQ-ARG-EQUATED";
+    /// An equation axiom that is not left-linear (its argument patterns repeat a variable) beside
+    /// a sibling of the same number that a syntactic unification of their argument patterns
+    /// neither separates nor shows to state one term where they meet (`crate::whole_text`, the
+    /// `equation-non-left-linear` form, lanes KLOPREF and KLOPREF-2): where they meet, which an
+    /// undecided unifier (such as `X = g(X)`) leaves open, they may state two values, so no
+    /// answer that presumes a model is reported beside it. Of the class [`UNDECIDED`], named on
+    /// its own so the deciding steps (a check that such a unifier has no solution in any model,
+    /// or that a critical pair is one value) are counted apart. Proposed spelling, for k-rust-a8.
+    pub const EQ_NON_LEFT_LINEAR: &str = "KK-KRUST-L3-EQ-NON-LEFT-LINEAR";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:
     /// an `unsupported` answer always names one of these ([`super::Reason::Unsupported`] and
     /// [`super::DirectAnswer::Unsupported`] hold a ticket by construction). A final that is no
     /// term has no ticket: it is answered in the normal form of a conditioned end
     /// ([`super::normal_end`]), or, failing its checks, is a defect.
-    pub const ALL: [&str; 30] = [
+    pub const ALL: [&str; 31] = [
         STRICT_STOP,
         START,
         UNPARSED,
@@ -344,6 +353,7 @@ pub mod tickets {
         FINITE_APART,
         NOJUNK_COVERAGE,
         EQ_ARG_EQUATED,
+        EQ_NON_LEFT_LINEAR,
     ];
 }
 
