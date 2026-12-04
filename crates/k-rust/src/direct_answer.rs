@@ -110,8 +110,8 @@ use k_rust_kore::kore::no_base::{NO_BASE_ENTRY, NoBaseSort, no_base_sort};
 use k_rust_kore::kore::parser::parse_definition;
 use k_rust_kore::kore::query::{applied_symbols, attribute_string};
 use k_rust_kore::kore::unit_law::{
-    Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, unit_law_fragment, unit_law_no_model,
-    unread_unit_laws,
+    Outside, UNIT_LAW_ENTRY, UnitLaw, UnitNoModel, hooked_unit_laws_unread, unit_law_fragment,
+    unit_law_no_model, unread_unit_laws,
 };
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 use k_rust_kore::kore::walk::{clone_node, rebuild};
@@ -2405,10 +2405,12 @@ fn run_record(
     // outside the fragments (`kore::unit_law::unread_unit_laws`) is refused before any meeting at
     // another law: that meeting reads no other law, and its no model would be one of a different
     // theory, so the run goes on to the refusal ([`unit_law_run`], and the text's own refusal,
-    // `crate::whole_text`'s unit-law-unread form).
+    // `crate::whole_text`'s unit-law-unread form). So is a hooked law beside a sentence krust
+    // reads without it (`kore::unit_law::hooked_unit_laws_unread`).
     if let Some(found) = unit_law_no_model(definition, module_name)
         && !found.rests_on_no_reading()
         && unread_unit_laws(definition, module_name).is_none()
+        && hooked_unit_laws_unread(definition, module_name).is_empty()
         && let Some(record) = unit_law_answer(&found, mode, named, ids.clone())?
     {
         return Ok(record);
