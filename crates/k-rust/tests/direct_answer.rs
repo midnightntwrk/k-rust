@@ -246,7 +246,12 @@ endmodule []
         DirectAnswer::Unsupported { ticket, cause } => {
             assert_eq!(ticket, tickets::AXIOM, "{cause}");
             assert!(
-                cause.starts_with("the load refuses the text: ") && !cause.contains("invalid KORE"),
+                cause.starts_with(
+                    "the load refuses the text: unsupported: the axiom at sentence 2 of module M, \
+                     an \\or, "
+                ) && cause.contains("krust-theory-sentence-unread")
+                    && !cause.contains("invalid KORE")
+                    && !cause.contains("Invalid axiom"),
                 "{cause}"
             );
         }
@@ -1365,7 +1370,12 @@ fn t413s_text_is_unsupported_at_its_unread_axioms_never_refused() {
         match &record.answer {
             DirectAnswer::Unsupported { ticket, cause } => {
                 assert_eq!(*ticket, tickets::AXIOM, "{cause}");
-                assert!(cause.contains("no form the backend reads"), "{cause}");
+                assert!(
+                    cause.starts_with("the load refuses the text: unsupported: the axiom at ")
+                        && cause.contains(", an \\equals, ")
+                        && cause.contains("krust-theory-sentence-unread"),
+                    "{cause}"
+                );
             }
             other => panic!("{other:?}"),
         }

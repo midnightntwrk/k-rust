@@ -5175,7 +5175,9 @@ impl BackendDefinition {
                 &axiom.pattern,
                 &axiom.attributes,
             ) {
-                next_axioms.push(sides.map_err(DefinitionError::Axiom)?);
+                next_axioms.push(
+                    sides.map_err(|error| DefinitionError::Axiom(error.at_sentence(&sentence)))?,
+                );
                 continue;
             }
             if let Some(classified) = classify_axiom(
@@ -5184,7 +5186,7 @@ impl BackendDefinition {
                 &axiom.pattern,
                 &axiom.attributes,
             )
-            .map_err(DefinitionError::Axiom)?
+            .map_err(|error| DefinitionError::Axiom(error.at_sentence(&sentence)))?
             {
                 rule_axioms.push((classified, sentence));
             }
