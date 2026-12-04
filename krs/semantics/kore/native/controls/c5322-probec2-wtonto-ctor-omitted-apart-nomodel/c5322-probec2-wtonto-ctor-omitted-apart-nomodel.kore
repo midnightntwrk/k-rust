@@ -1,0 +1,12 @@
+[]
+module C5322-PROBEC2-WTONTO-CTOR-OMITTED-APART-NOMODEL
+  sort SortS{} []
+  // a and d: constructors of S, neither heading an equation
+  symbol Lbla{}() : SortS{} [constructor{}()]
+  symbol Lbld{}() : SortS{} [constructor{}()]
+  // each denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // n: every element of S is a's (the no-junk form), d not listed
+  axiom{} \or{SortS{}} (Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

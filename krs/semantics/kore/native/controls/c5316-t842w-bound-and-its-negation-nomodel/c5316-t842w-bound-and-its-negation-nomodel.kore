@@ -1,0 +1,18 @@
+[]
+module C5316-T842W-BOUND-AND-ITS-NEGATION-NOMODEL
+  sort SortS{} []
+  sort SortD{} []
+  // go and d are constructors of the run's sort
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbld{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to d
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}()) []
+  // the bound: of every two elements of D the two are one (D has at most one element)
+  axiom{} \forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \equals{SortD{}, SortD{}}(X:SortD{}, Y:SortD{}))) []
+  // its negation: not every two elements of D are one (D has at least two elements)
+  axiom{} \not{SortD{}}(\forall{SortD{}}(X:SortD{}, \forall{SortD{}}(Y:SortD{}, \equals{SortD{}, SortD{}}(X:SortD{}, Y:SortD{})))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbld{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lbld{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

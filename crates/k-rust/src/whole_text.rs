@@ -61,6 +61,10 @@
 //!   finitely, through their at-most parts, bounds that sort and a hooked collection's over it
 //!   (kk:t34-collection-values), a count krust does not make where a symbol at either sort that
 //!   no generator or collection hook gives is applied: refused ([`UndecidedForm::NoJunkBound`]).
+//!   Where equations' argument patterns, or rewrite rules' left sides, cover every generator at
+//!   one argument position, the sentence decides what a symbol at `D` that no evaluation computes
+//!   gives there, which the run, matching as written, does not read: refused
+//!   ([`UndecidedForm::NoJunkCoverage`], lane NJCOV).
 //!
 //! Every sentence of the text is judged, and one the checks cannot read is not judged
 //! consistent: so the fourth form, **a ceil axiom no check reads** (k-rust-a8's rulings Q-M6 and
@@ -209,11 +213,12 @@ use k_rust_backend::confluence::{CheckScope, UnjoinedPair, UnjoinedReason, Value
 use k_rust_backend::definedness::{CeilEquationUnread, ValueNotShown, ceil_equation_unread};
 use k_rust_backend::definition::{AttributeApartness, BackendDefinition};
 use k_rust_backend::open_point::{
-    OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
+    NamedReadings, OpenPoints, Parameter, ParameterReading, ReadingMode, ReadingScope,
 };
 use k_rust_backend::rule::{
     ClassifiedAxiom, Concreteness, Predicate, RewriteRule, RuleAttributes, RuleRhs,
 };
+use k_rust_backend::simplify::ContradictedTotal;
 use k_rust_backend::substitution::{Substitution, substitute};
 use k_rust_backend::term::{
     Sort as BackendSort, SortNode, Term, TermKind, Variable as BackendVariable,
@@ -675,6 +680,19 @@ pub enum UndecidedForm {
     /// decided here, so the sentence is refused in both modes rather than left loaded and unread
     /// (a8's ruling 3 of 2026-12-05, OVLTOP-4d).
     WrittenNoValueUnread,
+    /// A no-junk sentence at a sort `D` beside a symbol at `D` whose application no evaluation
+    /// computes (no generator, no hook, no function or one with no equation axiom), where the
+    /// patterns of the equation axioms' arguments, or of the rewrite axioms' left sides, cover
+    /// every generator of `D` at one argument position ([`no_junk_coverage_sentences`], lane
+    /// NJCOV).
+    ///
+    /// The sentence makes the symbol's application a generator's element, at which the covering
+    /// equations state a value or a covering rule applies; the run matches the patterns as
+    /// written, against the application neither matched nor refuted, and answers as if it could
+    /// be junk: a final the equations empty, or one a rule steps from (KCore's ruling of
+    /// 2026-12-05: a wrong value, no reading yields it). Refused in both modes, before
+    /// [`Self::EquationNonLeftLinear`] in form order.
+    NoJunkCoverage,
     /// An equation axiom of a symbol `f`, no simplification, that is not left-linear: its
     /// argument patterns (its head's arguments, and the patterns its memberships `\in(Xi, Pi)`
     /// put an argument in) repeat an element variable, beside another equation axiom of `f` of
@@ -843,6 +861,7 @@ impl UndecidedForm {
             | Self::EquationArgumentEquated
             | Self::WrittenNoValueResidue
             | Self::WrittenNoValueUnread
+            | Self::NoJunkCoverage
             | Self::EquationNonLeftLinear => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
@@ -958,6 +977,7 @@ impl UndecidedForm {
             Self::WrittenNoValueResidue | Self::WrittenNoValueUnread => {
                 crate::direct_answer::tickets::UNDECIDED
             }
+            Self::NoJunkCoverage => crate::direct_answer::tickets::NOJUNK_COVERAGE,
             // The meeting of a non-left-linear pattern with its sibling's, which turns on a
             // unifier krust does not solve, named on its own so that step is counted apart.
             Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
@@ -1015,6 +1035,7 @@ impl UndecidedForm {
             Self::WrittenNoValue => "written-no-value",
             Self::WrittenNoValueResidue => "written-no-value-residue",
             Self::WrittenNoValueUnread => "written-no-value-unread",
+            Self::NoJunkCoverage => "nojunk-coverage",
             Self::EquationNonLeftLinear => "equation-non-left-linear",
         }
     }
@@ -1386,6 +1407,11 @@ pub fn read_sentences_from(
         .chain(unit_law_unread(definition, module))
         .chain(hooked_unit_law_unread(definition, module))
         .chain(equated_argument_sentences(&errata_declarations, &modules))
+        .chain(no_junk_coverage_sentences(
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
         .chain(non_left_linear_sentences(
             definition,
             &errata_declarations,
@@ -2686,14 +2712,16 @@ fn existence_sentences_with_causes(
                 None => valued = false,
             }
         }
+        let reading_free =
+            |instance: &Term| (loaded.ground_total_refutations(instance), Vec::new());
         let witness = (valued && variables.len() <= HOOK_VARIABLES)
-            .then(|| existence_witness(loaded, rule, &variables, &exists, &mut evaluated))
+            .then(|| existence_witness(rule, &variables, &exists, &reading_free, &mut evaluated))
             .flatten();
         match witness {
             // The written existence sentence and the no value no set satisfies together: t836
             // (c); and t190 beside it where the no value is an equation's `ensures` refuted
             // (KCore's NOMODELSET rulings of 2026-12-04). One finding per entry.
-            Some((witness, by_condition)) => {
+            Some((witness, by_condition, _)) => {
                 if by_condition {
                     found.push((
                         (sentence.clone(), Some((EXISTENCE_ENTRY, witness.clone()))),
@@ -2707,9 +2735,10 @@ fn existence_sentences_with_causes(
             // `requires` holds ([`BackendDefinition::equation_gives_a_value`]); elsewhere it is
             // not decided. It opens no scope, and its callers read the whole text outside every
             // run's scope: a decision resting on a reading is withheld, so not decided. That
-            // feeds no answer (an
-            // undecided existence equation refuses nothing, [`UndecidedForm::refuses`]); the
-            // census in a reading mode is [`existence_census`].
+            // feeds no answer (an undecided existence equation refuses nothing,
+            // [`UndecidedForm::refuses`]); a refutation resting on readings is a run's, in its
+            // mode ([`existence_no_model_resting`]), and the census in a reading mode is
+            // [`existence_census`].
             None if causes => {
                 if let Some(cause) = loaded.equation_value_not_shown(rule) {
                     found.push(((sentence, None), Some(cause)));
@@ -2722,17 +2751,24 @@ fn existence_sentences_with_causes(
     found
 }
 
+/// The `total` claims the evaluation of a ground instance refutes, with the readings the
+/// evaluation took ([`existence_witness`]'s `refute`).
+type Refutations = (Vec<ContradictedTotal>, Vec<ParameterReading>);
+
 /// The witness at which the evaluation of an instance of `rule`'s left side, each variable at
 /// one of its two `literals`, gives an application of a symbol whose existence sentence is
 /// written (`exists`) no value, where one does ([`existence_sentences`]), with whether that no
-/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`).
+/// value is an equation's `ensures` refuted (`NoValueSource::EquationCondition`), and the readings
+/// the refutation rests on. `refute` gives an instance's refutations and the readings they rest
+/// on: [`BackendDefinition::ground_total_refutations`], resting on none, for the whole text's
+/// reading ([`existence_sentences`]); a run's mode for [`existence_no_model_resting`].
 fn existence_witness(
-    loaded: &BackendDefinition,
     rule: &k_rust_backend::rule::RewriteRule,
     variables: &[(BackendVariable, [Term; 2])],
     exists: &dyn Fn(&str) -> bool,
+    refute: &dyn Fn(&Term) -> Refutations,
     evaluated: &mut BTreeSet<Term>,
-) -> Option<(String, bool)> {
+) -> Option<(String, bool, Vec<ParameterReading>)> {
     let print =
         |term: &Term| Printer::compact().print_pattern(&k_rust_backend::externalize::term(term));
     (0..1_u32 << variables.len()).find_map(|bits| {
@@ -2750,8 +2786,8 @@ fn existence_witness(
         if !evaluated.insert(instance.clone()) {
             return None;
         }
-        loaded
-            .ground_total_refutations(&instance)
+        let (refutations, readings) = refute(&instance);
+        refutations
             .into_iter()
             .find(|refuted| exists(refuted.symbol()))
             .map(|refuted| {
@@ -2765,9 +2801,128 @@ fn existence_witness(
                         refuted.symbol()
                     ),
                     refuted.source == k_rust_backend::simplify::NoValueSource::EquationCondition,
+                    readings,
                 )
             })
     })
+}
+
+/// An existence sentence of the text's own decided false only under readings of KCore's
+/// parameters ([`existence_no_model_resting`]): the theory has no model under them.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExistenceResting {
+    /// The sentence and its witness, as the whole text's answer names a sentence decided false,
+    /// one finding per entry as there ([`existence_sentences`]): kk:t836-written-facts-no-denotation
+    /// (c), and kk:t190-eq-ens-total beside it where the no value is an `ensures` refuted.
+    pub sentences: Vec<FalseSentence>,
+    /// The readings the witness rests on, sorted, each once; never empty.
+    pub readings: Vec<ParameterReading>,
+}
+
+impl ExistenceResting {
+    /// The entries of the no model: each finding's.
+    #[must_use]
+    pub fn entries(&self) -> BTreeSet<&'static str> {
+        self.sentences
+            .iter()
+            .flat_map(FalseSentence::entries)
+            .collect()
+    }
+}
+
+impl fmt::Display for ExistenceResting {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, sentence) in self.sentences.iter().enumerate() {
+            if index > 0 {
+                write!(formatter, "; ")?;
+            }
+            write!(formatter, "{sentence}")?;
+        }
+        Ok(())
+    }
+}
+
+/// The first existence sentence of the theory of `module` in `definition`, as `loaded` reads it,
+/// that the evaluation of an instance decides false only under readings: the instance is
+/// searched as [`existence_sentences`] searches it, and evaluated reading KCore's parameters as a
+/// default-mode run under `named` reads them
+/// ([`BackendDefinition::total_refutations_by_default`]). The witness rests on the readings that
+/// evaluation took, so a run under them answers the theory's no model, and a strict run that
+/// names them not stops at their points (`crate::direct_answer::theory_no_model`).
+///
+/// `None` where no instance is refuted so, and where some instance of an existence equation is
+/// refuted resting on no reading: that no model is the whole text's under every reading
+/// ([`read_sentences`]), not one resting on a reading. An `ensures` refuted by a clash that only
+/// `constructor{}()` states, at a constructor the `ensures` equates
+/// (`definition::ensures_side_heads`), is found here, resting on kk:t396's
+/// `constructors-unless-equated`.
+#[must_use]
+pub fn existence_no_model_resting(
+    definition: &Definition,
+    module: &str,
+    loaded: &BackendDefinition,
+    named: &NamedReadings,
+) -> Option<ExistenceResting> {
+    let modules = closure(definition, module);
+    let errata_declarations = errata::Declarations::indexed(definition);
+    let theory = theory_axioms(&errata_declarations, &modules);
+    let exists = |symbol: &str| theory.iter().any(|axiom| written_existence(axiom, symbol));
+    let refute = |instance: &Term| {
+        let free = loaded.ground_total_refutations(instance);
+        if free.iter().any(|refuted| exists(refuted.symbol())) {
+            return (free, Vec::new());
+        }
+        loaded.total_refutations_by_default(instance, named.clone())
+    };
+    let mut evaluated = BTreeSet::<Term>::new();
+    let mut resting = None;
+    for (rule, symbol) in existence_equations(loaded, &exists) {
+        let variables: Option<Vec<(BackendVariable, [Term; 2])>> = rule
+            .lhs
+            .attributes()
+            .variables
+            .iter()
+            .map(|variable| Some((variable.clone(), hook_literals(loaded, &variable.sort)?)))
+            .collect();
+        let Some(variables) = variables.filter(|variables| variables.len() <= HOOK_VARIABLES)
+        else {
+            continue;
+        };
+        let Some((witness, by_condition, readings)) =
+            existence_witness(rule, &variables, &exists, &refute, &mut evaluated)
+        else {
+            continue;
+        };
+        // A refutation resting on no reading is the whole text's no model.
+        if readings.is_empty() {
+            return None;
+        }
+        if resting.is_some() {
+            continue;
+        }
+        let sentence = format!(
+            "the equation {} at {}",
+            axiom_name(&rule.attributes),
+            symbol
+        );
+        let finding = |entry| FalseSentence {
+            form: UndecidedForm::ExistenceNoValue,
+            entry,
+            ingredient: None,
+            apartness: &[],
+            sentence: sentence.clone(),
+            witness: witness.clone(),
+        };
+        resting = Some(ExistenceResting {
+            sentences: by_condition
+                .then(|| finding(EXISTENCE_ENTRY))
+                .into_iter()
+                .chain([finding(WRITTEN_FACTS_ENTRY)])
+                .collect(),
+            readings,
+        });
+    }
+    resting
 }
 
 /// Two literals of `sort`, a sort declared with a builtin domain's hook, that the backend proves
@@ -7108,6 +7263,384 @@ fn equated_argument_sentences(
                          which no check decides",
                         print(equation),
                         print(sibling)
+                    ),
+                },
+                None,
+            ));
+        }
+    }
+    found
+}
+
+/// What states a no junk ([`no_junk_coverage_sentences`]): its description, its sort, and its
+/// generators, each a name with its sort parameters.
+type Confinement<'m> = (String, &'m Sort, Vec<(&'m str, &'m [Sort])>);
+
+/// The patterns that may cover every generator of a no-junk sort at one position
+/// ([`no_junk_coverage_sentences`]), in the order a found sentence names them.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+enum Cover {
+    /// The left sides of equation axioms ([`equation_axioms`]): the head applied to its
+    /// arguments, each variable `Xi` with a membership `\in(Xi, Pi)` among the conjuncts of the
+    /// premise read as its `Pi` (the first, where several are written). Every other conjunct of
+    /// the premise (a `requires`, an `owise` negation) is set aside: the equation is counted as
+    /// covering its pattern's instances although it states a value only where its condition holds.
+    /// Conditions written beside one another are often exhaustive together (`requires P` beside
+    /// `owise`), which krust does not decide, and counting more covers only refuses more, so a
+    /// cover is never missed for its conditions; one whose conditions are not exhaustive is
+    /// refused though its run's answer may stand (e1, 2026-12-05, lane NJCOV-LAND).
+    Equations,
+    /// The left sides of rewrite axioms: each application among the conjuncts of the left side,
+    /// every other conjunct (a `requires`) set aside for the same reason.
+    RuleLeftSides,
+}
+
+/// A position within a covering pattern ([`covered_forms`]): from its head down, the argument
+/// taken at each application.
+type CoverPath<'m> = Vec<(&'m Symbol, usize)>;
+
+/// The generators whose every form one covering pattern matches, at the position each is written:
+/// noted in `covers` under `cover`, for the application of `head` to `arguments`.
+///
+/// A pattern covers every form of a generator `g` at a position only where each of its instances
+/// with any `g`-form there is an instance of the pattern: the pattern is linear (no variable
+/// written twice, so no two positions are tied), every argument off the way down to the position
+/// is a variable, and the pattern written at the position is `g` applied to variables. A pattern
+/// fixing two arguments, or `g`'s arguments, matches only some of those instances: `g(z())`
+/// beside `g(s(z()))` is headed by z and s at g's argument, yet `g(s(s(z())))` is an instance of
+/// neither, so heads alone are no cover (lane NJCOV-LAND).
+fn covered_forms<'m>(
+    covers: &mut BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    cover: Cover,
+    head: &'m Symbol,
+    arguments: Vec<&'m Pattern>,
+) {
+    let mut seen = BTreeSet::new();
+    let mut work = arguments.clone();
+    while let Some(node) = work.pop() {
+        match node {
+            Pattern::Variable(variable) => {
+                if !seen.insert(&variable.name) {
+                    return;
+                }
+            }
+            _ => work.extend(k_rust_kore::kore::walk::children(node)),
+        }
+    }
+    let mut path = CoverPath::new();
+    let (mut symbol, mut arguments) = (head, arguments);
+    loop {
+        let mut written = arguments
+            .iter()
+            .enumerate()
+            .filter(|(_, argument)| !matches!(argument, Pattern::Variable(_)));
+        let (Some((position, argument)), None) = (written.next(), written.next()) else {
+            return;
+        };
+        let Pattern::Application {
+            symbol: generator,
+            arguments: inner,
+        } = argument
+        else {
+            return;
+        };
+        path.push((symbol, position));
+        if inner
+            .iter()
+            .all(|argument| matches!(argument, Pattern::Variable(_)))
+        {
+            covers.entry((cover, path)).or_default().insert(generator);
+            return;
+        }
+        (symbol, arguments) = (generator, inner.iter().collect());
+    }
+}
+
+/// The symbols the covering patterns of `cover` write at `path` ([`covered_forms`]): a generator
+/// applied to variables there, or one a longer path passes through.
+fn written_at<'h, 'm>(
+    covers: &'h BTreeMap<(Cover, CoverPath<'m>), BTreeSet<&'m Symbol>>,
+    cover: Cover,
+    path: &'h [(&'m Symbol, usize)],
+) -> impl Iterator<Item = &'m Symbol> + 'h {
+    let ended = covers
+        .get(&(cover, path.to_vec()))
+        .into_iter()
+        .flatten()
+        .copied();
+    let passed = covers
+        .keys()
+        .filter(move |(kind, longer)| {
+            *kind == cover && longer.len() > path.len() && longer.starts_with(path)
+        })
+        .map(move |(_, longer)| longer[path.len()].0);
+    ended.chain(passed)
+}
+
+/// Whether the covering patterns of `cover` match every form of each of `generators` at `path`:
+/// each generator `g` is written there applied to variables, or `g` is written there with one
+/// argument `i` not a variable, and the patterns cover every form of every generator at `g`'s
+/// argument `i` below it (`f(z())`, `f(s(z()))`, `f(s(s(X)))` cover every form at f's argument).
+fn covers_every_form(
+    covers: &BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>>,
+    cover: Cover,
+    path: &[(&Symbol, usize)],
+    generators: &[(&str, &[Sort])],
+) -> bool {
+    let is = |symbol: &Symbol, (name, parameters): &(&str, &[Sort])| {
+        symbol.name == *name && symbol.sort_parameters.as_slice() == *parameters
+    };
+    generators.iter().all(|generator| {
+        covers
+            .get(&(cover, path.to_vec()))
+            .is_some_and(|ended| ended.iter().any(|symbol| is(symbol, generator)))
+            || covers.keys().any(|(kind, longer)| {
+                *kind == cover
+                    && longer.len() > path.len()
+                    && longer.starts_with(path)
+                    && is(longer[path.len()].0, generator)
+                    && covers_every_form(covers, cover, &longer[..=path.len()], generators)
+            })
+    })
+}
+
+impl Cover {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Equations => "the equation axioms' argument patterns",
+            Self::RuleLeftSides => "the rewrite axioms' left sides",
+        }
+    }
+}
+
+/// A no-junk sentence beside a symbol whose application no evaluation computes, where written
+/// patterns cover every generator of its sort at one argument position
+/// ([`UndecidedForm::NoJunkCoverage`]), one sentence per no-junk sentence and symbol, naming the
+/// first cover, none decided false.
+///
+/// The no-junk sentence is a written axiom of the theory (no erratum's ruling leaves it out)
+/// carrying `constructor{}()`, `\or{D}(g1, .., gn, \bottom{D}())` ([`no_junk_heads`], the
+/// generators with their sort parameters); or, written or not, the no junk
+/// kk:t396-ctor-attribute-alone's default reading constructors-unless-equated states at `D`: every
+/// element built by a symbol at `D` carrying `constructor{}()` and heading no equation axiom, those
+/// symbols its generators (c5222, KCore 2026-12-05: there the run's final is the same wrong value,
+/// and a refusal in both modes is sound), at a sort whose no-junk sentence is not written. The
+/// symbol `h` is declared at `D` with no sort parameter, is no generator, not hooked, no anywhere,
+/// alias or macro symbol (each rewritten or expanded at its application), no symbol heading a
+/// pattern of the cover (matched as written there), and is no function symbol, or
+/// one that heads no equation axiom ([`equation_axioms`]): nothing the run applies computes its
+/// application to a generator's form, so the run leaves it as written. The cover: at one position
+/// of [`Cover`]'s patterns of one kind, those patterns match every form of every generator `gi`
+/// ([`covered_forms`], [`covers_every_form`]: heads alone are no cover, a pattern's conditions are
+/// set aside, and a variable written there is no generator's form and covers none).
+///
+/// Why it bears on the answer. The sentence holds only where every element of `D` is a
+/// generator's (introduction-to-matching-logic.tex:732-741), so `h`'s application, whatever it
+/// denotes, denotes elements of the generators' forms, and an application of a symbol to it is
+/// the union of its applications to them. Where equations cover every form, that union is what
+/// the equations state at each form (an empty set where each states `\bottom`); where rule left
+/// sides cover every form, the configuration is an instance of some rule's. The run matches the
+/// patterns as written: against `h`'s application a generator's pattern is neither matched nor
+/// refuted, so it leaves the function's application unevaluated, or the configuration with no
+/// rule applied, and reads the no-junk sentence nowhere. Its answer is then given as if `h`'s
+/// application could be junk, which the sentence denies: a final the equations empty, or a final
+/// a rule steps from (KCore, 2026-12-05, lane NJCOV: no reading of the run's points yields
+/// it). krust does not decide the union, so every answer that presumes a model refuses, in both
+/// modes, whatever the run applies: an application of `h` may reach the covered position by any
+/// rule's right side or substitution, or by the start. The application of a function symbol
+/// with equations that the run leaves unevaluated at the covered position is the same hazard,
+/// which this static form does not see (it would count nearly every kompiled function at a
+/// no-junk sort).
+fn no_junk_coverage_sentences(
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&Module],
+    declarations: &BTreeMap<&str, Declared<'_>>,
+) -> Vec<Found> {
+    let equations = equation_axioms(errata_declarations, modules);
+    let mut heads: BTreeMap<(Cover, CoverPath<'_>), BTreeSet<&Symbol>> = BTreeMap::new();
+    for equation in equations.values().flatten() {
+        let mut conjuncts = vec![equation.premise];
+        let mut members: Vec<(&Pattern, &Pattern)> = Vec::new();
+        while let Some(conjunct) = conjuncts.pop() {
+            match conjunct {
+                Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                Pattern::In { left, right, .. } => {
+                    members.push((left.as_ref(), right.as_ref()));
+                }
+                // A condition, set aside ([`Cover::Equations`]).
+                _ => {}
+            }
+        }
+        // Each argument as the premise puts it: a variable's first membership pattern, if it has
+        // one. Several memberships put the argument in their meet, which the first contains, so
+        // reading the first counts more covers, never fewer.
+        let arguments = equation
+            .arguments
+            .iter()
+            .map(|argument| {
+                members
+                    .iter()
+                    .find(|(member, _)| {
+                        matches!(member, Pattern::Variable(_)) && *member == argument
+                    })
+                    .map_or(argument, |(_, pattern)| *pattern)
+            })
+            .collect();
+        covered_forms(&mut heads, Cover::Equations, equation.head, arguments);
+    }
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            if errata::matching_in(errata_declarations, sentence).is_some() {
+                continue;
+            }
+            let mut work = vec![pattern.as_ref()];
+            while let Some(node) = work.pop() {
+                if let Pattern::Rewrites { left, .. } = node {
+                    let mut conjuncts = vec![left.as_ref()];
+                    while let Some(conjunct) = conjuncts.pop() {
+                        match conjunct {
+                            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+                            Pattern::Application { symbol, arguments } => covered_forms(
+                                &mut heads,
+                                Cover::RuleLeftSides,
+                                symbol,
+                                arguments.iter().collect(),
+                            ),
+                            // A condition, set aside ([`Cover::RuleLeftSides`]).
+                            _ => {}
+                        }
+                    }
+                } else {
+                    work.extend(k_rust_kore::kore::walk::children(node));
+                }
+            }
+        }
+    }
+    // The confinements: what states the no junk, its sort, and its generators (name and sort
+    // parameters). First the written no-junk sentences.
+    let mut confinements: Vec<Confinement<'_>> = Vec::new();
+    for module in modules {
+        for sentence in &module.sentences {
+            let Sentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !has_attribute(attributes, "constructor")
+                || errata::matching_in(errata_declarations, sentence).is_some()
+            {
+                continue;
+            }
+            let Some((sort, generators)) = no_junk_heads(pattern) else {
+                continue;
+            };
+            confinements.push((
+                format!(
+                    "the no-junk axiom {} of the module {}",
+                    Printer::compact().print_pattern(pattern),
+                    module.name
+                ),
+                sort,
+                generators
+                    .iter()
+                    .map(|generator| {
+                        (
+                            generator.name.as_str(),
+                            generator.sort_parameters.as_slice(),
+                        )
+                    })
+                    .collect(),
+            ));
+        }
+    }
+    // Then the no junk kk:t396-ctor-attribute-alone's default reading constructors-unless-equated
+    // states at every sort: every element is built by a symbol of the sort that carries
+    // `constructor{}()` and heads no equation axiom (KCore's rel53; c5222). Not at a sort whose
+    // no-junk sentence is written: that sentence lists the sort's generators, injections among
+    // them, which carry no `constructor{}()` (kompile writes one at every sort it confines).
+    let written: Vec<&Sort> = confinements.iter().map(|(_, sort, _)| *sort).collect();
+    let mut attributed: Vec<(&Sort, Vec<&str>)> = Vec::new();
+    for (&name, declared) in declarations {
+        if !has_attribute(declared.attributes, "constructor")
+            || declared.parametric
+            || equations.contains_key(name)
+            || written.contains(&declared.result_sort)
+        {
+            continue;
+        }
+        match attributed
+            .iter_mut()
+            .find(|(sort, _)| *sort == declared.result_sort)
+        {
+            Some((_, names)) => names.push(name),
+            None => attributed.push((declared.result_sort, vec![name])),
+        }
+    }
+    for (sort, names) in attributed {
+        confinements.push((
+            format!(
+                "the no junk kk:t396-ctor-attribute-alone's default reading \
+                 constructors-unless-equated states at {sort} by its constructors {}",
+                names.join(", ")
+            ),
+            sort,
+            names.into_iter().map(|name| (name, &[][..])).collect(),
+        ));
+    }
+    // Every position a covering pattern passes through or ends at.
+    let paths: BTreeSet<(Cover, &[(&Symbol, usize)])> = heads
+        .keys()
+        .flat_map(|(cover, path)| (1..=path.len()).map(move |end| (*cover, &path[..end])))
+        .collect();
+    let mut found = Vec::new();
+    for (confinement, sort, generators) in &confinements {
+        let covers: Vec<_> = paths
+            .iter()
+            .filter(|(cover, path)| covers_every_form(&heads, *cover, path, generators))
+            .collect();
+        if covers.is_empty() {
+            continue;
+        }
+        for (&name, declared) in declarations {
+            if declared.result_sort != *sort
+                || declared.parametric
+                || declared.hooked
+                || generators.iter().any(|(generator, _)| *generator == name)
+                || ["anywhere", "alias", "alias'Kywd'", "macro", "macro-rec"]
+                    .iter()
+                    .any(|key| has_attribute(declared.attributes, key))
+                || (has_attribute(declared.attributes, "function") && equations.contains_key(name))
+            {
+                continue;
+            }
+            // A cover where a pattern is headed by the symbol itself is matched as written at its
+            // application: the run applies that pattern's equation or rule there, and whether
+            // another applies too is an overlap ([`UndecidedForm::EquationArgumentEquated`]'s
+            // question), not a value the run leaves open.
+            let Some((cover, path)) = covers.iter().find(|(cover, path)| {
+                !written_at(&heads, *cover, path).any(|head| head.name == name)
+            }) else {
+                continue;
+            };
+            let position = path
+                .iter()
+                .rev()
+                .map(|(context, position)| format!("the argument {position} of {}", context.name))
+                .collect::<Vec<_>>()
+                .join(" within ");
+            found.push((
+                UndecidedSentence {
+                    form: UndecidedForm::NoJunkCoverage,
+                    sentence: format!(
+                        "{confinement}, beside {name}, whose application no equation computes, \
+                         where {} cover every generator at {position}",
+                        cover.name(),
                     ),
                 },
                 None,

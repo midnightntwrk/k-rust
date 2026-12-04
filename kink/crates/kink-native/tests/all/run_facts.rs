@@ -435,7 +435,10 @@ const A1_PASSAGES: [passage::Passage; 7] = [
         anchor: "## A contradicted `total` attribute is named, not repaired",
         opening: "A record is a path fact, as an",
         lines: 9,
-        digest: "1aa9b56189cf4d2b3195bb6ccb6b17a0a2deccf858187c1e91ff3a5d14c95a62",
+        // 1aa9b561 -> 4cd11295 at k-rust 7cb1502dd1 (BUILDSPEED-1): only its link to
+        // `contradicted_claims.rs` moves to the merged test binary (`tests/all/`); no claim
+        // changes.
+        digest: "4cd11295c9e709b8816b8ea5e89a061e648f85c67f4882e630e64e2e385856b5",
     },
     passage::Passage {
         file: "docs/compatibility.md",

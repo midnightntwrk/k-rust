@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c5315-t842w-in-bound-not-forall-in-nomodel (README.md,
+# "Controls"; T842W): the module whose theory is read, the end, and the argument for it from the
+# entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. native/controls/c1341-t842-pair-bound-not-forall-nomodel's text
+# with its two sentences at D written by membership, so that no \equals is written at D but a's
+# one-value sentence (c1341 unmasked: LAWGUARD2's tie answered there).
+module = "C5315-T842W-IN-BOUND-NOT-FORALL-IN-NOMODEL"
+argument = '''
+The text. A bare line number is a line of c5315-t842w-in-bound-not-forall-in-nomodel.kore. A plain sort D
+with one constant a and a's one-value axiom (:11); the sentence
+axiom{} \forall{D}(X:D, \forall{D}(Y:D, \in{D, D}(X, Y))) (:13), with no attribute; the sentence
+axiom{} \not{D}(\forall{D}(X:D, \in{D, D}(X, a()))) (:15), with no attribute; and a run sort S with
+constructors go and d, their one-value and no-confusion axioms, S's no-junk sentence, and go => d. No
+other sentence names D or a. The start is go.
+The theory has no model, by kk:t842-carrier-bound-nomodel's class. \in{D, D}(P, Q) is \ceil of P \and Q,
+the whole carrier where P's set and Q's meet and empty elsewhere; at two element variables, each a
+singleton (introduction-to-matching-logic.tex:727), it is the whole carrier exactly where X's element
+is Y's, which is \equals{D, D}(X, Y)'s denotation (tex:880-885). So :13 denotes what t842's bound (i) at
+n = 1 denotes, and holds exactly where D's carrier has at most one element (\forall as the intersection
+over the carrier, kk:t745-propositional-connectives-quantifiers (2)). :15 is a lower side of the widened
+class: in a carrier {e}, a's set has an element by the at-least part of :11 (kk:t842 reason (3)), so it
+is {e}; \in(X, a()) at X valued e is then the whole carrier, the \forall is the whole carrier, and the
+\not is empty, while a sentence holds only where it denotes the whole carrier, never empty
+(tex:704-707, 767-768). So :15 fails wherever :13 holds. The derivation reads :11's at-least part, :13
+and :15, each entering the theory as written (no attribute, no rewrite or equation axiom), and no
+reading of any entry restricts them: under both readings of kk:t400-ctor-functional the at-least part
+of :11 stands (kk:t842 reason (5)). The end is settled: nomodel {t842}. The class writes its bound and
+its lower side (beta) with \equals; here the same denotations are written by \in, which the class's
+derivation reads by denotation (its lower-side instances are not its boundary, a8's ruling of
+2026-12-04).
+Without :15 the text has a model (D = {e}), and so does it without :13 (D = {e, x}); the run's end
+would then be d. A value end d is a wrong end.
+'''
+
+[[end]]
+nomodel = ["kk:t842-carrier-bound-nomodel"]
