@@ -1,0 +1,30 @@
+[]
+module C4992-WHOLEINJA2-RHS-APART-PARTNER-JUNKFREE-NOMODEL
+  sort SortR{} []
+  sort SortT{} []
+  sort SortV{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // c, the one symbol of SortR that carries constructor{}()
+  symbol Lblc{}() : SortR{} [constructor{}(), functional{}()]
+  // g carries no constructor{}(): no reading parts it from a member
+  symbol Lblg{}() : SortR{} [functional{}()]
+  symbol Lblv{}() : SortV{} [constructor{}(), functional{}()]
+  symbol Lblw{}() : SortV{} [constructor{}(), functional{}()]
+  // q, the general production of the overload family, at SortT; no one-value sentence of q is written
+  symbol Lblq{}(SortT{}) : SortR{} [anywhere{}()]
+  // p, its more specific overload, at SortV; p carries no constructor{}()
+  symbol Lblp{}(SortV{}) : SortR{} [functional{}()]
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortV{}, SortT{}} (From:SortV{}))) [subsort{SortV{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblg{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblv{}())) []
+  axiom{R} \exists{R} (Val:SortV{}, \equals{SortV{}, R} (Val:SortV{}, Lblw{}())) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblp{}(K0:SortV{}))) [functional{}()]
+  axiom{} \not{SortV{}} (\and{SortV{}} (Lblv{}(), Lblw{}())) []
+  // no confusion of q and g (unary in q)
+  axiom{} \not{SortR{}} (\and{SortR{}} (Lblq{}(X0:SortT{}), Lblg{}())) []
+  // the overload axiom
+  axiom{R} \equals{SortR{}, R} (Lblq{}(inj{SortV{}, SortT{}} (K0:SortV{})), Lblp{}(K0:SortV{})) [symbol-overload{}(Lblq{}(), Lblp{}())]
+  // s: v => w, applying neither q nor p
+  axiom{} \rewrites{SortV{}} (Lblv{}(), Lblw{}()) []
+endmodule []
