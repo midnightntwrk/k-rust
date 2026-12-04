@@ -65,8 +65,8 @@ root = ".."
 #   stuck         any other cell (none expected at a declared end)   0   ""
 # refused, unwritable and undetermined are kinds by a8's ruling of 2026-12-04.
 # The three [[end]] tables below state the same facts. An [[end]]'s `facts` key needs a kink-flow
-# that reads it: the KRS pin is /artifacts/krust-bin/kink-flow-0e2b4add35/kink-flow (it links k-rust at
-# 0e2b4add35; kink approved the move, 2026-12-04); the earlier pin 8b98f27edf refuses this file.
+# that reads it: the KRS pin is a kink-flow built at k-rust 0e2b4add35 (kink approved the move,
+# 2026-12-04); the earlier pin 8b98f27edf refuses this file.
 [[end]]
 class = "finished"
 function = "answerFinished"
