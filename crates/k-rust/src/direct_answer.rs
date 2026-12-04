@@ -2205,9 +2205,13 @@ fn record_under<S: AsRef<str>>(
     // A no-junk bound that bears on a symbol only where the run meets it (KCore's demand route,
     // NJONE-9 (2)) is found where a final the run reached holds an application of the symbol it
     // left unevaluated: no sentence determined it there.
+    // So is a no-junk coverage at a symbol the run may compute, where a final holds an
+    // application of it at a covered position (NJCOV-2 (1)).
     let sentences = if let DirectAnswer::Finals(finals) = &record.answer {
         let met = crate::whole_text::applied_in(finals);
-        sentences.met_by(|name| met.contains(name))
+        sentences
+            .met_by(|name| met.contains(name))
+            .coverage_met_in(&finals.iter().collect::<Vec<_>>())
     } else {
         sentences
     };
@@ -2377,12 +2381,42 @@ fn whole_text_record(
         if let Some(readings) = found.form.value_count_readings() {
             return unlisted_injection_refusal(cause, mode, named, readings, also_open);
         }
+        let mut ids = named_ids(named);
+        // A coverage whose no junk is the one t396's default reading states (NJCOV-2 (2)): a
+        // strict run naming no reading of the point stops open there; a default run refuses,
+        // recording the reading it rests on; a run naming a reading refuses as named.
+        if found.form == crate::whole_text::UndecidedForm::NoJunkCoverageByConstructors
+            && constructor_asked.is_none()
+        {
+            if mode == ReadingModeArg::Strict {
+                return Ok(DirectRecord {
+                    answer: DirectAnswer::Unsupported {
+                        ticket: tickets::STRICT_STOP,
+                        cause: format!(
+                            "a strict run stops at the open point(s) {}: {cause}; that the \
+                             sort's elements are its constructors' rests on the no junk the \
+                             reading constructors-unless-equated states, which a strict run does \
+                             not take",
+                            CONSTRUCTORS_UNLESS_EQUATED.parameter
+                        ),
+                    },
+                    readings: ids,
+                    picks: Vec::new(),
+                });
+            }
+            ids.push(reading_id(
+                CONSTRUCTORS_UNLESS_EQUATED.parameter,
+                CONSTRUCTORS_UNLESS_EQUATED.reading,
+            )?);
+            ids.sort();
+            ids.dedup();
+        }
         return Ok(DirectRecord {
             answer: DirectAnswer::Unsupported {
                 ticket: found.form.ticket(),
                 cause,
             },
-            readings: named_ids(named),
+            readings: ids,
             picks: Vec::new(),
         });
     }
@@ -2595,9 +2629,37 @@ fn own_refusal(answer: &DirectAnswer) -> Option<String> {
 /// found or the request's readings are ones under which the theory may have a model. `named` is
 /// the request's named readings, whose ids every record names.
 ///
-/// Every route that answers a run reads this one function, so the routes answer one value
-/// (KCore's K1 ruling of 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text
-/// whose default answer is `nomodel`, a wrong value).
+/// Every route listed below, whose answer presumes a model or holds only vacuously where there is
+/// none, reads this one function before its own work, so the routes answer one value (KCore's K1 ruling of
+/// 2026-12-04: `krust kore-exec` and `krun` answered the finals of a text whose default answer is
+/// `nomodel`, a wrong value; k-rust-a8's THEORYROUTES ruling of 2026-12-05: an implication
+/// `invalid`, a model or a disproof there is a wrong value, and one `valid`, `Unsat` or proved
+/// loses the record of the readings). The routes, each in its reading mode under its granted
+/// readings:
+/// - the direct record (`run_record`, before the search), which answers the record itself;
+///
+/// and, through `backend::execution::TextAnswer::over_theory` (a sentence of the text decided
+/// false standing first):
+/// - `krun` and `kore-exec`, run or search, before the run;
+/// - `kore-implies` (its `--strict-readings` mode, no readings) and `kore-get-model` (default
+///   mode, no readings), before the check;
+/// - `kprove`, in the proofs' mode under their `--reading` grants, before any proof (a
+///   `--load-only` run answers no claim and does not read it);
+/// - `kore-rpc`'s `execute`, `implies` and `get-model`, in the request's mode under the server's
+///   floor, no readings, before the request's work, answering with the runtime error;
+/// - the napi binding's `textAnswer`, in the mode its host names (default where none), no
+///   readings, its document recording the readings the no model rests on.
+///
+/// A sentence of the text's own decided false is not this function's: it rests on no reading,
+/// and the text's sentences answer it (`TextAnswer::decided_no_model`). `kore-implies`,
+/// `kore-get-model`, `kprove` and `kore-rpc`'s `implies` answer it before their own work too,
+/// whatever their verdict (k-rust-a8's THEORYROUTES-2 ruling 1); `kore-rpc`'s `get-model`
+/// keeps `Unsat` there (ruling 2), and the runs answer it after the run, joining their own
+/// records.
+///
+/// Not read: `kore-simplify`, `kore-match-disjunction` and `kore-rpc`'s `simplify`, which
+/// consult no answer of the text (whether a no model should stand over a simplification is
+/// open, queued by k-rust-a8 as low-priority precision).
 ///
 /// # Errors
 ///
