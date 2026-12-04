@@ -34205,7 +34205,9 @@ fn undecided_hook_files() -> (PathBuf, PathBuf, PathBuf) {
 /// search, answers no model, naming the sentence and its entry, whatever the run applies. One
 /// control of each form decided false: c4053's BOOL hook sentence false of the hook (or(b, true)
 /// = b), which no rule applies; c1619's LIST sentence of no law's form; c3573's no-junk sentence
-/// beside symbols written apart from every generator. The contrast c1841 differs from c4053's
+/// beside symbols written apart from every generator; c4180's tie of two equations of one number
+/// at apart values, one of them `non-executable{}()`, which the run never applies (its run alone
+/// gives the other's value). The contrast c1841 differs from c4053's
 /// sibling c1840 only in the sentence being true of the hook (or(b, true) = true), which the pair
 /// check joins: its finals are printed.
 #[test]
@@ -34226,6 +34228,11 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
                 "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
                 "kk:t192-sort-no-constructor",
                 "(nojunk-apart), false ",
+            ),
+            (
+                "c4180-nomodelset2-t836-tie-nonexec-axiom",
+                "kk:t836-written-facts-no-denotation",
+                "(equation-tie-apart), false ",
             ),
         ] {
             let output = whole_text_kore_exec(name, search);
@@ -34256,8 +34263,10 @@ fn kore_exec_answers_no_model_at_a_whole_text_sentence_decided_false() {
 /// reading, so it consumes none (a8's Ruling 1): `kore-exec` in the default mode reports no
 /// reading there (`--report-readings`), though its run took some on the way, as the direct
 /// record of the same text lists none. c641's written overload equality beside the written
-/// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), and c3573's
-/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor). The cause:
+/// no-confusion and one-value sentence (kk:t836-written-facts-no-denotation (f)), c3573's
+/// no-junk sentence beside symbols written apart (kk:t192-sort-no-constructor), and c4831's
+/// owise tie at apart values no run applies (kk:t836's clause (a), kk:t210-eq-several-owise),
+/// whose run alone took the default of constructor-term-value-count. The cause:
 /// c4930's run, whose answer is its finals, reports the readings it took.
 #[test]
 fn kore_exec_reports_no_reading_at_the_text_s_own_no_model() {
@@ -34277,6 +34286,7 @@ fn kore_exec_reports_no_reading_at_the_text_s_own_no_model() {
     for name in [
         "c641-ovl-covered-down",
         "c3573-condnfnarrow2-nojunk-three-apart-nomodel",
+        "c4831-whole836-owise-unapplied-nomodel",
     ] {
         let (output, readings) = report(name);
         assert_eq!(output.status.code(), Some(3), "{name}: {output:?}");
