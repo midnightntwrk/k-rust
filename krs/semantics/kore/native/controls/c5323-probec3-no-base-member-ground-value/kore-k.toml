@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c5323-probec3-no-base-member-ground-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (a bare :N is a line of c5323-probec3-no-base-member-ground-value.kore):
+#   native/controls/c2198-finfollow-no-base-plain-sort's sort S, no hook, no hasDomainValues, nothing below
+#   it, whose one symbol carrying constructor{}() is s(S) : S (:7), with two ground symbols g and m of
+#   result S carrying no constructor{}() (:9, :10), each with a written one-value sentence (:13, :14), and
+#   named members of an overload family by the arguments of a symbol-overload{}() attribute (:16;
+#   kk:t396-ctor-attribute-alone [ruling.kore] (4), the member test, which reads the attribute's arguments
+#   alone). No overload equation and no other sentence is written; a sort P with go of no argument,
+#   carrying constructor{}(). The start is go.
+#   The theory has a model under every reading. Take S the finite terms over s, g and m, all distinct
+#   (g, m, s(g), s(m), s(s(g)), ..), each symbol its term; P = {go}.
+#     - kk:t396-ctor-attribute-alone. s carries the attribute, is no member and heads no equation: one
+#       way and at least one value under every reading; it is apart from no other symbol (g and m are
+#       members, whose no confusion no reading states, [ruling.kore] (4)). Where a reading states no junk
+#       (constructors-for-sort, constructors-unless-equated, the default) its generators at S are s and
+#       the members g and m ((14); [ruling.kore] (4): "The no junk, where a reading states it, still
+#       counts members among the sort's generators"): every element above is one of their terms.
+#     - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of those
+#       generators, and each element above is one; one-step holds too.
+#     - kk:t407-overload-uncovered. No overload equation covers an argument; whatever a reading states of
+#       the members' terms (apart from each other and from s's, or nothing), the distinct terms keep it.
+#     - g's and m's one-value sentences hold; every other count (kk:t400-ctor-functional) is met by
+#       one element per term.
+#   go is final there (no rewrite axiom; kk:t06-final-configuration), so the end is {go} under every
+#   reading.
+#   What this probes (PROBEC3, note (b); NOBASE). kore.k's no-base readers (finNoBase, rule
+#   [t710-generated-no-base], and finFamNoBase, rule [t710-generated-no-base-family]) read S's
+#   generators through finGen (rule [t396-nojunk-member-generator]): the symbols that carry
+#   constructor{}() and the members, so g and m are generators that take no S and g is a base. A reader
+#   that takes s for S's only generator finds no finite term at S and answers
+#   nomodel(kk:t710-ctor-terms-finite), an end of a theory that has models, as kore.k did before NOBASE.
+
+[inputs]
+DEF = { "$file" = "c5323-probec3-no-base-member-ground-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C5323-PROBEC3-NO-BASE-MEMBER-GROUND-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblgo\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

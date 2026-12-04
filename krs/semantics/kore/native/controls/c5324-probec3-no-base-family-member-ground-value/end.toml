@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c5324-probec3-no-base-family-member-ground-value
+# (README.md, "Controls"; PROBEC3): the module whose theory is read, the end, and the argument for it
+# from the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C5324-PROBEC3-NO-BASE-FAMILY-MEMBER-GROUND-VALUE"
+argument = '''
+The text (a bare :N is a line of c5324-probec3-no-base-family-member-ground-value.kore):
+native/controls/c5105-probe2-no-base-mutual's sorts T and U, no hook, no hasDomainValues, nothing below
+either, T's one symbol carrying constructor{}() s(U) : T and U's one r(T) : U (:8, :9), with two ground
+symbols g and m of result T carrying no constructor{}() (:11, :12), each with a written one-value
+sentence (:15, :16), and named members of an overload family by the arguments of a symbol-overload{}()
+attribute (:18; kk:t396-ctor-attribute-alone [ruling.kore] (4), the member test). No other sentence is
+written; a sort P with go of no argument, carrying constructor{}(). The start is go.
+The theory has a model under every reading: T the finite terms at T over s, r, g and m, all distinct
+(g, m, s(r(g)), s(r(m)), ..), U the terms r(t) for t in T, each symbol its term; P = {go}.
+  - kk:t396-ctor-attribute-alone. s and r are no members and head no equation: one way, at least one
+    value, apart from no other symbol carrying the attribute at their sorts. Where no junk is stated
+    (constructors-for-sort, constructors-unless-equated, the default) T's generators are s and the
+    members g and m ((14); [ruling.kore] (4), members counted among the generators) and U's are r:
+    every element above is one of their terms.
+  - kk:t710-ctor-terms-finite. Under generated every element is the value of a finite term of the
+    family's generators, g and m its leaves; one-step holds too.
+  - kk:t407-overload-uncovered. No overload equation covers an argument; distinct terms keep whatever
+    a reading states of the members' terms.
+  - The one-value sentences hold, and one element per term meets kk:t400-ctor-functional's counts.
+go is final (no rewrite axiom; kk:t06-final-configuration): the end is {go} under every reading.
+What this probes (PROBEC3, note (b), the family form; NOBASE). kore.k's family no-base reader
+(finFamNoBase, rule [t710-generated-no-base-family]) builds the least fixpoint of the sorts with a
+finite term from the generators finGen reads (rule [t396-nojunk-member-generator]): the symbols that
+carry constructor{}() and the members, so g puts T in it, and r(T) then U. A fixpoint over the
+constructor{}() symbols alone, as before NOBASE, leaves T and U without one and answers
+nomodel(kk:t710-ctor-terms-finite) at a theory with models.
+'''
+
+[[end]]
+finals = ['Lblgo{}()']
