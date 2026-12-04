@@ -4156,8 +4156,11 @@ fn no_junk_bound_sentences(
             let symbol = loaded.symbols().get(head.name.as_str())?;
             let functional = has_attribute(declared.attributes, "functional");
             if symbol.attributes.value_count_reader_selects() {
+                // t400's one-value states the at-most part, and so does t397's functional-axiom
+                // where the generator declares functional{}() (KCore Q-N2; a8: dropping t397
+                // there would be a missing point).
                 readings.one_value = true;
-                readings.functional_axiom = true;
+                readings.functional_axiom |= functional;
             } else if symbol.attributes.at_most_one_value() {
                 // Stated whole: by the symbol's class or a written one-value sentence.
             } else if functional {

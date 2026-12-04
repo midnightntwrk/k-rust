@@ -1240,13 +1240,12 @@ fn a_no_junk_sentence_beside_an_unlisted_injection_withholds_in_both_modes() {
 /// stands; c4580's world hook at List is applied by no sentence, so nothing is found either.
 #[test]
 fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes() {
-    let recorded: BTreeSet<String> = [
-        ("constructor-term-value-count", "one-value"),
-        ("functional-attribute-meaning", "functional-axiom"),
-    ]
-    .into_iter()
-    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
-    .collect();
+    // a declares no functional{}(), so t400's one-value alone states its at-most part (KCore
+    // Q-N2): t397's functional-axiom is neither recorded nor opened.
+    let recorded: BTreeSet<String> = [("constructor-term-value-count", "one-value")]
+        .into_iter()
+        .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+        .collect();
     for name in [
         "c4503-listhole-nojunk-list-commute-nomodel",
         "c4581-njcount-world-list-commute-nomodel",
@@ -1281,9 +1280,12 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
         match record(&inputs, ReadingModeArg::Strict).answer {
             DirectAnswer::Unsupported { ticket, cause } => {
                 assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+                // The text's open set leads the cause; the run's own stop, kept after it as
+                // secondary information, is the run's.
                 assert!(
-                    cause.contains("functional-attribute-meaning")
-                        && cause.contains("constructor-term-value-count"),
+                    cause.starts_with(
+                        "a strict run stops at the open point(s) constructor-term-value-count: "
+                    ),
                     "{name} in Strict: {cause}"
                 );
             }
@@ -1328,6 +1330,9 @@ fn a_no_junk_sentence_bounding_a_collection_element_sort_withholds_in_both_modes
 /// - c4570 (MULTISORT2): JSON's no-junk sentence lists null alone, beside s2j hooked
 ///   JSON.string2json at JSON, whose values at "1" and "2" j2s's equations tell apart: the
 ///   default refuses (KRS: nomodel under one-value), the strict run opens on t400.
+/// - KItem's one generator declared `functional{}()`: its at-most part holds under t397's
+///   `functional-axiom` too, so t397 is recorded and opened beside t400 (KCore Q-N2, a8).
+///   Elsewhere t400 alone.
 ///
 /// Without the KItem (or JSON) no-junk sentence each text has a model, nothing is found, and the
 /// run's final stands.
@@ -1336,10 +1341,26 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
     let id = |parameter: &str, reading: &str| {
         k_rust::direct_answer::reading_id(parameter, reading).unwrap()
     };
+    // No generator below declares functional{}() but the functional one's, so t400's one-value
+    // alone is rested on, and t397's functional-axiom joins only there (KCore Q-N2; a8).
+    let one_value = ValueCountReadings {
+        one_value: true,
+        functional_axiom: false,
+    };
     let both = ValueCountReadings {
         one_value: true,
         functional_axiom: true,
     };
+    let functional = (
+        "a functional{}() generator",
+        list_commute_text(
+            "NJONE-TWO-FUNCTIONAL",
+            r"  symbol Lbla{}() : SortKItem{} [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) []
+  axiom{} \or{SortKItem{}} (Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]",
+        ),
+        both,
+    );
     let through_arguments = (
         "(a) through an argument sort",
         list_commute_text(
@@ -1352,7 +1373,7 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
   axiom{} \or{SortU{}} (Lblu{}(), \bottom{SortU{}}()) [constructor{}()]
   axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (X:SortU{}, Lblf{}(X:SortU{})), \bottom{SortKItem{}}()) [constructor{}()]",
         ),
-        both,
+        one_value,
     );
     let unselected = (
         "(b) no reader selecting the generator",
@@ -1364,8 +1385,12 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
         ),
         ValueCountReadings::default(),
     );
-    let json = ("c4570", control("c4570-multisort-h2-related-nomodel"), both);
-    for (name, inputs, readings) in [through_arguments, unselected, json] {
+    let json = (
+        "c4570",
+        control("c4570-multisort-h2-related-nomodel"),
+        one_value,
+    );
+    for (name, inputs, readings) in [functional, through_arguments, unselected, json] {
         let bounds = no_junk_bounds(&inputs);
         assert!(
             !bounds.is_empty() && bounds.iter().all(|(found, _)| *found == readings),
@@ -1408,10 +1433,16 @@ fn a_no_junk_sentence_confining_its_sort_finitely_withholds_by_what_its_bound_re
             }
             DirectAnswer::Unsupported { ticket, cause } => {
                 assert_eq!(*ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+                // The text's open set leads the cause, before any stop of the run's own.
+                let points = if readings.functional_axiom {
+                    "constructor-term-value-count and functional-attribute-meaning"
+                } else {
+                    "constructor-term-value-count"
+                };
                 assert!(
-                    cause.contains("constructor-term-value-count")
-                        && cause.contains("functional-attribute-meaning")
-                            == readings.functional_axiom,
+                    cause.starts_with(&format!(
+                        "a strict run stops at the open point(s) {points}: "
+                    )),
                     "{name} in Strict: {cause}"
                 );
             }
