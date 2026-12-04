@@ -3505,3 +3505,14 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-
 cites = "kk:t842-carrier-bound-nomodel"
 ticket = "KK-WHOLETEXT-CARRIER-BOUND"
 reason = "precision; T842W2: the bound (iii) by membership at k = 1, \\forall X. X \\in a, beside (gamma) \\exists X Y. \\not(X = Y); the end is open on kk:t400-ctor-functional (under its default one-value, nomodel{kk:t842-carrier-bound-nomodel}; under at-least-one, d). Section 5's no-model rules read bounds (i) and (ii) only, a membership bound's no model resting on a's at-most part, which t400 parts; the guard answers KK-WHOLETEXT-CARRIER-BOUND, no value, sound on either side of the point. Closed forward by t400's decision and a rule that reads bound (iii) under it"
+
+# T842W2: t842-lower-exists-apart-dropped differs from kore.k only at tickets, measured (kink-flow
+# 0e2b4add35 run --only t842-lower-exists-apart-dropped --full --program c1342: undecided-on-selection,
+# reason differs-only-at-tickets): taken, (gamma) bounds nothing, the \exists sentence is unread at D, so
+# the guard KK-WHOLETEXT-CARRIER-BOUND stands and the run ends in it, where kore.k answers nomodel{t842}.
+[[waiver]]
+check = "mutation"
+mutation = "t842-lower-exists-apart-dropped"
+cites = "kk:t842-carrier-bound-nomodel"
+ticket = "KK-WHOLETEXT-CARRIER-BOUND"
+reason = "no killer by construction (T842W2, measured at c1342): the mutant drops the lower side (gamma) only, and wherever a (gamma) sentence stands beside a bound (i) or (ii) at its sort, the sentence is of no form the guard allows (cbAllowed: a bound, a one-value sentence, an apart sentence), so the guard KK-WHOLETEXT-CARRIER-BOUND (rule t842-bound-unread-ticket) holds and the mutant's run ends in that ticket, never a value: a ticket answer is never a kill. At c1342 kore.k answers nomodel(kk:t842-carrier-bound-nomodel) and the mutant the guard's ticket, a precision loss and no wrong value. A killer needs a (gamma) text the guard does not hold, which no text of the rule's scope is"
