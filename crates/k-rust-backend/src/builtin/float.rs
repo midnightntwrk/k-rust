@@ -2756,8 +2756,8 @@ pub const MIXED_FORMAT_HOOKS: &[&str] = &[
 /// `NaN ^Float -0.0` and `1.0 ^Float NaN` too (the row's reason). A zero or negative exponent, a
 /// zero base, a negative base at an exponent that is no integer (`-4.0 ^Float 0.5`) and an
 /// infinite operand are silences no entry reads ([`power_silence`]): withheld, nothing read or
-/// recorded, at one format, and after float-arith-mixed-formats alone at two
-/// ([`silence_at_two_formats`]; KCore's ruling 2026-12-04). Every other application t535 and
+/// recorded, at one format and at two alike, float-arith-mixed-formats not read where its
+/// readings all agree (KCore's ruling 2026-12-04 and its answer 1c). Every other application t535 and
 /// t826 rule nothing of (their reasons (5)) is a power that is the value of no datum of the
 /// format (irrational, as `2.0 ^Float 0.5`; with more significant bits than the format holds, as
 /// `3.0 ^Float 40.0`; beyond the format's range, as `2.0 ^Float 2000.0`). There only the
@@ -2785,8 +2785,9 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         };
         let nan = at_a_nan_operand(hook, &base_value, &exponent_value);
         if !nan && power_silence(&base_value, &exponent_value) {
-            // A silence at one format, whatever the format: after the format's row alone.
-            return silence_at_two_formats(hook, &base.format(), &exponent.format(), &arguments[1]);
+            // A silence at one format, whatever the format: the same silence at two, the format's
+            // row not read (its readings all agree there; KCore's answer 1c, 2026-12-04).
+            return Ok(super::withheld_at_a_silence(POWER_SILENCE.to_owned()));
         }
         if !nan {
             match exact_power_at_two_formats(&base_value, &exponent_value) {
@@ -2837,13 +2838,7 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         );
     }
     if power_silence(&base_value, &exponent_value) {
-        return Ok(super::withheld_at_a_silence(
-            "^Float at a zero or negative exponent, a zero base, a negative base at an exponent \
-             that is no integer, or an infinite operand, where no sentence states a value \
-             (kk:t535-float-pow-exact (5), kk:t826-float-pow-negative-base (5), \
-             kk:t845-float-pow-inexact (7))"
-                .to_owned(),
-        ));
+        return Ok(super::withheld_at_a_silence(POWER_SILENCE.to_owned()));
     }
     match exact_power(&base_value, &exponent_value) {
         PowerRuling::Datum(power) => Ok(BuiltinResult::Value(datum_term(&power))),
@@ -2857,6 +2852,12 @@ fn power(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         )),
     }
 }
+
+/// Why `^Float` at a silence of its sentences ([`power_silence`]) is withheld.
+const POWER_SILENCE: &str = "^Float at a zero or negative exponent, a zero base, a negative base \
+     at an exponent that is no integer, or an infinite operand, where no sentence states a value \
+     (kk:t535-float-pow-exact (5), kk:t826-float-pow-negative-base (5), \
+     kk:t845-float-pow-inexact (7))";
 
 /// The datum of the operands' format whose value is the real power f^g of `base`'s value f to
 /// `exponent`'s value g, where both are of one format, g > 0, such a datum exists, and either
@@ -3171,41 +3172,6 @@ fn declaration_reading_at_two_formats(
             sign: None,
             order: None,
             thin,
-            gives_a_value: None,
-            nan: false,
-        }),
-    )
-}
-
-/// `hook`, `^Float` or `atan2Float`, over operands of the two formats `left` and `right`, at the
-/// second operand `at`, where the same operation at one format is a silence of its sentence that
-/// no entry gives a reading at (kk:t532-float-atan2 (3), (6); kk:t535-float-pow-exact (5),
-/// kk:t826-float-pow-negative-base (5), kk:t845-float-pow-inexact (7)). Row
-/// float-arith-mixed-formats is read first (kk:t145-float-arith-two-formats), as
-/// [`at_two_formats`] reads it; the one-format answer then reads no row and states nothing, so
-/// under `some-value` the application is left as written, its definedness unknown: two formats
-/// create no value where one format states none (a8's ruling, 2026-12-02). Where the symbol is
-/// declared `total`, as stated or already asked, its one value at one format is kept with its
-/// format unnamed ([`mixed_formats`]), as [`super::withheld_at_a_silence`] keeps it at one.
-fn silence_at_two_formats(
-    hook: &str,
-    left: &FloatFormat,
-    right: &FloatFormat,
-    at: &Term,
-) -> HookResult<BuiltinResult> {
-    if super::declared_total_as_asked() == Some(true) {
-        return mixed_formats(hook, left, right, at);
-    }
-    at_two_formats(
-        hook,
-        left,
-        right,
-        at,
-        Some(OneFormatAnswer {
-            point: None,
-            sign: None,
-            order: None,
-            thin: false,
             gives_a_value: None,
             nan: false,
         }),
@@ -3959,8 +3925,8 @@ fn holds(order: Option<Ordering>, comparison: Comparison) -> bool {
 ///
 /// At two operands of different formats (kk:t145-float-arith-two-formats names the hook) the
 /// application reads float-arith-mixed-formats first and then the same rows at their values
-/// ([`at_two_formats`]): unruled at one format, a silence, read after that row alone
-/// ([`silence_at_two_formats`]); at two positive operands the rounding rows, under
+/// ([`at_two_formats`]): unruled at one format, the same silence, withheld, that row not read
+/// (its readings all agree there; KCore's answer 1c, 2026-12-04); at two positive operands the rounding rows, under
 /// `nearest-even` a value of a format the text does not name, which needs no arctangent
 /// computed; beside a zero operand, nothing is claimed (the unsupported hook).
 fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -3985,9 +3951,9 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     // A NaN operand, beside another the evaluator reads, of its format or another: "the
     // arctangent of two floats" (domains.md:1597) names no angle at what is no number (1541), and
     // kk:t532-float-atan2 (6) leaves a NaN operand unruled: a silence of a described hook,
-    // withheld (KCore's ruling 2026-12-04). At two formats that is the one-format answer read
-    // after row float-arith-mixed-formats ([`silence_at_two_formats`]): two formats create no
-    // value where none is stated.
+    // withheld (KCore's ruling 2026-12-04). At two formats it is the same silence: every reading
+    // of row float-arith-mixed-formats agrees with the one-format answer there, so that row is
+    // not read (KCore's answer 1c, 2026-12-04).
     let (Some(left_value), Some(right_value)) = (left.exact(), right.exact()) else {
         // Values the backend does not read: whether the one-format application is ruled there is
         // not known, so no reading is asked and no value claimed.
@@ -4001,9 +3967,6 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         None
     };
     if nan.is_some() {
-        if two_formats {
-            return silence_at_two_formats(hook, &left.format(), &right.format(), &arguments[1]);
-        }
         return Ok(super::withheld_at_a_silence(
             "atan2Float with a NaN operand, which kk:t532-float-atan2 (6) leaves unruled"
                 .to_owned(),
@@ -4012,8 +3975,8 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     // kk:t532-float-atan2 (6) leaves unruled an infinite operand (the tokens `Infinity` and
     // `-Infinity` among them), a negative one and a zero of negative sign, and (3) the origin,
     // two zeros: at those values, whichever zero a zero token names, a silence of the described
-    // hook, withheld at one format (KCore's ruling 2026-12-04; before, t468's `rest`), and after
-    // row float-arith-mixed-formats at two. Elsewhere, at finite operands not negative and
+    // hook, withheld at one format and at two alike (KCore's ruling 2026-12-04 and its answer
+    // 1c; before, t468's `rest`). Elsewhere, at finite operands not negative and
     // not both zero, the one-format value rests on t532's points irrational-angle and
     // argument-order, or on which zero a zero token names.
     let unruled = left_value.infinite()
@@ -4023,9 +3986,6 @@ fn arctangent(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
             .iter()
             .any(|value| !value.zero() && value.sign_negative());
     if unruled {
-        if two_formats {
-            return silence_at_two_formats(hook, &left.format(), &right.format(), &arguments[1]);
-        }
         return Ok(super::withheld_at_a_silence(
             "atan2Float at an infinite or negative operand, or at the origin, which \
              kk:t532-float-atan2 (3) and (6) leave unruled"
@@ -6972,10 +6932,11 @@ mod tests {
     /// default-mode run reads float-arith-mixed-formats first and then that row, recording
     /// `some-value` and `rest`, and leaves the application unevaluated with its definedness
     /// unknown (no longer "defined at defined arguments"); a strict run stops at
-    /// float-arith-mixed-formats. The unruled pairs: `2.0f ^Float 0.5` (an irrational power),
-    /// `0.1f ^Float 0.0` (a zero exponent), `Infinityf ^Float Infinity`; `atan2Float` at
-    /// infinities, a negative operand, the origin and a NaN operand (kk:t532-float-atan2 (3),
-    /// (6)). Contrasts differing in the ruling alone: `9.0f ^Float 0.5`, 3, whose power t535
+    /// float-arith-mixed-formats. The unruled pair: `2.0f ^Float 0.5` (an irrational power). A
+    /// silence of the sentences at one format, `0.1f ^Float 0.0` (a zero exponent),
+    /// `Infinityf ^Float Infinity`, and `atan2Float` at infinities, a negative operand, the
+    /// origin and a NaN operand (kk:t532-float-atan2 (3), (6)), is the same silence at two
+    /// formats: withheld, nothing read, no stop (KCore's answer 1c, 2026-12-04). Contrasts differing in the ruling alone: `9.0f ^Float 0.5`, 3, whose power t535
     /// states at every format holding 9 and 0.5, is a value of an unnamed format, defined,
     /// reading the format's row alone; `4.0f ^Float 0.5`, 2, stated at every format holding 4
     /// and 0.5 too, p1x3 among the least of them, reads kk:t525-float-bounds-no-positive-datum
@@ -7017,10 +6978,11 @@ mod tests {
         ];
         expected.sort();
         // A silence at one format (a zero exponent, infinities, a negative operand, the origin,
-        // a NaN atan2 operand) reads the format's row alone, the one-format answer reading none
-        // and stating nothing (`silence_at_two_formats`). Re-pinned (cause: KCore's ruling
-        // 2026-12-04): t468's `rest` was read after it.
-        let silence = [ParameterReading::of(mixed, SOME_VALUE)];
+        // a NaN atan2 operand) is the same silence at two: withheld, nothing read, no strict
+        // stop. Every reading of the format's row agrees with the one-format answer there, so
+        // that row is not consumed (KCore's answer 1c, 2026-12-04). Re-pinned twice: t468's
+        // `rest` was read after the format's row (KCore's ruling 2026-12-04), then the format's
+        // row alone (answer 1c).
         for (hook, left, right) in [
             ("FLOAT.pow", "0.1f", "0.0"),
             ("FLOAT.pow", "Infinityf", "Infinity"),
@@ -7034,12 +6996,11 @@ mod tests {
             let (result, readings) = in_mode(ReadingMode::Default, evaluation)
                 .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) stopped at {stop}"));
             assert!(!defined(&result), "{hook}({left}, {right}): {result:?}");
-            assert_eq!(readings, silence, "{hook}({left}, {right})");
-            assert_eq!(
-                in_mode(ReadingMode::Strict, evaluation).err(),
-                Some(mixed),
-                "{hook}({left}, {right}) strict"
-            );
+            assert_eq!(readings, [], "{hook}({left}, {right})");
+            let (strict, readings) = in_mode(ReadingMode::Strict, evaluation)
+                .unwrap_or_else(|stop| panic!("{hook}({left}, {right}) strict stopped at {stop}"));
+            assert_eq!(strict, result, "{hook}({left}, {right}) strict");
+            assert_eq!(readings, [], "{hook}({left}, {right}) strict");
         }
         for (hook, left, right) in [
             ("FLOAT.pow", "2.0f", "0.5"),
@@ -8235,9 +8196,9 @@ mod tests {
         ));
     }
 
-    /// kk:t145-float-arith-two-formats names `atan2Float`: `atan2Float(-1.0f, 1.0)`, unruled at
-    /// one format (kk:t532-float-atan2 (6)), is the point, read before the declaration's reading.
-    /// Moved (cause: a8's ruling 2026-12-02, two formats give a value only where one format has
+    /// kk:t145-float-arith-two-formats names `atan2Float`: `atan2Float(1.0f, 1.0)` is the point;
+    /// `atan2Float(-1.0f, 1.0)`, a silence at one format (kk:t532-float-atan2 (6)), is not
+    /// (below). Moved (cause: a8's ruling 2026-12-02, two formats give a value only where one format has
     /// one): `atan2Float(1.0f, 1.0)` was the point under some-value, defined at defined
     /// arguments; its one-format value rests on t532's irrational-angle and argument-order, which
     /// krust reads at no row, so nothing is claimed there now
@@ -8247,10 +8208,22 @@ mod tests {
     fn arctangent_at_two_formats_reads_float_arith_mixed_formats() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::ReadingMode;
-        assert_eq!(
+        // Re-pinned (cause: KCore's answer 1c, 2026-12-04): `atan2Float(-1.0f, 1.0)`, a silence
+        // at one format, is the same silence at two, the format's row not consumed, so a strict
+        // evaluation does not stop; it stopped at float-arith-mixed-formats. The contrast,
+        // differing in the one-format ruling alone: `atan2Float(1.0f, 1.0)`, two positive
+        // operands, reads the format's row first, and a strict evaluation stops there.
+        assert!(
             in_mode(ReadingMode::Strict, || evaluate(
                 "FLOAT.atan2",
                 &[float("-1.0f"), float("1.0")]
+            ))
+            .is_ok_and(|(_, readings)| readings.is_empty())
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(
+                "FLOAT.atan2",
+                &[float("1.0f"), float("1.0")]
             ))
             .err(),
             Some(OpenPoint::FLOAT_ARITH_MIXED_FORMATS)

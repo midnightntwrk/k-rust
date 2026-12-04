@@ -3247,6 +3247,49 @@ fn execution(
 
 /// The leaves of a strict run: each one's term, its readings, and the open point it stopped at,
 /// before a step (a partial hook) or when it simplified the step's result (a `total` one).
+/// `application`, the right side `doneF(application)` of `definition`'s rule `go`, a FLOAT hook
+/// not declared `total` at an argument its described sentence is silent on and no entry gives a
+/// reading at (KCore's ruling 2026-12-04, (b2); `builtin::withheld_at_a_silence`): withheld, no
+/// value, nothing of the hook read or recorded, its definedness unknown. A default-mode run
+/// splits on that definedness as at every partial application ([`assert_splits_in`]), recording
+/// only kk:t03-applied-rule-blocks's default for the instances without a value, and warns the
+/// application unevaluated at no open point. A strict run takes no reading and stops at no point
+/// of the hook's: only where the step's answer needs the definedness, at t03's.
+fn assert_withheld_at_a_silence(definition: &BackendDefinition, application: &str) {
+    let default = run(definition, "go{}()", ReadingMode::Default);
+    assert!(
+        default
+            .leaves
+            .iter()
+            .any(|leaf| leaf.diagnostics.iter().any(|diagnostic| matches!(
+                diagnostic,
+                k_rust_backend::diagnostic::BackendDiagnostic::UnsupportedHookUnevaluated {
+                    reason: UnsupportedHookReason::Unspecified { point: None, .. },
+                    ..
+                }
+            ))),
+        "{application} default: {:#?}",
+        default.leaves
+    );
+    assert_splits_in(
+        definition,
+        "go{}()",
+        "doneF",
+        application,
+        ReadingMode::Default,
+        &[APPLIED_BLOCKS],
+    );
+    let strict = strict_leaves(&run(definition, "go{}()", ReadingMode::Strict));
+    assert!(!strict.is_empty(), "{application}");
+    for (_, readings, stop) in strict {
+        assert_eq!(readings, [], "{application} strict");
+        assert!(
+            stop.is_none() || stop == Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT.into()),
+            "{application} strict: {stop:?}"
+        );
+    }
+}
+
 fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
     leaves(result)
         .into_iter()
@@ -4961,9 +5004,15 @@ const DECLARATION_READINGS: &str = r#"
 /// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading of
 /// the hook recorded and no stop at it, in both modes; the end `doneF(..)` the rule wrote owes
 /// its count there ([`ended_at`], T400-END), as every end below that the step reaches does.
-/// Declared a function alone, it is
-/// kk:t468-rand-uuid-results's point, decided `rest` (row random-and-uuid-results): a
-/// default-mode run records `rest` and keeps the application; a strict run stops there. Moved:
+/// Declared a function alone, the hook is described there (its sentence names an operation of
+/// numbers) and silent at the argument, with no entry giving a reading: withheld, nothing of the
+/// hook read or recorded, no stop of its own, its definedness unknown, so a default-mode run
+/// splits on it recording t03's default only, and a strict run stops at most at t03's point
+/// ([`assert_withheld_at_a_silence`]). Re-pinned (cause: KCore's ruling 2026-12-04, (b2): t468's
+/// point is a hook's described nowhere; and its answer 1c at two formats): each read
+/// kk:t468-rand-uuid-results's `rest` (after float-arith-mixed-formats at two formats), and a
+/// strict run stopped there. `partialRoot(NaN, 2)` still reads `rest` until t844's row
+/// float-root-nan-operand is read. Moved before that:
 /// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
 /// refused the hooks it has no evaluator for (exp, log, atan2), at any declaration.
 ///
@@ -5040,13 +5089,17 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("partialExp{{}}({})", float("-Infinity")),
         format!("partialLog{{}}({})", float("-3.0")),
         format!("partialLog{{}}({})", float("-0.0")),
-        // Two formats: the one-format answer, read after float-arith-mixed-formats (a8's ruling
-        // 2026-12-02; below). Moved: it read the declaration's row alone.
+        // Two formats: the one-format silence, the format's row not read, its readings all
+        // agreeing there (KCore's answer 1c, 2026-12-04).
         format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
     ];
     for application in &partial {
         let definition = definition_of(application);
-        let two_formats = application.contains("1.0f");
+        if !application.starts_with("partialRoot") {
+            assert_withheld_at_a_silence(&definition, application);
+            continue;
+        }
+        let two_formats = false;
         // The application is `rest`'s answer, recorded: no unsupported hook is reported, and its
         // definedness, which `rest` leaves to each interpretation, is the condition the step
         // carries, so the run splits on it as at every partial application
@@ -5095,7 +5148,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     }
     // The contrast, differing only in that no reading is taken: work outside every run's scope
     // withholds the point, and the same application, its definedness unknown, is warned.
-    let application = format!("partialLog{{}}({})", float("NaN"));
+    let application = format!("partialRoot{{}}({}, {})", float("NaN"), int(2));
     let definition = definition_of(&application);
     let term = internal_term(&definition, &application);
     let (simplified, diagnostics) = k_rust_backend::diagnostic::collect(|| {

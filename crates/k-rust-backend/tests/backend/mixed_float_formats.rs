@@ -135,8 +135,8 @@ fn a_mixed_format_operation_stays_unevaluated_and_defined_in_a_run() {
 /// unevaluated, k-rust's binary64 widening, class float-destination.) The contrast differs only
 /// in the values: `maxFloat(1.0f, 1.0)`, two data of one value of which the text names neither
 /// (t821 (4)), stays unevaluated as a defined value in every mode, while `maxFloat(Infinityf,
-/// 1.0)` and `maxFloat(NaNf, 1.0)`, which no entry rules (t821 (7)), take the declaration
-/// reading, t468's point.
+/// 1.0)` and `maxFloat(NaNf, 1.0)`, which no entry rules (t821 (7)), are a silence of the
+/// described hook, withheld at no open point (KCore's ruling 2026-12-04; they were t468's).
 /// (Moved: the first was class float-destination, the NaN the operand `1.0`.)
 #[test]
 fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
@@ -169,11 +169,10 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
             "{mode:?} {source}"
         );
         assert!(diagnostics.is_empty(), "{mode:?} {source}: {diagnostics:?}");
-        // A NaN or an infinity at two formats, unruled (t821 (7)): the declaration reading
-        // (`builtin::declaration_reading`), kk:t468-rand-uuid-results's point at `maxFloat`,
-        // declared not `total`, which work in no reading scope withholds. (The infinity
-        // re-pinned, cause: a8's ruling (3), 2026-12-02, one format first, where no entry states
-        // min or max at an infinity: it was left unevaluated at no open point.)
+        // A NaN or an infinity at two formats, unruled (t821 (7)): a silence of the described
+        // hook no entry gives a reading at, withheld at no open point, its definedness unknown
+        // (`builtin::withheld_at_a_silence`), `maxFloat` declared not `total`. Re-pinned (cause:
+        // KCore's ruling 2026-12-04, (b2)): it was the declaration reading, t468's point.
         for source in [
             apply("maxFloat", "Infinityf", "1.0"),
             apply("maxFloat", "NaNf", "1.0"),
@@ -190,11 +189,13 @@ fn min_and_max_over_two_formats_give_the_selected_operand_in_every_mode() {
                         diagnostic,
                         BackendDiagnostic::UnsupportedHookUnevaluated {
                             reason: UnsupportedHookReason::Unspecified {
-                                point: Some(point),
+                                point: None,
+                                defined: false,
+                                defined_at_defined_arguments: false,
                                 ..
                             },
                             ..
-                        } if point.parameter_name() == "random-and-uuid-results"
+                        }
                     )),
                 "{mode:?} {source}: {diagnostics:?}"
             );
