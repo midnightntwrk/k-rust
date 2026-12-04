@@ -1688,7 +1688,9 @@ fn variable_side_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
 /// application can be a side of what the axiom claims, and, where a side of its equation
 /// ([`stated_equation`], kompile's ensures conjunct `\and(R, \top)` read as `R`) is a bare
 /// variable, the family of every member whose result sort is the variable's or below it
-/// (`members_below`): such a side ranges over each member's terms.
+/// (`members_below`): such a side ranges over each member's terms. So does every other side the
+/// check does not show to hold no member's term it does not name ([`side_ranging_sort`]), a
+/// side that denotes the whole sort, `\top{S}()`, among them.
 ///
 /// Two places claim nothing of a member's term, and an application there is not counted
 /// ([`claimed_applications`]): the premise of an `\implies` on the axiom's spine (the argument
@@ -1774,21 +1776,110 @@ fn overload_unclean_by(
         }
     });
     if let Some((left, right)) = stated_equation(pattern) {
-        let sides: &[&kore::Pattern] = if left_inverse {
-            &[left]
+        let sides: &[(&kore::Pattern, &kore::Pattern)] = if left_inverse {
+            &[(left, right)]
         } else {
-            &[left, right]
+            &[(left, right), (right, left)]
         };
-        for &side in sides {
+        for &(side, other) in sides {
             let side = match side {
                 kore::Pattern::And { arguments, .. } => arguments.first().unwrap_or(side),
                 _ => side,
             };
-            if let kore::Pattern::Variable(variable) = side {
-                unclean.extend(members_below(&variable.sort));
+            if let Some(sort) = side_ranging_sort(side, other) {
+                unclean.extend(members_below(sort));
             }
         }
     }
+}
+
+/// The sort at which `side`, a side of an equation [`overload_unclean_by`] reads (past kompile's
+/// ensures conjunct; an `\and` denotes a subset of its first operand), may hold a member's term
+/// the side does not name, so that the equation may equate that term with its other side,
+/// `other`; `None` only where the check shows the side holds no such term (k-rust-a8's direction
+/// of 2026-12-04 on the soundness probe OVLTOP: a side counts unless it is shown not to).
+///
+/// Read here as shown not to (this check's exemptions, wider than that direction, which exempts
+/// only a constructor term apart from every member and a domain value at an unrelated sort; both
+/// are open with k-rust-a8): an application, whose members [`claimed_applications`] counts (an
+/// equation of a symbol no member gives it a value, which is read where a member's term is: on
+/// another sentence's side); and a side that is a predicate (`\ceil`, `\floor`, `\equals`,
+/// `\in`, `\top`, `\bottom`, and connectives and binders of predicates) beside another
+/// predicate, such as a `\ceil` equation's two sides: each is the whole carrier or empty at a
+/// valuation, so the equation states that the two hold together, though a predicate may itself
+/// state an equality of terms (`\equals(Z, d())`), which neither exemption reads.
+///
+/// Everything else counts at its sort (a sort variable reaching every member's): a bare variable
+/// ranges over every term of its sort; a domain value counts where a member's result sort is at
+/// its sort or below; and a predicate beside a term, or any other shape, may hold every element
+/// of its sort. So `k() = \top{S}()`, with `k()` one element, states that `S` has one element,
+/// every member's term at `S` equal to it, though it names no member; `\not(\bottom)`,
+/// `\exists Z. Z`, `\or(d(), Z)`, `\not(c())` and `\or(d(), \top)` hold members' terms too.
+fn side_ranging_sort<'p>(side: &'p kore::Pattern, other: &kore::Pattern) -> Option<&'p kore::Sort> {
+    match side {
+        kore::Pattern::Variable(variable) => Some(&variable.sort),
+        kore::Pattern::Application { .. }
+        | kore::Pattern::AssociativeApplication { .. }
+        | kore::Pattern::String(_) => None,
+        _ if predicate_shaped(side) && predicate_shaped(other) => None,
+        kore::Pattern::DomainValue { sort, .. }
+        | kore::Pattern::Top { sort }
+        | kore::Pattern::Bottom { sort }
+        | kore::Pattern::And { sort, .. }
+        | kore::Pattern::Or { sort, .. }
+        | kore::Pattern::Not { sort, .. }
+        | kore::Pattern::Next { sort, .. }
+        | kore::Pattern::Implies { sort, .. }
+        | kore::Pattern::Iff { sort, .. }
+        | kore::Pattern::Rewrites { sort, .. }
+        | kore::Pattern::Exists { sort, .. }
+        | kore::Pattern::Forall { sort, .. }
+        | kore::Pattern::Ceil {
+            result_sort: sort, ..
+        }
+        | kore::Pattern::Floor {
+            result_sort: sort, ..
+        }
+        | kore::Pattern::Equals {
+            result_sort: sort, ..
+        }
+        | kore::Pattern::In {
+            result_sort: sort, ..
+        } => Some(sort),
+        kore::Pattern::Mu { variable, .. } | kore::Pattern::Nu { variable, .. } => {
+            Some(&variable.sort)
+        }
+    }
+}
+
+/// Whether `pattern` is a predicate by its shape ([`side_ranging_sort`]): `\ceil`, `\floor`,
+/// `\equals`, `\in`, `\top` or `\bottom`, or a connective or quantifier every operand of which
+/// is one. Each is the whole carrier of its sort or empty at every valuation.
+fn predicate_shaped(pattern: &kore::Pattern) -> bool {
+    let mut work = vec![pattern];
+    while let Some(node) = work.pop() {
+        match node {
+            kore::Pattern::Ceil { .. }
+            | kore::Pattern::Floor { .. }
+            | kore::Pattern::Equals { .. }
+            | kore::Pattern::In { .. }
+            | kore::Pattern::Top { .. }
+            | kore::Pattern::Bottom { .. } => {}
+            kore::Pattern::And { arguments, .. } | kore::Pattern::Or { arguments, .. } => {
+                work.extend(arguments);
+            }
+            kore::Pattern::Not { argument, .. } => work.push(argument),
+            kore::Pattern::Implies { left, right, .. } | kore::Pattern::Iff { left, right, .. } => {
+                work.push(left);
+                work.push(right);
+            }
+            kore::Pattern::Exists { body, .. } | kore::Pattern::Forall { body, .. } => {
+                work.push(body);
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// Whether the axiom `pattern` gives its head only a left inverse's values (KCore's ruling,
@@ -3362,6 +3453,24 @@ fn match_declaration_sort(
         (SortNode::Variable(_), SortNode::Application { .. })
         | (SortNode::Application { .. }, SortNode::Variable(_)) => false,
     }
+}
+
+/// Whether two literals of a sort with a builtin domain's hook denote one element
+/// ([`BackendDefinition::literal_pair`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LiteralPair {
+    /// One element: the two texts write one value.
+    One,
+    /// Two elements in every reading: K's text states both values, and they differ.
+    Apart,
+    /// The two zero tokens of one Float format: two elements under `written-sign`, the default
+    /// of `float-zero-literal-sign` (kk:t290-float-literal-neg-zero), and possibly one under its
+    /// `rest`.
+    ZeroSigns,
+    /// A Float pair one of whose values K's text does not state in every reading: a NaN literal
+    /// (kk:t90-float-literal-forms (3), its identity across formats unruled) or an above-range
+    /// one (`float-literal-above-range`, under whose `rest` it names no value).
+    Unstated,
 }
 
 /// Why a definition, module, or pattern was refused.
@@ -7564,6 +7673,56 @@ impl BackendDefinition {
         let value = value.into();
         let kind = self.validate_domain_value(&sort, &value)?;
         Ok(Term::domain_value_of(kind, sort, value))
+    }
+
+    /// Whether the two literals `one` and `other` of `sort` denote one element or two, by the
+    /// domain the sort's hook states it is (kk:t405-hook-attribute D: each literal denotes the
+    /// value it writes, literals of one value one element, of different values different
+    /// elements). Read only at a sort of `INT.Int`'s, `BOOL.Bool`'s, `STRING.String`'s,
+    /// `BYTES.Bytes`'s or `FLOAT.Float`'s kind; `None` at any other sort and where either text
+    /// names no element of the sort ([`Self::domain_value`]).
+    ///
+    /// The values are compared as the definition stores them, in their kind's canonical text, so
+    /// `7` and `07` at a sort hooked `INT.Int` are [`LiteralPair::One`]. At a Float sort a pair
+    /// is [`LiteralPair::Apart`] only where K's text states both values and they differ; two zero
+    /// tokens of one format are [`LiteralPair::ZeroSigns`], and a pair with a NaN or an
+    /// above-range side is [`LiteralPair::Unstated`].
+    pub fn literal_pair(
+        &self,
+        sort: Sort,
+        one: &kore::KoreString,
+        other: &kore::KoreString,
+    ) -> Option<LiteralPair> {
+        let kind = self.domain_kind(&sort)?;
+        if !matches!(
+            kind,
+            DomainKind::Int
+                | DomainKind::Bool
+                | DomainKind::String
+                | DomainKind::Bytes
+                | DomainKind::Float
+        ) {
+            return None;
+        }
+        let one = self.domain_value(sort, one.clone()).ok()?;
+        let other = self.domain_value(sort, other.clone()).ok()?;
+        let (
+            crate::term::TermKind::DomainValue { value: one, .. },
+            crate::term::TermKind::DomainValue { value: other, .. },
+        ) = (one.kind(), other.kind())
+        else {
+            return None;
+        };
+        if one == other {
+            return Some(LiteralPair::One);
+        }
+        if kind != DomainKind::Float {
+            return Some(LiteralPair::Apart);
+        }
+        let (Ok(one), Ok(other)) = (one.as_utf8(), other.as_utf8()) else {
+            return Some(LiteralPair::Unstated);
+        };
+        Some(crate::term::float_class::literal_pair(one, other))
     }
 
     /// The kind of the domain value `value` of `sort` when it names an element of the sort;

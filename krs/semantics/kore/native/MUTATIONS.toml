@@ -7303,6 +7303,14 @@ misunderstanding = "kk:t809-float-rem-special-operands's reading nan-operand-no-
   replace = '''rule [t809-nan-operand-nan]: fGapNan(fgRem, true, _, _) => hNoValue'''
 
 [[mutation]]
+id = "t846-nan-operand-nan-no-value-taken"
+misunderstanding = "kk:t846-float-max-min-special-operands's reading nan-no-value is taken at its point nan-operand: maxFloat and minFloat have no value at a NaN operand, the maximum and minimum read as those of numbers and a NaN outside what the sentences describe (domains.md:1541, 14-15), against the registry's decided default nan-propagates (parameter float-max-min-nan-operand): a NaN of the operands' format, which datum not said. The edit is at the rule t523-nan-declared (kore.k, fMaxMinNan), the one rule every NaN operand of maxFloat and minFloat reaches; kore.k answers the default there by the declaration (hDeclSilent) until it reads the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD). native/controls/c3686-floatnan2-min-nan-total: mn declared total with its one-value fact, under the default {c(mn(2.0, NaN))}; taken, kore.k gives mn(2.0, NaN) no value and go no successor, {} (by meaning the hook having no value where the text states one leaves no model, kk:t296-total-silent-hook (4); either is a value end other than the default's). Killed by value (T846MUT, 2026-12-04): kink-flow 0e2b4add35 run --only this mutant --full --program c3686's kore-k.toml, k-rust 0.8.0+src.be9a6d4279, at kdt846mut over d74179658c: counts killed 1; baseline done(SetItem(c(mn(2.0p53x11, NaN)))), mutant done(.Set), killer native/controls/c3686-floatnan2-min-nan-total/kore-k.toml. Its sibling number-operand (t846-nan-operand-number-operand-taken) is left for the slice that makes kore.k read the row (ticket KK-FLOAT-SPECIAL-ROW-UNREAD): fMaxMinNan holds no rule per operand, and the one-rule edit that picks the number operand by #if, measured the same way, was undecided-on-selection (short-circuit-reading: its untaken branch re-enters fMaxMinNan at two NaNs, of undecided definedness) [premise: defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hDeclSilent'''
+  replace = '''rule [t523-nan-declared]: fMaxMinNan(true, _, _) => hNoValue'''
+
+[[mutation]]
 id = "t471-round-trip-nan-some-nan-taken"
 misunderstanding = "A probe, no reading: String2Float of Float2String's string of a NaN literal is some NaN of the literal's format no sentence names (hNaNAny), against kk:t471-float2string-spelling (2)(c), settled: converting the string back returns the original Float, the element converted, and the NaN literal of a format denotes one element (kk:t90-float-literal-forms (3), since KCore's rel65), so the round trip is the literal's element. The edit is at the rule t471-string2float-round-trip-nan (kore.k, fS2fBack). native/controls/c3935-floatnan3-float2string-nan-round-trip kills it: {e} under kore.k (d(s2f(f2s(NaN))) is d(NaN)); taken, whether it meets d(NaN) rests on which NaN it is, the conditioned list (krust krun of the mutant's own kcompile on the desktop, its edit over e5f5c48117, answer.ts --expect, FLOATNAN3) [premise: hooks]"
   [[mutation.edit]]
@@ -8908,3 +8916,12 @@ misunderstanding = "CONVPROBE: the whole-text check reads the laws' instances on
   file = "kore.k"
   find = '''  rule [convprobe-unread-instances-open]: wclUnread(Fa, Ls, Cs) => #if wclGaps(Fa, Ls, wclAllTerms(Cs), Cs) #then SetItem(wieUnd) #else .Set #fi'''
   replace = '''  rule [convprobe-unread-instances-open]: wclUnread(_, _, _) => .Set'''
+
+[[mutation]]
+id = "acfix-law-at-lhs-unread"
+misunderstanding = "ACFIX: an equation's left side is matched against the term written, as if a law kk:t406-ctor-algebraic-attribute [ruling.kore] (5)'s convention adds at a symbol the left side applies (comm{}()'s c(K1, K2) = c(K2, K1) at c : S, S -> S) left the equation's value at one term its value at the element. Against what the law states: it holds at every valuation and application is extended pointwise, so the law-equal terms of the arguments denote one element, and the equation states its value there whichever term it is matched against; two law-equal terms may bind the left side's variables differently and give apart values (no model) or apply where the written term fails. The edit makes rule [acfix-law-at-lhs] give .Set, so no equation is law-sensitive and lawApply judges the written arguments alone, kore.k before ACFIX. Killer: native/controls/c5160-acprobe-comm-ctor-function-eq-apart-nomodel (comm{}() at the constructor c, first(X0) = X with X0 in c(X, Y), a and b written apart and one-valued, start first(c(a, b)); end nomodel {t406, t836}): the head answers that no model (c(a, b) gives a, c(b, a) gives b); taken, the run answers the value done({a}). Measured (ACFIX, 2026-12-04; kink-flow 0e2b4add35 run --only acfix-law-at-lhs-unread --full --program c5160, at kdacprobe 1b4aa64af4, main merged, KRUST_GATE_Z3=system, nice 19): killed, sole killer; the head's expectation holds."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule [acfix-law-at-lhs]: lawSymsOf(Cx, F:KoreSymbolId, Es, H:Bool)
+    => lawSymsEqs(cxSy(Cx), cxAt(Cx), H, Es cxEqualities(Cx, F))'''
+  replace = '''  rule [acfix-law-at-lhs]: lawSymsOf(_, _, _, _) => .Set'''
