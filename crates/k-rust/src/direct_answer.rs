@@ -234,12 +234,13 @@ pub mod tickets {
     /// generators supply the elements the text needs, and so whether it has a model
     /// (kk:t192-sort-no-constructor), krust does not count. Proposed spelling, for k-rust-a8.
     pub const NOJUNK_COUNT: &str = "KK-KRUST-L3-NOJUNK-COUNT";
-    /// The text states a ceil axiom with a condition, `\ceil(l) = C requires R` with no
-    /// `simplification` attribute (`crate::whole_text`, the `ceil-axiom-conditional` form): a
-    /// sentence of the theory that the claim check and the definedness walk do not read, since
-    /// they read only unconditional ceil equations. Whether it leaves the text no model krust does
-    /// not decide, so no answer that presumes a model is reported beside it (k-rust-a8's ruling
-    /// Q-M6, 2026-12-04). Proposed spelling, for k-rust-a8.
+    /// The text states a ceil axiom, `\ceil(l) = C` with no `simplification` attribute, that the
+    /// claim check and the definedness walk do not read (`crate::whole_text`, the
+    /// `ceil-axiom-unread` form): one with a `requires`, a variable of its right side its left
+    /// side does not bind, or a right side that is no predicate. Whether it leaves the text no
+    /// model krust does not decide, so no answer that presumes a model is reported beside it
+    /// (k-rust-a8's rulings Q-M6 and CONDAXTICKET-2 (1), (2), 2026-12-04, which keep this
+    /// spelling).
     pub const UNREAD_CEIL_AXIOM: &str = "KK-KRUST-L3-UNREAD-CEIL-AXIOM";
 
     /// Every ticket above, so that a test checks each is a whole name of the tickets' alphabet:

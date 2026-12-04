@@ -5694,11 +5694,7 @@ fn ceil_theory_instance(
     // equation are offered (`crate::coverage::Selection`).
     let selection = crate::coverage::Selection::new(
         crate::coverage::by_priority(&groups),
-        |rule: &RewriteRule| {
-            rule.requires.is_empty()
-                && rule.computed_attributes.unbound_result_variables.is_empty()
-                && matches!(rule.rhs, RuleRhs::Predicates(_))
-        },
+        may_state_defined,
         crate::simplify::scan::equation_probe(definition, term),
     );
     for (_, rules) in selection.groups() {
@@ -5813,9 +5809,40 @@ fn ceil_theory_instance(
 /// so where that instance is `\top` an evaluation that reduces `lσ` to `\bottom` contradicts it
 /// (`crate::path_facts::ContradictedCeilEquation`).
 pub(crate) fn may_state_defined(rule: &RewriteRule) -> bool {
-    rule.requires.is_empty()
-        && rule.computed_attributes.unbound_result_variables.is_empty()
-        && matches!(rule.rhs, RuleRhs::Predicates(_))
+    ceil_equation_unread(rule).is_none()
+}
+
+/// Why the definedness analysis and the claim check do not read a ceil equation: the first clause
+/// of [`may_state_defined`] it fails, in that clause's order. Each is the negation of one clause
+/// on the loaded rule, so a ceil equation is read by them exactly where it has none.
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum CeilEquationUnread {
+    /// Its `requires` is not empty: the analysis uses only an instance with no condition left to
+    /// decide.
+    Conditional,
+    /// Its right-hand side holds a variable its left-hand side does not bind
+    /// ([`crate::rule::ComputedRuleAttributes::unbound_result_variables`]): an instance fixes no
+    /// value of it.
+    UnboundResultVariables,
+    /// Its right-hand side is no conjunction of predicates. The load builds every ceil equation
+    /// with one (`rule::internalize_axiom`), so no loaded text has this today; the clause is the
+    /// readers', and is negated with the others.
+    RightSideNotPredicate,
+}
+
+/// The clause of [`may_state_defined`] that `rule`, a ceil equation, fails first, or `None` where
+/// the definedness analysis and the claim check read it ([`CeilEquationUnread`]).
+#[must_use]
+pub fn ceil_equation_unread(rule: &RewriteRule) -> Option<CeilEquationUnread> {
+    if !rule.requires.is_empty() {
+        Some(CeilEquationUnread::Conditional)
+    } else if !rule.computed_attributes.unbound_result_variables.is_empty() {
+        Some(CeilEquationUnread::UnboundResultVariables)
+    } else if !matches!(rule.rhs, RuleRhs::Predicates(_)) {
+        Some(CeilEquationUnread::RightSideNotPredicate)
+    } else {
+        None
+    }
 }
 
 /// Whether `rule`, a ceil equation, states the applications it matches defined as written: it
