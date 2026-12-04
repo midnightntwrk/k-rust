@@ -15855,6 +15855,8 @@ module KORE-NATIVE
   rule njBase(Fa, \or { S:KoreSort } ( Ds:KorePatterns )) => njBaseIn(Fa, S, Ds)
   rule njBase(_, _) => false [owise]
   // No over-count: every symbol of result sort S a generator of the sentence, S plain, none below it.
+  // A generator is a head some disjunct lists whole (njGenOf, NJDIAG: at pairwise distinct bound
+  // variables), not every head a disjunct applies.
   syntax Set ::= njGens(KorePatterns)                         [function, total, symbol(njGens)]
                | njGenOf(KorePattern)                         [function, total, symbol(njGenOf)]
   rule [t423-condnf-nojunk-count]: njOnlyGens(facts(Fu, _, _, At, Sy), \or { S:KoreSort } ( Ds:KorePatterns ))
@@ -16051,9 +16053,45 @@ module KORE-NATIVE
   rule njAppDeclSorts(_) => .List [owise]
   rule njGens(.KorePatterns) => .Set
   rule njGens(`kore'Patterns`(D:KorePattern, Ds:KorePatterns)) => njGenOf(D) |Set njGens(Ds)
-  rule njGenOf(\exists { _:KoreSort } ( _:KoreElemVar , D:KorePattern )) => njGenOf(D)
-  rule njGenOf(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(F)
-  rule njGenOf(_) => .Set [owise]
+  // A disjunct lists its head F as a generator, WHOLE, only where it denotes every term of F
+  // (NJDIAG). \exists X. P denotes the union over X's carrier of P's denotation
+  // (introduction-to-matching-logic.tex:704-715), so \exists X1 .. Xn. F(Y1, .., Yk), each Yi one of
+  // the Xj, denotes the union of F's values at the tuples (Y1, .., Yk) the valuations of X1 .. Xn
+  // give. Where Y1 .. Yk are pairwise distinct variables each bound by the disjunct's own \exists,
+  // every tuple of elements of F's argument carriers is such a tuple (each Yi takes its own element,
+  // the binders of variables no argument names add nothing), so the disjunct is F's whole image and
+  // the written no-junk sentence states that F's every value lies in S's union. Their sorts are
+  // F's argument sorts: an argument of another sort fails condition 1b and the text is refused
+  // before any reader (kk:t412-ill-sorted-application). Where some Yi and Yj are one variable the
+  // disjunct denotes F's values at the tuples whose i-th and j-th elements are equal only: \exists X.
+  // f(X, X) is f's diagonal {f(x, x)}, and f(x, y) at x, y apart need be no element of it
+  // (native/controls/c5326-probec3-nojunk-diagonal-generator-nomodel: with f one way and apart
+  // from a under t396, f(a, f(a, a)) is in neither disjunct of \or{S}(a, \exists X. f(X, X)), no model).
+  // Such a disjunct covers part of F's image, and every reader of the set (the over-count tests
+  // njNoOther, wtNoOther, msNoOther; wtInitApp, wtGenDecl, wtHookVal, wtFreeOk, wtIoDecl; njLists at
+  // a constructor's term) asks D in it only positively, as a symbol whose whole image lies in the
+  // generators' carrier C. So the disjunct lists nothing: its head, at result S, is then another
+  // symbol at S and the over-count's ticket stands (KK-WHOLETEXT-NOJUNK-COUNT, or the sentence held
+  // as bearing), and a constructor's term beside it bears (rule [ctorprem4-nojunk-omits-ctor-bears]).
+  // The disjunct is still a base (njBaseOne): F(x, .., x) is an element of S, which is all a base
+  // claims. Variables are compared by name, so X:A and X:B are one (conservative: not whole).
+  // Alternative (MUTATIONS.toml njdiag-nojunk-whole-distinct-dropped): the arguments asked only to
+  // be bound variables, as before NJDIAG, which reads f(X, X) as f's whole image and answers {a} at
+  // c5326.
+  syntax Set ::= njGenIn(KorePattern, Set)                     [function, total, symbol(njGenIn)]   // the disjunct, the variables its \exists prefix binds so far
+  syntax Bool ::= njWhole(KorePatterns, Set, Set)              [function, total, symbol(njWhole)]   // the arguments, the variables bound, the names of the arguments before
+  rule njGenOf(D:KorePattern) => njGenIn(D, .Set)
+  // B joined by |Set, as njDisj's: a rebound variable stays bound (kk:t35-set-concat-overlap).
+  rule njGenIn(\exists { _:KoreSort } ( V:KoreElemVar , D:KorePattern ), B:Set) => njGenIn(D, B |Set SetItem(V))
+  rule njGenIn(`kore'App`(F:KoreSymbolId, _:KoreSorts, Xs:KorePatterns), B:Set) => SetItem(F)
+    requires njWhole(Xs, B, .Set)
+  rule njGenIn(_, _) => .Set [owise]
+  rule njWhole(.KorePatterns, _, _) => true
+  // Ns joined by |Set: at a name already in Ns the conjunct before is false, and andBool takes both
+  // arguments evaluated, so the recursive call must have a value there too.
+  rule [njdiag-nojunk-whole-distinct]: njWhole(`kore'Patterns`(`kore'ElemVar`(V:KoreId, T:KoreSort), Xs:KorePatterns), B:Set, Ns:Set)
+    => `kore'ElemVar`(V, T) in B andBool notBool V in Ns andBool njWhole(Xs, B, Ns |Set SetItem(V))
+  rule njWhole(_, _, _) => false [owise]
   rule njNoOther(_, _, _, _, .List) => true
   rule njNoOther(At, Sy, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L) => njNoOtherDecl(At, Sy, S, Gs, D, Sy:Map [ D ] orDefault D, L)
     requires D in_keys(Sy)
@@ -18510,15 +18548,19 @@ module KORE-NATIVE
   //     gates' question (rules [t423-condnf-nojunk-apart] and [t423-condnf-nojunk-count], CONDNFINJ's
   //     inj test, the whole-text no-model union), not this application's. So a function or a
   //     subsort at S (njNoOther, sortHasBelow) does not bring the sentence into F's gate either.
-  //     Since a no-junk disjunct applies its generator to bound variables only (njArgs), such a
-  //     sentence applies F exactly where it lists F. Before CTORPREM4 the sentence was set aside
+  //     A no-junk disjunct applies its head to bound variables only (njArgs), and lists it only where
+  //     those are pairwise distinct (njGenOf, NJDIAG): there the disjunct is F's whole image and Q(Vs)
+  //     lies in it. A disjunct that applies F at a repeated variable, \exists X. F(X, X), covers F's
+  //     diagonal only, so Q(Vs) need not lie in the union, and the sentence does not list F: it
+  //     applies F without listing it and is held as bearing at F's result sort (rule
+  //     [ctorprem4-nojunk-omits-ctor-bears] below), the ticket. Before CTORPREM4 the sentence was set aside
   //     only with a base and no over-count (CTORPREM3's own extension, a8 unruled),
   //     so at a sort with a hook (Bool's no-junk sentence, finPlainSort) every constructor of the
   //     sort answered KK-EQ-OFF-FORM, as did every generator of a sentence at a sort holding a
   //     symbol it does not list (njNoOther).
   //   - Held, the same ruling's other side: a no-junk sentence at F's result sort S that does not
-  //     list F (rule [ctorprem4-nojunk-omits-ctor-bears]). It applies no F, so cxUnread and offSyms
-  //     never see it, yet it bears on Q(Vs): every element of S is a listed generator's value, so
+  //     list F (rule [ctorprem4-nojunk-omits-ctor-bears]). It applies no F (or applies F at a repeated
+  //     variable only, NJDIAG above), so cxUnread and offSyms are not asked of it, yet it bears on Q(Vs): every element of S is a listed generator's value, so
   //     Q(Vs)'s element, where it has one, is one of theirs, and a read apartness of F from the
   //     listed generators (written, or a reading's) then leaves the text no model
   //     (native/controls/c4382-ctorprem4-nojunk-omits-ctor-nomodel: k(b) one element, apart from a

@@ -1468,6 +1468,8 @@ setaudit-linv-use-seen-built = ["ml-meaning"]
 setaudit-cond-split-seen-concat = ["ml-meaning"]
 # SETAUDIT (kore.k section 5b, rule [t423-condnf-final]): a final under conditions added to the finals by Set concatenation, as if it were apart from every final reached (kk:t35-set-concat-overlap).
 setaudit-condnf-final-concat = ["ml-meaning"]
+# NJDIAG (kore.k section 5b, rule [njdiag-nojunk-whole-distinct]): a no-junk disjunct \exists X. f(X, X) read as listing f whole, as if \exists of a repeated variable ranged over every argument tuple (against \exists's matching-logic meaning: f's diagonal only).
+njdiag-nojunk-whole-distinct-dropped = ["ml-meaning"]
 
 
 # LAWFIX1 (kore.k section 5b, rule [t401-written-eq-inj-apart-arg]): a written c(P1, .., Pn) = inj{A,T}(t), t valued, inj{A,T}'s one-value sentence written and c t401-selected, read without t401 [ruling.kore] (6)'s convention sentence, as if the equation could hold beside it (against (7) and the equality's matching-logic meaning).
