@@ -10514,6 +10514,7 @@ module KORE-NATIVE
                   | ticketWtNjCount()    [function, total, symbol(ticketWtNjCount)]
                   | ticketWtNjReads()    [function, total, symbol(ticketWtNjReads)]
                   | ticketWtNjAlone()    [function, total, symbol(ticketWtNjAlone)]
+                  | ticketWtOntoCtor()   [function, total, symbol(ticketWtOntoCtor)]
                   | wtTicket(Set)        [function, total, symbol(wtTicket)]
                   | wtPick(List, Set)    [function, total, symbol(wtPick)]
                   | wtPickBy(Bool, String, List, Set) [function, total, symbol(wtPickBy)]
@@ -10524,10 +10525,11 @@ module KORE-NATIVE
   rule ticketWtNjCount()    => "KK-WHOLETEXT-NOJUNK-COUNT"
   rule ticketWtNjReads()    => "KK-WHOLETEXT-NOJUNK-READS"
   rule ticketWtNjAlone()    => "KK-WHOLETEXT-NOJUNK-ALONE"
+  rule ticketWtOntoCtor()   => "KK-WTONTO-CTOR-APART-UNREAD"
   // the names in String order
   rule wtTicket(Ts) => wtPick(ListItem(ticketWtCarrierBound()) ListItem(ticketWtEqForm()) ListItem(ticketWtFnMeet()) ListItem(ticketWtHookKept()) ListItem(ticketWtHookSen()) ListItem(ticketWtHookUnread())
                               ListItem(ticketWtInjEq()) ListItem(ticketWtNjAlone()) ListItem(ticketWtNjBase()) ListItem(ticketWtNjCount()) ListItem(ticketWtNjReads())
-                              ListItem(ticketWtOvlNoConf()), Ts)
+                              ListItem(ticketWtOvlNoConf()) ListItem(ticketWtOntoCtor()), Ts)
   rule wtPick(.List, _) => ""
   rule wtPick(ListItem(T:String) L:List, Ts:Set) => wtPickBy(T in Ts, T, L, Ts)
   rule wtPick(ListItem(_) L, Ts) => wtPick(L, Ts) [owise]
@@ -10554,6 +10556,7 @@ module KORE-NATIVE
                | wtSenNot(Bool, Bool)                       [function, total, symbol(wtSenNot)]   // a read constructor equation, applies a hook
                | wtNjA(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjA)]   // a base, .., flattened, as written
                | wtNjB(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjB)]   // no over-count
+               | wtNjO(Bool, Facts, List, KorePattern, KorePattern) [function, total, symbol(wtNjO)]   // an unlisted constructor with a t396 fact (wtOntoCtorIn)
                | wtNjC(Bool, Bool, Map, KoreSort, List)     [function, total, symbol(wtNjC)]      // read forms covered, alone at S, symbols, S, the List
   syntax Map ::= wtEqs(Ctx)   [function, total, symbol(wtEqs)]
                | wtEqls(Ctx)  [function, total, symbol(wtEqls)]
@@ -10610,13 +10613,49 @@ module KORE-NATIVE
   // The count's pass (wtCountOk) holds only at an \or, so the flattened sentence is read as one here
   // and its sort is the \or's: wtNjSort, the same, has no value at another pattern, and the total
   // wtNjB has none of its own at a true flag beside another pattern (no caller passes one).
+  // A passed count is not read as consistency where a symbol of result S that the sentence does not
+  // list carries a fact of kk:t396-ctor-attribute-alone (WTONTO2; KK-WTONTO-CTOR-APART-UNREAD). Each
+  // let-through of the count (wtNoOtherBy) argues from a model M of the List's sentences, and the
+  // List holds written sentences only: t396's convention sentences are not in it. At a symbol D that
+  // carries constructor{}(), is no overload family member and heads the left side of no no-claim
+  // equation (ctorOneWayAt, rule [t396-one-way]), the default constructors-unless-equated states D's
+  // no confusion with itself (D(x) and D(y) meet only in D(x and y)) and, at every other such
+  // constructor G of the sort, that no element is both D's and G's (ctorApartAt, rule [t396-apart];
+  // introduction-to-matching-logic.tex:1011-1027). wtOnto's re-choice (rule [wt-nojunk-count-onto])
+  // keeps D's written sentences and its definedness but gives D(x) one element of C, the generators'
+  // carrier, where D(x) meets C nowhere: that element is a listed G's (against D apart from G), may be
+  // another unlisted constructor's (against their apartness), and may be D's value at another argument
+  // (against D's no confusion with itself). So the model the count builds need not satisfy t396's
+  // sentences, and where they leave no model the run would answer a value at a text with none:
+  // native/controls/c5372 (D with an argument), c5373 (a listed generator with one, under \exists),
+  // c5374 (D's element t396's alone, no written one-value sentence), c5375 (D's one-way fact, no
+  // listed constructor) and c5376 (two unlisted nullary constructors, one listed non-constructor),
+  // each measured done({a}) where the end is nomodel{t396, t836}. Where such a D exists the passed
+  // count is refused with the ticket (rule [wtonto2-ctor-oneway-refused]); a ticket is no value. The
+  // nullary shape that rule [wtonto2-nojunk-default-apart-term] decides (section 5b) is answered by
+  // wholeNoModel before this is read. The test is wider than the unsound cases (a lone unlisted
+  // nullary constructor beside a non-constructor generator has a model), a precision loss only.
+  // Not read here, so still let through: one-way facts of other sources (kk:t493's and kk:t801's
+  // defaults at a symbol without constructor{}(), injectiveOneWay, injFunctionOneWay) and t401's
+  // convention at an unlisted D beside listed generators not all injections.
+  // Alternative (MUTATIONS.toml wtonto2-ctor-oneway-unread): the count's pass stands, as before.
   rule wtNjB(true, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
+    => wtNjO(wtOntoCtorIn(Fu, At, Sy, S, njGens(Ds), symIds(At)), facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ), P)
+  rule [wtonto2-ctor-oneway-refused]: wtNjO(true, _, _, _, _) => SetItem(ticketWtOntoCtor())
+  rule wtNjO(false, facts(Fu, Di, In, At, Sy), All, \or { S:KoreSort } ( Ds:KorePatterns ), P)
     => wtMultiAfter(wtNjC(njReadsAtA(Fu, At, Sy, \or { S } ( Ds ), wtAdm(facts(Fu, Di, In, At, Sy), \or { S } ( Ds )), All),
                           wtNjAloneOr(wtNjAlone(true, facts(Fu, Di, In, At, Sy), All, S, P, All), facts(Fu, Di, In, At, Sy), All, P), Sy, S, All),
                     facts(Fu, Di, In, At, Sy), All, \or { S } ( Ds ))
   rule [a8-wholetext-nojunk-reads]: wtNjC(false, _, Sy, S:KoreSort, All) => SetItem(ticketWtNjReads()) |Set wtOwDiag(wtReadsNoOw(Sy, S, All))
   rule [a8-wholetext-nojunk-alone]: wtNjC(true, false, _, _, _) => SetItem(ticketWtNjAlone())
   rule [a8-wholetext-nojunk-consistent]: wtNjC(true, true, _, _, _) => .Set
+  // some key D of the declared symbols, not listed (not in Gs), of result S, and ctorOneWayAt there:
+  // every t396 fact of D (ctorApartAt at D and any G implies it) has that premise
+  syntax Bool ::= wtOntoCtorIn(Set, Map, Map, KoreSort, Set, List)   [function, total, symbol(wtOntoCtorIn)]   // the facts' first Set, attributes, symbols, S, the listed generators, the keys
+  rule wtOntoCtorIn(_, _, _, _, _, .List) => false
+  rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(D:KoreSymbolId) L)
+    => (notBool D in Gs andBool cycResIs(Sy, D, S) andBool ctorOneWayAt(Fu, At, D)) orElseBool wtOntoCtorIn(Fu, At, Sy, S, Gs, L)
+  rule wtOntoCtorIn(Fu:Set, At:Map, Sy:Map, S:KoreSort, Gs:Set, ListItem(_) L) => wtOntoCtorIn(Fu, At, Sy, S, Gs, L) [owise]
   // No over-count, read over the whole text (WTCOUNT; k-rust-a8's rulings of 2026-12-02 05:45 and
   // 06:25 on WHOLETEXT's COUNT form). njOnlyGens' test (section 5b), with one more symbol let through:
   // a symbol D whose result is S that is no generator but is DEFINED ONTO THE GENERATORS by the text
@@ -10672,9 +10711,11 @@ module KORE-NATIVE
   // D is nullary with a written one-value sentence and each listed generator nullary and apart from
   // D, by that default or a written sentence, the text has no model, and the whole-text check rule
   // wtonto2-nojunk-default-apart-term (WTONTO2, section 5b) answers it before this count is read.
-  // The other shapes (D or a generator with arguments, D's element t400's alone) are still let
-  // through here (KK-WTONTO-CTOR-APART-UNREAD), and so is a re-choice giving one element of C to a
-  // constructor D at two arguments, which t396's one-way fact (D injective) denies.
+  // The other shapes (D or a generator with arguments, D's element t396's alone, a re-choice giving
+  // one element of C to a constructor D at two arguments, which t396's one-way fact denies, two
+  // unlisted constructors re-chosen into one element) are let through here, and the passed count is
+  // then refused where any unlisted D of result S has a t396 fact (rule
+  // [wtonto2-ctor-oneway-refused], WTONTO2, at wtNjB: KK-WTONTO-CTOR-APART-UNREAD).
   // Alternative (MUTATIONS.toml wtcount-onto-unread): such a D counts as an over-count, as before.
   syntax Bool ::= wtCountOk(Facts, KorePattern, List)                        [function, total, symbol(wtCountOk)]       // the facts, the sentence flattened, the gate's whole List
                 | wtCountBy(Bool, Facts, Set, Map, Map, KoreSort, KorePatterns, List) [function, total, symbol(wtCountBy)] // S plain, the facts, their first Set, attributes, symbols, S, the sentence's patterns, the List
@@ -13017,10 +13058,10 @@ module KORE-NATIVE
   // Without the check the whole-text count let c through as defined onto the generators (wtOnto,
   // rule [wt-nojunk-count-onto], whose rebuilt c keeps c's written sentences but not t396's apart
   // fact, a convention sentence the gate's List does not hold), and the run answered c5322's start's
-  // finals {a} at a text with no model. Not read here, so still let through by that count: a c with
-  // arguments, a listed generator with arguments or under \exists, and a c whose element only a
-  // default states (t400's at a selected c with no written one-value sentence), whose ids are not
-  // ruled (KK-WTONTO-CTOR-APART-UNREAD). Alternative (MUTATIONS.toml
+  // finals {a} at a text with no model. Not read here: a c with arguments, a listed generator with
+  // arguments or under \exists, and a c whose element only a convention states; the count's pass is
+  // refused there with KK-WTONTO-CTOR-APART-UNREAD (rule [wtonto2-ctor-oneway-refused], section 5,
+  // c5372-c5376), a ticket where the end is no model. Alternative (MUTATIONS.toml
   // wtonto2-nojunk-default-apart-term-dropped): the check answers no id set.
   syntax Set  ::= njDefIds(Facts, List)                                  [function, total, symbol(njDefIds)]       // the facts, the stated List
                 | njDefIdsBy(Bool, Bool)                                 [function, total, symbol(njDefIdsBy)]     // a written route, a route through t396's default
