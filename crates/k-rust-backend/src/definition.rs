@@ -5393,8 +5393,33 @@ impl BackendDefinition {
         // default of kk:t396 states no no confusion of it (`SymbolAttributes::unit_law`). At a
         // declaration of another shape than that law's `c : S, S -> S` the law's form is open
         // (the same paragraph); the symbol is marked too, so that no step reads its no
-        // confusion as the default's.
+        // confusion as the default's, except where no argument sort is at or below the result's,
+        // or the unit's sort is at or below no argument sort (no unit law of any form is well
+        // sorted there, below).
         let unit_declared = declared_with(KoreAttribute::Unit);
+        // The sort of each such symbol's unit where it is read off the declaration: a nullary
+        // symbol of the definition with no sort parameter. Elsewhere the unit's sort is unknown
+        // and read as possibly fitting an argument.
+        let unit_sorts: BTreeMap<Name, Sort> = ordered
+            .iter()
+            .flat_map(|module| &module.sentences)
+            .filter_map(|sentence| match sentence {
+                kore::Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } => {
+                    let unit = attributes.nullary_symbol(KoreAttribute::Unit).ok()??;
+                    let unit = symbols.get(&Name::from(unit))?;
+                    unit.sort_variables
+                        .is_empty()
+                        .then(|| (Name::from(symbol.name.as_str()), unit.result_sort))
+                }
+                kore::Sentence::Import { .. }
+                | kore::Sentence::SortDeclaration { .. }
+                | kore::Sentence::AliasDeclaration { .. }
+                | kore::Sentence::Axiom { .. }
+                | kore::Sentence::Claim { .. } => None,
+            })
+            .collect();
         // Every equation carrying `anywhere{}()`, and the left heads of the theory's other
         // equations but the `assoc{}()` and `comm{}()` laws, which keep their symbol's root
         // ([`keeps_own_root`]), for the classes of the anywhere equations' side roots
@@ -5690,7 +5715,37 @@ impl BackendDefinition {
                 && symbol.attributes.is_constructed()
                 && unit_declared.contains(name)
             {
-                Arc::make_mut(symbol).attributes.unit_law = true;
+                // A unit is an operand that leaves the other operand as it is, so a unit law
+                // equates the symbol applied with the unit in one argument position with the
+                // operand in another, which needs both an argument sort at or below the result's
+                // (the operand's) and one at or above the unit's (KCore, 2026-12-04). Where no
+                // argument sort is at or below the result's, as at an optional cell's
+                // `<c> : CCell's children -> CCell` with `unit{}(.CCell)`, or the unit's sort is
+                // at or below no argument sort, no sentence of the concept is well sorted, and
+                // the convention heads none at the symbol: the default of kk:t396 keeps its no
+                // confusion, which it alone gives there (the written no-confusion sentences of a
+                // symbol with `unit{}()` are errata, kk:t100-ctor-unit [ruling.kore] (4)), so a
+                // step that rests on it asks the row (`equated_with_variable`'s ground). A
+                // parametric declaration, or a unit whose sort is not read off the declaration,
+                // is read as possibly heading one.
+                let parametric = !symbol.sort_variables.is_empty();
+                let operand_sorted = symbol.argument_sorts.iter().any(|argument| {
+                    sort_graph
+                        .check_subsort(argument, &symbol.result_sort)
+                        .unwrap_or(true)
+                });
+                let unit_fits = unit_sorts.get(name).is_none_or(|unit| {
+                    symbol
+                        .argument_sorts
+                        .iter()
+                        .any(|argument| sort_graph.check_subsort(unit, argument).unwrap_or(true))
+                });
+                let attributes = &mut Arc::make_mut(symbol).attributes;
+                if parametric || (operand_sorted && unit_fits) {
+                    attributes.unit_law = true;
+                } else {
+                    attributes.equated_with_variable = true;
+                }
             }
         }
         // Before the classes' sources, which ask whether a member's one value rests on

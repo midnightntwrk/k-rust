@@ -1555,6 +1555,146 @@ mod tests {
         );
     }
 
+    /// A text over `SortS` with the constructors `a()` and `k(S)`, the binary
+    /// constructor `g` declared with `g_attributes` beside `constructor{}(), functional{}()`,
+    /// and `extra` sentences.
+    fn cycle_text(g_attributes: &str, extra: &str) -> BackendDefinition {
+        let source = format!(
+            r#"[]
+            module MAIN
+                sort SortS{{}} []
+                symbol a{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+                symbol k{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+                symbol g{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(){g_attributes}]
+                {extra}
+            endmodule []"#
+        );
+        let syntax = parse_definition(&source).expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// `Y = head(arguments)` over `definition`'s own symbols, in a scope of `mode`: whether the
+    /// occurs check refuted it, the readings recorded, and the points opened.
+    fn cycle_in(
+        definition: &BackendDefinition,
+        head: &str,
+        arguments: Vec<Term>,
+        mode: crate::open_point::ReadingMode,
+    ) -> (
+        bool,
+        Vec<crate::open_point::ParameterReading>,
+        Option<crate::open_point::OpenPoints>,
+    ) {
+        let term = Term::application(
+            definition.symbols()[&Name::from(head)].clone(),
+            Vec::new(),
+            arguments,
+        );
+        let scope = crate::open_point::ReadingScope::enter(mode);
+        let result = unify_term_pairs(definition, Substitution::new(), [(var("Y"), term)]);
+        let refuted = matches!(
+            result,
+            UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+        );
+        let mut readings = scope.readings();
+        readings.sort();
+        (refuted, readings, scope.opened())
+    }
+
+    /// `Y = g(Y, a)` where `g` carries `unit{}(a())`: the unit law `g(K, a()) = K`
+    /// (kk:t100-ctor-unit [ruling.kore] (2)) makes the equation hold at every `Y`, and the
+    /// default `constructors-unless-equated` of kk:t396-ctor-attribute-alone states no no
+    /// confusion of `g` (t396 (11)), without which `generated` gives no acyclicity
+    /// (kk:t710-ctor-terms-finite (1)). So the cycle refutes nothing, in either mode, and asks
+    /// nothing: the undecided pair holds in every reading. Contrast, differing only in the
+    /// cause: the same `g` without `unit{}()` is refuted in a default run, which records both
+    /// readings, and a strict run stops at them together. A `g` declared `comm{}()` heads its
+    /// commutativity law, so it is no free constructor and the pair is no cycle.
+    #[test]
+    fn a_cycle_through_a_unit_constructor_refutes_nothing() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints,
+            ReadingMode,
+        };
+        let a = |definition: &BackendDefinition| {
+            Term::application(
+                definition.symbols()[&Name::from("a")].clone(),
+                Vec::new(),
+                Vec::new(),
+            )
+        };
+        let free = cycle_text("", "");
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(
+            cycle_in(&free, "g", vec![var("Y"), a(&free)], ReadingMode::Default),
+            (true, both, None)
+        );
+        assert_eq!(
+            cycle_in(&free, "g", vec![var("Y"), a(&free)], ReadingMode::Strict),
+            (
+                false,
+                Vec::new(),
+                OpenPoints::joint([
+                    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                    OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+                ])
+            )
+        );
+        for attributes in [", unit{}(a{}())", ", comm{}()"] {
+            let equated = cycle_text(attributes, "");
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    cycle_in(&equated, "g", vec![var("Y"), a(&equated)], mode),
+                    (false, Vec::new(), None),
+                    "{attributes} {mode:?}"
+                );
+            }
+        }
+    }
+
+    /// `Y = k(Y)` where a written sentence equates `k` with a variable of its sort (no loaded
+    /// text writes one yet, so the mark is built,
+    /// `BackendDefinition::with_constructors_equated_with_variable`): `k`'s no confusion is
+    /// stated only by the default `constructors-unless-equated` of kk:t396-ctor-attribute-alone
+    /// (its (4)), so the refutation rests on it beside `generated` even where the sort writes
+    /// its no junk: a default run records both, a strict run stops at both together. Contrast:
+    /// the same text with `k` unmarked records `generated` alone.
+    #[test]
+    fn a_cycle_through_a_variable_equated_constructor_reads_constructors_unless_equated() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, OpenPoints,
+            ReadingMode,
+        };
+        let written_no_junk = cycle_text(
+            "",
+            r"axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortS{}, k{}(X0:SortS{})), a{}(), \exists{SortS{}} (X0:SortS{}, \exists{SortS{}} (X1:SortS{}, g{}(X0:SortS{}, X1:SortS{}))), \bottom{SortS{}}()) [constructor{}()]",
+        );
+        assert!(written_no_junk.finite_constructor_heads(&sort()).is_some());
+        assert_eq!(
+            cycle_in(&written_no_junk, "k", vec![var("Y")], ReadingMode::Default),
+            (true, vec![CONSTRUCTOR_TERMS_GENERATED], None)
+        );
+        let equated = written_no_junk.with_constructors_equated_with_variable(&["k"]);
+        let mut both = vec![CONSTRUCTORS_UNLESS_EQUATED, CONSTRUCTOR_TERMS_GENERATED];
+        both.sort();
+        assert_eq!(
+            cycle_in(&equated, "k", vec![var("Y")], ReadingMode::Default),
+            (true, both, None)
+        );
+        assert_eq!(
+            cycle_in(&equated, "k", vec![var("Y")], ReadingMode::Strict),
+            (
+                false,
+                Vec::new(),
+                OpenPoints::joint([
+                    OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING,
+                    OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+                ])
+            )
+        );
+    }
+
     /// regression-new spec-rule-application def62: after `Y2 := X2 -Int 1` the deferred pair
     /// `incPos(Y2) ~ X2` becomes `X2 ~ incPos(X2 -Int 1)`, a cycle through a function symbol.
     /// Such an equation can hold, since a function application may denote any value of its

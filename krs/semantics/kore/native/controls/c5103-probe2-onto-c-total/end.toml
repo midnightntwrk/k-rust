@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c5103-probe2-onto-c-total (README.md, "Controls";
+# PROBE2 (2), 2026-12-04: WTONTO with c's element from its attributes): the module whose theory is
+# read, the end, and the argument for it from the entries' rulings. Written by hand; it has no
+# catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C5103-PROBE2-ONTO-C-TOTAL"
+argument = '''
+The text: native/controls/c5101-probe2-onto-c-unvalued's with c declared with total{}() alone. So c of
+T carries total{}(), no sentence names c, and the rest is c5080's: the one sortInjection symbol inj,
+a1 of A with its one-value sentence, the subsort sentence of A < T written with inj, the no-junk
+sentence \or{T}(\exists V:A. inj{A,T}(V), \bottom{T}()) [constructor{}()], go => done, start go.
+The convention. total{}() is none of the attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s
+scope test excludes, so, as at c5101, \not{T}(\and{T}(c, inj{A,T}(Y0:A))) is in the theory (settled),
+one sortInjection{}() symbol being declared.
+c's element. c passes kk:t400-ctor-functional [ruling.kore] (3)'s reader's test, which does not read
+total{}(), and under each of its readings c has at least one element ([ruling.kore] (4)). Under
+kk:t464-total-attribute-alone's at-least-one (the default) total{}() states the same, and under its
+states-nothing nothing; either way t400's at-least-one stands. So c's element rests on no default.
+The theory has no model, as at c5101: the no-junk sentence puts c's element in inj's image, which
+t401's sentence denies (t401 [ruling.kore] (7)). The end is nomodel(kk:t400-ctor-functional,
+kk:t401-inj-ctor-distinct), strict. t464 is not named: its point does not bear, t400 admitting c's
+element under every reading.
+What this control tells: as c5101, with the attribute total{}() that kore.k's t464 rules read.
+'''
+
+[[end]]
+nomodel = ["kk:t400-ctor-functional", "kk:t401-inj-ctor-distinct"]

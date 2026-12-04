@@ -1,0 +1,17 @@
+[]
+module C5131-FLOATINF-SUB-INFINITY-WITHHELD
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // -Float, by its hook attribute, a function and not total, as K's text declares it (domains.md:1563-1570): no one-value axiom
+  hooked-symbol Lblop{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.sub")]
+  // go steps to c of -Float at the token Infinity and 1.0, both binary64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblop{}(\dv{SortF{}}("Infinity"), \dv{SortF{}}("1.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
