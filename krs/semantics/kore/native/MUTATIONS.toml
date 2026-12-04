@@ -8790,3 +8790,21 @@ misunderstanding = "C5006: the whole-text check of written equalities reads the 
     => wieOf(facts(Fu, Di, In, At, Sy), wclRead(facts(Fu, Di, In, At, Sy), wclSens(facts(Fu, Di, In, At, Sy), St, symIds(At)), 0, wieAcc(.List, .Set)))'''
   replace = '''  rule [t406-wie-conv-laws]: wclVerdicts(facts(_, _, _, _, _), _)
     => .Set'''
+
+# NJCOUNT2 (2026-12-04): MAP.choice and SET.choice kept by rule njcount-kept-hook (kore.k, wtItemHook).
+[[mutation]]
+id = "njcount2-choice-dropped"
+misunderstanding = "MAP.choice and SET.choice at their library signatures (Map) : KItem and (Set) : KItem, applied by no sentence of the List but their one-value sentence at element variables, are taken as an over-count of KItem's no-junk sentence, as before NJCOUNT2. Against the construction of rule njcount-kept-hook under every reading of the two entries that speak of choice: at a non-empty collection choice is one of its keys or members (kk:t206-collection-order-choice (1); every reading of kk:t451-collection-member-order picks one), so at restricted arguments its value lies in the generators' image C and is kept; at the empty collection each reading of t206 (4) (empty-no-value, empty-some-value, rest) allows the re-chosen value (none where it has none, an element of C where it has one). The edit makes the two names' disjunct of wtItemHook false (false andBool it). Expected killer: native/controls/c793-resid-dropped-by-map-choice (ch, MAP.choice at KItem, in go's right side only; KItem's no-junk sentence of a, b and c): kore.k answers its end, the mutant KK-WHOLETEXT-NOJUNK-COUNT, as main 4951553644 does. Support removal: it moves kore.k from a value to a ticket only."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''                        orBool H ==String "MAP.choice" orBool H ==String "SET.choice"   // NJCOUNT2, the choices (comment above)'''
+  replace = '''                        orBool (false andBool (H ==String "MAP.choice" orBool H ==String "SET.choice"))   // NJCOUNT2, the choices (comment above)'''
+
+# NJCOUNT2 (2026-12-04): a predicate conjunct of an unchanged \and read as a premise (kore.k, wtAndIn and wtPredP).
+[[mutation]]
+id = "njcount2-and-predicate-refused"
+misunderstanding = "An \\and conjunct that is a predicate pattern (\\equals, \\in, \\ceil, \\floor) in a side of an equation the no-junk count reads (wtIn, the onto form of rule wt-nojunk-count-onto) is refused as a changed term, as before NJCOUNT2, so a function D defined by f(a) = \\and(c, \\equals(a, b)) counts as an over-count. Against matching logic's meaning: a predicate denotes its sort's whole carrier or the empty set at each valuation (kk:t746-definedness-equality-membership), so \\and(c, Q) denotes c's set or the empty set, within the generators' image C either way, and where Q's truth is the same in the cut model as in the model it is cut from (wtPrem, the premise reader) the \\and denotes the same set in both; the construction of rule wt-nojunk-count-onto goes through. The edit makes wtAndIn's predicate branch false (false andBool it), so a predicate conjunct falls to wtIn, which refuses it. Expected killer: native/controls/c19-two-open-points (e2, f(a) = \\and(c, \\equals(a, b)), beside e1, f(a) = b; default end {b}): kore.k answers its end, the mutant KK-WHOLETEXT-NOJUNK-COUNT, as main 4951553644 does. Support removal: it moves kore.k from a value to a ticket only."
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''       #else #if wtPredP(P) #then wtPrem(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, Seen)'''
+  replace = '''       #else #if false andBool wtPredP(P) #then wtPrem(Sy, S, Gs, P) andBool wtAndIn(Sy, S, Gs, L, Seen)'''

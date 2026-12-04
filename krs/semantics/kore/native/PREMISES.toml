@@ -1359,3 +1359,7 @@ wholeinj-e2-injective-refused = ["defaults"]
 t406-conv-law-equated-dropped = ["defaults", "conventions"]
 # C5006 (kore.k section 5, rule [t406-wie-conv-laws]): the whole-text check reads the written sentences only, as if t406 [ruling.kore] (5)'s conventions added no law beside them.
 t406-wie-conv-laws-unread = ["conventions", "ml-meaning"]
+# NJCOUNT2 (kore.k, wtItemHook beside rule [njcount-kept-hook]): MAP.choice and SET.choice counted as an over-count, against the re-choice every reading of t206 and t451 allows.
+njcount2-choice-dropped = ["ends"]
+# NJCOUNT2 (kore.k, wtAndIn and wtPredP beside rule [wt-nojunk-count-onto]): a predicate conjunct of an unchanged \and refused, against its meaning (the whole carrier or empty) and its truth kept by the premise reader.
+njcount2-and-predicate-refused = ["ends"]
