@@ -38,8 +38,11 @@
 #   source sort A), so the subsort pair is covered; c is a symbol at T that is no generator, and the
 #   written apart sentence applies it, so wtOnto does not let it through (as at c3573) and the count is
 #   not shown: KK-WHOLETEXT-NOJUNK-COUNT, where the end by meaning is the value {done}. The ticket is
-#   precision, held under a FLOW expectation waiver; no part of the check reads one way or apartness of
-#   an injection, so no value or nomodel there rests on inj2's freeness.
+#   precision, held under a FLOW expectation waiver. It comes from c, the apart non-generator, at
+#   wtOnto, before the read forms and the alone test are asked; the count's rules on this path
+#   (wtListedOne, wtCovered, wtNoOther, wtOnto) read no one way or apartness of an injection, so the
+#   ticket does not rest on inj2's freeness, and the control does not show how the later tests take an
+#   admitted inj2.
 
 [inputs]
 DEF = { "$file" = "c5062-wtinj2-nojunk-second-injection-listed.kore" }

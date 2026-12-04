@@ -266,7 +266,7 @@ program = "native/controls/c5062-wtinj2-nojunk-second-injection-listed/kore-k.to
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-NOJUNK-COUNT\\\"\",\"String\"))" } }] }
 cites = "kk:t841-several-sort-injections"
 ticket = "KK-WHOLETEXT-NOJUNK-COUNT"
-reason = "precision; t841 (4): the text declares inj and inj2 with sortInjection{}(), so which of them t401 (1)'s convention is about is unstated and no sentence puts c's element outside inj2{A,T}'s image; the no-junk sentence \\or{T}(d, \\exists V:A. inj2{A,T}(V)) leaves a model (c in inj2's image) and the end is {done} (end.toml's argument); kore.k's whole-text count admits inj2{A,T} as a listed injection but not c, a non-generator the written apart sentence applies (wtOnto), and answers KK-WHOLETEXT-NOJUNK-COUNT; no part of the check reads an injection's one way or apartness"
+reason = "precision; t841 (4): the text declares inj and inj2 with sortInjection{}(), so which of them t401 (1)'s convention is about is unstated and no sentence puts c's element outside inj2{A,T}'s image; the no-junk sentence \\or{T}(d, \\exists V:A. inj2{A,T}(V)) leaves a model (c in inj2's image) and the end is {done} (end.toml's argument); kore.k's whole-text count admits inj2{A,T} as a listed injection but not c, a non-generator the written apart sentence applies (wtOnto), and answers KK-WHOLETEXT-NOJUNK-COUNT; the count's rules on this path (wtListedOne, wtCovered, wtNoOther, wtOnto) read no injection's one way or apartness"
 
 # T197WRITTEN2 (k-rust-a8's ruling 3 of 2026-12-03): c4537's text writes a constructor overload
 # family's no-confusion beside its overload axiom with no one-value sentence of either head, so P's
