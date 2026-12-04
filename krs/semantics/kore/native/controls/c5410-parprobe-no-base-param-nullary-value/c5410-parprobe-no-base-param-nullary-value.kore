@@ -1,0 +1,10 @@
+[]
+module C5410-PARPROBE-NO-BASE-PARAM-NULLARY-VALUE
+  // S has no hook and no domain values and nothing lies below it; s, its one constructor without sort parameters, takes S
+  sort SortS{} []
+  sort SortP{} []
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}()]
+  // h: sort-parametric, of no argument, result S
+  symbol Lblh{Q}() : SortS{} [constructor{}()]
+  symbol Lblgo{}() : SortP{} [constructor{}()]
+endmodule []
