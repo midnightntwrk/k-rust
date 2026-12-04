@@ -21,7 +21,12 @@
 //!   [`UnitNoModel::constructor_facts`] says so, and its caller records the reading;
 //! - existence: a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3))
 //!   has a value at every argument under both of that entry's readings (`one-value` and
-//!   `at-least-one` share the lower bound), so it rests on no reading.
+//!   `at-least-one` share the lower bound), so it rests on no reading. It is an ingredient no
+//!   written sentence states, though: where a meeting uses such an element, the no model names
+//!   kk:t400-ctor-functional beside kk:t100-ctor-unit ([`UnitNoModel::ingredient`]; KCore's
+//!   ruling of 2026-12-04: t400 is named exactly where the derivation uses an element only its
+//!   shared at-least-one value supplies). The law supplies some elements itself (every element
+//!   `a` is in `c(a, e())`, so `e()` is not empty), and those name no entry.
 //!
 //! `total{}()`, `injective{}()` and `functional{}()` are not read, and neither is t400's
 //! at-most-one value, which is a reading's alone: the check is weaker for it, never stronger.
@@ -31,10 +36,10 @@
 //! written sentence states it ([`UnitNoModel::one_value_reading`]).
 //!
 //! The check is taken on growing sets of facts ([`unit_law_no_model`]): first the written facts
-//! and existence alone, then with t400's `one-value`, then with `constructor{}()`'s facts, then with
-//! both. Each meeting asks only that some facts hold, so a meeting found in a pass and missed by
-//! the passes before it rests on the facts that pass adds, and one the first pass finds rests on
-//! none.
+//! alone, then with t400's `one-value`, then with `constructor{}()`'s facts, then with both; and
+//! each of these first without t400's existence, then with it. Each meeting asks only that some
+//! facts hold, so a meeting found in a pass and missed by the passes before it rests on the facts
+//! that pass adds, and one the first pass finds rests on none.
 //!
 //! Where the check finds no meeting, [`unit_law_fragment`] says whether the theory lies in a
 //! fragment where that absence shows a model ([`UnitFragment`]); outside both, nothing is known.
@@ -50,6 +55,11 @@ use super::stated_facts::{StatedFacts, passed_silence, stated_fact, stated_facts
 
 /// The entry that rules the unit law, the id of a no model it gives.
 pub const UNIT_LAW_ENTRY: &str = "kk:t100-ctor-unit";
+
+/// The entry whose reader's test gives a symbol it selects an element at every argument under
+/// both of its readings ([ruling.kore] (3), (4)), named beside [`UNIT_LAW_ENTRY`] where a meeting
+/// uses such an element ([`UnitNoModel::ingredient`]).
+pub const VALUE_COUNT_ENTRY: &str = "kk:t400-ctor-functional";
 
 /// The attributes that take a symbol out of kk:t400-ctor-functional's reader's test
 /// ([ruling.kore] (3)); `alias` is written `alias'Kywd'`, `alias` being a keyword of KORE.
@@ -107,6 +117,15 @@ pub struct UnitNoModel<'a> {
     /// Whether the meeting reads `e` one element by kk:t400-ctor-functional's `one-value` alone
     /// (meeting (c), no written sentence stating it), so that it rests on that reading.
     pub one_value_reading: bool,
+    /// Whether the meeting uses an element that only kk:t400-ctor-functional's existence gives:
+    /// the element of a symbol its reader's test selects whose one-value sentence is not written
+    /// ([`NoModelCase`]'s `other`, `first`, `second`, or `c` in (d)), where no meeting of the
+    /// written facts alone is found under the same readings. That existence is the at-least part
+    /// both of t400's readings share, so it rests on no reading, but it is an ingredient of the
+    /// no model that no written sentence states ([`UnitNoModel::ingredient`]). The elements the
+    /// law supplies itself are not counted: every element `a` is in `c(a, e())`, so `e()` is not
+    /// empty and `c(a, e())` has an element, whatever is written of `e` and `c`.
+    pub value_count_element: bool,
 }
 
 impl<'a> UnitNoModel<'a> {
@@ -117,6 +136,19 @@ impl<'a> UnitNoModel<'a> {
     #[must_use]
     pub const fn rests_on_no_reading(&self) -> bool {
         !self.constructor_facts && !self.one_value_reading
+    }
+
+    /// The entry named beside [`UNIT_LAW_ENTRY`] in the no model's set: kk:t400-ctor-functional
+    /// where the meeting uses an element only its existence gives
+    /// ([`UnitNoModel::value_count_element`]), else none: the law, the written sentences and the
+    /// non-empty carrier give every ingredient.
+    #[must_use]
+    pub const fn ingredient(&self) -> Option<&'static str> {
+        if self.value_count_element {
+            Some(VALUE_COUNT_ENTRY)
+        } else {
+            None
+        }
     }
 
     /// The facts the law meets, as the end of this no model's rendering words them.
@@ -288,6 +320,8 @@ struct Facts<'d, 'a> {
     declarations: &'d BTreeMap<&'a str, Declared<'a>>,
     constructor_facts: bool,
     one_value_reading: bool,
+    /// Whether a symbol t400's reader's test selects is read valued with no written sentence.
+    value_count_existence: bool,
 }
 
 impl Facts<'_, '_> {
@@ -321,9 +355,10 @@ impl Facts<'_, '_> {
                     && self.declarations[f].result_sort == self.declarations[g].result_sort))
     }
 
-    /// A value at every argument: a written one-value sentence, or kk:t400's reader's test.
+    /// A value at every argument: a written one-value sentence, or, where the pass reads it,
+    /// kk:t400's reader's test.
     fn valued(&self, symbol: &str) -> bool {
-        self.written.one_value(symbol) || self.t400_selected(symbol)
+        self.written.one_value(symbol) || (self.value_count_existence && self.t400_selected(symbol))
     }
 
     /// One element at every argument: a written one-value sentence, or, where the pass reads it,
@@ -379,22 +414,27 @@ pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option
     let written = stated_facts(definition, module);
     [(false, false), (false, true), (true, false), (true, true)]
         .into_iter()
-        .find_map(|(constructor_facts, one_value_reading)| {
-            let facts = Facts {
-                written: &written,
-                declarations: &declarations,
-                constructor_facts,
-                one_value_reading,
-            };
-            laws.iter().find_map(|law| {
-                meeting(law, &facts, &declarations).map(|case| UnitNoModel {
-                    law: law.clone(),
-                    case,
+        .flat_map(|readings| [(readings, false), (readings, true)])
+        .find_map(
+            |((constructor_facts, one_value_reading), value_count_existence)| {
+                let facts = Facts {
+                    written: &written,
+                    declarations: &declarations,
                     constructor_facts,
                     one_value_reading,
+                    value_count_existence,
+                };
+                laws.iter().find_map(|law| {
+                    meeting(law, &facts, &declarations).map(|case| UnitNoModel {
+                        law: law.clone(),
+                        case,
+                        constructor_facts,
+                        one_value_reading,
+                        value_count_element: value_count_existence,
+                    })
                 })
-            })
-        })
+            },
+        )
 }
 
 /// The first of [`NoModelCase`]'s meetings of `law` with `facts`, in its order.
@@ -742,6 +782,7 @@ pub fn unit_law_fragment<'a>(
         declarations: &declarations,
         constructor_facts: true,
         one_value_reading: true,
+        value_count_existence: true,
     };
     // `injective{}()` is read as one way even though the law itself, which the `unit{}(..)`
     // convention adds, equates terms headed by `c`, so that kk:t493's default
@@ -971,6 +1012,90 @@ mod tests {
             "[anywhere{}(), constructor{}(), unit",
         );
         assert_eq!(no_model(&anywhere), None);
+        // r's element and c's value at (x, r) are t400's alone: the ingredient is named.
+        let definition = parse_definition(&text).unwrap();
+        let found = unit_law_no_model(&definition, "M").unwrap();
+        assert_eq!(found.ingredient(), Some(VALUE_COUNT_ENTRY));
+    }
+
+    /// The ingredient named beside t100 (KCore's ruling of 2026-12-04): t400 exactly where the
+    /// meeting uses an element that only its existence gives, a symbol its reader's test selects
+    /// with no written one-value sentence; not where the law or a written sentence gives every
+    /// element the meeting uses.
+    #[test]
+    fn t400_is_named_exactly_where_the_meeting_uses_an_element_only_its_existence_gives() {
+        let written_one_way = "  axiom{} \\implies{SortS{}} (\\and{SortS{}} \
+             (Lblc{}(X0:SortS{}, X1:SortS{}), Lblc{}(Y0:SortS{}, Y1:SortS{})), \
+             Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []";
+        let x_apart_e = "  axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblx{}(), Lble{}())) []";
+        let x_one_value =
+            "  axiom{R} \\exists{R} (V:SortS{}, \\equals{SortS{}, R} (V:SortS{}, Lblx{}())) []";
+        let c_plain = "symbol Lblc{}(SortS{}, SortS{}) : SortS{} [unit{}(Lble{}())]";
+        let found = |body: &str| {
+            let definition = parse_definition(&module(body)).unwrap();
+            let found = unit_law_no_model(&definition, "M").unwrap();
+            (
+                found.to_string(),
+                found.rests_on_no_reading(),
+                found.ingredient(),
+            )
+        };
+        let symbols = format!(
+            "  symbol Lble{{}}() : SortS{{}} []\n  symbol Lblx{{}}() : SortS{{}} []\n  {c_plain}"
+        );
+        let meets_b = "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc one way and \
+                       Lblx apart from Lble"
+            .to_owned();
+        // c106's (b) with x's one-value sentence written: every element is written or the law's.
+        assert_eq!(
+            found(&format!(
+                "{symbols}\n{x_apart_e}\n{x_one_value}\n{written_one_way}"
+            )),
+            (meets_b.clone(), true, None)
+        );
+        // The same without it: x's element is t400's alone, under both its readings.
+        assert_eq!(
+            found(&format!("{symbols}\n{x_apart_e}\n{written_one_way}")),
+            (meets_b, true, Some(VALUE_COUNT_ENTRY))
+        );
+        // (a) at e (c170's shape; written, c's apartness would be t100 (4)'s erratum (a), so it is
+        // constructor{}()'s): e's element is the law's (every a is in c(a, e())), so no
+        // ingredient though e has no written sentence and t400's test selects it.
+        assert_eq!(
+            found(&format!(
+                "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+            )),
+            (
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lble"
+                    .to_owned(),
+                false,
+                None
+            )
+        );
+        // (a) at a symbol other than e: a written-valued x is taken over a t400-valued a that the
+        // search order meets first, so no ingredient; without x's sentence, a's element is used.
+        let constructors = format!(
+            "  symbol Lbla{{}}() : SortS{{}} [constructor{{}}()]\n  symbol Lble{{}}() : SortS{{}} []\n  \
+             symbol Lblx{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}"
+        );
+        assert_eq!(
+            found(&format!("{constructors}\n{x_one_value}")),
+            (
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lblx"
+                    .to_owned(),
+                false,
+                None
+            )
+        );
+        assert_eq!(
+            found(&constructors),
+            (
+                "the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lbla"
+                    .to_owned(),
+                false,
+                Some(VALUE_COUNT_ENTRY)
+            )
+        );
     }
 
     #[test]
