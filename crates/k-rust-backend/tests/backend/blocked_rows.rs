@@ -1082,10 +1082,35 @@ fn injections_apart_by_sorts_refute_an_overload_pair_before_its_lift_is_matched(
         let shared = sort_apart_overload_text(true, closed);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
             let (result, readings, opened) = matching(&shared, pair, mode);
+            let message = format!("shared {pair:?} {mode:?}: {result:?} {readings:?} {opened:?}");
             assert!(
-                matches!(result, MatchResult::Indeterminate { .. }),
-                "shared {pair:?} {mode:?}: {result:?} {readings:?} {opened:?}"
+                !matches!(result, MatchResult::Failed(FailReason::DifferentSorts(..))),
+                "{message}"
             );
+            // `fa` and `gb` are the least productions of `hc`'s family, which, over the first
+            // text, is closed under meets (`Int` and `Key` share no lower sort): there the
+            // separation of the two is kk:t407-overload-uncovered's, refuted under
+            // `overload-equal` in a default scope and open at the point in a strict one
+            // (k-rust-a8's ruling of 2026-12-04 on OVERREC-9; re-recorded from undecided in both
+            // scopes). Over the second the family is not closed under meets, and the pair is
+            // undecided at the point.
+            if closed && mode == ReadingMode::Default {
+                assert!(
+                    matches!(
+                        result,
+                        MatchResult::Failed(FailReason::DifferentSymbols(..))
+                    ) && readings == [OVERLOAD_EQUAL]
+                        && opened.is_none(),
+                    "{message}"
+                );
+            } else {
+                assert!(
+                    matches!(result, MatchResult::Indeterminate { .. })
+                        && readings.is_empty()
+                        && opened == Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS.into()),
+                    "{message}"
+                );
+            }
         }
     }
 
@@ -3613,17 +3638,33 @@ fn an_overload_family_refutation_follows_the_family_closure() {
 /// `s(Key)`, with `Int < Exp` and `Key < Exp` sharing no lower sort, beside the constructors
 /// `c()` and `done()` outside it. The text writes the no-confusion of `c` and `done` alone and
 /// the one-way sentence of each member: no sentence states a member apart from anything. With
-/// `written`, kompile's no-confusion of every two constructors of one sort is written too,
-/// members included (`support::with_constructor_axioms`).
-fn member_kind_text(written: bool) -> BackendDefinition {
-    let syntax = parse_definition(include_str!("../fixtures/overload-members-unstated.kore"))
-        .expect("the definition parses");
-    let syntax = if written {
+/// `MemberText::Written`, kompile's no-confusion of every two constructors of one sort is written
+/// too, members included (`support::with_constructor_axioms`). `MemberText::NoMeet` is the
+/// unwritten text `fixtures/overload-members-unstated-no-meet.kore`, with a sort `Low` below
+/// both `Int` and `Key` and no production at it: the family is not closed under meets.
+fn member_kind_text(text: MemberText) -> BackendDefinition {
+    let syntax = parse_definition(match text {
+        MemberText::NoMeet => include_str!("../fixtures/overload-members-unstated-no-meet.kore"),
+        _ => include_str!("../fixtures/overload-members-unstated.kore"),
+    })
+    .expect("the definition parses");
+    let syntax = if text == MemberText::Written {
         with_constructor_axioms(syntax)
     } else {
         syntax
     };
     BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads")
+}
+
+/// The texts of [`member_kind_text`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MemberText {
+    /// No sentence states a member apart from anything; the family is closed under meets.
+    Unstated,
+    /// Every two constructors' no-confusion written, members included.
+    Written,
+    /// As `Unstated`, in a family not closed under meets.
+    NoMeet,
 }
 
 /// How a pair of roots is answered, as [`an_overload_familys_separation_follows_its_text`] pins.
@@ -3634,10 +3675,11 @@ enum Separation {
     /// kk:t407-overload-uncovered's separation in a family closed under meets: refuted with
     /// `overload-equal` recorded in a default scope, the point open in a strict one.
     OverloadEqual,
+    /// kk:t407-overload-uncovered's separation in a family not closed under meets: undecided in
+    /// every scope, nothing recorded, the point named.
+    OpenAtPoint,
     /// Not refuted in any scope.
     NotRefuted,
-    /// Left undecided in every scope, nothing recorded, nothing open.
-    LiftedUndecided,
 }
 
 /// The separation of an overload family's members ([`member_kind_text`]), in both reading modes
@@ -3655,9 +3697,9 @@ enum Separation {
 ///   the family is closed under meets, Q68);
 /// - two least members, `p(X)` against `s(key())`: both are lifted through their written
 ///   overload axioms to the general `g(inj(X))` and `g(inj(key()))`, whose uninterpreted root is
-///   not decomposed, so the pair is left undecided with nothing asked (sound; a refutation is
-///   open: through `g`'s written one-way sentence the arguments are two injections apart by
-///   t401, or by t407's separation);
+///   not decomposed; the separation of the two least members is t407's, `overload-equal` in a
+///   family closed under meets (k-rust-a8's ruling of 2026-12-04 on OVERREC-9, re-pinned from
+///   undecided with nothing asked);
 /// - the general member against a least one, `g(X)` against `s(key())`: at covered arguments
 ///   the written overload axiom makes `g(inj(key()))` and `s(key())` one term, so the pair is
 ///   never refuted (`X` may be `inj{Key, Exp}(key())`);
@@ -3669,13 +3711,25 @@ enum Separation {
 /// refuted in every scope with nothing recorded, `g(X)` against `s(key())` too (that text has no
 /// model: the sentence and the overload axiom contradict at `X = inj(key())`). The injection,
 /// which no such sentence names, stays t407's.
+///
+/// Contrast, the same unwritten text in a family not closed under meets (`MemberText::NoMeet`,
+/// `Low < Int` and `Low < Key` with no production at `Low`): `p(i)` and `s(k)` may then be one
+/// element at an `i` and a `k` injected from `Low`, arguments no production covers, so each
+/// separation that was t407's `overload-equal` is undecided at the point, nothing recorded, in
+/// every scope; the pairs no separation decides are answered as before.
 #[test]
 fn an_overload_familys_separation_follows_its_text() {
+    use k_rust_backend::definition::FamilyClosure;
     let point = OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS;
     let injection = "inj{SortKey{}, SortExp{}}(key{}())";
     let mut mismatches = Vec::new();
-    for written in [false, true] {
-        let definition = member_kind_text(written);
+    for text in [
+        MemberText::Unstated,
+        MemberText::Written,
+        MemberText::NoMeet,
+    ] {
+        let written = text == MemberText::Written;
+        let definition = member_kind_text(text);
         let symbols = definition.symbols();
         assert_eq!(symbols["g"].attributes.head_role(), HeadRole::Uninterpreted);
         assert_eq!(
@@ -3686,6 +3740,23 @@ fn an_overload_familys_separation_follows_its_text() {
             symbols["g"].attributes.stated_facts().apart_from("c"),
             written
         );
+        let closure = if text == MemberText::NoMeet {
+            FamilyClosure::NotMeetClosed
+        } else {
+            FamilyClosure::MeetClosed
+        };
+        for member in ["g", "p", "s"] {
+            assert_eq!(
+                definition.overloads().family(&member.into()),
+                Some(closure),
+                "{text:?} {member}"
+            );
+        }
+        let separation = if text == MemberText::NoMeet {
+            Separation::OpenAtPoint
+        } else {
+            Separation::OverloadEqual
+        };
         let by_text = |unwritten| {
             if written {
                 Separation::Written
@@ -3694,17 +3765,9 @@ fn an_overload_familys_separation_follows_its_text() {
             }
         };
         for (pattern, subject, expected) in [
-            (
-                "p{}(X:SortInt{})",
-                "s{}(key{}())",
-                by_text(Separation::LiftedUndecided),
-            ),
-            ("p{}(X:SortInt{})", injection, Separation::OverloadEqual),
-            (
-                "g{}(X:SortExp{})",
-                "c{}()",
-                by_text(Separation::OverloadEqual),
-            ),
+            ("p{}(X:SortInt{})", "s{}(key{}())", by_text(separation)),
+            ("p{}(X:SortInt{})", injection, separation),
+            ("g{}(X:SortExp{})", "c{}()", by_text(separation)),
             (
                 "g{}(X:SortExp{})",
                 "s{}(key{}())",
@@ -3729,8 +3792,8 @@ fn an_overload_familys_separation_follows_its_text() {
                     let indeterminate = matches!(result, MatchResult::Indeterminate { .. });
                     let holds = match (expected, mode) {
                         (Separation::NotRefuted, _) => !failed,
-                        (Separation::LiftedUndecided, _) => {
-                            indeterminate && recorded == (Vec::new(), None)
+                        (Separation::OpenAtPoint, _) => {
+                            indeterminate && recorded == (Vec::new(), Some(point.into()))
                         }
                         (Separation::OverloadEqual, ReadingMode::Strict) => {
                             indeterminate && recorded == (Vec::new(), Some(point.into()))
@@ -3749,7 +3812,7 @@ fn an_overload_familys_separation_follows_its_text() {
                             "Success"
                         };
                         mismatches.push(format!(
-                            "written {written} {match_mode:?} {mode:?} {pattern} {subject}: \
+                            "{text:?} {match_mode:?} {mode:?} {pattern} {subject}: \
                              expected {expected:?}, got {outcome} {recorded:?}"
                         ));
                     }

@@ -1558,6 +1558,16 @@ enum Instances {
     Withheld,
 }
 
+/// How a nested match compares an overload lift's pair ([`Matcher::compare_lifted`]).
+enum LiftedComparison {
+    /// Refuted outside a tentative decomposition.
+    Refuted(FailReason),
+    /// Nothing refuted, some pair left deferred or undecided.
+    Undecided,
+    /// Matched, or refuted only past a tentative decomposition.
+    Other,
+}
+
 /// How the bindings of a successful match relate to its subject.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Bindings {
@@ -3035,10 +3045,12 @@ impl<'a> Matcher<'a> {
     /// Whether `reason` is a clash of roots that an overload row separated (ruling a8, case (d)):
     /// one side an application, directly or under one injection, of a production of an overload
     /// family kk:t407-overload-uncovered rules, or of a constructor production overloading a
-    /// function production (kk:t330-ovl-fun-ctor, [`Self::overloads_function`]). The only
-    /// `DifferentSymbols` clash is built past [`Self::separates_overloaded_roots`], which
-    /// separates such a pair only where the row's reading gives it (recording it, or under
-    /// strict naming the point and deferring), so the refutation already rests on that row: the
+    /// function production (kk:t330-ovl-fun-ctor, [`Self::overloads_function`]). Such a
+    /// `DifferentSymbols` clash is built past [`Self::separates_overloaded_roots`], or for two
+    /// least productions past [`crate::open_point::separates_overload_family`]
+    /// (`HeadClash::least_members`), each of which separates the pair only where the row's
+    /// reading gives it (recording it, or under strict naming the point and deferring), so the
+    /// refutation already rests on that row: the
     /// family's own sentences govern the production's value at uncovered arguments (at covered
     /// ones its overload equation evaluates it first, kk:t197-overload-ctor), and neither
     /// kk:t396 nor [`crate::term::head::UnvaluedHead`] is asked. A member of a family no row
@@ -3258,20 +3270,51 @@ impl<'a> Matcher<'a> {
             // written equations they change only which terms are compared: the refutation is the
             // nested one's, which asked every reading of apartness it rests on, and asks nothing
             // more (k-rust-a8's rulings Q43c, Q57 of 2026-12-04).
-            if let Some(steps) = ruled_overload_family(&[&pattern, &subject])
-                && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
-            {
-                let steps = crate::open_point::OverloadSteps {
-                    written_decomposition: lifts_written,
-                    ..steps
-                };
-                return if !self.tentative_arguments
-                    && crate::open_point::separates_overload_family(steps)
-                {
-                    Err(reason)
-                } else {
-                    self.defer(pattern, subject)
-                };
+            if let Some(steps) = ruled_overload_family(&[&pattern, &subject]) {
+                match self.compare_lifted(&lifted_pattern, &lifted_subject) {
+                    LiftedComparison::Refuted(reason) => {
+                        let steps = crate::open_point::OverloadSteps {
+                            written_decomposition: lifts_written,
+                            ..steps
+                        };
+                        return if !self.tentative_arguments
+                            && crate::open_point::separates_overload_family(steps)
+                        {
+                            Err(reason)
+                        } else {
+                            self.defer(pattern, subject)
+                        };
+                    }
+                    // Two different least productions of one family, whose lifts the nested
+                    // match leaves undecided (their common greater production is not
+                    // decomposed): kk:t407-overload-uncovered governs every member of a family,
+                    // least ones included, and separates the two by `overload-equal`'s
+                    // distinctness, the family's reading asked as at any root separation (its
+                    // closure under meets read from the family's classification). In a family
+                    // closed under meets two least productions' argument sorts share no lower
+                    // bound (a production at their meet would be below both), so no covered
+                    // argument is common to them; elsewhere their terms may meet at arguments no
+                    // production covers, and the policy leaves the pair undecided at the point
+                    // (k-rust-a8's rulings of 2026-12-04 on OVERREC-8 and OVERREC-9).
+                    LiftedComparison::Undecided
+                        if self.least_members_of_one_family(&pattern, &subject) =>
+                    {
+                        let steps = crate::open_point::OverloadSteps {
+                            written_decomposition: false,
+                            ..steps
+                        };
+                        return if !self.tentative_arguments
+                            && crate::open_point::separates_overload_family(steps)
+                        {
+                            Err(FailReason::DifferentSymbols(HeadClash::least_members(
+                                pattern, subject,
+                            )))
+                        } else {
+                            self.defer(pattern, subject)
+                        };
+                    }
+                    LiftedComparison::Undecided | LiftedComparison::Other => {}
+                }
             }
             // Comparing the lifted pair equates each lifted side with its own term through the
             // overload equation at covered arguments, which `distinct` denies of a constructor
@@ -3554,7 +3597,7 @@ impl<'a> Matcher<'a> {
                 // arguments' match is a sufficient instance only: it binds what suffices, and a
                 // refutation of the arguments refutes nothing. The reading is asked when the
                 // match concludes ([`Matcher::conclude`]), so a nested refutation of a lift
-                // ([`Matcher::refutes_lifted`]) asks nothing of its own.
+                // ([`Matcher::compare_lifted`]) asks nothing of its own.
                 // Where every step the production is the greater of is written, the decomposition
                 // asks nothing (`open_point::OverloadSteps::written_decomposition`, k-rust-a8's
                 // rulings Q48 (a), Q57): the pair is decomposed as a free constructor's, and the
@@ -4567,11 +4610,13 @@ impl<'a> Matcher<'a> {
         refuted && !nested.tentative_arguments
     }
 
-    /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
-    /// this matcher's mode and evidence and none of its bindings; `None` where it matches, is
-    /// undecided, or fails only past a tentative decomposition. A refutation the lifted pair meets
-    /// once the other pairs' bindings apply is not this one.
-    fn refutes_lifted(&self, pattern: &Term, subject: &Term) -> Option<FailReason> {
+    /// The comparison of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
+    /// this matcher's mode and evidence and none of its bindings: its refutation, outside a
+    /// tentative decomposition; left undecided, nothing refuted and some pair deferred or
+    /// undecided; or otherwise (matched, or refuted only past a tentative decomposition, which
+    /// refutes nothing). A refutation the lifted pair meets once the other pairs' bindings apply
+    /// is not this one.
+    fn compare_lifted(&self, pattern: &Term, subject: &Term) -> LiftedComparison {
         let mut nested = Matcher::new(
             self.mode,
             self.sorts,
@@ -4586,9 +4631,30 @@ impl<'a> Matcher<'a> {
             .clone_from(&self.normal_forms.given.0);
         nested.unread_frames = self.unread_frames;
         match nested.run() {
-            Err(reason) if !nested.tentative_arguments => Some(reason),
-            Err(_) | Ok(()) => None,
+            Err(reason) if !nested.tentative_arguments => LiftedComparison::Refuted(reason),
+            Ok(()) if !nested.indeterminate.is_empty() || nested.undecided.is_some() => {
+                LiftedComparison::Undecided
+            }
+            Err(_) | Ok(()) => LiftedComparison::Other,
         }
+    }
+
+    /// Whether `pattern` and `subject` are applications, directly or under one injection, of two
+    /// different least productions of one overload family: each overloads no production.
+    fn least_members_of_one_family(&self, pattern: &Term, subject: &Term) -> bool {
+        let (Some(definition), Some(left), Some(right)) = (
+            self.definition,
+            overload_head(pattern),
+            overload_head(subject),
+        ) else {
+            return false;
+        };
+        let overloads = definition.overloads();
+        left.name != right.name
+            && overloads.family_index(&left.name).is_some()
+            && overloads.family_index(&left.name) == overloads.family_index(&right.name)
+            && overloads.overloaded_by(&left.name).is_empty()
+            && overloads.overloaded_by(&right.name).is_empty()
     }
 
     /// Whether some production of the overload family of `pattern`'s head may build a value of
