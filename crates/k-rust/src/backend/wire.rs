@@ -3604,6 +3604,11 @@ fn run_coverage_output<K: WireKore>(
         windows: coverage
             .windows
             .map(|windows| windows.into_iter().collect()),
+        equation_edges: coverage
+            .equation_edges
+            .into_iter()
+            .map(|(parent, child)| super::EquationEdgeOutput { parent, child })
+            .collect(),
     })
 }
 

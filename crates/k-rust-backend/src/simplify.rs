@@ -2428,6 +2428,9 @@ fn evaluate_equation_condition(
 ) -> SimplifyResult<EquationCondition> {
     let rule_id = rule.unique_id.as_str();
     crate::coverage::note_matched(rule_id);
+    // The equations the decision applies are the children of this one, a memo's verdict
+    // included (`coverage::RunCoverage::equation_edges`).
+    let _parent = crate::coverage::EquationScope::open(rule_id);
     let (requires, matched) = instance.into_requires();
     let guard = if crate::coverage::records_guards() {
         crate::coverage::enter_equation_condition(
@@ -8142,6 +8145,7 @@ fn simplify_lineage(
 ) -> SimplifyResult<Simplification> {
     let mut term = term.clone();
     let mut lineage = Lineage {
+        parent: None,
         values: None,
         retry: None,
         frames: Vec::new(),
@@ -8234,6 +8238,9 @@ fn simplify_lineage(
 /// `values` and each frame's `evaluation` leaves thread-local stacks (`UnspecifiedValues`,
 /// `UnspecifiedEvaluation`).
 struct Lineage {
+    /// From the first round whose root step applied an equation on, the scope of the last such
+    /// equation, whose result the rounds after it simplify (`coverage::EquationScope::follow`).
+    parent: Option<crate::coverage::EquationScope>,
     /// The values this lineage's nested lineages computed for `Unspecified` applications, open
     /// from the first such step on (`UnspecifiedValues`).
     values: Option<UnspecifiedValues>,
@@ -8417,6 +8424,10 @@ impl Lineage {
         execution: Option<&mut ExecutionEvaluationContext>,
     ) -> SimplifyResult<ControlFlow<Term, Term>> {
         let (root, root_step, root_equation, unspecified) = root?;
+        // The rounds after this one simplify the result of the equation it applied.
+        if let Some(rule) = &root_equation {
+            crate::coverage::EquationScope::follow(&mut self.parent, &rule.attributes.unique_id);
+        }
         // Nothing in the lineage was `\bottom` before this round: the ceil equations of the
         // applications it rewrote are refuted if this round finds it (`CeilStep`).
         let defined_before =
@@ -10418,6 +10429,9 @@ fn unspecified_function_scan(
         (None, Some((RecordedOutcome::Value(result, rule, facts), reads))) => {
             UnspecifiedEvaluation::reach(&reads);
             crate::path_facts::replay(&facts);
+            // The served application is the work of the scope open here, which the record's key
+            // does not hold (`coverage::RunCoverage::equation_edges`).
+            crate::coverage::note_served(&rule.attributes.unique_id);
             let step = if term.attributes().variables.is_empty() && result.is_unconditional() {
                 RootStep::DeterminedFunctionStep
             } else {
