@@ -17,6 +17,11 @@
 # - gate-executable: scripts build the binary by its target name and run it as a tool.
 
 [[binary]]
+name = "alpha_invariance"
+kind = "process-state"
+reason = "each installs a process-wide panic hook, and under plain cargo test concurrent take_hook/set_hook can lose one hook"
+
+[[binary]]
 name = "choice_sampling"
 kind = "required-features"
 reason = "it needs the `choice-sampling` feature, which no other build enables"
@@ -40,6 +45,11 @@ reason = "it bounds the peak RSS of `krust kcompile` children; nextest runs it a
 name = "kompile_scaling"
 kind = "process-state"
 reason = "it records the wall time, peak RSS and timing residual of release `krust` children; nextest runs it alone (group machine-measurement), and `cargo test` alone as its own binary"
+
+[[binary]]
+name = "ml_positions"
+kind = "process-state"
+reason = "each installs a process-wide panic hook, and under plain cargo test concurrent take_hook/set_hook can lose one hook"
 
 [[binary]]
 name = "timings_residual"

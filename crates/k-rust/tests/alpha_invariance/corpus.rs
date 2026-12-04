@@ -10,7 +10,7 @@ use toml::Value;
 
 use super::harness::{Case, Program, Scope, Text};
 
-const MANIFEST: &str = include_str!("../../../../../scripts/reference-differential.toml");
+const MANIFEST: &str = include_str!("../../../../scripts/reference-differential.toml");
 
 /// The cases whose sources live in a large checkout beside the workspace; never in the corpus.
 const REAL_SEMANTICS: [&str; 3] = ["wasm", "mir", "evm-equivalence"];

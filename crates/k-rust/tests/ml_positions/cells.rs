@@ -5,7 +5,7 @@
 //! Cell names are those of the audit's probe matrix (`<group>/<position>__<construct>`); the
 //! cells added after its review keep the same scheme.
 
-use super::{
+use crate::{
     Allow, CellSpec, Code, Expect, Leaf, ML_CONSTRUCT_POSITION, Meaning, Route, Run, Verdict, leaf,
 };
 

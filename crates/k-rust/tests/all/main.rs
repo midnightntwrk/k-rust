@@ -10,7 +10,6 @@
 // when each file was a binary of its own.
 #![allow(clippy::duplicate_mod)]
 
-mod alpha_invariance;
 mod amendments;
 mod attribute_records;
 #[cfg(feature = "cli")]
@@ -93,7 +92,6 @@ mod match_target_names;
 #[cfg(feature = "z3-inference")]
 mod measure_ratchet;
 mod ml_conditions;
-mod ml_positions;
 mod ml_predicate_reading;
 mod module_to_kore;
 mod offered_inertness;

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The matching-logic position matrix (crates/k-rust/tests/all/ml_positions.rs): run its ignored shards
+# The matching-logic position matrix (crates/k-rust/tests/ml_positions.rs): run its ignored shards
 # and its completeness test in the portable build, then in the native (`z3-inference`) build, both in the test profile, so
 # debug assertions and the kompile invariants run on every cell.
 set -euo pipefail
@@ -10,7 +10,7 @@ usage() {
   cat <<'EOF'
 usage: scripts/ml-positions.sh [SHARD...]
 
-Run the shards of crates/k-rust/tests/all/ml_positions.rs (every shard by default; a SHARD is a test
+Run the shards of crates/k-rust/tests/ml_positions.rs (every shard by default; a SHARD is a test
 name such as cond_rule_requires) in the portable and the native build. KRUST_GATE_Z3 selects how
 the native build acquires Z3 as for the reference gates (gh-release, the default, downloads the
 release; system links the Z3 the environment provides), KRUST_GATE_TARGET_DIR the target
@@ -43,15 +43,10 @@ target_dir=${KRUST_GATE_TARGET_DIR:-$workspace/target/gates}
 
 matrix() {
   cargo test --locked --manifest-path "$workspace/Cargo.toml" --target-dir "$target_dir" \
-    -p k-rust --no-default-features "$@" --test all -- --include-ignored "${filters[@]}"
+    -p k-rust --no-default-features "$@" --test ml_positions -- --include-ignored "${shards[@]}"
 }
 
 shards=("$@")
-# The matrix is the module ml_positions of the test binary `all`: every filter is a name in it.
-filters=(ml_positions::)
-if ((${#shards[@]} > 0)); then
-  filters=("${shards[@]/#/ml_positions::}")
-fi
 echo "[ml-positions] portable build" >&2
 matrix || exit 1
 echo "[ml-positions] native build (features $native_features)" >&2
