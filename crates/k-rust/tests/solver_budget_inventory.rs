@@ -59,11 +59,13 @@ const BUILDS: &[Build] = &[
         options: "options",
     },
     // The native flow's direct answer (`direct_record` is `direct_record_under` with no named
-    // readings): the backend's own default, Z3 resource units
-    // (`BackendOptions::DEFAULT.smt_budget`, asserted by `library_defaults_are_units`).
+    // readings), whose run `run_record` builds the backend since DIRECTTEXT (c46f2555b2) moved
+    // the run out of `direct_record_under`: the backend's own default, Z3 resource units
+    // (`BackendOptions::DEFAULT.smt_budget`, asserted by `library_defaults_are_units`); the
+    // request's `direct_answer::Budget` bounds only the search's depth and breadth.
     Build {
         file: "crates/k-rust/src/direct_answer.rs",
-        function: "direct_record_under",
+        function: "run_record",
         options: "BackendOptions::DEFAULT",
     },
     // krust's commands: their `SmtArgs` (`--smt-timeout` asks for the clock).
