@@ -1,0 +1,13 @@
+[]
+module C5042-CONVLAW3-WRITTEN-IDEM-UNVALUED-T836-ONLY
+  sort SortS{} []
+  symbol a{}() : SortS{} [constructor{}(), functional{}()]
+  symbol b{}() : SortS{} [constructor{}(), functional{}()]
+  symbol c{}(SortS{}, SortS{}) : SortS{} [idem{}()]
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, a{}())) []
+  axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, b{}())) []
+  axiom{R} \equals{SortS{}, R}(c{}(K:SortS{}, K:SortS{}), K:SortS{}) [idem{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(c{}(X1:SortS{}, X2:SortS{}), a{}())) []
+  axiom{} \rewrites{SortS{}}(a{}(), b{}()) []
+endmodule []
