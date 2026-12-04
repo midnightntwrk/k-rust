@@ -12771,7 +12771,7 @@ module KORE-NATIVE
   rule njInjApartEntry() => "kk:t401-inj-ctor-distinct"
   syntax List ::= njClosed(List)                                              [function, total, symbol(njClosed)]
   rule njClosed(.List) => .List
-  rule njClosed(ListItem(stated(Vs, P:KorePattern, As)) L) => ListItem(stated(Vs, P, As)) njClosed(L)
+  rule njClosed(ListItem(stated(W:KoreSortVars, P:KorePattern, As)) L) => ListItem(stated(W, P, As)) njClosed(L)
     requires freeVars(P, .Set) ==K .Set
   rule njClosed(ListItem(_) L) => njClosed(L) [owise]
   syntax Bool ::= njInjNoModelIn(Facts, List)                                 [function, total, symbol(njInjNoModelIn)]
