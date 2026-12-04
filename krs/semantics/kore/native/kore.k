@@ -12790,15 +12790,18 @@ module KORE-NATIVE
   //   are listed in.
   //   Consistency (fcConsistent): where the closure makes two terms one that the matcher, without
   //   it, finds apart, the text has no model under the facts kore.k reads; nothing is recorded then,
-  //   and the run goes on as before (the split gate's ticket), never to a value.
+  //   and the run goes on as before (the split gate's ticket), never to a value. The matcher reads
+  //   the facts without LAWGUARD's tie items, and a verdict that is no evidence of a model (an open
+  //   point, a construct not read) records nothing either (LAWGUARD3, rule [fc-consistent-decided]).
   // Not read: equalities under a premise or with variables, terms holding a hooked symbol or a \dv,
   // a no-junk sentence of two generators or more, t842's class (ii), an apartness not written.
   syntax DPair ::= forcedEq(KorePattern, KorePattern) [symbol(forcedEq)]
   syntax FcPair ::= fcPair(KorePattern, KorePattern)  [symbol(fcPair)]
   syntax Facts ::= forcedRecord(Facts, List)                    [function, total, symbol(forcedRecord)]   // the facts, the stated sentences
-                 | forcedWith(Facts, List)                      [function, total, symbol(forcedWith)]     // .., the seeds
-                 | forcedTerms(Facts, List, Set)                [function, total, symbol(forcedTerms)]    // .., the terms, the seeds as pairs
+                 | forcedWith(Facts, List, List)                [function, total, symbol(forcedWith)]     // .., the stated sentences, the seeds
+                 | forcedTerms(Facts, Facts, List, Set)         [function, total, symbol(forcedTerms)]    // .., the facts untied, the terms, the seeds as pairs
                  | forcedPut(Bool, Facts, Set)                  [function, total, symbol(forcedPut)]
+                 | fcUntied(Facts, List)                        [function, total, symbol(fcUntied)]       // the facts without LAWGUARD's tie items
   syntax List ::= fcSeeds(Facts, List)                          [function, total, symbol(fcSeeds)]
                 | fcWritten(Facts, List)                        [function, total, symbol(fcWritten)]
                 | fcBounds(Map, List, List)                     [function, total, symbol(fcBounds)]       // the symbols, all stated, those to scan
@@ -12826,12 +12829,16 @@ module KORE-NATIVE
                 | fcTrans(KorePattern, KorePattern, List, Set)  [function, total, symbol(fcTrans)]
                 | fcCong(KorePattern, KorePattern, Set)         [function, total, symbol(fcCong)]
                 | fcArgs(KorePatterns, KorePatterns, Set)       [function, total, symbol(fcArgs)]
-                | fcConsistent(Facts, List, List, Set)          [function, total, symbol(fcConsistent)]   // .., the terms, those left, the pairs
-                | fcConsistentA(Facts, KorePattern, List, Set)  [function, total, symbol(fcConsistentA)]
-  rule forcedRecord(Fa, St) => forcedWith(Fa, fcSeeds(Fa, St))
-  rule forcedWith(Fa, .List) => Fa
-  rule forcedWith(Fa, Seeds:List) => forcedTerms(Fa, fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
-  rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(fcConsistent(Fa, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))
+                | fcConsistent(Facts, Facts, List, List, Set)   [function, total, symbol(fcConsistent)]   // the facts, untied, the terms, those left, the pairs
+                | fcConsistentA(Facts, Facts, KorePattern, List, Set) [function, total, symbol(fcConsistentA)]
+                | fcNoClash(Match)                              [function, total, symbol(fcNoClash)]
+                | fcFactOnly(Answer)                            [function, total, symbol(fcFactOnly)]
+  rule forcedRecord(Fa, St) => forcedWith(Fa, St, fcSeeds(Fa, St))
+  rule forcedWith(Fa, _, .List) => Fa
+  rule forcedWith(Fa, St, Seeds:List) => forcedTerms(Fa, fcUntied(Fa, St), fcTerms(Seeds, .List), fcSeedSet(Seeds)) [owise]
+  rule forcedTerms(Fa, Fv, U:List, R0:Set) => forcedPut(fcConsistent(Fa, Fv, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))
+  rule fcUntied(facts(Fu, Di, In, At, Sy), St) => facts(Fu -Set tiedOf(St), Di, In, At, Sy)
+  rule fcUntied(Fa, _) => Fa [owise]
   rule forcedPut(true, facts(Fu, Di, In, At, Sy), R:Set) => facts(Fu, Di |Set R, In, At, Sy)
   rule forcedPut(_, Fa, _) => Fa [owise]
   rule fcSeeds(Fa, St) => fcWritten(Fa, St) fcBounds(cxSyOf(Fa), St, St) fcNj(Fa, St)
@@ -12930,14 +12937,43 @@ module KORE-NATIVE
   rule fcArgs(`kore'Patterns`(A:KorePattern, As:KorePatterns), `kore'Patterns`(B:KorePattern, Bs:KorePatterns), R:Set)
     => (A ==K B orBool forcedEq(A, B) in R) andBool fcArgs(As, Bs, R)
   rule fcArgs(_, _, _) => false [owise]
-  // consistency: no pair of the closure is apart by the matcher without it
-  rule fcConsistent(_, _, .List, _) => true
-  rule fcConsistent(Fa, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, A, U, R) andThenBool fcConsistent(Fa, U, As, R)
-  rule fcConsistent(Fa, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, U, As, R) [owise]
-  rule fcConsistentA(_, _, .List, _) => true
-  rule fcConsistentA(Fa, A:KorePattern, ListItem(B:KorePattern) Bs:List, R:Set)
-    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, A, Bs, R)
-  rule fcConsistentA(Fa, A:KorePattern, ListItem(_) Bs:List, R:Set) => fcConsistentA(Fa, A, Bs, R) [owise]
+  // consistency: no pair of the closure is apart by the matcher without it, nor met by a verdict that
+  // is no evidence of a model (LAWGUARD3, rule [fc-consistent-decided]).
+  // The question fcConsistent answers is whether the facts kore.k reads leave the text a model in
+  // which the closure's pairs are one set; a recorded pair is then a fact forcedeq-meet decides a
+  // match by, so a value. A text with no model has no value as its end (its end is a no model), so
+  // a record is right only where the verdict at the pair shows no clash. Two verdicts do not:
+  //   (1) a verdict LAWGUARD's guard withholds (section 3, tiedApartWhy and the readers of (6)). The
+  //       guard withholds a DECIDED apart beside an equation that ties the pair, because the equation
+  //       may contradict it: then the text has no model, never a model. At this site every pair is
+  //       one the written equalities make one set, so the guard is met by construction (the seeds'
+  //       own equations, or LAWGUARD2's closure through a third term, as at native/controls/c5200:
+  //       d() = P(a()) and d() = c() beside t396's decided P apart from c). So the test reads the
+  //       facts without the tie items (fcUntied: Fu less tiedOf(St), the very items ctxWith put in):
+  //       the matcher's verdict as the facts decide it, and a decided apart is no record, as before
+  //       LAWGUARD. The guard's own reason (an equation may contradict a decided fact) is no reason
+  //       to record here; it is the reason not to. Reading the untied facts can only add apart
+  //       verdicts (the guard turns noWhy into a ticket, never the reverse), so it records less.
+  //   (2) an undecided verdict whose ticket names no missing fact: a reading point open (openAt:
+  //       one reading decides apart, and under it the text has no model) or a construct not read
+  //       (no evidence either way). A verdict undecided only because a fact is unstated or the
+  //       value unnamed (factTicket: ticketUnstated, ticketSilent) states no clash: no reading
+  //       decides the two apart, so the closure may hold in a model; those record, as before.
+  // Where nothing is recorded the run goes on to the split gate's ticket, never to a value
+  // (support removal only). The mutation fc-consistent-decided-dropped reads the guarded facts and
+  // counts every verdict but apart as consistent (the rule before LAWGUARD3); killer c5200.
+  rule fcConsistent(_, _, _, .List, _) => true
+  rule fcConsistent(Fa, Fv, U:List, ListItem(A:KorePattern) As:List, R:Set) => fcConsistentA(Fa, Fv, A, U, R) andThenBool fcConsistent(Fa, Fv, U, As, R)
+  rule fcConsistent(Fa, Fv, U:List, ListItem(_) As:List, R:Set) => fcConsistent(Fa, Fv, U, As, R) [owise]
+  rule fcConsistentA(_, _, _, .List, _) => true
+  rule [fc-consistent-decided]: fcConsistentA(Fa, Fv, A:KorePattern, ListItem(B:KorePattern) Bs:List, R:Set)
+    => (notBool (forcedEq(A, B) in R) orBool fcNoClash(match(Fv, A, B))) andBool fcConsistentA(Fa, Fv, A, Bs, R)
+  rule fcConsistentA(Fa, Fv, A:KorePattern, ListItem(_) Bs:List, R:Set) => fcConsistentA(Fa, Fv, A, Bs, R) [owise]
+  rule fcNoClash(apart) => false
+  rule fcNoClash(undecided(W:Answer)) => fcFactOnly(W)
+  rule fcNoClash(_) => true [owise]
+  rule fcFactOnly(unsupported(T:String)) => factTicket(T)
+  rule fcFactOnly(_) => false [owise]
   rule <k> finOpenBy(true, _, _, _) => .K </k>
        <answer> _ => unsupported(ticketFinCarrier()) </answer>
   rule <k> finOpenBy(false, Cx, S:KoreSort, P:KorePattern) => finApartBy(finApartOpen(cxFa(Cx)), Cx, S, P) </k>

@@ -8272,11 +8272,11 @@ misunderstanding = "a state T that is one set with a left side L is taken to be 
 
 [[mutation]]
 id = "forcedeq-consistency-dropped"
-misunderstanding = "the forced equalities are recorded even where their closure makes one set of two terms the matcher finds apart, as if a text could equate apart terms and keep a model (against introduction-to-matching-logic.tex:767-786: such a text has no model, and no finals list is its end). The edit drops fcConsistent's test from forcedTerms (kore.k section 5). It acts only at a text with no model that kore.k's whole-text checks do not decide; there kore.k keeps the split gate's ticket, which no control's end states: survivor, needs killer (FORCEDEQ, 2026-12-02; not run, no control id block held)."
+misunderstanding = "the forced equalities are recorded even where their closure makes one set of two terms the matcher finds apart, as if a text could equate apart terms and keep a model (against introduction-to-matching-logic.tex:767-786: such a text has no model, and no finals list is its end). The edit drops fcConsistent's test from forcedTerms (kore.k section 5). It acts only at a text with no model that kore.k's whole-text checks do not decide; there kore.k keeps the split gate's ticket (FORCEDEQ, 2026-12-02). Expected killer since LAWGUARD3 (2026-12-05): native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step, whose closure P(a()) = c() through d() the test refuses (t396's decided P apart from c), would record the pair and answer its start's finals {found}, a value, where the end is nomodel{t396, t836}."
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(fcConsistent(Fa, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))'''
-  replace = '''rule forcedTerms(Fa, U:List, R0:Set) => forcedPut(true, Fa, fcClose(U, R0))'''
+  find = '''rule forcedTerms(Fa, Fv, U:List, R0:Set) => forcedPut(fcConsistent(Fa, Fv, U, U, fcClose(U, R0)), Fa, fcClose(U, R0))'''
+  replace = '''rule forcedTerms(Fa, _, U:List, R0:Set) => forcedPut(true, Fa, fcClose(U, R0))'''
 
 # --- HOOKSUP3 (kore.k section 11, JSONK): kk:t834-json2string-object-non-entry's reading syntax, off the
 # registry's decided default converted (parameter json2string-object-non-entry).
@@ -9135,3 +9135,11 @@ misunderstanding = "LAWGUARD2 (6): RANGEMAP's element one way ([t469-element-apa
     => oneWayTied(Fu, F)'''
   replace = '''  rule [lawguard2-rm-tied]: rmTied(facts(Fu, _, _, At, Sy), `kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns))
     => false andBool oneWayTied(Fu, F)'''
+
+[[mutation]]
+id = "fc-consistent-decided-dropped"
+misunderstanding = "LAWGUARD3: FORCEDEQ's consistency test (fcConsistentA) reads the matcher's verdict at a pair of the closure through LAWGUARD's tie guard and counts every verdict but apart as consistent, so a decided apart the guard withholds as KK-APART-TIED-BY-EQUATION, or an open reading point, is taken as evidence of a model and the forced pair is recorded. Against the meaning of the test (a recorded pair decides a match, so a value, and a text with no model has no value as its end) and of the guard (it withholds a decided apart because an equation may contradict it: then the text has no model, never a model), with k-rust-a8's ruling of 2026-12-05 (record only on a decided consistent verdict). The edit restores the rule before LAWGUARD3: the guarded facts, match(Fa, A, B) =/=K apart. Killer: native/controls/c5200-lawguard2-closure-third-head-rewrite-lhs-step, whose closure through d() makes P(a()) and c() one set beside t396's decided P apart from c (end nomodel{t396, t836}), records the pair and answers its start's finals {found}, a value, where kore.k answers KK-APART-TIED-BY-EQUATION. [premise: ml-meaning, defaults]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => (notBool (forcedEq(A, B) in R) orBool fcNoClash(match(Fv, A, B))) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
+  replace = '''    => (notBool (forcedEq(A, B) in R) orBool match(Fa, A, B) =/=K apart) andBool fcConsistentA(Fa, Fv, A, Bs, R)'''
