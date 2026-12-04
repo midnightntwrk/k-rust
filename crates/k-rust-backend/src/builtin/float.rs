@@ -1267,8 +1267,9 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
         // IEEE 754's roundToIntegral in the three directions (`docs/amendments.md`, AM-6): an
-        // infinity to itself, a zero result with the argument's sign; a NaN, of which no sentence
-        // states a value, is the declaration reading (`unary`).
+        // infinity to itself; a zero result is a zero whose sign no sentence states
+        // (kk:t247-float-round-integral (4)); a NaN, of which no sentence states a value, is the
+        // declaration reading (`unary`).
         "FLOAT.floor" => floor(hook, arguments),
         "FLOAT.ceil" => unary(hook, arguments, KFloat::ceil, generic::Integral::Ceil),
         "FLOAT.trunc" => unary(hook, arguments, KFloat::trunc, generic::Integral::Trunc),
@@ -1405,9 +1406,19 @@ fn zero_token(term: &Term) -> bool {
 
 /// An integral rounding (`direction`), whose value `operation` computes from a binary32 or
 /// binary64 value and [`generic::integral`] from a value of any other format whose fields are at
-/// least 2; at an operand of a format with a field of 1 the unsupported-hook outcome. At a zero
-/// operand the datum is read as [`at_zero_operand_signs`] says, and where the integer lies past
-/// the format's finite range as [`integer_past_range`] says.
+/// least 2; at an operand of a format with a field of 1 the unsupported-hook outcome. Where the
+/// integer lies past the format's finite range it is read as [`integer_past_range`] says.
+///
+/// Where the integer the sentence names is 0 (`floorFloat` at a zero or a positive operand below
+/// 1, `ceilFloat` at a zero or a negative one above -1, `truncFloat` at a zero or an operand
+/// strictly between -1 and 1), the value is 0, of which kk:t247-float-round-integral states no
+/// sign: the sentences name "the next lowest (highest, closest) floating-point value which is an
+/// integer", a value, and both zeros have the value 0 (`0.0 ==Float -0.0`, domains.md:1638), so
+/// they name neither zero (t247's statement and (4)). That is a zero of the operand's format
+/// whose sign no sentence states ([`zero_of_unstated_sign`]), whichever zero a zero operand is,
+/// so no zero token's sign is read there and no open point is met. Every nonzero integer is the
+/// value of one datum, which the application gives (t247 (4)); a nonzero result comes only from a
+/// nonzero operand, which no zero token is.
 fn unary(
     hook: &str,
     arguments: &[Term],
@@ -1429,27 +1440,22 @@ fn unary(
             "an integral rounding of a NaN, at which no sentence states a value",
         );
     }
+    fn integer<W: Datum>(hook: &str, result: W) -> BuiltinResult {
+        if result.zero() {
+            zero_of_unstated_sign(hook, INTEGRAL_ZERO)
+        } else {
+            BuiltinResult::Value(datum_term(&result))
+        }
+    }
     match value {
-        Operand::Computed(value) => {
-            at_zero_operand_signs(&[(value, &arguments[0])], operation(value), |operands| {
-                Some(operation(operands[0]))
-            })
-        }
-        Operand::Generic { value, .. } => {
-            let result = match generic::integral(&value, direction) {
-                Ok(generic::Integer::Value(result)) => result,
-                Ok(generic::Integer::PastRange { negative }) => {
-                    return integer_past_range(&value.format, negative, &arguments[0]);
-                }
-                Err(_) => return Ok(beyond_bound(hook, &value.format)),
-            };
-            at_zero_operand_signs(&[(value, &arguments[0])], result, |operands| {
-                match generic::integral(&operands[0], direction) {
-                    Ok(generic::Integer::Value(result)) => Some(result),
-                    Ok(generic::Integer::PastRange { .. }) | Err(_) => None,
-                }
-            })
-        }
+        Operand::Computed(value) => Ok(integer(hook, operation(value))),
+        Operand::Generic { value, .. } => match generic::integral(&value, direction) {
+            Ok(generic::Integer::Value(result)) => Ok(integer(hook, result)),
+            Ok(generic::Integer::PastRange { negative }) => {
+                integer_past_range(&value.format, negative, &arguments[0])
+            }
+            Err(_) => Ok(beyond_bound(hook, &value.format)),
+        },
         Operand::Uncomputed {
             format,
             oversized: true,
@@ -1659,7 +1665,7 @@ fn special_operand_point(hook: &str, value: &impl Datum) -> Option<OpenPoint> {
 /// (`docs/amendments.md`, AM-6), but at an infinity, the point floor-infinity of
 /// kk:t143-float-special-operands, read as `super::at_open_point` says: `signed-limits`, the
 /// default, gives the infinity itself, and `nan-and-negative-zero` the format's NaN. Elsewhere it
-/// is [`unary`], which reads a zero token's sign, on which a zero result rests.
+/// is [`unary`], whose zero result is a zero of unstated sign.
 fn floor(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NAN_AND_NEGATIVE_ZERO, SIGNED_LIMITS};
     expect_arity(hook, arguments, 1)?;
@@ -3101,6 +3107,21 @@ const LOG_TAN_ASIN_ACOS: &[&str] = &["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FL
 const LOG_TAN_ASIN_ACOS_ZERO: &str =
     "kk:t531-float-log-tan-asin-acos (3), kk:t824-float-log-tan-asin-acos-operands (3)";
 
+/// Where kk:t247-float-round-integral states the integral value 0 of `floorFloat`, `ceilFloat`
+/// and `truncFloat`, naming neither zero ([`unary`]).
+const INTEGRAL_ZERO: &str = "kk:t247-float-round-integral (4)";
+
+/// The integral rounding `hook` names, if it is one of the three of
+/// kk:t247-float-round-integral.
+fn integral_direction(hook: &str) -> Option<generic::Integral> {
+    match hook {
+        "FLOAT.floor" => Some(generic::Integral::Floor),
+        "FLOAT.ceil" => Some(generic::Integral::Ceil),
+        "FLOAT.trunc" => Some(generic::Integral::Trunc),
+        _ => None,
+    }
+}
+
 /// Where `hook`, a transcendental hook of one operand, names the real 0 at `value`, an exact
 /// value of its operand that is no NaN, its value then a zero of the operand's format whose sign
 /// no sentence states ([`zero_of_unstated_sign`], kept as a [`SomeZero`]): the entry that states
@@ -3572,6 +3593,9 @@ fn zero_of_unstated_sign(hook: &str, source: &str) -> BuiltinResult {
 ///   (3a)), and `logFloat(1.0)`, `tanFloat` and `asinFloat` at either zero and `acosFloat(1.0)`
 ///   of binary64 (kk:t531-float-log-tan-asin-acos (3), kk:t824-float-log-tan-asin-acos-operands
 ///   (3)): a zero of the operand's format, sign unstated ([`real_zero_at`]), reading nothing.
+/// - `floorFloat`, `ceilFloat` and `truncFloat` where the integer their sentence names is 0: a
+///   zero of the operand's format, sign unstated (kk:t247-float-round-integral (4); [`unary`]),
+///   reading nothing.
 struct SomeZero {
     point: Option<OpenPoint>,
     readings: Vec<(OpenPoint, Option<&'static str>)>,
@@ -3611,6 +3635,22 @@ fn some_zero(term: &Term) -> HookResult<Option<SomeZero>> {
             return Ok(None);
         };
         return Ok(real_zero_at(hook, &value).map(|_| SomeZero {
+            point: None,
+            readings: Vec::new(),
+        }));
+    }
+    if let ([operand], Some(direction)) = (arguments.as_slice(), integral_direction(hook)) {
+        let Ok(Some(operand)) = read_float(hook, operand) else {
+            return Ok(None);
+        };
+        let Some(value) = operand.exact().filter(|value| !value.not_a_number()) else {
+            return Ok(None);
+        };
+        let zero = matches!(
+            generic::integral(&value, direction),
+            Ok(generic::Integer::Value(result)) if result.zero()
+        );
+        return Ok(zero.then(|| SomeZero {
             point: None,
             readings: Vec::new(),
         }));
@@ -9775,12 +9815,13 @@ mod tests {
     /// `inexact_conversions_read_float_inexact_conversion`); an inexact root correctly
     /// rounded (AM-4); AM-5, `Int2Float` of 0 is `+0`; AM-6, `floorFloat`, `ceilFloat` and
     /// `truncFloat` are roundToIntegral in their direction (at a NaN, the declaration reading), an infinity to itself,
-    /// a zero result with the argument's sign. Moved: `value` evaluated in no scope, which now
+    /// a zero result a zero of unstated sign (kk:t247-float-round-integral (4), narrowing AM-6).
+    /// Moved: `value` evaluated in no scope, which now
     /// withholds an inexact conversion; it evaluates in a default-mode run.
     #[test]
     fn the_amended_conversions_roots_and_integral_roundings_are_ieee_754s() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode, WRITTEN_SIGN};
+        use crate::open_point::{OpenPoint, ReadingMode};
         let value = |hook: &str, arguments: &[Term]| match in_mode(ReadingMode::Default, || {
             evaluate(hook, arguments)
         })
@@ -9864,36 +9905,13 @@ mod tests {
             // Moved: at a NaN the three gave a NaN, AM-6's IEEE value, which no sentence states;
             // they take the declaration reading now (`unary`).
             assert!(!unary(hook, "1.5").is_nan(), "{hook}");
-            // A zero result with the argument's sign rests on which zero the token `-0.0`
-            // names: a default-mode run takes `written-sign` and gives -0, and work in no
-            // scope leaves the application unevaluated (float-zero-literal-sign).
-            let (zero, readings) =
-                in_mode(ReadingMode::Default, || evaluate(hook, &[float("-0.0")]))
-                    .expect("a default-mode run takes a reading");
-            let BuiltinResult::Value(zero) = zero else {
-                panic!("{hook}(-0.0) has a value: {zero:?}");
-            };
-            assert_eq!(bits64(computed(&zero)), (-0.0_f64).to_bits(), "{hook}");
-            assert_eq!(
-                readings,
-                [ParameterReading::of(
-                    OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
-                    WRITTEN_SIGN
-                )],
-                "{hook}"
-            );
-            assert!(
-                matches!(
-                    evaluate(hook, &[float("-0.0")]),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::Unspecified {
-                            point: Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
-                            ..
-                        }
-                    ))
-                ),
-                "{hook}(-0.0) in no scope"
-            );
+            // Moved: at a zero the three gave the zero of the argument's sign, -0 at `-0.0` in a
+            // default-mode run reading float-zero-literal-sign (AM-6). kk:t247-float-round-integral
+            // (4) states the value 0 there and names neither zero, whichever zero the token
+            // names: a zero of unstated sign, reading nothing, in both modes (`unary`).
+            for zero in ["-0.0", "0.0", "-0.0f", "0.0p11x4"] {
+                assert_reads_nothing(hook, zero, a_zero_of_unstated_sign);
+            }
         }
         for hook in ["FLOAT.ceil", "FLOAT.trunc"] {
             assert_eq!(
@@ -9921,12 +9939,42 @@ mod tests {
                 || evaluate("FLOAT.floor", &[float(token)]),
             );
         }
-        assert_eq!(bits64(unary("FLOAT.floor", "0.5")), 0.0_f64.to_bits());
         assert_eq!(bits64(unary("FLOAT.floor", "-0.5")), (-1.0_f64).to_bits());
-        assert_eq!(bits64(unary("FLOAT.ceil", "-0.5")), (-0.0_f64).to_bits());
         assert_eq!(bits64(unary("FLOAT.ceil", "0.5")), 1.0_f64.to_bits());
-        assert_eq!(bits64(unary("FLOAT.trunc", "-0.7")), (-0.0_f64).to_bits());
-        assert_eq!(bits32(unary("FLOAT.trunc", "0.7f")), 0.0_f32.to_bits());
+        // Moved: a non-integer whose integer is 0 gave the zero of its sign (AM-6), `+0.0` at
+        // `floorFloat(0.5)` and `truncFloat(0.7f)`, `-0.0` at `ceilFloat(-0.5)` and
+        // `truncFloat(-0.7)`. kk:t247-float-round-integral states the value 0 and names neither
+        // zero: a zero of unstated sign, reading nothing, in both modes. The contrast whose
+        // integer is not 0, `floorFloat(-0.5)` and `ceilFloat(0.5)` above, is the datum.
+        for (hook, operand) in [
+            ("FLOAT.floor", "0.5"),
+            ("FLOAT.floor", "0.5p11x5"),
+            ("FLOAT.ceil", "-0.5"),
+            ("FLOAT.ceil", "-0.5f"),
+            ("FLOAT.trunc", "-0.7"),
+            ("FLOAT.trunc", "0.7f"),
+        ] {
+            assert_reads_nothing(hook, operand, a_zero_of_unstated_sign);
+        }
+        // Its value is 0, so it equals both zeros and is below 1.0, reading nothing ([`SomeZero`]).
+        let half_floor = float_application("FLOAT.floor", vec![float("0.5")]);
+        for (hook, other, holds) in [
+            ("FLOAT.eq", "0.0", true),
+            ("FLOAT.eq", "-0.0", true),
+            ("FLOAT.lt", "1.0", true),
+            ("FLOAT.lt", "0.0", false),
+        ] {
+            let (result, readings) = in_mode(ReadingMode::Strict, || {
+                evaluate(hook, &[half_floor.clone(), float(other)])
+            })
+            .unwrap_or_else(|stop| panic!("{hook}(floorFloat(0.5), {other}) stopped at {stop}"));
+            assert_eq!(readings, [], "{hook}(floorFloat(0.5), {other})");
+            assert_eq!(
+                result,
+                BuiltinResult::Value(bool_term(holds)),
+                "{hook}(floorFloat(0.5), {other})"
+            );
+        }
     }
 
     /// kk:t142-float-inexact-rounding: an `Int2Float` or `roundFloat` whose input is no datum of
