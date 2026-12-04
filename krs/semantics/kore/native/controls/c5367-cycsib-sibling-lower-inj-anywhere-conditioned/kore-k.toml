@@ -60,6 +60,9 @@
 #   denies (measured on CYCMID's kcompile at f072328865, krust 75ce2b3a34). Since CYCSIB (rule
 #   [t711-sibling-sorts-parted]) each sort below B beside A with a sort below both is tested as a mid sort
 #   is, and d is not selected by t401's scope test at M.
+#   This control is kink-unknown by the poll cap (its baseline exceeds FLOW.toml's bound); its value is
+#   checked by krust's runs, and the mutant cycsib-sibling-sorts-unparted is killed by the lighter
+#   native/controls/c5369-cycsib-sibling-lower-inj-one-ctor-conditioned.
 
 [inputs]
 DEF = { "$file" = "c5367-cycsib-sibling-lower-inj-anywhere-conditioned.kore" }

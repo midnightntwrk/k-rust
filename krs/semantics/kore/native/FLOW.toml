@@ -132,7 +132,11 @@ facts = { kind = "answerKind", count = "answerFinalCount", point = "answerPoint"
 # lower the bound again. Lowered 2026-12-01 after DROPRESPERF (ca764fabaf): at that main, under the
 # same pinned build, c1781 ends at 1,989,859 polls and c1530 at 1,989,299 (DROPRESPERF took back
 # 945k of DROPRES's 913k; the rest over the earlier 1.87M is kore.k's growth since). The bound is
-# 2700000, about 1.35 times the largest.
+# 2700000, then about 1.35 times the largest. CYCSIB (2026-12-05): c5369, the cycsib mutant's killer,
+# ends at 2,226,366 polls (kink-flow 0e2b4add35), now the largest known baseline, so the bound is
+# about 1.21 times it; c5367's baseline exceeds the bound and is kink-unknown by the poll cap, its
+# value checked by krust's runs (the owner's a8, 2026-12-05: keep the bound, kink performance is
+# the lever, not the cap).
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
 # reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
 # no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
