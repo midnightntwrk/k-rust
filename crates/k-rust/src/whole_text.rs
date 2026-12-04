@@ -4103,10 +4103,17 @@ fn no_junk_heads(pattern: &Pattern) -> Option<(&Sort, Vec<&Symbol>)> {
 /// or is a sort `C` hooked `LIST.List`, `SET.Set` or `MAP.Map` whose element symbol
 /// (`element{}(..)`) takes `E` and the symbol is not hooked in the collection's own domain
 /// (`LIST.`, `SET.`, `MAP.`), applied by an axiom of the theory other than its own one-value
-/// sentence ([`existence_head`]) and a rewrite axiom to a term ([`rewrite_to_term`]), neither of
-/// which tells its values apart. Hooked or not, a function or not: KCore's Q-N3 rule, refuse
-/// wherever such a sentence can confine its sort and the count is not decided, at least where a
-/// symbol not a generator gives values at that sort (NJONE-2).
+/// sentence ([`existence_head`]), which states only that it has one value. Hooked or not, a
+/// function or not: KCore's Q-N3 rule, refuse wherever such a sentence can confine its sort and
+/// the count is not decided, at least where a symbol not a generator gives values at that sort
+/// (NJONE-2).
+///
+/// A rewrite axiom counts, both sides (KCore, a8, NJONE-3): `\rewrites{P}(go(), f(h()))` states
+/// that `go` steps to the element `f(h())` denotes, and where the narrowed model carries `h()`'s
+/// value onto a generator's, `f` is read at that generator, where another sentence may state
+/// `f`'s value empty (`f(a()) = \bottom`): the step's target is then nothing, a model the text
+/// without the bound does not need. So a rewrite applying `h` tells `h`'s value apart as an
+/// equation does, and the count bears on it.
 ///
 /// Why it bears on the model. The sentence holds only where every element of `E` is a
 /// generator's (introduction-to-matching-logic.tex:732-741), and each generator gives at most
@@ -4279,11 +4286,10 @@ fn no_junk_bound_sentences(
             Some((name.as_str(), hook, domain, element.argument_sorts))
         })
         .collect();
-    // The symbols an axiom of the theory applies, other than its own one-value sentence and a
-    // rewrite axiom to a term ([`rewrite_to_term`]).
+    // The symbols an axiom of the theory applies, other than its own one-value sentence; rewrite
+    // axioms included.
     let applied: BTreeSet<&str> = theory_axioms(errata_declarations, modules)
         .into_iter()
-        .filter(|axiom| !rewrite_to_term(axiom))
         .flat_map(|axiom| {
             let own = existence_head(axiom).map(|head| head.name.as_str());
             applied_symbols(axiom)
@@ -4346,34 +4352,6 @@ fn no_junk_bound_sentences(
         }
     }
     found
-}
-
-/// Whether `axiom` is a rewrite axiom `\rewrites(φ, ψ)` whose right side `ψ` is a term:
-/// applications, domain values, variables and `\top`, under `\and`, `\or` and `\exists`, no
-/// predicate (`\equals`, `\in`, `\ceil`, `\floor`, `\not`, `\bottom`). Such an axiom states
-/// `φ → •ψ` (the step to ψ by the next modality), which the model keeps by its transitions
-/// wherever ψ denotes an element; it tells no two values of a symbol apart. Where the model the
-/// whole-text checks presume is narrowed to the elements a no-junk sentence's generators give
-/// ([`no_junk_bound_sentences`]), each element is carried to one left, and a term of
-/// applications denotes, after that, the images of what it denoted: an element where it had one
-/// (an intersection's common element stays common). So the axiom still holds, and applying a
-/// symbol there is not what makes the count matter (c3570's `ys(w) => q`).
-fn rewrite_to_term(axiom: &Pattern) -> bool {
-    fn term(pattern: &Pattern) -> bool {
-        match pattern {
-            Pattern::Application { arguments, .. }
-            | Pattern::AssociativeApplication { arguments, .. }
-            | Pattern::And { arguments, .. }
-            | Pattern::Or { arguments, .. } => arguments.iter().all(term),
-            Pattern::Exists { body, .. } => term(body),
-            Pattern::Variable(_)
-            | Pattern::String(_)
-            | Pattern::DomainValue { .. }
-            | Pattern::Top { .. } => true,
-            _ => false,
-        }
-    }
-    matches!(axiom, Pattern::Rewrites { right, .. } if term(right))
 }
 
 /// The no-junk sentences beside a written subsort pair whose injection they do not list

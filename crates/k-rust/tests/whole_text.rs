@@ -1008,12 +1008,46 @@ fn a_no_junk_sentence_beside_a_symbol_with_no_existence_sentence_names_t400_or_i
 }
 
 /// The contrast: c3570, the text c3573 is built from (c3573 drops its two no-junk sentences and
-/// adds the sort D), whose no-junk sentences leave no symbol written apart from their generators;
-/// its finals stand. It differs from c3573 in more than the cause, so it shows only that the
-/// detector is silent on a no-junk text of that family.
+/// adds the sort D), whose no-junk sentences leave no symbol written apart from their generators:
+/// the `nojunk-apart` detector is silent on it. It differs from c3573 in more than the cause, so
+/// it shows only that the detector is silent on a no-junk text of that family.
+///
+/// Moved: finals to a `nojunk-bound` refusal (cause: NJONE-3, KCore/a8: a rewrite axiom counts;
+/// precision). YCell's no-junk sentence confines YCell (y over Cmd = {go, done}) and so YL, the
+/// List over YCell, beside w at YL, which the rewrite ys(w) => q applies. The bound rests on
+/// t400's one-value, so the default refuses and the strict run stops open.
 #[test]
-fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
-    finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
+fn a_no_junk_sentence_listing_every_symbol_is_not_apart_and_its_bound_withholds() {
+    let name = "c3570-condnfnarrow-cell-nojunk-apart-splits";
+    let inputs = control(name);
+    let found = found(&inputs.0, &inputs.2);
+    assert!(
+        found
+            .iter()
+            .all(|found| found.form != UndecidedForm::NoJunkApart),
+        "{name}: {found:?}"
+    );
+    let bounds = no_junk_bounds(&inputs);
+    assert!(
+        !bounds.is_empty()
+            && bounds
+                .iter()
+                .all(|(readings, sentence)| readings.one_value && sentence.contains("beside Lblw ")),
+        "{name}: {bounds:?}"
+    );
+    match record(&inputs, ReadingModeArg::Default).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::NOJUNK_COUNT, "{name}: {cause}");
+            assert!(cause.contains("nojunk-bound"), "{name}: {cause}");
+        }
+        other => panic!("{name} in Default: {other:?}"),
+    }
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{name} in Strict: {cause}");
+        }
+        other => panic!("{name} in Strict: {other:?}"),
+    }
 }
 
 /// c4883 (NJWRONG): initOne, declared `function{}()` in kompile's initializer shape, is written
@@ -1366,6 +1400,94 @@ endmodule []
             .any(|(_, sentence)| sentence.contains("beside Lblh ")),
         "{bounds:?}"
     );
+}
+
+/// NJONE-3, KCore/a8 (soundness): a rewrite's right side applying a symbol not a generator at a
+/// confined sort counts. D's no-junk sentence lists the functional constructor a alone, h at D is
+/// no generator, f : D -> P is partial with f(a()) = \bottom, and go => f(h()). Under the bound
+/// h() is a's element, f(h()) is empty and the step's target is nothing; without it h() may be
+/// another element and the run ends at f(h()). The bound rests on t400's one-value (a is selected)
+/// and t397's functional-axiom (a declares functional{}()): the default refuses, recording both,
+/// and the strict run stops open at both points. Without D's no-junk sentence the finals stand.
+#[test]
+fn a_rewrite_applying_a_symbol_at_a_confined_sort_withholds() {
+    let module = "NJONE-THREE-REWRITE";
+    let definition = |no_junk: &str| {
+        format!(
+            r#"[]
+module {module}
+  sort SortD{{}} []
+  sort SortP{{}} []
+  symbol Lbla{{}}() : SortD{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lblh{{}}() : SortD{{}} []
+  symbol Lblgo{{}}() : SortP{{}} []
+  symbol Lblf{{}}(SortD{{}}) : SortP{{}} [function{{}}()]
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lbla{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortD{{}}, \equals{{SortD{{}}, R}} (Val:SortD{{}}, Lblh{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortP{{}}, \equals{{SortP{{}}, R}} (Val:SortP{{}}, Lblgo{{}}())) []
+  axiom{{R}} \implies{{R}} (\and{{R}} (\top{{R}} (), \and{{R}} (\in{{SortD{{}}, R}} (X0:SortD{{}}, Lbla{{}}()), \top{{R}} ())), \equals{{SortP{{}}, R}} (Lblf{{}}(X0:SortD{{}}), \and{{SortP{{}}}} (\bottom{{SortP{{}}}} (), \top{{SortP{{}}}} ()))) []
+{no_junk}
+  axiom{{}} \rewrites{{SortP{{}}}} (Lblgo{{}}(), Lblf{{}}(Lblh{{}}())) []
+endmodule []
+"#
+        )
+    };
+    let inputs = |no_junk: &str| {
+        (
+            definition(no_junk),
+            "Lblgo{}()".to_owned(),
+            module.to_owned(),
+        )
+    };
+    let bounded =
+        inputs(r"  axiom{} \or{SortD{}} (Lbla{}(), \bottom{SortD{}}()) [constructor{}()]");
+    let both = ValueCountReadings {
+        one_value: true,
+        functional_axiom: true,
+    };
+    let bounds = no_junk_bounds(&bounded);
+    assert!(
+        bounds
+            .iter()
+            .any(|(readings, sentence)| *readings == both && sentence.contains("beside Lblh ")),
+        "{bounds:?}"
+    );
+    let default = record(&bounded, ReadingModeArg::Default);
+    match &default.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::NOJUNK_COUNT, "{cause}");
+            assert!(cause.contains("nojunk-bound"), "{cause}");
+        }
+        other => panic!("Default: {other:?}"),
+    }
+    let recorded: BTreeSet<String> = [
+        ("constructor-term-value-count", "one-value"),
+        ("functional-attribute-meaning", "functional-axiom"),
+    ]
+    .into_iter()
+    .map(|(parameter, reading)| k_rust::direct_answer::reading_id(parameter, reading).unwrap())
+    .collect();
+    assert_eq!(
+        default.readings.iter().cloned().collect::<BTreeSet<_>>(),
+        recorded
+    );
+    match record(&bounded, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "Strict: {cause}");
+            assert!(
+                cause.starts_with(
+                    "a strict run stops at the open point(s) constructor-term-value-count and \
+                     functional-attribute-meaning: "
+                ),
+                "Strict: {cause}"
+            );
+        }
+        other => panic!("Strict: {other:?}"),
+    }
+    let free = inputs("");
+    assert!(no_junk_bounds(&free).is_empty());
+    let answer = record(&free, ReadingModeArg::Default).answer;
+    assert!(matches!(answer, DirectAnswer::Finals(_)), "{answer:?}");
 }
 
 /// KCore's Q-N3 (lane NJONE-2): a no-junk sentence that confines its sort finitely refuses
