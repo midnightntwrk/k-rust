@@ -114,6 +114,12 @@
 //! neither separates nor shows to state one term where they meet
 //! ([`UndecidedForm::EquationNonLeftLinear`], lanes KLOPREF and KLOPREF-2): where they meet they
 //! may state two values (t836 (a)), and a unifier such as `X = g(X)` is not decided.
+//! So does a function equation that, composed with the equations it reaches at the same
+//! arguments, states `f(T) = C[f(T)]` for a non-empty constructor context `C`, where some function
+//! on the chain has a value at every argument ([`UndecidedForm::EquationValueCycle`], lane
+//! TARGETCYC): under kk:t710-ctor-terms-finite's default `generated` that value would be a term
+//! that is its own proper subterm, and the text has no model, which a run that never applies `f`
+//! does not see.
 //!
 //! [`read_sentences`] also decides some of the sentences found false of every model
 //! ([`FalseSentence`], lane KRUST-NOMODEL), each from written sentences and hook attributes alone,
@@ -765,9 +771,27 @@ pub enum UndecidedForm {
     ///   domain value, a domain value whose canonical text is not read): the meeting is
     ///   undecided, found.
     ///
-    /// Refused in both modes. Last in form order, so a text with another refusing sentence names
-    /// that one as before.
+    /// Refused in both modes. Last in form order but for [`Self::EquationValueCycle`], so a text
+    /// with another refusing sentence names that one as before.
     EquationNonLeftLinear,
+    /// An equation axiom `f(T) = C[g(T)]`, its premise not decided false, where `C` is a context
+    /// of applications of symbols declared `constructor{}()` (possibly empty, under `\and`
+    /// operands) and `g`'s equation axioms close the chain back to `f` at the same arguments `T`,
+    /// some context on the way non-empty, and some function on the chain has a value at every
+    /// argument: `functional{}()`, `total{}()`, or its written one-value sentence
+    /// ([`value_cycle_sentences`], lane TARGETCYC).
+    ///
+    /// Composed, the equations state `f(T) = C'[f(T)]`, `C'` a non-empty constructor context. A
+    /// value of `f(T)` is then a constructor term that is its own proper subterm, which under
+    /// kk:t710-ctor-terms-finite's default `generated` (every element the value of a finite term
+    /// of its constructors) no element is: the text has no model, though a run that never applies
+    /// `f` answers as if it had one. With at most one value only, `f(T) = \bottom` satisfies the
+    /// cycle, and it is not found. Refused in both modes, recording no reading (k-rust-a8's ruling
+    /// of 2026-12-05, TARGETCYC): refusing needs nothing of the constructors; a `nomodel`
+    /// decision would need them apart and injective, which is not built. A chain whose arguments
+    /// vary (`f(X) = s(f(g(X)))`) is termination's matter and is not found: a known gap. Last in
+    /// form order, so a text with another refusing sentence names that one as before.
+    EquationValueCycle,
 }
 
 /// A sentence read as written that a written assoc or comm law may contradict at another
@@ -900,7 +924,8 @@ impl UndecidedForm {
             | Self::NoJunkDefaultBound
             | Self::NoJunkDomainValues
             | Self::NoJunkCoverage
-            | Self::EquationNonLeftLinear => true,
+            | Self::EquationNonLeftLinear
+            | Self::EquationValueCycle => true,
             // Where t493's unique-output is a generator's only ground, the default has no bound:
             // only a strict run, or one naming unique-output, opens it ([`strict_open_sentence`]).
             Self::NoJunkBound(readings) => !readings.unique_output_only,
@@ -1021,6 +1046,9 @@ impl UndecidedForm {
             // The meeting of a non-left-linear pattern with its sibling's, which turns on a
             // unifier krust does not solve, named on its own so that step is counted apart.
             Self::EquationNonLeftLinear => crate::direct_answer::tickets::EQ_NON_LEFT_LINEAR,
+            // The occurs check over the composed equations, which no check meets with the
+            // value facts, named on its own so the deciding step is counted apart.
+            Self::EquationValueCycle => crate::direct_answer::tickets::EQ_VALUE_CYCLE,
         }
     }
 
@@ -1079,6 +1107,7 @@ impl UndecidedForm {
             Self::WrittenNoValueUnread => "written-no-value-unread",
             Self::NoJunkCoverage => "nojunk-coverage",
             Self::EquationNonLeftLinear => "equation-non-left-linear",
+            Self::EquationValueCycle => "equation-value-cycle",
         }
     }
 }
@@ -1490,6 +1519,12 @@ pub fn read_sentences_from(
             &declarations,
         ))
         .chain(non_left_linear_sentences(
+            definition,
+            &errata_declarations,
+            &modules,
+            &declarations,
+        ))
+        .chain(value_cycle_sentences(
             definition,
             &errata_declarations,
             &modules,
@@ -8286,6 +8321,278 @@ fn non_left_linear_sentences<'m>(
         }
     }
     found
+}
+
+/// The equation axioms that start a chain of equations at the same arguments closing back on
+/// their own symbol through a non-empty constructor context, beside a value of some function on
+/// the chain ([`UndecidedForm::EquationValueCycle`], lane TARGETCYC, k-rust-a8's ruling of
+/// 2026-12-05), one sentence per such axiom, naming the chain; none decided false.
+///
+/// The axioms are [`equation_axioms`]' (no simplification, no erratum). An axiom's arguments `T`
+/// are, position by position, the right side of the one membership `\in(Xi, Pi)` among the
+/// conjuncts (`\and`, nested) of its premise that binds the argument `Xi`, where kompile writes
+/// one, and the argument itself otherwise. Its right side reaches `g` at the same arguments
+/// where an application `g(U)`, each `Ui` being `Ti` or the head's own argument, stands in it
+/// under applications of symbols declared `constructor{}()` and `\and` operands only (the
+/// context), the step deep where the context holds a constructor. From `g(T)` the chain goes on
+/// through each equation axiom of `g` that applies at every argument (its arguments pairwise
+/// distinct element variables), whose own variables then stand for `T`. The chain closes where it
+/// reaches the starting symbol `f` again at `T` through some deep step: composed, the equations
+/// state `f(T) = C[f(T)]`, `C` non-empty, wherever their premises hold.
+///
+/// Found only where some function on the chain has a value at every argument, by
+/// `functional{}()`, `total{}()` or a written one-value sentence: each equation equates two
+/// sets, so that function's value makes the whole chain's values elements, and `f(T)`'s is then
+/// a constructor term that is its own proper subterm, which no element is under
+/// kk:t710-ctor-terms-finite's default `generated`. Where no function on the chain has more than
+/// at most one value, `\bottom` at every link satisfies the chain, and nothing is found. A premise
+/// holding somewhere carries the cycle there; so a chain through an equation whose premise is not
+/// decided false (a `\bottom` conjunct, a membership in an empty pattern, or an equality of two
+/// domain values two by kk:t405-hook-attribute (D)) is found. The constructors are not read:
+/// refusing needs nothing of them. A chain whose arguments vary (`f(X) = s(f(g(X)))`) is not
+/// followed: termination's matter, a known gap.
+fn value_cycle_sentences<'m>(
+    definition: &Definition,
+    errata_declarations: &errata::Declarations<'_>,
+    modules: &[&'m Module],
+    declarations: &BTreeMap<&'m str, Declared<'m>>,
+) -> Vec<Found> {
+    let axioms = equation_axioms(errata_declarations, modules);
+    let equations: Vec<(&str, &EquationAxiom<'m>)> = axioms
+        .iter()
+        .flat_map(|(symbol, equations)| equations.iter().map(move |equation| (*symbol, equation)))
+        .collect();
+    let constructors: BTreeSet<&str> = declarations
+        .iter()
+        .filter(|(_, declared)| has_attribute(declared.attributes, "constructor"))
+        .map(|(name, _)| *name)
+        .collect();
+    let tuples: Vec<Option<Vec<&Pattern>>> = equations
+        .iter()
+        .map(|(_, equation)| value_cycle_arguments(equation))
+        .collect();
+    let calls: Vec<Vec<(&str, bool)>> = equations
+        .iter()
+        .zip(&tuples)
+        .map(|((_, equation), tuple)| {
+            let mut calls = Vec::new();
+            if let Some(tuple) = tuple {
+                let same = |arguments: &[Pattern]| {
+                    arguments.len() == tuple.len()
+                        && arguments.iter().enumerate().all(|(position, argument)| {
+                            argument == tuple[position] || argument == &equation.arguments[position]
+                        })
+                };
+                same_argument_calls(equation.value, &same, &constructors, false, &mut calls);
+            }
+            calls.retain(|(symbol, _)| axioms.contains_key(symbol));
+            calls
+        })
+        .collect();
+    if calls.iter().all(Vec::is_empty) {
+        return Vec::new();
+    }
+    let separators = Separators::of(definition, errata_declarations, modules, declarations);
+    let holds: Vec<bool> = equations
+        .iter()
+        .zip(&calls)
+        .map(|((_, equation), calls)| {
+            !calls.is_empty() && !premise_decided_false(&separators, equation.premise)
+        })
+        .collect();
+    let everywhere: Vec<bool> = tuples
+        .iter()
+        .map(|tuple| {
+            let mut seen = BTreeSet::new();
+            tuple.as_ref().is_some_and(|tuple| {
+                tuple.iter().all(|pattern| {
+                    matches!(pattern, Pattern::Variable(variable)
+                        if variable.kind == VariableKind::Element && seen.insert(variable))
+                })
+            })
+        })
+        .collect();
+    let mut by_symbol: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (index, (symbol, _)) in equations.iter().enumerate() {
+        by_symbol.entry(*symbol).or_default().push(index);
+    }
+    let theory = theory_axioms(errata_declarations, modules);
+    let valued = |symbol: &str| -> Option<&'static str> {
+        let attributes = declarations.get(symbol).map(|declared| declared.attributes);
+        if attributes.is_some_and(|attributes| has_attribute(attributes, "functional")) {
+            Some("functional{}()")
+        } else if attributes.is_some_and(|attributes| has_attribute(attributes, "total")) {
+            Some("total{}()")
+        } else if theory
+            .iter()
+            .any(|axiom| existence_head(axiom).is_some_and(|head| head.name == symbol))
+        {
+            Some("its written one-value sentence")
+        } else {
+            None
+        }
+    };
+    let mut found = Vec::new();
+    for (start, (symbol, equation)) in equations.iter().enumerate() {
+        if !holds[start] {
+            continue;
+        }
+        // Each state: an equation reached, whether a deep step was taken, whether a function
+        // on the way has a value, and the symbols passed.
+        let mut pending = vec![(start, false, valued(*symbol).is_some(), vec![*symbol])];
+        let mut visited = BTreeSet::new();
+        let mut closed = None;
+        'search: while let Some((index, deep, value, path)) = pending.pop() {
+            for &(callee, step) in &calls[index] {
+                let deep = deep || step;
+                if callee == *symbol {
+                    if deep && value {
+                        let mut chain = path.clone();
+                        chain.push(callee);
+                        closed = Some(chain);
+                        break 'search;
+                    }
+                    continue;
+                }
+                let value = value || valued(callee).is_some();
+                for &next in by_symbol.get(callee).into_iter().flatten() {
+                    if everywhere[next] && holds[next] && visited.insert((next, deep, value)) {
+                        let mut path = path.clone();
+                        path.push(callee);
+                        pending.push((next, deep, value, path));
+                    }
+                }
+            }
+        }
+        let Some(chain) = closed else {
+            continue;
+        };
+        let Some((owner, fact)) = chain
+            .iter()
+            .find_map(|link| valued(*link).map(|fact| (*link, fact)))
+        else {
+            continue;
+        };
+        found.push((
+            UndecidedSentence {
+                form: UndecidedForm::EquationValueCycle,
+                sentence: format!(
+                    "the equation axiom {} of the module {} of {symbol}, which with the equation \
+                     axioms it reaches at the same arguments ({}) states {symbol}'s application a \
+                     non-empty context of constructors around itself, where {owner} has a value \
+                     at every argument ({fact}): a cycle no check decides, whose value would be a \
+                     term that is its own proper subterm",
+                    Printer::compact().print_pattern(equation.pattern),
+                    equation.module,
+                    chain.join(" -> ")
+                ),
+            },
+            None,
+        ));
+    }
+    found
+}
+
+/// An equation axiom's arguments as [`value_cycle_sentences`] reads them: at each position, the
+/// right side of the one membership of its premise that binds the argument, or the argument
+/// itself; `None` where several memberships bind one argument.
+fn value_cycle_arguments<'m>(equation: &EquationAxiom<'m>) -> Option<Vec<&'m Pattern>> {
+    let mut memberships: Vec<(&Pattern, &Pattern)> = Vec::new();
+    let mut conjuncts = vec![equation.premise];
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+            Pattern::In { left, right, .. } => memberships.push((left.as_ref(), right.as_ref())),
+            _ => {}
+        }
+    }
+    equation
+        .arguments
+        .iter()
+        .map(|argument| {
+            let bound: Vec<&Pattern> = match argument {
+                Pattern::Variable(variable) => memberships
+                    .iter()
+                    .filter(
+                        |(left, _)| matches!(left, Pattern::Variable(member) if member == variable),
+                    )
+                    .map(|(_, right)| *right)
+                    .collect(),
+                _ => Vec::new(),
+            };
+            match bound.as_slice() {
+                [] => Some(argument),
+                [one] => Some(*one),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+/// The applications `value` holds at the arguments `same` accepts, under applications of
+/// `constructors` and `\and` operands only, each with whether a constructor stands above it
+/// (`deep` for the context so far), into `calls` ([`value_cycle_sentences`]).
+fn same_argument_calls<'p>(
+    value: &'p Pattern,
+    same: &dyn Fn(&[Pattern]) -> bool,
+    constructors: &BTreeSet<&str>,
+    deep: bool,
+    calls: &mut Vec<(&'p str, bool)>,
+) {
+    match value {
+        Pattern::Application { symbol, arguments } => {
+            if constructors.contains(symbol.name.as_str()) {
+                for argument in arguments {
+                    same_argument_calls(argument, same, constructors, true, calls);
+                }
+            } else if same(arguments) {
+                calls.push((symbol.name.as_str(), deep));
+            }
+        }
+        Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                same_argument_calls(argument, same, constructors, deep, calls);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether an equation axiom's premise holds at no valuation in any model, by a conjunct
+/// (`\and`, nested) of it alone: `\bottom`, a membership in a pattern empty by its form
+/// ([`empty_by_form`]), or an equality of two domain values that are two values by their
+/// canonical texts (kk:t405-hook-attribute (D), [`Separators::domain_values_one`]), each one
+/// element, which no equality of the two sets holds of.
+fn premise_decided_false(separators: &Separators<'_>, premise: &Pattern) -> bool {
+    let mut conjuncts = vec![premise];
+    while let Some(conjunct) = conjuncts.pop() {
+        match conjunct {
+            Pattern::Bottom { .. } => return true,
+            Pattern::And { arguments, .. } => conjuncts.extend(arguments),
+            Pattern::In { right, .. } if empty_by_form(right) => return true,
+            Pattern::Equals { left, right, .. } => {
+                if let (
+                    Pattern::DomainValue {
+                        sort: left_sort,
+                        value: left_value,
+                    },
+                    Pattern::DomainValue {
+                        sort: right_sort,
+                        value: right_value,
+                    },
+                ) = (left.as_ref(), right.as_ref())
+                    && separators.domain_values_one(
+                        (left_sort, left_value.as_bytes()),
+                        (right_sort, right_value.as_bytes()),
+                    ) == Some(false)
+                {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// What separates two equation axioms' argument patterns at every valuation, under no reading,

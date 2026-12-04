@@ -10544,7 +10544,7 @@ fn a_written_sentence_giving_a_residue_constructor_term_no_value_is_refused() {
 #[test]
 fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
-    let (scanned, hits) = non_left_linear_hits(&[root]);
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationNonLeftLinear);
     assert!(scanned > 0);
     assert!(hits.is_empty(), "{hits:#?}");
 }
@@ -10555,15 +10555,14 @@ fn kompiled_fixtures_hold_no_non_left_linear_sentence() {
 #[ignore = "a scan of kcore's f2-examples, run by hand"]
 fn f2_examples_hold_no_non_left_linear_sentence() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kcore/kcore-spec/f2-examples");
-    let (scanned, hits) = non_left_linear_hits(&[root]);
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationNonLeftLinear);
     assert!(scanned > 0);
     assert!(hits.is_empty(), "{hits:#?}");
 }
 
 /// The kompiled texts under `roots` (each `definition.kore`, or `*.kore` beside it) whose last
-/// module, kompile's main module, loads: how many, and the `equation-non-left-linear` sentences
-/// found in them.
-fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
+/// module, kompile's main module, loads: how many, and the sentences of `form` found in them.
+fn form_hits(roots: &[PathBuf], form: UndecidedForm) -> (usize, Vec<String>) {
     let mut documents = Vec::new();
     for root in roots {
         for entry in fs::read_dir(root).unwrap().flatten() {
@@ -10599,7 +10598,7 @@ fn non_left_linear_hits(roots: &[PathBuf]) -> (usize, Vec<String>) {
         hits.extend(
             undecided_sentences(&parsed, &module, &loaded)
                 .into_iter()
-                .filter(|found| found.form == UndecidedForm::EquationNonLeftLinear)
+                .filter(|found| found.form == form)
                 .map(|found| format!("{}: {}", document.display(), found.sentence)),
         );
     }
@@ -10707,4 +10706,206 @@ fn a_no_value_sentence_in_an_unread_spelling_never_keeps_the_run() {
     for (context, outcome) in &table {
         eprintln!("{outcome:?}\t{context}");
     }
+}
+
+/// TARGETCYC's text: `S` with the constructors `z`, `s(S)` and `go`, the function `f : S -> S`
+/// declared with `F_ATTRIBUTES`, `F_EXISTS` in place of its one-value sentence, `SYMBOLS` among
+/// the declarations, `EQUATIONS` as its equation axioms, and the rule `go => z`.
+const TARGET_CYCLE: &str = r"[]
+module TARGET
+  sort SortS{} []
+  hooked-sort SortBool{} [hook{}(BOOLHOOK), hasDomainValues{}()]
+  symbol Lblz{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lbls{}(SortS{}) : SortS{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
+  symbol Lblf{}(SortS{}) : SortS{} [F_ATTRIBUTES]
+  SYMBOLS
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbls{}(K0:SortS{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  F_EXISTS
+  EQUATIONS
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblz{}()) []
+endmodule []
+";
+
+/// `f`'s one-value sentence, as kompile writes it.
+const TARGET_F_EXISTS: &str = r"axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) [functional{}()]";
+
+/// An equation axiom of `head : S -> S` in kompile's form, `head(X0)` with `\in(X0, X)`, the
+/// premise's first conjunct `requires` and the right side `value`.
+fn target_equation(head: &str, requires: &str, value: &str) -> String {
+    format!(
+        r"axiom{{R}} \implies{{R}} (\and{{R}} ({requires}, \and{{R}} (\in{{SortS{{}}, R}} (X0:SortS{{}}, X:SortS{{}}), \top{{R}} ())), \equals{{SortS{{}}, R}} ({head}{{}}(X0:SortS{{}}), \and{{SortS{{}}}} ({value}, \top{{SortS{{}}}} ()))) []"
+    )
+}
+
+/// [`TARGET_CYCLE`] filled in, with the start `go`.
+fn target_cycle_inputs(
+    f_attributes: &str,
+    f_exists: bool,
+    symbols: &str,
+    equations: &[String],
+) -> (String, String, String) {
+    (
+        TARGET_CYCLE
+            .replace("BOOLHOOK", r#""BOOL.Bool""#)
+            .replace("F_ATTRIBUTES", f_attributes)
+            .replace("F_EXISTS", if f_exists { TARGET_F_EXISTS } else { "" })
+            .replace("SYMBOLS", symbols)
+            .replace("EQUATIONS", &equations.join("\n  ")),
+        r"Lblgo{}()".to_owned(),
+        "TARGET".to_owned(),
+    )
+}
+
+/// TARGETCYC (k-rust-a8's ruling of 2026-12-05): `f(X) = s(f(X))` beside `f`'s value at every
+/// argument (`functional{}()` and its one-value sentence) leaves the text no model under
+/// kk:t710-ctor-terms-finite's default `generated`, `f(x)`'s value being a term that is its own
+/// proper subterm. krust answered `{z}` by default (the run never applies `f`), recording t400's
+/// one-value and t397's functional-axiom: a wrong value. Now refused in both modes
+/// (`equation-value-cycle`, its own ticket), recording no reading. The strict run stopped open
+/// at kk:t397's and kk:t400's points before; the whole-text refusal now comes first.
+///
+/// So is the cycle under a premise not decided false (`requires true = true`, which holds
+/// everywhere), and one through another function at the same arguments, `f(X) = s(g(X))`,
+/// `g(X) = f(X)`, `g` with no value of its own: the composed equations state `f(X) = s(f(X))`.
+///
+/// It does not fire, and the run's `{z}` stands, where:
+/// - `f` has at most one value (`function{}()` alone, no one-value sentence): `f(X) = \bottom`
+///   satisfies the cycle;
+/// - the premise is decided false (`requires false = true`, two domain values of `BOOL.Bool`
+///   two by kk:t405-hook-attribute (D)): the equation states nothing;
+/// - the arguments vary, `f(X) = s(f(s(X)))`: termination's matter (Layer 2), a known gap the
+///   form does not follow; pinned so it moves.
+#[test]
+fn an_equation_cycle_through_constructors_beside_a_value_refuses() {
+    let functional = "function{}(), functional{}()";
+    let unconditional = r"\top{R} ()";
+    let cycle = target_equation("Lblf", unconditional, r"Lbls{}(Lblf{}(X:SortS{}))");
+    let target = target_cycle_inputs(functional, true, "", std::slice::from_ref(&cycle));
+    refuses_inputs(
+        "target",
+        &target,
+        UndecidedForm::EquationValueCycle,
+        tickets::EQ_VALUE_CYCLE,
+    );
+    assert!(tickets::ALL.contains(&tickets::EQ_VALUE_CYCLE));
+    let found = found_of_form(&target, UndecidedForm::EquationValueCycle);
+    assert!(
+        found.len() == 1
+            && found[0].contains("(Lblf -> Lblf)")
+            && found[0].contains("Lblf has a value at every argument (functional{}())"),
+        "{found:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        match record(&target, mode).answer {
+            DirectAnswer::Unsupported { cause, .. } => {
+                assert!(
+                    cause.contains("(equation-value-cycle)"),
+                    "{mode:?}: {cause}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+    let true_true = r#"\equals{SortBool{}, R} (\dv{SortBool{}}("true"), \dv{SortBool{}}("true"))"#;
+    let scc = target_cycle_inputs(
+        functional,
+        true,
+        r"symbol Lblg{}(SortS{}) : SortS{} [function{}()]",
+        &[
+            target_equation("Lblf", unconditional, r"Lbls{}(Lblg{}(X:SortS{}))"),
+            target_equation("Lblg", unconditional, r"Lblf{}(X:SortS{})"),
+        ],
+    );
+    for (name, inputs) in [
+        (
+            "premise not decided",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    true_true,
+                    r"Lbls{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        ("f = s(g), g = f", scc.clone()),
+    ] {
+        refuses_inputs(
+            name,
+            &inputs,
+            UndecidedForm::EquationValueCycle,
+            tickets::EQ_VALUE_CYCLE,
+        );
+    }
+    let found = found_of_form(&scc, UndecidedForm::EquationValueCycle);
+    assert!(
+        found.len() == 2
+            && found
+                .iter()
+                .any(|found| found.contains("(Lblf -> Lblg -> Lblf)"))
+            && found
+                .iter()
+                .any(|found| found.contains("(Lblg -> Lblf -> Lblg)")),
+        "{found:?}"
+    );
+    let false_true =
+        r#"\equals{SortBool{}, R} (\dv{SortBool{}}("false"), \dv{SortBool{}}("true"))"#;
+    for (name, inputs) in [
+        (
+            "at most one value",
+            target_cycle_inputs("function{}()", false, "", std::slice::from_ref(&cycle)),
+        ),
+        (
+            "premise decided false",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    false_true,
+                    r"Lbls{}(Lblf{}(X:SortS{}))",
+                )],
+            ),
+        ),
+        (
+            "varied arguments (known gap)",
+            target_cycle_inputs(
+                functional,
+                true,
+                "",
+                &[target_equation(
+                    "Lblf",
+                    unconditional,
+                    r"Lbls{}(Lblf{}(Lbls{}(X:SortS{})))",
+                )],
+            ),
+        ),
+    ] {
+        assert!(
+            found_of_form(&inputs, UndecidedForm::EquationValueCycle).is_empty(),
+            "{name}"
+        );
+        match record(&inputs, ReadingModeArg::Default).answer {
+            DirectAnswer::Finals(finals) => {
+                assert!(format!("{finals:?}").contains("Lblz"), "{name}: {finals:?}");
+            }
+            other => panic!("{name}: {other:?}"),
+        }
+    }
+}
+
+/// The kompiled texts of k2lean's fixtures hold no `equation-value-cycle` sentence: no function
+/// equation there closes a chain at the same arguments through a constructor.
+#[test]
+fn kompiled_fixtures_hold_no_value_cycle_sentence() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../k2lean/tests/fixtures");
+    let (scanned, hits) = form_hits(&[root], UndecidedForm::EquationValueCycle);
+    assert!(scanned > 0);
+    assert!(hits.is_empty(), "{hits:#?}");
 }
