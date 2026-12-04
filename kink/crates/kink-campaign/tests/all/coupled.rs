@@ -3764,8 +3764,8 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 /// - Re-pin FLOATROWS-4 (k-rust `d15e88a970`): `t12probe.k`'s F8 computes its NaN as
 ///   `Int2Float(0, 53, 11) /Float Int2Float(0, 53, 11)`, the point zero-divisor of
 ///   `kk:t143-float-special-operands`, whose default `nan-and-negative-zero` gives a NaN there and
-///   names no datum (k-rust states it unnamed since FLOATROWS-4, where it wrote the token `NaN`
-///   under the class mark `outside-domain` before). k-rust leaves the quotient unevaluated, so
+///   names no datum (k-rust states it unnamed since FLOATROWS-4; before, by its commit message
+///   and not measured here, it wrote the token `NaN`). k-rust leaves the quotient unevaluated, so
 ///   whether `f8p` applies is undecided: the baseline is refused (`BaselineOracleFailed`) by the
 ///   declaration-scoped oracle gate with no run-level exclusion, where the row allowed only a
 ///   refusal with one. Every baseline leaf of F8 records that reading, unmarked and incomplete
@@ -9059,9 +9059,11 @@ mod kink_tier {
     /// baseline's one leaf records both rows and `kk:t144-float-comparisons#ends`, which they are
     /// stated under (measured; pinned below). k-rust leaves each application unevaluated, a NaN it
     /// does not name, so `alike`'s `==K` is undecided and the end is no compared value. The row
-    /// needs two computations of one element, and no hook now names a NaN datum, so no NaN route
-    /// keeps it; the expectation moves instead, and the row still shows what the test is for: no
-    /// kill. FLOATROWS-4 withheld both points at a silence (same refusal); before it k-rust wrote
+    /// needs two computations of one element, and none of `+Float`, `-Float`, `*Float` and
+    /// `/Float` names a NaN datum now (a zero divisor, a NaN operand and t849's rows alike), so no
+    /// NaN route keeps it; the expectation moves instead, and the row still shows what the test is
+    /// for: no kill. FLOATROWS-4 withheld both points at a silence (by its commit message, not
+    /// measured here); before it k-rust wrote
     /// IEEE 754's NaN as the token `NaN` at both, a datum no row names.
     #[test]
     #[ignore = "kink"]
@@ -9897,7 +9899,8 @@ mod kink_tier {
     /// `kk:t849-float-arith-infinite-operand`, whose `indeterminate-nan` leaves which NaN datum it
     /// is open; k-rust leaves the product unevaluated, so whether `nanp` applies is undecided and
     /// the F8 and F8-control baselines were refused (`BaselineOracleFailed`, oracle gate, no
-    /// exclusion). No hook names a NaN datum now, so `nans` writes the literal `NaN`, whose
+    /// exclusion). None of `+Float`, `-Float`, `*Float` and `/Float` names a NaN datum now, so
+    /// `nans` writes the literal `NaN`, whose
     /// spellings in one format name one element (`kk:t90-float-literal-forms` (3)). F8 is named
     /// for that respelling, so both rows keep their verdicts: `NaN -> NaNp53x11` survives and the
     /// control `NaN -> NaNf` is killed. What F8 no longer shows is that a computed NaN is the

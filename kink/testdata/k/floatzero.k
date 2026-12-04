@@ -70,7 +70,8 @@ module FLOATZERO
   // format name one element (kk:t90-float-literal-forms (3)). It was computed, as +0.0 times F9's
   // infinity, and before that as `(1.0 -Float 1.0) /Float (1.0 -Float 1.0)` (floatrows' marked
   // zero difference and zero divisor). Since k-rust FLOATROWS-4 (`d15e88a970`) and FLOATINF
-  // (`395ad750f9`) no hook names a NaN datum: zero times an infinity reads
+  // (`395ad750f9`) none of `+Float`, `-Float`, `*Float` and `/Float` names a NaN datum: zero
+  // times an infinity reads
   // kk:t849-float-arith-infinite-operand's zero-times-infinity, whose `indeterminate-nan` gives
   // a NaN of the format and leaves which datum unnamed, and a quotient by a zero is likewise a
   // NaN no row names. k-rust leaves such an application unevaluated, so whether `nanp` applies

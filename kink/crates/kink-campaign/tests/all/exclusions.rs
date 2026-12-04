@@ -583,8 +583,9 @@ mod kink_tier {
     /// (`BaselineOracleFailed`, by the declaration-scoped oracle gate, with no run-level
     /// exclusion) before the mutant runs, in both schedules, so nothing is killed. `t12hook.k`'s
     /// `nan` row computes the same two NaNs; `audit_vi_t12_hook_only_computations_agree` pins the
-    /// readings its baseline leaf records. FLOATROWS-4 withheld both points at a silence (same
-    /// refusal); FLOATINF gives them t849's rows. Before both, k-rust wrote IEEE 754's NaN as the
+    /// readings its baseline leaf records. FLOATROWS-4 withheld both points at a silence (by its
+    /// commit message, not measured here); FLOATINF gives them t849's rows. Before both, k-rust
+    /// wrote IEEE 754's NaN as the
     /// token `NaN`, a datum no row names. Whether `domains.md` makes every NaN of a format the
     /// element its `NaN` literal names (kink's premise P-F3 and k-rust's "Backend scope") is a
     /// question for k-rust's text: t849 leaves the datum open, and k-rust follows t849.
