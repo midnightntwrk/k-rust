@@ -424,6 +424,7 @@ mod tests {
                     detail: String::new(),
                     defined,
                     defined_at_defined_arguments: defined,
+                    at_a_silence: false,
                     point: None,
                 },
             ))
@@ -475,6 +476,7 @@ mod tests {
                     detail: String::new(),
                     defined: true,
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: None,
                 },
             ))

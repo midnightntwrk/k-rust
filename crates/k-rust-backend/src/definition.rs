@@ -5051,6 +5051,7 @@ impl BackendDefinition {
         resolve_unnamed_units(unnamed_units, &mut sorts, &symbols);
         attach_collection_metadata(definition, &mut sorts, &mut symbols)?;
         attach_cell_collections(definition, &mut sorts, &mut symbols);
+        attach_array_constructor(&sorts, &mut symbols);
         // Before any axiom is internalized through a role symbol, which builds a value of the
         // collection sort wherever it is applied.
         reject_collection_role_misfits(ordered, &sorts, &symbols)?;
@@ -5224,7 +5225,9 @@ impl BackendDefinition {
                 &axiom.pattern,
                 &axiom.attributes,
             ) {
-                next_axioms.push(sides.map_err(DefinitionError::Axiom)?);
+                next_axioms.push(
+                    sides.map_err(|error| DefinitionError::Axiom(error.at_sentence(&sentence)))?,
+                );
                 continue;
             }
             if let Some(classified) = classify_axiom(
@@ -5233,7 +5236,7 @@ impl BackendDefinition {
                 &axiom.pattern,
                 &axiom.attributes,
             )
-            .map_err(DefinitionError::Axiom)?
+            .map_err(|error| DefinitionError::Axiom(error.at_sentence(&sentence)))?
             {
                 rule_axioms.push((classified, sentence));
             }
@@ -5246,6 +5249,9 @@ impl BackendDefinition {
                 sort_graph
                     .mark_cell_collection(cell_collection.instance, Sort::simple(name.clone()));
             }
+        }
+        if sort_injection_declarations(ordered) > 1 {
+            sort_graph.mark_several_sort_injections();
         }
         reject_collection_hook_misfits(ordered, &sorts, &symbols, &sort_graph)?;
         for (greater, lesser) in &overloads {
@@ -5897,12 +5903,21 @@ impl BackendDefinition {
                         rule.computed_attributes.left_side_key =
                             crate::matching::LeftSideKey::of(&result, &rule.lhs);
                     }
+                    // A symbol whose one value rests on `functional{}()` alone claims it in the
+                    // reading `functional-axiom` of kk:t397-functional-attribute-alone: the claim
+                    // is checked, and the check asks the reading where it uses the one value
+                    // (`simplify::is_total_application`), so a strict run stops there rather
+                    // than give the application's `\bottom` as if no claim were made.
                     result.declares_claims |=
                         matches!(kind, RuleKind::Function | RuleKind::Simplification)
                             && matches!(
                                 rule.lhs.kind(),
                                 TermKind::Application { symbol, .. }
                                     if symbol.attributes.is_total_function()
+                                        || (symbol.attributes.is_computed()
+                                            && symbol
+                                                .attributes
+                                                .one_value_rests_on_functional_axiom())
                             );
                     let theory = match kind {
                         RuleKind::Function => &mut result.function_theory,
@@ -8649,6 +8664,47 @@ fn attach_cell_collections(
     }
 }
 
+/// Marks the constructor of K's `Array` ([`crate::term::SymbolAttributes::array_constructor`]).
+/// kk:t764-array-sort rules about the arrays of the sort K's `ARRAY` module declares, which no
+/// hook identifies: arr sits over the `LIST` and `INT` hooks and the sort `Array` carries none.
+/// So the sort is read by its declared name, `SortArray{}` (the entry's `[rules]`), and arr by
+/// its declaration (domains.md:166): a symbol carrying `constructor{}()` and no hook, with no
+/// sort variable, of result `SortArray{}` and arguments a sort hooked `LIST.List`, a sort hooked
+/// `INT.Int` and `SortKItem{}`. Both are required: a structural twin under another sort name
+/// keeps its constructor's no confusion at every pair, and a sort merely named `SortArray{}`
+/// without that constructor is no array of the entry's. No symbol's name is read. Runs before
+/// any term is built from these symbols.
+fn attach_array_constructor(
+    sorts: &BTreeMap<Name, SortInfo>,
+    symbols: &mut BTreeMap<Name, Arc<Symbol>>,
+) {
+    let hooked = |sort: &Sort, hook: &str| {
+        let SortNode::Application { name, arguments } = sort.node() else {
+            return false;
+        };
+        arguments.is_empty()
+            && sorts
+                .get(name)
+                .is_some_and(|info| info.hook.as_deref() == Some(hook))
+    };
+    for symbol in symbols.values_mut() {
+        let attributes = &symbol.attributes;
+        let array = attributes.declares_constructor()
+            && attributes.hook.is_none()
+            && symbol.sort_variables.is_empty()
+            && symbol.result_sort == Sort::simple("SortArray")
+            && matches!(
+                symbol.argument_sorts.as_slice(),
+                [list, int, item] if hooked(list, "LIST.List")
+                    && hooked(int, "INT.Int")
+                    && *item == Sort::simple("SortKItem")
+            );
+        if array {
+            Arc::make_mut(symbol).attributes.array_constructor = true;
+        }
+    }
+}
+
 /// Rejects an element, key or value sort with a sort variable: the collection sort has no sort
 /// parameters, so nothing would instantiate the variable, and a collection's elements need one
 /// sort that every element of the collection is compared and converted at. A closed sort, however
@@ -8982,6 +9038,24 @@ fn t400_scope(
         }
     }
     scope
+}
+
+/// The number of symbol sentences, hooked or not, of `ordered` whose attributes as written carry
+/// `sortInjection{}()`. Each names its own symbol (names are unique in a definition), so this is
+/// the number of symbols the text declares with the attribute; above one, which of them K's
+/// account of subsorts is about is unstated (`SortGraph::several_sort_injections`).
+fn sort_injection_declarations(ordered: &[&kore::Module]) -> usize {
+    ordered
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| {
+            matches!(
+                sentence,
+                kore::Sentence::SymbolDeclaration { attributes, .. }
+                    if attributes.has(KoreAttribute::SortInjection)
+            )
+        })
+        .count()
 }
 
 fn build_sort_graph(
