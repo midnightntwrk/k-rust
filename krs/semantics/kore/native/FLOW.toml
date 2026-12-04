@@ -2250,6 +2250,67 @@ cites = "kk:t407-overload-uncovered"
 ticket = "KK-OVL-UNCOVERED"
 reason = "KK-OVL-UNCOVERED (rule [t407-overload-equal-uncovered-clean], ovlUncoveredMatch(false); OVLFIX5): the meet-closed family g(Exp), p(Int) with g(inj(X)) = p(X) and a written p(Y) = g(inj{Key,Exp}(key())), r = top(p(X)) => fin, the start top(g(inj{Key,Exp}(key()))). The P-pattern against the Q-term at an uncovered argument is apart only at a clean family; p's equation makes it not clean, and the family being closed (the pick overload-equal) the verdict is the ticket, not the unstated fact. By meaning every p(i) is the start's subject in every model of the written text, which overload-equal contradicts, so the default end is nomodel (end.toml); a ticket, no value. Closed forward by a reader that decides whether the written equations leave overload-equal a model"
 
+# OVLREC (e1's OVERREC fixtures, ends argued by hand; KCore's rulings of 2026-12-05): each answer below is
+# a ticket where the end (end.toml) is a value or a no model, never another value. Measured by krust
+# 75ce2b3a34 krun of kdhooknv 43fd9f24b1's kore.k (desk, nice 19) plus answer.ts --expect. Which
+# check leaves the text open is not traced here; each is a precision gap, closed forward by the reader
+# its ticket names.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4940-ovlfix-unstated-least-members-written/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (OVLREC): e1's unstated fixture, the meet-closed family g(Exp), p(Int), s(Key) with its two overload axioms and g, p and s written one way, r = top(p(X:Int)) => fin, the start top(s(key())). By meaning g's written one way and t401 (2) (Int and Key share no lower sort) put s(key) apart from every p-term by written sentences alone, so r does not apply and the default end is the finals top(s(key())) (end.toml); kore.k answers the t407 ticket instead: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4941-ovlfix-unstated-least-injection/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLREC): c4940's text, r = top(p(X:Int)) => fin, the start top(inj{Key,Exp}(key())). By meaning t407's overload-equal (meet-closed-family's pick) puts the least member p apart from inj{Key,Exp}(..) at every argument, so the default end is the finals top(inj{Key,Exp}(key())) (end.toml); kore.k's whole-text check leaves the text's written one ways beside its overload axioms, whose sides carry variables, open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4942-ovlfix-unstated-general-outside/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLREC): c4940's text, r = top(g(X:Exp)) => fin, the start top(c()). By meaning t407's overload-equal puts every g-term apart from c, a constructor outside every family (at covered arguments through p's and s's terms), so the default end is the finals top(c()) (end.toml); kore.k's whole-text check leaves the text's written one ways beside its overload axioms open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4943-ovlfix-unstated-general-least-applies/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLREC): c4940's text, r = top(g(X:Exp)) => fin, the start top(s(key())). By meaning the written overload axiom makes s(key) the set g(inj{Key,Exp}(key)), so r applies by written sentences and the default end is the finals fin (end.toml; no count of values enters it, KCore 2026-12-05); kore.k's whole-text check leaves the text's written one ways beside its overload axioms open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4944-ovlfix-unstated-outside-written/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLREC): c4940's text, r = top(c()) => fin, the start top(done()). By meaning c and done are written apart and top written one way, so r does not apply and the default end is the finals top(done()) (end.toml), the family entering only through whether the text has a model; kore.k's whole-text check leaves the text's written one ways beside its overload axioms open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4948-ovlfix-everyf2-general-least-nomodel/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WHOLETEXT-INJ-EQ-UNDECIDED\\\"\",\"String\"))" } }] }
+cites = "kk:t836-written-facts-no-denotation"
+ticket = "KK-WHOLETEXT-INJ-EQ-UNDECIDED"
+reason = "KK-WHOLETEXT-INJ-EQ-UNDECIDED (OVLREC): c4940's text with every two constructors of Exp written apart, members included. By meaning the overload axiom at X = key makes g(inj{Key,Exp}(key)) the set s(key), :43 makes g and s share no element, and s(key) has an element under every reading (t400 (3) selects s and key; both its readings give at least one value): the end is nomodel {t836} in both modes (end.toml); kore.k's whole-text check leaves the written no-confusion beside the overload axioms, whose sides carry variables, open: a ticket, no value"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c4949-ovlfix-generalunstated-least-members/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-OVL-UNCOVERED\\\"\",\"String\"))" } }] }
+cites = "kk:t407-overload-uncovered"
+ticket = "KK-OVL-UNCOVERED"
+reason = "KK-OVL-UNCOVERED (OVLREC): c4940's text without g's one way, r = top(p(X:Int)) => fin, the start top(s(key())). By meaning p and s are least members, every argument uncovered, and t407's overload-equal (meet-closed-family's pick) puts them apart, so r does not apply and the default end is the finals top(s(key())) (end.toml); kore.k answers the t407 ticket instead: a ticket, no value"
+
 # KRUSTPORT (2026-12-04): krust's measured wrong values (T406CONV-3, T406CONV-4, the constructor-law form)
 # ported as controls whose ends are nomodel; kore.k's whole-text injectivity check (kore.k section 5,
 # wieVerdicts) meets a written no-confusion sentence (c's written one way, or at c5003 c written apart
