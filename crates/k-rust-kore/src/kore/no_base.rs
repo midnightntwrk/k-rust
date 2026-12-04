@@ -1,0 +1,265 @@
+//! A sort whose generators build no finite term: where its no junk is stated and its elements are
+//! finite terms of its generators, the theory has no model.
+//!
+//! kk:t710-ctor-terms-finite's reading `generated` (the registry's default of
+//! `constructor-terms-finite`) states that every element of each sort of a constructor family is
+//! the value of a finite term of the family's constructors, whose leaves are elements of the
+//! argument sorts outside the family ((1) there). It bears where something states the no junk of
+//! a sort's constructors ((5)): kk:t396-ctor-attribute-alone's `constructors-for-sort` and its
+//! default `constructors-unless-equated` state it at every sort with a symbol that carries
+//! `constructor{}()` (the readings' statements), the two others state none. At a sort with a sort
+//! hook the domain values are generators too (t396 (13)).
+//!
+//! The derivation, from those statements and matching logic's semantics alone. Call a sort
+//! grounded where it has a finite term: a sort with no generator (its elements are leaves), a sort
+//! [`no_base_sort`] cannot read as a plain family sort (below), or a sort with a generator all of
+//! whose arguments are at grounded sorts; the least such set. Every finite term at a sort outside
+//! it is headed by one of that sort's generators (a leaf is of a sort with none), each of which
+//! takes an argument at a sort outside it, a smaller finite term there: by induction on the term,
+//! there is none. So under both statements every such sort's carrier is empty, and no carrier is
+//! (introduction-to-matching-logic.tex:704-707; kk:t192-sort-no-constructor (1)): the theory has
+//! no model. Under t710's `one-step`, or a t396 reading that states no no junk, a single element
+//! `e` with each generator's value `e` is the pattern no junk states, and nothing here is derived.
+//!
+//! It is a sufficient condition, and conservative where the text holds what the derivation does
+//! not read: a sort is taken as grounded (never found) where it is not declared exactly once by a
+//! sort sentence without parameters, is hooked or carries `hook{}(..)` or `hasDomainValues{}()`,
+//! lies above a sort (a `subsort{..}()` axiom, or an application of a `sortInjection{}()` symbol
+//! into it: the cycle through an injection is outside t710's point, its (7)), or is the result of
+//! a hooked or sort-parametric symbol that carries `constructor{}()`. An argument sort that is no
+//! plain sort name counts as grounded. A sort-parametric `constructor{}()` symbol whose result is
+//! a sort variable, or a `subsort{..}()` attribute of another shape, finds nothing in the theory.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use super::ast::{Definition, Pattern, Sentence, Sort};
+use super::query::attribute;
+use super::unit_law::closure;
+use super::walk::children;
+
+/// The catalogue entry whose reading's statement meets the non-empty carrier.
+pub const NO_BASE_ENTRY: &str = "kk:t710-ctor-terms-finite";
+
+/// A sort of the theory whose generators build no finite term, with the generators found.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NoBaseSort<'a> {
+    /// The sort's name.
+    pub sort: &'a str,
+    /// The sort's generators, the symbols that carry `constructor{}()` at it, sorted.
+    pub generators: Vec<&'a str>,
+    /// Every sort with no finite term, the sort among them, sorted.
+    pub sorts: Vec<&'a str>,
+}
+
+impl fmt::Display for NoBaseSort<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "the sort {} has no hook, no domain values and no sort below it, and each of its \
+             generators ({}) takes an argument at a sort of {{{}}}, whose generators all do too: \
+             no finite term of them is at {}, whose elements kk:t710-ctor-terms-finite's \
+             generated makes finite terms of its generators beside the no junk \
+             kk:t396-ctor-attribute-alone's reading states, and its carrier is not empty \
+             (kk:t192-sort-no-constructor (1))",
+            self.sort,
+            self.generators.join(", "),
+            self.sorts.join(", "),
+            self.sort
+        )
+    }
+}
+
+/// The first sort, by name, of the theory of `module` in `definition` whose generators build no
+/// finite term (the module's header); `None` where there is none or the theory holds what the
+/// derivation does not read.
+#[must_use]
+pub fn no_base_sort<'a>(definition: &'a Definition, module: &str) -> Option<NoBaseSort<'a>> {
+    let modules = closure(definition, module);
+    let sentences = || modules.iter().copied().flat_map(|module| &module.sentences);
+    let plain = |sort: &'a Sort| match sort {
+        Sort::Application { name, arguments } if arguments.is_empty() => Some(name.as_str()),
+        _ => None,
+    };
+    // Sorts declared exactly once without parameters, unhooked, carrying no hook or domain values.
+    let mut declared: BTreeMap<&str, bool> = BTreeMap::new();
+    // Sorts taken as grounded whatever their generators.
+    let mut grounded: BTreeSet<&str> = BTreeSet::new();
+    let mut injections: BTreeSet<&str> = BTreeSet::new();
+    let mut generators: BTreeMap<&str, Vec<(&str, &'a [Sort])>> = BTreeMap::new();
+    for sentence in sentences() {
+        match sentence {
+            Sentence::SortDeclaration {
+                hooked,
+                name,
+                parameters,
+                attributes,
+            } => {
+                let plain = !*hooked
+                    && parameters.is_empty()
+                    && attribute(attributes, "hook").is_none()
+                    && attribute(attributes, "hasDomainValues").is_none();
+                declared
+                    .entry(name.as_str())
+                    .and_modify(|once| *once = false)
+                    .or_insert(plain);
+            }
+            Sentence::SymbolDeclaration {
+                hooked,
+                symbol,
+                argument_sorts,
+                result_sort,
+                attributes,
+            } => {
+                if attribute(attributes, "sortInjection").is_some() {
+                    injections.insert(symbol.name.as_str());
+                }
+                if attribute(attributes, "constructor").is_none() {
+                    continue;
+                }
+                let Some(result) = plain(result_sort) else {
+                    if matches!(result_sort, Sort::Variable(_)) {
+                        // A constructor at a sort variable may be a generator of any sort.
+                        return None;
+                    }
+                    continue;
+                };
+                if *hooked || !symbol.sort_parameters.is_empty() {
+                    grounded.insert(result);
+                } else {
+                    generators
+                        .entry(result)
+                        .or_default()
+                        .push((symbol.name.as_str(), argument_sorts.as_slice()));
+                }
+            }
+            Sentence::Axiom { attributes, .. } => {
+                if let Some(subsort) = attribute(attributes, "subsort") {
+                    let Pattern::Application { symbol, .. } = subsort else {
+                        return None;
+                    };
+                    let [_, above] = symbol.sort_parameters.as_slice() else {
+                        return None;
+                    };
+                    grounded.insert(plain(above)?);
+                }
+            }
+            Sentence::Import { .. }
+            | Sentence::AliasDeclaration { .. }
+            | Sentence::Claim { .. } => {}
+        }
+    }
+    // A sort an injection's application lands in lies above another.
+    for sentence in sentences() {
+        let (Sentence::Axiom { pattern, .. } | Sentence::Claim { pattern, .. }) = sentence else {
+            continue;
+        };
+        let mut work: Vec<&'a Pattern> = vec![pattern];
+        while let Some(node) = work.pop() {
+            if let Pattern::Application { symbol, .. } = node
+                && injections.contains(symbol.name.as_str())
+                && let [_, above] = symbol.sort_parameters.as_slice()
+                && let Sort::Application { name, .. } = above
+            {
+                grounded.insert(name.as_str());
+            }
+            work.extend(children(node));
+        }
+    }
+    // The family's sorts: those with a generator that the derivation reads as plain.
+    let family: BTreeSet<&str> = generators
+        .keys()
+        .copied()
+        .filter(|sort| declared.get(sort) == Some(&true) && !grounded.contains(sort))
+        .collect();
+    // The least set of grounded family sorts: a sort outside the family is a leaf, an argument
+    // sort that is no plain name counts as grounded.
+    let mut based: BTreeSet<&str> = BTreeSet::new();
+    loop {
+        let before = based.len();
+        for sort in &family {
+            if based.contains(sort) {
+                continue;
+            }
+            let builds = generators[sort].iter().any(|(_, arguments)| {
+                arguments.iter().all(|argument| {
+                    plain(argument)
+                        .is_none_or(|name| !family.contains(name) || based.contains(name))
+                })
+            });
+            if builds {
+                based.insert(sort);
+            }
+        }
+        if based.len() == before {
+            break;
+        }
+    }
+    let sorts: Vec<&str> = family.difference(&based).copied().collect();
+    let sort = *sorts.first()?;
+    let mut names: Vec<&str> = generators[&sort].iter().map(|(name, _)| *name).collect();
+    names.sort_unstable();
+    names.dedup();
+    Some(NoBaseSort {
+        sort,
+        generators: names,
+        sorts,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kore::parser::parse_definition;
+
+    /// The sorts with no finite term of module `M` of a text of `body`'s sentences.
+    fn found(body: &str) -> Option<Vec<String>> {
+        let definition = parse_definition(&format!("[] module M {body} endmodule []")).unwrap();
+        no_base_sort(&definition, "M")
+            .map(|found| found.sorts.iter().map(|sort| (*sort).to_owned()).collect())
+    }
+
+    const STEP: &str = "sort SortT{} [] \
+        symbol Lbls{}(SortT{}) : SortT{} [constructor{}()]";
+
+    /// `s(T) : T` alone has no finite term; a nullary constructor, a `subsort{..}()` axiom or an
+    /// injection's application into T, a sort hook or domain values ground it.
+    #[test]
+    fn a_sort_is_found_only_where_nothing_grounds_it() {
+        assert_eq!(found(STEP), Some(vec!["SortT".to_owned()]));
+        for grounding in [
+            "symbol Lblz{}() : SortT{} [constructor{}()]",
+            "sort SortU{} [] axiom{R} \\top{R}() [subsort{SortU{}, SortT{}}()]",
+            "sort SortU{} [] symbol inj{From, To}(From) : To [sortInjection{}()] \
+             symbol Lblu{}() : SortU{} [] \
+             axiom{} \\equals{SortT{}, SortT{}}(inj{SortU{}, SortT{}}(Lblu{}()), \
+             Lbls{}(inj{SortU{}, SortT{}}(Lblu{}()))) []",
+        ] {
+            assert_eq!(found(&format!("{STEP} {grounding}")), None, "{grounding}");
+        }
+        for sort in [
+            "hooked-sort SortT{} [hook{}(\"BOOL.Bool\")]",
+            "sort SortT{} [hasDomainValues{}()]",
+        ] {
+            let text = format!("{sort} symbol Lbls{{}}(SortT{{}}) : SortT{{}} [constructor{{}}()]");
+            assert_eq!(found(&text), None, "{sort}");
+        }
+    }
+
+    /// Two sorts each of whose generators takes the other have no finite term together; a sort
+    /// with no generator is a leaf.
+    #[test]
+    fn mutually_recursive_sorts_are_found_together_and_a_sort_without_generators_grounds() {
+        let pair = "sort SortA{} [] sort SortB{} [] \
+            symbol Lblfa{}(SortB{}) : SortA{} [constructor{}()] \
+            symbol Lblgb{}(SortA{}) : SortB{} [constructor{}()]";
+        assert_eq!(
+            found(pair),
+            Some(vec!["SortA".to_owned(), "SortB".to_owned()])
+        );
+        let leaf = "sort SortA{} [] sort SortL{} [] symbol Lbll{}() : SortL{} [] \
+            symbol Lblfa{}(SortA{}) : SortA{} [constructor{}()] \
+            symbol Lblfl{}(SortL{}) : SortA{} [constructor{}()]";
+        assert_eq!(found(leaf), None);
+    }
+}

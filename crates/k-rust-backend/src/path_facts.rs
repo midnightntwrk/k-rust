@@ -1241,23 +1241,27 @@ fn ground(application: &Term, unassumed: bool, depends: bool) -> bool {
     unassumed && !depends && application.attributes().variables.is_empty()
 }
 
-/// Note that an equation reduced `total`, an application of a symbol declared `total` to
-/// defined arguments, to bottom: a contradicted claim, observed by the innermost rule whose work
-/// is under way ([`observed_by`]). The work that found it began at `from`, just before the
-/// equation was selected for the application, and `unconditional` says whether it ran under no
-/// assumption other than `\top` (no known predicate and no path condition); the record is
-/// [`ground`] by them. The arguments' own evaluation is no part of that work: the claim is about
-/// the application as it is, whatever built it.
-pub(crate) fn note_contradicted_total(
+/// Note that an equation or a hook reduced `total`, an application of a symbol declared `total`
+/// (or one whose one value rests on `functional{}()` alone) to defined arguments, to bottom: a
+/// contradicted claim, observed by the innermost rule whose work is under way
+/// ([`observed_by`]). `depends` says whether the work that found it, from just before the
+/// equation was selected for the application, depended on something that may differ between
+/// models ([`depends_since`]), and `unconditional` whether it ran under no assumption other than
+/// `\top` (no known predicate and no path condition); the record is [`ground`] by them. The
+/// arguments' own evaluation is no part of that work: the claim is about the application as it
+/// is, whatever built it. `depends` is read before the claim's own value count is asked: a
+/// reading the one value rests on (kk:t397's `functional-axiom`) is recorded on the path, and
+/// the record holds under it, as a tie's record holds under the readings its decision rests on
+/// ([`note_equation_tie`]).
+pub(crate) fn note_contradicted_total_depending(
     total: &ContradictedTotal,
     unconditional: bool,
-    from: Marker,
+    depends: bool,
 ) {
     if !checking_claims() {
         return;
     }
-    let (rule, depends) =
-        STATE.with_borrow(|state| (state.innermost_rule(), state.depends_since(from)));
+    let rule = STATE.with_borrow(State::innermost_rule);
     note(PathFact::ContradictedClaim(Box::new(ContradictedClaim {
         ground: ground(&total.application, unconditional, depends),
         claim: Claim::Total(Box::new(total.clone())),
@@ -1269,7 +1273,7 @@ pub(crate) fn note_contradicted_total(
 /// Note that an equation reduced `ceil.application`, an application an unconditional ceil
 /// equation states defined, to bottom: a contradicted claim, observed by the innermost rule whose
 /// work is under way ([`observed_by`]), and [`ground`] by the same test as a `total` record
-/// ([`note_contradicted_total`]): the work from `from`, just before the equation was selected for
+/// ([`note_contradicted_total_depending`]): the work from `from`, just before the equation was selected for
 /// the application, and `unconditional`, whether it ran under no assumption other than `\top`.
 pub(crate) fn note_contradicted_ceil_equation(
     ceil: ContradictedCeilEquation,
@@ -1404,12 +1408,18 @@ pub(crate) fn rule_work_depends() -> Dependence {
 /// equation, a simplification, a request). A run that depends on the point records it as the
 /// point (its stop, or the reading it takes, `crate::open_point`). Leaving the application
 /// unevaluated takes no reading, so the work that does so depends on no model through it, and
-/// noting nothing marks none ([`PathFact::makes_dependent`]).
+/// noting nothing marks none ([`PathFact::makes_dependent`]). So is an application held at a
+/// silence of the text with no reading (`Unspecified` `at_a_silence`): the definition leaves it
+/// open at no parameter, and there is nothing for an evaluator to compute nor any reading taken.
 pub(crate) fn note_unevaluated_hook(hook: &str, reason: &UnsupportedHookReason, allowance: bool) {
     if !OPEN.get()
         || matches!(
             reason,
             UnsupportedHookReason::Unspecified { point: Some(_), .. }
+                | UnsupportedHookReason::Unspecified {
+                    at_a_silence: true,
+                    ..
+                }
         )
     {
         return;
@@ -2002,6 +2012,7 @@ mod tests {
             defined: false,
             defined_at_defined_arguments: false,
             point,
+            at_a_silence: false,
         };
         let pointed = unspecified(Some(crate::open_point::OpenPoint::BYTES_NEGATIVE_START));
         let ((), run) = run(|| {

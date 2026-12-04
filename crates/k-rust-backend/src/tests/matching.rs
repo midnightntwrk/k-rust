@@ -1919,6 +1919,298 @@ fn a_success_past_a_decomposition_rests_on_the_constructors_injectivity() {
     }
 }
 
+/// A success past both a decomposition of a ruled overload family's production and one of a
+/// constructor outside every family rests on both injectivities: the family's row's, which goes
+/// with the sufficient bindings to the caller that reads them as the only ones
+/// (`OverloadedDecomposition`), and the other constructor's, which the match asks itself, as a
+/// forced success does: a caller that reads none of the decomposition's open variables takes the
+/// bindings as forced, and `k(p(X, a), a)` against `k(p(one, a), a)` binds `X` to `one` only by
+/// `k`'s injectivity as well as `p`'s. Over `tests/fixtures/overload-members-no-one-way.kore`,
+/// where `p` is a member of a ruled family no sentence states one way, and `k` is a constructor
+/// outside every family: marked as one a written sentence equates with a variable of its sort
+/// (`SymbolAttributes::equated_with_variable`, t396 (4)), its injectivity is
+/// `constructors-unless-equated`'s, which a default run records and a strict run stops at, the
+/// match undecided. Unmarked, every reading of t396 gives it, and the match succeeds asking
+/// nothing; both carry the overloaded decomposition, which the mark does not change, and the
+/// member's own ground (`ConstructorGround::Unstated`) asks nothing here.
+#[test]
+fn a_success_past_an_overloaded_decomposition_asks_the_other_constructors_injectivity() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope};
+    let syntax = parse_definition(include_str!(
+        "../../tests/fixtures/overload-members-no-one-way.kore"
+    ))
+    .expect("the definition parses");
+    let free = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let equated = free.with_constructors_equated_with_variable(&["k"]);
+    let pattern = "k{}(p{}(X:SortInt{}, a{}()), a{}())";
+    let subject = "k{}(p{}(one{}(), a{}()), a{}())";
+    let mut mismatches = Vec::new();
+    for (definition, marked) in [(&free, false), (&equated, true)] {
+        let pattern = internal_term(definition, pattern);
+        let subject = internal_term(definition, subject);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let (result, overloaded) = match_rule_noting_overloads(definition, &pattern, &subject);
+            let recorded = (scope.readings().to_vec(), scope.opened());
+            drop(scope);
+            let expected = match (marked, mode) {
+                (false, _) => (true, true, (Vec::new(), None)),
+                (true, ReadingMode::Default) => {
+                    (true, true, (vec![CONSTRUCTORS_UNLESS_EQUATED], None))
+                }
+                (true, _) => (
+                    false,
+                    false,
+                    (
+                        Vec::new(),
+                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                    ),
+                ),
+            };
+            let got = (
+                matches!(result, MatchResult::Success(_)),
+                overloaded.is_some(),
+                recorded,
+            );
+            let undecided = matches!(
+                result,
+                MatchResult::Undecided(UndecidedReason::ConstructorAttribute)
+            );
+            if got != expected || (!expected.0 && !undecided) {
+                mismatches.push(format!("marked {marked} {mode:?}: {result:?} {got:?}"));
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
+/// A rule's match by one instance at a declared function `f` (`Matcher::instance_application`)
+/// gives bindings that suffice; a rule that reads none of the instance's open variables reads
+/// them as forced (`TakenInstance::read_head` is `None`). Those bindings rest also on the
+/// injectivity of every free constructor decomposed at a variable the instance leaves forced:
+/// `k(f(X), Y)` against `k(f(a), c)` binds `Y` to `c` only by `k`'s injectivity, since without it
+/// `k(f(a), c)` may equal `k(f(a), Y)` at another `Y`. The match asks it before the instance is
+/// taken: the run that withholds instances decomposes exactly the constructors outside every
+/// instance pair, leaves the pair `f(X)`, `f(a)` as its remainder, and a remainder past those
+/// decompositions asks their ground (`Matcher::conclude_past_overloads`); the instance run then
+/// succeeds only where that run left such a remainder. With `k` marked as one a written sentence
+/// equates with a variable of its sort (t396 (4)), that injectivity is
+/// `constructors-unless-equated`'s: a default run records it and the match succeeds, a strict
+/// scope stops there. Unmarked, every reading gives it and nothing is asked. The ask is made
+/// whether or not the rule reads the instance's open variables, which the matcher does not see:
+/// where it reads them (`f` named) the bindings are not read as forced and the ask is more than
+/// the answer needs. The contrast `f(k(X, Y))` against `f(k(a, c))` decomposes `k` only below
+/// the instance pair, at its open variables, which another instance may bind otherwise anyway:
+/// nothing is asked whether or not `k` is marked.
+#[test]
+fn a_success_by_an_instance_rests_on_the_injectivity_of_a_constructor_outside_it() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope};
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortS{} []
+            symbol a{}() : SortS{} [constructor{}(), functional{}()]
+            symbol c{}() : SortS{} [constructor{}(), functional{}()]
+            symbol k{}(SortS{}, SortS{}) : SortS{} [constructor{}(), functional{}()]
+            symbol f{}(SortS{}) : SortS{} [function{}(), functional{}(), no-evaluators{}()]
+        endmodule []"#,
+    )
+    .expect("the definition parses");
+    let free = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let equated = free.with_constructors_equated_with_variable(&["k"]);
+    let sort = Sort::simple("SortS");
+    let (x, y) = (variable("X", sort), variable("Y", sort));
+    let mut mismatches = Vec::new();
+    for (shape, pattern, subject) in [
+        (
+            "outside",
+            "k{}(f{}(X:SortS{}), Y:SortS{})",
+            "k{}(f{}(a{}()), c{}())",
+        ),
+        (
+            "below",
+            "f{}(k{}(X:SortS{}, Y:SortS{}))",
+            "f{}(k{}(a{}(), c{}()))",
+        ),
+    ] {
+        for (unread, reads_open) in [
+            (BTreeSet::from([x.clone()]), false),
+            (BTreeSet::new(), true),
+        ] {
+            let unread = if shape == "below" && !reads_open {
+                BTreeSet::from([x.clone(), y.clone()])
+            } else {
+                unread
+            };
+            for (definition, marked) in [(&free, false), (&equated, true)] {
+                let pattern = internal_term(definition, pattern);
+                let subject = internal_term(definition, subject);
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    let scope = ReadingScope::enter(mode);
+                    let (result, head, _, _) =
+                        match_rule_reporting_instance(definition, &pattern, &subject, &unread);
+                    let recorded = (scope.readings().to_vec(), scope.opened());
+                    drop(scope);
+                    let asks = marked && shape == "outside";
+                    let expected = match (asks, mode) {
+                        (false, _) => (true, reads_open, (Vec::new(), None)),
+                        (true, ReadingMode::Default) => {
+                            (true, reads_open, (vec![CONSTRUCTORS_UNLESS_EQUATED], None))
+                        }
+                        (true, _) => (
+                            true,
+                            reads_open,
+                            (
+                                Vec::new(),
+                                Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                            ),
+                        ),
+                    };
+                    let got = (
+                        matches!(result, MatchResult::Success(_)),
+                        head.as_ref().is_some_and(|head| head.to_string() == "f"),
+                        recorded,
+                    );
+                    if got != expected {
+                        mismatches.push(format!(
+                            "{shape} reads open {reads_open} marked {marked} {mode:?}: \
+                             {result:?} {head:?} {got:?}"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
+/// A match that binds a variable twice to one hookless literal, `pair(X, X)` against
+/// `pair("a", "a")`, succeeds only where the literal denotes at most one element
+/// (kk:t440-hookless-token-dv): the full match asks it, a default scope recording a reading and a
+/// strict one stopping there. A probe that reads only whether the match is refuted
+/// (`refuted_in_every_instance`) gets the same answer, not refuted, from the success and from the
+/// undecided match, and no refutation follows the ask, so it asks nothing: no reading recorded
+/// and no stop in either scope. The contrast `pair("a", "b")` is refuted only where literals of
+/// different texts share no element, which the probe's refutation rests on and still asks.
+#[test]
+fn a_refutation_probe_asks_no_shared_binding_reading_its_answer_does_not_rest_on() {
+    use crate::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let syntax = parse_definition(
+        r#"[]
+        module MAIN
+            sort SortElement{} [hasDomainValues{}()]
+            sort SortPair{} []
+            symbol pair{}(SortElement{}, SortElement{}) : SortPair{} [constructor{}(), functional{}()]
+        endmodule []"#,
+    )
+    .expect("the definition parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("the definition loads");
+    let pattern = internal_term(&definition, "pair{}(X:SortElement{}, X:SortElement{})");
+    let hookless: crate::open_point::OpenPoints = OpenPoint::HOOKLESS_TOKEN_LITERAL.into();
+    let mut mismatches = Vec::new();
+    for (second, refuted) in [("a", false), ("b", true)] {
+        let subject = internal_term(
+            &definition,
+            &format!(
+                r#"pair{{}}(\dv{{SortElement{{}}}}("a"), \dv{{SortElement{{}}}}("{second}"))"#
+            ),
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let probed = refuted_in_every_instance(&definition, &pattern, &subject);
+            let probe = (probed, !scope.readings().is_empty(), scope.opened());
+            drop(scope);
+            let scope = ReadingScope::enter(mode);
+            let full =
+                match_terms_in_definition(MatchMode::Implies, &definition, &pattern, &subject);
+            let matched = (!scope.readings().is_empty(), scope.opened());
+            drop(scope);
+            let asked = match mode {
+                ReadingMode::Default => (true, None),
+                _ => (false, Some(hookless)),
+            };
+            let expected_probe = match (refuted, mode) {
+                (false, _) => (false, false, None),
+                (true, ReadingMode::Default) => (true, true, None),
+                (true, _) => (false, false, Some(hookless)),
+            };
+            if probe != expected_probe || matched != asked {
+                mismatches.push(format!(
+                    "second {second} {mode:?}: probe {probe:?}, full match {full:?} {matched:?}"
+                ));
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
+/// A probe that reads only whether a pattern item may be a subject item (a placement of a set
+/// expansion, `matching::collections`) asks nothing that parts a success or a remainder from an
+/// undecided match: its answer is the same under each. `{c(b), A}` against `{c(Y)}`, where `c` is
+/// a constructor a written sentence equates with a variable of its sort (t396 (4)), has one
+/// placement in both modes with nothing recorded and no stop, though the item's match leaves a
+/// remainder past `c`'s decomposition. The contrast differs only in the subject's argument,
+/// `c(d)`: the refutation of the placement rests on `c`'s injectivity, which is still asked, so a
+/// default run records `constructors-unless-equated` and drops the placement, and a strict run
+/// stops there and keeps it. With `c` unmarked, every reading gives the injectivity and nothing
+/// is asked either way.
+#[test]
+fn a_placement_probe_asks_only_what_its_refutation_rests_on() {
+    use crate::open_point::{CONSTRUCTORS_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope};
+    use crate::term::Symbol;
+    let definition = collection_definition();
+    let element = Sort::simple("SortElement");
+    let free = Symbol::constructor("c", vec![element], element);
+    let mut equated = free.clone();
+    equated.attributes.equated_with_variable = true;
+    let pattern = concat_set(&definition, &["setItem{}(P:SortElement{})", "A:SortSet{}"]);
+    let subject = concat_set(&definition, &["setItem{}(Q:SortElement{})"]);
+    let mut mismatches = Vec::new();
+    for (symbol, marked) in [(free, false), (equated, true)] {
+        let symbol = Arc::new(symbol);
+        let c = |argument: Term| Term::application(Arc::clone(&symbol), Vec::new(), vec![argument]);
+        for (argument, refuted) in [(var("Y", element), false), (element_value("d"), true)] {
+            let substitution = Substitution::from([
+                (variable("P", element), c(element_value("b"))),
+                (variable("Q", element), c(argument)),
+            ]);
+            let pair = (
+                crate::substitution::substitute(&pattern, &substitution),
+                crate::substitution::substitute(&subject, &substitution),
+            );
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let scope = ReadingScope::enter(mode);
+                let branches = expand_implication_remainders(
+                    &definition,
+                    &Substitution::new(),
+                    std::slice::from_ref(&pair),
+                )
+                .map(|branches| branches.len());
+                let got = (branches, scope.readings().to_vec(), scope.opened());
+                drop(scope);
+                let expected = match (marked, refuted, mode) {
+                    (false, true, _) => (Some(0), Vec::new(), None),
+                    (true, true, ReadingMode::Default) => {
+                        (Some(0), vec![CONSTRUCTORS_UNLESS_EQUATED], None)
+                    }
+                    (true, true, _) => (
+                        Some(1),
+                        Vec::new(),
+                        Some(OpenPoint::CONSTRUCTOR_ATTRIBUTE_MEANING.into()),
+                    ),
+                    (_, false, _) => (Some(1), Vec::new(), None),
+                };
+                if got != expected {
+                    mismatches.push(format!(
+                        "marked {marked} refuted {refuted} {mode:?}: {got:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+}
+
 /// A list scan's way that binds one variable to two constructor-like terms that differ is
 /// refuted on the ground of their difference (ruling a8): `A X B X C` against `p q` has no way
 /// reading nothing where no sentence equates `p`; one equated with a variable is apart from

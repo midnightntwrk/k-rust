@@ -324,6 +324,18 @@ pub enum UnsupportedHookReason {
         /// (`crate::open_point`). Leaving the application unevaluated picks no reading, so the
         /// work that does so depends on none.
         point: Option<crate::open_point::OpenPoint>,
+        /// Whether the outcome is a silence of the text that no entry gives a reading at and no
+        /// registry row names (`point` `None`): which fact the hook would read is unstated, with
+        /// no reading (kk:t841-several-sort-injections [ruling.kore] (2), its (4) over the
+        /// injection a hook reads an Int through). The application held as written denotes, in
+        /// each model, what the application denotes there, its value or nothing, so it claims
+        /// no value and no definedness, and no evaluator is missing: there is nothing for one to
+        /// compute. So it is no unsupported hook whatever its definedness, and leaving it
+        /// unevaluated reads and records nothing (`simplify::root_unrewritten`,
+        /// `path_facts::note_unevaluated_hook`). `false` for every other outcome, among them a
+        /// value or definedness no entry answers yet (`mint::no_width`, which names its ticket),
+        /// an unsupported hook while definedness is unknown at defined arguments.
+        at_a_silence: bool,
     },
 }
 
@@ -2441,6 +2453,7 @@ fn evaluate_with_context(
                 // fact of `defined_at_defined_arguments` is shown.
                 defined: false,
                 defined_at_defined_arguments: false,
+                at_a_silence: false,
                 point: Some(unread_point),
             })
         }
@@ -2594,6 +2607,7 @@ fn evaluate_composed(
                 ),
                 defined: arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         )));
@@ -2680,6 +2694,7 @@ fn evaluate_composed(
                     // argument that denotes nothing makes the application denote nothing.
                     defined: chosen.defined && arguments_defined(),
                     defined_at_defined_arguments: chosen.defined,
+                    at_a_silence: false,
                     point: None,
                 },
             )));
@@ -2759,6 +2774,35 @@ fn undescribed_value(hook: &str, _arguments: &[Term]) -> Option<Term> {
         "BYTES.decodeBytes" => Some(Term::string(String::new())),
         _ => None,
     }
+}
+
+/// Whether the operation `hook` names, at `arity` arguments, is defined only at arguments that
+/// are builtin values at `position` (from 0), by the operation's own description, whatever sort
+/// the symbol carrying the hook declares there: every argument of an `INT` operation is an
+/// integer and every argument of a `BOOL` operation a Boolean (domains.md), and `KEQUAL.ite`'s
+/// condition is a Boolean. An element no builtin domain holds is then no argument of the
+/// operation, which gives it no value there. Narrower than [`reads_builtin_values`], which defers
+/// name-misreads and so may take in an operand the operation reads as any term: here a hook
+/// outside this list is never said to give no value, nor is a name the dispatch does not
+/// evaluate at `arity` builtin values (an operation it does not know, or knows at another
+/// arity), which has no description at that arity to be silent by.
+#[must_use]
+pub fn defined_only_at_builtin_values(hook: &str, arity: usize, position: usize) -> bool {
+    let arguments: Vec<Term> = match HookName::parse(hook).map(HookName::kind) {
+        Some(HookNamespace::Int) => (0..arity).map(|_| Term::int(BigInt::from(1))).collect(),
+        Some(HookNamespace::Bool) => (0..arity).map(|_| Term::bool(true)).collect(),
+        _ if hook == "KEQUAL.ite" && position == 0 && arity == 3 => vec![
+            Term::bool(true),
+            Term::int(BigInt::from(1)),
+            Term::int(BigInt::from(2)),
+        ],
+        _ => return false,
+    };
+    position < arity
+        && matches!(
+            std::panic::catch_unwind(|| evaluate_hook(hook, &arguments)),
+            Ok(Ok(Ok(BuiltinResult::Value(_) | BuiltinResult::Bottom(_))))
+        )
 }
 
 /// Whether `hook` reads its arguments as builtin values, which its evaluator recognises by their
@@ -4421,6 +4465,10 @@ pub(crate) fn withheld_at_a_silence(detail: String) -> BuiltinResult {
         defined: total && arguments_defined_as_asked(),
         defined_at_defined_arguments: total,
         point: None,
+        // A silence with no reading: the held application denotes what each model gives it,
+        // a value or none, so it is a final, not an unsupported hook (kk:t841's withholding is
+        // the same kind).
+        at_a_silence: true,
     })
 }
 
@@ -4454,6 +4502,7 @@ pub(crate) fn declaration_reading(at: &Term, detail: &str) -> HookResult<Builtin
                 ),
                 defined: arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             },
         ));
@@ -4489,6 +4538,7 @@ fn at_open_points(
                 ),
                 defined: arguments_defined(),
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: Some(point),
             },
         ));
@@ -4542,6 +4592,7 @@ fn at_open_points(
                     ),
                     defined: arguments_defined(),
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: Some(point),
                 },
             ));
@@ -4605,6 +4656,7 @@ fn answered_at_open_point(
             },
             defined,
             defined_at_defined_arguments: declared_total(),
+            at_a_silence: false,
             point: Some(point),
         })
     };
@@ -4622,6 +4674,7 @@ fn answered_at_open_point(
                     ),
                     defined: arguments_defined(),
                     defined_at_defined_arguments: true,
+                    at_a_silence: false,
                     point: Some(point),
                 })
             }
@@ -4928,6 +4981,7 @@ fn member_order(hook: &str) -> BuiltinResult {
         ),
         defined: arguments_defined(),
         defined_at_defined_arguments: true,
+        at_a_silence: false,
         point: Some(point),
     })
 }
@@ -8411,6 +8465,7 @@ mod tests {
                 detail,
                 defined: true,
                 defined_at_defined_arguments: true,
+                at_a_silence: false,
                 point: None,
             }))) => assert!(detail.contains(cause), "{hook}{arguments:?}: {detail}"),
             other => panic!("{hook}{arguments:?}: {other:?}"),
@@ -9713,6 +9768,32 @@ mod tests {
                 .map_err(Stop::into_cause),
             Err(StopCause::Deadline(..))
         ));
+    }
+
+    /// An operation is said to be defined only at builtin values at a position only where the
+    /// dispatch evaluates it at the symbol's arity: `INT.add` at two arguments, `BOOL.and` at two, `KEQUAL.ite`'s condition at three. The same operations at another arity, a name in
+    /// `INT` the dispatch does not know, and `KEQUAL.ite`'s branches (any term) are not.
+    #[test]
+    fn an_operation_is_defined_only_at_builtin_values_at_its_own_arity() {
+        for (hook, arity, position) in [("INT.add", 2, 0), ("BOOL.and", 2, 1), ("KEQUAL.ite", 3, 0)]
+        {
+            assert!(
+                defined_only_at_builtin_values(hook, arity, position),
+                "{hook}/{arity} at {position}"
+            );
+        }
+        for (hook, arity, position) in [
+            ("INT.add", 3, 0),
+            ("INT.add", 2, 2),
+            ("INT.noSuchOperation", 2, 0),
+            ("KEQUAL.ite", 3, 1),
+            ("KEQUAL.ite", 2, 0),
+        ] {
+            assert!(
+                !defined_only_at_builtin_values(hook, arity, position),
+                "{hook}/{arity} at {position}"
+            );
+        }
     }
 
     #[test]

@@ -937,6 +937,231 @@ fn a_no_junk_sentence_listing_every_symbol_leaves_the_finals() {
     finals_stand("c3570-condnfnarrow-cell-nojunk-apart-splits");
 }
 
+/// The text of the control c5080-soundprobe-onto-one-inj-apart, with the no-junk sentence's
+/// operands `generators` and `c`'s attributes `c_attributes`, and the sentences `extra` added:
+/// sorts A < T by a written subsort sentence, the one `sortInjection{}()` symbol `inj`, `a1` of A
+/// and `c` of T each written one value, T's no-junk sentence, and a run go => done.
+fn onto_one_injection(
+    generators: &str,
+    c_attributes: &str,
+    extra: &str,
+) -> (String, String, String) {
+    one_injection_text(
+        "C5080-SOUNDPROBE-ONTO-ONE-INJ-APART",
+        c_attributes,
+        &format!("  axiom{{}} \\or{{SortT{{}}}} ({generators}) [constructor{{}}()]\n{extra}"),
+    )
+}
+
+/// The text of the module `module`: sorts A < T by a written subsort sentence, the one
+/// `sortInjection{}()` symbol `inj`, `a1` of A and `c` of T (attributes `c_attributes`) each
+/// written one value, the sentences `sentences`, and a run go => done.
+fn one_injection_text(
+    module: &str,
+    c_attributes: &str,
+    sentences: &str,
+) -> (String, String, String) {
+    let definition = format!(
+        r"[]
+module {module}
+  sort SortS{{}} []
+  sort SortA{{}} []
+  sort SortT{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  symbol Lblgo{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbldone{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+  symbol Lbla1{{}}() : SortA{{}} []
+  symbol Lblc{{}}() : SortT{{}} [{c_attributes}]
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lblgo{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortS{{}}, \equals{{SortS{{}}, R}} (Val:SortS{{}}, Lbldone{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortA{{}}, \equals{{SortA{{}}, R}} (Val:SortA{{}}, Lbla1{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, Lblc{{}}())) []
+  axiom{{R}} \exists{{R}} (Val:SortT{{}}, \equals{{SortT{{}}, R}} (Val:SortT{{}}, inj{{SortA{{}}, SortT{{}}}} (From:SortA{{}}))) [subsort{{SortA{{}}, SortT{{}}}}()]
+{sentences}
+  axiom{{}} \rewrites{{SortS{{}}}} (Lblgo{{}}(), Lbldone{{}}()) []
+endmodule []
+"
+    );
+    (definition, "Lblgo{}()".to_owned(), module.to_owned())
+}
+
+/// c5080's no-junk operands: T is inj{A,T}'s image.
+const ONTO_INJECTION: &str =
+    r"\exists{SortT{}} (V:SortA{}, inj{SortA{}, SortT{}} (V:SortA{})), \bottom{SortT{}}()";
+
+/// c5080: T's no-junk sentence makes every element of T inj{A,T}'s, and c, written one value and
+/// carrying none of the attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads,
+/// is apart from inj{A,T}'s image by the convention's sentence ((6)): its element is the
+/// injection's and not, so the text has no model by t401's (7), in both modes, recording no
+/// reading (t401 is settled). The cause: without the whole-text step the run gives its finals.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_beside_a_symbol_apart_from_it_answers_no_model() {
+    let name = "c5080-soundprobe-onto-one-inj-apart";
+    control_answers_no_model(name, UndecidedForm::NoJunkInjectionApart);
+    let inputs = control(name);
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.readings.is_empty() && record.picks.is_empty(),
+            "{name} in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// The module of the texts that equate c with an injected element ([`one_injection_text`]).
+const EQUATED_MODULE: &str = "EQUATED-WITH-INJECTION";
+
+/// The equation c() = inj{A,T}(a1()) as kompile writes an equation of a constant: an `\implies`
+/// whose premise is `\and(\top, \top)` and whose value is conjoined with `\top`.
+const C_EQUALS_INJECTED: &str = r"  axiom{R} \implies{R} (\and{R} (\top{R}(), \top{R}()), \equals{SortT{}, R} (Lblc{}(), \and{SortT{}} (inj{SortA{}, SortT{}} (Lbla1{}()), \top{SortT{}}()))) []";
+
+/// The same equation under the premise `\and(\bottom, \top)`, which holds at no valuation.
+const C_EQUALS_INJECTED_NEVER: &str = r"  axiom{R} \implies{R} (\and{R} (\bottom{R}(), \top{R}()), \equals{SortT{}, R} (Lblc{}(), \and{SortT{}} (inj{SortA{}, SortT{}} (Lbla1{}()), \top{SortT{}}()))) []";
+
+/// A second symbol declared `sortInjection{}()`.
+const SECOND_INJECTION: &str = r"  symbol inj2{From, To}(From) : To [sortInjection{}()]";
+
+/// A written equation c() = inj{A,T}(a1()), applying at every valuation, beside c's and a1's
+/// one-value sentences and the written subsort sentence A < T, at a c that carries none of the
+/// attributes kk:t401-inj-ctor-distinct [ruling.kore] (4)'s scope test reads (the test reads no
+/// equation of c, this one included: its (7)). The convention's sentence ((6)) holds c apart from
+/// inj{A,T} at every element of A, and the equation makes c's one element inj{A,T}(a1)'s: no
+/// model by t401's (7), in both modes, recording no reading (t401 is settled, the rest written).
+/// The cause: without the whole-text step the default run gives its finals {done}, a wrong value.
+#[test]
+fn an_equation_of_a_symbol_apart_from_an_injection_to_an_injected_element_answers_no_model() {
+    let inputs = one_injection_text(EQUATED_MODULE, "", C_EQUALS_INJECTED);
+    answers_no_model(
+        "c = inj(a1)",
+        &inputs,
+        UndecidedForm::EquatedInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.readings.is_empty() && record.picks.is_empty(),
+            "c = inj(a1) in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// The contrasts, each differing from the case above only in the cause: c declared
+/// `function{}()`, which takes it out of t401's scope test, so its element may be inj{A,T}'s; or
+/// the equation under a premise that holds at no valuation, so it states nothing. Either has a
+/// model, nothing is decided false, and the run's finals stand.
+#[test]
+fn an_equation_to_an_injected_element_without_the_conventions_apartness_keeps_the_run() {
+    for (context, inputs) in [
+        (
+            "c = inj(a1) with c a function",
+            one_injection_text(EQUATED_MODULE, r"function{}()", C_EQUALS_INJECTED),
+        ),
+        (
+            "c = inj(a1) under bottom",
+            one_injection_text(EQUATED_MODULE, "", C_EQUALS_INJECTED_NEVER),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
+/// The contrast with a second `sortInjection{}()` symbol, differing only in it: which injection
+/// the convention names is kk:t841-several-sort-injections's matter, so the form is not read and
+/// nothing is decided false of it.
+#[test]
+fn an_equation_to_an_injected_element_beside_two_injections_is_not_read() {
+    let inputs = one_injection_text(
+        EQUATED_MODULE,
+        "",
+        &format!("{C_EQUALS_INJECTED}\n{SECOND_INJECTION}"),
+    );
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "two injections: {sentences:?}"
+    );
+    let answer = record(&inputs, ReadingModeArg::Default).answer;
+    assert!(
+        matches!(answer, DirectAnswer::Finals(_)),
+        "two injections: {answer:?}"
+    );
+}
+
+/// A second generator b of T, one value, beside inj{A,T}: c's element is b's or the injection's.
+const ONTO_B_AND_INJECTION: &str = r"Lblb{}(), \exists{SortT{}} (V:SortA{}, inj{SortA{}, SortT{}} (V:SortA{})), \bottom{SortT{}}()";
+
+/// b's declaration and one-value sentence.
+const B_DECLARED: &str = r"  symbol Lblb{}() : SortT{} []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblb{}())) []";
+
+/// c5080 with a second generator b that the text writes apart from c: c is apart from b by the
+/// written sentence and from inj{A,T}'s image by t401's convention, so the text has no model by
+/// t401's (7) as before, in both modes. The contrast, differing only in the cause: without the
+/// written apartness of c and b, c's element may be b's, and nothing is decided false.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_and_a_symbol_written_apart_answers_no_model() {
+    let apart = format!(
+        "{B_DECLARED}\n  axiom{{}} \\not{{SortT{{}}}} (\\and{{SortT{{}}}} (Lblc{{}}(), Lblb{{}}())) []"
+    );
+    answers_no_model(
+        "c5080 with b written apart",
+        &onto_one_injection(ONTO_B_AND_INJECTION, "", &apart),
+        UndecidedForm::NoJunkInjectionApart,
+        &BTreeSet::from(["kk:t401-inj-ctor-distinct".to_owned()]),
+    );
+    let inputs = onto_one_injection(ONTO_B_AND_INJECTION, "", B_DECLARED);
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty(),
+        "c5080 with b not written apart: {sentences:?}"
+    );
+}
+
+/// The contrasts, each differing from c5080 only in the cause: the no-junk sentence also lists c,
+/// so c's element is c's own generator's; or c is declared `function{}()`, which takes it out of
+/// t401's scope test, so its element may be inj{A,T}'s. Either has a model, and the run's finals
+/// stand.
+#[test]
+fn a_no_junk_sentence_onto_an_injection_without_the_conventions_apartness_keeps_the_run() {
+    let listed = format!(r"Lblc{{}}(), {ONTO_INJECTION}");
+    for (context, inputs) in [
+        ("c5080 listing c", onto_one_injection(&listed, "", "")),
+        (
+            "c5080 with c a function",
+            onto_one_injection(ONTO_INJECTION, r"function{}()", ""),
+        ),
+    ] {
+        let parsed = parse_definition(&inputs.0).unwrap();
+        let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+        let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+        assert!(
+            sentences.decided_false.is_empty(),
+            "{context}: {sentences:?}"
+        );
+        let answer = record(&inputs, ReadingModeArg::Default).answer;
+        assert!(
+            matches!(answer, DirectAnswer::Finals(_)),
+            "{context}: {answer:?}"
+        );
+    }
+}
+
 /// The controls of an overload family whose three written sentences have no common model
 /// (kk:t836-written-facts-no-denotation (f)): the overload axiom `g(.., inj(K), ..) = s(K0, ..)`,
 /// a bare `\equals` with no premise; `s`'s one-value sentence; and the no-confusion of `g` and
@@ -4092,6 +4317,442 @@ fn a_repeated_map_key_against_a_written_one_value_sentence_has_no_model() {
         assert!(
             matches!(&answer, DirectAnswer::Finals(finals) if finals.is_empty()),
             "c62 in {mode:?}: {answer:?}"
+        );
+    }
+}
+
+/// c4464: `f` carries `function{}()` and `functional{}()` and no sentence states its one value;
+/// its one equation states `f(a)` the empty set (kk:t128-eq-rhs-bottom). Under the default
+/// reading `functional-axiom` of kk:t397-functional-attribute-alone, `f(a)` is one element too,
+/// and no set is both: a default run records the reading and answers no model; under the other
+/// reading `f(a)` is only empty, so the end is open on t397 and a strict run stops at its
+/// parameter (end.toml's `[[end]] open`). Before, the claim was not checked at a symbol whose
+/// one value rests on `functional{}()` alone, and both modes gave the empty finals, the strict
+/// one deciding t397 silently. The cause: the same text without `functional{}()` claims no one
+/// value, and keeps the empty finals in both modes, with no reading.
+///
+/// The entry is not pinned: the claim answers by `claim_reason`'s kk:t190-eq-ens-total, while
+/// end.toml's `[default_end]` names t836 alone; which fact gave the one value is not carried on
+/// the record yet.
+#[test]
+fn an_empty_equation_against_a_functional_attribute_alone_rests_on_t397() {
+    const CONTROL: &str = "c4464-singlesb2-t836-c-functional-attribute";
+    const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+    let inputs = control(CONTROL);
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::NoModel { .. }),
+        "{:?}",
+        default.answer
+    );
+    assert!(
+        default
+            .readings
+            .iter()
+            .any(|reading| reading == FUNCTIONAL_AXIOM),
+        "{:?}",
+        default.readings
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("functional-attribute-meaning"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+    let unclaimed = edited(CONTROL, |definition| {
+        for module in &mut definition.modules {
+            for sentence in &mut module.sentences {
+                if let Sentence::SymbolDeclaration {
+                    symbol, attributes, ..
+                } = sentence
+                    && symbol.name == "Lblf"
+                {
+                    attributes.0.retain(|attribute| {
+                        !matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "functional")
+                    });
+                }
+            }
+        }
+    });
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&unclaimed, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if finals.is_empty())
+                && record.readings.is_empty(),
+            "without functional{{}}() in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// The text of module `FUNCTIONAL-ALONE` in which `symbol`, whose one value rests on
+/// `functional{}()` alone when `functional` is that attribute (and on nothing when it is empty),
+/// reaches the empty set at `0` by its own route, with nothing else in the text making a claim:
+///
+/// - `Lbllog2`, hooked `INT.log2`, whose hook gives `log2(0)` no value (`domains.md`: `log2Int`
+///   is undefined off the positive integers), and which has no equation;
+/// - `Lblf`, whose one equation states `f(X) = plog2(X)` with `plog2` the same hook as a partial
+///   function, so `f(0)`'s result reaches an undefined hook application;
+/// - `Lblg`, whose one equation states `g(X) = h(X)`, with `h` a partial function whose one
+///   equation states `h(X)` the empty set (kk:t128-eq-rhs-bottom), so `g(0)`'s result is found
+///   `\bottom` a step after `g`'s equation;
+/// - `Lblt`, declared `total{}()` beside `function{}()`, whose one equation states
+///   `t(X) = g(X)`, with `g` and `h` as for `Lblg`: here a stated claim is made too;
+/// - `Lbltlog2`, declared so, whose one equation states `tlog2(X) = log2(X)`, with `log2` as for
+///   `Lbllog2`;
+/// - `Lbltg`, declared so, whose one equation states `tg(X) = g(X)`, with `g`'s own one equation
+///   stating `g(X)` the empty set.
+///
+/// No sentence states the one value of any symbol.
+fn functional_alone_route(symbol: &str, functional: &str) -> String {
+    let equation = |left: &str, right: &str| {
+        format!(
+            "  axiom{{R}} \\implies{{R}} (\\and{{R}} (\\top{{R}} (), \\and{{R}} (\\in{{SortInt{{}}, R}} (X0:SortInt{{}}, VarX:SortInt{{}}), \\top{{R}} ())), \\equals{{SortInt{{}}, R}} ({left}{{}}(X0:SortInt{{}}), \\and{{SortInt{{}}}} ({right}, \\top{{SortInt{{}}}} ()))) []\n"
+        )
+    };
+    let declaration = |name: &str, attributes: &str| {
+        format!("  symbol {name}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}]\n")
+    };
+    let hooked = |name: &str, attributes: &str| {
+        format!(
+            "  hooked-symbol {name}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(){attributes}, hook{{}}(\"INT.log2\")]\n"
+        )
+    };
+    let sentences = match symbol {
+        "Lbllog2" => hooked("Lbllog2", functional),
+        "Lblf" => [
+            hooked("Lblplog2", ""),
+            declaration("Lblf", functional),
+            equation("Lblf", "Lblplog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lblg" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lblt" => [
+            declaration("Lblh", ""),
+            declaration("Lblg", functional),
+            declaration("Lblt", ", total{}()"),
+            equation("Lblt", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "Lblh{}(VarX:SortInt{})"),
+            equation("Lblh", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        "Lbltlog2" => [
+            hooked("Lbllog2", functional),
+            declaration("Lbltlog2", ", total{}()"),
+            equation("Lbltlog2", "Lbllog2{}(VarX:SortInt{})"),
+        ]
+        .concat(),
+        "Lbltg" => [
+            declaration("Lblg", functional),
+            declaration("Lbltg", ", total{}()"),
+            equation("Lbltg", "Lblg{}(VarX:SortInt{})"),
+            equation("Lblg", "\\bottom{SortInt{}} ()"),
+        ]
+        .concat(),
+        other => panic!("no route for {other}"),
+    };
+    format!(
+        "[]\nmodule FUNCTIONAL-ALONE\n  hooked-sort SortInt{{}} [hook{{}}(\"INT.Int\")]\n  sort SortS{{}} []\n  symbol Lblk{{}}(SortInt{{}}) : SortS{{}} []\n{sentences}endmodule []\n"
+    )
+}
+
+/// The start `k(symbol(at))` in [`functional_alone_route`]'s text for `symbol`, with
+/// `functional{}()` or without it.
+fn functional_alone_inputs(symbol: &str, functional: bool, at: &str) -> (String, String, String) {
+    (
+        functional_alone_route(symbol, if functional { ", functional{}()" } else { "" }),
+        format!("Lblk{{}}({symbol}{{}}(\\dv{{SortInt{{}}}}(\"{at}\")))"),
+        "FUNCTIONAL-ALONE".to_owned(),
+    )
+}
+
+/// `symbol`'s route of [`functional_alone_route`] at `0` is c4464's text by another road: under
+/// the default reading `functional-axiom` of kk:t397-functional-attribute-alone the application
+/// is one element and the empty set, which no set is, so a default run records the reading and
+/// answers no model; under the other it is only empty, so the end is open on t397 and a strict
+/// run stops at its parameter. The cause: the same text without `functional{}()` claims no one
+/// value and keeps the empty finals in both modes, with no reading.
+fn empty_functional_attribute_alone_rests_on_t397(symbol: &str) {
+    const FUNCTIONAL_AXIOM: &str = "kk:t397-functional-attribute-alone#functional-axiom";
+    let inputs = functional_alone_inputs(symbol, true, "0");
+    let default = record(&inputs, ReadingModeArg::Default);
+    assert!(
+        matches!(default.answer, DirectAnswer::NoModel { .. })
+            && default
+                .readings
+                .iter()
+                .any(|reading| reading == FUNCTIONAL_AXIOM),
+        "{symbol} in Default: {default:?}"
+    );
+    match record(&inputs, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{symbol}: {cause}");
+            assert!(
+                cause.contains("functional-attribute-meaning"),
+                "{symbol}: {cause}"
+            );
+        }
+        other => panic!("{symbol} in Strict: {other:?}"),
+    }
+    let inputs = functional_alone_inputs(symbol, false, "0");
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if finals.is_empty())
+                && record.readings.is_empty(),
+            "{symbol} without functional{{}}() in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// `k(symbol(1))` gives the finals `k(0)` in both modes and records no reading: its one value is
+/// used by no step, so the end rests on no reading of kk:t397.
+fn functional_attribute_alone_value_rests_on_nothing(symbol: &str) {
+    let inputs = functional_alone_inputs(symbol, true, "1");
+    let expected = vec![parse_pattern(r#"Lblk{}(\dv{SortInt{}}("0"))"#).unwrap()];
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(&inputs, mode);
+        assert!(
+            record.answer == DirectAnswer::Finals(expected.clone()) && record.readings.is_empty(),
+            "{symbol}(1) in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// A hooked symbol whose one value rests on `functional{}()` alone, whose hook gives
+/// `log2(0)` no value. Before, the claim was not checked at such a hooked symbol, and the hook's
+/// record asked the reading before the step's dependence was read: a default run answered
+/// "possibly no model", and a strict one gave the empty finals, deciding t397 silently.
+#[test]
+fn an_empty_hook_against_a_functional_attribute_alone_rests_on_t397() {
+    empty_functional_attribute_alone_rests_on_t397("Lbllog2");
+    functional_attribute_alone_value_rests_on_nothing("Lbllog2");
+}
+
+/// An equation's result that reaches `\bottom` a step after the equation, at an undefined hook
+/// application (`f`) or at an equation's own empty right side (`g`). Before, the lineage asked
+/// the reading where it took the equation's step, before the work's dependence was read when
+/// the record was made: a default run answered "possibly no model", and a strict one gave the
+/// empty finals, deciding t397 silently; and at `f(1)`, whose value rests on no reading, a
+/// default run recorded the reading and a strict one stopped at it.
+#[test]
+fn an_empty_result_against_a_functional_attribute_alone_rests_on_t397() {
+    for symbol in ["Lblf", "Lblg"] {
+        empty_functional_attribute_alone_rests_on_t397(symbol);
+    }
+    functional_attribute_alone_value_rests_on_nothing("Lblf");
+}
+
+/// A symbol declared `total{}()` reaches `\bottom` at `0` through a symbol whose one value rests
+/// on `functional{}()` alone, by each route: `t(0)` a step after `g`'s equation, `tlog2(0)` at
+/// `log2`'s hook, `tg(0)` at `g`'s own empty equation. The `total` claim is contradicted in
+/// every reading of kk:t397-functional-attribute-alone, so both modes answer no model and
+/// record no reading, as they do where the inner symbol carries no `functional{}()`. Without
+/// the `total` step the end rests on the reading
+/// ([`an_empty_result_against_a_functional_attribute_alone_rests_on_t397`]).
+#[test]
+fn a_stated_claim_before_a_functional_attribute_alone_rests_on_no_reading() {
+    let mut wrong = Vec::new();
+    for symbol in ["Lblt", "Lbltlog2", "Lbltg"] {
+        for functional in [true, false] {
+            let inputs = functional_alone_inputs(symbol, functional, "0");
+            for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+                let record = record(&inputs, mode);
+                if !matches!(record.answer, DirectAnswer::NoModel { .. })
+                    || !record.readings.is_empty()
+                {
+                    wrong.push(format!(
+                        "{symbol}(0) with functional{{}}() {functional} in {mode:?}: {:?} {:?}",
+                        record.answer, record.readings
+                    ));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// c4465: two `owise` equations of `f`, of one number, both applying at `a`'s element, one with
+/// `\bottom` as its right side and the other `b`, which a written one-value sentence makes one
+/// element: `f(a)` is the empty set and one element, which no set is, so the text has no model in
+/// both modes, by kk:t210-eq-several-owise and kk:t836-written-facts-no-denotation (a')
+/// (end.toml's set). c180 is the same tie of two unmarked equations, whose end names t836 alone.
+/// Before, an empty side was no tie the whole-text step read, and both gave the empty finals.
+/// The cause ([`answers_no_model`]): without the whole-text step the runs give their finals.
+#[test]
+fn an_equation_tie_with_one_empty_side_has_no_model() {
+    control_answers_no_model(
+        "c4465-singlesb2-t210-owise-empty-tie",
+        UndecidedForm::EquationTieApart,
+    );
+    control_answers_no_model(
+        "c180-tie-empty-beside-value",
+        UndecidedForm::EquationTieApart,
+    );
+}
+
+/// The control of five constants at a sort hooked `BOOL.Bool`, each written one element, written
+/// apart around a cycle a, b, c, d, e, a.
+const APART_CYCLE: &str = "c2251-finfollow-apart-cycle-bool";
+
+/// Whether `pattern` is `\not(\and(x(), y()))` of the constants `one` and `other`, in either
+/// order.
+fn constants_apart(pattern: &Pattern, one: &str, other: &str) -> bool {
+    let Pattern::Not { argument, .. } = pattern else {
+        return false;
+    };
+    let Pattern::And { arguments, .. } = argument.as_ref() else {
+        return false;
+    };
+    let names: Vec<&str> = arguments
+        .iter()
+        .filter_map(|argument| match argument {
+            Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+            _ => None,
+        })
+        .collect();
+    names == [one, other] || names == [other, one]
+}
+
+/// Whether `pattern` is the one-value sentence of the constant `name`.
+fn one_value_of(pattern: &Pattern, name: &str) -> bool {
+    let Pattern::Exists { body, .. } = pattern else {
+        return false;
+    };
+    matches!(body.as_ref(), Pattern::Equals { right, .. }
+        if matches!(right.as_ref(), Pattern::Application { symbol, .. } if symbol.name == name))
+}
+
+/// Adds the written axiom `text` to the only module of `definition`.
+fn add_axiom(definition: &mut Definition, text: &str) {
+    let [module] = definition.modules.as_mut_slice() else {
+        panic!("one module");
+    };
+    module.sentences.push(Sentence::Axiom {
+        parameters: vec!["R".to_owned()],
+        pattern: Box::new(parse_pattern(text).unwrap()),
+        attributes: Attributes::default(),
+    });
+}
+
+/// c2251 with the cycle cut to four: e's one-value sentence and its two apart sentences dropped,
+/// d written apart from a; then the `extra` written axioms.
+fn even_cycle(extra: &[&str]) -> (String, String, String) {
+    edited(APART_CYCLE, |definition| {
+        remove_axioms(definition, 3, |pattern| {
+            one_value_of(pattern, "Lble")
+                || constants_apart(pattern, "Lbld", "Lble")
+                || constants_apart(pattern, "Lble", "Lbla")
+        });
+        add_axiom(
+            definition,
+            r"\not{SortB{}}(\and{SortB{}}(Lbld{}(), Lbla{}()))",
+        );
+        for text in extra {
+            add_axiom(definition, text);
+        }
+    })
+}
+
+/// The inputs hold no sentence of the finite-carrier form, and give finals with no reading in
+/// both modes.
+fn carrier_finals_stand(context: &str, inputs: &(String, String, String)) {
+    let parsed = parse_definition(&inputs.0).unwrap();
+    let loaded = BackendDefinition::internalize(&parsed, &inputs.2).unwrap();
+    let sentences = read_sentences(&parsed, &inputs.2, &loaded);
+    assert!(
+        sentences.decided_false.is_empty()
+            && !sentences
+                .undecided
+                .iter()
+                .any(|found| found.form == UndecidedForm::FiniteCarrierApart),
+        "{context}: {sentences:?}"
+    );
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let record = record(inputs, mode);
+        assert!(
+            matches!(&record.answer, DirectAnswer::Finals(finals) if !finals.is_empty())
+                && record.readings.is_empty(),
+            "{context} in {mode:?}: {record:?}"
+        );
+    }
+}
+
+/// c2251: a sort hooked `BOOL.Bool` is exactly true and false (kk:t405-hook-attribute D), and
+/// five constants each written one element and written apart around a cycle of five need a value
+/// that changes at each of five steps and ends where it started: no model, in both modes, with
+/// no reading (end.toml's set, t405 alone). Before, both modes answered go's finals. The cause:
+/// the same constants apart around a cycle of four, two-coloured, keep their run; so does that
+/// cycle with an unconditional equation axiom `a() = c()`, a merge of two constants on one side,
+/// which the colouring meets. (A bare `\equals` axiom is no sentence the load runs.)
+#[test]
+fn an_odd_cycle_of_apart_constants_at_bool_has_no_model() {
+    control_answers_no_model(APART_CYCLE, UndecidedForm::FiniteCarrierApart);
+    carrier_finals_stand("the cycle of four", &even_cycle(&[]));
+    carrier_finals_stand(
+        "a = c on the cycle of four",
+        &even_cycle(&[
+            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblc{}(), \top{SortB{}}())))",
+        ]),
+    );
+}
+
+/// The literals are vertices, each its value: on the cycle of four, a written true and c written
+/// false put the two values on one side of an even path, a cycle of three with the literals'
+/// own apartness, so the text has no model (t405 D: two values, distinct, and no other). The
+/// cause: c written true too keeps the run.
+#[test]
+fn constants_written_at_bool_literals_are_coloured_by_them() {
+    let entries = BTreeSet::from(["kk:t405-hook-attribute".to_owned()]);
+    answers_no_model(
+        "a true, c false",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lblc{}(), \and{SortB{}}(\dv{SortB{}}("false"), \top{SortB{}}())))"#,
+        ]),
+        UndecidedForm::FiniteCarrierApart,
+        &entries,
+    );
+    carrier_finals_stand(
+        "a and c true",
+        &even_cycle(&[
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+            r#"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lblc{}(), \and{SortB{}}(\dv{SortB{}}("true"), \top{SortB{}}())))"#,
+        ]),
+    );
+}
+
+/// Where krust does not establish a colouring meets the written sentences, every answer that
+/// presumes a model refuses with the form's ticket, in both modes, never the run's finals
+/// (k-rust-a8's ruling, lane FINCARRIER): a and b written equal and written apart, which no
+/// entry of the carrier names; and a written apart from e, which no written sentence makes one
+/// element, a sentence the check does not read. The cause ([`refuses_inputs`]): the run without
+/// the refusal gives its finals.
+#[test]
+fn an_apart_graph_at_bool_not_decided_refuses_with_its_ticket() {
+    assert!(tickets::ALL.contains(&tickets::FINITE_CARRIER_APART));
+    assert!(UndecidedForm::FiniteCarrierApart.refuses());
+    for (context, extra) in [
+        (
+            "a = b",
+            r"\implies{R}(\and{R}(\top{R}(), \top{R}()),\equals{SortB{}, R}(Lbla{}(), \and{SortB{}}(Lblb{}(), \top{SortB{}}())))",
+        ),
+        (
+            "a apart from e",
+            r"\not{SortB{}}(\and{SortB{}}(Lbla{}(), Lble{}()))",
+        ),
+    ] {
+        refuses_inputs(
+            context,
+            &even_cycle(&[extra]),
+            UndecidedForm::FiniteCarrierApart,
+            tickets::FINITE_CARRIER_APART,
         );
     }
 }

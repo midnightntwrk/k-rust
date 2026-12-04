@@ -24,7 +24,7 @@ use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, execute,
 };
 use k_rust_backend::rule::Predicate;
-use k_rust_backend::simplify::SimplificationError;
+use k_rust_backend::simplify::{OneValueFacts, SimplificationError};
 use k_rust_backend::smt::SmtError;
 use k_rust_backend::term::{Term, TermKind};
 use k_rust_kore::kore::parser::parse_definition;
@@ -2582,6 +2582,78 @@ fn a_contradicted_total_hook_cites_the_entry_that_settles_its_no_value() {
     }
 }
 
+/// A contradicted claim's record names the facts that state the one value its hook's no value
+/// contradicts, each alone sufficing: `function{}()` beside `total{}()`
+/// (kk:t465-total-with-function), a written one-value sentence (form F1,
+/// introduction-to-matching-logic.tex:960-964), and `functional{}()` alone under the reading
+/// `functional-axiom` of kk:t397-functional-attribute-alone, which a default-mode run takes.
+/// The same hook at the same argument, `chrChar(-1)` (kk:t174-chr-off-range), under each set of
+/// facts; the record's other fields do not tell them apart. Every record is ground, the one that
+/// rests on t397's reading too (ANSWERKIND-D item 1; KCore 2026-12-04: the hook route answers
+/// like c4464's equation route, a whole-text clash needing no ground run).
+#[test]
+fn a_contradicted_total_names_the_facts_that_state_its_one_value() {
+    let symbols = r#"
+  hooked-symbol writtenChrChar{}(SortInt{}) : SortString{}
+    [function{}(), hook{}("STRING.chr")]
+  hooked-symbol functionalChrChar{}(SortInt{}) : SortString{}
+    [functional{}(), hook{}("STRING.chr")]
+  axiom{R} \exists{R}(Val:SortString{},
+    \equals{SortString{}, R}(Val:SortString{}, writtenChrChar{}(K0:SortInt{}))) []
+  axiom{R} \exists{R}(Val:SortString{},
+    \equals{SortString{}, R}(Val:SortString{}, totalChrChar{}(K0:SortInt{}))) []
+"#;
+    let facts = |total_attribute, written_sentence, functional_axiom| OneValueFacts {
+        total_attribute,
+        written_sentence,
+        functional_axiom,
+    };
+    let cases = [
+        // Without the written sentences: the attributes alone.
+        ("totalChrChar", false, facts(true, false, false), &MODES[..]),
+        ("totalChrChar", true, facts(true, true, false), &MODES[..]),
+        (
+            "writtenChrChar",
+            true,
+            facts(false, true, false),
+            &MODES[..],
+        ),
+        (
+            "functionalChrChar",
+            true,
+            facts(false, false, true),
+            &[ReadingMode::Default][..],
+        ),
+    ];
+    for (symbol, with_sentences, expected, modes) in cases {
+        let application = format!("{symbol}{{}}({})", int(-1));
+        let definition = definition(&format!(
+            "{SCALARS}\n{TOTALS}\n{}\n{}",
+            if with_sentences { symbols } else { "" },
+            go("go{}()", "doneS", &application)
+        ));
+        for mode in modes {
+            let result = run(&definition, "go{}()", *mode);
+            assert_eq!(
+                hook_contradictions(&result),
+                [(internal_term(&definition, &application), true)],
+                "{application}: {mode:?} {:#?}",
+                result.contradicted_claims
+            );
+            let recorded = result
+                .contradicted_claims
+                .iter()
+                .filter_map(|claim| claim.total().map(|total| total.one_value))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                recorded,
+                [expected],
+                "{application} ({with_sentences}): {mode:?}"
+            );
+        }
+    }
+}
+
 /// kk:t712-chrchar-surrogate's instances: `chrChar(55296)` and `chrChar(57343)`, a surrogate's
 /// number, each the open point string-surrogate-code-points (kk:t802-string-surrogate-characters,
 /// whose readings t712's are), default `scalar-values-only`, under which no character has the
@@ -3247,6 +3319,44 @@ fn execution(
 
 /// The leaves of a strict run: each one's term, its readings, and the open point it stopped at,
 /// before a step (a partial hook) or when it simplified the step's result (a `total` one).
+/// `application`, the right side `doneF(application)` of `definition`'s rule `go`, a FLOAT hook
+/// not declared `total` at an argument its described sentence is silent on and no entry gives a
+/// reading at (KCore's ruling 2026-12-04, (b2); `builtin::withheld_at_a_silence`): withheld, no
+/// value, nothing of the hook read or recorded, its definedness unknown. A default-mode run
+/// splits on that definedness as at every partial application ([`assert_splits_in`]), recording
+/// only kk:t03-applied-rule-blocks's default for the instances without a value, and warns of no
+/// unevaluated hook: the held application is a final, as kk:t841's withholding is (re-pinned,
+/// cause: main's f9c85d2029; it warned the application unevaluated at no open point). A strict
+/// run takes no reading and stops at no point of the hook's: only where the step's answer needs
+/// the definedness, at t03's.
+fn assert_withheld_at_a_silence(definition: &BackendDefinition, application: &str) {
+    let default = run(definition, "go{}()", ReadingMode::Default);
+    for leaf in &default.leaves {
+        assert!(
+            !reports_an_unevaluated_hook(leaf),
+            "{application} default: {:?}",
+            leaf.diagnostics
+        );
+    }
+    assert_splits_in(
+        definition,
+        "go{}()",
+        "doneF",
+        application,
+        ReadingMode::Default,
+        &[APPLIED_BLOCKS],
+    );
+    let strict = strict_leaves(&run(definition, "go{}()", ReadingMode::Strict));
+    assert!(!strict.is_empty(), "{application}");
+    for (_, readings, stop) in strict {
+        assert_eq!(readings, [], "{application} strict");
+        assert!(
+            stop.is_none() || stop == Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT.into()),
+            "{application} strict: {stop:?}"
+        );
+    }
+}
+
 fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf> {
     leaves(result)
         .into_iter()
@@ -4961,9 +5071,15 @@ const DECLARATION_READINGS: &str = r#"
 /// sentence names (kk:t296-total-silent-hook): left unevaluated, the step taken, no reading of
 /// the hook recorded and no stop at it, in both modes; the end `doneF(..)` the rule wrote owes
 /// its count there ([`ended_at`], T400-END), as every end below that the step reaches does.
-/// Declared a function alone, it is
-/// kk:t468-rand-uuid-results's point, decided `rest` (row random-and-uuid-results): a
-/// default-mode run records `rest` and keeps the application; a strict run stops there. Moved:
+/// Declared a function alone, the hook is described there (its sentence names an operation of
+/// numbers) and silent at the argument, with no entry giving a reading: withheld, nothing of the
+/// hook read or recorded, no stop of its own, its definedness unknown, so a default-mode run
+/// splits on it recording t03's default only, and a strict run stops at most at t03's point
+/// ([`assert_withheld_at_a_silence`]). Re-pinned (cause: KCore's ruling 2026-12-04, (b2): t468's
+/// point is a hook's described nowhere; and its answer 1c at two formats): each read
+/// kk:t468-rand-uuid-results's `rest` (after float-arith-mixed-formats at two formats), and a
+/// strict run stopped there. `partialRoot(NaN, 2)` still reads `rest` until t844's row
+/// float-root-nan-operand is read. Moved before that:
 /// before, krust gave IEEE 754's value at a NaN (a NaN for floor, round, max and min), and
 /// refused the hooks it has no evaluator for (exp, log, atan2), at any declaration.
 ///
@@ -5040,13 +5156,17 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
         format!("partialExp{{}}({})", float("-Infinity")),
         format!("partialLog{{}}({})", float("-3.0")),
         format!("partialLog{{}}({})", float("-0.0")),
-        // Two formats: the one-format answer, read after float-arith-mixed-formats (a8's ruling
-        // 2026-12-02; below). Moved: it read the declaration's row alone.
+        // Two formats: the one-format silence, the format's row not read, its readings all
+        // agreeing there (KCore's answer 1c, 2026-12-04).
         format!("partialAtan2{{}}({}, {})", float("NaN"), float("1.0f")),
     ];
     for application in &partial {
         let definition = definition_of(application);
-        let two_formats = application.contains("1.0f");
+        if !application.starts_with("partialRoot") {
+            assert_withheld_at_a_silence(&definition, application);
+            continue;
+        }
+        let two_formats = false;
         // The application is `rest`'s answer, recorded: no unsupported hook is reported, and its
         // definedness, which `rest` leaves to each interpretation, is the condition the step
         // carries, so the run splits on it as at every partial application
@@ -5095,7 +5215,7 @@ fn a_float_hook_where_no_sentence_states_a_value_takes_its_declaration_reading()
     }
     // The contrast, differing only in that no reading is taken: work outside every run's scope
     // withholds the point, and the same application, its definedness unknown, is warned.
-    let application = format!("partialLog{{}}({})", float("NaN"));
+    let application = format!("partialRoot{{}}({}, {})", float("NaN"), int(2));
     let definition = definition_of(&application);
     let term = internal_term(&definition, &application);
     let (simplified, diagnostics) = k_rust_backend::diagnostic::collect(|| {
