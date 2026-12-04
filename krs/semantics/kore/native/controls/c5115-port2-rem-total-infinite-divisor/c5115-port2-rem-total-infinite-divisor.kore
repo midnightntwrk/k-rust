@@ -1,0 +1,19 @@
+[]
+module C5115-PORT2-REM-TOTAL-INFINITE-DIVISOR
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rm is hooked FLOAT.rem, declared function and total here (K's text declares %Float not total, domains.md:1567)
+  hooked-symbol Lblrm{}(SortF{}, SortF{}) : SortF{} [function{}(), functional{}(), total{}(), hook{}("FLOAT.rem")]
+  // rm denotes exactly one element at every argument, as kompile writes for a total symbol
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblrm{}(K0:SortF{}, K1:SortF{}))) [functional{}()]
+  // go steps to c of rm at -5.0 and the token Infinity, binary64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrm{}(\dv{SortF{}}("-5.0"), \dv{SortF{}}("Infinity")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}), Lblc{}(Y0:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, Lblc{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
